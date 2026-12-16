@@ -779,8 +779,7 @@ gantt
   screen and the join's screen share lane O's settings surface: they run there one after another,
   and the chart draws each at its earliest start. The
   first of the Admit screen and the join to start re-hosts the admit core that both need; the chart
-  cannot draw "whichever is first", so both start at the invite. The consent legal read is not
-  drawn: nobody here controls its date, and the widening does not wait for it.
+  cannot draw "whichever is first", so both start at the invite.
 - **G1b and G2 hold nothing of each other's** (spec § Delta 2). No G2 bar waits for a G1b bar, and
   none the other way: each is drawn at its own earliest start. Where chunk 9 and a G2 bar overlap on
   a surface they share, the order book runs them one after the other, whichever is ready first.

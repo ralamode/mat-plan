@@ -2802,17 +2802,18 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   - **What the discussion decides:** that choice for each row; an owner for the rows with none
     (in-app invites and member removal, roles, in-app consent, household rename); whether `DEL-1`'s
     plan builds erasing one athlete (its decision 3 already covers the case); and the order against
-    the Pilot. ⚠️ _2026-12-16:_ in-app invites, consent, the household rename and erasing one
+    the Pilot. ⚠️ _2026-12-16:_ in-app invites, the household rename and erasing one
     athlete are decided (below); member removal and roles are decided only for Beta 1.
   - **Not a build row.** Each decision becomes its own row, or a line in gate 2's spec, or a
     recorded "kept by hand". The rows already owned (`PURGE-1`, `DEL-1`, chunk 2w's setup, gate 2's
     invites) keep their own plans.
-  - **Decided for Beta 1** _(maintainer, 2026-12-16; [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md))_:
-    after the first invite, Beta 1 builds an operator Admit screen (3 PRs), deletion asked in the
-    app (`DEL-1`, 7 PRs), the household rename with the name shown (2 PRs) and the second adult's
-    in-app join, moved earlier from gate 2. Consent waits for a legal read; if it allows an in-app
-    record, that is built after Beta 1. Each stopgap retires with its replacement (the inventory
-    names the pairs). The other rows are still the discussion after Beta 1's exit.
+  - **Decided for Beta 1** _(maintainer, 2026-12-16;
+    [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md))_: after the first invite, Beta 1
+    builds an operator Admit screen (3 PRs), deletion asked in the app (`DEL-1`, 7 PRs), the
+    household rename with the name shown (2 PRs) and the second adult's in-app join, moved earlier
+    from gate 2. Consent is being re-decided (process/audience-13-plus). Each stopgap retires with
+    its replacement (the inventory names the pairs). The other rows are still the discussion after
+    Beta 1's exit.
 
 <a id="del-1"></a>
 
@@ -2833,8 +2834,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     - **During the pause the household works normally,** with a banner giving the date and Cancel,
       and export keeps working.
     - **Open item 1: only the adult who asked can cancel in the app.** Anyone else writes to the
-      operator, who settles it with the consent-form signer.
-    - **Open item 4:** the operator confirms on the signer's email thread the day the request
+      operator, who settles it.
+    - **Open item 4:** the operator confirms by email the day the request
       arrives, with the date and how to cancel.
     - **The 7 PRs:** the plan; one migration (who asked, and when, on households and profiles); the
       request and cancel writers and actions; the household screen; the athlete screen; the
@@ -2961,8 +2962,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   - **Release: Beta 1, gate 1a, before "Invite family 1"** _(maintainer, 2026-12-11)_. It sits on
     the invite's path next to the `OPS-3` drill ([beta-1.md](./milestones/beta-1.md) → "What gates
     the invite without being on the path"). ⚠️ _Changed 2026-12-16 (maintainer):_ off the invite's
-    path. PR 1, the scheduler, is built after the invite. The consent-form step (open item 3; the
-    plan's Q1) is option A, the job reminds and a person deletes, while the form lives in Drive.
+    path. PR 1, the scheduler, is built after the invite. Open item 3 (the plan's Q1) is
+    option A: the job reminds and a person deletes.
     Until PR 1 ships, unused admissions are a calendar reminder. **It owes its own plan before it is built:** where the
     job runs, its secrets and its permissions, so the security and privacy lenses apply.
   - **Plan:** [purge-1-scheduled-purge.md](./plans/purge-1-scheduled-purge.md) (2026-12-11): a route on

@@ -75,7 +75,7 @@ after "Invite family 1"; the [milestone](../milestones/beta-1.md) holds its orde
 which of it "Widen to 3–5" waits for. Each changed body line is marked
 ⚠️ _Changed 2026-12-16, see § Delta 9._
 
-_Roadmap alignment (2026-12-16): advances `MANUAL-1` (rows A1, A3 to A5, B1, B2, C1, D1, D2, E1),
+_Roadmap alignment (2026-12-16): advances `MANUAL-1` (rows A1, A3 to A5, B1, B2, D1, D2, E1),
 `DEL-1` and `PURGE-1`. Joining relies on one household per person only inside the resolver (`ID-1`
 item 3); a pending deletion is keyed on the household's or the profile's own id (items 3 and 4); no
 age logic (item 5). Checked against the private roadmap: nothing to add here._
@@ -92,7 +92,7 @@ age logic (item 5). Checked against the private roadmap: nothing to add here._
    before the widening, in seven PRs: the request, a 7-day pending state and Cancel. During the
    pause the household works normally, with a banner, and export keeps working. Only the adult who
    asked can cancel in the app; anyone else writes to the operator, who settles it with the
-   consent-form signer and confirms on the signer's thread the same day. **The day-7 erase stays the
+   household and confirms by email the same day. **The day-7 erase stays the
    operator's guarded `PRIV-3` run** in Beta 1; automating it is the Pilot's.
 3. **The household can be renamed in Household settings** after the invite, and the name is shown
    there, in two PRs.
@@ -104,9 +104,7 @@ age logic (item 5). Checked against the private roadmap: nothing to add here._
    their address and why. Joiners stay owners (D17), and removing a member stays a correction, one
    still to be written (`MANUAL-1` A4). Until the join ships, a co-parent is bound by
    `household-claim` (D17).
-5. **Consent stays the signed form** (D18). A legal read is commissioned now, with the eleven
-   questions of the decision draft. If it allows an in-app record, the record is built after Beta 1,
-   before the Pilot.
+5. **Consent is being re-decided** (process/audience-13-plus).
 6. **`PURGE-1` leaves the invite's path.** Its PR 2, the waitlist half, is dropped; the entries from
    before the waitlist closed are cleared once by hand. PR 1, the scheduler, is built after the
    invite. Unused admissions follow option A: a reminder, and a person deletes.
@@ -116,7 +114,7 @@ age logic (item 5). Checked against the private roadmap: nothing to add here._
 
 - **The body:** D17; § Out of scope; § Delta 4's join admission and setup's reserved `joined`
   result (joiners are owners, not members).
-- **Unchanged:** every G1 criterion, chunk and size; § Delta 4's admit correction; D18.
+- **Unchanged:** every G1 criterion, chunk and size; § Delta 4's admit correction.
 
 ## Delta 2026-12-11 (8) — the thin slice carries the live ✓'s origins and copy
 
@@ -2171,8 +2169,7 @@ run). Chunk 0 sets per-lane id ranges and a test-athlete budget.
   - program copy and archive;
   - the item note and the "Last time" peek;
   - a stored zone (the athlete's, with a household default, per `active-timezone.ts`);
-  - ⚠️ _Changed 2026-12-16, see § Delta 9:_ an in-app consent record moved after Beta 1, and only if
-    a legal read allows it;
+  - an in-app consent record;
   - the audit table;
   - retiring the `vest`, `ankle` and `wrist` slots.
 - ⚠️ _Added 2026-12-16, see § Delta 9:_ **after the invite:** the operator Admit screen and

@@ -7,9 +7,10 @@
 > **When:** the first item after Beta 1's exit (the maintainer, 2026-12-12), and before the Pilot's
 > milestone document is written, because a club of 50–70 athletes is where a by-hand step stops
 > scaling. Backlog row: [plan.md → BETA → MANUAL-1](../plan.md#manual-1).
-> ⚠️ _Changed 2026-12-16:_ the maintainer decided ten rows early, for Beta 1 (A1, A3 to A5, B1, B2,
-> C1, D1, D2, E1; [G1 spec § Delta 9](./beta-1-g1-first-invited-family.md)). Their Proposal cells
-> say "Decided". The other rows are still the discussion after Beta 1's exit.
+> ⚠️ _Changed 2026-12-16:_ the maintainer decided nine rows early, for Beta 1 (A1, A3 to A5, B1, B2,
+> D1, D2, E1; [G1 spec § Delta 9](./beta-1-g1-first-invited-family.md)). Their Proposal cells say
+> "Decided". For the consent rows (C1, C2, B3), consent is being re-decided
+> (process/audience-13-plus). The other rows are still the discussion after Beta 1's exit.
 >
 > _Roadmap alignment (2026-12-12): checked against the private roadmap; nothing to add here. The
 > joining rows below belong to gate 2's in-app invites and `INVITE-1`; deletion belongs to `DEL-1`;
@@ -45,18 +46,18 @@ Precondition 1).
 
 ## B. Retention: clearing what should not be kept
 
-| #   | Process                                                                      | Today                                                                                                                                                       | Owner                                                   | Proposal                                                                                                                                                                                      |
-| --- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| B1  | Clearing the waitlist                                                        | Closed in December 2026; entries made before then are removed by hand in Clerk: on invite, every 30 days and on request (runbooks → "Clear the waitlist")   | none: `PURGE-1`'s waitlist half is dropped (2026-12-16) | **Decided 2026-12-16:** **Keep**, once: the entries from before the close are cleared by hand, and `PURGE-1`'s waitlist half (its PR 2) is not built                                          |
-| B2  | Purging expired unused admissions                                            | Weekly, by hand, once the admit correction's purge exists (runbooks → "Purge expired admissions")                                                           | `PURGE-1`                                               | **Decided 2026-12-16:** **Job that reminds; a person deletes** (`PURGE-1` option A), while the form lives in Drive. `PURGE-1` PR 1 is built after the invite; until then, a calendar reminder |
-| B3  | Deleting the consent form and its email thread for an adult who never set up | By hand in Drive and the mailbox, with a judgement about whether the signer was admitted at another address (runbooks → "Purge expired admissions", step 1) | none                                                    | **Keep** while forms live in Drive: the judgement is the control. Disappears if consent moves in-app (C1)                                                                                     |
+| #   | Process                                                                      | Today                                                                                                                                                       | Owner                                                   | Proposal                                                                                                                                                       |
+| --- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| B1  | Clearing the waitlist                                                        | Closed in December 2026; entries made before then are removed by hand in Clerk: on invite, every 30 days and on request (runbooks → "Clear the waitlist")   | none: `PURGE-1`'s waitlist half is dropped (2026-12-16) | **Decided 2026-12-16:** **Keep**, once: the entries from before the close are cleared by hand, and `PURGE-1`'s waitlist half (its PR 2) is not built           |
+| B2  | Purging expired unused admissions                                            | Weekly, by hand, once the admit correction's purge exists (runbooks → "Purge expired admissions")                                                           | `PURGE-1`                                               | **Decided 2026-12-16:** **Job that reminds; a person deletes** (`PURGE-1` option A). `PURGE-1` PR 1 is built after the invite; until then, a calendar reminder |
+| B3  | Deleting the consent form and its email thread for an adult who never set up | By hand in Drive and the mailbox, with a judgement about whether the signer was admitted at another address (runbooks → "Purge expired admissions", step 1) | none                                                    | **Keep** while forms live in Drive: the judgement is the control. Disappears if consent moves in-app (C1)                                                      |
 
 ## C. Consent
 
-| #   | Process             | Today                                                                                                                                                 | Owner                                                                                                                    | Proposal                                                                                                                                                                                                                                      |
-| --- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| C1  | Giving consent      | One signed form per household, exchanged by email and held in Google Drive; no child is added before it is back (spec D18)                            | after Beta 1, only if a legal read allows ([G1 spec § Delta 9](./beta-1-g1-first-invited-family.md)); **no backlog row** | **Decided 2026-12-16:** **Keep** the signed form through Beta 1 (spec D18). A legal read is commissioned now, with the decision draft's eleven questions; if it allows an in-app record, the **Flow** is built after Beta 1, before the Pilot |
-| C2  | Withdrawing consent | A runbook that picks household or athlete erasure, runs it, then clears Drive, the mailbox and the waitlist (runbooks → "A family withdraws consent") | none                                                                                                                     | **Flow** once C1 and D1 exist: withdrawing is deleting with the reason recorded                                                                                                                                                               |
+| #   | Process             | Today                                                                                                                                                 | Owner                                                                        | Proposal                                                                                            |
+| --- | ------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| C1  | Giving consent      | One signed form per household, exchanged by email and held in Google Drive; no child is added before it is back (spec D18)                            | gate 2, "an in-app consent record" (spec § Out of scope); **no backlog row** | **Flow**, if a legal read allows an in-app record to replace the signed form. That read comes first |
+| C2  | Withdrawing consent | A runbook that picks household or athlete erasure, runs it, then clears Drive, the mailbox and the waitlist (runbooks → "A family withdraws consent") | none                                                                         | **Flow** once C1 and D1 exist: withdrawing is deleting with the reason recorded                     |
 
 ## D. Deleting
 
@@ -103,13 +104,14 @@ stopgap whose replacement shipped is gone. No tech-debt row is filed for these.
 ## What the discussion has to decide
 
 1. **For each row, Flow, Job or Keep,** starting from the proposal above.
-2. **Who owns the rows with no owner:** A4 and A5 (member removal, roles) and C2 (withdrawal).
-   Each becomes a backlog row or a line in gate 2's spec, or is recorded as Keep. ⚠️ _Changed
-   2026-12-16:_ A3, C1, D2 and E1 are decided (their Proposal cells).
+2. **Who owns the rows with no owner:** A3 to A5 (in-app invites, member removal, roles), C1 and C2
+   (in-app consent), E1 (household rename), and whether `DEL-1`'s plan builds D2 (its decision 3
+   already covers the case). Each becomes a backlog row or a line in gate 2's spec, or is recorded
+   as Keep. ⚠️ _Changed 2026-12-16:_ A3, D2 and E1 are decided (their Proposal cells).
 3. **The order,** against the Pilot: which of these must be a flow before a club's 50–70 athletes,
    and which can stay by hand for a handful of families.
 4. **The legal read for C1:** whether an in-app consent record can stand in for the signed form.
-   ⚠️ _Changed 2026-12-16:_ commissioned; spec D18 stands until it answers.
+   ⚠️ _Changed 2026-12-16:_ consent is being re-decided (process/audience-13-plus).
 
 ## What this inventory is not
 
