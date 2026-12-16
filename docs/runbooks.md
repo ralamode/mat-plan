@@ -2169,6 +2169,7 @@ WITH h AS (SELECT id FROM households WHERE public_id = :'household_public_id'),
 | (g)    | Another household's entry naming one of H's prescriptions                                     | A correction clears `prescription_id`, `prescribed_snapshot` and the superset's `prescription_group` |
 | (h)    | An assignment whose athlete and program are in different households, either in H              | A correction hard-deletes the assignment and its weekday rows                                        |
 | (i)    | _Retired from the procedure:_ an entry in another profile's session. A diagnostic, not a gate | None here; see below                                                                                 |
+| (j)    | Another household's move recorded by one of H's members                                       | A correction clears `moved_by` on that move (it keeps standing with no actor)                        |
 
 Every remedy except (d)'s repoint is a **guarded correction** (AGENTS.md → "Start here"), never a
 hand write, and the defect that made the row gets its own PR: no writer makes any of these rows. None
@@ -2229,11 +2230,19 @@ SELECT a.id FROM program_assignments a
    AND (a.profile_id IN (SELECT id FROM p) OR pb.id IN (SELECT id FROM b));
 -- (i) Retired; a diagnostic only (see below). Any household.
 SELECT e.id FROM entries e JOIN sessions s ON s.id = e.session_id WHERE s.profile_id <> e.profile_id;
+-- (j) preflight.ts movesRecordedAcross: a move whose athlete is in another household than the
+--     member of H who recorded it. (H's move recorded by another household's member is H's row and
+--     goes with H, so it is not counted.)
+SELECT m.id FROM workout_moves m
+  JOIN profiles pr ON pr.id = m.profile_id
+  JOIN household_members hm ON hm.id = m.moved_by
+ WHERE pr.household_id <> hm.household_id AND hm.household_id = (SELECT id FROM h);
 ```
 
-**Why (e), (f) and (g) stop the procedure although nothing aborts.** Their pointers are
-`ON DELETE SET NULL`, so the delete would rewrite another household's row **silently** and leave H's
-typed text (a workout's name, a prescription's snapshot) on another family's child's log. The
+**Why (e), (f), (g) and (j) stop the procedure although nothing aborts.** Their pointers are
+`ON DELETE SET NULL`, so the delete would rewrite another household's row **silently**: (e)–(g)
+leave H's typed text (a workout's name, a prescription's snapshot) on another family's child's log,
+and (j) erases who recorded another family's move. The
 decision is to keep none of H's text (ADR 0007 A2 §8); the (d) repoint's name, below, is the one
 exception _(maintainer, 2026-12-05)_. `db:verify` proves each join finds a planted
 row (`verify/schema.ts` → FAM-1 4a-i and 4a-ii); it runs on PGlite, so the script's count is the
@@ -2452,8 +2461,8 @@ section's steps 6–8 replace this step.
 ### What the script deletes, and in what order (reference)
 
 The order is child-before-parent and is not arbitrary. It is code in
-[`packages/db/src/erasure/graph.ts`](../packages/db/src/erasure/graph.ts) (`HOUSEHOLD_GRAPH`, rows
-1-21 in this order), which `db:verify` holds against the catalog (`PRIV-3` P1 and P2: every
+[`packages/db/src/erasure/graph.ts`](../packages/db/src/erasure/graph.ts) (`HOUSEHOLD_GRAPH`, the 23
+rows below, in this order), which `db:verify` holds against the catalog (`PRIV-3` P1 and P2: every
 per-household table is in it, child before parent, and every foreign key that does not abort is
 accounted for). This table is its reading copy; the row numbers are the "step 11" and "step 13" that
 code and migrations cite. `entries` carries FKs to **both** `sessions` and `supersets`, so it precedes
@@ -2468,6 +2477,7 @@ both.
 | 5   | `sessions`                    | `profile_id` ∈ H                                                                          |
 | 6   | `day_readiness`               | `profile_id` ∈ H                                                                          |
 | 7   | `ramp_targets`                | `profile_id` ∈ H                                                                          |
+| 7a  | `workout_moves`               | `profile_id` ∈ H **AND** `assignment_id` ∈ 9d's set — **BETA1-G1 (c); before 9b and 9d**  |
 | 8   | `prescription_targets`        | `profile_id` ∈ H **AND** `prescription_id` ∈ prescriptions of H                           |
 | 8a  | `prescription_quantities`     | `prescription_id` ∈ prescriptions of H — **FAM-1 4b; before 9**                           |
 | 9   | `prescriptions`               | `block_id` ∈ program_blocks of H                                                          |
@@ -2481,14 +2491,15 @@ both.
 | 11  | **`movements`**               | `household_id` = H — **TEN-2a; see below**                                                |
 | 12  | `profiles`                    | `household_id` = H                                                                        |
 | 13  | **`household_members`**       | `household_id` = H — **AUTH-1 1b; see below**                                             |
+| 13a | `admissions`                  | `household_id` = H (an unused create admission names none) — **BETA1-G1 (d)**             |
 | 14  | `households`                  | `id` = H                                                                                  |
 
-**Rows 1–8, 9c, 9d and 12 are also ["Erase one athlete"](#erase-one-athlete-fam-1-step-5)'s
+**Rows 1–7, 7a, 8, 9c, 9d and 12 are also ["Erase one athlete"](#erase-one-athlete-fam-1-step-5)'s
 tables** (`ATHLETE_GRAPH`), each scoped there to one athlete. Since `PRIV-3` 3-ii this is the only
-step table in this file: a new table an athlete's rows reach (migration (c)'s `workout_moves`, for
-one) gets its row here, and its place in both lists in `graph.ts`.
+step table in this file: a new table an athlete's rows reach (as migration (c)'s `workout_moves`, row
+7a, did) gets its row here, and its place in both lists in `graph.ts`.
 
-**Steps 8a, 9a–9d, 10a and 10b are lettered, not numbered**, so every "step 11" and "step 14" cited across the
+**Steps 7a, 8a, 9a–9d, 10a, 10b and 13a are lettered, not numbered**, so every "step 11" and "step 14" cited across the
 repo still names the same table. A week slot references its workout through a composite FK, and a
 workout references its block, both `NO ACTION`: out of order, the delete raises `23503` and the
 transaction rolls back (`db:verify` proves both refusals and the order that commits). FAM-1 4b adds
@@ -2518,9 +2529,10 @@ the same way.** The FK `household_members.household_id → households.id` is `ON
 give: a cascade reports nothing, and **the counts are the proof**. `db:verify` asserts that steps 13
 then 14 **commit** and leave zero rows for H; it does not run this whole table. What it proves is the
 graph in `packages/db/src/erasure/graph.ts` (`PRIV-3` P1 and P2): every per-household table is in it,
-child before parent, and every foreign key that does not abort is accounted for. Rows 8 and 9d are
+child before parent, and every foreign key that does not abort is accounted for. Rows 7a, 8 and 9d are
 `AND` so that a row straddling two households is left and its parent's delete aborts `23503`, instead
-of another family's row being deleted (pre-flights (a) and (h) refuse it first).
+of another family's row being deleted (pre-flights (a) and (h) refuse a straddling target or
+assignment first; a straddling move is left for that abort).
 
 🔴 **Step 11 (`movements`) is new at `TEN-2a`, and without it this whole procedure aborts.** Migration
 `0015` added `movements.household_id` with `ON DELETE NO ACTION`, so from the first non-NULL value the
@@ -2572,12 +2584,12 @@ because a dated zero is not an invariant.
 **`deleted_at` appears in no `WHERE`.** This is the documented inversion of corrections README rules 2
 and 5: for a deletion, existence _is_ the guard, and soft-deleted rows are exactly what must go.
 
-Every FK except the two cascades and three `ON DELETE SET NULL` pointers is `NO ACTION`, so a table
+Every FK except the two cascades and four `ON DELETE SET NULL` pointers is `NO ACTION`, so a table
 this procedure missed would have aborted the transaction rather than silently orphaning rows; that is
-a real safety property, not a hope. The three SET NULL pointers (`workouts.copied_from_workout_id`,
-FAM-1 4a-i; `sessions.workout_id` and `entries.prescription_id`, 4a-ii) never fire inside this
-procedure, because their child rows are deleted first (steps 3, 5, 9b); a cross-household one is
-what pre-flight (e)–(g) catches, since SET NULL would rewrite it silently — and
+a real safety property, not a hope. The four SET NULL pointers (`workouts.copied_from_workout_id`,
+FAM-1 4a-i; `sessions.workout_id` and `entries.prescription_id`, 4a-ii; `workout_moves.moved_by`,
+BETA1-G1 (c)) never fire inside this procedure, because their child rows are deleted first (steps 3,
+5, 7a, 9b); a cross-household one is what pre-flights (e)–(g) and (j) catch, since SET NULL would rewrite it silently — and
 `movements.household_id` is exactly that property firing, which is why step 11 exists.
 
 A `40P01` (a deadlock with an app write on the same athlete) has rolled the whole transaction back;
@@ -2590,13 +2602,13 @@ aborts one side; if it is the erasure, re-run from the dry run.
 
 One transaction, the script's, so a partial failure rolls back whole; the one outcome it cannot
 report is a failure at `COMMIT`, which is step 4b. Targeted by `public_id`. Idempotent by nature — a
-second run finds nothing and says `NOT FOUND`. Every FK into these tables is `NO ACTION` except five, each
+second run finds nothing and says `NOT FOUND`. Every FK into these tables is `NO ACTION` except six, each
 named with its guard in `NON_ABORTING_EDGES` (`packages/db/src/erasure/graph.ts`): two cascades
-(`entry_sets`, `entry_set_quantities`) and three `SET NULL` keys guarded by pre-flights (e), (f) and
-(g). So a table this procedure missed aborts the transaction rather than silently orphaning rows.
+(`entry_sets`, `entry_set_quantities`) and four `SET NULL` keys guarded by pre-flights (e), (f), (g)
+and (j). So a table this procedure missed aborts the transaction rather than silently orphaning rows.
 
-**Blast radius is one household.** Steps 8 and 9d are the two predicates that name two parents, and
-each requires both to be H's (`AND`). A row straddling two households is therefore left, the delete
+**Blast radius is one household.** Steps 7a, 8 and 9d are the three predicates that name two
+parents, and each requires both to be H's (`AND`). A row straddling two households is therefore left, the delete
 of its parent aborts `23503`, and the whole transaction rolls back: it fails closed rather than
 deleting another family's row. Pre-flights (a) and (h) find such a row before the transaction does.
 
@@ -3211,13 +3223,13 @@ step.
 
 ### What the script deletes (reference)
 
-The household section's table is this erasure's too: its rows 1–8, 9c, 9d and 12, in that order,
+The household section's table is this erasure's too: its rows 1–7, 7a, 8, 9c, 9d and 12, in that order,
 each scoped to the one athlete (their own `profile_id`, or through their entries, sessions and
 assignments) and to the household. That list is `ATHLETE_GRAPH` in
 [`packages/db/src/erasure/graph.ts`](../packages/db/src/erasure/graph.ts), and `db:verify` (P2)
 requires it to be the graph's athlete-grain tables in graph order. There is no second table here: a
-new table an athlete's rows reach (migration (c)'s `workout_moves`, for one) gets one row in the
-household table and an entry in `ATHLETE_GRAPH`. `prescription_targets` is deleted by its athlete's
+new table an athlete's rows reach (as migration (c)'s `workout_moves`, row 7a, did) gets one row in
+the household table and an entry in `ATHLETE_GRAPH`. `prescription_targets` is deleted by its athlete's
 arm only: the household's prescriptions stay. No `deleted_at` filter anywhere: a hidden row is a row
 the erasure removes, and a hidden athlete of the household is erased like a live one.
 
@@ -3377,7 +3389,7 @@ write) has rolled everything back: re-run the transaction from the top.
 -- STOP 1 (must be 0): rows of ANOTHER household on this program, the household delete's (a), (e),
 -- (f), (g) and (h): a target or an assignment for a profile outside H, an entry of theirs logged
 -- against its prescription, a copy of its workout in their program, or their session naming its
--- workout. No writer makes one. STOP, and clear the stray row with a correction first ((g)'s
+-- workout; and their move of its workout (the script's `moves`). No writer makes one. STOP, and clear the stray row with a correction first ((g)'s
 -- correction clears the entry's prescription_id, prescribed_snapshot and its superset's
 -- prescription_group, which are H's text).
 SELECT 'target' k, t.id FROM prescription_targets t
@@ -3393,13 +3405,16 @@ UNION ALL SELECT 'copy', c.id FROM workouts c
  WHERE src.block_id = :B AND cb.household_id <> :H
 UNION ALL SELECT 'session', s.id FROM sessions s
   JOIN workouts w ON w.id = s.workout_id JOIN profiles p ON p.id = s.profile_id
+ WHERE w.block_id = :B AND p.household_id <> :H
+UNION ALL SELECT 'move', m.id FROM workout_moves m
+  JOIN workouts w ON w.id = m.workout_id JOIN profiles p ON p.id = m.profile_id
  WHERE w.block_id = :B AND p.household_id <> :H;
 
 -- REPORT (not a stop). Told to the requester at step 0, and removed only if the requester accepts
 -- changing these athletes' data with it known.
 -- (1) Who is on it, or was: every assignment row, open, closed or hidden. Removing the program takes
---     each athlete off it and removes the record of when they were on it (NO ACTION, so these rows are
---     deleted, never left). An ADULT athlete in this list is told on their own channel before the
+--     each athlete off it and removes the record of when they were on it, and of any day its workouts
+--     were moved to (NO ACTION, so these rows are deleted, never left). An ADULT athlete in this list is told on their own channel before the
 --     removal, because that record is theirs (notice.md, "What gets logged"); they cannot cancel it.
 SELECT a.profile_id, p.kind, a.active_from, a.active_to, a.deleted_at
   FROM program_assignments a JOIN profiles p ON p.id = a.profile_id
@@ -3440,17 +3455,18 @@ athlete"](#erase-one-athlete-fam-1-step-5) → step 5a in a sitting of its own: 
 (one shell, each value by hidden prompt, merges to `main` frozen) with only the household id (taken
 as "Erase one athlete" step 0 takes it, from the requester's own sign-in, never from the program row
 or a link in the request), the list and the direct string, and this section's restore branch (held 3 days) cut first. Report (3)'s
-copies are the ones its dry run lists. A program someone is or was on, has a target on, or has logged
-against, is refused by the script (a `pre-flight (…)` line): that one is this section's hand
+copies are the ones its dry run lists. A program someone is or was on, has a target on, has moved a workout of,
+or has logged against, is refused by the script (a `pre-flight (…)` line): that one is this section's hand
 transaction, told who and accepted.
 
 **Apply.** Lock first: `SELECT id FROM program_blocks WHERE id = :B AND household_id = :H AND kind =
-'template' FOR UPDATE;` (one row, or `ROLLBACK`), then `SELECT id FROM workouts WHERE block_id = :B FOR UPDATE;` and `SELECT id FROM prescriptions WHERE block_id = :B FOR UPDATE;`. The first stops an assignment or a program edit; the other two stop a session or entry being logged against it (the row writer locks no program row, but each insert's FK check waits on these). A write that waited fails `23503` once this commits. Then, in the household delete's order (rows 8–10),
-restricted to `:B`. Steps a and g keep the household delete's `AND` (rows 8 and 9d), so a row of another
-household that landed after STOP 1 aborts `23503` instead of being deleted:
+'template' FOR UPDATE;` (one row, or `ROLLBACK`), then `SELECT id FROM workouts WHERE block_id = :B FOR UPDATE;` and `SELECT id FROM prescriptions WHERE block_id = :B FOR UPDATE;`. The first stops an assignment or a program edit; the other two stop a session or entry being logged against it (the row writer locks no program row, but each insert's FK check waits on these). A write that waited fails `23503` once this commits. Then, in the household delete's order (rows 7a–10),
+restricted to `:B`. Steps 0, a and g keep the household delete's `AND` (rows 7a, 8 and 9d), so a row of
+another household that landed after STOP 1 aborts `23503` instead of being deleted:
 
 | Step | Table                         | Scoped by                                                                      |
 | ---- | ----------------------------- | ------------------------------------------------------------------------------ |
+| 0    | `workout_moves`               | `workout_id` ∈ workouts of `:B` AND `profile_id` ∈ H                           |
 | a    | `prescription_targets`        | `prescription_id` ∈ prescriptions of `:B` AND `profile_id` ∈ H                 |
 | b    | `prescription_quantities`     | `prescription_id` ∈ prescriptions of `:B`                                      |
 | c    | `prescriptions`               | `block_id` = `:B`                                                              |
@@ -3486,7 +3502,9 @@ UNION ALL SELECT 'entry', e.id FROM entries e
 UNION ALL SELECT 'copy', c.id FROM workouts c JOIN program_blocks cb ON cb.id = c.block_id
  WHERE c.copied_from_workout_id = :W AND cb.household_id <> :H
 UNION ALL SELECT 'session', s.id FROM sessions s JOIN profiles p ON p.id = s.profile_id
- WHERE s.workout_id = :W AND p.household_id <> :H;
+ WHERE s.workout_id = :W AND p.household_id <> :H
+UNION ALL SELECT 'move', m.id FROM workout_moves m JOIN profiles p ON p.id = m.profile_id
+ WHERE m.workout_id = :W AND p.household_id <> :H;
 
 -- REPORT (2): who trained on it, and what stays on their logs (as the program case's (2)).
 SELECT 'sessions' k, s.profile_id, count(*) FROM sessions s JOIN profiles p ON p.id = s.profile_id
@@ -3509,8 +3527,8 @@ SELECT m.id, m.public_id FROM movements m
 ```
 
 **When every check reads 0, run the script, not the transaction below**: `remove-workout`
-(`PRIV-3` 3c-ii). It checks what STOP 1 checks, and the household's own rows too: a target, session
-or entry on the workout, and a copy of it in another household, each counted in two halves, `own`
+(`PRIV-3` 3c-ii). It checks what STOP 1 checks, and the household's own rows too: a target, session,
+entry or move (`moves`, a day it was moved to) on the workout, and a copy of it in another household, each counted in two halves, `own`
 (the household's) and `foreign` (any other household's); and another household's athlete assigned
 to the program (open, closed or hidden), `foreign` only. In a sitting of its own under ["Erase one
 athlete"](#erase-one-athlete-fam-1-step-5) → step 2's rules (one shell, each value by hidden prompt,
@@ -3531,7 +3549,7 @@ name.** Read:
 
 - The same `target:` as the ledger's host, `production pin: yes`, and no `migration check:` line.
 - The halves, each check's `own` (the household's rows) and `foreign` (any other household's):
-  `pre-flight checks (own/foreign): assignments 0/n, targets n/n, sessions n/n, entries n/n, copies 0/n`.
+  `pre-flight checks (own/foreign): assignments 0/n, targets n/n, sessions n/n, entries n/n, copies 0/n, moves n/n`.
   `assignments` and `copies` count only another household's: the household's own athletes on the
   program are the `on the program:` line below, and its own copies are kept.
 - **A `pre-flight (…, foreign) …: --apply WILL refuse` line:** another household's row. Tell the
@@ -3583,6 +3601,7 @@ its assignment arm guards no key, so a row that landed since would not abort the
 
 | Step | Table                     | Scoped by                                                      |
 | ---- | ------------------------- | -------------------------------------------------------------- |
+| 0    | `workout_moves`           | `workout_id` = `:W` AND `profile_id` ∈ H                       |
 | a    | `prescription_targets`    | `prescription_id` ∈ prescriptions of `:W` AND `profile_id` ∈ H |
 | b    | `prescription_quantities` | `prescription_id` ∈ prescriptions of `:W`                      |
 | c    | `prescriptions`           | `workout_id` = `:W` AND `block_id` = `:B`                      |

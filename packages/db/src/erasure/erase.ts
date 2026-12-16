@@ -1097,6 +1097,7 @@ const ATHLETE_OWNER = {
   sessions: sql`${schema.sessions.profileId}`,
   day_readiness: sql`${schema.dayReadiness.profileId}`,
   ramp_targets: sql`${schema.rampTargets.profileId}`,
+  workout_moves: sql`${schema.workoutMoves.profileId}`,
   prescription_targets: sql`${schema.prescriptionTargets.profileId}`,
   program_assignment_weekdays: sql`(SELECT a.profile_id FROM program_assignments a WHERE a.id = ${schema.programAssignmentWeekdays.assignmentId})`,
   program_assignments: sql`${schema.programAssignments.profileId}`,

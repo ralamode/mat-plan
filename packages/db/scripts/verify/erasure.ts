@@ -6,6 +6,7 @@ import {
   GATE_COLORS,
   HOUSEHOLD_ROLE,
   MODALITY,
+  MOVE_REASONS,
   MOVEMENT_PATTERNS,
   MOVEMENT_SEED_PUBLIC_IDS,
   MUSCLE_ROLE,
@@ -138,6 +139,7 @@ import {
   type Halves,
   ITEM_PREFLIGHT_CHECKS,
   type ItemPreflightCheck,
+  movesRecordedAcrossHouseholds,
   PREFLIGHT_CHECKS,
   type PreflightCheck,
   type PreflightHalf,
@@ -458,6 +460,40 @@ async function idsMatching(tx: VerifyTx, g: (typeof HOUSEHOLD_GRAPH)[number], wh
   );
 }
 
+/**
+ * A move of `workoutId` for a profile on an assignment (Beta 1 G1 chunk 1 (c)). No writer stores one
+ * yet (chunk 2w), so it is planted as the schema allows: the profile, the assignment and the workout
+ * are taken as given, so a straddling row is one call. Returns its id.
+ */
+async function plantMove(
+  tx: VerifyTx,
+  row: {
+    profileId: number;
+    assignmentId: number;
+    workoutId: number;
+    movedBy?: number | null;
+    firstDueDay?: string;
+    toDay?: string;
+  },
+): Promise<number> {
+  const day = row.firstDueDay ?? '2026-11-16';
+  const [m] = await tx
+    .insert(schema.workoutMoves)
+    .values({
+      changeId: newId(),
+      profileId: row.profileId,
+      assignmentId: row.assignmentId,
+      workoutId: row.workoutId,
+      firstDueDay: day,
+      fromDay: day,
+      toDay: row.toDay ?? '2026-11-17',
+      reason: MOVE_REASONS[0],
+      movedBy: row.movedBy ?? null,
+    })
+    .returning({ id: schema.workoutMoves.id });
+  return m.id;
+}
+
 async function householdOf(tx: VerifyTx, blockId: number): Promise<number> {
   const [{ householdId }] = await tx
     .select({ householdId: schema.programBlocks.householdId })
@@ -586,6 +622,16 @@ export async function populateEveryGraphTable(
     .from(schema.programAssignmentWeekdays)
     .where(eq(schema.programAssignmentWeekdays.assignmentId, assignment));
   plant(schema.programAssignmentWeekdays, weekday.id);
+  // Beta 1 G1 chunk 1 (c): the athlete's move of the workout, recorded by the household's member.
+  plant(
+    schema.workoutMoves,
+    await plantMove(tx, {
+      profileId: kid,
+      assignmentId: assignment,
+      workoutId: workout.id,
+      movedBy: member.id,
+    }),
+  );
 
   const [{ metricKey }] = await tx
     .select({ metricKey: schema.metricDefinitions.key })
@@ -744,6 +790,20 @@ async function verifyHouseholdPartition({ A_SCOPE, B_SCOPE }: VerifyContext): Pr
       .select({ id: schema.programAssignmentWeekdays.id })
       .from(schema.programAssignmentWeekdays)
       .where(eq(schema.programAssignmentWeekdays.assignmentId, paStraddle));
+    // Beta 1 G1 chunk 1 (c): A's athlete's moves of B's workout, on the straddling assignment and on
+    // B's own athlete's assignment. Each is matched by neither, so dropping either conjunct of the
+    // move's predicate reddens one of them (mutation 1003 drops the assignment's).
+    const bWorkout = planted.get('workouts')![0];
+    const moveOnStraddle = await plantMove(tx, {
+      profileId: aKid,
+      assignmentId: paStraddle,
+      workoutId: bWorkout,
+    });
+    const moveOnB = await plantMove(tx, {
+      profileId: aKid,
+      assignmentId: planted.get('program_assignments')![0],
+      workoutId: bWorkout,
+    });
     const byName = (name: string) => HOUSEHOLD_GRAPH.find((g) => graphTableName(g.table) === name)!;
 
     // (c) first: a straddle is the narrowest witness of an `AND` widened to `OR`.
@@ -751,6 +811,8 @@ async function verifyHouseholdPartition({ A_SCOPE, B_SCOPE }: VerifyContext): Pr
       ['prescription_targets', ptStraddle.id],
       ['program_assignments', paStraddle],
       ['program_assignment_weekdays', paStraddleWeekday.id],
+      ['workout_moves', moveOnStraddle],
+      ['workout_moves', moveOnB],
     ] as const) {
       const g = byName(name);
       for (const [side, scope] of [
@@ -856,7 +918,7 @@ async function verifyHouseholdPartition({ A_SCOPE, B_SCOPE }: VerifyContext): Pr
       );
     }
     console.log(
-      `✓ PRIV-3 1: P7 with B holding a row in all ${GRAPH_NAMES.length} graph tables, no row is matched by both A and B, each planted row by B alone, and both straddles by neither; hidden and live alike (${hidden.length} soft-delete tables)`,
+      `✓ PRIV-3 1: P7 with B holding a row in all ${GRAPH_NAMES.length} graph tables, no row is matched by both A and B, each planted row by B alone, and every straddle by neither; hidden and live alike (${hidden.length} soft-delete tables)`,
     );
 
     // ── P8: at athlete grain, the household form and step 5's scope select the same rows ──────────
@@ -1533,6 +1595,25 @@ async function verifyPreflightsRefuse(): Promise<void> {
           return null;
         },
       },
+      {
+        // Beta 1 G1 chunk 1 (c): `moved_by` is `SET NULL`, so without (j) H's erasure would erase
+        // who recorded K's move.
+        check: 'j',
+        what: "K's athlete's move recorded by H's member",
+        plant: async (sp) => {
+          const id = one(K, 'workout_moves');
+          await sp
+            .update(schema.workoutMoves)
+            .set({ movedBy: one(H, 'household_members') })
+            .where(eq(schema.workoutMoves.id, id));
+          return {
+            table: schema.workoutMoves,
+            id,
+            column: 'moved_by',
+            value: one(H, 'household_members'),
+          };
+        },
+      },
     ];
 
     for (const c of cases) {
@@ -1549,6 +1630,13 @@ async function verifyPreflightsRefuse(): Promise<void> {
           thrown instanceof ErasurePreflightRefused && thrown.check === c.check,
           `PRIV-3 2a: P4 (${c.check}) ${c.what} refuses the erasure, naming (${c.check}) (threw: ${String((thrown as Error)?.message).slice(0, 120)})`,
         );
+        if (c.check === 'j') {
+          assert.equal(
+            thrown.count,
+            1,
+            `PRIV-3 2a: P4 (${c.check}) ${c.what} refuses with its count`,
+          );
+        }
         assert.deepEqual(
           [await idsByTable(sp, H_SCOPE), await idsByTable(sp, K_SCOPE)],
           before,
@@ -1567,6 +1655,13 @@ async function verifyPreflightsRefuse(): Promise<void> {
           [c.check],
           `PRIV-3 2a: P4 (${c.check}) the dry run reports (${c.check}) alone`,
         );
+        if (c.check === 'j') {
+          assert.equal(
+            dry.preflights[c.check],
+            1,
+            `PRIV-3 2a: P4 (${c.check}) the dry run counts it once`,
+          );
+        }
       }, tx);
     }
 
@@ -1583,8 +1678,46 @@ async function verifyPreflightsRefuse(): Promise<void> {
         "PRIV-3 2a: P4 (d) K's movement survives H's erasure",
       );
     }, tx);
+    // (j) the other way: H's athlete's move recorded by K's member is H's row, erased with H; K's
+    // member is not touched.
+    await rolledBack(async (sp) => {
+      await sp
+        .update(schema.workoutMoves)
+        .set({ movedBy: one(K, 'household_members') })
+        .where(eq(schema.workoutMoves.id, one(H, 'workout_moves')));
+      await assert.doesNotReject(
+        eraseHousehold(asTx(sp), h, { apply: true, grain: HOUSEHOLD_GRAIN }),
+        "PRIV-3 2a: P4 (j) H's athlete's move recorded by another household's member does not refuse",
+      );
+      assert.deepEqual(
+        [
+          await stillThere(sp, new Map([['workout_moves', [one(H, 'workout_moves')]]])),
+          await stillThere(sp, new Map([['household_members', [one(K, 'household_members')]]])),
+        ],
+        [0, 1],
+        "PRIV-3 2a: P4 (j) H's move is erased with H and K's member survives",
+      );
+    }, tx);
+    // (j)'s census, unscoped (beside (e)–(h)'s): zero on the fixture world, which holds a move of
+    // H's and K's each recorded by its own member, and exactly the planted move once one crosses.
+    await rolledBack(async (sp) => {
+      assert.deepEqual(
+        await movesRecordedAcrossHouseholds(sp),
+        [],
+        'PRIV-3 2a: P4 (j) the census finds no move recorded across households on the fixture world',
+      );
+      await sp
+        .update(schema.workoutMoves)
+        .set({ movedBy: one(H, 'household_members') })
+        .where(eq(schema.workoutMoves.id, one(K, 'workout_moves')));
+      assert.deepEqual(
+        await movesRecordedAcrossHouseholds(sp),
+        [one(K, 'workout_moves')],
+        'PRIV-3 2a: P4 (j) the census finds a move recorded by a member of another household',
+      );
+    }, tx);
     console.log(
-      `✓ PRIV-3 2a: P4 each of ${cases.length} pre-flight cases, planted alone ((a) and (h) both ways, (d) by entry and by prescription), refuses the erasure naming itself and changes nothing (the SET NULL pointers of (e), (f) and (g) included); (d) the other way erases`,
+      `✓ PRIV-3 2a: P4 each of ${cases.length} pre-flight cases, planted alone ((a) and (h) both ways, (d) by entry and by prescription), refuses the erasure naming itself and changes nothing (the SET NULL pointers of (e), (f), (g) and (j) included); (d) and (j) the other way erase`,
     );
   });
 }
@@ -1671,6 +1804,13 @@ async function athleteFamily(tx: VerifyTx, A_SCOPE: HouseholdScope) {
     "PRIV-3 3-i: household A holds a prescription for the athletes' targets",
   );
   const { prescriptionId } = aPrescription;
+  // Beta 1 G1 chunk 1 (c): a workout of the shared program, which each athlete's move names.
+  const movedWorkout = (await insertWorkoutOwnedBy(exec, A_SCOPE, {
+    blockId: sharedBlock,
+    clientId: newId(),
+    name: 'priv-3-3i moved workout',
+    description: null,
+  }))!;
   const [{ metricKey }] = await tx
     .select({ metricKey: schema.metricDefinitions.key })
     .from(schema.metricDefinitions)
@@ -1745,7 +1885,7 @@ async function athleteFamily(tx: VerifyTx, A_SCOPE: HouseholdScope) {
       await mkAssignment(tx, { blockId, profileId: id, idx: i }, WEEKDAYS);
     }
     // A closed and a hidden assignment too: history and a program taken off before it started.
-    await mkAssignment(
+    const closed = await mkAssignment(
       tx,
       {
         blockId: sharedBlock,
@@ -1763,6 +1903,14 @@ async function athleteFamily(tx: VerifyTx, A_SCOPE: HouseholdScope) {
       activeFrom: '2026-12-01',
       deletedAt: new Date(),
     });
+    // A move of the shared program's workout, on the closed assignment (history: a moved day).
+    await plantMove(tx, {
+      profileId: id,
+      assignmentId: closed,
+      workoutId: movedWorkout.id,
+      firstDueDay: '2026-10-05',
+      toDay: '2026-10-06',
+    });
     return { id, sessionId, supersetId: ss.id };
   };
   /** The rows `athlete(name, blocks)` plants, per table, written out so no count checks itself. */
@@ -1774,6 +1922,7 @@ async function athleteFamily(tx: VerifyTx, A_SCOPE: HouseholdScope) {
     sessions: 1,
     day_readiness: 1,
     ramp_targets: 1,
+    workout_moves: 1,
     prescription_targets: 1,
     program_assignment_weekdays: blocks * WEEKDAYS.length + 1,
     program_assignments: blocks + 2,
@@ -2304,6 +2453,19 @@ async function programFamily(tx: VerifyTx, A_SCOPE: HouseholdScope, B_SCOPE: Hou
   await tx
     .insert(schema.prescriptionTargets)
     .values({ publicId: newId(), prescriptionId: day.prescriptionId, profileId: P.id, load: '50' });
+  /** A profile's first assignment to a block (`athlete`'s open one, written first). */
+  const assignmentOn = async (profileId: number, blockId: number) =>
+    idsOf(
+      await tx.execute(
+        sql`SELECT id FROM program_assignments WHERE profile_id = ${profileId} AND block_id = ${blockId} ORDER BY id LIMIT 1`,
+      ),
+    )[0];
+  // Beta 1 G1 chunk 1 (c): P's move of the listed program's workout, on P's assignment to it.
+  await plantMove(tx, {
+    profileId: P.id,
+    assignmentId: await assignmentOn(P.id, f.onlyP),
+    workoutId: day.workoutId,
+  });
 
   const bBlock = await mkTemplateBlock(asTx(tx), B_SCOPE, 'priv-3-3b-b-program');
   const bDay = await programDay(B_SCOPE, bBlock, 'B', false);
@@ -2341,6 +2503,7 @@ async function programFamily(tx: VerifyTx, A_SCOPE: HouseholdScope, B_SCOPE: Hou
     sessionOn,
     entryOn,
     workout,
+    assignmentOn,
     list: async () => [await publicIdOf(f.onlyP), await publicIdOf(onlyP2)],
   };
 }
@@ -2698,6 +2861,27 @@ async function verifyProgramRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
             name: 'B live copy',
             copiedFromWorkoutId: f.day.workoutId,
             copiedFromProgramName: 'Only P',
+          }),
+      ],
+    ],
+    // Beta 1 G1 chunk 1 (c), R3b-8: a move of another athlete's on a listed program's workout.
+    workout_moves_workout_id_workouts_id_fk: [
+      [
+        "S's move of a listed program's workout, on S's own assignment",
+        async (f, tx) =>
+          plantMove(tx, {
+            profileId: f.S.id,
+            assignmentId: await f.assignmentOn(f.S.id, f.sharedBlock),
+            workoutId: f.day.workoutId,
+          }),
+      ],
+      [
+        "household B's athlete's move of the hidden listed program's hidden workout",
+        async (f, tx) =>
+          plantMove(tx, {
+            profileId: f.bKid,
+            assignmentId: await f.assignmentOn(f.bKid, f.bBlock),
+            workoutId: f.day2.workoutId,
           }),
       ],
     ],
@@ -3170,7 +3354,7 @@ async function workoutFamily(tx: VerifyTx, A_SCOPE: HouseholdScope, B_SCOPE: Hou
 
   const bBlock = await mkTemplateBlock(asTx(tx), B_SCOPE, 'priv-3-3c-i-b-program');
   const bKid = await mkKid(tx, await householdOf(tx, bBlock), 'Workout probe B');
-  await mkAssignment(tx, { blockId: bBlock, profileId: bKid, idx: 0 }, WEEKDAYS);
+  const bOpen = await mkAssignment(tx, { blockId: bBlock, profileId: bKid, idx: 0 }, WEEKDAYS);
   const bW = await p.day(B_SCOPE, bBlock, 'B workout', 0, movementId);
   const bSibling = await p.day(B_SCOPE, bBlock, 'B sibling', 1, movementId);
   const bSession = await p.sessionOn(bKid, bSibling.workoutId);
@@ -3201,6 +3385,8 @@ async function workoutFamily(tx: VerifyTx, A_SCOPE: HouseholdScope, B_SCOPE: Hou
     bKid,
     bW,
     bSession,
+    sOpen,
+    bOpen,
     assignments: await publicIdsOf(tx, 'program_assignments', [sOpen, adultOpen]),
   };
 }
@@ -3509,6 +3695,23 @@ async function verifyWorkoutRemoval({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
               copiedFromProgramName: 'Shared program',
               deletedAt: new Date(),
             }),
+        ],
+      ],
+    },
+    // Beta 1 G1 chunk 1 (c), R3c-7: a move of W refuses, own or foreign.
+    workout_moves_workout_id_workouts_id_fk: {
+      own: [
+        [
+          "S's move of W, on S's open assignment",
+          (f, tx) =>
+            plantMove(tx, { profileId: f.S.id, assignmentId: f.sOpen, workoutId: f.W.workoutId }),
+        ],
+      ],
+      foreign: [
+        [
+          "household B's athlete's move of W",
+          (f, tx) =>
+            plantMove(tx, { profileId: f.bKid, assignmentId: f.bOpen, workoutId: f.W.workoutId }),
         ],
       ],
     },

@@ -1490,7 +1490,7 @@ describe("remove-workout's and remove-item's output and restatement (R3c-3)", ()
   it('a production dry run with every check 0: the halves, the counts, the id block, the digest', () => {
     const at = { apply: false, printIds: true, blocked: false };
     expect(workoutRemovalLines(HH, W, workoutReport(), at).map(lineText)).toEqual([
-      `${HALVES_PREFIX}assignments 0/0, targets 0/0, sessions 0/0, entries 0/0, copies 0/0`,
+      `${HALVES_PREFIX}assignments 0/0, targets 0/0, sessions 0/0, entries 0/0, copies 0/0, moves 0/0`,
       'copies kept: 2; on the program: 3 (adult 1, child 2)',
       WORKOUT_REMOVAL_HEADING,
       `  ${W}`,
