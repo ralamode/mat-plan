@@ -15,8 +15,8 @@
 > **No Claude session connects to production, to Clerk's production instance, or to a branch of
 > either.** Every production step is the maintainer's, written out under § Owed by the maintainer.
 >
-> _Roadmap alignment (2026-12-11, re-read 2026-12-12): this advances `PURGE-1`, which gates "Invite
-> family 1" (gate 1a). It depends on chunk 2w's admit correction and its purge (`BETA1-G1` K13).
+> _Roadmap alignment (2026-12-11, re-read 2026-12-12): this advances `PURGE-1`, which gated "Invite family
+> 1" (gate 1a) until 2026-12-16. It depends on chunk 2w's admit correction and its purge (`BETA1-G1` K13).
 > `DEL-1`'s erase job and `PRIV-3` item 2's purge window `N` share its trigger when they are built.
 > `SEC-5b` has the same unanswered question about who hears of a failed scheduled run. Checked
 > against the private roadmap: nothing to add here._
