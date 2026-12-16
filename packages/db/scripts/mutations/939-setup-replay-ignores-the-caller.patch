@@ -1,11 +1,12 @@
 diff --git a/packages/db/src/writers/setup/setup-household.ts b/packages/db/src/writers/setup/setup-household.ts
+index b9d2cbac..fbc279af 100644
 --- a/packages/db/src/writers/setup/setup-household.ts
 +++ b/packages/db/src/writers/setup/setup-household.ts
-@@ -239,7 +239,6 @@
-       and(
-         eq(schema.admissions.usedClientId, clientId),
-         isNotNull(schema.admissions.usedAt),
--        eq(schema.householdMembers.clerkUserId, clerkUserId),
-         isLiveMembership(),
-       ),
-     )
+@@ -266,7 +266,6 @@ function replayOf(clerkUserId: string, clientId: string): SQL {
+     where ${and(
+       eq(schema.admissions.usedClientId, clientId),
+       isNotNull(schema.admissions.usedAt),
+-      eq(schema.householdMembers.clerkUserId, clerkUserId),
+       isLiveMembership(),
+     )}`;
+ }
