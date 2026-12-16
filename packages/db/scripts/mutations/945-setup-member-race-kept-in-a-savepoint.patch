@@ -1,0 +1,48 @@
+diff --git a/packages/db/src/writers/setup/setup-household.ts b/packages/db/src/writers/setup/setup-household.ts
+index b9d2cbac..bbd8fcc7 100644
+--- a/packages/db/src/writers/setup/setup-household.ts
++++ b/packages/db/src/writers/setup/setup-household.ts
+@@ -154,8 +154,7 @@ export async function setupHousehold(
+       const refusal = await refusalBeforeWriting(tx, caller, email);
+       if (refusal) return refusal;
+       // `refusalBeforeWriting` answers a null email, so an eligible admission has an address.
+-      await makeHousehold(tx, caller, email!, input.name);
+-      return { ok: true, existed: false };
++      return { ok: true, existed: await makeHousehold(tx, caller, email!, input.name) };
+     });
+   } catch (e) {
+     if (!(e instanceof LostAdmission) && !isUniqueViolationOn(e, LOST_RACE_INDEXES)) throw e;
+@@ -230,7 +229,7 @@ async function makeHousehold(
+   caller: Caller,
+   email: string,
+   name: string,
+-): Promise<void> {
++): Promise<boolean> {
+   const [household] = await tx
+     .insert(schema.households)
+     .values({ publicId: newId(), name })
+@@ -247,11 +246,19 @@ async function makeHousehold(
+     .where(isEligibleCreateAdmission(email))
+     .returning({ id: schema.admissions.id });
+   if (!used) throw new LostAdmission();
+-  await insertHouseholdMember(tx, setupScope(household!.id), {
+-    publicId: newId(),
+-    clerkUserId: caller.clerkUserId,
+-    role: HOUSEHOLD_ROLE.owner,
+-  });
++  try {
++    await tx.transaction((sp) =>
++      insertHouseholdMember(sp, setupScope(household!.id), {
++        publicId: newId(),
++        clerkUserId: caller.clerkUserId,
++        role: HOUSEHOLD_ROLE.owner,
++      }),
++    );
++  } catch (e) {
++    if (!isUniqueViolationOn(e, [HOUSEHOLD_MEMBER_CLERK_USER_UNIQUE_INDEX])) throw e;
++    return true;
++  }
++  return false;
+ }
+ 
+ /**
