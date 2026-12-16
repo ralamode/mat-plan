@@ -14,7 +14,7 @@ import { createFakeDayActions } from '@/app/design/program/fakes';
 
 import { DAY_COPY } from './day-copy';
 import { DayScreen } from './day-screen';
-import { card, held, makeMount, press, workout } from './day-test-utils';
+import { card, held, makeMount, notSavedLine, press, workout } from './day-test-utils';
 
 /**
  * FAM-1 12c-iii: a workout finished when the person arrives folds to one line (D38; plan
@@ -402,7 +402,7 @@ describe('a failed Change overtaken by another phone (#773)', () => {
     }
     await act(async () => control.setPlan(next));
     expect(within(workout(w.name)).queryByText(/^Couldn’t save\./)).toBeNull();
-    expect(within(workout(w.name)).getByText(/^Not saved\./)).toBeTruthy();
+    expect(within(workout(w.name)).getByText(notSavedLine)).toBeTruthy();
     expect(field().value).toBe('99');
     expect(collapseButton(w.name)).toBeNull();
   });

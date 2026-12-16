@@ -33,8 +33,8 @@ import { rowName, type useRow } from './use-row';
  * The maintainer's guards (2026-11-16): focus selects the whole number, Escape reverts, and a
  * visible "Changed 30 → 35 · Undo" follows a save. Undo returns the numbers from **before the first
  * Change this visit**, so a typo between two changes is never what comes back. Phones have no
- * Escape, so while a number differs from the stored one the row says "Not saved. Was 30 lb." with
- * a ✕ (cancel) under the ✓.
+ * Escape, so while a number differs from the stored one the row says "Not saved yet. Was 30 lb."
+ * with a ✕ (cancel) under the ✓, and the ✓ looks un-ticked until the Change is sent (`unsaved`).
  *
  * **When a Change is sent: when focus leaves the row from any of its controls** (for anywhere
  * outside both of its table rows), on Enter in its last field, or on its ✓; one amend per row, so
@@ -149,7 +149,7 @@ export function useChange(
   }
   // Another phone's Change to this entry (the same entry, new numbers): a drafted field that
   // equalled what was stored was not an edit, so it is dropped, field by field, never turned into
-  // one that a blur would send over that phone's number ("Not saved. Was 35 lb" for a "30" nobody
+  // one that a blur would send over that phone's number ("Not saved yet. Was 35 lb" for a "30" nobody
   // meant). A field really typed stays. Same entry only: a new one already dropped the draft above.
   // (12c-iii follow-up; the phantom predates the fold, #462.)
   const values = entry?.values ?? null;
@@ -170,14 +170,14 @@ export function useChange(
       !sameValues(values, seenValues)
     ) {
       // A failed save's "Couldn’t save. Still 27.5 lb" names what is no longer stored: it gives way
-      // to the draft's own "Not saved. Was 35 lb". Only a failed save (`counts`): a Reload notice
+      // to the draft's own "Not saved yet. Was 35 lb". Only a failed save (`counts`): a Reload notice
       // leaves no draft, and a failed Undo's draft (typed back) is no edit, so it is dropped below
       // and the line block clears its message.
       if (r.error?.write === 'amend' && r.error.counts) r.clearError();
       const was = textOf(item, seenValues);
       const drafted = Object.keys(draft) as RowField[];
       const typed = drafted.filter((f) => draft[f] !== was[f]);
-      // Said only for a row that showed "Not saved" or "Couldn’t save" (a draft typed back is
+      // Said only for a row that showed "Not saved yet" or "Couldn’t save" (a draft typed back is
       // silent), and never for this phone's own save (its answer is announced by `commit`).
       if (editable && typed.length > 0 && !r.pending && !saving) {
         const now = textOf(item, values);
@@ -406,13 +406,20 @@ export function useChange(
     fields,
     text,
     dirty,
+    /**
+     * A number is typed over and not on its way: the ✓ looks un-ticked (invariant 16), so a filled ✓
+     * never sits beside "Not saved yet". Not `dirty` alone: the draft is kept until a save's answer
+     * (`saving`, cleared with it in one batch), and a save in flight is optimistic, as a first ✓ is,
+     * so it fills at the tap and stays filled into the render that clears the draft.
+     */
+    unsaved: dirty && !saving,
     /** Whether this field holds a number other than the stored one: only it loses the logged look. */
     fieldDirty: (field: RowField) => dirty && changedFields.includes(field),
     /** What the line under the row says when it is not an error: the Change, Undo's, or a kept number. */
     line: shownLine ? { text: lineText(shownLine), canUndo: shownLine.kind === 'changed' } : null,
     /** Undo is offered while a Change's line holds, also beside a failed Undo's message. */
     canUndo: editable && !dirty && line?.kind === 'changed',
-    /** "Not saved. Was 30 lb.": the stored numbers, while the field holds others. */
+    /** "Not saved yet. Was 30 lb.": the stored numbers, while the field holds others. */
     was: dirty && entry ? DAY_COPY.change.notSaved(valuesText(entry.values)) : null,
     /** A Change that failed to save, still typed: the row offers to try again. */
     canRetry: dirty && r.error?.write === 'amend' && !r.error.reload,

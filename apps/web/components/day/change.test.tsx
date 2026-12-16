@@ -14,7 +14,16 @@ import { AMEND_COPY } from '@/lib/constants';
 
 import { ANNOUNCE_TOGETHER_MS } from './announcements';
 import { DAY_COPY, refusalCopy } from './day-copy';
-import { card, describedTexts, held, makeMount, press, status, openFolded } from './day-test-utils';
+import {
+  card,
+  describedTexts,
+  held,
+  makeMount,
+  notSavedLine,
+  press,
+  status,
+  openFolded,
+} from './day-test-utils';
 import { CHANGED_FIELD_CLASS, LOGGED_FIELD_CLASS } from './row-parts';
 import { spokenValues, unitSpoken } from './row-values';
 
@@ -402,6 +411,96 @@ describe('Change: a number that is not saved', () => {
       within(bench()).getByText(refusalCopy(ROW_REFUSAL.bad_value, 'amend').message),
     ).toBeTruthy();
     expect(button(DAY_COPY.reload)).toBeTruthy();
+  });
+});
+
+describe('Change: the ✓ looks un-ticked while a number is not saved (invariant 16)', () => {
+  /** The ✓ as a person sees it and a screen reader hears it: filled with `done` and pressed, or not. */
+  const shown = (tickButton: HTMLElement = benchTick()) => ({
+    pressed: tickButton.getAttribute('aria-pressed'),
+    filled: tickButton.classList.contains('bg-done'),
+  });
+  const LOGGED = { pressed: 'true', filled: true };
+  const UNTICKED = { pressed: 'false', filled: false };
+
+  it('typed over, the ✓ is un-ticked beside "Not saved yet"; typed back, it fills again', () => {
+    mount(yesterdayHalfDone, { change: true });
+    expect(shown()).toEqual(LOGGED);
+    type(load(), '35');
+    expect(within(bench()).getByText(notSavedLine).textContent).toBe(
+      `${DAY_COPY.change.notSaved('27.5 lb × 8')} ${DAY_COPY.change.tickSaves}`,
+    );
+    expect(shown()).toEqual(UNTICKED);
+    type(load(), '27.5');
+    expect(shown()).toEqual(LOGGED);
+  });
+
+  it('a Change on its way fills the ✓ at the tap, dashed while it is sent, and it stays filled', async () => {
+    const gate = held();
+    mount(yesterdayHalfDone, {
+      change: true,
+      wrap: (a) => ({ amendRow: (input) => gate.after(() => a.amendRow(input)) }),
+    });
+    type(load(), '35');
+    await press(benchTick());
+    expect(shown()).toEqual(LOGGED);
+    expect(benchTick().classList).toContain('border-dashed');
+    await gate.resolve();
+    expect(shown()).toEqual(LOGGED);
+    expect(benchTick().classList).not.toContain('border-dashed');
+    expect(within(bench()).getByText(DAY_COPY.change.changed('27.5 lb', '35 lb'))).toBeTruthy();
+  });
+
+  it('a Change sent by leaving the row fills the ✓ the same way', async () => {
+    const gate = held();
+    mount(yesterdayHalfDone, {
+      change: true,
+      wrap: (a) => ({ amendRow: (input) => gate.after(() => a.amendRow(input)) }),
+    });
+    type(load(), '35');
+    await leave(load());
+    expect(shown()).toEqual(LOGGED);
+    await gate.resolve();
+    expect(shown()).toEqual(LOGGED);
+  });
+
+  it('a refused save leaves the ✓ un-ticked beside "Couldn’t save", and the ✕ fills it again', async () => {
+    mount(yesterdayHalfDone, {
+      change: true,
+      wrap: () => ({ amendRow: async () => ({ ok: false, reason: ROW_REFUSAL.retry }) }),
+    });
+    type(load(), '30');
+    await leave(load());
+    expect(within(bench()).getByText(DAY_COPY.change.failed('27.5 lb × 8'))).toBeTruthy();
+    expect(shown()).toEqual(UNTICKED);
+    await press(cancelX());
+    expect(shown()).toEqual(LOGGED);
+  });
+
+  it('the ✕ and Escape each fill it again, with nothing sent', async () => {
+    const { actions } = mount(yesterdayHalfDone, { change: true });
+    type(load(), '35');
+    await press(cancelX());
+    expect(shown()).toEqual(LOGGED);
+    type(load(), '35');
+    expect(shown()).toEqual(UNTICKED);
+    fireEvent.keyDown(load(), { key: 'Escape' });
+    expect(shown()).toEqual(LOGGED);
+    expect(actions.amendRow).not.toHaveBeenCalled();
+  });
+
+  it('a single row’s ✓ follows the same rule', async () => {
+    mount(yesterdayHalfDone, { change: true });
+    openFolded();
+    const splits = card('Morning habits', 'Splits stretch');
+    const splitsTick = () =>
+      within(splits).getByRole('button', { name: DAY_COPY.logLabel('Splits stretch') });
+    expect(shown(splitsTick())).toEqual(LOGGED);
+    const minutes = within(splits).getByRole<HTMLInputElement>('textbox');
+    type(minutes, '6');
+    expect(shown(splitsTick())).toEqual(UNTICKED);
+    await leave(minutes);
+    expect(shown(splitsTick())).toEqual(LOGGED);
   });
 });
 
@@ -1426,7 +1525,7 @@ describe('another phone’s Change over a draft that was not an edit (12c-iii fo
     type(load(), stored);
     await act(async () => control.setPlan(amendedElsewhere(control.plan, 35)));
     expect(load().value).toBe('35');
-    expect(within(bench()).queryByText(/^Not saved\./)).toBeNull();
+    expect(within(bench()).queryByText(notSavedLine)).toBeNull();
     await leave(load());
     expect(control.actions.amendRow).not.toHaveBeenCalled();
   });
