@@ -17,12 +17,13 @@ model. Same singular/plural split the backlog already uses: [`docs/plan.md`](../
 
 ## The specs
 
-| Spec                                                                      | Covers                                                                                                                        |
-| ------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| [`beta-1-g1-first-invited-family`](./beta-1-g1-first-invited-family.md)   | Beta 1 gate 1, the first invited family: the contract, acceptance and chunk order (signed off 2026-11-30)                     |
-| [`v1-22-authoring-program-editing`](./v1-22-authoring-program-editing.md) | Authoring — the program gets a write path (beta-1 §3b, ADR 0005, V1-22 A)                                                     |
-| [`cat-3-movement-library`](./cat-3-movement-library.md)                   | The movement library in Beta 0: taxonomy tables, a reviewed catalog, picker filters and fuzzy search, the fresh start (CAT-3) |
-| [`ladder-1-strength-ladder`](./ladder-1-strength-ladder.md)               | _Proposed, not scheduled_ — feasibility of an adaptive calisthenics ladder (v2; not yet a `write-spec` spec)                  |
+| Spec                                                                              | Covers                                                                                                                                   |
+| --------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| [`beta-1-g1-first-invited-family`](./beta-1-g1-first-invited-family.md)           | Beta 1 gate 1, the first invited family: the contract, acceptance and chunk order (signed off 2026-11-30)                                |
+| [`v1-22-authoring-program-editing`](./v1-22-authoring-program-editing.md)         | Authoring — the program gets a write path (beta-1 §3b, ADR 0005, V1-22 A)                                                                |
+| [`cat-3-movement-library`](./cat-3-movement-library.md)                           | The movement library in Beta 0: taxonomy tables, a reviewed catalog, picker filters and fuzzy search, the fresh start (CAT-3)            |
+| [`manual-1-what-is-still-done-by-hand`](./manual-1-what-is-still-done-by-hand.md) | _Inventory, not scheduled_ — every process still run by hand, with an owner and a proposal each; discussed first after Beta 1 (MANUAL-1) |
+| [`ladder-1-strength-ladder`](./ladder-1-strength-ladder.md)                       | _Proposed, not scheduled_ — feasibility of an adaptive calisthenics ladder (v2; not yet a `write-spec` spec)                             |
 
 A spec that is really about one PR belongs in `plans/`. If you cannot name what the PRs have to agree
 on, there is nothing for a spec to hold.
