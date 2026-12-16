@@ -7,6 +7,11 @@
 > **The PRs:** this plan. PR 1 is the route and its trigger, which delete nothing. PR 2 switches
 > the waitlist clean-up to apply, with the notice, the inventory and the runbook in the same PR
 > (§ The PRs).
+> ⚠️ **Changed 2026-12-16 (maintainer; [G1 spec § Delta 9](../specs/beta-1-g1-first-invited-family.md)):**
+> PR 2 is dropped, because the waitlist half is not built; the entries from before the waitlist
+> closed are cleared once by hand. PR 1 is built after "Invite family 1" and no longer gates it.
+> Q1 is option A. Before PR 1 is built, this plan is re-read for what of the waitlist half it still
+> carries.
 > **No Claude session connects to production, to Clerk's production instance, or to a branch of
 > either.** Every production step is the maintainer's, written out under § Owed by the maintainer.
 >

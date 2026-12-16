@@ -52,7 +52,7 @@ lane-o-onboarding-and-ops:
 
 # Beta 1, gate 1 — the first invited family
 
-> **Status: signed off by the maintainer, 2026-11-30; two Deltas the same day (§ Delta 2, then § Delta 1), a third that changes only the lanes' file lists (§ Delta 3), a fourth on 2026-12-01 for admission (§ Delta 4), and a fifth the same day for chunk 1's merged letters and five launch answers (§ Delta 5); a sixth on 2026-12-09 for the contract freeze (§ Delta 6); a seventh on 2026-12-10 for what the freeze left owed (§ Delta 7); an eighth on 2026-12-11 for the thin slice's share of the live ✓ (§ Delta 8).** Panelled by eight lenses, with a
+> **Status: signed off by the maintainer, 2026-11-30; two Deltas the same day (§ Delta 2, then § Delta 1), a third that changes only the lanes' file lists (§ Delta 3), a fourth on 2026-12-01 for admission (§ Delta 4), and a fifth the same day for chunk 1's merged letters and five launch answers (§ Delta 5); a sixth on 2026-12-09 for the contract freeze (§ Delta 6); a seventh on 2026-12-10 for what the freeze left owed (§ Delta 7); an eighth on 2026-12-11 for the thin slice's share of the live ✓ (§ Delta 8); a ninth on 2026-12-16 for what Beta 1 builds after the invite (§ Delta 9).** Panelled by eight lenses, with a
 > second pass by the four whose findings reshaped it. The maintainer answered the three questions the
 > panel raised, and every finding is reconciled (§ Review-response log). This is the
 > engineering spec for the first household outside the maintainer's own. It executes a product scope
@@ -64,6 +64,51 @@ lane-o-onboarding-and-ops:
 > items: no profile is tied to a login, no age rule is added, and no athlete is pinned to a household
 > (the setup screen binds a login, as AUTH-1 does). `IMPORT-1` and `MCP-1` come after Beta 1.
 > Streaks (`MOT-1`) are gate 2, and read this spec's move facts._
+
+## Delta 2026-12-16 (9) — what Beta 1 builds after the invite, from `MANUAL-1`
+
+**Source.** The maintainer's answers, 2026-12-16, to thirteen questions on which of
+[`MANUAL-1`](./manual-1-what-is-still-done-by-hand.md)'s by-hand processes Beta 1 turns into the
+app. Each answer was the one proposed. **Nothing in gate 1 changes:** no G1a criterion, chunk, shape
+or size moves, and chunk 2w's admit correction (2w2) is built as approved. All the new work lands
+after "Invite family 1"; the [milestone](../milestones/beta-1.md) holds its order and chart, and
+which of it "Widen to 3–5" waits for. Each changed body line is marked
+⚠️ _Changed 2026-12-16, see § Delta 9._
+
+_Roadmap alignment (2026-12-16): advances `MANUAL-1` (rows A1, A3 to A5, B1, B2, C1, D1, D2, E1),
+`DEL-1` and `PURGE-1`. Joining keeps `ID-1` keep-open item 3 (a second membership stays refused); a pending
+deletion is keyed on the household's or the profile's own id (items 3 and 4); no age logic (item 5).
+Checked against the private roadmap: nothing to add here._
+
+1. **The first family is admitted by the CLI.** 2w2 is built as approved (§ Delta 4, D7). After the
+   invite and before the widening, an **operator Admit screen** replaces the CLI, in three PRs: the
+   admit core re-hosted as a runtime module with the CLI as its wrapper; an operator gate (an
+   allowlist of user ids plus step-up; no household id in its input; "has an account" and "holds an
+   admission" give one refusal); the screen. `--recover`, `--fresh` and `--remove` stay on the CLI.
+   Its plan adds the operator kind to ADR 0010 § 1.
+2. **Deleting a household or an athlete is asked for in the app** (`DEL-1`), after the invite and
+   before the widening, in seven PRs: the request, a 7-day pending state and Cancel. During the
+   pause the household works normally, with a banner, and export keeps working. Only the adult who
+   asked can cancel in the app; anyone else writes to the operator, who settles it with the
+   consent-form signer. **The day-7 erase stays the operator's guarded `PRIV-3` run** in Beta 1;
+   automating it is the Pilot's.
+3. **The household can be renamed in Household settings** after the invite, and the name is shown
+   there, in two PRs.
+4. **The second adult joins in the app,** in the first free slot after the invite: G2's last slice
+   moves earlier. It brings joining, revoking a pending invite and step-up on invite. Joiners stay
+   owners (D17), and removing a member stays a correction. Until it ships, a co-parent is bound by
+   `household-claim` (D17).
+5. **Consent stays the signed form** (D18). A legal read is commissioned now. If it allows an in-app
+   record, the record is built after Beta 1, before the Pilot.
+6. **`PURGE-1` leaves the invite's path.** Its PR 2, the waitlist half, is dropped; the entries from
+   before the waitlist closed are cleared once by hand. PR 1, the scheduler, is built after the
+   invite. Unused admissions follow option A: a reminder, and a person deletes.
+7. **No ADR 0010 amendment now.** Each line lands with the PR that needs it.
+8. **A stopgap retires with its replacement** (the CLI admit, `household-claim`, the operator-run
+   erase, calendar reminders): `MANUAL-1` names each pair, and Beta 1's exit criteria check it.
+
+- **The body:** D17; § Out of scope.
+- **Unchanged:** every G1 criterion, chunk and size; § Delta 4's admit correction; D18.
 
 ## Delta 2026-12-11 (8) — the thin slice carries the live ✓'s origins and copy
 
@@ -1716,7 +1761,7 @@ Each is the maintainer's, dated, and not reopened here.
 | D14 | **The picker shows "N picked · View"**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | G1a                           | 2026-11-30               |
 | D15 | **"+ New item" asks** what is counted, then, unless it's "Just ✓", whether weight is usually, sometimes or rarely added, then Total or In each hand. The answers set the type and load class, once                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | G1b                           | 2026-11-30               |
 | D16 | **The G1 starter is The Daily Five**, an editable copy. ⚠️ _Changed 2026-11-30, see § Delta 2:_ the app says **"Drafted with AI help; every rep checked by a person."**, which is true once the maintainer confirms the definition (O5), and **"No set ever goes to failure."** Its review stays internal. It carries no weights. A second tap makes no second copy. There is no default program                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | G1a                           | 2026-11-29, 11-30        |
-| D17 | **Admission is email-bound, single-use and expiring,** and ends in-app where the household is created. The first family's second adult is bound by the existing `household-claim` correction, as an owner; in-app invites are G2. ⚠️ _Changed 2026-12-01, see § Delta 4:_ the admit correction also creates the Clerk invitation, and an admission issued with a household already set is reserved for those invites                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | G1a                           | 2026-11-26, 11-30        |
+| D17 | **Admission is email-bound, single-use and expiring,** and ends in-app where the household is created. The first family's second adult is bound by the existing `household-claim` correction, as an owner; in-app invites are G2. ⚠️ _Changed 2026-12-01, see § Delta 4:_ the admit correction also creates the Clerk invitation, and an admission issued with a household already set is reserved for those invites. ⚠️ _Changed 2026-12-16, see § Delta 9:_ the in-app join moves to the first free slot after the invite; until it ships, `household-claim` binds a co-parent, and joiners stay owners                                                                                                                                                                                                                                                                                                                                                 | G1a                           | 2026-11-26, 11-30        |
 | D18 | ⚠️ _Changed 2026-12-01, see § Delta 5._ **One signed consent form per household, not per child, comes back before any child is added.** It is held off-app in Google Drive. No child's age is asked. Withdrawal at G1 is by runbook                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | G1a                           | 2026-11-26               |
 | D19 | **The day comes from today's zone cookie** (`getActiveTimeZone`). A stored zone (athlete, with a household default) is G2                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | G1a                           | 2026-11-26               |
 | D20 | **The maintainer has no access path into a family's household.** Launch-week help, and entering a program a family asks for, happen over the parent's shared screen                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | G1a                           | 2026-11-30               |
@@ -2110,14 +2155,20 @@ run). Chunk 0 sets per-lane id ranges and a test-athlete budget.
 - **G2:**
   - streaks and excused days;
   - the history feed;
-  - in-app invites, roles and confirm-it's-you;
+  - in-app invites, roles and confirm-it's-you; ⚠️ _Changed 2026-12-16, see § Delta 9:_ joining,
+    revoking an invite and step-up on invite come first after the invite, and joiners stay owners
+    (D17);
   - rotation;
   - program copy and archive;
   - the item note and the "Last time" peek;
   - a stored zone (the athlete's, with a household default, per `active-timezone.ts`);
-  - an in-app consent record;
+  - ⚠️ _Changed 2026-12-16, see § Delta 9:_ an in-app consent record moved after Beta 1, and only if
+    a legal read allows it;
   - the audit table;
   - retiring the `vest`, `ankle` and `wrist` slots.
+- ⚠️ _Added 2026-12-16, see § Delta 9:_ **after the invite:** the operator Admit screen and
+  deletion asked for in the app (`DEL-1`), both before the widening; the household rename; and
+  `PURGE-1`'s scheduler.
 - **After Beta 1:** program import (`IMPORT-1`), the MCP connector (`MCP-1`), offline, the
   progression engine.
 - **Left G1 in § Delta 2, with no row yet:** a server-side Undo of a move or of Change days. The way
