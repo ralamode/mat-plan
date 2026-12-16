@@ -3167,7 +3167,7 @@ answers`, each id must be one the ledger records as "remove", and every "remove"
   to find the one that prints it. Take that program out of the list, and run the hand program case's
   STOP 1 for it, as step 3 says for a `no`:
   - **STOP 1 is not 0:** another household's row. It goes to the maintainer only. Tell the household
-    nothing, start no clock, and record `held: maintainer`. The row is never cleared by us (step 3):
+    nothing, start no 30-day clock, and record `held: maintainer`. The row is never cleared by us (step 3):
     step 5a runs for the program only once it is gone by that household's own doing, or the removal
     is done by hand, only with that household's say, and the hold runs as "A hold has a limit" says.
   - **STOP 1 is 0:** the program goes back to the owner: keep it, or the hand program case (told
@@ -3540,7 +3540,7 @@ name.** Read:
   `assignments` and `copies` count only another household's: the household's own athletes on the
   program are the `on the program:` line below, and its own copies are kept.
 - **A `pre-flight (…, foreign) …: --apply WILL refuse` line:** another household's row. Tell the
-  household nothing, start no clock, and record `held: maintainer`. **That row is never cleared by
+  household nothing, start no 30-day clock, and record `held: maintainer`. **That row is never cleared by
   us:** the maintainer neither deletes nor moves another household's history, an assignment of any
   state (open, closed or hidden) included. While it refers to the workout the removal stays held, and
   the household is told as "A hold has a limit" (below) says; the script runs only once the row is
@@ -3616,8 +3616,9 @@ SELECT e.profile_id, (e.deleted_at IS NOT NULL) AS hidden, count(*) FROM entries
 SELECT x.id, x.workout_id FROM prescriptions x JOIN program_blocks b ON b.id = x.block_id
  WHERE x.movement_id = :M AND b.household_id = :H AND x.deleted_at IS NULL;
 -- STOP 4 (must be 0): ANOTHER household's rows on it, the household delete's (d) and (a)/(g) shapes:
--- their entry or prescription naming :M ((d): repoint it to a clone, as (d) says, never delete it),
--- or their target or entry on one of this household's hidden prescriptions of :M. No writer makes one.
+-- their entry or prescription naming :M, or their target or entry on one of this household's hidden
+-- prescriptions of :M. No writer makes one. STOP: the removal is `held: maintainer`, and the row is
+-- never cleared by us (the workout case): no (d) repoint, no delete, for a removal on request.
 SELECT 'entry' k, e.id FROM entries e JOIN profiles p ON p.id = e.profile_id
  WHERE e.movement_id = :M AND p.household_id <> :H
 UNION ALL SELECT 'prescription', x.id FROM prescriptions x JOIN program_blocks b ON b.id = x.block_id
@@ -3834,10 +3835,12 @@ one until step 5a (for a workout or an item, its script) has run for it, then as
 been able to run within 7 days of the request's answer, the household is told only
 that the program, workout or item could not be removed yet, and asked again (keep it, or wait); with
 no answer 30 days after that question it counts as keep, and the entry is deleted. **A `wait` lasts
-30 days** from the answer, the entry still `held: maintainer`: if the removal still cannot run then,
-the entry is `refused: asked again`, the household is asked once more, and with no answer 30 days
-after that question it counts as keep, and the entry is deleted _(maintainer, 2026-12-15)_. A
-`withdrawn` entry is deleted then. **An entry holding a
+30 days** from the answer: if the removal still cannot run then, the household is told only that it
+still could not be removed and asked once more, and with no answer 30 days after that question it
+counts as keep, and the entry is deleted _(maintainer, 2026-12-15)_: the `refused: asked again`
+timing, but the entry stays `held: maintainer` throughout, since `refused: asked again` means only the
+household's own rows refer to it. A second "wait" at that last question is not settled: take it to
+the maintainer. A `withdrawn` entry is deleted then. **An entry holding a
 `clear the name` answer that has not run** is kept until the name is cleared, that copy is
 removed, the answer is withdrawn or the household is erased (§ "The deletion ledger" → Retention).
 An entry an athlete erasure's step 1 opened is marked `follows an athlete erasure` with that request's date, and holds nothing of the athlete's (never the profile's `public_id`). **Never who was on the program
@@ -4002,7 +4005,7 @@ still honoured, but tell the maintainer first.
    copies searched again and clear; for a household, the Clerk users gone, except an account kept by step 6's rule. A store that failed is recorded as pending in the ledger and retried, without
    re-running the database erasure. For one child, a program removal Erase one athlete's step 5a
    left `refused: asked again` or `held: maintainer` is recorded as pending too: the household's
-   program, asked about once more or waiting on the maintainer, which does not hold up the child's
+   program, asked about once more or held as "A hold has a limit" says, which does not hold up the child's
    close-out. The family is not told it is done until every applicable store
    reads back.
 8. **Close out:** record completion in the ledger, delete the held restore branch once its window
