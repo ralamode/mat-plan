@@ -69,9 +69,20 @@ overrides:
   #
   # ⚠️ `>=8.1.6` is a FLOOR, not a pin: pnpm takes the newest satisfying release, which is how this
   # resolved to 8.3.5 rather than the 8.1.6 the advisory names. That is the same shape as the entry
-  # above it, and `pnpm verify` is what certifies the jump (1340 tests green on it). Drop the
-  # entry once @sentry/cloudflare's own range excludes <8.1.6.
-  vite: '>=8.1.6'
+  # above it, and `pnpm verify` is what certifies the jump (1340 tests green on it).
+  #
+  # Raised to `>=8.3.7` for GHSA-p4f5-76q4-ffq7 (CRITICAL) — a network-exposed vite dev server
+  # permits remote code execution; patched in 8.3.7 for the 8.3 line. Same path (@sentry/nextjs >
+  # @sentry/cloudflare > vite) and the same nil real-world exposure: no vite dev server runs in CI,
+  # on Vercel or in production, and vitest starts no listening server. A critical never qualifies
+  # for an audit exception (.github/SECURITY.md → Supply chain), so the floor moves.
+  #
+  # CAPPED <8.4.0 this time, so it resolves 8.3.8 (published 2026-11-11) and not 8.4.4: on the day
+  # of this change every 8.4 release past 8.4.2 was under a week old, inside the 7-day cooldown
+  # .github/dependabot.yml applies to every other bump, and 8.4 moves rolldown from 1.2 to 1.5.
+  # Lift the cap (back to a bare floor) in its own PR once a reviewed 8.4.x is past that cooldown;
+  # drop the entry once @sentry/cloudflare's own range excludes <8.3.7.
+  vite: '>=8.3.7 <8.4.0'
   # GHSA-2w6q-fjjm-54f4 + GHSA-9jm3-4fm8-q4qc (moderate) — isInSubnet() and a parse diagnostic.
   # Dev-only, via the `shadcn` CLI > @modelcontextprotocol/sdk > express-rate-limit, which declares
   # `^10.2.0`. The real fix is the SDK bump upstream; this is in-range until then.
