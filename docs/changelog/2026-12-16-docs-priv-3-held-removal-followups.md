@@ -13,6 +13,10 @@
   30 days counts as keep, and the ledger entry is deleted: the `refused: asked again` timing, with the
   entry still `held: maintainer` _(maintainer, 2026-12-15)_. What a second "wait" does is not settled.
   The runbook's ledger section, the data inventory's §8 and the notice say so.
+- **The household erasure keeps its corrections:** "never cleared by us" is for removals on request
+  only. The household erasure's remedy table (e)–(h) now says each correction changes only what is
+  the erased household's (its link and typed text on the other row, or an assignment that cannot
+  outlive its side), and nothing else of the other household's row _(maintainer, 2026-12-16)_.
 - **Privacy notice:** the held-removal sentences no longer promise we will fix what holds a removal
   up (we may not be able to), and give the wait's 30 days; a "What changed on 16 December 2026" section and a
   dated re-review line are added; the in-app copy is regenerated.

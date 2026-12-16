@@ -2158,20 +2158,24 @@ WITH h AS (SELECT id FROM households WHERE public_id = :'household_public_id'),
      b AS (SELECT id FROM program_blocks WHERE household_id = (SELECT id FROM h))
 ```
 
-| Letter | What it found                                                                                 | Remedy                                                                                               |
-| ------ | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| (a)    | A prescription target whose athlete and prescription are in different households, either in H | A correction hard-deletes the target (a row about the other family's child, which no writer makes)   |
-| (b)    | An entry of an athlete outside H in one of H's sessions                                       | A correction repoints or hides the entry                                                             |
-| (c)    | An entry of an athlete outside H in one of H's supersets                                      | A correction repoints or hides the entry                                                             |
-| (d)    | Another household's entry or prescription on one of H's movements                             | The repoint below, in its own transaction                                                            |
-| (e)    | Another household's workout copied from one of H's                                            | A correction clears both provenance columns on the other household's row                             |
-| (f)    | Another household's session naming one of H's workouts                                        | A correction clears both `workout_id` and `workout_name` on that session                             |
-| (g)    | Another household's entry naming one of H's prescriptions                                     | A correction clears `prescription_id`, `prescribed_snapshot` and the superset's `prescription_group` |
-| (h)    | An assignment whose athlete and program are in different households, either in H              | A correction hard-deletes the assignment and its weekday rows                                        |
-| (i)    | _Retired from the procedure:_ an entry in another profile's session. A diagnostic, not a gate | None here; see below                                                                                 |
+| Letter | What it found                                                                                 | Remedy                                                                                                                                     |
+| ------ | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| (a)    | A prescription target whose athlete and prescription are in different households, either in H | A correction hard-deletes the target (a row about the other family's child, which no writer makes)                                         |
+| (b)    | An entry of an athlete outside H in one of H's sessions                                       | A correction repoints or hides the entry                                                                                                   |
+| (c)    | An entry of an athlete outside H in one of H's supersets                                      | A correction repoints or hides the entry                                                                                                   |
+| (d)    | Another household's entry or prescription on one of H's movements                             | The repoint below, in its own transaction                                                                                                  |
+| (e)    | Another household's workout copied from one of H's                                            | A correction clears only H's link and text on that row: both provenance columns                                                            |
+| (f)    | Another household's session naming one of H's workouts                                        | A correction clears only H's link and text on that session: `workout_id` and `workout_name`                                                |
+| (g)    | Another household's entry naming one of H's prescriptions                                     | A correction clears only H's link and text on that entry: `prescription_id`, `prescribed_snapshot` and the superset's `prescription_group` |
+| (h)    | An assignment whose athlete and program are in different households, either in H              | A correction hard-deletes the assignment and its weekday rows, which cannot outlive H's athlete or program                                 |
+| (i)    | _Retired from the procedure:_ an entry in another profile's session. A diagnostic, not a gate | None here; see below                                                                                                                       |
 
 Every remedy except (d)'s repoint is a **guarded correction** (AGENTS.md → "Start here"), never a
-hand write, and the defect that made the row gets its own PR: no writer makes any of these rows. None
+hand write, and the defect that made the row gets its own PR: no writer makes any of these rows. **(e)–(h) are part of H's erasure,
+not a removal on request:** each correction changes only what is H's, its link and its typed text on
+the other household's row, or (h)'s row, which cannot outlive H's side of it; nothing else of that
+household's row is changed. "Never cleared by us" (the one-workout case) is for removals on request
+only _(maintainer, 2026-12-16)_. None
 of the queries filters `deleted_at`, because a hidden row still holds its foreign key.
 
 ```sql
