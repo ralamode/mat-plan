@@ -22,7 +22,7 @@ export const WITHOUT_A_CASE_BECAUSE = {
   owed: 'its cases are owed, named beside it',
 } as const;
 
-const { form, earlier, step, owed } = WITHOUT_A_CASE_BECAUSE;
+const { form, earlier, step } = WITHOUT_A_CASE_BECAUSE;
 
 export const WITHOUT_A_CASE: Readonly<Record<string, string>> = {
   // `app/p/[profileId]/actions.ts`
@@ -52,6 +52,5 @@ export const WITHOUT_A_CASE: Readonly<Record<string, string>> = {
   newItemAction: earlier,
   putOnAction: step,
   takeOffAction: earlier,
-  // `app/setup-actions.ts` (chunk 2w 2w1): RG10 and RG48, once `register.ts` flips `setup`.
-  setupHouseholdAction: owed,
+  // `app/setup-actions.ts`: `setupHouseholdAction` has cases (RG10, RG48).
 };

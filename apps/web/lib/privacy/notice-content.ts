@@ -498,13 +498,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "This app reads none of it except to know which account signed in."
+                  "text": "This app reads which account signed in, and, before you have a household, your email\naddress."
                 }
               ]
             },
             {
               "k": "text",
-              "text": " Your name and picture are\n"
+              "text": " Until you set up your household, the app asks Clerk for the email address you sign in\nwith, only if Clerk shows it as verified, and compares it with the address you were invited at. It\nreads that one address and does not store it or record it in any log. Your name and picture are\n"
             },
             {
               "k": "strong",

@@ -95,7 +95,10 @@ is honest about it, because the shorter version would not be:
 - **Google tells Clerk your email address, your name and your profile picture** — that set comes with
   Google's basic sign-in and **cannot be narrowed**; it is the minimum Google issues to sign someone
   in, not a choice this app made.
-- **This app reads none of it except to know which account signed in.** Your name and picture are
+- **This app reads which account signed in, and, before you have a household, your email
+  address.** Until you set up your household, the app asks Clerk for the email address you sign in
+  with, only if Clerk shows it as verified, and compares it with the address you were invited at. It
+  reads that one address and does not store it or record it in any log. Your name and picture are
   **never read and never stored** by this app, no athlete's record contains them, and nothing here can
   display a photo. What the database keeps is an opaque account identifier and nothing else (and,
   until you set up your household, the address you were invited at: see "If you were invited").

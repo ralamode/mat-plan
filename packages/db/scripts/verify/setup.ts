@@ -341,8 +341,18 @@ export async function verifySetup(_ctx: VerifyContext): Promise<void> {
 
     const holder = adult('holder');
     const expired = adult('lapsed');
+    const member = adult('member');
     await admit(tx, holder.email);
     await admit(tx, expired.email, { expired: true });
+    await admit(tx, member.email);
+    await orFail('2w1 § Delta 6: a member of a third household is set up', () =>
+      setupHousehold(exec, {
+        clerkUserId: member.clerkUserId,
+        verifiedPrimaryEmail: member.email,
+        clientId: newId(),
+        name: NAME,
+      }),
+    );
     const before = await counts(tx);
     const answer = (who: { clerkUserId: string; email: string }, email: string | null) =>
       orFail(`2w1 § Delta 6: another household's clientId (${who.email})`, () =>
@@ -363,6 +373,11 @@ export async function verifySetup(_ctx: VerifyContext): Promise<void> {
     assert.ok(
       still && still.usedAt === null && still.householdId === null,
       "2w1 § Delta 6: …and that adult's admission is still unused",
+    );
+    assert.deepEqual(
+      await answer(member, member.email),
+      { ok: true, existed: true },
+      "2w1 § Delta 6: another household's clientId, from a member, is no replay: existed: true",
     );
     assert.deepEqual(
       await answer(adult('none'), adult('none').email),
