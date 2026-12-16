@@ -160,9 +160,9 @@ const UUID_EXACT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
  * UUID is masked (every string the scrub walks, breadcrumb URLs and messages included):
  *
  * - **an email-shaped string** → `:email`, first, so an address whose local part looks like a
- *   Clerk id is masked whole. The local part takes every character an address may hold
- *   (`admissions_email_shape_check` stores any printable ASCII, so `o'brien@…` and `a!b#c@…` must not
- *   leave a fragment). 🔴 **Every quantifier is bounded** (64, 253, 63: the address limits): an
+ *   Clerk id is masked whole. The local part takes every character of an unquoted address (RFC 5322's
+ *   atom), so `o'brien@…` and `a!b#c@…` leave no fragment; a quoted local part (`"…"`, which
+ *   `admissions_email_shape_check` would also store) or one over 64 characters can leave a prefix. 🔴 **Every quantifier is bounded** (64, 253, 63: the address limits): an
  *   unbounded run before a required `@` is quadratic, and this runs synchronously over every string
  *   of every event, a caller-chosen URL included (50,000 characters took 4.9 s; now milliseconds);
  * - **a Clerk user id** (`user_` and its base62 tail) → `:user`. ⚠️ `\b` before it, so a column

@@ -680,7 +680,11 @@ export async function verifySetup(_ctx: VerifyContext): Promise<void> {
           `2w1 K13: …and only the winner's household remains (${where})`,
         );
       });
-      if (landed === undefined || landed === 'update admissions') break;
+      if (landed === undefined || landed === 'update admissions') {
+        // A floor: the loop must reach the consuming update, or the proxy counted nothing it names.
+        assert.equal(landed, 'update admissions', '2w1 K13: the landing loop reached the update');
+        break;
+      }
     }
   }
 

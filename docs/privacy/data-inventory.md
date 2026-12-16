@@ -1308,7 +1308,7 @@ for their user record (`getUser`) and keeps one field, their **verified primary 
 which it compares with their admission (`apps/web/lib/dal/setup/setup.ts` → `projectClerkUser`). The
 whole record is received inside a Vercel function, each time a signed-in adult with no live household
 opens the app; the rest of it (every other address, the name, the picture, the Google account) never
-leaves that function. It is never read for a member or for a retry of a setup, it is never logged, and it is never
+leaves that function. It is never read for a member or for a replay of a completed setup, it is never logged, and it is never
 sent to Sentry: a failed read reports one fixed word, and the scrubber masks a Clerk user id and an
 email-shaped string. A refused setup reports its outcome word (`no_admission`, `admission_expired`,
 `admission_used`) to Sentry as an `info` event with the time, and nothing that names the person. Nothing new is sent to Clerk. No screen calls it until the setup screen ships.
