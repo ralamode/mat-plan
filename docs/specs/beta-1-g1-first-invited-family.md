@@ -67,7 +67,7 @@ lane-o-onboarding-and-ops:
 
 ## Delta 2026-12-16 (9) — what Beta 1 builds after the invite, from `MANUAL-1`
 
-**Source.** The maintainer's answers, 2026-12-16, to thirteen questions on which of
+**Source.** The maintainer's answers, 2026-12-16, to questions on which of
 [`MANUAL-1`](./manual-1-what-is-still-done-by-hand.md)'s by-hand processes Beta 1 turns into the
 app. Each answer was the one proposed. **Nothing in gate 1 changes:** no G1a criterion, chunk, shape
 or size moves, and chunk 2w's admit correction (2w2) is built as approved. All the new work lands
@@ -91,8 +91,8 @@ age logic (item 5). Checked against the private roadmap: nothing to add here._
 2. **Deleting a household or an athlete is asked for in the app** (`DEL-1`), after the invite and
    before the widening, in seven PRs: the request, a 7-day pending state and Cancel. During the
    pause the household works normally, with a banner, and export keeps working. Only the adult who
-   asked can cancel in the app; anyone else writes to the operator, who settles it with the
-   household and confirms by email the same day. **The day-7 erase stays the
+   asked can cancel in the app; anyone else writes to the operator, who settles it and
+   confirms on the verified channel (`MANUAL-1` A7) the same day. **The day-7 erase stays the
    operator's guarded `PRIV-3` run** in Beta 1; automating it is the Pilot's.
 3. **The household can be renamed in Household settings** after the invite, and the name is shown
    there, in two PRs.

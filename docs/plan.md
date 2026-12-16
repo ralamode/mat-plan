@@ -2835,7 +2835,7 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
       and export keeps working.
     - **Open item 1: only the adult who asked can cancel in the app.** Anyone else writes to the
       operator, who settles it.
-    - **Open item 4:** the operator confirms by email the day the request
+    - **Open item 4:** the operator confirms on the verified channel the day the request
       arrives, with the date and how to cancel.
     - **The 7 PRs:** the plan; one migration (who asked, and when, on households and profiles); the
       request and cancel writers and actions; the household screen; the athlete screen; the

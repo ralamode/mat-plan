@@ -9,7 +9,7 @@
 > scaling. Backlog row: [plan.md → BETA → MANUAL-1](../plan.md#manual-1).
 > ⚠️ _Changed 2026-12-16:_ the maintainer decided nine rows early, for Beta 1 (A1, A3 to A5, B1, B2,
 > D1, D2, E1; [G1 spec § Delta 9](./beta-1-g1-first-invited-family.md)). Their Proposal cells say
-> "Decided". For the consent rows (C1, C2, B3), consent is being re-decided
+> "Decided". Consent is being re-decided
 > (process/audience-13-plus). The other rows are still the discussion after Beta 1's exit.
 >
 > _Roadmap alignment (2026-12-12): checked against the private roadmap; nothing to add here. The
