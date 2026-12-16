@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 
 import { HOUSEHOLD_ROLE, newId, SETUP_PUBLIC_REFUSAL, SETUP_REFUSAL } from '@mat-plan/shared';
-import { and, eq, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, eq, getTableName, isNull, sql, type SQL } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 
 import { schema } from '../../src/client';
@@ -186,6 +186,75 @@ function deferred<T extends object>(builder: T, before: () => Promise<void>): T 
       return (...args: unknown[]) => {
         const out = (value as (...a: unknown[]) => unknown).apply(target, args);
         return out !== null && typeof out === 'object' ? deferred(out, before) : out;
+      };
+    },
+  });
+}
+
+/**
+ * `exec`, with a winner landed before the writer's `k`-th statement (1-based, counting every
+ * `execute` and every executed `select`, `insert` and `update` of the writer's own transaction).
+ * As {@link racing}, the winner runs on the writer's transaction (so every later statement sees it,
+ * as a commit between two `READ COMMITTED` statements would show), and again on `exec` once that
+ * transaction has failed. `landed` says what the `k`-th statement was, or stays unset when the
+ * writer ran fewer than `k`.
+ */
+function landingBefore(
+  exec: Executor,
+  k: number,
+  winner: (tx: Executor) => Promise<void>,
+): { exec: Executor; landed: { on?: string } } {
+  const landed: { on?: string } = {};
+  const proxied = new Proxy(exec, {
+    get(target, prop) {
+      const value = Reflect.get(target, prop, target) as unknown;
+      if (prop !== 'transaction' || typeof value !== 'function') {
+        return typeof value === 'function' ? value.bind(target) : value;
+      }
+      return async (fn: (tx: Executor) => Promise<unknown>) => {
+        try {
+          return await (value as Executor['transaction']).call(target, (inner) =>
+            fn(counting(inner as Executor, k, winner, landed)),
+          );
+        } catch (e) {
+          if (landed.on) await winner(target);
+          throw e;
+        }
+      };
+    },
+  });
+  return { exec: proxied, landed };
+}
+
+/** The writer's transaction, running `winner` before its `k`-th statement. */
+function counting(
+  tx: Executor,
+  k: number,
+  winner: (tx: Executor) => Promise<void>,
+  landed: { on?: string },
+): Executor {
+  let n = 0;
+  const before = (what: string) => async () => {
+    n += 1;
+    if (n !== k) return;
+    landed.on = what;
+    await winner(tx);
+  };
+  return new Proxy(tx, {
+    get(target, prop) {
+      const value = Reflect.get(target, prop, target) as unknown;
+      if (typeof value !== 'function') return value;
+      if (prop === 'execute') {
+        return async (...args: unknown[]) => {
+          await before('execute')();
+          return (value as (...a: unknown[]) => unknown).apply(target, args);
+        };
+      }
+      if (prop !== 'select' && prop !== 'insert' && prop !== 'update') return value.bind(target);
+      return (...args: unknown[]) => {
+        const table = prop === 'select' ? '' : ` ${getTableName(args[0] as PgTable)}`;
+        const builder = (value as (...a: unknown[]) => object).apply(target, args);
+        return deferred(builder, before(`${String(prop)}${table}`));
       };
     },
   });
@@ -445,6 +514,7 @@ export async function verifySetup(_ctx: VerifyContext): Promise<void> {
   await rolledBack(async (tx) => {
     const a = adult('raceother');
     await admit(tx, a.email);
+    const before = JSON.parse(await counts(tx)) as { h: number; m: number; used: number };
     const exec = racing(asTx(tx), 'update', schema.admissions, (t) =>
       winnerUses(t, a.email, a.clerkUserId, newId()),
     );
@@ -461,8 +531,11 @@ export async function verifySetup(_ctx: VerifyContext): Promise<void> {
       { ok: true, existed: true },
       '2w1 K13: the loser of two submits with different clientIds re-checks after its empty update and answers existed: true',
     );
-    const memberships = await membershipsOf(tx, a.clerkUserId);
-    assert.equal(memberships.length, 1, "2w1 K13: …and the loser's household was rolled back");
+    assert.deepEqual(
+      JSON.parse(await counts(tx)),
+      { ...before, h: before.h + 1, m: before.m + 1, used: before.used + 1 },
+      "2w1 K13: …and the loser's household was rolled back: only the winner's rows remain",
+    );
   });
   await rolledBack(async (tx) => {
     const a = adult('racesame');
@@ -519,6 +592,7 @@ export async function verifySetup(_ctx: VerifyContext): Promise<void> {
   await rolledBack(async (tx) => {
     const a = adult('racemember');
     await admit(tx, a.email);
+    const before = JSON.parse(await counts(tx)) as { h: number; m: number; used: number };
     const exec = racing(asTx(tx), 'insert', schema.householdMembers, async (t) => {
       const householdId = await newHousehold(t, 'Claimed');
       await t.insert(schema.householdMembers).values({
@@ -542,7 +616,63 @@ export async function verifySetup(_ctx: VerifyContext): Promise<void> {
       { ok: true, existed: true },
       '2w1 K13: an adult made a member mid-transaction answers existed: true',
     );
+    // The loser had inserted its household and consumed its admission before the 23505: the
+    // rollback must undo both, leaving only the staged winner's household and membership.
+    const mine = await admissionOf(tx, eq(schema.admissions.email, a.email));
+    assert.ok(
+      mine && mine.usedAt === null && mine.householdId === null,
+      "2w1 K13: …the loser's admission is rolled back to unused, with its email",
+    );
+    assert.deepEqual(
+      JSON.parse(await counts(tx)),
+      { ...before, h: before.h + 1, m: before.m + 1 },
+      "2w1 K13: …and the loser's household is rolled back: only the winner's rows remain",
+    );
   });
+
+  // ── A winner that commits between ANY two of the writer's statements (mutations 943, 944) ─────
+  // READ COMMITTED gives each statement its own snapshot, so the loser must answer the winner's
+  // result wherever the winner's commit falls, up to the consuming update (past it, a real winner
+  // waits on the loser's row lock instead). For a double submit (one clientId) that is the
+  // identical first answer; for a second submit with its own clientId it is existed: true.
+  for (const sameClientId of [true, false]) {
+    for (let k = 1; ; k += 1) {
+      let landed: string | undefined;
+      await rolledBack(async (tx) => {
+        const a = adult(sameClientId ? `landsame${k}` : `landother${k}`);
+        const winnersId = newId();
+        await admit(tx, a.email);
+        const before = JSON.parse(await counts(tx)) as { h: number; m: number; used: number };
+        const staged = landingBefore(asTx(tx), k, (t) =>
+          winnerUses(t, a.email, a.clerkUserId, winnersId),
+        );
+        const answer = await orFail(`2w1 K13: a winner landed before statement ${k}`, () =>
+          setupHousehold(staged.exec, {
+            clerkUserId: a.clerkUserId,
+            verifiedPrimaryEmail: a.email,
+            clientId: sameClientId ? winnersId : newId(),
+            name: NAME,
+          }),
+        );
+        landed = staged.landed.on;
+        if (!landed) return;
+        const where = `before statement ${k} (${staged.landed.on})`;
+        assert.deepEqual(
+          answer,
+          { ok: true, existed: !sameClientId },
+          sameClientId
+            ? `2w1 K13 RG10: a double submit whose winner commits ${where} answers the identical first result`
+            : `2w1 K13: a second submit whose winner commits ${where} answers existed: true`,
+        );
+        assert.deepEqual(
+          JSON.parse(await counts(tx)),
+          { ...before, h: before.h + 1, m: before.m + 1, used: before.used + 1 },
+          `2w1 K13: …and only the winner's household remains (${where})`,
+        );
+      });
+      if (landed === undefined || landed === 'update admissions') break;
+    }
+  }
 
   console.log(
     '✓ 2w1: setup makes one household per admitted adult; a replay, a member, a join admission, an ' +

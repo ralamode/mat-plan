@@ -1,4 +1,4 @@
-import { and, eq, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, sql, type SQL } from 'drizzle-orm';
 
 import {
   HOUSEHOLD_ROLE,
@@ -52,14 +52,25 @@ type Caller = { clerkUserId: string; clientId: string };
  * 2. **A member** (any live membership) → `{ ok: true, existed: true }`.
  *
  * Otherwise `null`: the caller may be an adult setup is for, and the DAL reads Clerk next.
+ *
+ * 🔴 **One statement answers both.** Under `READ COMMITTED` each statement sees its own snapshot, so
+ * two reads would let a submit that commits between them turn a double submit's replay into
+ * `existed: true` (K13: a replay answers identically). The proof lands a winner before each of the
+ * writer's statements in turn (`scripts/verify/setup.ts`, mutation 943).
  */
 export async function setupAnswerWithoutClerk(
   exec: Executor,
   caller: Caller,
 ): Promise<{ ok: true; existed: boolean } | null> {
   const clientId = caller.clientId.toLowerCase();
-  if (await isReplay(exec, caller.clerkUserId, clientId)) return { ok: true, existed: false };
-  if (await isMember(exec, caller.clerkUserId)) return { ok: true, existed: true };
+  const [known] = (
+    (await exec.execute(sql`
+      select exists(${replayOf(caller.clerkUserId, clientId)}) as replay,
+             exists(${membershipOf(caller.clerkUserId)}) as member
+    `)) as unknown as { rows: { replay: boolean; member: boolean }[] }
+  ).rows;
+  if (known!.replay) return { ok: true, existed: false };
+  if (known!.member) return { ok: true, existed: true };
   return null;
 }
 
@@ -140,7 +151,7 @@ export async function setupHousehold(
       await setLocalLockTimeout(tx);
       const known = await setupAnswerWithoutClerk(tx, caller);
       if (known) return known;
-      const refusal = await refusalBeforeWriting(tx, caller.clientId, email);
+      const refusal = await refusalBeforeWriting(tx, caller, email);
       if (refusal) return refusal;
       // `refusalBeforeWriting` answers a null email, so an eligible admission has an address.
       await makeHousehold(tx, caller, email!, input.name);
@@ -157,7 +168,7 @@ export async function setupHousehold(
   // The admission this call saw eligible was consumed by another setup, whose household the caller
   // is not a member of. Its email is cleared now, so a read by email would say `no_admission`.
   if (lost instanceof LostAdmission) return { ok: false, reason: SETUP_REFUSAL.admission_used };
-  const refusal = await refusalBeforeWriting(exec, caller.clientId, email);
+  const refusal = await refusalBeforeWriting(exec, caller, email);
   if (refusal) return refusal;
   // A `23505` with the admission eligible again and the id unspent: its winner rolled back. Not an
   // answer this writer can give truthfully, so the error is thrown, as any other.
@@ -174,10 +185,28 @@ const LOST_RACE_INDEXES = [
 class LostAdmission extends Error {}
 
 /**
- * Step 2: why nothing may be written, or `null` when the caller may set up a household. Also the
- * re-read's answer after a `23505` (an empty update answers `admission_used` before reaching it).
+ * Step 2: the answer when nothing may be written, or `null` when the caller may set up a household.
+ * Also the re-read's answer after a `23505` (an empty update answers `admission_used` before it).
+ *
+ * 🔴 **A refusal is confirmed before it is answered.** The admission and `clientId` reads run after
+ * {@link setupAnswerWithoutClerk}'s, each in its own snapshot, so a concurrent setup that commits in
+ * between shows here as its effects: the admission's email cleared (`no_admission`) or the
+ * `clientId` spent (`not_found`). Its membership committed with those effects, so the replay and
+ * membership read, run again AFTER them, sees it: the caller gets the winner's answer, not a
+ * refusal (K13; mutation 944). A refusal it does not overturn stands.
  */
 async function refusalBeforeWriting(
+  exec: Executor,
+  caller: Caller,
+  email: string | null,
+): Promise<SetupHouseholdOutcome | null> {
+  const refusal = await refusalByAdmission(exec, caller.clientId, email);
+  if (!refusal) return null;
+  return (await setupAnswerWithoutClerk(exec, caller)) ?? refusal;
+}
+
+/** Step 2's two reads: what the caller's admission and the `clientId` alone would answer. */
+async function refusalByAdmission(
   exec: Executor,
   clientId: string,
   email: string | null,
@@ -225,40 +254,31 @@ async function makeHousehold(
   });
 }
 
-/** A consumed admission under `clientId` whose household is one of the caller's live memberships. */
-async function isReplay(exec: Executor, clerkUserId: string, clientId: string): Promise<boolean> {
-  const rows = await exec
-    .select({ id: schema.admissions.id })
-    .from(schema.admissions)
-    .innerJoin(
-      schema.householdMembers,
-      eq(schema.householdMembers.householdId, schema.admissions.householdId),
-    )
-    .innerJoin(schema.households, eq(schema.households.id, schema.admissions.householdId))
-    .where(
-      and(
-        eq(schema.admissions.usedClientId, clientId),
-        isNotNull(schema.admissions.usedAt),
-        eq(schema.householdMembers.clerkUserId, clerkUserId),
-        isLiveMembership(),
-      ),
-    )
-    .limit(1);
-  return rows.length > 0;
+/**
+ * The rows that make a replay: a consumed admission under `clientId` whose household is one of the
+ * caller's live memberships. A subquery for {@link setupAnswerWithoutClerk}'s one statement.
+ */
+function replayOf(clerkUserId: string, clientId: string): SQL {
+  return sql`select 1 from ${schema.admissions}
+    join ${schema.householdMembers}
+      on ${schema.householdMembers.householdId} = ${schema.admissions.householdId}
+    join ${schema.households} on ${schema.households.id} = ${schema.admissions.householdId}
+    where ${and(
+      eq(schema.admissions.usedClientId, clientId),
+      isNotNull(schema.admissions.usedAt),
+      eq(schema.householdMembers.clerkUserId, clerkUserId),
+      isLiveMembership(),
+    )}`;
 }
 
 /**
- * Whether this adult has any live membership. An existence probe, not `membershipHousehold`: setup
+ * The adult's live memberships, as a subquery. An existence probe, not `membershipHousehold`: setup
  * needs a yes or no, never a household id (`src/scope.test.ts` keeps that query's ids in the resolver).
  */
-async function isMember(exec: Executor, clerkUserId: string): Promise<boolean> {
-  const rows = await exec
-    .select({ id: schema.householdMembers.id })
-    .from(schema.householdMembers)
-    .innerJoin(schema.households, eq(schema.households.id, schema.householdMembers.householdId))
-    .where(and(eq(schema.householdMembers.clerkUserId, clerkUserId), isLiveMembership()))
-    .limit(1);
-  return rows.length > 0;
+function membershipOf(clerkUserId: string): SQL {
+  return sql`select 1 from ${schema.householdMembers}
+    join ${schema.households} on ${schema.households.id} = ${schema.householdMembers.householdId}
+    where ${and(eq(schema.householdMembers.clerkUserId, clerkUserId), isLiveMembership())}`;
 }
 
 /** Whether any admission recorded this `clientId` (the replay, checked first, was not the caller's). */
