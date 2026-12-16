@@ -152,8 +152,31 @@ function stripQueryParams<T>(value: T): T {
 const UUID_ANYWHERE = /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi;
 const UUID_EXACT = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/**
+ * 🔴 **A login's identity never leaves in a string either (chunk 2w, PR 2w1; lane O's plan
+ * `beta1-g1-5a-onboarding-and-ops.md`, item 6).** Setup is the app's first Backend API read
+ * (`users.getUser`), and `@sentry/nextjs` keeps the outgoing-fetch breadcrumb, so a tagged event on
+ * that path would carry `GET https://api.clerk.com/v1/users/user_…`. Two masks, applied wherever a
+ * UUID is masked (every string the scrub walks, breadcrumb URLs and messages included):
+ *
+ * - **an email-shaped string** → `:email`, first, so an address whose local part looks like a
+ *   Clerk id is masked whole;
+ * - **a Clerk user id** (`user_` and its base62 tail) → `:user`. ⚠️ `\b` before it, so a column
+ *   name in a query's kept SQL (`"clerk_user_id"`) stays readable: inside a word, `_` is no
+ *   boundary. A bare `user_id` is masked too, which costs a word and never an identity.
+ */
+const EMAIL_ANYWHERE = /[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g;
+const CLERK_USER_ID_ANYWHERE = /\buser_[A-Za-z0-9]+/g;
+
 export function maskIds<T>(value: T): T {
-  return (typeof value === 'string' ? value.replace(UUID_ANYWHERE, ':id') : value) as T;
+  return (
+    typeof value === 'string'
+      ? value
+          .replace(UUID_ANYWHERE, ':id')
+          .replace(EMAIL_ANYWHERE, ':email')
+          .replace(CLERK_USER_ID_ANYWHERE, ':user')
+      : value
+  ) as T;
 }
 
 /**

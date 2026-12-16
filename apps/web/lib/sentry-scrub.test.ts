@@ -565,3 +565,57 @@ describe('scrubSentryEvent — no public id leaves except the deliberate one (C1
     expect(maskIds('/api/export/2026-11')).toBe('/api/export/2026-11');
   });
 });
+
+/**
+ * Chunk 2w, PR 2w1 (lane O's plan, `beta1-g1-5a-onboarding-and-ops.md`, items 6 and 7). Setup reads
+ * the adult's Clerk user, and `@sentry/nextjs` keeps the outgoing-fetch breadcrumb, so a tagged
+ * event on that path would carry the Clerk user id in the Backend API URL. An email is masked as
+ * well, wherever a string carries one.
+ */
+describe('scrubSentryEvent — a login’s identity never leaves in a string (chunk 2w, 2w1)', () => {
+  const CLERK_USER = 'user_2NNEqL2nrIRdJ194ndJqAHwEfxC';
+  const EMAIL = 'Parent.One+gym@Example.com';
+
+  it('masks a Clerk user id and an email in a breadcrumb’s URL and message', () => {
+    const crumb = beforeBreadcrumbScrubbed({
+      category: 'http',
+      message: `GET https://api.clerk.com/v1/users/${CLERK_USER} for ${EMAIL}`,
+      data: {
+        url: `https://api.clerk.com/v1/users/${CLERK_USER}?x=1`,
+        method: 'GET',
+        status_code: 200,
+        note: `primary ${EMAIL}`,
+      },
+    });
+    const text = JSON.stringify(crumb);
+    expect(text).not.toContain(CLERK_USER);
+    expect(text).not.toContain(EMAIL);
+    expect(text.toLowerCase()).not.toContain(EMAIL.toLowerCase());
+    expect(crumb?.data?.url).toBe('https://api.clerk.com/v1/users/:user');
+    expect(crumb?.message).toBe('GET https://api.clerk.com/v1/users/:user for :email');
+    expect(crumb?.data?.note).toBe('primary :email');
+  });
+
+  it('masks both in an event’s breadcrumbs, exception and contexts', () => {
+    const event = scrubSentryEvent({
+      exception: { values: [{ type: 'Error', value: `getUser ${CLERK_USER} failed` }] },
+      breadcrumbs: [
+        { category: 'http', data: { url: `https://api.clerk.com/v1/users/${CLERK_USER}` } },
+      ],
+      contexts: { setup: { said: `no admission for ${EMAIL}` } },
+    } as unknown as Event);
+    const text = JSON.stringify(event);
+    expect(text).not.toContain(CLERK_USER);
+    expect(text).not.toContain(EMAIL);
+    expect(event.exception?.values?.[0]?.value).toBe('getUser :user failed');
+  });
+
+  it('keeps a column name in the kept SQL readable, and a package specifier intact', () => {
+    expect(maskIds('select "clerk_user_id" from "household_members"')).toBe(
+      'select "clerk_user_id" from "household_members"',
+    );
+    expect(maskIds('node_modules/@sentry/nextjs and react-dom@19.3.1')).toBe(
+      'node_modules/@sentry/nextjs and react-dom@19.3.1',
+    );
+  });
+});

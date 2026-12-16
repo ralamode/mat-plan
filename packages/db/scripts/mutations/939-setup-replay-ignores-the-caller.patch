@@ -1,0 +1,11 @@
+diff --git a/packages/db/src/writers/setup/setup-household.ts b/packages/db/src/writers/setup/setup-household.ts
+--- a/packages/db/src/writers/setup/setup-household.ts
++++ b/packages/db/src/writers/setup/setup-household.ts
+@@ -239,7 +239,6 @@
+       and(
+         eq(schema.admissions.usedClientId, clientId),
+         isNotNull(schema.admissions.usedAt),
+-        eq(schema.householdMembers.clerkUserId, clerkUserId),
+         isLiveMembership(),
+       ),
+     )

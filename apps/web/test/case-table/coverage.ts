@@ -15,9 +15,14 @@ export const WITHOUT_A_CASE_BECAUSE = {
   earlier: 'shipped before the case table',
   /** A case calls it to set up what it is about. */
   step: 'a step of another case',
+  /**
+   * Its cases are named by its plan and not written yet; the entry names them, and the PR that
+   * writes them deletes it (the "never both" rule then fails if it stays).
+   */
+  owed: 'its cases are owed, named beside it',
 } as const;
 
-const { form, earlier, step } = WITHOUT_A_CASE_BECAUSE;
+const { form, earlier, step, owed } = WITHOUT_A_CASE_BECAUSE;
 
 export const WITHOUT_A_CASE: Readonly<Record<string, string>> = {
   // `app/p/[profileId]/actions.ts`
@@ -47,4 +52,6 @@ export const WITHOUT_A_CASE: Readonly<Record<string, string>> = {
   newItemAction: earlier,
   putOnAction: step,
   takeOffAction: earlier,
+  // `app/setup-actions.ts` (chunk 2w 2w1): RG10 and RG48, once `register.ts` flips `setup`.
+  setupHouseholdAction: owed,
 };

@@ -183,6 +183,7 @@ import { ADVISORY_LOCK } from '../src/writers/locks';
 import { migratePglite } from './verify/pglite';
 import { verifyProgram } from './verify/program';
 import { verifySchema } from './verify/schema';
+import { verifySetup } from './verify/setup';
 import { verifySingleValues } from './verify/single-values';
 
 /**
@@ -9269,5 +9270,7 @@ await verifyErasure(verifyContext);
 await verifyRestore(verifyContext);
 await verifyCatalogTables(verifyContext);
 await verifySeedLeavesHouseholdsAlone(verifyContext);
+// Beta 1 G1 chunk 2w (2w1): setting up a household. LAST, so no earlier mutation's first failure moves.
+await verifySetup(verifyContext);
 
 console.log('✓ verify passed');

@@ -1,0 +1,11 @@
+diff --git a/packages/db/src/writers/setup/setup-household.ts b/packages/db/src/writers/setup/setup-household.ts
+--- a/packages/db/src/writers/setup/setup-household.ts
++++ b/packages/db/src/writers/setup/setup-household.ts
+@@ -58,7 +58,6 @@
+   caller: Caller,
+ ): Promise<{ ok: true; existed: boolean } | null> {
+   const clientId = caller.clientId.toLowerCase();
+-  if (await isReplay(exec, caller.clerkUserId, clientId)) return { ok: true, existed: false };
+   if (await isMember(exec, caller.clerkUserId)) return { ok: true, existed: true };
+   return null;
+ }

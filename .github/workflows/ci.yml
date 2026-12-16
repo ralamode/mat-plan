@@ -457,6 +457,11 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    outputs:
+      # The race mutations' artifact for this job's attempt (see "Upload what the race mutations ran").
+      # A job-level expression, set even when a step fails; `needs.e2e.outputs` is the job's latest
+      # attempt, so `mutations-total` never reads an earlier attempt's report.
+      race_report: mutations-race-attempt-${{ github.run_attempt }}
     services:
       postgres:
         image: postgres:17
@@ -543,31 +548,42 @@ jobs:
       # its own (never the smoke's mat_plan_test), migrates and seeds it, runs every case and drops it.
       # Outside the smoke's skip and `ci-skip-e2e`, on every event. ⚠️ `e2e` is not a required check,
       # so until it is, "CI green" at the shipit is what gates these.
+      # `continue-on-error` on both race steps, so a red race case does not skip the smoke below and
+      # hide its result; "The race steps passed", the job's last step, turns the job red instead.
       - name: Race cases (db:concurrency)
+        id: race
+        continue-on-error: true
         run: pnpm --filter @mat-plan/db db:concurrency
 
       # The race patches (a `.runner` file saying `concurrency`) must turn the runner above red, as the
-      # PGlite shards' patches turn db:verify red. Scoped as the shards are (`run_mutations`). Its
-      # report joins the shards' in `mutations-total`, so a race patch that never ran fails there.
+      # PGlite shards' patches turn db:verify red. Scoped as the shards are (`run_mutations`), and only
+      # on a green runner: a patch "turns red" a runner that is red already proves nothing, and the
+      # report it would write would read as proof. Its report joins the shards' in `mutations-total`,
+      # so a race patch that never ran fails there.
       - name: Race mutations (db:mutations --runner concurrency)
-        if: steps.scopes.outputs.run_mutations != 'false'
+        id: race_mutations
+        if: steps.race.outcome == 'success' && steps.scopes.outputs.run_mutations != 'false'
+        continue-on-error: true
         env:
-          REPORT: ${{ runner.temp }}/mutations-ran/concurrency.json
+          REPORT: ${{ runner.temp }}/mutations-race/concurrency.json
         run: |
           mkdir -p "$(dirname "$REPORT")"
           pnpm --filter @mat-plan/db db:mutations --runner concurrency --report "$REPORT"
 
-      # `always()`, so the upload runs even when the race step failed: that step then wrote no report,
-      # and `mutations-total` names its patches "never run". ⚠️ Not on a re-run: an earlier attempt's
-      # artifact survives one with no files (Tech-Debt (Beta 1): "A re-run of the e2e job can leave…").
+      # 🔴 Named for THIS attempt (`github.run_attempt`), and uploaded only when the step above passed
+      # (it writes its report only then). `mutations-total` downloads exactly the name the job's
+      # `race_report` output gives, which is always the job's latest attempt, so a re-run whose race
+      # mutations failed has no artifact of that name and `mutations-total` goes red; an earlier
+      # attempt's green report, which survives the re-run under ITS name, is never read. Not
+      # `mutations-ran-*`: the shards' pattern must not pick up any attempt's race report.
       - name: Upload what the race mutations ran
-        if: always() && steps.scopes.outputs.run_mutations != 'false'
+        if: steps.race_mutations.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: mutations-ran-concurrency
-          path: ${{ runner.temp }}/mutations-ran/
+          name: mutations-race-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/mutations-race/
+          if-no-files-found: error
           retention-days: 1
-          overwrite: true # a re-run replaces its attempt's report
 
       - name: Cache Playwright browsers
         if: steps.guard.outputs.skip != 'true'
@@ -672,6 +688,20 @@ jobs:
             apps/web/playwright-report
             apps/web/test-results
           retention-days: 7
+
+      # The race steps above run with `continue-on-error`, so the smoke reports its own result; this
+      # step is what turns the job red when either race step failed. `skipped` is not a failure: the
+      # race mutations skip when `run_mutations` is false or the race cases are already red.
+      - name: The race steps passed
+        if: ${{ !cancelled() }}
+        env:
+          RACE: ${{ steps.race.outcome }}
+          RACE_MUTATIONS: ${{ steps.race_mutations.outcome }}
+        run: |
+          if [ "$RACE" != success ] || [ "$RACE_MUTATIONS" = failure ]; then
+            echo "::error::race steps failed (race cases: $RACE, race mutations: $RACE_MUTATIONS); their logs are above"
+            exit 1
+          fi
 
   # ── The upgrade apply (docs/plans/td-neon-branch-rehearsal.md, PR 1) ──────────────────────────
   # Every other gate applies the migrations to an EMPTY database, so a migration that is valid SQL
@@ -921,7 +951,8 @@ jobs:
   # patch exactly once, each on its own gate. Runs whenever the plan said to run, so a plan or shard
   # that failed or was skipped turns this red, never silent. It waits for `e2e` only for the race
   # mutations' report and reads nothing else of that job: a failed smoke does not turn this red, and
-  # a race mutation step that failed or never ran leaves no report, so its patches read "never run".
+  # a race mutation step that failed or never ran in the e2e job's latest attempt leaves no artifact
+  # under the name that attempt gives (`race_report`), so the download fails (2w1).
   mutations-total:
     name: mutations-total
     needs: [mutations-plan, mutations, e2e]
@@ -948,6 +979,25 @@ jobs:
           pattern: mutations-ran-*
           path: ${{ runner.temp }}/mutations-ran
           merge-multiple: true
+
+      # 🔴 An empty `name` downloads EVERY artifact of the run, an earlier attempt's race report
+      # included, so a missing output fails here rather than reaching the download.
+      - name: The e2e job named its race report
+        env:
+          RACE_REPORT: ${{ needs.e2e.outputs.race_report }}
+        run: |
+          if [ -z "$RACE_REPORT" ]; then
+            echo "::error::the e2e job named no race report (it did not start, or failed before its outputs)"
+            exit 1
+          fi
+
+      # By exact name, the e2e job's latest attempt: absent when that attempt's race mutations failed
+      # or never ran, and the download then fails, so the race patches never read as run.
+      - name: Download the race mutations' report (this e2e attempt)
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: ${{ needs.e2e.outputs.race_report }}
+          path: ${{ runner.temp }}/mutations-ran/race
 
       - name: Every patch ran exactly once
         # Plain node: --verify-reports reads files and applies nothing, so nothing is installed.
