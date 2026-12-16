@@ -550,6 +550,30 @@ CREATE INDEX idx_workout_moves_moved_by ON workout_moves (moved_by);
   member-delete proof goes red); `771` puts `workout_moves` after `program_assignments` in
   `HOUSEHOLD_GRAPH` (P2 goes red); `782` drops `uq_workout_moves_change_id`.
 
+- **Amendment (2026-12-16, board `lane/migrations/c-drops-marker-check`, `c-follow-ons`,
+  `c-preflight-letter`, `c-program-edge`, migrations-7):** what (c) ships differs from the text above
+  in five places.
+  1. **No `workout_moves_one_marker_check`.** A move home clears the occurrence's rows that have no
+     `cleared_at` yet, superseded rows included (architecture.md §2j, RG23), so one row may carry both
+     markers. Mutation `769` therefore no longer drops the CHECK: it adds it back, and the proof that
+     a superseded row also takes `cleared_at` (so a move home can clear the whole chain) goes red. A
+     move home's replay rebuilds `fromDay` from the cleared group's one row without `superseded_at`
+     (the writer's, chunk 2w).
+  2. **The pre-flight for `moved_by` is `j`, not `i`.** Retired runbook letters are never reused.
+     Read every `i` in the Erasure and Proofs bullets above as `j`.
+  3. **The program and workout grains check `workout_moves` (R3b-8, R3c-7).** `workout_moves.workout_id`
+     is a new key into a `PROGRAM_GRAPH` and `WORKOUT_GRAPH` table, so each grain's catalog proof goes
+     red until it is mapped: `PROGRAM_EDGES` and `WORKOUT_EDGES` map it to a new check, `moves`. A move
+     of a listed workout refuses: at the program grain, anyone's but the excepted athlete's; at the
+     workout grain, own or foreign. Each has a planted refusal (P6b, P6c). Erasure's privacy lens reads
+     that hunk.
+  4. **More mutation numbers** (board migrations-7, 2026-12-16): `1000`–`1009`, appended to this lane's
+     block, for the arms this plan did not number (item 3, pre-flight `j` and the household
+     predicate's assignment conjunct).
+  5. **`admissions`' row in the household-delete step table** lands here only if the runbook still
+     types that table by hand. `PRIV-3` 2b replaced the hand SQL with the scripted core, which walks
+     `HOUSEHOLD_GRAPH`, and (d) already put `admissions` in the graph.
+
 ### (e) `beta1_g1_1e_starter_slug` — `program_blocks.starter_slug`
 
 ```sql
@@ -764,7 +788,7 @@ ALTER TABLE program_assignment_weekdays ADD CONSTRAINT program_assignment_weekda
 - **Mutations:** `776` makes the bounds `'[)'` (a shared last day is accepted, and the proof goes
   red); `777` drops the `deleted_at` predicate (the soft-deleted proof goes red).
 
-**Numbers:** `760`–`798` used, from the board's blocks `760`–`779` and `780`–`799` (2026-12-01; `789`–`792` taken by (a)'s amendments and review, 2026-12-09 and 2026-12-10; `793`–`795` by (d)'s review and `796`–`798` by its decisions 5 and 6, 2026-12-11); `799` spare. Retired numbers are kept.
+**Numbers:** `760`–`798` used, from the board's blocks `760`–`779` and `780`–`799` (2026-12-01; `789`–`792` taken by (a)'s amendments and review, 2026-12-09 and 2026-12-10; `793`–`795` by (d)'s review and `796`–`798` by its decisions 5 and 6, 2026-12-11); `799` spare. `1000`–`1009` appended for (c)'s erasure arms (board migrations-7, 2026-12-16). Retired numbers are kept.
 
 ## Maintainer steps (routed through the board)
 
