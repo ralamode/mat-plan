@@ -2932,8 +2932,11 @@ ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" ERASE_ATHLETE_PUBLIC_ID="
   (["Remove one program"](#remove-one-program-workout-or-typed-item-on-request) → "A program"): a
   row there is another household's, goes to the maintainer only, and is never told to the requester
   or written to the ledger. The household is told nothing for that program; if they answered
-  "remove", it leaves step 5a's list, its removal entry is `held: maintainer`, and step 5a runs for it
-  once the maintainer's correction has cleared that row. Otherwise tell the household only that it cannot be removed with the
+  "remove", it leaves step 5a's list, and its removal entry is `held: maintainer`. **That row is never
+  cleared by us** (the workout case's rule, in "Remove one program, workout or typed item on request"):
+  step 5a runs for the program only once the row is gone by that household's own doing, or the
+  removal is done by hand, only with that household's say; until then the hold runs as ["The ledger,
+  at item grain"](#the-ledger-at-item-grain) → "A hold has a limit" says. Otherwise tell the household only that it cannot be removed with the
   athlete, and offer to keep it, or the hand program case (told who, accepted). Which check made it
   `no` is read after step 4, in step 5a's dry run for that one program, by the operator only. The
   marks are never the removal's list, and are not recorded: the household's "remove" answers are
@@ -3164,8 +3167,9 @@ answers`, each id must be one the ledger records as "remove", and every "remove"
   to find the one that prints it. Take that program out of the list, and run the hand program case's
   STOP 1 for it, as step 3 says for a `no`:
   - **STOP 1 is not 0:** another household's row. It goes to the maintainer only. Tell the household
-    nothing, start no clock, and record `held: maintainer`; step 5a runs for the program once the
-    maintainer's correction has cleared that row.
+    nothing, start no clock, and record `held: maintainer`. The row is never cleared by us (step 3):
+    step 5a runs for the program only once it is gone by that household's own doing, or the removal
+    is done by hand, only with that household's say, and the hold runs as "A hold has a limit" says.
   - **STOP 1 is 0:** the program goes back to the owner: keep it, or the hand program case (told
     who, accepted). Record `refused: asked again`.
 - Keep the `total` and the `removal digest:` for the apply.
@@ -3358,7 +3362,8 @@ Then offer, as the default, the change that touches nobody's data:
 **Remove only if the requester, told who, explicitly accepts changing those athletes' data.** If they
 pick the alternative or withdraw, nothing is removed, and **the ledger entry is deleted then**. A
 stop or a script's check that refuses is kept instead, as the ledger below says: `refused: asked
-again` for the household's own rows (30 days at most), `held: maintainer` for another household's. The one exception is a typed name replaced on its logs (Q12, below), whose entry is kept. An **adult** athlete
+again` for the household's own rows (30 days at most), `held: maintainer` for another household's (asked
+again after 7 days, then bounded as the ledger below says). The one exception is a typed name replaced on its logs (Q12, below), whose entry is kept. An **adult** athlete
 among those affected is told first, on their own channel, and cannot cancel it (Q9). **Before the apply
 they are sent their own full copy**: their assignment rows and their targets on it, which the in-app
 export does not hold. **The apply waits until they confirm they have it, and at most 3 days after it was
@@ -3377,9 +3382,9 @@ write) has rolled everything back: re-run the transaction from the top.
 -- STOP 1 (must be 0): rows of ANOTHER household on this program, the household delete's (a), (e),
 -- (f), (g) and (h): a target or an assignment for a profile outside H, an entry of theirs logged
 -- against its prescription, a copy of its workout in their program, or their session naming its
--- workout. No writer makes one. STOP, and clear the stray row with a correction first ((g)'s
--- correction clears the entry's prescription_id, prescribed_snapshot and its superset's
--- prescription_group, which are H's text).
+-- workout. No writer makes one. STOP: the removal is `held: maintainer`, and the row is never
+-- cleared by us (the workout case below): the removal runs only once the row is gone by that
+-- household's own doing, or is done by hand, only with that household's say.
 SELECT 'target' k, t.id FROM prescription_targets t
   JOIN prescriptions x ON x.id = t.prescription_id JOIN profiles p ON p.id = t.profile_id
  WHERE x.block_id = :B AND p.household_id <> :H
@@ -3827,8 +3832,12 @@ entry until the household answers (asked once more; with no answer 30 days after
 counts as keep, and the entry is deleted), then as this section's program case; a `held: maintainer`
 one until step 5a (for a workout or an item, its script) has run for it, then as `committed`. **A hold has a limit:** when it has not
 been able to run within 7 days of the request's answer, the household is told only
-that the program, workout or item could not be removed yet, and asked again (keep it, or wait); from then it is
-`refused: asked again`, with its 30 days. A `withdrawn` entry is deleted then. **An entry holding a
+that the program, workout or item could not be removed yet, and asked again (keep it, or wait); with
+no answer 30 days after that question it counts as keep, and the entry is deleted. **A `wait` lasts
+30 days** from the answer, the entry still `held: maintainer`: if the removal still cannot run then,
+the entry is `refused: asked again`, the household is asked once more, and with no answer 30 days
+after that question it counts as keep, and the entry is deleted _(maintainer, 2026-12-15)_. A
+`withdrawn` entry is deleted then. **An entry holding a
 `clear the name` answer that has not run** is kept until the name is cleared, that copy is
 removed, the answer is withdrawn or the household is erased (§ "The deletion ledger" → Retention).
 An entry an athlete erasure's step 1 opened is marked `follows an athlete erasure` with that request's date, and holds nothing of the athlete's (never the profile's `public_id`). **Never who was on the program
