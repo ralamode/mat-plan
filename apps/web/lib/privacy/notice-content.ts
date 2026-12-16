@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-14. This is a beta."
+            "text": "Last updated: 2026-12-16. This is a beta."
           }
         ]
       }
@@ -498,26 +498,26 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "This app reads which account signed in, and, before you have a household, your email\naddress."
+                  "text": "This app reads which account signed in, and, while you have no household, your account record\nat Clerk."
                 }
               ]
             },
             {
               "k": "text",
-              "text": " Until you set up your household, the app asks Clerk for the email address you sign in\nwith, only if Clerk shows it as verified, and compares it with the address you were invited at. It\nreads that one address and does not store it or record it in any log. Your name and picture are\n"
+              "text": " Each time you open the app without a household, it asks Clerk for that record. It takes\none thing from it: the email address you sign in with, and only when Clerk marks it verified, to\ncompare with the address you were invited at. Clerk's answer also holds your name, your picture's\naddress and any other email address on the account. The app uses none of those, and stores and logs\nnothing from the answer. Your name and picture are "
             },
             {
               "k": "strong",
               "children": [
                 {
                   "k": "text",
-                  "text": "never read and never stored"
+                  "text": "never used and never stored"
                 }
               ]
             },
             {
               "k": "text",
-              "text": " by this app, no athlete's record contains them, and nothing here can\ndisplay a photo. What the database keeps is an opaque account identifier and nothing else (and,\nuntil you set up your household, the address you were invited at: see \"If you were invited\")."
+              "text": " by this app, no\nathlete's record contains them, and nothing here can display a photo. What the database keeps is an opaque account identifier and nothing else (and,\nuntil you set up your household, the address you were invited at: see \"If you were invited\")."
             }
           ]
         }
@@ -3396,6 +3396,19 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
+            "text": "2026-12-16:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " re-reviewed against setting up a household: while you have no household, the app asks Clerk for your account record and uses one thing from it, your verified sign-in email address, to compare with your invitation; nothing from the answer is stored or logged. Your name and picture are now said to be never used rather than never read, because they arrive in that answer.\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
             "text": "Previously re-reviewed 2026-11-03"
           }
         ]
@@ -3449,6 +3462,60 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "k": "text",
         "text": "."
       }
+    ]
+  },
+  {
+    "k": "h2",
+    "children": [
+      {
+        "k": "text",
+        "text": "What changed on 16 December 2026"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Setting up your household reads your sign-in email address from Clerk."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " While you have no\nhousehold, the app asks Clerk for your account record each time you open it, and uses one thing from\nthe answer: the email address you sign in with, when Clerk marks it verified, to check it against\nthe address you were invited at. Nothing from the answer is stored or logged."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Your name and picture are now said to be \"never used\", not \"never read\"."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " They are part of\nClerk's answer, so the app receives them; it uses neither and stores neither."
+            }
+          ]
+        }
+      ]
     ]
   },
   {

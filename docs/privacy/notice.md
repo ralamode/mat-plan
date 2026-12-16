@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-12-14. This is a beta.**
+**Last updated: 2026-12-16. This is a beta.**
 
 mat-plan is a training log for young athletes. It records what a child did in a session — the
 movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. That is
@@ -95,12 +95,13 @@ is honest about it, because the shorter version would not be:
 - **Google tells Clerk your email address, your name and your profile picture** — that set comes with
   Google's basic sign-in and **cannot be narrowed**; it is the minimum Google issues to sign someone
   in, not a choice this app made.
-- **This app reads which account signed in, and, before you have a household, your email
-  address.** Until you set up your household, the app asks Clerk for the email address you sign in
-  with, only if Clerk shows it as verified, and compares it with the address you were invited at. It
-  reads that one address and does not store it or record it in any log. Your name and picture are
-  **never read and never stored** by this app, no athlete's record contains them, and nothing here can
-  display a photo. What the database keeps is an opaque account identifier and nothing else (and,
+- **This app reads which account signed in, and, while you have no household, your account record
+  at Clerk.** Each time you open the app without a household, it asks Clerk for that record. It takes
+  one thing from it: the email address you sign in with, and only when Clerk marks it verified, to
+  compare with the address you were invited at. Clerk's answer also holds your name, your picture's
+  address and any other email address on the account. The app uses none of those, and stores and logs
+  nothing from the answer. Your name and picture are **never used and never stored** by this app, no
+  athlete's record contains them, and nothing here can display a photo. What the database keeps is an opaque account identifier and nothing else (and,
   until you set up your household, the address you were invited at: see "If you were invited").
 - **A child is never asked to sign in**, and never asked for an email address. Sign-in is for the
   adult who runs the household.
@@ -511,6 +512,7 @@ the fresh start, covering every re-review above.
 **2026-12-12:** re-reviewed against removing one workout or one movement you typed by a checked script rather than by hand: its record lists your household's internal identifier, each kept copy with your answer, whether the removal was carried out and on which database, and how many adult athletes were told and when, and it is kept while the removal waits on you (at most 30 days after we ask again) or on us (until we have fixed that; after a week we ask again). Still no one's name _(the maintainer approved it)_.
 **2026-12-13:** re-reviewed against the copies of the whole database made before a change to its structure or to the data in it: the one kept at most 7 days in case the change goes wrong, and the one made to try the change on first, deleted when that work is finished and never kept more than 7 days. These copies were already being made; the notice now lists them. Neither is a new kind of data, and only the provider that already holds the database holds them _(the maintainer approved it)_.
 **2026-12-14:** re-reviewed against closing the waitlist: the sign-in screen no longer offers to join it, and an entry made before it closed is removed under the same rule.
+**2026-12-16:** re-reviewed against setting up a household: while you have no household, the app asks Clerk for your account record and uses one thing from it, your verified sign-in email address, to compare with your invitation; nothing from the answer is stored or logged. Your name and picture are now said to be never used rather than never read, because they arrive in that answer.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
@@ -520,6 +522,15 @@ direction of understating what the app protects.
 **This notice must be reviewed again when** a new company starts receiving data, a retention period
 changes, a new kind of information starts being stored, sign-in goes live, or anything is made
 publicly visible. The engineering triggers are in [data-inventory.md](./data-inventory.md).
+
+## What changed on 16 December 2026
+
+- **Setting up your household reads your sign-in email address from Clerk.** While you have no
+  household, the app asks Clerk for your account record each time you open it, and uses one thing from
+  the answer: the email address you sign in with, when Clerk marks it verified, to check it against
+  the address you were invited at. Nothing from the answer is stored or logged.
+- **Your name and picture are now said to be "never used", not "never read".** They are part of
+  Clerk's answer, so the app receives them; it uses neither and stores neither.
 
 ## What changed on 14 December 2026
 
