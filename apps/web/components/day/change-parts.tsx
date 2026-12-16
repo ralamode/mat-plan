@@ -111,7 +111,7 @@ export function ChangeInput({
 
 /**
  * The line under a row: its error (with Reload, as before), or Change's line. While a number is
- * typed over: "Not saved. Was 30 lb." and an icon-only ✕, which is a phone's Escape. A failed save
+ * typed over: "Not saved yet. Was 30 lb." and an icon-only ✕, which is a phone's Escape. A failed save
  * adds "Try again". After a save: "Changed 30 → 35" and Undo, which stays beside a failed Undo.
  * Focus goes to the ✓ before a button that is about to go. Each button is described by the line, so
  * a screen reader hears which row's Undo or ✕ it is.
@@ -121,7 +121,7 @@ export function ChangeInput({
  * would leave Previous 40-54px, narrower than its own header. Under the ✓ it reads as the ✓'s
  * partner, not as "dismiss this message". The caller's `underTickClassName` puts its right edge on
  * the ✓'s (`UNDER_TICK_CLASS` in the set table; none on a card, whose ✓ ends the line), and on the
- * "Not saved" line `pt-1` keeps 8px between the two, as `InlineEditActions` spaces a pair. Undo
+ * "Not saved yet" line `pt-1` keeps 8px between the two, as `InlineEditActions` spaces a pair. Undo
  * never shows beside it (`canUndo` needs a row that is not typed over), so Undo stays by its text.
  *
  * Not a live region: the page's one announcer speaks every change (`day.announce`), another phone's
@@ -214,8 +214,9 @@ export function RowStatus({
   const text = change.was ?? change.line?.text ?? null;
   if (text === null) return null;
   return (
-    // No wrap: the text is at most ~215px, and the ✕ takes 58px with the gap and `mr-1.5`, inside
-    // a 288px superset card at 360px; longer text wraps inside the `<p>`. No `flex-1` on the text,
+    // No wrap: the text is usually under ~215px ("Not saved yet. Was 30 lb × 8." is ~180px), and the
+    // ✕ takes 58px with the gap and `mr-1.5`, inside a 288px superset card at 360px; longer text
+    // ("… Was 1012.5 lb × 1000.", ~235px) wraps inside the `<p>`, the ✕ still under the ✓ (`shrink-0`). No `flex-1` on the text,
     // so Undo stays beside "Changed 30 → 35" and only the ✕ (`ml-auto`) goes to the right end.
     <div className="flex items-center gap-x-2">
       <p id={lineId} className="text-foreground min-w-0 text-sm">
