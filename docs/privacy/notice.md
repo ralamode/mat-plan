@@ -382,8 +382,7 @@ removed, and of each copied workout we kept with your answer, and whether it was
 deleted 7 days and 6 hours after the removal. If we had to ask you again, the record is kept until
 you answer or the 30 days are up: if the program is then kept, the record is deleted straight away;
 if it is removed, 7 days and 6 hours after that. If you chose to wait, the record is kept for the
-30 days of the wait. If it still cannot be removed and we ask you once more, it is kept until you
-answer or 30 more days pass; then the program is kept and the record deleted. If you asked us to clear the name of the program a
+30 days of the wait. If it still cannot be removed and we ask you once more, the record is kept until you answer; if you don't reply within 30 more days, the program is kept and the record is deleted. If you asked us to clear the name of the program a
 kept copy came from, the record is kept until we have cleared it, and deleted 7 days and 6 hours
 after that. We cannot clear it yet, so for now that record has no end date. If the copy is removed,
 or you take the answer back, it is deleted then, or 7 days and 6 hours after the program's removal
