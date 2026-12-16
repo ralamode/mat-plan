@@ -2,7 +2,7 @@
 
 > Backlog: [plan.md](../plan.md#purge-1) row PURGE-1. Branch (this plan):
 > `docs/purge-1-scheduled-purge-plan`. Milestone: [beta-1](../milestones/beta-1.md) → the Gantt's
-> `pg1` bar, which `Invite family 1` waits on, beside the `OPS-3` drill.
+> `pg1` bar, which `Invite family 1` waited on until 2026-12-16 (below), beside the `OPS-3` drill.
 >
 > **The PRs:** this plan. PR 1 is the route and its trigger, which delete nothing. PR 2 switches
 > the waitlist clean-up to apply, with the notice, the inventory and the runbook in the same PR

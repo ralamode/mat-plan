@@ -76,30 +76,37 @@ which of it "Widen to 3–5" waits for. Each changed body line is marked
 ⚠️ _Changed 2026-12-16, see § Delta 9._
 
 _Roadmap alignment (2026-12-16): advances `MANUAL-1` (rows A1, A3 to A5, B1, B2, C1, D1, D2, E1),
-`DEL-1` and `PURGE-1`. Joining keeps `ID-1` keep-open item 3 (a second membership stays refused); a pending
-deletion is keyed on the household's or the profile's own id (items 3 and 4); no age logic (item 5).
-Checked against the private roadmap: nothing to add here._
+`DEL-1` and `PURGE-1`. Joining relies on one household per person only inside the resolver (`ID-1`
+item 3); a pending deletion is keyed on the household's or the profile's own id (items 3 and 4); no
+age logic (item 5). Checked against the private roadmap: nothing to add here._
 
 1. **The first family is admitted by the CLI.** 2w2 is built as approved (§ Delta 4, D7). After the
    invite and before the widening, an **operator Admit screen** replaces the CLI, in three PRs: the
    admit core re-hosted as a runtime module with the CLI as its wrapper; an operator gate (an
-   allowlist of user ids plus step-up; no household id in its input; "has an account" and "holds an
-   admission" give one refusal); the screen. `--recover`, `--fresh` and `--remove` stay on the CLI.
-   Its plan adds the operator kind to ADR 0010 § 1.
+   allowlist of user ids plus step-up); the screen. Its privacy conditions: no household id in the
+   operator's input, with a boundary test; "has an account" and "holds a join admission" collapse
+   into one refusal; an inventory line for the allowlist; and a scrub test that a Clerk error
+   carrying the address never reaches Sentry or the logs. `--recover`, `--fresh` and `--remove` stay
+   on the CLI. Its plan adds the operator kind to ADR 0010 § 1.
 2. **Deleting a household or an athlete is asked for in the app** (`DEL-1`), after the invite and
    before the widening, in seven PRs: the request, a 7-day pending state and Cancel. During the
    pause the household works normally, with a banner, and export keeps working. Only the adult who
    asked can cancel in the app; anyone else writes to the operator, who settles it with the
-   consent-form signer. **The day-7 erase stays the operator's guarded `PRIV-3` run** in Beta 1;
-   automating it is the Pilot's.
+   consent-form signer and confirms on the signer's thread the same day. **The day-7 erase stays the
+   operator's guarded `PRIV-3` run** in Beta 1; automating it is the Pilot's.
 3. **The household can be renamed in Household settings** after the invite, and the name is shown
    there, in two PRs.
 4. **The second adult joins in the app,** in the first free slot after the invite: G2's last slice
-   moves earlier. It brings joining, revoking a pending invite and step-up on invite. Joiners stay
-   owners (D17), and removing a member stays a correction. Until it ships, a co-parent is bound by
+   moves earlier. It brings joining, revoking a pending invite and step-up on invite, with their
+   privacy rules: join admissions in the household's erasure graph with a proof, deleted with their
+   invitations by a deletion request, which also blocks new invites; their own purge rule; the
+   notice's "never asks you to type an email address" changed; and the invitee told who holds
+   their address and why. Joiners stay owners (D17), and removing a member stays a correction, one
+   still to be written (`MANUAL-1` A4). Until the join ships, a co-parent is bound by
    `household-claim` (D17).
-5. **Consent stays the signed form** (D18). A legal read is commissioned now. If it allows an in-app
-   record, the record is built after Beta 1, before the Pilot.
+5. **Consent stays the signed form** (D18). A legal read is commissioned now, with the eleven
+   questions of the decision draft. If it allows an in-app record, the record is built after Beta 1,
+   before the Pilot.
 6. **`PURGE-1` leaves the invite's path.** Its PR 2, the waitlist half, is dropped; the entries from
    before the waitlist closed are cleared once by hand. PR 1, the scheduler, is built after the
    invite. Unused admissions follow option A: a reminder, and a person deletes.
@@ -107,7 +114,8 @@ Checked against the private roadmap: nothing to add here._
 8. **A stopgap retires with its replacement** (the CLI admit, `household-claim`, the operator-run
    erase, calendar reminders): `MANUAL-1` names each pair, and Beta 1's exit criteria check it.
 
-- **The body:** D17; § Out of scope.
+- **The body:** D17; § Out of scope; § Delta 4's join admission and setup's reserved `joined`
+  result (joiners are owners, not members).
 - **Unchanged:** every G1 criterion, chunk and size; § Delta 4's admit correction; D18.
 
 ## Delta 2026-12-11 (8) — the thin slice carries the live ✓'s origins and copy
@@ -1180,15 +1188,15 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
 - **K13:** adds `used_client_id` (a UUID, nullable, set with `used_at`): the `clientId` of the setup
   that used the admission (§ Replay contract). **Setup's outcomes:**
 
-  | Request                                                                                | Answer                                                                                                                                                        |
-  | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | The first setup that commits                                                           | `{ ok: true, existed: false }`, one household made                                                                                                            |
-  | A retry with the same `clientId`                                                       | The identical first result (`existed: false`), found by `used_client_id`; nothing is made                                                                     |
-  | A member calling again with another `clientId`                                         | `{ ok: true, existed: true }`; nothing is made                                                                                                                |
-  | Two concurrent submits                                                                 | One household. Each answers by the rows above once the first has committed, so the same `clientId` gets the identical result and another gets `existed: true` |
-  | The caller holds only a join admission (§ Delta 4)                                     | "Not linked yet" (`not_linked`), and nothing is written (RG48)                                                                                                |
-  | A `clientId` another household's setup used, from a non-member with a create admission | `not_found`; nothing written, the admission still unused (ADR 0010 §6). The screen never resends that `clientId` ⚠️ _Changed 2026-12-09, see § Delta 6._      |
-  | **Reserved, not built at G1:** a join admission is used, once in-app invites exist     | `{ ok: true, existed: false, joined: true }`: one membership, as a member, in the admission's household. No household is made                                 |
+  | Request                                                                                | Answer                                                                                                                                                                              |
+  | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | The first setup that commits                                                           | `{ ok: true, existed: false }`, one household made                                                                                                                                  |
+  | A retry with the same `clientId`                                                       | The identical first result (`existed: false`), found by `used_client_id`; nothing is made                                                                                           |
+  | A member calling again with another `clientId`                                         | `{ ok: true, existed: true }`; nothing is made                                                                                                                                      |
+  | Two concurrent submits                                                                 | One household. Each answers by the rows above once the first has committed, so the same `clientId` gets the identical result and another gets `existed: true`                       |
+  | The caller holds only a join admission (§ Delta 4)                                     | "Not linked yet" (`not_linked`), and nothing is written (RG48)                                                                                                                      |
+  | A `clientId` another household's setup used, from a non-member with a create admission | `not_found`; nothing written, the admission still unused (ADR 0010 §6). The screen never resends that `clientId` ⚠️ _Changed 2026-12-09, see § Delta 6._                            |
+  | **Reserved, not built at G1:** a join admission is used, once in-app invites exist     | `{ ok: true, existed: false, joined: true }`: one membership, as a member (⚠️ _Changed 2026-12-16, see § Delta 9:_ as an owner), in the admission's household. No household is made |
 
   The same-id check runs first, so a retry never turns into `existed: true`. That, and "one household per person", are G1
   rules and not the model: `ID-1` keeps a second membership open (keep-open item 3), which is why a
@@ -1202,8 +1210,9 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
   - **Two kinds of admission, told apart by state.** No column is added.
     - **Create:** unused, with `household_id` NULL. Setup uses it, and then records the household it
       made.
-    - **Join:** issued with `household_id` already set. It means "join that household as a member",
-      and belongs to `INVITE-1` and G2's in-app invites.
+    - **Join:** issued with `household_id` already set. It means "join that household as a member"
+      (⚠️ _Changed 2026-12-16, see § Delta 9:_ as an owner), and belongs to `INVITE-1` and G2's
+      in-app invites.
     - Once either is used it holds a household, so the two then read alike. Nothing at G1 needs
       to tell them apart afterwards. A membership's role is not that record, because a role can
       change. If in-app invites need the original outcome for a replay, their plan says how it is

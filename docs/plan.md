@@ -2084,10 +2084,13 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   blocker: the invited family can already get in, and shipping a dead end to strangers is the status
   quo rather than a regression.
 
-  **Owed, with G2's in-app invites** _(maintainer, 2026-12-07, [plan](./plans/td-routine-editor-authz.md) §
-  Owed)_: an invited member gets every member right, editing any athlete's routine included. Members
-  are adults today by who is admitted, not by a check, so the invite is where that is kept or changed:
-  who an owner may invite, and what the invite tells them a member can change.
+  **Owed, with G2's in-app invites** _(maintainer, 2026-12-07,
+  [plan](./plans/td-routine-editor-authz.md) § Owed; ⚠️ 2026-12-16: the in-app join moves to just
+  after the invite, and joiners are owners, [G1 spec § Delta
+  9](./specs/beta-1-g1-first-invited-family.md))_: an invited member gets every member right,
+  editing any athlete's routine included. Members are adults today by who is admitted, not by a
+  check, so the invite is where that is kept or changed: who an owner may invite, and what the
+  invite tells them a member can change.
 
 <a id="onb-2"></a>
 
@@ -2799,7 +2802,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   - **What the discussion decides:** that choice for each row; an owner for the rows with none
     (in-app invites and member removal, roles, in-app consent, household rename); whether `DEL-1`'s
     plan builds erasing one athlete (its decision 3 already covers the case); and the order against
-    the Pilot.
+    the Pilot. ⚠️ _2026-12-16:_ in-app invites, consent, the household rename and erasing one
+    athlete are decided (below); member removal and roles are decided only for Beta 1.
   - **Not a build row.** Each decision becomes its own row, or a line in gate 2's spec, or a
     recorded "kept by hand". The rows already owned (`PURGE-1`, `DEL-1`, chunk 2w's setup, gate 2's
     invites) keep their own plans.
@@ -2835,7 +2839,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     - **The 7 PRs:** the plan; one migration (who asked, and when, on households and profiles); the
       request and cancel writers and actions; the household screen; the athlete screen; the
       correction reads the due list and refuses anything not yet due; the notice, inventory and
-      runbooks. Step-up is shared and counted with the second adult's join.
+      runbooks. Step-up is shared and counted with the second adult's join. The plan checks the
+      who-asked column on `profiles` against `ID-1` keep-open item 1.
   - **Mistakes and fraud:** `OPS-3`'s restore tool ([plan](./plans/ops-3-restore-drill.md); built,
     not yet drilled) is the operator's break-glass for a **household** deletion made by mistake or
     obtained by fraud, on the notice's terms: within the 7 days the restore point is held after the
@@ -2851,7 +2856,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     2. **Before confirming, an adult who deletes is told what happens to the children's data.**
     3. **Deleting one athlete gets the same 7-day pause.** This answers CRUD-1's Q11 (the spec's Q11
        cell is updated when this row is planned).
-  - **Open, for a refine-idea session with the maintainer:**
+  - **Open, for a refine-idea session with the maintainer** (⚠️ _2026-12-16:_ items 1 and 4 are
+    answered above, and item 3 is the Pilot's):
     1. Who may cancel during the pause when the owner is not the consent-form signer. The notice ties
        putting a household back to the signer, so the two rules must agree.
     2. The step-up re-confirmation: what the owner proves again before confirming.

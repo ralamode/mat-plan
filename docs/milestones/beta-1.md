@@ -773,8 +773,11 @@ gantt
   2026-12-16:_ `PURGE-1`'s job left the invite's path; its PR 2 is dropped and PR 1 follows the
   invite (spec § Delta 9).
 - **"After the invite" is what `MANUAL-1` moved into Beta 1** (maintainer, 2026-12-16; spec
-  § Delta 9). The widening waits for the Admit screen, deletion asked in the app and the second
-  adult's join. Nothing waits for the household rename or `PURGE-1`'s scheduler. The
+  § Delta 9). The widening waits for the Admit screen and deletion asked in the app, and, as gate
+  2's exit box "A second adult joins by invitation" already had it, for the second adult's join.
+  Nothing waits for the household rename or `PURGE-1`'s scheduler. The rename, `DEL-1`'s household
+  screen and the join's screen share lane O's settings surface: they run there one after another,
+  and the chart draws each at its earliest start. The
   first of the Admit screen and the join to start re-hosts the admit core that both need; the chart
   cannot draw "whichever is first", so both start at the invite. The consent legal read is not
   drawn: nobody here controls its date, and the widening does not wait for it.
@@ -804,9 +807,10 @@ afterthought: it is the reason for the beta.
 - **In gate 1:** parts of `ASSIGN-1`, `ONB-2`, `OPS-3`, `MOV-1`, `V1-32` and `CAT-3` A3 (the
   [`BETA1-G1`](../plan.md#beta1-g1) row).
 - **Given to gate 2 by the spec's § Out of scope:** streaks and excused days (`MOT-1`), the history
-  feed (the old list's `FEED-0`), in-app invites with roles and confirm-it's-you, rotation, program
-  copy and archive (`CLONE-1`'s remainder, `RETIRE-1`), the item note, "Last time", and the audit
-  table. `HIST-1` stays deferred (spec § Delta 1).
+  feed (the old list's `FEED-0`), in-app invites with roles and confirm-it's-you (⚠️ the join,
+  revoke and step-up on invite moved to just after the invite, 2026-12-16), rotation, program copy
+  and archive (`CLONE-1`'s remainder, `RETIRE-1`), the item note, "Last time", and the audit table.
+  `HIST-1` stays deferred (spec § Delta 1).
 - **Placed by nothing yet:** `PICK-1` PR 4, structured worn load (`GAP-3` PR 4b), `SCHED-1` 1b, 1d
   and 1e, `ASSIGN-READ`, `V1-22` A4-3c, A4-4 and chunk 3's verdict, `PROGS-1`, `PROGS-2`, `TGT-1`,
   changing a superset mid-workout, `ITEM-1` with `ACT-1`, `V1-16`, `CAT-4`, `CAT-5`, `PROF-1`'s
@@ -1217,8 +1221,9 @@ checked at its own release.
       at G1 the first family's second adult is bound by the `household-claim` correction, as an
       owner (spec D17). In-app invites, roles and confirm-it's-you are G2. ⚠️ _Changed 2026-12-16
       (spec § Delta 9):_ the join, revoking an invite and step-up on invite come in the first free
-      slot after the invite. Joiners stay owners, and removing a member stays a guarded correction,
-      until G2's member slot (§ G2, provisionally, row 6).
+      slot after the invite. Joiners stay owners, and removing a member stays a guarded correction
+      until G2's member slot (§ G2, provisionally, row 6). That correction is still to be written
+      (`MANUAL-1` A4).
 - [ ] Every logged thing can be corrected or deleted in the app. ⚠️ _Changed 2026-11-30:_ a schedule
       change has no Undo (spec § Delta 2). The way back from a move is Move back, and from Change
       days it is Change days again.
@@ -1228,7 +1233,7 @@ checked at its own release.
 - [ ] Recovery and member-removal runbooks exist and were walked once. ⚠️ _Changed 2026-11-30:_
       account recovery is G1a (O5). Member removal arrives with in-app invites, at G2. ⚠️ _Changed
       2026-12-16 (spec § Delta 9):_ until G2's member slot, removing a member is a guarded correction,
-      so its runbook is that correction's.
+      still to be written (`MANUAL-1` A4), so its runbook is that correction's.
 - [ ] Every stopgap whose replacement has shipped is gone. ⚠️ _Added 2026-12-16 (maintainer):_ each
       stopgap retires with the feature that replaces it, and that feature's plan lists what it
       removes (the script, its runbook section, its tests) and its PR deletes them. The pairs are in
