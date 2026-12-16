@@ -150,23 +150,33 @@ function racing(
   });
 }
 
-/** The writer's transaction, whose first `method` on `table` runs `winner` before it executes. */
+/**
+ * The writer's transaction, whose first `method` on `table` runs `winner` before it executes. A
+ * savepoint the writer opens inside it is armed too (sharing the one shot), so a writer that moves
+ * the statement into a nested transaction still meets the race (mutation 945).
+ */
 function armed(
   tx: Executor,
   method: 'update' | 'insert',
   table: PgTable,
   winner: (tx: Executor) => Promise<void>,
+  shot: { fired: boolean } = { fired: false },
 ): Executor {
-  let fired = false;
   return new Proxy(tx, {
     get(target, prop) {
       const value = Reflect.get(target, prop, target) as unknown;
       if (typeof value !== 'function') return value;
+      if (prop === 'transaction') {
+        return (fn: (inner: Executor) => Promise<unknown>) =>
+          (value as Executor['transaction']).call(target, (inner) =>
+            fn(armed(inner as Executor, method, table, winner, shot)),
+          );
+      }
       if (prop !== method) return value.bind(target);
       return (t: PgTable, ...rest: unknown[]) => {
         const builder = (value as (...a: unknown[]) => object).call(target, t, ...rest);
-        if (fired || t !== table) return builder;
-        fired = true;
+        if (shot.fired || t !== table) return builder;
+        shot.fired = true;
         return deferred(builder, () => winner(target));
       };
     },
