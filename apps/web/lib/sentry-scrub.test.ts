@@ -610,6 +610,27 @@ describe('scrubSentryEvent — a login’s identity never leaves in a string (ch
     expect(event.exception?.values?.[0]?.value).toBe('getUser :user failed');
   });
 
+  it('masks an address whole, whatever characters its local part holds', () => {
+    for (const address of [
+      "o'brien@example.com",
+      'a!b#c@example.com',
+      'parent/one@example.com',
+      'x{y}|z~w=v?u^t`s@example.com',
+    ]) {
+      expect(maskIds(`for ${address} today`)).toBe('for :email today');
+    }
+  });
+
+  it('masks a long string in linear time: no unbounded run before the @', () => {
+    // A caller chooses a request's URL, and the mask runs over it synchronously in the SDK's
+    // hooks. The unbounded form took about 19 s on 100 KB; the bounded one, tens of ms.
+    for (const long of ['a'.repeat(100_000), `a@${'a.'.repeat(50_000)}`, '%'.repeat(100_000)]) {
+      const started = performance.now();
+      maskIds(long);
+      expect(performance.now() - started).toBeLessThan(1_000);
+    }
+  });
+
   it('keeps a column name in the kept SQL readable, and a package specifier intact', () => {
     expect(maskIds('select "clerk_user_id" from "household_members"')).toBe(
       'select "clerk_user_id" from "household_members"',
