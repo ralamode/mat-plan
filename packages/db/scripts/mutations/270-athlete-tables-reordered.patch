@@ -1,22 +1,23 @@
 diff --git a/packages/db/src/erasure/graph.ts b/packages/db/src/erasure/graph.ts
+index 3410c1e5..7f773dec 100644
 --- a/packages/db/src/erasure/graph.ts
 +++ b/packages/db/src/erasure/graph.ts
-@@ -142,14 +142,14 @@
+@@ -356,14 +356,14 @@ export const HOUSEHOLD_GRAPH: readonly HouseholdGraphTable[] = [
+       sql`${schema.supersets.sessionId} IN (SELECT ${schema.sessions.id} FROM ${schema.sessions} WHERE ${sessionRows(s)})`,
    },
    { table: schema.sessions, householdRows: sessionRows },
-   {
+-  {
 -    table: schema.dayReadiness,
 -    householdRows: (s) => sql`${schema.dayReadiness.profileId} IN ${profilesOf(s)}`,
 -  },
--  {
+   {
      table: schema.rampTargets,
      householdRows: (s) => sql`${schema.rampTargets.profileId} IN ${profilesOf(s)}`,
    },
-   {
++  {
 +    table: schema.dayReadiness,
 +    householdRows: (s) => sql`${schema.dayReadiness.profileId} IN ${profilesOf(s)}`,
 +  },
-+  {
-     // AND: a target of H's athlete on another household's prescription is matched by neither.
-     table: schema.prescriptionTargets,
-     householdRows: (s) =>
+   {
+     // Beta 1 G1 chunk 1 (c). AND: a move of H's athlete on another household's assignment (or of
+     // another household's athlete on H's) is matched by neither. No workout conjunct: the
