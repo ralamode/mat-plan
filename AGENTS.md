@@ -321,7 +321,7 @@ movement picker.
   Prettier on **staged files only**. Never put whole-project checks here.
 - **pre-push:** the personal-data term scan over the commits being pushed (`OSS-1`; it passes with one
   line on a machine without the term list: [runbooks.md](./docs/runbooks.md) → "Scan every ref for
-  personal data"), then `pnpm typecheck && pnpm test:changed`. Typecheck is **four** `tsc --noEmit` projects:
+  personal data"), then hold-the-bar on the checked-out branch's commits (below), then `pnpm typecheck && pnpm test:changed`. Typecheck is **four** `tsc --noEmit` projects:
   `apps/web`, `packages/db` (`src/**` + `scripts/**`), `packages/evals` and `packages/shared` (`src/**`,
   its `*.test.ts` included). ⚠️ **Not the whole repo:** `packages/engine` has no tsconfig and is checked
   only _transitively_, through the app's imports. `test:changed` runs the tests the branch reaches
@@ -362,7 +362,7 @@ movement picker.
   **PGlite — no Docker, no Postgres install** — which is why the DB proofs are local-runnable at all.
   **Not covered by it:** `next build` (CI-only), bundle size (CI-only; the guard's header), the
   Playwright smoke (next bullet), gitleaks, Squawk, the forward-only guard (Squawk and the guard
-  are diff-against-base checks on new migrations), and the three base-diff checks above:
+  are diff-against-base checks on new migrations), hold-the-bar (`node .github/scripts/hold-the-bar.mjs`), and the three base-diff checks above:
   `pnpm status:check`, `pnpm guides:check` (feature guides ride with their code) and
   `pnpm catalog:check` (the movement library's records only grow), each run on its own.
 - **`pnpm e2e:local` — the Playwright smoke on a throwaway DB.** Not inside `verify` (minutes; it
@@ -375,7 +375,7 @@ movement picker.
   so the `review-pr` shipit bar, "CI green", holds the line for them. A required check must pass on
   the PR's latest commit, so merging `main` into a branch means a fresh `quality` run before merge): typecheck · lint · `prettier --check` · tests ·
   `next build` · bundle size (CI-only; the guard's header) · gitleaks (on `main`, its own per-commit workflow) · (DB) `snapshots:check` (every event) + `db:check` + drift check + `db:verify` · `audit:check` · `skills:check` ·
-  `guards:test` · `status:check` · **mutation proof** (`mutations`, sharded; the race patches run in `e2e`, below) · **race cases** (`db:concurrency`, two connections on `e2e`'s Postgres service, outside its skip; not required; locally `pnpm --filter web db:concurrency:local`) · **upgrade apply** (`migrate-upgrade`: the base's migrations and fixture seed, then the PR's migrations and production's seed on top; skipped unless a migration, the seed or their install can change; not required) · **forward-only** + **Squawk** on new migrations · **action pins**
+  `guards:test` · `status:check` · **hold-the-bar** (an unexplained suppression, `.only`, unexplained skip or empty `catch` fails; a deleted test or bar edit warns; [plan](./docs/plans/dx-hold-the-bar-script.md)) · **mutation proof** (`mutations`, sharded; the race patches run in `e2e`, below) · **race cases** (`db:concurrency`, two connections on `e2e`'s Postgres service, outside its skip; not required; locally `pnpm --filter web db:concurrency:local`) · **upgrade apply** (`migrate-upgrade`: the base's migrations and fixture seed, then the PR's migrations and production's seed on top; skipped unless a migration, the seed or their install can change; not required) · **forward-only** + **Squawk** on new migrations · **action pins**
   ([SECURITY.md](./.github/SECURITY.md) → Supply chain). CI re-runs everything regardless of hooks.
   **Skip labels are read from the PR event: after adding one, PUSH (an empty commit is fine) — a re-run
   replays the old event** ([lessons](./docs/lessons.md) → GitHub / PRs). The labels: `ci-skip-e2e`,

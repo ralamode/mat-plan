@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Self-test for check-status-touched.mjs: builds a throwaway repo per case and asserts the exit code
-# and message. Mirrors .claude/skills/hold-the-bar/check.test.sh.
+# and message. Mirrors .github/scripts/hold-the-bar.test.sh.
 #
 #   bash .github/scripts/check-status-touched.test.sh
 set -uo pipefail

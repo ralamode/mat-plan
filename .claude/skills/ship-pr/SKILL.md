@@ -45,7 +45,7 @@ gate.
 ```bash
 pnpm verify              # optional: CI runs all of it, the mutation shards included (DX-18)
 pnpm guides:check        # feature guide touched with every owned file it covers (a stacked PR compares with its base branch, as CI does)
-bash .claude/skills/hold-the-bar/check.sh   # the diff did not quietly lower the bar
+node .github/scripts/hold-the-bar.mjs   # the diff did not quietly lower the bar (CI runs it too)
 ```
 
 Then, only if the change touches a flow the Playwright smoke covers (see `apps/web/e2e/*.spec.ts`:

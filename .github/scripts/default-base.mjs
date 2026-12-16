@@ -12,7 +12,7 @@
  * (no `gh`, no PR, offline, a PR into main) is `origin/main`, as before. Never called in CI, where
  * the base is always explicit, so a guard there never depends on `gh` or the network.
  *
- * Used by check-feature-guides.mjs and check-status-touched.mjs. Self-test: default-base.test.sh.
+ * Used by check-feature-guides.mjs, check-status-touched.mjs and hold-the-bar.mjs. Self-test: default-base.test.sh.
  */
 import { execFileSync } from 'node:child_process';
 import { realpathSync } from 'node:fs';
@@ -65,8 +65,8 @@ export function defaultBase(explicit) {
   return ref;
 }
 
-// `node .github/scripts/default-base.mjs [base]` prints the base, for the bash guards
-// (hold-the-bar's check.sh).
+// `node .github/scripts/default-base.mjs [base]` prints the base, for a bash caller (none today:
+// hold-the-bar's check.sh, the one that used it, is now hold-the-bar.mjs, which imports it).
 // Resolved through realpath and pathToFileURL, so a path with a space, a symlink or macOS's /tmp
 // (a symlink to /private/tmp) still matches.
 // When imported (or under `node -e`, where argv[1] is not a script), argv[1] may not be a path at

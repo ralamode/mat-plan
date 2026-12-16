@@ -8,7 +8,8 @@ description: Catch a mat-plan change that reached green by quietly lowering the 
 The bar is already written down, in [AGENTS.md](../../../AGENTS.md) and
 [docs/definition-of-done.md](../../../docs/definition-of-done.md). This skill doesn't add a
 CONSTRAINTS.md file. It watches the diff for the cheapest road to green: agents rarely craft clever
-loopholes, they just silence the thing that is red.
+loopholes, they just silence the thing that is red. The mechanical part is a script and a CI gate;
+this skill is the part a person or agent still has to judge.
 
 Adapted from `constraint-driven-development` in
 [addyosmani/agent-skills](https://github.com/addyosmani/agent-skills).
@@ -16,26 +17,33 @@ Adapted from `constraint-driven-development` in
 ## Run it
 
 ```bash
-bash .claude/skills/hold-the-bar/check.sh             # diff vs origin/main, uncommitted edits included
-bash .claude/skills/hold-the-bar/check.sh <base-ref>  # e.g. HEAD~3
+node .github/scripts/hold-the-bar.mjs              # vs a stacked PR's base, else origin/main; uncommitted edits included
+node .github/scripts/hold-the-bar.mjs <base-ref>   # e.g. HEAD~3
+node .github/scripts/hold-the-bar.mjs --committed  # commits only (what the pre-push hook runs)
 ```
 
-Changed the script? Run its self-test, `bash .claude/skills/hold-the-bar/check.test.sh`, which
-plants each violation in a throwaway repo.
+**It is also a gate:** CI's `quality` job runs it on every pull request, and the pre-push hook on
+your branch's commits. Running it yourself first only saves a round trip. Changed the script? Run
+its self-test, `bash .github/scripts/hold-the-bar.test.sh`. Plan and evidence:
+[dx-hold-the-bar-script.md](../../../docs/plans/dx-hold-the-bar-script.md).
 
-Exit `0` means clean. Exit `1` means one or more finding groups:
+Exit `1` means a failure, which is fixed in the diff (there is no label to skip it). Exit `0` may
+still print warnings, each also an annotation on the PR in CI:
 
-| Finding                              | What to do                                                                                                                                                                                                                                                                                                                                    |
-| ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| New suppression                      | Fix the cause. If it is truly justified, write the reason on the line directly above. For `squawk-ignore` it must be _directly_ above the statement (lessons.md).                                                                                                                                                                             |
-| `.skip` / `.only` / `.todo` / `xit`  | `.only` never ships. `.skip`/`.todo` needs a reason and a backlog row, or it gets removed.                                                                                                                                                                                                                                                    |
-| Deleted test file                    | Say in the PR where that coverage went (moved? replaced? the code was deleted?).                                                                                                                                                                                                                                                              |
-| Fewer `expect()` in a surviving test | Usually a refactor. Confirm the behaviour is still asserted, not just the happy path.                                                                                                                                                                                                                                                         |
-| Stub or swallowed error              | Implement it, or throw to `error.tsx`. Expected failures use the typed `{ ok:false }` envelope. Never swallow errors in app code. Only tooling (`.claude/`, `.github/scripts/`), e.g. a hook that must fail open, may swallow deliberately, and it states why _inside_ the block, `catch { /* why */ }`. A bare `catch {}` is always flagged. |
-| The bar itself changed (notice)      | Tightening is fine and needs no comment. Loosening needs a line in the PR saying why.                                                                                                                                                                                                                                                         |
+| Finding                                                                                                                                        | Result | What to do                                                                                                                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| New suppression (`@ts-ignore`/`-expect-error`/`-nocheck`, `eslint-disable`, coverage ignore, `squawk-ignore`, `gitleaks:allow`) with no reason | fail   | Fix the cause. If it is truly justified, write why after the directive (`eslint-disable-next-line rule -- why`) or on the line directly above. `squawk-ignore`'s reason is always above, and the ignore stays _directly_ above its statement (lessons.md). |
+| `.only` / `fit` / `fdescribe`                                                                                                                  | fail   | `.only` never ships.                                                                                                                                                                                                                                       |
+| `.skip` / `.fixme` / `.skipIf` / `.runIf` / `xit` with no reason                                                                               | fail   | A comment on the line or above saying why, and a backlog row; or Playwright's `test.skip(cond, 'why')`. A test's own title is not a reason. `.todo` is not flagged: it registers a test still owed.                                                        |
+| Empty `catch {}` / `.catch(() => {})` with no reason                                                                                           | fail   | Handle it, or throw to `error.tsx`; expected failures use the typed `{ ok:false }` envelope. Never swallow errors in app code. Tooling that must fail open says why: `catch { /* why */ }`, or a comment on the line or above.                             |
+| Deleted test file, fewer test cases, fewer `expect()` in a surviving test                                                                      | warn   | Say in the PR where that coverage went (moved? replaced? the code was deleted?), and confirm the behaviour is still asserted.                                                                                                                              |
+| "Not implemented" added                                                                                                                        | warn   | Implement it, or say in the PR why it ships unfinished.                                                                                                                                                                                                    |
+| The bar itself changed                                                                                                                         | warn   | Tightening is fine and needs no comment. Loosening needs a line in the PR saying why.                                                                                                                                                                      |
 
-**Every finding either gets fixed or gets a one-line justification in the PR description.** The script
-can't tell a good reason from a bad one, but the PR reviewer can.
+**Every warning gets a one-line answer in the PR description.** The script can't tell a good reason
+from a bad one ("two words" passes it), and a moved or re-indented old line counts as added, so the
+reviewer still reads the diff. Known misses: a call or `catch` split across lines, and a pattern
+inside a template literal that spans lines.
 
 ## Rules that aren't in the script
 
@@ -49,8 +57,8 @@ can't tell a good reason from a bad one, but the PR reviewer can.
 
 ## Done when
 
-- [ ] `bash .claude/skills/hold-the-bar/check.sh` ran against the right base, and its output was read.
-- [ ] Each finding is fixed, or justified where the table says it must be (the line above, the PR).
+- [ ] `node .github/scripts/hold-the-bar.mjs` ran against the right base (or CI's `Hold the bar` step is green), and its output was read.
+- [ ] Each failure is fixed in the diff, and each warning is answered in the PR description.
 - [ ] A loosened bar has a line in the PR saying why.
 - [ ] The rules the script can't check were checked by reading the diff.
 
