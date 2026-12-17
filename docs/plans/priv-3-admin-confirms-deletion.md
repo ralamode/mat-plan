@@ -48,7 +48,10 @@ new uses of the consent thread that this PR has to replace (Risks).
     The operator writes to it and waits for a reply to that message from that address. A request from
     any other address is answered at the sign-in address, never at the address it came from.
   - **Someone with no household yet** (an invitee; "Before setup", "A tester can't get in"): the
-    address they were invited at. This is a stated exception: nothing of an athlete's is at stake there.
+    address they were invited at. This is a stated exception: nothing of an athlete's is at stake
+    there, and **this arm never authorises a bind** (`household-claim`), which stays on the owner's
+    arm or the maintainer's (round 1b, P7). Someone not yet invited (#1114's "Admit a family") falls
+    to the maintainer.
   - **Otherwise**, for example an owner who lost their Google account: take it to the maintainer.
 
   It also says plainly that, until `DEL-1`, anyone who can read that mailbox passes. The rejected
@@ -82,10 +85,13 @@ new uses of the consent thread that this PR has to replace (Risks).
   household part, and "the file absent from Drive and its trash" in the read-back.
 - **After step 6, the same day:** "Leaving" steps 1 and 2 (below). The mailbox clean-up and the
   read-back stay on the apply day, as the old withdrawal step 6 was.
-- **Step 7 is the one close-out:** record completion, tell the household it is done, delete the
-  confirmation thread, remove the address from the entry and record the date, then delete the held
-  branch once its window has passed. The withdrawal's old step 8 is folded in here; the two were
-  alternatives, and there is now only one path.
+- **Step 7 is the one close-out, in two parts** (round 1b, N1):
+  - **On the apply day**, after the read-back: record completion and tell the household it is done,
+    with the date the held copy goes.
+  - **Once the branch's window has passed:** delete the held branch, then remove the address from
+    the entry (recording the date), then delete the confirmation thread. Both stay until then,
+    because a restore inside the window needs them. The old withdrawal step 8 is folded in here: the
+    two were alternatives, and there is now one path.
 - The (d) repoint's "at the close-out (step 7, or a consent withdrawal's step 8)" becomes "(step 7)".
 
 **The deletion ledger:**
@@ -102,15 +108,19 @@ new uses of the consent thread that this PR has to replace (Risks).
 - **Retention of the address:**
   - It is removed when the held branch is deleted, **in every state**. The restore and its bind
     happen inside the branch's window, so they finish before then; a `reversing` entry is no
-    exception.
+    exception. **A restored household not yet bound when the window ends** is erased again, or the
+    maintainer decides (round 1b, C5).
+  - The retention row's words: "from the request until the held restore branch is deleted; for a
+    request that never reaches the apply, until it is cancelled or lapses". About 14 days is the
+    usual case, not a ceiling (round 1b, P2).
   - A request that never reaches the apply: removed with the entry when the request is cancelled or
     lapses _(lapse: erasure-40 (b), open)_.
   - The address is written nowhere else: not in the ops notes, not in the corrections table.
 - **Athlete and item grains record no address.** Their "channel" field becomes **how it was
   confirmed**: `owner's sign-in address` or `the adult's own address`. Neither grain has a restore to
   the requester, and an item entry can be kept 30 days or more. The address stays where it already
-  is: in Clerk for an owner, and in the mailbox for an adult's own request (deleted at close-out by
-  "Leaving" step 1).
+  is: in Clerk for an owner, and in the mailbox for an adult's own request (its thread is deleted at
+  the athlete's close-out, step 6).
 
 **Restore one household (OPS-3):**
 
@@ -126,9 +136,10 @@ new uses of the consent thread that this PR has to replace (Risks).
 - The re-signed form condition goes from "Who may ask" and from sitting step 3.
 - **The bind:** bind only the requester. That is the account marked `asked: yes` if it still exists
   (`here: live`). After step 6 that account is normally deleted, so it is usually the account whose
-  verified email in production Clerk is the entry's address. Confirm once more, at that address,
-  after the new account exists. Ask the requester not to sign in and set up until the bind: a new
-  household would make `household-claim` refuse. Other adults are re-invited by that owner
+  verified email in production Clerk is the entry's address. Sign-in is by invitation, so the
+  maintainer invites the entry's address. The owner signs in once and stops at the setup screen;
+  then the operator confirms once more, at that address, and binds. Setting up a household first
+  would make `household-claim` refuse (round 1b). Other adults are re-invited by that owner
   (unchanged). This is done before the held branch is deleted.
 
 **Erase one athlete:**
@@ -193,8 +204,10 @@ day: "Leaving: the mailbox, the read-back and every store" steps 1 and 2.`
   - The household labels are checked as today (1, 5, 5b, 6, 7). The text before the quoted heading
     must cite only household labels, and the text after it only `1` and `2`.
   - **A new assertion that the runbook names no form:** no `consent form`, `consent-form`,
-    `consent thread`, `signer`, `re-signed`, `withdraws consent` or `consent withdrawal` (C8). It
-    replaces the plan's grep-only acceptance.
+    `consent thread`, `signer`, `re-signed`, `signed form`, `withdraws consent` or `consent
+withdrawal` anywhere; and, within the erasure sections (household, restore, athlete, "Leaving",
+    purge, read through the test's `section()`), no word-bounded `form` and no `Drive` (C8, round
+    1b). It replaces the plan's grep-only acceptance.
 - **Pointer output:** `db:verify` and the mutation `.expect` files do not assert this text.
   `HOUSEHOLD_RUNBOOK_AFTER` is read only by `registry.ts:1321` and the unit test; patch 913 names the
   import only as context.
@@ -221,6 +234,9 @@ bound after verification (runbooks.md → The bind).'`.
     not a read of Drive.
   - The interim channel's weakness is stated (anyone who can read the mailbox passes, until
     `DEL-1`).
+  - A second adult no longer hears of every deletion by default: the signer's thread reached one,
+    and the owner who asks now confirms their own request. The answer to erasure-40 (a) is recorded
+    here (round 1b, P1).
   - **⏳ Owed by the notice PR:** `notice.md`'s form, thread and signer lines (≈123-126, 207-208, 256,
     351, 427-431, 443-446, 455-459, 484).
 - **The ledger paragraph** (≈1484), **the item entry** (≈1503) and **the athlete entry**: changed to
@@ -299,7 +315,8 @@ consent|Drive"` over `packages/`, `docs/runbooks.md`, `docs/architecture.md`, `d
 
 - erasure-40 (board #121): (a) are the other owners told on day 0; (b) when an unanswered
   re-confirmation lapses; (c) the address source for #1114's admissions steps once there is no
-  thread. Each answer is one hunk of this PR.
+  thread. Each answer is one hunk of this PR. **The PR does not merge while (a) or (b) is open**;
+  (c) is applied when #1114 is on main.
 
 ## Review-response log (adversarial panel)
 
@@ -328,3 +345,20 @@ SHOULD, 1 NIT. Every finding was checked against the files, and each holds.
 | P6  | "None was ever stored" reads as a fact someone checked                    | holds                         | Worded as the maintainer's statement                                                                          |
 | P7  | The interim channel's weakness is unstated; "Before setup" contradicts it | holds                         | Stated in Precondition 1 and §8; "Before setup" a named exception; the bind re-confirms; reply to our message |
 | P8  | Removal not evidenced                                                     | holds (NIT, one-line fixes)   | "Address removed" date field; written nowhere else; `example.com`                                             |
+
+**Round 1b** (fix-only re-check, plan at 7933435a): privacy found no new BLOCKING, with P1, P2 and P7
+partly fixed. Correctness found one new BLOCKING (N1, which privacy also raised), with C5 and C8
+partly fixed and the bind wording open.
+
+| #      | Finding                                                                      | Verdict     | What changed                                                                      |
+| ------ | ---------------------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------------- |
+| N1     | Step 7 removes the address and thread before the restore window closes       | holds       | Step 7 in two parts; the address and thread go only after the branch is deleted   |
+| C5     | A restore not bound when the window ends                                     | holds       | Erased again, or the maintainer decides                                           |
+| C8     | A bare "form" or "Drive" escapes the assertion                               | holds       | `signed form` everywhere; word-bounded `form` and `Drive` in the erasure sections |
+| C-bind | "Don't sign in" contradicts "after the account exists"; invite-only sign-in  | holds       | Invite the address, sign in once, stop at setup, re-confirm, bind                 |
+| C4-nit | Someone not yet invited                                                      | holds (NIT) | Falls to the maintainer                                                           |
+| P1     | The merge gate on (a) is unstated; §8 should say a second adult may not hear | holds       | Stated under Open questions; a §8 bullet                                          |
+| P2     | The retention row's wording; "about 14 days" read as a ceiling               | holds       | The row's words are fixed in the plan                                             |
+| P7     | The invitee arm must never authorise a bind                                  | holds       | Said in the arm                                                                   |
+
+N1's fix is re-checked by both lenses in the diff review, which reads step 7 as written.
