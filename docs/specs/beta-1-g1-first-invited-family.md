@@ -91,8 +91,9 @@ allowed or refused by age, so `ID-1` item 5 holds. No birthday or age is stored,
 5. **Who confirms a deletion or a restore** _(maintainer, 2026-12-17)_. Any admin may ask for the
    household's deletion, and confirms their own request. An adult's deletion of their own profile
    is confirmed by that adult. A restore goes only to the admin who asked, by email to an address
-   kept from the request until the restore point is deleted (the 7-day pause plus 7 days, about 14 days), then deleted. That address is one new retained value:
-   the data inventory lists it and the notice gives it its own line. Confirming happens signed in to
+   kept from the request until the restore point is deleted (the 7-day pause plus 7 days, about 14
+   days), then deleted. That address is one new retained value: the notice and data inventory PR
+   will list it, with its own line in the notice, and settle where it is held and who deletes it. Confirming happens signed in to
    the app (`DEL-1`). Until `DEL-1` ships, it is an email from the person's own sign-in address,
    confirmed by a reply from that same address. An under-13 athlete the operator learns of is erased
    through the existing erasure path, and the admin is told.

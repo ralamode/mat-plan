@@ -2926,7 +2926,7 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     admissions"; [data inventory](./privacy/data-inventory.md) §8). Before each apply, the same run
     looks up each listed address's signed consent form and emails. If the signer has no household
     and was admitted at no other address (the runbook's check), the form and emails are deleted with
-    the address, as the notice says.
+    the address, as the notice says. (⚠️ _2026-12-16:_ no signed form exists, so that step drops.)
 
   Both are marked ⚠️ "By hand: nothing enforces it" in the inventory, and a missed week would hold an
   address longer than the notice says. This row makes the scheduled parts of the two clean-ups a job.
@@ -2976,7 +2976,7 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
        stay open: automation
        does not answer them.
     6. **The notice and inventory wording** once the clean-ups are automatic: "by hand" and the ⚠️
-       go only for the parts the job enforces (the consent form's ⚠️ stays), and the notice states the schedule the job actually keeps. Inventory §7 also records what
+       go only for the parts the job enforces (the consent form's ⚠️ stays; ⚠️ _2026-12-16:_ no form exists, so none stays), and the notice states the schedule the job actually keeps. Inventory §7 also records what
        the runner (GitHub or Vercel) newly holds and handles.
   - **Depends on** the admit correction's purge (chunk 2w): the job runs that purge on a schedule and
     adds no second delete path for admissions. Clerk's waitlist removal goes through Clerk's Backend
