@@ -475,6 +475,12 @@ flowchart TD
       `uq_household_members_clerk_user` is answered the same way, never thrown.
     - The races run on a real Postgres in `scripts/concurrency/setup.ts` (both orders), staged on
       PGlite in `scripts/verify/setup.ts`.
+    - **When an admission is purged is one predicate too** (`queries/setup/purge.ts`, chunk 2w 2w2):
+      `isPurgeDue` (unused and expired more than `ADMISSION_PURGE_AFTER_DAYS` ago; a used one goes
+      with its household instead), with `countDue` and
+      `countOverdue` for PURGE-1's reminder. It imports nothing from Clerk: the admit correction's
+      `--purge` deletes the Clerk invitation first, then the row this predicate selects.
+      `scripts/verify/admissions.ts` proves it (due, not yet due, used, join).
 
 ## Changing it
 
