@@ -404,8 +404,9 @@ movement picker.
   copy of the feature-guide, catalog, status and hold-the-bar checks against the PR's tree; not
   required until "Protect Main" names it. A PR that touches a path in `.github/verifier-paths`, or
   carries either `docs-` skip label, waits for the maintainer to approve the `verifier-change`
-  environment, and each new run on it (a push, a label, a description edit) waits again. It reads
-  labels live, so a re-run sees today's. A stacked PR gets no `verifiers` run: **retarget it to
+  environment, and each new run on it (a push, a label, a description edit) waits again. A new run
+  (a push, a label, or "Re-run all jobs") reads today's labels; "Re-run failed jobs" keeps the old
+  answer. A PR that conflicts with `main` gets a fast red `verifiers`, not a wait. A stacked PR gets no `verifiers` run: **retarget it to
   `main`, then push**, so `quality` also runs against `main`.
   One more label is read the same way but skips nothing: `bundle-growth-accepted`, with one
   body line per grown row, turns that row's bundle-size failure into a warning (the bundle-size

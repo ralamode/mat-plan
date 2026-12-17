@@ -174,10 +174,12 @@ author is the maintainer's account. Each new run waits again, so an approval bin
    pins `context` + `integration_id` (the Actions app), not the workflow. Probe: a throwaway PR adding
    `.github/workflows/fake.yml`, then `gh api repos/{o}/{r}/commits/<sha>/check-runs` and
    `gh pr view --json mergeStateStatus`. That PR's real `verifiers` waits regardless, since it
-   adds a workflow; if the fake satisfies the rule, the residual says so.
+   adds a workflow; if the fake satisfies the rule, the residual says so. Also a `verifiers` check
+   run and a commit status that workflow creates through the API (`checks: write`, `statuses: write`).
 3. The conclusion of `verifiers` when its run is cancelled while `detect` runs (`gh run cancel`,
    then `gh api repos/{o}/{r}/commits/<sha>/check-runs` and `mergeStateStatus`): must not be
-   `skipped` or `success`; expected: waiting on `verifier-change`.
+   `skipped` or `success`; expected: waiting on `verifier-change`. Also cancelled from another
+   workflow that joins the `verifiers-<n>` concurrency group with `cancel-in-progress: true`.
 4. The runner's system git config (`git config --system --get-regexp '^filter\.'`): moot under
    `GIT_CONFIG_NOSYSTEM`, recorded for the header.
 5. Queued and stale runs (C4/S3). (i) A PR on no verifier path, opened with labels and then pushed
@@ -276,10 +278,21 @@ Where the build differs in form from the design above; the behaviour is the desi
   the runner only through the re-read's outputs; both expressions are linted.
 - Before the maintainer creates `verifier-change` with a reviewer, GitHub creates it on first use with
   no rule, so the wait does nothing yet (the workflow's header says so).
-- A push that lands while the previous run's `detect` is still fetching leaves that run's merge ref
-  built on the newer head: its `detect` fails and its `verifiers` waits, holding the group, until the
-  maintainer rejects it. Probe 5 (i) measures how often; a fast-fail route for a provably stale run is
-  a follow-up if it bites.
+- **Unbuildable runs fail fast** (PR round 1, correctness C2 and security S4). GitHub builds no merge
+  ref for a PR that conflicts with `main`, and a push during `detect` moves the ref to a newer head.
+  Either way `detect` would fail and park `verifiers` on approval, holding the group, on PRs that
+  touch no verifier path. So when the merge ref is not built on the event's head and the API shows a
+  moved head or `mergeable: false`, `detect` succeeds with `unbuildable=true` (and `changed=true`, no
+  skips). The environment expression sends that run to `verifier-none`, and the re-read fails it
+  first, before reading the API, so it is red and never green (a force-push back to the old head
+  cannot pass it). `mergeable: null` with the head unchanged still fails `detect`, which waits.
+- **Attributes from the base from the checkout on** (C1, S1): `attr.tree` is set and read back before
+  `git checkout`, so the PR's `eol`/`text`/`working-tree-encoding` never shape the files a checker
+  reads. Each script opens the stop-commands window first, with stderr joined to stdout, so git's own
+  messages naming a PR path are inside it.
+- **The lint is an allowlist** (S2, C4): every line a plain `key:` line, every key one the workflow
+  uses, every `${{` line one of an exact list. A static check covers the four checkers, what they
+  import, and the scripts (S3).
 
 ## Review-response log
 

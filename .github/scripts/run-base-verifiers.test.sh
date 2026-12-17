@@ -41,6 +41,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 console.log(`MAIN catalog token=${process.env.GH_TOKEN ?? 'none'}/${process.env.GITHUB_TOKEN ?? 'none'}`);
 if (existsSync('data.txt')) console.log(`MAIN catalog DATA:${readFileSync('data.txt', 'utf8').trim()}`);
+if (existsSync('eol.txt')) console.log(`MAIN catalog EOL:${JSON.stringify(readFileSync('eol.txt', 'utf8'))}`);
 const names = execFileSync('git', ['diff', '--name-only', process.argv[2], 'HEAD'], { encoding: 'utf8' });
 console.log(`MAIN catalog names=${names.trim().split('\n').join(',')}`);
 EOF
@@ -71,14 +72,18 @@ echo b >>"$R/src/a.ts" && r commit -qam 'chore: main moves'
 main_tip="$(r rev-parse main)"
 
 # mkpr <edit-function>: a PR branch off main, edited and committed; refs/pull/7/merge is its merge
-# into main, as GitHub builds it. Sets head.
+# into main, as GitHub builds it (with plumbing, so a path the file system refuses can be merged).
+# Sets head. An edit that stages through plumbing touches $tmp/noadd, so `add -A` cannot undo it.
 mkpr() {
+  local tree
   r checkout -q -B pr main
+  rm -f "$tmp/noadd"
   (cd "$R" && "$1") || bad "mkpr: the edit $1 failed"
-  r add -A && r commit -qm 'feat: pr' || bad "mkpr: the edit $1 changed nothing"
+  [ -f "$tmp/noadd" ] || r add -A
+  r commit -qm 'feat: pr' || bad "mkpr: the edit $1 changed nothing"
   head="$(r rev-parse HEAD)"
-  r checkout -q --detach main && r merge -q --no-ff --no-edit pr >/dev/null
-  r update-ref refs/pull/7/merge HEAD
+  tree="$(r merge-tree --write-tree main pr)" || bad "mkpr: the merge of $1 conflicts"
+  r update-ref refs/pull/7/merge "$(r commit-tree "$tree" -p main -p pr -m 'Merge pr into main')"
   r checkout -q main
 }
 
@@ -86,11 +91,20 @@ mkpr() {
 mkdir -p "$tmp/bin"
 printf '#!/usr/bin/env bash\n[ -f "%s/gh-fail" ] && exit 1\ncat "%s/pr.json"\n' "$tmp" "$tmp" >"$tmp/bin/gh"
 chmod +x "$tmp/bin/gh"
+MERGEABLE=true # the API's .mergeable for the next api call: true, false or null
 api() { # api <head> [label…]
   local sha="$1" labels='' l
   shift
   for l in "$@"; do labels="$labels${labels:+,}{\"name\":\"$l\"}"; done
-  printf '{"head":{"sha":"%s"},"labels":[%s]}' "$sha" "$labels" >"$tmp/pr.json"
+  printf '{"head":{"sha":"%s"},"labels":[%s],"mergeable":%s}' "$sha" "$labels" "$MERGEABLE" >"$tmp/pr.json"
+}
+# PR lines that look like workflow commands, outside the window: none may appear. Ours are the
+# window's own lines and the runner's final ::error.
+outside_cmds() {
+  local t
+  t="$(sed -n 's/^::stop-commands::\([0-9a-f]\{32\}\)$/\1/p' <<<"$out" | head -n 1)"
+  awk -v t="::$t::" '/^::stop-commands::[0-9a-f]+$/ && !w {w=1; next} $0==t {w=0; next} !w' <<<"$out" |
+    grep -E '^::' | grep -vE '^::error title=verifiers::'
 }
 
 # run <script> [VAR=value…]: in a fresh workspace, as the workflow runs it. Sets out, code, outputs.
@@ -116,7 +130,7 @@ expect_changed() { # <name> <edit-function> <true|false>
   mkpr "$2"
   api "$head"
   detect
-  if [ "$code" -eq 0 ] && has "changed=$3" && has skip_feature_map=false && has skip_changelog=false; then
+  if [ "$code" -eq 0 ] && has "changed=$3" && has skip_feature_map=false && has skip_changelog=false && has unbuildable=false; then
     ok "$1 → changed=$3"
   else
     bad "$1 → changed=$3 (exit $code)" "$outputs
@@ -190,9 +204,24 @@ head_new="$head"
 head="$stale_head"
 api "$stale_head"
 detect
-check "a merge ref not built on the event's head fails detect with no answer" \
+check "a merge ref not built on the head, the API agreeing it is current and mergeable, fails detect" \
   "$([ "$code" -ne 0 ] && ! grep -q '^changed=' <<<"$outputs" && echo 0 || echo 1)" "$code $outputs
 $out"
+MERGEABLE=null
+api "$stale_head"
+detect
+check "the same with mergeable still null (GitHub computing) fails detect: it waits" \
+  "$([ "$code" -ne 0 ] && ! grep -q '^changed=' <<<"$outputs" && echo 0 || echo 1)" "$code $outputs"
+MERGEABLE=false
+api "$stale_head"
+detect
+check "a conflicting PR (no merge ref, mergeable false) is unbuildable: no wait, and the re-read fails it" \
+  "$([ "$code" -eq 0 ] && has unbuildable=true && has changed=true && has skip_feature_map=false && [ "$(tail -n 1 "$ws/out")" = changed=true ] && echo 0 || echo 1)" "$code $outputs"
+MERGEABLE=true
+api "$head_new" docs-skip-changelog
+detect
+check "a stale run (the API's head moved) is unbuildable, and passes no skip on" \
+  "$([ "$code" -eq 0 ] && has unbuildable=true && has changed=true && has skip_changelog=false && echo 0 || echo 1)" "$code $outputs"
 head="$head_new"
 
 # The API cannot be read: fail, no answer.
@@ -237,6 +266,10 @@ api "$head" docs-skip-feature-map docs-skip-changelog
 reread DETECT_SKIP_FEATURE_MAP=false DETECT_SKIP_CHANGELOG=TRUE
 check "reread grants no skip detect did not pass on as the literal true" \
   "$([ "$code" -eq 0 ] && has skip_feature_map=false && has skip_changelog=false && echo 0 || echo 1)" "$outputs"
+api "$head"
+reread DETECT_UNBUILDABLE=true
+check "reread fails an unbuildable run even when the head is back where it was" \
+  "$([ "$code" -ne 0 ] && [ -z "$outputs" ] && echo 0 || echo 1)" "$outputs"
 api "$(r rev-parse main)" docs-skip-feature-map
 reread DETECT_SKIP_FEATURE_MAP=true
 check "reread fails when the head moved" "$([ "$code" -ne 0 ] && [ -z "$outputs" ] && echo 0 || echo 1)" "$outputs"
@@ -302,8 +335,9 @@ unset VDIR
 e_hostile() {
   echo u >src/ünï.ts
   ln -s /etc/hosts data.txt
-  printf 'secret.txt -diff\n' >.gitattributes
+  printf 'secret.txt -diff\neol.txt text eol=crlf\n' >.gitattributes
   printf 'HIDDEN-LINE\n' >secret.txt
+  printf 'line\n' >eol.txt
 }
 mkpr e_hostile
 runner
@@ -312,6 +346,29 @@ check "a PR symlink is read as its link text, not followed" \
 check "a checker sees a non-ASCII path unquoted" "$(grep -qF 'src/ünï.ts' <<<"$out" && echo 0 || echo 1)" "$out"
 check "a PR .gitattributes -diff does not hide a line from the diff" \
   "$(grep -qF '+HIDDEN-LINE' <<<"$out" && echo 0 || echo 1)" "$out"
+check "a PR .gitattributes eol=crlf does not change what a checker reads" \
+  "$(grep -qF 'MAIN catalog EOL:"line\n"' <<<"$out" && echo 0 || echo 1)" "$out"
+check "the runner prints no PR line as a command outside the window" "$([ -z "$(outside_cmds)" ] && echo 0 || echo 1)" "$(outside_cmds)"
+
+# A path git cannot write (a component over 255 bytes) under a newline and a command-like line: git's
+# own error names it while pr/ is built, in detect (no approval) and in the runner.
+long="$(printf 'L%.0s' $(seq 1 300))"
+e_badpath() {
+  local blob
+  blob="$(echo z | git hash-object -w --stdin)"
+  git update-index --add --cacheinfo "100644,$blob,q
+::warning::from-a-path
+::stop-commands::pr-token
+x/$long"
+  touch "$tmp/noadd"
+}
+mkpr e_badpath
+api "$head"
+detect
+check "detect prints no PR path as a command outside the window" "$([ -z "$(outside_cmds)" ] && echo 0 || echo 1)" "$(outside_cmds)
+$out"
+runner
+check "the runner prints no PR path as a command outside the window" "$([ -z "$(outside_cmds)" ] && echo 0 || echo 1)" "$(outside_cmds)"
 
 # Probes: break each of those two guards in a copy of the lib and watch its case go red.
 probe_lib() { # <name> <sed expression> <grep that must now FAIL to match>
@@ -324,11 +381,16 @@ probe_lib() { # <name> <sed expression> <grep that must now FAIL to match>
     return
   fi
   runner
-  if [ "$code" -ne 0 ] || ! grep -qF "$3" <<<"$out"; then ok "probe: $1 goes red"; else bad "probe: $1 stays green" "$out"; fi
+  # The run must still complete and the property be visibly lost: a probe that is red only because
+  # the edit broke the script would prove nothing.
+  if [ "$code" -eq 0 ] && ! grep -qF "$3" <<<"$out"; then ok "probe: $1 loses its case"; else bad "probe: $1 (exit $code; case still holds)" "$out"; fi
   unset VDIR
 }
+mkpr e_hostile
 probe_lib "core.symlinks not false" 's/GIT_CONFIG_VALUE_0=false/GIT_CONFIG_VALUE_0=true/' 'MAIN catalog DATA:/etc/hosts'
-probe_lib "attr.tree not set" 's/^  git -C "\$dir" config attr.tree "\$base"$/  :/' '+HIDDEN-LINE'
+probe_lib "attr.tree not set (-diff)" '/attr\.tree/d' '+HIDDEN-LINE'
+probe_lib "attr.tree not set (eol)" '/attr\.tree/d' 'MAIN catalog EOL:"line\n"'
+probe_lib "attr.tree set after the checkout (eol)" '/attr\.tree/d; s/^  VERIFIER_BASE="\$base"$/  git -C "$dir" config attr.tree "$base"; VERIFIER_BASE="$base"/' 'MAIN catalog EOL:"line\n"'
 
 # ── label literals agree with the checkers ───────────────────────────────────────────────────────
 lit() { grep -o "SKIP_LABEL = '[^']*'" "$here/$1" | cut -d"'" -f2; }
@@ -344,54 +406,75 @@ check "the verifiers/ copy is unchanged by every run" \
   "$([ "$(cd "$tmp/verifiers" && find . -type f -exec cksum {} + | sort)" = "$main_copy" ] && echo 0 || echo 1)"
 
 # ── static lint of verifiers.yml (Acceptance 5, and the plan's never-list) ─────────────────────────
-# lint <file>: prints one line per breach; the number of lines is the count.
+# An ALLOWLIST, not a denylist: every line is a plain `key:` line, every key is one this workflow
+# uses, and every line carrying `${{` is one of the exact lines below. A quoted key, a flow mapping, a
+# block scalar, `shell:`, `working-directory:`, `container:`, a `NODE_OPTIONS`/`BASH_ENV` env entry or
+# an expression anywhere new is therefore a breach without being named. The checks after it pin the
+# structure. lint <file> prints one line per breach.
+LINT_KEYS=' name on pull_request_target branches types permissions contents pull-requests concurrency
+  group cancel-in-progress jobs detect verifiers runs-on outputs changed skip_feature_map skip_changelog
+  unbuildable steps uses with path persist-credentials id env run needs if environment GH_TOKEN
+  PR_NUMBER PR_HEAD_SHA STATUS_BRANCH SKIP_FEATURE_MAP SKIP_CHANGELOG DETECT_SKIP_FEATURE_MAP
+  DETECT_SKIP_CHANGELOG DETECT_UNBUILDABLE '
+LINT_EXPR_LINES="$(cat <<'LINES'
+  group: verifiers-${{ github.event.pull_request.number }}
+      changed: ${{ steps.detect.outputs.changed }}
+      skip_feature_map: ${{ steps.detect.outputs.skip_feature_map }}
+      skip_changelog: ${{ steps.detect.outputs.skip_changelog }}
+      unbuildable: ${{ steps.detect.outputs.unbuildable }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+    if: ${{ always() }}
+    environment: ${{ (needs.detect.result == 'success' && (needs.detect.outputs.changed == 'false' || needs.detect.outputs.unbuildable == 'true')) && 'verifier-none' || 'verifier-change' }}
+          DETECT_SKIP_FEATURE_MAP: ${{ needs.detect.outputs.changed == 'true' && needs.detect.outputs.skip_feature_map || 'false' }}
+          DETECT_SKIP_CHANGELOG: ${{ needs.detect.outputs.changed == 'true' && needs.detect.outputs.skip_changelog || 'false' }}
+          DETECT_UNBUILDABLE: ${{ needs.detect.outputs.unbuildable }}
+          STATUS_BRANCH: ${{ github.head_ref }}
+          SKIP_FEATURE_MAP: ${{ steps.reread.outputs.skip_feature_map }}
+          SKIP_CHANGELOG: ${{ steps.reread.outputs.skip_changelog }}
+LINES
+)"
 lint() {
-  local f="$1" s
-  # Comments out (whole-line and trailing ` # …`), so the header's prose is not linted.
-  s="$(sed -e '/^[[:space:]]*#/d' -e 's/[[:space:]]#.*$//' "$f")"
-  # Every run: is one script from main's copy, on one line, with nothing interpolated.
-  grep -nE '^[[:space:]]*(- )?run:' <<<"$s" |
-    grep -vE '^[0-9]+:[[:space:]]+run: bash verifiers/\.github/scripts/[a-z-]+\.sh$' | sed 's/^/run line: /'
-  # Never: an install, a cache, an artifact, a secret, a write, a dispatch, a PR checkout, git
-  # hardening on a step, event-payload labels, a second `if:`, continue-on-error.
-  local pat
-  for pat in 'actions/cache' 'upload-artifact' 'download-artifact' 'setup-node' 'pnpm' 'npx' 'npm' \
-    'secrets\.' 'workflow_dispatch' 'repository_dispatch' 'workflow_run' 'workflow_call' ': write' \
-    'write-all' 'read-all' 'github\.event\.pull_request\.labels' 'contains\(' 'cancelled\(\)' \
-    'GIT_' 'continue-on-error' 'pull_request:' 'push:' \
-    '^[[:space:]]+(ref|repository|token|submodules|lfs|ssh-key|set-safe-directory|github-server-url):'; do
-    grep -nE "$pat" <<<"$s" | awk -v p="$pat" '{ print "forbidden (" p "): " $0 }'
-  done
-  # Must: exactly these lines.
-  local line
+  local f="$1" s line key keys
+  # shellcheck disable=SC2086 # word splitting is the point: one space-separated list
+  keys=" $(echo $LINT_KEYS) "
+  # Comments out (whole-line and trailing ` # …`), and blank lines, so the header's prose is not linted.
+  s="$(sed -e '/^[[:space:]]*#/d' -e 's/[[:space:]]#.*$//' -e '/^[[:space:]]*$/d' "$f")"
+  while IFS= read -r line; do
+    if [[ ! "$line" =~ ^\ *(-\ )?([A-Za-z_-]+):(\ .*)?$ ]]; then
+      echo "not a plain key line: $line"
+      continue
+    fi
+    key="${BASH_REMATCH[2]}"
+    case "$keys" in *" $key "*) ;; *) echo "key not allowed: $line" ;; esac
+    case "$line" in *'${{'*) grep -qxF -- "$line" <<<"$LINT_EXPR_LINES" || echo "expression not allowed: $line" ;; esac
+    case "$line" in *'{'*) case "$line" in *'${{'* | 'permissions: {}') ;; *) echo "flow mapping: $line" ;; esac ;; esac
+    case "$line" in *runs-on:*) [ "$line" = '    runs-on: ubuntu-latest' ] || echo "runner not allowed: $line" ;; esac
+    case "$line" in *' run:'*) [[ "$line" =~ ^\ +run:\ bash\ verifiers/\.github/scripts/[a-z-]+\.sh$ ]] || echo "run line: $line" ;; esac
+    case "$line" in *' uses:'*) [[ "$line" =~ ^\ +-\ uses:\ actions/checkout@[0-9a-f]{40}$ ]] || echo "uses: $line" ;; esac
+    case "$line" in *': write'* | *write-all* | *read-all*) echo "write or broad permission: $line" ;; esac
+  done <<<"$s"
+  # Every expression line, and these plain lines, must be present.
   while IFS= read -r line; do
     grep -qxF -- "$line" <<<"$s" || echo "missing: $line"
-  done <<'EOF'
+  done <<<"$LINT_EXPR_LINES
   pull_request_target:
     branches: [main]
 permissions: {}
   cancel-in-progress: false
-    needs: detect
-    if: ${{ always() }}
-    environment: ${{ (needs.detect.result == 'success' && needs.detect.outputs.changed == 'false') && 'verifier-none' || 'verifier-change' }}
-          DETECT_SKIP_FEATURE_MAP: ${{ needs.detect.outputs.changed == 'true' && needs.detect.outputs.skip_feature_map || 'false' }}
-          DETECT_SKIP_CHANGELOG: ${{ needs.detect.outputs.changed == 'true' && needs.detect.outputs.skip_changelog || 'false' }}
-          SKIP_FEATURE_MAP: ${{ steps.reread.outputs.skip_feature_map }}
-          SKIP_CHANGELOG: ${{ steps.reread.outputs.skip_changelog }}
-EOF
-  # One trigger, one if:, two jobs' permissions both read-only.
+    needs: detect"
+  # One trigger, one if:, both jobs read-only on exactly contents and pull-requests.
   [ "$(grep -cE '^  [a-z_]+:' <<<"$(sed -n '/^on:/,/^[a-z]/p' <<<"$s")")" -eq 1 ] || echo "on: has more than one event"
   [ "$(grep -cE '^[[:space:]]+if:' <<<"$s")" -eq 1 ] || echo "if: appears more than once"
   [ "$(grep -cxF '      contents: read' <<<"$s")" -eq 2 ] || echo "contents: read is not on both jobs"
   [ "$(grep -cxF '      pull-requests: read' <<<"$s")" -eq 2 ] || echo "pull-requests: read is not on both jobs"
   [ "$(grep -cE '^      [a-z-]+: [a-z]+$' <<<"$(sed -n '/^    permissions:/,/^    [a-z]/p' <<<"$s")")" -eq 4 ] ||
     echo "a job grants a permission beyond contents and pull-requests"
-  # GH_TOKEN only as an env value, only the run's own token.
-  grep -n 'GH_TOKEN' <<<"$s" | grep -vE '^[0-9]+:          GH_TOKEN: \$\{\{ github\.token \}\}$' | sed 's/^/GH_TOKEN: /'
-  # Every uses: is the pinned checkout, without credentials.
-  grep -nE '^[[:space:]]*(- )?uses:' <<<"$s" | grep -vE 'uses: actions/checkout@[0-9a-f]{40}$' | sed 's/^/uses: /'
+  # Every checkout keeps no credentials and checks out main's own copy into verifiers/.
   [ "$(grep -cE 'uses: ' <<<"$s")" -eq "$(grep -cxF '          persist-credentials: false' <<<"$s")" ] ||
     echo "a checkout keeps its credentials"
+  [ "$(grep -cE 'uses: ' <<<"$s")" -eq "$(grep -cxF '          path: verifiers' <<<"$s")" ] || echo "a checkout is not into verifiers/"
   # In verifiers, the re-read is the first run: (only the checkout before it), the runner the last.
   local runs
   runs="$(sed -n '/^  verifiers:/,$p' <<<"$s" | grep -E '^[[:space:]]+run:' | sed 's/.*scripts\///')"
@@ -448,6 +531,77 @@ probe_yml "an extra step in verifiers" append '      - run: bash verifiers/.gith
 probe_yml "continue-on-error" append '        continue-on-error: true'
 probe_yml "a dispatch trigger" 's/^  pull_request_target:/  workflow_dispatch:\
   pull_request_target:/'
+probe_yml "a quoted run key" append '      - "run": echo ${{ github.event.pull_request.title }}'
+probe_yml "a quoted uses key" append '      - "uses": someone/action@0123456789012345678901234567890123456789'
+probe_yml "NODE_OPTIONS in env" 's/^          SKIP_CHANGELOG: \(.*\)$/          SKIP_CHANGELOG: \1\
+          NODE_OPTIONS: --import .\/x.mjs/'
+probe_yml "BASH_ENV in env" 's/^          STATUS_BRANCH: \(.*\)$/          STATUS_BRANCH: \1\
+          BASH_ENV: .\/x.sh/'
+probe_yml "a shell: key" append '        shell: bash -c "source pr/x"'
+probe_yml "a working-directory" append '        working-directory: pr'
+probe_yml "a container" 's/^    runs-on: ubuntu-latest$/    runs-on: ubuntu-latest\
+    container: node:22/'
+probe_yml "an expression in with:" 's/^          path: verifiers$/          path: ${{ github.head_ref }}/'
+probe_yml "another runner" 's/runs-on: ubuntu-latest/runs-on: self-hosted/'
+probe_yml "a flow mapping" append '      - { run: "echo x" }'
+probe_yml "the unbuildable route without detect's success" "s/needs.detect.result == 'success' \&\& (/(/"
+probe_yml "a checkout into pr/" 's/^          path: verifiers$/          path: pr/'
+
+# ── what main's checkers and the verifier scripts may run (security review S3) ───────────────────
+# "No file from the PR is executed" lives in the checkers and these scripts, not in the workflow, so
+# they are checked too: a checker may import only node: built-ins and ./ files (checked in turn), may
+# start only `git` (default-base.mjs's run() also `gh`, under a guard GITHUB_ACTIONS closes), and
+# may not load code any other way. The shell scripts may start node, bash or source only from main's
+# copy ("$here/…"), and never an installer. static_check <scripts-dir> prints one line per breach.
+CHECKERS='check-feature-guides.mjs check-catalog-append-only.mjs check-status-touched.mjs hold-the-bar.mjs'
+static_check() {
+  local d="$1" queue="$CHECKERS" seen=' ' f imp sh
+  while [ -n "${queue// /}" ]; do
+    f="${queue%% *}"
+    queue="${queue#"$f"}"
+    queue="${queue# }"
+    case "$seen" in *" $f "*) continue ;; esac
+    seen="$seen$f "
+    [ -f "$d/$f" ] || { echo "$f: missing"; continue; }
+    grep -nE "^[[:space:]]*import[[:space:]{]|^\} from |require\(" "$d/$f" |
+      grep -vE "^[0-9]+:import [{} a-zA-Z,]+ from '(node:(fs|path|url|crypto)|\./[a-z-]+\.mjs)';$" |
+      grep -vE "^[0-9]+:import \{ execFileSync \} from 'node:child_process';$" | sed "s|^|$f: import |"
+    grep -nE "spawn|execSync|exec\(|fork\(|import\(|eval\(|new Function|shell:|process\.binding|dlopen|node:(vm|worker_threads|module|cluster|net|http|https|dgram)" "$d/$f" |
+      grep -vE '\.exec\(' | sed "s|^|$f: forbidden: |"
+    grep -nE "execFileSync\(" "$d/$f" | grep -vE "execFileSync\('git'" |
+      grep -vxE "[0-9]+:  execFileSync\(cmd, args, \{" | sed "s|^|$f: starts a program other than git: |"
+    if [ "$f" = default-base.mjs ]; then
+      grep -nE "run\('" "$d/$f" | grep -vE "run\('(git|gh)'" | sed "s|^|$f: run() of a program other than git or gh: |"
+    fi
+    for imp in $(sed -n "s|^import .* from '\./\([a-z-]*\.mjs\)';$|\1|p" "$d/$f"); do queue="$queue $imp"; done
+  done
+  for sh in verifier-lib.sh verifier-detect.sh verifier-reread.sh run-base-verifiers.sh; do
+    sed -e '/^[[:space:]]*#/d' -e 's/[[:space:]]#.*$//' "$d/$sh" | grep -nE '(^|[^a-zA-Z_-])(pnpm|npm|npx|corepack|yarn|curl|wget)([^a-zA-Z_-]|$)' |
+      sed "s|^|$sh: installer or fetch: |"
+    sed -e '/^[[:space:]]*#/d' -e 's/[[:space:]]#.*$//' "$d/$sh" | grep -nE '(^|[;&|(]|[[:space:]])(node|bash|source|\.)[[:space:]]' |
+      grep -vE '(node|bash|source|\.) "\$here/' | sed "s|^|$sh: runs something outside main's copy: |"
+  done
+}
+breaches="$(static_check "$here")"
+check "main's checkers start only git and load only built-ins and their own files; the scripts only main's copy" \
+  "$([ -z "$breaches" ] && echo 0 || echo 1)" "$breaches"
+probe_static() { # <name> <file> <line to append>
+  local d="$tmp/static$n"
+  n=$((n + 1))
+  mkdir -p "$d" && cp "$here"/*.mjs "$here"/verifier-*.sh "$here/run-base-verifiers.sh" "$d/"
+  printf '%s\n' "$3" >>"$d/$2"
+  if [ -n "$(static_check "$d")" ]; then ok "static probe: $1 is caught"; else bad "static probe: $1 passes"; fi
+}
+probe_static "a checker that starts npx" check-status-touched.mjs "execFileSync('npx', ['x']);"
+probe_static "a dynamic import" hold-the-bar.mjs "await import('./config.mjs');"
+probe_static "a package import" check-feature-guides.mjs "import x from 'left-pad';"
+probe_static "an import of node:vm" check-catalog-append-only.mjs "import vm from 'node:vm';"
+probe_static "require" read-lanes.mjs "const m = require('./x.cjs');"
+probe_static "spawnSync in an imported file" default-base.mjs "spawnSync('sh', ['-c', 'x']);"
+probe_static "an install in the runner" run-base-verifiers.sh "(cd pr && pnpm install)"
+probe_static "node on a PR file" run-base-verifiers.sh 'node pr/x.mjs'
+probe_static "sourcing a PR file" verifier-detect.sh 'source pr/x.sh'
+probe_static "curl in the lib" verifier-lib.sh 'curl -s https://example.invalid'
 
 scratch_git_unchanged || fails=$((fails + 1))
 echo
