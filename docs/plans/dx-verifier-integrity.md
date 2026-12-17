@@ -43,7 +43,8 @@ runner needs no "skip when absent" case.
 3. A PR that touches no verifier path runs `verifiers` with no wait. A failed or missing `detect`
    makes it wait, never skip; so does cancelling the run mid-`detect`. A skip label
    (`docs-skip-feature-map`, `docs-skip-changelog`) still skips its guard, but only in a run that
-   waited for and got the maintainer's approval; a re-run reads the labels as they are then.
+   waited for and got the maintainer's approval; a re-run reads the labels as they are then. A
+   newer run never cancels an older one, and an older run approved after the head moved fails.
 4. A stacked PR gets no `verifiers` run; retargeting it to `main` runs it against `main`.
 5. `verifiers.yml` runs no code from the PR, uses no cache or artifact, and puts no `${{ }}`
    expression in any `run:` line: a static lint in the self-test fails each.
@@ -65,7 +66,7 @@ on:
 permissions: {}
 concurrency:
   group: verifiers-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 ```
 
 - **`branches: [main]`.** A stacked PR gets no run; once the checks are required it cannot merge
@@ -77,9 +78,20 @@ concurrency:
   another run's (security re-check A). Labels are read **live** by `detect` through the API at run
   time, never from the event payload, so a re-run of an old run sees today's labels, and any skip
   label sends the run to the protected environment (correctness re-check 2).
-- **Permissions.** Workflow `{}`; `detect` takes `contents: read` and `pull-requests: read` (the
-  live label read); `verifiers` takes `contents: read`. No secrets.
-  `persist-credentials: false`.
+- **No `cancel-in-progress`** (correctness and security re-check 3, C4/S3). GitHub runs an
+  `always()` job even in a cancelled run, so cancelling a superseded run would park its
+  `verifiers` on `verifier-change` (its `detect` reads `cancelled`), on every PR, and leave a job
+  that could be approved later. With `cancel-in-progress: false` a newer run is never cancelled
+  into that state: it queues behind the running one, and GitHub cancels only an older _pending_
+  run, before any of its jobs exist. A run waiting on approval holds the group, so a newer run on
+  a verifier-path PR waits behind it; the maintainer rejects the stale deployment, or approves it
+  and it fails on the moved head (the re-read in (b) step 3). No agent cancel is needed, and (c)
+  denies one.
+- **Permissions.** Workflow `{}`; `detect` and `verifiers` each take `contents: read` and
+  `pull-requests: read` (the live label read, and the re-read after approval). Both read
+  `gh api repos/<repo>/pulls/<n>` (`.head.sha`, `.labels[].name`; `pull-requests: read` covers
+  it, unlike the issues labels endpoint), with `GH_TOKEN: ${{ github.token }}` in the step's
+  `env:`, never on a `run:` line. No secrets. `persist-credentials: false`.
 - **No cache, no artifact, no dispatch.** `pull_request_target` runs in `main`'s Actions cache scope
   (GitHub's documented behaviour; unverified here), and `migrate.yml` restores a pnpm cache in the
   job that holds the production credential. So: no `actions/cache`, no `setup-node` (the runner's
@@ -112,8 +124,10 @@ concurrency:
   is non-empty, or `defaultBase` exits 2 (fails closed). `STATUS_BRANCH` comes through `env:`, as
   `ci.yml` passes it. A skip reaches a checker only through `detect`'s literal `true`/`false`
   outputs `skip_feature_map` and `skip_changelog`, and `detect` sets `changed=true` whenever either
-  is `true`, so a honoured skip is always an approved run. A checker missing from `main`'s copy is a
-  failure.
+  is `true`, so a honoured skip is always an approved run. `verifiers` passes a skip on only when
+  `needs.detect.outputs.changed == 'true'` (an expression the lint pins) and its own re-read still
+  finds the label, so a slip in `detect`'s invariant drops the skip rather than honouring it. A
+  checker missing from `main`'s copy is a failure.
 - **Output is data.** The runner prints each checker's output, stdout and stderr merged into one
   stream (`2>&1`), inside a random `::stop-commands::<token>` window, so a file name or line from the
   PR cannot issue a workflow command. It runs every checker and exits non-zero if any failed.
@@ -135,8 +149,12 @@ until the maintainer adds the new ones. Removing the duplicates is a follow-up.
    `environment: ${{ (needs.detect.result == 'success' && needs.detect.outputs.changed == 'false') && 'verifier-none' || 'verifier-change' }}`:
    anything but a successful `detect` that wrote an explicit `false` waits on the protected
    environment, then runs the checkers. `verifier-none` has no protection rule. The lint pins the
-   expression and the `if:`. A superseded run's job may sit waiting; cancelling it again ends it
-   `cancelled`, which never satisfies a required check.
+   expression and the `if:`.
+3. **The re-read after approval.** `verifiers`' first step, before anything reads `pr/`, reads
+   `pulls/<n>` again. It fails if `.head.sha` is not the event's `head.sha` (the run is stale; a
+   newer run owns the head), and keeps a skip only if its label is still in `.labels[].name`. So an
+   old run approved late answers as today's labels do, and one on a moved head fails on its old
+   commit (security re-check 3, S3). The lint pins it as the job's first step.
 
 `.github/verifier-paths`, one glob per line: `.github/workflows/**`, `.github/scripts/**`,
 `.github/verifier-paths`, `.github/audit-exceptions.json`, `.github/dependabot.yml`,
@@ -159,9 +177,14 @@ author is the maintainer's account. Each new run waits again, so an approval bin
    adds a workflow; if the fake satisfies the rule, the residual says so.
 3. The conclusion of `verifiers` when its run is cancelled while `detect` runs (`gh run cancel`,
    then `gh api repos/{o}/{r}/commits/<sha>/check-runs` and `mergeStateStatus`): must not be
-   `skipped` or `success`.
+   `skipped` or `success`; expected: waiting on `verifier-change`.
 4. The runner's system git config (`git config --system --get-regexp '^filter\.'`): moot under
    `GIT_CONFIG_NOSYSTEM`, recorded for the header.
+5. Queued and stale runs (C4/S3). (i) A PR on no verifier path, opened with labels and then pushed
+   to: `gh run list --workflow verifiers.yml` and the head's check-runs show no run waiting and a
+   green `verifiers` (Acceptance 3). (ii) A verifier-path PR: add `docs-skip-changelog`, remove it,
+   then approve the older run: it runs without the skip (or fails on a moved head), and
+   `mergeStateStatus` follows the newest run's result.
 
 ### (c) `.claude/hooks/guard-verifiers.mjs` (next PR)
 
@@ -188,18 +211,18 @@ and `Bash`; exits first under CI (`review-prefetch.sh`'s pin covers it: `SETTING
 
 ## File-by-file changes (this PR)
 
-| File                                         | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `.github/workflows/verifiers.yml`            | new: `detect`, then `verifiers` (environment-gated); header: threat model, the never-list                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `.github/scripts/run-base-verifiers.sh`      | new: the checker list, the hardened env, stop-commands window, run-all                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `.github/scripts/verifier-paths.mjs`         | new: NUL-split path list × glob list → `true`/`false`; no dependency                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `.github/scripts/run-base-verifiers.test.sh` | new, on `scratch-git.sh`: head-edited checker not the one run; missing checker fails; rename out, unicode, space, newline, leading `-` paths; symlinked data file read as text; `-diff` attribute ignored; a skip label changes nothing; one failure does not stop the others; static lint of `verifiers.yml` (no `${{` in `run:`, no cache/artifact/setup-node/pnpm/npx, `branches: [main]`, `!cancelled()` and the `needs.detect.result` expression, permissions, no hardening on the checkout step) |
-| `.github/verifier-paths`                     | new: the list                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `package.json`                               | `guards:test` gains the self-test                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `.github/SECURITY.md`                        | Supply chain: the base-copy verifier, why its one `pull_request_target` is safe and what it must never gain; residuals: same account, admin bypass `always`, same-named check (probe result), `main`'s cache scope as a third entrant to the existing cache residual                                                                                                                                                                                                                                   |
-| `AGENTS.md`                                  | "Local hooks vs CI merge-gates": `verifiers`, not required until the ruleset names them; "retarget, then push" beside the label rule                                                                                                                                                                                                                                                                                                                                                                   |
-| `ci.yml`                                     | the "not a security boundary" comment points at `verifiers.yml`                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `docs/changelog/<fragment>.md`               | the fragment                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| File                                         | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.github/workflows/verifiers.yml`            | new: `detect`, then `verifiers` (environment-gated); header: threat model, the never-list                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `.github/scripts/run-base-verifiers.sh`      | new: the checker list, the hardened env, stop-commands window, run-all                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `.github/scripts/verifier-paths.mjs`         | new: NUL-split path list × glob list → `true`/`false`; no dependency                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `.github/scripts/run-base-verifiers.test.sh` | new, on `scratch-git.sh`: head-edited checker not the one run; missing checker fails; rename out, unicode, space, newline, leading `-` paths; symlinked data file read as text; `-diff` attribute ignored; a skip label sets `changed=true` and reaches a checker only through the literal outputs and the re-read; a stale head fails the re-read; one failure does not stop the others; static lint of `verifiers.yml` (no `${{` in `run:`, no cache/artifact/setup-node/pnpm/npx, `branches: [main]`, `always()`, `cancel-in-progress: false`, the `needs.detect.result` expression, the skip's `changed == 'true'` guard, labels read with `gh api …/pulls/<n>` and never from `github.event`, the re-read as `verifiers`' first step, `GH_TOKEN` only in `env:`, permissions, no hardening on the checkout step) |
+| `.github/verifier-paths`                     | new: the list                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `package.json`                               | `guards:test` gains the self-test                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `.github/SECURITY.md`                        | Supply chain: the base-copy verifier, why its one `pull_request_target` is safe and what it must never gain; residuals: same account, admin bypass `always`, same-named check (probe result), `main`'s cache scope as a third entrant to the existing cache residual                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `AGENTS.md`                                  | "Local hooks vs CI merge-gates": `verifiers`, not required until the ruleset names them; "retarget, then push" beside the label rule                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `ci.yml`                                     | the "not a security boundary" comment points at `verifiers.yml`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `docs/changelog/<fragment>.md`               | the fragment                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 About 300 changed lines of code and config, tests not counted.
 
@@ -208,7 +231,7 @@ About 300 changed lines of code and config, tests not counted.
 - `run-base-verifiers.test.sh` in `guards:test`: each failure beside its passing twin; each guard
   probed by breaking it in a copy and counting red cases.
 - `actions:check` covers the new workflow's pins.
-- After merge, owed and listed under the PR's "Owed by the maintainer": the three probes above.
+- After merge, owed and listed under the PR's "Owed by the maintainer": the five probes above.
 
 ## Risks / rollback
 
@@ -237,7 +260,8 @@ About 300 changed lines of code and config, tests not counted.
 
 1. The path list: broad as above (so every workflow, guard, hook and manifest PR, Dependabot's
    included, waits), or the four checkers and `verifiers.yml` only? Recommended: broad; a narrow list
-   leaves the runner's inputs editable.
+   leaves the runner's inputs editable. Either way, on a verifier-path PR every label event (a
+   feature label, `bug-fix`) starts a run that waits again.
 2. "Protect Main"'s admin bypass is `always`, and agents act as the admin. Keep it (an escape hatch
    when CI is broken), or set it to pull requests only / remove it? Recommended: remove it, or wait
    for (d); this plan's gate is advisory against the same account either way.
@@ -294,5 +318,17 @@ R1, R2, A and B are closed. The fold introduced two P1s; both **hold** and are f
 | C2  | With skip labels ignored, a PR using the documented `docs-skip-feature-map` (21 merged PRs) can never pass the required `verifiers` (C, P1)                  | holds   | `detect` reads labels live (API, `pull-requests: read`); a skip sets `changed=true`, so it is honoured only in an approved run; labels trigger |
 | S2  | `if: !cancelled()` on the single required job: a run cancelled mid-`detect` may leave `verifiers` skipped, which passes a required check (S, P1, unverified) | holds   | `if: always()`, linted; probe 3; (c) denies `gh run cancel` / `rerun` on `verifiers.yml`                                                       |
 
-The review cap for this PR (two rounds after P0s) is reached with these fixed, not re-checked:
-whether to re-check them is the maintainer's call (Needs a decision 3 on the PR).
+### Plan fix re-check 3 (2026-12-17): correctness P0 0 · P1 2 · P2 2; security P0 0 · P1 1 · P2 2
+
+Past the cap, by the maintainer's answer (one more fix-only re-check, effort medium). C2 and S2 are
+closed. Three P1s hold; per the maintainer's answer they are fixed here with no further lens
+round, and the maintainer reads the fix:
+
+| #   | Finding (lens)                                                                                                                                                              | Verdict | Change                                                                                                                                           |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| C3  | The file table's self-test row still said "a skip label changes nothing" and linted `!cancelled()` (C, P1)                                                                  | holds   | the row specifies the forced `changed=true`, `always()` and the re-read                                                                          |
+| C4  | `always()` + `cancel-in-progress: true`: every superseded run parks a `verifiers` waiting for approval, even with no verifier path; "cancel again" is denied by (c) (C, P1) | holds   | `cancel-in-progress: false`; probe 5 (i)                                                                                                         |
+| S3  | Same root: a surviving superseded run that read a since-removed skip label can be approved and finish green, last on the SHA (S, P1)                                        | holds   | `verifiers` re-reads the head SHA and labels after approval, fails on a moved head, keeps a skip only if its label remains; linted; probe 5 (ii) |
+
+P2s, all one-liners taken: the probe count; `GH_TOKEN` in `env:`; the `pulls/<n>` endpoint; a skip
+needs `changed == 'true'` on the `verifiers` side. Probe 3 records the expected waiting state.
