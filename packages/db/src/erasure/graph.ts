@@ -366,8 +366,9 @@ export const HOUSEHOLD_GRAPH: readonly HouseholdGraphTable[] = [
   },
   {
     // Beta 1 G1 chunk 1 (c). AND: a move of H's athlete on another household's assignment (or of
-    // another household's athlete on H's) is matched by neither. No workout conjunct: the
-    // assignment's own predicate already requires its program to be H's.
+    // another household's athlete on H's) is matched by neither. No workout conjunct, and nothing ties
+    // the workout to the assignment's block yet (a writer-queue proof): a move on H's assignment of
+    // another household's workout goes with H, and that household's erasure aborts on the FK first.
     table: schema.workoutMoves,
     householdRows: (s) =>
       sql`(${schema.workoutMoves.profileId} IN ${profilesOf(s)} AND ${schema.workoutMoves.assignmentId} IN (SELECT ${schema.programAssignments.id} FROM ${schema.programAssignments} WHERE ${assignmentRows(s)}))`,
@@ -451,8 +452,8 @@ export const REFERENCE_TABLES: readonly PgTable[] = [
  *   ("Delete a household", step 3): (e) a workout copied from H's workout into another household,
  *   (f) another household's session of H's workout, (g) another household's entry on H's
  *   prescription, (j) another household's move recorded by a member of H (Beta 1 G1 chunk 1 (c)).
- *   Within one household a removed member's moves keep standing with no actor; erasing H never
- *   nulls another household's row. (`i` is retired and never reused.)
+ *   A removed member is only hidden, so their moves keep naming them; H's erasure deletes H's moves
+ *   before H's members, and never nulls another household's row. (`i` is retired and never reused.)
  */
 export const NON_ABORTING_EDGES = [
   { fk: 'entries_prescription_id_prescriptions_id_fk', guard: 'g' },

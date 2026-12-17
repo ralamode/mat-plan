@@ -3734,7 +3734,7 @@ async function verifyChunk1c({ A_SCOPE }: VerifyContext): Promise<void> {
     const superseded = { supersededAt: at, supersededByChangeId: newId() };
     const cleared = { clearedAt: at, clearedByClientId: newId(), reason: null, movedBy: null };
 
-    // Each CHECK, one bad row per arm. Each row is otherwise valid and not active, so no key fires.
+    // Each CHECK, one bad row per arm, otherwise valid; CHECKs run before the keys.
     await expectRejectedBy(
       'workout_moves_reason_check',
       () => add({ ...superseded, reason: 'holiday' as MoveReason }),

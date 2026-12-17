@@ -1942,11 +1942,13 @@ export const WORKOUT_MOVES_CHANGE_ID_UNIQUE_INDEX = 'uq_workout_moves_change_id'
  * (`superseded_at` and `cleared_at` both NULL). A second move supersedes the active row and inserts a
  * new one; a move home clears every row of the chain that has no `cleared_at` yet, superseded rows
  * included (RG23, so the two markers may sit on one row), and drops each one's `reason` and `moved_by`.
- * A cleared row is hard-deleted after 48 h (§ The way back), so the table has no `deleted_at`.
+ * A cleared row is hard-deleted at the athlete's next schedule write once 48 h have passed (§ The way
+ * back), so the table has no `deleted_at`.
  *
  * - `change_id` is the move's `clientId` (UUIDv7), unique and NOT partial, like every new client id.
  * - `moved_by` is the member who moved it, from the session, never the body: the first record of who
- *   did what. `ON DELETE SET NULL`: a removed member's moves keep standing with no actor. Erasing a
+ *   did what. `ON DELETE SET NULL` fires only on a hard delete: removing a member hides the row, so
+ *   their moves keep naming them until the household's erasure deletes them first. Erasing a
  *   household is refused first by pre-flight (j) while another household's move names one of its
  *   members (`NON_ABORTING_EDGES`).
  * - No `household_id` (plan D3): the household is reached through `profile_id` and the assignment.

@@ -13,8 +13,8 @@
 --   uq_workout_moves_occurrence: at most one active row per occurrence (K14); every ON CONFLICT on it
 --   repeats its predicate. idx_workout_moves_profile_to_day serves the day reads and the cap, and
 --   covers the profile FK; the other three indexes cover their FKs.
---   moved_by -> household_members ON DELETE SET NULL: a removed member's moves keep standing with no
---   actor. No household_id (D3), no deleted_at (a cleared row is hard-deleted after 48 h).
+--   moved_by -> household_members ON DELETE SET NULL, fired only by a hard delete (a removed member is
+--   hidden, so their moves keep naming them). No household_id (D3), no deleted_at (the writer purges).
 --
 -- LOCKS: a new, empty table, so its CHECKs and indexes scan nothing, and the indexes need no
 -- CONCURRENTLY. Each FK takes SHARE ROW EXCLUSIVE on its parent (profiles, program_assignments,
@@ -29,7 +29,7 @@
 -- IF IT FAILS (55P03 on a parent's lock, or any error): the whole file rolls back and nothing is
 -- half-applied. Re-dispatch the workflow that failed (migrate.yml or migrate-preview.yml) on a SHA that
 -- contains this file; nothing else merges while it is pending (docs/runbooks.md → "A pending migration
--- wedges prod"). If the app was already promoted, see "Roll back Vercel and re-dispatch migrate.yml".
+-- wedges prod"). No Vercel rollback is needed: no deployed code names this table.
 SET lock_timeout = '5s';--> statement-breakpoint
 SET statement_timeout = '60s';--> statement-breakpoint
 CREATE TABLE "workout_moves" (

@@ -193,7 +193,7 @@ import { mkAssignment, mkKid, mkTemplateBlock, probeEntryBase } from './schema';
  * - P3: the core erases household H, hidden rows included, and leaves household K, the reference
  *   tables and the global movements exactly as they were; inside a caller's transaction that then
  *   throws, it erases nothing;
- * - P4: each pre-flight (a)–(h), planted alone, refuses naming itself and changes nothing;
+ * - P4: each pre-flight (a)–(h) and (j), planted alone, refuses naming itself and changes nothing;
  * - P5: a hidden household is erased (measured by raw id), on a committed run.
  *
  * The database is not pristine (`./harness` → `VerifyContext`), so nothing here asserts over a whole

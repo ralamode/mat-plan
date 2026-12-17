@@ -147,7 +147,8 @@ erasure graph".
 
 14. **A move names who recorded it, and erasing that member's household never erases it silently**
     (`BETA1-G1` chunk 1 (c)). `workout_moves.moved_by` is `ON DELETE SET NULL`: inside one household
-    a removed member's moves keep standing with no actor. Pre-flight (j) refuses H's erasure while
+    removing a member only hides their row, so their moves keep naming them until H's erasure, which
+    deletes H's moves before H's members. Pre-flight (j) refuses H's erasure while
     another household's move names a member of H (`NON_ABORTING_EDGES`), so the walk never nulls
     another family's row; H's own move recorded by another household's member is H's row and goes
     with H. No writer makes either cross-household case today (a move's athlete and recorder share a

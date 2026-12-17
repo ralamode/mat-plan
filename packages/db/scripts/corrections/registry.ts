@@ -1231,7 +1231,7 @@ export const ERASE_SEEDED_HOUSEHOLD_NAME = 'erase-seeded-household-2026-11-19';
  * ```
  *
  * - **No target input.** It resolves `SEED_HOUSEHOLD_PUBLIC_ID` itself, live or hidden, and erases
- *   through 2a's core (`src/erasure/erase.ts`): the same pre-flights (a)–(h), locks and order as every
+ *   through 2a's core (`src/erasure/erase.ts`): the same pre-flights (a)–(h) and (j), locks and order as every
  *   household deletion. Not a second walk.
  * - **Production by elimination** (`erasure-gates.ts`): refused when the direct string is unset, local,
  *   the preview's, names no database or carries a host override; then, on the connection that writes,

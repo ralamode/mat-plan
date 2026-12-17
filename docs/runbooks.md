@@ -476,8 +476,9 @@ promoted anyway, or where auto-promotion was still on.
    deployments automatically (as Vercel documents it; unverified here, so check the dashboard), so
    later merges would not go live until you do.
 
-Nothing here is destructive. Don't run a `db:correct` or an erasure while a migration is pending (the
-note above, for 0033).
+Nothing here is destructive. Don't run a `db:correct` or an erasure while a `migrate.yml` run is in
+progress, and for 0033 not while it is pending (the note above); the correction in step 2 runs before the
+re-dispatch.
 
 ---
 
@@ -2639,7 +2640,8 @@ and (j). So a table this procedure missed aborts the transaction rather than sil
 **Blast radius is one household.** Steps 7a, 8 and 9d are the three predicates that name two
 parents, and each requires both to be H's (`AND`). A row straddling two households is therefore left, the delete
 of its parent aborts `23503`, and the whole transaction rolls back: it fails closed rather than
-deleting another family's row. Pre-flights (a) and (h) find such a row before the transaction does.
+deleting another family's row. Pre-flights (a) and (h) find a straddling target or assignment before the
+transaction does; a straddling move (step 7a) has no letter yet and is found only by that abort.
 
 ### The deletion ledger
 
@@ -3406,7 +3408,7 @@ stop or a script's check that refuses is kept instead, as the ledger below says:
 again` for the household's own rows (30 days at most), `held: maintainer` for another household's (asked
 again after 7 days, then bounded as the ledger below says). The one exception is a typed name replaced on its logs (Q12, below), whose entry is kept. An **adult** athlete
 among those affected is told first, on their own channel, and cannot cancel it (Q9). **Before the apply
-they are sent their own full copy**: their assignment rows and their targets on it, which the in-app
+they are sent their own full copy**: their assignment rows, their targets on it and their moves of its workouts, which the in-app
 export does not hold. **The apply waits until they confirm they have it, and at most 3 days after it was
 sent** (Q11; for a removal: a Q12 rename sends no copy, below); record the date sent and the date confirmed (or "not confirmed, 3 days") in the ledger. There is no in-app archive for a program, a workout or an item yet; when one is
 built it is offered first, the same way.
