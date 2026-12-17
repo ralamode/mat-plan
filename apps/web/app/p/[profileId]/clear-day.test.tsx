@@ -17,6 +17,7 @@ import { AMEND_COPY, CLEAR_DAY_COPY, CLEAR_DAY_OUTCOME_ID, RESTORE_ALL_ID } from
 import { formatDayShort } from '@/lib/date';
 import type { ClearDaySummary } from '@/lib/entries/clear-summary';
 import { RESTORE_DEADLINE } from '@/lib/entries/restore-deadline';
+import { stubPointer } from '@/test/pointer';
 
 import { ClearDay } from './clear-day';
 import { ClearDayBanner } from './clear-day-banner';
@@ -40,8 +41,12 @@ const OLDER: ClearEvent = { hiddenAt: '2026-11-19T09:00:00.000000Z', count: 4 };
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 beforeEach(() => {
+  // A phone, the device this dialog is designed for: focus opens on the title. The fine-pointer
+  // test below overrides it.
+  stubPointer('coarse');
   window.history.replaceState(null, '');
   vi.spyOn(window.history, 'back').mockImplementation(() => {});
 });
@@ -131,20 +136,10 @@ describe('ClearDay (V1-9b B2-ii)', () => {
   });
 
   it('with a fine pointer, focus opens on the field', async () => {
-    const original = window.matchMedia;
-    window.matchMedia = ((query: string) => ({
-      matches: false,
-      media: query,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    })) as unknown as typeof window.matchMedia;
-    try {
-      render(clearIsland());
-      fireEvent.click(trigger());
-      await waitFor(() => expect(document.activeElement).toBe(field()));
-    } finally {
-      window.matchMedia = original;
-    }
+    stubPointer('fine');
+    render(clearIsland());
+    fireEvent.click(trigger());
+    await waitFor(() => expect(document.activeElement).toBe(field()));
   });
 
   it('a submit with the field focused never clears, whatever key the keyboard sent', () => {
