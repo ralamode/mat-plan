@@ -1008,7 +1008,7 @@ Stated as it is, not as it should be. Each of these is an open row, not a new de
 no screen shows it. `setupHousehold` compares it with the signed-in adult's verified address (§7's
 Clerk paragraph). The maintainer's admit correction reads it on the direct string and prints it
 nowhere, with one exception: `--purge --show-due-addresses`, a dry run that lists the due addresses
-to an interactive terminal only (it refuses in CI or a pipe), for the weekly consent-form check
+to an interactive terminal only (it refuses in CI or a pipe), for the weekly check of the maintainer's invitation messages
 (runbooks.md → "Purge expired admissions").
 
 **Three route groups are served without a session**, and none reads personal data. ⚠️ **As of

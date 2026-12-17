@@ -4110,7 +4110,8 @@ items 6 and 7; 2026-12-17, `process/erasure-confirmation-pr`)_.
    close-out deletes it, once the held branch is deleted: it records how the request was confirmed.
    Any message in it that carries an export, an athlete's name or a logged value goes today, with the other mail above.
 2. **Read back** every store outside the database before closing: for each account step 6 deletes,
-   the waitlist entry absent and the invitation no longer usable; the mailbox and the operator's
+   the waitlist entry absent, and the invitation no longer listed, any status, and the unused
+   admission gone, for each address (step 5b); the mailbox and the operator's
    copies searched again and clear, except the rest of the confirmation thread; for a
    household, the Clerk users gone, except an account kept by step 6's rule. A store that failed is
    recorded as pending in the ledger and retried, without re-running the database erasure. For one
