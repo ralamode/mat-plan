@@ -914,6 +914,7 @@ flowchart TB
     S --> E
     S --> M
     G["<b>gitleaks</b>"]
+    V["<b>verifiers</b> (pull_request_target: main's workflow and scripts)<br/>detect: a verifier path or a skip label? → wait for the maintainer<br/>then main's feature-guide · catalog · status · hold-the-bar checks<br/>on the PR's tree, read as data"]
   end
   CI --> PREV["Vercel preview<br/>(preview scope: seed-only Neon project,<br/>own Upstash, no prod secret)"]
   DEV -. "a writer comments @claude review<br/>(on request only)" .-> CR["<b>claude-review</b> (advisory, never required)<br/>gate: secret set? if not, a dormant notice<br/>review: model, read-only token, PR head as data<br/>→ post: no model; scans, then one comment"]
