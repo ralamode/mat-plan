@@ -214,7 +214,7 @@ and `Bash`; exits first under CI (`review-prefetch.sh`'s pin covers it: `SETTING
 | File                                         | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `.github/workflows/verifiers.yml`            | new: `detect`, then `verifiers` (environment-gated); header: threat model, the never-list                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `.github/scripts/run-base-verifiers.sh`      | new: the checker list, the hardened env, stop-commands window, run-all                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `.github/scripts/run-base-verifiers.sh`      | new: the checker list, the hardened env, stop-commands window, run-all; with `verifier-lib.sh`, `verifier-detect.sh`, `verifier-reread.sh` (Implementation notes)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `.github/scripts/verifier-paths.mjs`         | new: NUL-split path list × glob list → `true`/`false`; no dependency                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `.github/scripts/run-base-verifiers.test.sh` | new, on `scratch-git.sh`: head-edited checker not the one run; missing checker fails; rename out, unicode, space, newline, leading `-` paths; symlinked data file read as text; `-diff` attribute ignored; a skip label sets `changed=true` and reaches a checker only through the literal outputs and the re-read; a stale head fails the re-read; one failure does not stop the others; static lint of `verifiers.yml` (no `${{` in `run:`, no cache/artifact/setup-node/pnpm/npx, `branches: [main]`, `always()`, `cancel-in-progress: false`, the `needs.detect.result` expression, the skip's `changed == 'true'` guard, labels read with `gh api …/pulls/<n>` and never from `github.event`, the re-read as `verifiers`' first step, `GH_TOKEN` only in `env:`, permissions, no hardening on the checkout step) |
 | `.github/verifier-paths`                     | new: the list                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
@@ -256,15 +256,30 @@ About 300 changed lines of code and config, tests not counted.
    self-review" off; no secrets) and `verifier-none` (no rules).
 2. After the probes, add `verifiers` to "Protect Main"'s required checks.
 
-## Needs a decision
+## Decided
 
-1. The path list: broad as above (so every workflow, guard, hook and manifest PR, Dependabot's
-   included, waits), or the four checkers and `verifiers.yml` only? Recommended: broad; a narrow list
-   leaves the runner's inputs editable. Either way, on a verifier-path PR every label event (a
-   feature label, `bug-fix`) starts a run that waits again.
-2. "Protect Main"'s admin bypass is `always`, and agents act as the admin. Keep it (an escape hatch
-   when CI is broken), or set it to pull requests only / remove it? Recommended: remove it, or wait
-   for (d); this plan's gate is advisory against the same account either way.
+1. **The path list is the broad one** above: every workflow, guard, hook and manifest PR, Dependabot's
+   included, waits _(maintainer, 2026-12-17)_.
+2. **"Protect Main"'s admin bypass stays** until the agents move to their own GitHub identity; it is
+   then removed or limited to pull requests in that move's ops PR _(maintainer, 2026-12-17)_.
+
+## Implementation notes (the (a)+(b) PR)
+
+Where the build differs in form from the design above; the behaviour is the design's.
+
+- The shared shell is `verifier-lib.sh`, not `verifier-git-env.sh`: besides the git hardening it holds
+  the resolver (`verifier_checkout_pr`), the live PR read (`verifier_pr_state`) and the window. `detect`
+  runs `verifier-detect.sh`; the re-read is `verifier-reread.sh`.
+- The re-read is `verifiers`' first step **after the checkout of `main`'s copy** (it needs the script);
+  nothing of the PR is read before it. The lint pins it as the first `run:` and the runner as the last.
+- A skip reaches the re-read only as `needs.detect.outputs.changed == 'true' && <skip> || 'false'`, and
+  the runner only through the re-read's outputs; both expressions are linted.
+- Before the maintainer creates `verifier-change` with a reviewer, GitHub creates it on first use with
+  no rule, so the wait does nothing yet (the workflow's header says so).
+- A push that lands while the previous run's `detect` is still fetching leaves that run's merge ref
+  built on the newer head: its `detect` fails and its `verifiers` waits, holding the group, until the
+  maintainer rejects it. Probe 5 (i) measures how often; a fast-fail route for a provably stale run is
+  a follow-up if it bites.
 
 ## Review-response log
 

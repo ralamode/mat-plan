@@ -400,6 +400,13 @@ movement picker.
   replays the old event** ([lessons](./docs/lessons.md) → GitHub / PRs). The labels: `ci-skip-e2e`,
   `ci-skip-bundle-base` (only when `main` itself does not build: the bundle-size check's header),
   `docs-skip-feature-map`, `docs-skip-changelog` ([the rule](./docs/changelog/README.md)).
+  **`verifiers`** (`verifiers.yml`, [plan](./docs/plans/dx-verifier-integrity.md)) runs `main`'s
+  copy of the feature-guide, catalog, status and hold-the-bar checks against the PR's tree; not
+  required until "Protect Main" names it. A PR that touches a path in `.github/verifier-paths`, or
+  carries either `docs-` skip label, waits for the maintainer to approve the `verifier-change`
+  environment, and each new run on it (a push, a label, a description edit) waits again. It reads
+  labels live, so a re-run sees today's. A stacked PR gets no `verifiers` run: **retarget it to
+  `main`, then push**, so `quality` also runs against `main`.
   One more label is read the same way but skips nothing: `bundle-growth-accepted`, with one
   body line per grown row, turns that row's bundle-size failure into a warning (the bundle-size
   check's header).
