@@ -47,12 +47,12 @@ verifier_git_env() {
     GIT_CONFIG_KEY_3=core.attributesFile GIT_CONFIG_VALUE_3=/dev/null \
     GIT_CONFIG_KEY_4=core.excludesFile GIT_CONFIG_VALUE_4=/dev/null \
     GIT_CONFIG_KEY_5=safe.bareRepository GIT_CONFIG_VALUE_5=explicit
-  # attr.tree (read the attributes from the base, not the PR's .gitattributes) needs git 2.42.
+  # attr.tree (read the attributes from the base, not the PR's .gitattributes) needs git 2.43 (RelNotes 2.43.0).
   version="$(git version | sed -n 's/^git version \([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1 \2/p')"
   [ -n "$version" ] || verifier_fail "cannot read the git version"
   set -- $version
-  { [ "$1" -gt 2 ] || { [ "$1" -eq 2 ] && [ "$2" -ge 42 ]; }; } ||
-    verifier_fail "git $1.$2 is older than 2.42, which attr.tree needs"
+  { [ "$1" -gt 2 ] || { [ "$1" -eq 2 ] && [ "$2" -ge 43 ]; }; } ||
+    verifier_fail "git $1.$2 is older than 2.43, which attr.tree needs"
   # `git` and `node` are found on PATH while the cwd is pr/: no relative or empty entry may reach it.
   case ":$PATH:" in *::* | *:[!/]*) verifier_fail "PATH has an empty or relative entry" ;; esac
 }

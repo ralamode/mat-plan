@@ -110,7 +110,7 @@ concurrency:
   target's path) and `core.quotePath=false`. `attr.tree` is added only **after** the resolver: it
   is set to the resolved `HEAD^1`, validated as 40 hex, and the script asserts
   `git config attr.tree` equals `git rev-parse HEAD^1` before any diff (an empty value silently
-  falls back to the PR's `.gitattributes`, correctness re-check 1). git ≥ 2.42 asserted. No
+  falls back to the PR's `.gitattributes`, correctness re-check 1). git ≥ 2.43 asserted (the version that added `attr.tree`; PR round 2, C7). No
   `--recurse-submodules` anywhere.
 - **Its own resolver, not `resolve-pr-base.sh`** (that one exits empty off `pull_request` and checks
   `GITHUB_SHA`, which is `main`'s tip here). `pr/`'s `HEAD^2` must equal `head.sha`; the merge ref is
