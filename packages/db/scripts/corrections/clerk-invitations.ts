@@ -122,9 +122,14 @@ function invitationFact(inv: {
  * The real port, over `@clerk/backend` (a `packages/db` devDependency at the version
  * `@clerk/nextjs` resolves; `clerk-invitations.test.ts` pins the two equal). The secret is the
  * caller's, already checked against the target (`admit.ts`, `clerkKeyIssue`); it is never printed.
+ * `makeClient` is the SDK's own factory; `verify/admit.ts` passes a recording stand-in to prove the
+ * calls this makes (a delete, never a revoke; every status listed).
  */
-export function clerkInvitationsPort(secretKey: string): ClerkInvitationsPort {
-  const clerk = createClerkClient({ secretKey });
+export function clerkInvitationsPort(
+  secretKey: string,
+  makeClient: typeof createClerkClient = createClerkClient,
+): ClerkInvitationsPort {
+  const clerk = makeClient({ secretKey });
   return {
     findAccounts: (email) =>
       clerkCall(async () => {

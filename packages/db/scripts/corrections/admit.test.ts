@@ -14,8 +14,8 @@ import {
   runAdmit,
   type AdmitDeps,
 } from './admit';
-import type { AccountFact, ClerkInvitationsPort, InvitationFact } from './clerk-invitations';
 import { REHEARSAL_DB_HOST } from './erasure-gates';
+import { CANARY_EMAIL, CANARY_ID, FakeClerk } from './fake-clerk';
 import { isNote, isSummary, type CorrectionLine } from './summary';
 
 /**
@@ -38,64 +38,9 @@ const db = asNodePg(pg);
 
 const EMAIL = 'parent@example.test';
 const OTHER = 'parent@example.test.other';
-const CANARY_EMAIL = 'canary-address@leak.test';
-const CANARY_ID = 'user_CanaryLeak0000';
 const LOCAL_URL = 'postgres://u:p@localhost:5432/mat_plan';
 const DAY = 86_400_000;
 const NOW = new Date();
-
-type Call = { op: string; arg?: unknown };
-
-/** A Clerk that holds invitations and accounts in memory and logs every call. */
-class FakeClerk implements ClerkInvitationsPort {
-  calls: Call[] = [];
-  invitations: Array<InvitationFact & { id: string; email: string }> = [];
-  accounts: Array<AccountFact & { addresses: string[] }> = [];
-  failOn: string | null = null;
-  private seq = 0;
-
-  private hit(op: string, arg?: unknown) {
-    this.calls.push({ op, arg });
-    if (this.failOn === op) {
-      // A Clerk error whose message, cause and body carry personal data: none may reach the output.
-      throw Object.assign(new Error(`boom ${CANARY_EMAIL} ${CANARY_ID}`), {
-        status: 403,
-        errors: [{ code: 'authorization_invalid', message: CANARY_EMAIL }],
-        cause: new Error(CANARY_ID),
-      });
-    }
-  }
-  invite(email: string, status: string, createdAt: number, revoked = status === 'revoked') {
-    const id = `inv_${++this.seq}`;
-    this.invitations.push({ id, email, status, revoked, createdAt });
-    return id;
-  }
-  async findAccounts(email: string) {
-    this.hit('findAccounts', email);
-    return this.accounts.filter((a) => a.addresses.includes(email));
-  }
-  async listInvitations(email: string) {
-    this.hit('listInvitations', email);
-    // A search: it returns any address that CONTAINS the query, as Clerk's `query` may.
-    return this.invitations.filter((i) => i.email.includes(email));
-  }
-  async listPendingInvitations() {
-    this.hit('listPendingInvitations');
-    return this.invitations.filter((i) => i.status === 'pending');
-  }
-  async createInvitation(email: string, expiresInDays: number) {
-    this.hit('createInvitation', { email, expiresInDays });
-    const id = this.invite(email, 'pending', Date.now());
-    return this.invitations.find((i) => i.id === id)!;
-  }
-  async deleteInvitation(id: string) {
-    this.hit('deleteInvitation', id);
-    this.invitations = this.invitations.filter((i) => i.id !== id);
-  }
-  ops() {
-    return this.calls.map((c) => c.op);
-  }
-}
 
 let clerk: FakeClerk;
 let printed: string[];
