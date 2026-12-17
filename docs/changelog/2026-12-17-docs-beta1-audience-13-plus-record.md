@@ -5,9 +5,11 @@
   never added. It holds from the first invite.
 - The G1 spec gains § Delta 10. D18's signed consent form per household becomes a tick each adult
   makes at setup or when they join ("I'm 18 or older, and everyone I add will be 13 or older"), its
-  version and time stored per adult (decided, not built). No birthday or age is asked. A deletion or
-  restore is verified by the household's admin signed in to the app, or until `DEL-1` ships, by email
-  from the admin's sign-in address, confirmed by a reply from that same address. Households created before the tick get none; the gap is recorded.
+  version and time stored per adult (decided, not built). No birthday or age is asked. Any admin may
+  ask for a deletion and confirms their own request; an adult's own-profile deletion is confirmed by
+  that adult; a restore goes only to the admin who asked, by email to an address kept from the request until the restore point is deleted (the 7-day pause plus 7 days, about 14 days), then deleted. Until `DEL-1` ships, confirming is an email from the person's sign-in address and a
+  reply from that same address. Households created before the tick get none, nor does an adult
+  attached by the claim correction before the in-app join; both gaps are recorded.
 - The milestone says 3–5 groups and records the direction. `SECURITY.md`'s actors and minors
   section, `docs/spec.md`'s auth row (which had said the COPPA review was done while `docs/plan.md`'s
   decisions list said COPPA stays deferred), `AGENTS.md`, the README and `design.md` describe the 13+ audience.

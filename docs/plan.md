@@ -2821,8 +2821,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md))_: after the first invite, Beta 1
     builds an operator Admit screen (3 PRs), deletion asked in the app (`DEL-1`, 7 PRs), the
     household rename with the name shown (2 PRs) and the second adult's in-app join, moved earlier
-    from gate 2. Consent is superseded by process/audience-13-plus, and that direction's docs PR
-    records it. Each stopgap retires with its replacement (the inventory names the pairs). The other
+    from gate 2. Consent is superseded by the 13+ direction
+    ([G1 spec § Delta 10](./specs/beta-1-g1-first-invited-family.md)). Each stopgap retires with its replacement (the inventory names the pairs). The other
     rows are still the discussion after Beta 1's exit.
   - **Consent and its withdrawal are retired as a process** _(maintainer, 2026-12-16;
     [G1 spec § Delta 10](./specs/beta-1-g1-first-invited-family.md))_. Every athlete is 13 or older
@@ -2837,10 +2837,11 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   the maintainer confirms on the consent-form thread, waits out a 7-day pause, then runs `PRIV-3`'s
   guarded scripts ([runbooks.md](./runbooks.md) → "Delete a household and everyone in it";
   [notice.md](./privacy/notice.md) → "Deleting your data"). ⚠️ _Changed 2026-12-16 (maintainer):_
-  no consent-form thread exists. A deletion, an adult's own-profile deletion or a restore is
-  verified as the household's admin signed in to the app, through this row's in-app request. Until
-  this row ships, it is an email from the admin's sign-in address, confirmed by a reply from that
-  same address. This row moves the asking and the pause
+  no consent-form thread exists. _(maintainer, 2026-12-17)_ Any admin may ask for the household's
+  deletion and confirms their own request; an adult's own-profile deletion is confirmed by that
+  adult; a restore goes only to the admin who asked, by email to an address kept from the request until the restore point is deleted (the 7-day pause plus 7 days, about 14 days), then deleted ([G1 spec § Delta 10](./specs/beta-1-g1-first-invited-family.md) item 5). Confirming is
+  signed in to the app, through this row's in-app request. Until this row ships, it is an email from
+  the person's own sign-in address, confirmed by a reply from that same address. This row moves the asking and the pause
   into the app, behind step-up, which is where the [CRUD-1 spec](./specs/crud-1-fix-it-yourself.md)
   already puts household deletion (Out of scope: "beta-1 → Beta 1, behind step-up").
   - **The shape:** the owner confirms in Household settings, and the household is pending for 7 days.
@@ -2863,8 +2864,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   - **Mistakes and fraud:** `OPS-3`'s restore tool ([plan](./plans/ops-3-restore-drill.md); built,
     not yet drilled) is the operator's break-glass for a **household** deletion made by mistake or
     obtained by fraud, on the notice's terms: within the 7 days the restore point is held after the
-    erase, asked by the household's admin (⚠️ _2026-12-16:_ was "the consent-form signer"; verified
-    as above). It does not put back one athlete, so for decision 3 the
+    erase, asked by the household's admin (⚠️ _2026-12-16:_ was "the consent-form signer"; only the
+    admin who asked the deletion, as above). It does not put back one athlete, so for decision 3 the
     pause and its confirmation are the whole protection. A restore from a backup holds every family's data, so it is never self-serve.
   - **Decided** _(maintainer, 2026-12-10; this wording approved 2026-12-11)_:
     1. **Only the household owner can delete the household.** Another adult can delete their own data,
@@ -2881,7 +2882,7 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     answered above, and item 3 is the Pilot's):
     1. Who may cancel during the pause when the owner is not the consent-form signer. The notice ties
        putting a household back to the signer, so the two rules must agree. ⚠️ _2026-12-16:_ there
-       is no signer; the household's admin, verified as above, takes that place.
+       is no signer; the admin who asked takes that place (as above).
     2. The step-up re-confirmation: what the owner proves again before confirming.
     3. The scheduled job that runs the erase. It is the app's first automated write to production, so
        it gets its own plan and the security lens.

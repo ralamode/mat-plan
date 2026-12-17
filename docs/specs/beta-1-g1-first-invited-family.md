@@ -84,11 +84,18 @@ allowed or refused by age, so `ID-1` item 5 holds. No birthday or age is stored,
    Google Drive, and § Delta 5's launch answer 3 is superseded. The tick's criteria (its wording
    version, its storage, setup and join) are written before the PRs that build it.
 4. **Households created before the tick ships get no tick.** Today that is only the maintainer's
-   own. The gap is recorded, not filled.
-5. **A deletion or a restore is verified** by the household's admin signed in to the app (`DEL-1`).
-   Until `DEL-1` ships, it is an email from the admin's sign-in address, confirmed by a reply from
-   that same address. An under-13 athlete the operator learns of is erased through the existing
-   erasure path, and the admin is told.
+   own. The gap is recorded, not filled. _(maintainer, 2026-12-17)_ A second gap sits beside it: an
+   adult attached to a household by the `household-claim` correction before the in-app join ships
+   ticks nothing. They are not asked to tick at their first sign-in, and the claim is not refused.
+   That gap closes when the join screen ships, because joiners tick there.
+5. **Who confirms a deletion or a restore** _(maintainer, 2026-12-17)_. Any admin may ask for the
+   household's deletion, and confirms their own request. An adult's deletion of their own profile
+   is confirmed by that adult. A restore goes only to the admin who asked, by email to an address
+   kept from the request until the restore point is deleted (the 7-day pause plus 7 days, about 14 days), then deleted. That address is one new retained value:
+   the data inventory lists it and the notice gives it its own line. Confirming happens signed in to
+   the app (`DEL-1`). Until `DEL-1` ships, it is an email from the person's own sign-in address,
+   confirmed by a reply from that same address. An under-13 athlete the operator learns of is erased
+   through the existing erasure path, and the admin is told.
 6. **On screen only,** a household is a "Group" and its owner an "Admin". The code, the tables and
    the `'owner'` role keep their names. Gate 2 is 3 to 5 groups.
 7. **The privacy notice ships with the first invite** and is amended after a legal read. Nothing
@@ -125,7 +132,7 @@ age logic (item 5). Checked against the private roadmap: nothing to add here._
    before the widening, in seven PRs: the request, a 7-day pending state and Cancel. During the
    pause the household works normally, with a banner, and export keeps working. Only the adult who
    asked can cancel in the app; anyone else writes to the operator, who settles it; how a request
-   is verified is left to process/audience-13-plus's docs PR. **The day-7 erase stays the
+   is confirmed is § Delta 10 item 5. **The day-7 erase stays the
    operator's guarded `PRIV-3` run** in Beta 1; automating it is the Pilot's.
 3. **The household can be renamed in Household settings** after the invite, and the name is shown
    there, in two PRs.
@@ -137,7 +144,7 @@ age logic (item 5). Checked against the private roadmap: nothing to add here._
    their address and why. Joiners stay owners (D17), and removing a member stays a correction, one
    still to be written (`MANUAL-1` A4). Until the join ships, a co-parent is bound by
    `household-claim` (D17).
-5. **Consent is superseded** by process/audience-13-plus, and that direction's docs PR records it.
+5. **Consent is superseded** by the 13+ direction, recorded in § Delta 10.
 6. **`PURGE-1` leaves the invite's path.** Its PR 2, the waitlist half, is dropped; the entries from
    before the waitlist closed are cleared once by hand. PR 1, the scheduler, is built after the
    invite. Unused admissions follow option A: a reminder, and a person deletes.

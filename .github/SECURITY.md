@@ -407,7 +407,9 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   household, will tick "I'm 18 or older, and everyone I add will be 13 or older", its version and
   time stored per adult. Until that ships, nothing in the app asks or records it. **The gap:**
   households created before the tick ships get none, so their adults have no 13+ statement on
-  record (today only the maintainer's own household). No signed form exists, and no birthday or age
+  record (today only the maintainer's own household). Nor does an adult attached by the
+  `household-claim` correction before the in-app join ships; that gap closes with the join screen.
+  No signed form exists, and no birthday or age
   is asked: an athlete is only "13–17" or "18 or older". An under-13 athlete the operator learns of
   is erased through the existing erasure path, and the household's admin is told. These are the
   facts of the process. **Nothing here says it is legally sufficient**; that is `notice.md` → About

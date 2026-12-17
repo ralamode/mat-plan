@@ -707,7 +707,8 @@ gantt
   Chunk 2w - extras (slice 4)                          :        w2x, after w2d, 1d
   Chunk 2w - starter writer (slice 5)                  :        w2s, after w2x me d5, 1d
   13+ - the direction's docs record                    :active, a13d, 2026-12-17, 1d
-  13+ - notice and data inventory                      :        a13n, after a13d, 1d
+  13+ - deletion and restore confirmed without a form  :        a13e, after a13d, 1d
+  13+ - notice and data inventory                      :        a13n, after a13e, 1d
   13+ - migration, the tick's version and time         :        a13m, after a13d me, 1d
   13+ - screen copy, Group and Admin                   :        a13c, after a13n a13m, 1d
   13+ - the setup tick, with the setup screen          :        a13t, after a13n a13m o5, 1d
