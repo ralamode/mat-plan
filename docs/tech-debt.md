@@ -15,6 +15,22 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### An adult athlete's own erasure is confirmed from the address the request came from (added 2026-12-17, the 13+ notice's review)
+
+- **What & why it's debt:** "Erase one athlete" → Precondition 1 has an adult athlete confirm
+  their own erasure "from the address they first wrote from", and their full copy goes there
+  (runbooks.md; notice.md "Ask, and one athlete is erased"). The household rule calls acting on the
+  address a request came from unsafe. An owner confirms only which profile is the adult's, not that
+  the requesting address is theirs. Found by the security lens on the 13+ notice PR; the rule dates
+  from 2026-12-01 (#885, #890).
+- **Impact:** someone who knows the family could have an adult athlete's log erased and their copy,
+  bodyweight included, sent to themselves; the owner cannot cancel it.
+- **Proposed fix:** an adult with an account confirms at their sign-in address, as an owner does;
+  for one without, an owner confirms on their own channel both the profile and the requesting
+  address; the copy goes only to an address confirmed one of those ways. It changes the
+  maintainer's 2026-12-01 decision, so it waits on their answer (the 13+ notice PR, item 3).
+- **Severity:** high (an adult's data and a copy of it, on an unverified address).
+
 ### A reply that confirms a deletion is not checked for a forged sender (added 2026-12-17, the 13+ notice's review)
 
 - **What & why it's debt:** Delete a household → Precondition 1 accepts "a reply to that message
