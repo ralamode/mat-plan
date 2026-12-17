@@ -40,38 +40,17 @@ describe('Setup and the starter: owed by the schema chain', () => {
   );
 });
 
-// Chunk 0 PR 3 (K13's outcome table): what a schema cannot hold, owed by chunk 2w's setup PR and
-// PR 8's setup fake, which follows the same table, the same id first.
-describe('Household setup: owed by the setup writer (chunk 2w)', () => {
-  it.todo(
-    '2w: the replay lookup (used_client_id on a consumed admission whose household is among the caller’s memberships, ADR 0010 §5) runs before the member-calling-again branch, so a retry never answers existed: true',
-  );
-  it.todo(
-    '2w: a clientId that another household’s setup used is not a replay: a member gets existed: true',
-  );
-  it.todo(
-    '2w: a clientId that another household’s setup used, from an adult with no usable admission: not_linked, nothing written',
-  );
-  it.todo(
-    '2w: a clientId that another household’s setup used, from an adult with a valid create admission: not_found, nothing written, the admission still unused; the unique violation is caught and answered, never thrown',
-  );
-  it.todo(
-    '2w, real Postgres: two adults, each with a valid create admission, racing with one clientId: one existed: false, the other not_found, never a throw (uq_admissions_used_client_id)',
-  );
-  it.todo(
-    '2w: a member calling again with another clientId and a different name gets existed: true, and the household keeps its name',
-  );
-  it.todo(
-    '2w, real Postgres: two submits with one clientId answer the identical result (existed: false) both times, one household',
-  );
-  it.todo(
-    '2w, real Postgres: two submits with different clientIds answer existed: false and existed: true, one household',
-  );
-  it.todo(
-    '2w: no G1 writer sets `joined`; a join admission answers not_linked and writes nothing (RG48)',
-  );
-  it.todo('2w: every SETUP_REFUSALS word reaches the client as publicSetupRefusal’s, never itself');
-});
+// Chunk 0 PR 3 (K13's outcome table): the setup writer's ten lines are tests since chunk 2w's 2w1.
+// `db:verify` (`packages/db/scripts/verify/setup.ts`): the replay before the member branch ("2w1
+// RG10: a retry with the same clientId…"); another household's clientId from a member ("…from a
+// member, is no replay"), from an adult with no admission or an expired one, and from one with a
+// valid create admission (`not_found`, the admission still unused); a member calling again with
+// another clientId and name ("2w1 K13: a member calling again…", "…renames it"); the 23505s answered,
+// never thrown; a join admission (RG48). The real Postgres three: `packages/db/scripts/concurrency/
+// setup.ts`, both orders each. RG48's `not_linked` and RG10: the case table (`cases/rg10.ts`,
+// `cases/rg48.ts`). Every `SETUP_REFUSALS` word as its public one, and no `joined` on a success:
+// `apps/web/app/setup-actions.test.ts`, "the client hears only public words". PR 8's setup fake
+// follows the same table: the fake runner runs RG10 and RG48 on it.
 
 // Chunk 0 PR 5, the move and Change days shapes (`docs/plans/beta1-g1-chunk-0-refresh-pr-5.md`):
 // what a schema cannot hold, owed by PR 8 (`decideMove` and the fakes) and chunk 2w (the writers
@@ -138,8 +117,10 @@ describe('The pending fixtures and the named results: owed by the contract owner
   it.todo(
     '2w: the move writer’s facts hold the athlete’s move rows whatever their assignment, a removed start’s included, so a retry after Take off removed the start answers its receipt (schedule-rules.ts’ replay; #941 review)',
   );
+  // Setup's half is done (2w1: RG10 and RG48 landed with the `setup` flip, and `Case.action` takes
+  // `SetupActions`' member); the moves' half is left.
   it.todo(
-    '2w: each move and setup case is added with the writer PR that flips its capability in `register.ts`, and widens `Case.action` with `SetupActions` (and `Case.from` with a pending source) with its first case (P64; PR 10’s P71)',
+    '2w: each move case is added with the writer PR that flips `moves` in `register.ts`, and widens `Case.from` with a pending source with its first case that needs one (P64; PR 10’s P71)',
   );
   it.todo(
     '2w: the resolver agrees with `dueness.ts` on the case table, and each pending DayPlan and ProgramView is its read of the fixture’s world, G1 keys included',

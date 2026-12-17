@@ -171,6 +171,8 @@ export function card(workoutName: string, itemName: string) {
 export const LOG_PREFIX = DAY_COPY.logLabel('');
 export const isTick = (name: string) => name.startsWith(LOG_PREFIX);
 export const tick = (el: HTMLElement) => within(el).getByRole('button', { name: isTick });
+/** Change's "Not saved yet. Was …" line, matched on its own text (the ✓'s sr-only hint is a child). */
+export const notSavedLine = (content: string) => content.startsWith(DAY_COPY.change.notSavedLead);
 export const field = (el: HTMLElement) => within(el).getByRole<HTMLInputElement>('textbox');
 export const status = () => screen.getByRole('status').textContent;
 

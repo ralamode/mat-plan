@@ -1,0 +1,17 @@
+diff --git a/packages/db/src/writers/setup/setup-household.ts b/packages/db/src/writers/setup/setup-household.ts
+index b9d2cbac..3d2f5b2a 100644
+--- a/packages/db/src/writers/setup/setup-household.ts
++++ b/packages/db/src/writers/setup/setup-household.ts
+@@ -163,11 +163,11 @@ export async function setupHousehold(
+   }
+ 
+   // The race was lost and its transaction rolled back: re-read what the winner committed.
++  if (lost instanceof LostAdmission) return { ok: false, reason: SETUP_REFUSAL.admission_used };
+   const known = await setupAnswerWithoutClerk(exec, caller);
+   if (known) return known;
+   // The admission this call saw eligible was consumed by another setup, whose household the caller
+   // is not a member of. Its email is cleared now, so a read by email would say `no_admission`.
+-  if (lost instanceof LostAdmission) return { ok: false, reason: SETUP_REFUSAL.admission_used };
+   const refusal = await refusalBeforeWriting(exec, caller, email);
+   if (refusal) return refusal;
+   // A `23505` with the admission eligible again and the id unspent: its winner rolled back. Not an

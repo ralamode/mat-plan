@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-14. This is a beta."
+            "text": "Last updated: 2026-12-16. This is a beta."
           }
         ]
       }
@@ -498,26 +498,26 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "This app reads none of it except to know which account signed in."
+                  "text": "This app reads which account signed in, and, while you have no household, your account record\nat Clerk."
                 }
               ]
             },
             {
               "k": "text",
-              "text": " Your name and picture are\n"
+              "text": " Each time you open the app without a household, it asks Clerk for that record. It takes\none thing from it: the email address you sign in with, and only when Clerk marks it verified, to\ncompare with the address you were invited at. Clerk's answer also holds your name, your picture's\naddress and any other email address on the account. The app uses none of those, and stores and logs\nnothing from the answer. Your name and picture are "
             },
             {
               "k": "strong",
               "children": [
                 {
                   "k": "text",
-                  "text": "never read and never stored"
+                  "text": "never used and never stored"
                 }
               ]
             },
             {
               "k": "text",
-              "text": " by this app, no athlete's record contains them, and nothing here can\ndisplay a photo. What the database keeps is an opaque account identifier and nothing else (and,\nuntil you set up your household, the address you were invited at: see \"If you were invited\")."
+              "text": " by this app, no\nathlete's record contains them, and nothing here can display a photo. What the database keeps is an opaque account identifier and nothing else (and,\nuntil you set up your household, the address you were invited at: see \"If you were invited\")."
             }
           ]
         }
@@ -2485,7 +2485,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " A program you ask to have removed is removed right after it. If, in\nbetween, another athlete starts on that program or logs against it, it is not removed, and we ask you\nagain; if you don't reply within 30 days, it is kept. If something on our side holds a removal up, we\nremove it as soon as we have fixed that, and ask you again if it takes more than a week. A copied\nworkout or a movement you ask to have removed is removed afterwards too, as its own request (below)."
+        "text": " A program you ask to have removed is removed right after it. If, in\nbetween, another athlete starts on that program or logs against it, it is not removed, and we ask you\nagain; if you don't reply within 30 days, it is kept. If something on our side holds a removal up, we\nmay not be able to clear it ourselves. If it clears, we remove it then; after a week we ask you:\nkeep it, or wait 30 days more. If you don't reply within 30 days, it is kept, and after a wait we ask\nyou once more. A copied\nworkout or a movement you ask to have removed is removed afterwards too, as its own request (below)."
       }
     ]
   },
@@ -2516,7 +2516,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ": the athlete's internal identifier, the\ninternal identifier of the household the request came from, whether the owner or the adult athlete\nasked, how we confirmed the request, the dates, whether a full copy was taken, whether the erasure has\nbeen done, and the internal identifier of each program we asked you about with your answer (keep or\nremove; never its name), and no login ids unless their account went too. If you withdraw the\nrequest, it is deleted then; otherwise it is deleted 7 days and 6 hours after the erasure. Removing\na program keeps a record of its own: the internal identifier of the household and of each program\nremoved, and of each copied workout we kept with your answer, and whether it was removed. It is\ndeleted 7 days and 6 hours after the removal. If we had to ask you again, the record is kept until\nyou answer or the 30 days are up: if the program is then kept, the record is deleted straight away;\nif it is removed, 7 days and 6 hours after that. If you asked us to clear the name of the program a\nkept copy came from, the record is kept until we have cleared it, and deleted 7 days and 6 hours\nafter that. We cannot clear it yet, so for now that record has no end date. If the copy is removed,\nor you take the answer back, it is deleted then, or 7 days and 6 hours after the program's removal\nif that is later; if your whole household is deleted, it is deleted with your household's own\nrecord."
+        "text": ": the athlete's internal identifier, the\ninternal identifier of the household the request came from, whether the owner or the adult athlete\nasked, how we confirmed the request, the dates, whether a full copy was taken, whether the erasure has\nbeen done, and the internal identifier of each program we asked you about with your answer (keep or\nremove; never its name), and no login ids unless their account went too. If you withdraw the\nrequest, it is deleted then; otherwise it is deleted 7 days and 6 hours after the erasure. Removing\na program keeps a record of its own: the internal identifier of the household and of each program\nremoved, and of each copied workout we kept with your answer, and whether it was removed. It is\ndeleted 7 days and 6 hours after the removal. If we had to ask you again, the record is kept until\nyou answer or the 30 days are up: if the program is then kept, the record is deleted straight away;\nif it is removed, 7 days and 6 hours after that. If you chose to wait, the record is kept for the\n30 days of the wait. If it still cannot be removed and we ask you once more, the record is kept until you answer; if you don't reply within 30 more days, the program is kept and the record is deleted. If you asked us to clear the name of the program a\nkept copy came from, the record is kept until we have cleared it, and deleted 7 days and 6 hours\nafter that. We cannot clear it yet, so for now that record has no end date. If the copy is removed,\nor you take the answer back, it is deleted then, or 7 days and 6 hours after the program's removal\nif that is later; if your whole household is deleted, it is deleted with your household's own\nrecord."
       }
     ]
   },
@@ -2556,7 +2556,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "children": [
       {
         "k": "text",
-        "text": "The removal keeps a short record: the internal identifier of your household and of what was removed, and of each copy of it we kept, with your answer (and, for a rename, the new name), how we confirmed the request, your answers, whether the removal was carried out and on which database, how many adult athletes were told and when, and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than that copy is kept, so that it outlasts every backup copy we keep that could still hold what was removed. If a workout or a movement is not removed because the data of an athlete in your household still refers to it, or one of your workouts still uses it, we tell you and ask you again; the record is kept until you answer, and if you don't reply within 30 days of that question, the workout or movement is kept and the record is deleted. If something on our side holds a removal up, the record is kept until we have fixed that; if it takes more than a week we ask you again, and if you don't reply within 30 days of that question, it is kept and the record is deleted. If you asked us to clear the name a kept copy of a removed program carries, the record is kept as the erasure section above describes."
+        "text": "The removal keeps a short record: the internal identifier of your household and of what was removed, and of each copy of it we kept, with your answer (and, for a rename, the new name), how we confirmed the request, your answers, whether the removal was carried out and on which database, how many adult athletes were told and when, and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than that copy is kept, so that it outlasts every backup copy we keep that could still hold what was removed. If a workout or a movement is not removed because the data of an athlete in your household still refers to it, or one of your workouts still uses it, we tell you and ask you again; the record is kept until you answer, and if you don't reply within 30 days of that question, the workout or movement is kept and the record is deleted. If something on our side holds a removal up, the record is kept until that has cleared, which we may not be able to make happen ourselves; if it takes more than a week we ask you again whether to keep it or wait, and if you don't reply within 30 days of that question, it is kept and the record is deleted. If you choose to wait, we wait 30 days more; if it still cannot be removed then, we ask you once more, and if you don't reply within 30 days of that question, it is kept and the record is deleted. If you asked us to clear the name a kept copy of a removed program carries, the record is kept as the erasure section above describes."
       }
     ]
   },
@@ -3396,6 +3396,32 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
+            "text": "2026-12-16:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " re-reviewed against setting up a household: while you have no household, the app asks Clerk for your account record and uses one thing from it, your verified sign-in email address, to compare with your invitation; nothing from the answer is stored or logged. Your name and picture are now said to be never used rather than never read, because they arrive in that answer.\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
+            "text": "2026-12-16:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " re-reviewed against how long a removal held up on our side can wait: after a week we ask you to keep it or wait; a wait lasts 30 days, then we ask once more, and with no reply within 30 days it is kept and its record deleted. We no longer say we will fix what holds it up. Nothing new is kept.\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
             "text": "Previously re-reviewed 2026-11-03"
           }
         ]
@@ -3449,6 +3475,80 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "k": "text",
         "text": "."
       }
+    ]
+  },
+  {
+    "k": "h2",
+    "children": [
+      {
+        "k": "text",
+        "text": "What changed on 16 December 2026"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Setting up your household reads your sign-in email address from Clerk."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " While you have no\nhousehold, the app asks Clerk for your account record each time you open it, and uses one thing from\nthe answer: the email address you sign in with, when Clerk marks it verified, to check it against\nthe address you were invited at. Nothing from the answer is stored or logged."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Your name and picture are now said to be \"never used\", not \"never read\"."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " They are part of\nClerk's answer, so the app receives them; it uses neither and stores neither."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "A wait on a held-up removal now lasts 30 days."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " If a program, workout or movement you asked us\nto remove cannot be removed for more than a week because of something on our side, we ask you to\nkeep it or wait. A wait lasts 30 days; if it still cannot be removed, we ask you once more, and if\nyou don't reply within 30 days, it is kept and the record of the request is deleted. We no longer\nsay we will fix what holds it up: sometimes we cannot, and then it is kept."
+            }
+          ]
+        }
+      ]
     ]
   },
   {
