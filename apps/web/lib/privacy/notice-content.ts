@@ -694,7 +694,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " When the\nmaintainer invites you, that address is stored in the database with the date the invitation\nexpires, so that signing in with it for the first time takes you to setup. Setting up your\nhousehold removes the address in the same step; what stays is when the invitation was used,\nwhich household it set up, and the random-looking code your device made for that step. If you never set up, the address is deleted at a clean-up we run by\nhand each week, once 30 days have passed since the invitation expired. It is never in an export,\nand it is only ever an invited adult's. Nothing is stored there until invitations are sent this\nway."
+              "text": " When the\nmaintainer invites you, that address is stored in the database with the date the invitation\nexpires, so that signing in with it for the first time takes you to setup. Setting up your\nhousehold removes the address in the same step; what stays is when the invitation was made, when it\nexpired and when it was used, which household it set up, and the random-looking code your device made for that step. If you never set up, the address is deleted at a clean-up we run by\nhand each week, once 30 days have passed since the invitation expired. It is never in an export,\nand it is only ever an invited adult's. Nothing is stored there until invitations are sent this\nway."
             }
           ]
         }
@@ -734,7 +734,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " stays in the maintainer's mailbox,\na Gmail account, while you are in the beta, and is deleted when the beta ends or you leave. When\na household or an athlete is deleted, any full copy we emailed and any message naming an erased\nathlete or carrying their numbers are deleted on the day of the deletion (for a household, the\nrest of its mail too), and the emails that confirmed the request once the restore point is\ndeleted (\"Deleting your data\"). If you never set up your household, the maintainer's invitation\nemails to you and anything you wrote are deleted at the weekly clean-up that deletes the address\nyou were invited at, unless you set up a household from another address we invited."
+              "text": " stays in the maintainer's mailbox,\na Gmail account, while you are in the beta, and is deleted when the beta ends or you leave. When\na household or an athlete is deleted, any full copy we emailed and any message naming an erased\nathlete or carrying their numbers are deleted on the day of the deletion (for a household, the\nrest of its mail too), and the emails that confirmed the request once the restore point is\ndeleted (\"Deleting your data\"). If you never set up your household, the maintainer's invitation\nemails to you and your replies to them are deleted at the weekly clean-up that deletes the address\nyou were invited at, unless you set up a household from another address we invited."
             }
           ]
         }
@@ -1811,7 +1811,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "About 14 days: from the request until the restore point is deleted (the 7-day pause, then 7 days). Sooner if you cancel. Up to 7 days longer while our last check before the deletion waits for an answer; with none, the request lapses and the address goes. Longer while something on our side holds the deletion up (we tell you the new date), and, with no fixed limit, while another owner's objection waits on the maintainer."
+            "text": "About 14 days: from the request until the restore point is deleted (the 7-day pause, then 7 days). Sooner if you cancel. Up to 7 days longer while our last check before the deletion waits for an answer; with none, the request lapses and the address goes. Longer while something on our side holds the deletion up, and, with no fixed limit, while another owner's objection waits on the maintainer."
           }
         ]
       },
@@ -1862,7 +1862,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "While you are in the beta. Deleted when it ends or you leave, except the emails about a deletion, kept until its restore point is deleted. If you never set up, at the weekly clean-up."
+            "text": "While you are in the beta. Deleted when it ends or you leave, except the emails about a deletion, kept until its restore point is deleted. If you never set up, the invitation emails and your replies go at the weekly clean-up."
           }
         ]
       },
@@ -2879,7 +2879,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " deleting, so\nthat a deletion obtained with an owner's email could be put right for that owner; then it is\ndeleted too. Every other owner's protection is the message they get on the day it is asked: object\nbefore the date. ⚠️ "
+              "text": " deleting, so\nthat a deletion obtained with an owner's email could be put right for that owner; then it is\ndeleted too. For a household's deletion, every other owner's protection is the message they get on the day\nit is asked: object before the date. ⚠️ "
             },
             {
               "k": "strong",

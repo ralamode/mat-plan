@@ -14,7 +14,7 @@ each day, and their weigh-ins. Each athlete logs their own day, usually on a pho
 - **mat-plan is for people 13 and older, and only adults (18 or older) sign in.** When you set up
   your household you tick one statement: "I'm 18 or older, and everyone I add will be 13 or older."
 - **Nobody's age or date of birth is asked.** Each athlete is 13–17 or 18 or older, and that is all.
-  An athlete under 13 is never added.
+  Do not add an athlete under 13: we do not check ages.
 
 ## Signing in
 
