@@ -1,0 +1,12 @@
+diff --git a/packages/db/scripts/concurrency/harness.ts b/packages/db/scripts/concurrency/harness.ts
+--- a/packages/db/scripts/concurrency/harness.ts
++++ b/packages/db/scripts/concurrency/harness.ts
+@@ -107,7 +107,7 @@
+       assert.fail(`${what}: ${waiter.name} finished without waiting for a lock`);
+     }
+     const { rows } = await observer.client.query<{ blocked: boolean }>(
+-      'SELECT $2::int = ANY (pg_blocking_pids($1::int)) AS blocked',
++      'SELECT cardinality(pg_blocking_pids($1::int)) > 0 AND $2::int IS NOT NULL AS blocked',
+       [waiter.pid, blocker.pid],
+     );
+     if (rows[0]!.blocked) return;

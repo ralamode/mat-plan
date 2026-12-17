@@ -130,6 +130,20 @@ describe('the action registry is one kind of entry or the other', () => {
       'untickRowAction', // PERF-3 2a, `row-actions.ts`: the day DAL checks the athlete
     ]);
   });
+
+  /**
+   * Chunk 2w PR 2w1: the actions addressed by the caller's LOGIN alone (no household yet), which
+   * the principal matrix drives by their own rows (`test/action-matrix.ts`). A second one edits this
+   * list, one entry per line, sorted, as above.
+   */
+  it('every principal-addressed action is one the principal matrix drives', () => {
+    const principal = Object.entries(MUTATING_ACTIONS)
+      .filter(([, v]) => 'scope' in v && (v.scope as string) === ACTION_SCOPE.principal)
+      .map(([k]) => k);
+    expect(principal.sort()).toEqual([
+      'setupHouseholdAction', // chunk 2w 2w1, `app/setup-actions.ts`
+    ]);
+  });
 });
 
 /**

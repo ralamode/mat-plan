@@ -11,6 +11,15 @@ owns:
   - apps/web/app/programs/actions.contract.ts
   - apps/web/app/programs/actions.registry.ts
   - apps/web/app/programs/actions.test.ts
+  # Chunk 2w 2w1: household setup (K13), the contract owner's.
+  - packages/db/src/writers/setup/
+  - packages/db/src/queries/setup/
+  - packages/db/scripts/verify/setup.ts
+  - packages/db/scripts/concurrency/setup.ts
+  - apps/web/app/setup-actions.ts
+  - apps/web/app/setup-actions.registry.ts
+  - apps/web/app/setup-actions.test.ts
+  - apps/web/lib/dal/setup/
 ---
 
 # Program writers and reads
@@ -83,9 +92,10 @@ rules it starts under. Each step below adds its files, its diagram and its invar
 
 1. 🔴 **The lane's files go in these three paths and nowhere else.** (Since Beta 1 chunk 0 PR 11 this
    guide also owns the program DAL and the four `app/programs/actions*` files, and chunk 2w's
-   writers and actions are the contract owner's PRs. The setup action's module,
-   `apps/web/app/setup-actions.ts` with its registry and test beside it, is named by the spec and is
-   not yet written: the 2w PR that creates it lists it here.) It never edits `seed.ts`,
+   writers and actions are the contract owner's PRs. Since chunk 2w's 2w1 it also owns household
+   setup: `writers/setup/`, `queries/setup/`, `lib/dal/setup/`, the action module
+   `app/setup-actions.ts` with its registry and test, and setup's `db:verify` and race modules; see
+   invariant 27.) It never edits `seed.ts`,
    `writers/ownership.ts` or `schema.ts` (plan §5): those are lane A's. A column the plan missed is
    a **column request** to lane A, added expand-only in its next migration (plan §6). The one
    exception is a **seam turn the board grants**: 6a-ii's line in `packages/db/src/index.ts` and its
@@ -447,6 +457,24 @@ flowchart TD
       exactly the aliases the picker shows. `pickerOptionOf` only copies the option field by field
       and returns a `ListedOption`, so the read cannot send an `UnreadLibraryRow`. The slug never
       leaves the DAL (a keys test).
+
+27. 🔴 **Household setup** (chunk 2w 2w1; spec K13, O1; [plan](../plans/beta1-g1-chunk-2w-writers.md)
+    § 2w1, which cites [5a's list](../plans/beta1-g1-5a-onboarding-and-ops.md)).
+    - **A member or a replay costs no Clerk call.** The DAL asks `setupAnswerWithoutClerk` (the
+      replay by `used_client_id` among the caller's memberships, then any membership) before it
+      reads the adult's verified primary address from Clerk, outside any transaction; the `User`
+      never leaves `projectClerkUser`.
+    - **One predicate** (`queries/setup/admission.ts`, D8): the screen resolver and the writer's
+      consuming `UPDATE` both ask `isEligibleCreateAdmission`; a join admission fails it (RG48).
+    - **The transaction's order: the household is inserted BEFORE the one conditional `UPDATE` that
+      consumes the admission.** `admissions_used_cleared_check` forces `used_at`, `household_id`
+      and `email = NULL` into one statement, so the household must exist first. An empty update
+      (another submit consumed the admission) rolls the transaction back, household and all, and
+      the answer is re-read outside it: the replay and membership checks run again, so the loser of
+      a race answers the winner's result. A `23505` on `uq_admissions_used_client_id` or
+      `uq_household_members_clerk_user` is answered the same way, never thrown.
+    - The races run on a real Postgres in `scripts/concurrency/setup.ts` (both orders), staged on
+      PGlite in `scripts/verify/setup.ts`.
 
 ## Changing it
 

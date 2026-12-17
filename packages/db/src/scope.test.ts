@@ -83,6 +83,9 @@ const WEB_SOURCES = sources('apps/web/**/*.{ts,tsx,js,jsx,mjs}').filter(
 /** The ONE module allowed to unwrap the capability — the household conjunct lives there. */
 const UNWRAPS_SCOPE = 'packages/db/src/writers/ownership.ts';
 
+/** Setup's constructor (Beta 1 G1 chunk 2w, 2w1): the household setup has just made. */
+const SETUP_SCOPE_MODULE = 'packages/db/src/writers/setup/scope.ts';
+
 /** The ONE module allowed to derive a scope from a request. */
 const DERIVES_SCOPE = 'apps/web/lib/dal/household.ts';
 
@@ -285,6 +288,36 @@ describe('the scope seam is structurally contained (TEN-1 1b)', () => {
       offenders,
       'householdScopeForScript must stay unreachable by bare specifier — a re-export defeats the module boundary',
     ).toEqual([]);
+  });
+
+  it('only the three named constructors call the shared brand application', () => {
+    // `makeHouseholdScope` mints a scope from any number; each caller is a NAMED constructor with one
+    // kind of caller: a request (`householdScopeForRequest`), a script (`householdScopeForScript`),
+    // and setup's new household (`setupScope`, Beta 1 G1 chunk 2w, 2w1). A fourth is a new way to
+    // mint authority, so it is a visible edit here.
+    const namers = [...DB_SOURCES, ...WEB_SOURCES].filter((f) =>
+      /\bmakeHouseholdScope\b/.test(code(join(REPO, f))),
+    );
+    expect(namers.sort(), 'a new caller of makeHouseholdScope mints a scope unreviewed').toEqual(
+      [
+        'packages/db/src/scope.ts',
+        'packages/db/src/writers/household-scope-script.ts',
+        SETUP_SCOPE_MODULE,
+      ].sort(),
+    );
+  });
+
+  it('🔴 setupScope has exactly one caller, the setup writer, and no barrel publishes it', () => {
+    // Its one legitimate argument is the id the setup transaction's `INSERT … RETURNING` gave
+    // (`writers/setup/scope.ts`). A second caller could hand it any id, which would make a stranger
+    // the owner of an existing household; `db:verify`'s setup proof (mutation 936) covers the one
+    // caller's argument, this covers that there is only one.
+    const namers = [...DB_SOURCES, ...WEB_SOURCES].filter((f) =>
+      /\bsetupScope\b/.test(code(join(REPO, f))),
+    );
+    expect(namers.sort(), 'setupScope is private to the setup writer').toEqual(
+      [SETUP_SCOPE_MODULE, 'packages/db/src/writers/setup/setup-household.ts'].sort(),
+    );
   });
 
   it('apps/web never names the script constructor', () => {

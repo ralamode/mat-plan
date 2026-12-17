@@ -12,7 +12,8 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
  * The actions run for real down to the database: `enterMutation`, the session, the household
  * resolver, the DAL, the writers' transactions and the day's resolver. Only the edges are mocked:
  * the DB client (handed the gate over this file's PGlite), Clerk's `auth()` and whether Clerk is
- * configured, the session bypass (off), the limiter's check, today's date and `next/cache`.
+ * configured, Clerk's `getUser` (each setup login's verified primary address, below), the session
+ * bypass (off), the limiter's check, today's date and `next/cache`.
  *
  * **What this does NOT prove** (each stays with its own test): revalidation, the limiter, the
  * time-zone cookie, Clerk itself, and any lock's mode (`db:verify` proves that). A green case says
@@ -31,8 +32,35 @@ const { boundaries, testDb, real, gate } = await vi.hoisted(async () => {
   return { boundaries, testDb, real, gate: gated(real) };
 });
 
+/**
+ * **Who Clerk says each setup login is** (chunk 2w 2w1): the verified primary address the setup
+ * DAL compares with the admission the runner inserts. A login not listed has no primary address,
+ * so setup would refuse it; the owner never reaches Clerk (a member is answered first).
+ */
+const clerk = vi.hoisted(() => {
+  const VERIFIED_PRIMARY: Record<string, string> = {
+    user_caseTableInvited: 'case-table-invited@example.test',
+    user_caseTableJoinInvited: 'case-table-join-invited@example.test',
+  };
+  const PRIMARY = 'idn_caseTablePrimary';
+  const getUser = async (id: string) => {
+    const email = VERIFIED_PRIMARY[id];
+    return {
+      id,
+      primaryEmailAddressId: email ? PRIMARY : null,
+      emailAddresses: email
+        ? [{ id: PRIMARY, emailAddress: email, verification: { status: 'verified' } }]
+        : [],
+    };
+  };
+  return { VERIFIED_PRIMARY, clerkClient: async () => ({ users: { getUser } }) };
+});
+
 vi.mock('@/lib/dal/db', () => ({ db: gate.client }));
-vi.mock('@clerk/nextjs/server', () => boundaries.clerkServer());
+vi.mock('@clerk/nextjs/server', () => ({
+  ...boundaries.clerkServer(),
+  clerkClient: clerk.clerkClient,
+}));
 vi.mock('@/lib/clerk', (importOriginal) => boundaries.clerk(importOriginal));
 vi.mock('@/lib/env', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/env')>()),
@@ -52,11 +80,12 @@ import {
   untickRowAction,
 } from '@/app/p/[profileId]/row-actions';
 import { PROGRAM_ACTIONS } from '@/app/programs/actions.contract';
+import { setupHouseholdAction } from '@/app/setup-actions';
 import { getDayPlan } from '@/lib/dal/day/day';
 import { MUTATING_ACTIONS } from '@/test/action-registry';
 import { WEB_DIR } from '@/test/source-scan';
 
-import { type Case, exactlyOne, type Transport } from './case';
+import { type Case, exactlyOne, SETUP_MEMBERS, type Transport } from './case';
 import { CASES } from './cases';
 import { noHouseholdTick } from './cases/no-household-tick';
 import { PROGRAM, tickReadUntick } from './cases/tick-read-untick';
@@ -66,8 +95,26 @@ import type { Observed } from './gate';
 
 const OWNER = 'user_caseTableOwner';
 const NOBODY = 'user_caseTableNobody';
+const INVITED = 'user_caseTableInvited';
+const JOIN_INVITED = 'user_caseTableJoinInvited';
 /** Each `as` a case can name, to the login it signs in as: a new one fails to compile here. */
-const LOGIN: Record<Case['as'], string> = { owner: OWNER, 'no-household': NOBODY };
+const LOGIN: Record<Case['as'], string> = {
+  owner: OWNER,
+  'no-household': NOBODY,
+  invited: INVITED,
+  'join-invited': JOIN_INVITED,
+};
+/**
+ * The admission each setup login starts from, inserted by `run` before its case (each such case
+ * runs once per file, so its admission is its own): `invited` a live create admission, and
+ * `join-invited` a join admission to the seed household (RG48, "seeded directly").
+ */
+const ADMITTED: Partial<Record<Case['as'], 'create' | 'join'>> = {
+  invited: 'create',
+  'join-invited': 'join',
+};
+/** The admission `run` inserted for the case now running, by id. */
+let admissionId: number | null = null;
 
 /** The day page's object, member for member (pinned to `page.tsx` below, E6). */
 const DAY_ACTIONS = {
@@ -77,6 +124,9 @@ const DAY_ACTIONS = {
   amendRow: amendRowAction,
   reorderPrograms: reorderProgramsAction,
 };
+
+/** The setup screen's object (chunk 2w 2w1), member for member: its one write. */
+const SETUP_ACTIONS = { setupHousehold: setupHouseholdAction };
 
 let household: Awaited<ReturnType<typeof testDb.seedTestHousehold>>;
 
@@ -126,6 +176,7 @@ function realTransport(c: Case): Transport {
   return {
     day: watchedAll(DAY_ACTIONS),
     programs: watchedAll(PROGRAM_ACTIONS),
+    setup: watchedAll(SETUP_ACTIONS),
     programNamed(name) {
       const program = exactlyOne(
         source.world.programs.filter((p) => p.name === name),
@@ -155,6 +206,12 @@ function realTransport(c: Case): Transport {
       hide: (entryPublicId, token) => testDb.storedHide(real, entryPublicId, token),
       sets: (entryPublicId) => testDb.storedSetsOf(real, entryPublicId),
       counts: () => testDb.storedCounts(real),
+      households: () => testDb.storedHouseholds(real),
+      async admission() {
+        if (admissionId === null)
+          throw new Error(`${c.id}: signed in as ${c.as}, admitted nowhere`);
+        return testDb.storedAdmission(real, admissionId, LOGIN[c.as]);
+      },
     },
     async withNoDatabase(call) {
       gate.observe();
@@ -185,6 +242,10 @@ async function run(c: Case): Promise<void> {
   boundaries.signedIn.userId = LOGIN[c.as];
   boundaries.localDay.today = sourceOf(c).world.today;
   calls.length = 0;
+  const admitted = ADMITTED[c.as];
+  admissionId = admitted
+    ? await testDb.admitForCase(real, clerk.VERIFIED_PRIMARY[LOGIN[c.as]]!, admitted)
+    : null;
   await c.steps(realTransport(c));
   if (RG_ID.test(c.id) && !calls.some((call) => call.member === c.action))
     throw new Error(`${c.id}: its steps never called ${c.action}`);
@@ -300,11 +361,14 @@ describe('every other case that lists the real runner', () => {
       // Signed in as anyone but the owner, no watched write opened a transaction. The day writers
       // write only inside `rowTransaction` today, so their writes were refused before any; a write
       // added outside a transaction would not show here, which is why a case still compares
-      // `stored.counts()` before and after.
+      // `stored.counts()` before and after. Setup is the exception: it is the one write a login
+      // with no household is meant to reach, and it decides inside its one transaction (the
+      // re-check under `lock_timeout`), so a setup case holds its refusals by its stored reads.
       if (c.as !== 'owner') {
         expect(calls.length, 'the case called a watched write').toBeGreaterThan(0);
         for (const { member, transactions } of calls)
-          expect(transactions, member).toStrictEqual({ started: 0, entered: 0, completed: 0 });
+          if (!(SETUP_MEMBERS as readonly string[]).includes(member))
+            expect(transactions, member).toStrictEqual({ started: 0, entered: 0, completed: 0 });
       }
     },
   );
@@ -343,7 +407,11 @@ describe('a register case activates only when its steps call its action (P69 (3)
 });
 
 describe('coverage, by name, from the registry (E5)', () => {
-  const objects: Record<string, { name: string } | undefined>[] = [DAY_ACTIONS, PROGRAM_ACTIONS];
+  const objects: Record<string, { name: string } | undefined>[] = [
+    DAY_ACTIONS,
+    PROGRAM_ACTIONS,
+    SETUP_ACTIONS,
+  ];
   /** The Server Action behind a member: one function, or the member is ambiguous and fails. */
   const actionOf = (c: Case) => {
     const names = new Set(objects.map((o) => o[c.action]?.name).filter(Boolean));
@@ -366,7 +434,7 @@ describe('coverage, by name, from the registry (E5)', () => {
     expect(Object.keys(WITHOUT_A_CASE).filter((name) => !registered.includes(name))).toEqual([]);
     const real = [...covered()];
     expect(real.filter((name) => !registered.includes(name))).toEqual([]);
-    expect(real.sort()).toEqual(['logRowAction', 'untickRowAction']);
+    expect(real.sort()).toEqual(['logRowAction', 'setupHouseholdAction', 'untickRowAction']);
   });
 });
 

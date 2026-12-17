@@ -1,0 +1,27 @@
+diff --git a/packages/db/src/writers/setup/setup-household.ts b/packages/db/src/writers/setup/setup-household.ts
+index b9d2cbac..ad74d4dd 100644
+--- a/packages/db/src/writers/setup/setup-household.ts
++++ b/packages/db/src/writers/setup/setup-household.ts
+@@ -63,14 +63,14 @@ export async function setupAnswerWithoutClerk(
+   caller: Caller,
+ ): Promise<{ ok: true; existed: boolean } | null> {
+   const clientId = caller.clientId.toLowerCase();
+-  const [known] = (
+-    (await exec.execute(sql`
+-      select exists(${replayOf(caller.clerkUserId, clientId)}) as replay,
+-             exists(${membershipOf(caller.clerkUserId)}) as member
+-    `)) as unknown as { rows: { replay: boolean; member: boolean }[] }
+-  ).rows;
+-  if (known!.replay) return { ok: true, existed: false };
+-  if (known!.member) return { ok: true, existed: true };
++  const ask = async (rows: SQL) =>
++    (
++      (await exec.execute(sql`select exists(${rows}) as yes`)) as unknown as {
++        rows: { yes: boolean }[];
++      }
++    ).rows[0]!.yes;
++  if (await ask(replayOf(caller.clerkUserId, clientId))) return { ok: true, existed: false };
++  if (await ask(membershipOf(caller.clerkUserId))) return { ok: true, existed: true };
+   return null;
+ }
+ 

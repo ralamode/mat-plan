@@ -1,0 +1,11 @@
+diff --git a/packages/db/src/queries/setup/admission.ts b/packages/db/src/queries/setup/admission.ts
+--- a/packages/db/src/queries/setup/admission.ts
++++ b/packages/db/src/queries/setup/admission.ts
+@@ -41,7 +41,6 @@
+     eq(schema.admissions.email, normalizeAdmissionEmail(email)),
+     isNull(schema.admissions.usedAt),
+     // RG48: a join admission has its household set at issue, so this conjunct refuses it.
+-    isNull(schema.admissions.householdId),
+   )!;
+ }
+ 

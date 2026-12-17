@@ -15,6 +15,20 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### Each reload of "not linked yet" is one call to Clerk, with no per-person limit (added 2026-12-16)
+
+- **What & why it's debt:** before showing setup, the app asks Clerk for a signed-in adult's verified
+  email address when they have no household (`getSetupEligibility`, `apps/web/lib/dal/setup/setup.ts`).
+  The read is cached for one page render, and never made for a member, but nothing limits how often
+  one person triggers it: each reload of the "not linked yet" page is one Backend API call. Accepted
+  at G1, where every such adult was invited by hand (the onboarding plan, item 4).
+- **Impact:** one person reloading in a loop spends Clerk's API rate limit for everyone. A Clerk
+  refusal shows "not linked yet" and reports one fixed tag, so nobody is let in wrongly, but an
+  invited adult could be told they are not linked while the limit recovers.
+- **Proposed fix:** put the read behind the shared limiter, keyed on the Clerk user id, or cache the
+  answer per user for a short time; decide when sign-up widens past hand-invited families.
+- **Severity:** low (cost and availability; no data exposure).
+
 ### Three copies of a removed timetable remain, and the scan does not cover them yet (added 2026-12-13, #1077)
 
 - **What & why it's debt:** #1077 took a real weekly timetable out of the working tree. The data
