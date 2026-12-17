@@ -75,6 +75,10 @@ export { type LiveSet, type LiveSetQuantity, readLiveSets } from './queries/live
 // builder's reads, each through the lane's own barrel, so the lane's helpers stay in the package.
 export * from './writers/program';
 export * from './queries/program';
+// Beta 1 G1 chunk 2w (2w1): setting up a household, and D8's point read for the screen resolver.
+// By NAME: the predicate fragment and the setup scope stay in the package.
+export * from './writers/setup';
+export { holdsEligibleCreateAdmission, normalizeAdmissionEmail } from './queries/setup/admission';
 // The fixed-identity seed public_ids (household + kid profiles) — re-exported so
 // tooling (e.g. the ephemeral screenshot fixture) can target the seeded profile by
 // its stable id instead of re-typing the UUID (constants convention, single source).

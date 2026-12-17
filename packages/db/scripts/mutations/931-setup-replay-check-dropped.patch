@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/setup/setup-household.ts b/packages/db/src/writers/setup/setup-household.ts
+index b9d2cbac..4ec26267 100644
+--- a/packages/db/src/writers/setup/setup-household.ts
++++ b/packages/db/src/writers/setup/setup-household.ts
+@@ -69,7 +69,6 @@ export async function setupAnswerWithoutClerk(
+              exists(${membershipOf(caller.clerkUserId)}) as member
+     `)) as unknown as { rows: { replay: boolean; member: boolean }[] }
+   ).rows;
+-  if (known!.replay) return { ok: true, existed: false };
+   if (known!.member) return { ok: true, existed: true };
+   return null;
+ }

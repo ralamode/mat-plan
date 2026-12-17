@@ -1,0 +1,124 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+/**
+ * The setup screen resolver, `getSetupEligibility` (chunk 2w PR 2w1, for 2w3; D8, lane O's plan
+ * items 3-5). The write path is proved through the action (`app/setup-actions.test.ts`); this file
+ * proves the resolver's own order: no Clerk call for no session or a member, Clerk failing is "not
+ * linked yet", and the answer is the one predicate asked with the verified primary address.
+ *
+ * ⚠️ `cache()` is not exercised here: outside a render React's `cache()` calls straight through
+ * (`docs/lessons.md` → Next.js 16), so "one render, one Clerk call" is the wrapper's, by
+ * construction, not something a node test can observe.
+ */
+
+const net = vi.hoisted(() => {
+  const fetch = vi.fn(async (url: unknown) => {
+    throw new Error(`setup.test: unexpected network call to ${String(url)}`);
+  });
+  vi.stubGlobal('fetch', fetch);
+  return { fetch };
+});
+
+const state = vi.hoisted(() => ({
+  principal: 'user_resolverPrincipal' as string | null,
+  memberships: [] as unknown[],
+  clerk: { primaryStatus: 'verified' as string | null } as
+    { primaryStatus: string | null } | { throws: Error },
+}));
+
+vi.mock('../db', () => ({ db: { fake: 'db' } }));
+vi.mock('../session', () => ({
+  getCurrentUser: vi.fn(async () => (state.principal ? { userId: state.principal } : null)),
+}));
+vi.mock('../household', () => ({
+  getHouseholdScope: vi.fn(async () => (state.memberships.length > 0 ? { scope: 'fake' } : null)),
+}));
+vi.mock('@mat-plan/db', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@mat-plan/db')>()),
+  holdsEligibleCreateAdmission: vi.fn(
+    async (_db: unknown, email: string | null) => email === 'parent.one@example.com',
+  ),
+}));
+const clerk = vi.hoisted(() => {
+  const getUser = vi.fn(async () => {
+    if ('throws' in state.clerk) throw state.clerk.throws;
+    const status = state.clerk.primaryStatus;
+    return {
+      primaryEmailAddressId: 'ea_1',
+      emailAddresses: [
+        { id: 'ea_2', emailAddress: 'second@example.com', verification: { status: 'verified' } },
+        {
+          id: 'ea_1',
+          emailAddress: 'Parent.One@Example.com',
+          verification: status === null ? null : { status },
+        },
+      ],
+    };
+  });
+  return { getUser, clerkClient: vi.fn(async () => ({ users: { getUser } })) };
+});
+vi.mock('@clerk/nextjs/server', () => ({ clerkClient: clerk.clerkClient, auth: vi.fn() }));
+vi.mock('@sentry/nextjs', () => ({ captureMessage: vi.fn(), setUser: vi.fn() }));
+
+import * as Sentry from '@sentry/nextjs';
+
+import { holdsEligibleCreateAdmission } from '@mat-plan/db';
+
+import { getSetupEligibility } from './setup';
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  state.principal = 'user_resolverPrincipal';
+  state.memberships = [];
+  state.clerk = { primaryStatus: 'verified' };
+});
+
+describe('getSetupEligibility — who may be shown setup', () => {
+  it('no session: ineligible, and nothing read', async () => {
+    state.principal = null;
+    expect(await getSetupEligibility()).toEqual({ eligible: false });
+    expect(clerk.getUser).not.toHaveBeenCalled();
+    expect(holdsEligibleCreateAdmission).not.toHaveBeenCalled();
+  });
+
+  it('a member: ineligible, with zero Clerk calls (the cost rule, 5a item 4)', async () => {
+    state.memberships = [{ householdId: 1, role: 'owner' }];
+    expect(await getSetupEligibility()).toEqual({ eligible: false });
+    expect(clerk.clerkClient).not.toHaveBeenCalled();
+    expect(clerk.getUser).not.toHaveBeenCalled();
+  });
+
+  it('a verified primary holding a create admission: eligible, through the one predicate', async () => {
+    expect(await getSetupEligibility()).toEqual({ eligible: true });
+    expect(vi.mocked(holdsEligibleCreateAdmission).mock.calls[0]?.[1]).toBe(
+      'parent.one@example.com',
+    );
+  });
+
+  it.each(['unverified', 'transferable', 'expired', 'failed', null])(
+    'a primary whose verification is %s asks the predicate with no address',
+    async (status) => {
+      state.clerk = { primaryStatus: status };
+      expect(await getSetupEligibility()).toEqual({ eligible: false });
+      expect(vi.mocked(holdsEligibleCreateAdmission).mock.calls[0]?.[1]).toBeNull();
+    },
+  );
+
+  it('Clerk failing: "not linked yet", with a fixed tag and no Clerk text', async () => {
+    state.clerk = { throws: new Error('user_resolverPrincipal: 503 from Clerk') };
+    expect(await getSetupEligibility()).toEqual({ eligible: false });
+    expect(holdsEligibleCreateAdmission).not.toHaveBeenCalled();
+    const sent = JSON.stringify(vi.mocked(Sentry.captureMessage).mock.calls);
+    expect(sent).toContain('clerk_unavailable');
+    expect(sent).not.toContain('user_resolverPrincipal');
+    expect(sent).not.toContain('503');
+  });
+
+  it('answers a DTO: a boolean, never an address', async () => {
+    const answer = await getSetupEligibility();
+    expect(Object.keys(answer)).toEqual(['eligible']);
+    expect(JSON.stringify(answer)).not.toContain('@');
+    expect(Sentry.setUser).not.toHaveBeenCalled();
+    expect(net.fetch).not.toHaveBeenCalled();
+  });
+});

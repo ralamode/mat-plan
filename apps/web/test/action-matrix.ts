@@ -143,8 +143,34 @@ export type BindingFor<R extends ActionRegistry, N extends MatrixActionName<R>> 
   R[N]
 > &
   (R[N] extends { scope: typeof ACTION_SCOPE.household }
-    ? { readonly scopeMiss: () => void }
-    : { readonly scopeMiss?: never });
+    ? { readonly scopeMiss: () => void; readonly principalRows?: never }
+    : R[N] extends { scope: typeof ACTION_SCOPE.principal }
+      ? { readonly principalRows: PrincipalRows; readonly scopeMiss?: never }
+      : { readonly scopeMiss?: never; readonly principalRows?: never });
+
+/**
+ * **One state of the caller's login, and the exact answer it gets** (chunk 2w PR 2w1): the rows a
+ * PRINCIPAL-addressed action is driven by (`ACTION_SCOPE.principal`). Such an action has no profile
+ * to make foreign and no household scope to make miss, so the only lever is what the login holds:
+ * another email's admission, a join admission, a membership, another household's `clientId`. Only
+ * the action's author knows how to arrange each, so the binding carries them, and the principal
+ * matrix runs every one the same way.
+ *
+ * - `arrange` sets the mocks for the state; it runs after `vi.clearAllMocks()`.
+ * - `answer` is the WHOLE answer, compared with `toEqual`, so a row cannot pass on `ok` alone.
+ * - `zeroWrites`: none of the binding's `writers` was called (a member's `existed: true`).
+ *
+ * A refusal row also asserts nothing was revalidated, refreshed or redirected.
+ */
+export type PrincipalRow = {
+  readonly state: string;
+  readonly arrange: () => void;
+  readonly answer: ContractResult & { readonly existed?: boolean };
+  readonly zeroWrites?: true;
+};
+
+/** Non-empty: a principal action with no rows would be driven by nothing but unauth and the limit. */
+export type PrincipalRows = readonly [PrincipalRow, ...PrincipalRow[]];
 
 /**
  * The half of a binding that depends on which envelope the action speaks (contract change C7): a
@@ -196,6 +222,7 @@ export type ValidBodies<R extends ActionRegistry> = {
 /** A binding with its scope- and shape-dependent halves widened, for iterating by string. */
 type AnyBinding = BindingBase<ActionFn | ContractActionFn, never> & {
   readonly scopeMiss?: () => void;
+  readonly principalRows?: PrincipalRows;
 };
 
 /**
@@ -330,6 +357,15 @@ export function describeMatrixRows<R extends ActionRegistry>(
 
   const PROFILE_ACTIONS = actionsScoped(ACTION_SCOPE.profile);
   const HOUSEHOLD_ACTIONS = actionsScoped(ACTION_SCOPE.household);
+  const PRINCIPAL_ACTIONS = actionsScoped(ACTION_SCOPE.principal);
+
+  /** Each principal action's rows, flattened for `it.each`: the action, its row, and the row. */
+  const PRINCIPAL_CASES: [name: string, state: string, action: Row[1], row: PrincipalRow][] =
+    PRINCIPAL_ACTIONS.flatMap(([name, action]) =>
+      (bindings[name]!.principalRows ?? []).map(
+        (row) => [name, row.state, action, row] as [string, string, Row[1], PrincipalRow],
+      ),
+    );
 
   /**
    * Every writer any binding declares — **derived, never hand-listed**. The old array omitted
@@ -412,11 +448,21 @@ export function describeMatrixRows<R extends ActionRegistry>(
        * household-addressed action, and which, is pinned in `mutating-actions.test.ts`.)
        */
       it('every action is driven by exactly one addressing matrix', () => {
-        const scoped = [...PROFILE_ACTIONS, ...HOUSEHOLD_ACTIONS].map(([n]) => n);
+        const scoped = [...PROFILE_ACTIONS, ...HOUSEHOLD_ACTIONS, ...PRINCIPAL_ACTIONS].map(
+          ([n]) => n,
+        );
         expect(scoped.sort()).toEqual([...MATRIX_NAMES].sort());
         expect(HOUSEHOLD_ACTIONS.map(([n]) => n).sort()).toEqual(
           MATRIX_NAMES.filter((n) => bindings[n]!.scopeMiss !== undefined).sort(),
         );
+        // Chunk 2w 2w1: the actions that carry rows are exactly the ones the principal matrix
+        // drives, and each carries at least one (the type says so; a cast past it is caught here).
+        expect(PRINCIPAL_ACTIONS.map(([n]) => n).sort()).toEqual(
+          MATRIX_NAMES.filter((n) => bindings[n]!.principalRows !== undefined).sort(),
+        );
+        for (const [n] of PRINCIPAL_ACTIONS) {
+          expect(bindings[n]!.principalRows!.length, `${n}: principal rows`).toBeGreaterThan(0);
+        }
       });
     });
 
@@ -667,6 +713,61 @@ export function describeMatrixRows<R extends ActionRegistry>(
             `${name}: a signed-in caller with no household and an unauthenticated one must be indistinguishable`,
           ).toEqual(unauthed);
           expect(unauthed).toEqual(notFound);
+        }
+      });
+    });
+
+    /**
+     * 🔴 **The PRINCIPAL matrix (chunk 2w PR 2w1) — the proof an action addressed by the caller's
+     * login has no other way to get.** Setup is called by an adult with no household, and its body
+     * names none, so the profile matrix has nothing to make foreign and the household matrix no scope
+     * to make miss. What decides its answer is what the LOGIN holds, so each binding lists those
+     * states and the exact answer each gets (`PrincipalRow`), and every row is run here the same way.
+     *
+     * ⚠️ The mocks stand in for the writer, so these rows prove the ACTION's half: the state reaches
+     * the answer in the contract's words, a refusal revalidates nothing, a member writes nothing. That
+     * the writer itself refuses each state against a real database is `db:verify`'s and the
+     * concurrency runner's half (`packages/db/scripts/verify/setup.ts`, `concurrency/setup.ts`).
+     *
+     * A module with no principal-addressed action registers no rows here.
+     */
+    describe('every PRINCIPAL-addressed Server Action — each state of the login gets its answer', () => {
+      /**
+       * Always registered, so a module with no principal action still has a test here (an empty
+       * describe fails the run), and so the rows below are exactly the bindings' rows: `it.each`
+       * over a list that lost its rows would pass by matching nothing.
+       */
+      it('runs every row each principal binding declares', () => {
+        const declared = PRINCIPAL_ACTIONS.reduce(
+          (n, [name]) => n + (bindings[name]!.principalRows?.length ?? 0),
+          0,
+        );
+        expect(PRINCIPAL_CASES).toHaveLength(declared);
+      });
+
+      it.each(PRINCIPAL_ACTIONS)(
+        '%s succeeds on the happy path, or its rows prove nothing',
+        async (name, action) => {
+          vi.clearAllMocks();
+          const res = await action(validBody[name]!());
+          const binding = bindings[name]!;
+          if (binding.succeeded) binding.succeeded(res as never);
+          else expect(res, `${name}: a valid body must succeed`).toMatchObject({ ok: true });
+        },
+      );
+
+      it.each(PRINCIPAL_CASES)('%s — %s', async (name, _state, action, row) => {
+        vi.clearAllMocks();
+        row.arrange();
+        const res = await action(validBody[name]!());
+        expect(res).toEqual(row.answer);
+        if (row.zeroWrites) {
+          for (const write of bindings[name]!.writers) expect(write).not.toHaveBeenCalled();
+        }
+        if (!row.answer.ok) {
+          expect(redirect).not.toHaveBeenCalled();
+          expect(revalidatePath).not.toHaveBeenCalled();
+          expect(refresh).not.toHaveBeenCalled();
         }
       });
     });
