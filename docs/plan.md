@@ -1968,8 +1968,10 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   stops running the mutation proof on its PR while nothing in `packages/db` reaches the data (PR 1,
   #738); since #703 a `db:verify` proof does, so it runs. PR 2, a PR whose only trigger is a patch's
   target outside the packages runs just that patch, is not built: re-measured, it narrows no run.
-  `main` still runs every patch. Skipping main's run after a PR proof is deferred, pending the
-  maintainer.
+  Skipping main's run after a PR proof is deferred, pending the maintainer.
+  **Follow-up, 2026-12-16** ([plan](./plans/dx-18-affected-mutations-on-main.md), the maintainer's
+  Ops improvements row 2): a push to `main` runs only the patches it can affect since the last full
+  proof, by the pull request's own triggers, and a nightly scheduled run runs every patch.
 
 - **DX-18b — per-pillar test projects.** _(Deferred by DX-18, D9.)_ `pnpm test:pillar <name>`, and CI
   running only the affected pillars' vitest files. **Trigger:** CI's Test step passes 3 minutes (53s
