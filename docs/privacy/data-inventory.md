@@ -19,9 +19,9 @@ only way a notice about minors' health data is worth anything.
 > row). Every form, consent-thread and signer line goes, from the notice and from
 > `docs/beta/tester-guide.md`. **§7 and §8:** the Drive processor row and the signed-form retention
 > row are removed. No form is collected, and the maintainer states none was ever stored. ✅ **The
-> search that confirms it:** _"Searched Drive and my mailbox on 2026-12-17: no signed consent form
-> stored"_ _(maintainer, 2026-12-17)_. ✅ **No profile under 13**, since `kid` rows were written when the
-> value meant "a child" with no floor, and the notice now says mat-plan is for people 13 or older:
+> search found none stored:** _"Searched Drive and my mailbox on 2026-12-17: no signed consent form
+> stored"_ _(maintainer, 2026-12-17)_. ✅ **No profile under 13** (asked because `kid` rows were written when
+> the value meant "a child" with no floor, and the notice now says mat-plan is for people 13 or older):
 > _"As of 2026-12-17, no profile in production is under 13."_ _(maintainer, 2026-12-17)_ A
 > statement, not a read of the database: nothing stores an age to read. **§8 gains a row** for an adult's 13+ statement, 🚧 not stored yet
 > (13+ PR 3 adds where it lives, PR 5 writes it). The notice already lists it, with the two kinds

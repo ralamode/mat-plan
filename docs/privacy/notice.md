@@ -402,7 +402,7 @@ internal identifier of the household the request came from, whether the owner or
 asked, how we confirmed the request, the dates, whether a full copy was taken, whether the erasure has
 been done, and the internal identifier of each program we asked you about with your answer (keep or
 remove; never its name), and no login ids unless their account went too. If you withdraw the
-request, or it is cancelled, it is deleted then; while another owner's objection waits on the
+request, or it is cancelled or lapses, it is deleted then; while another owner's objection waits on the
 maintainer, it is kept; otherwise it is deleted 7 days and 6 hours after the erasure. Removing
 a program keeps a record of its own: the internal identifier of the household and of each program
 removed, and of each copied workout we kept with your answer, and whether it was removed. It is

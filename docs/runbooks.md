@@ -2823,10 +2823,11 @@ section used before 3b): tell that household the removal is now built, and run s
      precondition 1; the owner who asked may cancel during the pause (outcome `cancelled`, in the
      ledger below). **When the profile is `kind = 'kid'` (13–17), every other owner is told on day
      0** _(maintainer, 2026-12-17, #1120 item 4)_. Read the kind from the `kind:` line of the dry run
-     run at the start of the pause (step 1), never from the request. Find the other owners with
-     `erase-household`'s dry run for the requesting household (Delete a household step 3, read-only:
-     it lists the accounts; nothing from it is written to this entry), then write to each as that
-     section's "Other owners are told on day 0" says, with the athlete as their profile link
+     run at the start of the pause (step 1), never from the request. Find the other owners as that
+     section's "Other owners are told on day 0" says, its dry run being `erase-household`'s for the
+     requesting household (Delete a household step 3, read-only): only `here: live` accounts whose
+     step-0 role is `owner`, and nothing from either read is written to this entry. Then write to
+     each as that paragraph says, with the athlete as their profile link
      (`/p/<public_id>`, which a member opens in the app to see who it is), never a name. Replying
      objects, and an objection pauses the request and goes to the maintainer;
    - **an adult athlete, about their own profile.** Nothing in the database links a profile to a
@@ -2985,8 +2986,9 @@ ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" ERASE_ATHLETE_PUBLIC_ID="
   characters of the profile's `public_id`). Each must match the request: the name is the athlete it
   named, the tail ends the profile id it gave, and, for an adult asking about themself, the kind is
   `adult`. Any mismatch: stop. Write the name and the tail nowhere, the ledger included; step 4 asks
-  for the tail again at a hidden prompt. `kind: kid` under `requester: owner` when the other owners
-  were not told on day 0 (Precondition 1): stop, and take it to the maintainer.
+  for the tail again at a hidden prompt. **On the apply day's run:** `kind: kid` under
+  `requester: owner`, and the mailbox's sent mail holds no day-0 message for an owner that the
+  household dry run and role query list today (Precondition 1): stop, and take it to the maintainer.
 - **A kind refusal goes to the maintainer.** Under `ERASE_REQUESTER=adult`, a profile that is not an
   adult's refuses:
   `ERASE_REQUESTER is adult but this profile is not an adult's: stop and take it to the maintainer; never re-run it as owner; nothing erased`.

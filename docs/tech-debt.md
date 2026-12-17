@@ -19,12 +19,29 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 - **What & why it's debt:** `docs/runbooks.md` → "Erase one athlete", Precondition 1, says the owner
   is told before anything happens, in the singular. A household with two owners leaves the operator
-  to guess whether one or both are written to. An owner's request about an 18-or-older athlete's
-  profile is the one erasure where no other person is told; the maintainer has not been asked about
-  it.
-- **Proposed fix:** the next erasure PR names each owner, and asks the maintainer whether an owner's
-  request about an adult's profile tells the adult or the other owners.
+  to guess whether one or both are written to.
+- **Proposed fix:** the next erasure PR says each owner.
 - **Severity:** low (an adult's own request still cannot be cancelled by an owner).
+
+### An owner's request to erase an adult athlete's profile tells no one else (added 2026-12-17, the 13+ notice's re-check)
+
+- **What & why it's debt:** the day-0 message to the other owners covers a household and an owner's
+  request about an athlete aged 13–17 (#1120 item 4). An owner's request about an 18-or-older
+  athlete's profile tells neither the adult nor the other owners; the maintainer has not been asked.
+- **Proposed fix:** ask the maintainer; the next erasure PR writes the answer into the runbook and
+  the notice.
+- **Severity:** medium (an adult's training record can go on another adult's word alone).
+
+### A cancelled or lapsed erasure request's mail is kept after its ledger entry goes (added 2026-12-17, the 13+ notice's re-check)
+
+- **What & why it's debt:** "Erase one athlete" step 6 and "Delete a household" step 7 delete a
+  request's threads (the other owners' day-0 messages and objections included) only once the
+  deletion is done. A request withdrawn, cancelled after an objection, or lapsed never reaches that
+  step, and its ledger entry is deleted at once, so the mail stays in the maintainer's mailbox for
+  as long as the household is in the beta.
+- **Proposed fix:** ask the maintainer how long a cancelled request's mail is kept, then say so in
+  the ledger's `cancelled` rule and the notice.
+- **Severity:** medium (an objection about a minor's data outlives the request it belonged to).
 
 ### An adult athlete's own erasure is confirmed from the address the request came from (added 2026-12-17, the 13+ notice's review)
 
