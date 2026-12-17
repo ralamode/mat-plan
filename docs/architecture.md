@@ -1004,7 +1004,7 @@ sequenceDiagram
   participant CLK as Clerk
 
   CH->>OP: "please delete us"
-  OP->>CH: confirm on the consent-form thread
+  OP->>CH: confirm with the owner who asked, at their sign-in address
   Note over OP,CH: never the address that asked
   OP->>CH: scheduled for T+7, here is how to cancel
   OP->>LED: request date · household public_id · channel
