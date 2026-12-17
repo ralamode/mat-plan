@@ -2008,8 +2008,8 @@ had the same weakness; it is stated here because it is now the whole check.
 **Other owners are told on day 0.** To find them, run step 3's dry run on day 0 (read-only; it
 changes nothing), and for each `here: live` account other than the requester's, run step 0's role
 query; those whose role is `owner` are the other owners, each looked up in the Clerk dashboard. Each
-gets their own message at their own sign-in address, copying no other address: what was asked, the
-date, and that replying objects. An objection pauses the request and goes to the maintainer; while
+gets their own message at their own sign-in address, copying no other address and not naming who asked: what was
+asked, the date, and that replying objects. An objection pauses the request and goes to the maintainer; while
 it is paused nothing is applied, and the request resumes, with a new date, or is cancelled, as the
 maintainer decides. Nothing new is recorded: their addresses stay in Clerk _(maintainer,
 2026-12-17, erasure-40)_.

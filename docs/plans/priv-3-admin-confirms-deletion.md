@@ -387,3 +387,21 @@ one-liners:
 - Leaving step 1's second "the rest" is reworded.
 
 One older gap goes to tech-debt.md: the step-citation parser misses a capitalised "Step" and a range.
+
+### erasure-40 answered (2026-12-17): applied at 790b2d3b, then read by the privacy lens
+
+All three answers were applied as recommended:
+
+- (a) other owners are told on day 0;
+- (b) an unanswered re-confirmation lapses after 7 days;
+- (c) the purge reads the Clerk account's addresses and the maintainer's invitation mail.
+
+The privacy lens read only that change and raised two P1s. Both hold and are fixed at 6fbc57b7:
+
+- **Day 0:** the other owners were found from the sitting's dry run, 7 days late. They are now
+  found on day 0, from step 3's read-only dry run and step 0's role query.
+- **A paused request:** a request paused by an objection had no stated retention. Its address is
+  now kept, with no date limit, until the maintainer decides; on a cancel, both go.
+
+Its P2s are fixed as well: one message per owner, copying no address and not naming who asked; the
+lapse is added to the notice PR's owed list. The lens re-checked the fix: no new P0 or P1.
