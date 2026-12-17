@@ -183,3 +183,18 @@ export function isForAddress(fact: { email: unknown }, email: string): boolean {
     normalizeAdmissionEmail(fact.email) === normalizeAdmissionEmail(email)
   );
 }
+
+/**
+ * `port` with every call routed through {@link clerkCall}, so whatever a port throws (the real one,
+ * or a fake in a test) reaches `admit.ts` as a {@link ClerkCallFailed} and nothing more. The real
+ * port already does this; wrapping again makes it a property of the correction, not of each port.
+ */
+export function guardedPort(port: ClerkInvitationsPort): ClerkInvitationsPort {
+  return {
+    findAccounts: (email) => clerkCall(() => port.findAccounts(email)),
+    listInvitations: (email) => clerkCall(() => port.listInvitations(email)),
+    listPendingInvitations: () => clerkCall(() => port.listPendingInvitations()),
+    createInvitation: (email, days) => clerkCall(() => port.createInvitation(email, days)),
+    deleteInvitation: (id) => clerkCall(() => port.deleteInvitation(id)),
+  };
+}

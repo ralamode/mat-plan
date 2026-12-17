@@ -12,7 +12,7 @@ import { rowsOf, setLocalTimeouts, type Executor } from '../../src/writers/execu
 import { ADVISORY_LOCK } from '../../src/writers/locks';
 import {
   ClerkCallFailed,
-  clerkInvitationsPort,
+  guardedPort,
   INVITATION_STATUSES,
   isForAddress,
   type ClerkInvitationsPort,
@@ -599,7 +599,7 @@ export async function runAdmit(deps: AdmitDeps): Promise<CorrectionLine[]> {
     const email = mode === 'purge' ? null : admitEmailOf(deps.env.email);
     const keyIssue = clerkKeyIssue(deps.env.clerkKey, deps.env.targetUrl);
     if (keyIssue) throw new CorrectionRefusal(keyIssue);
-    const port = deps.port(deps.env.clerkKey!);
+    const port = guardedPort(deps.port(deps.env.clerkKey!));
 
     const lines = await deps.withLock(async (exec, assertHeld) => {
       try {
