@@ -1310,7 +1310,7 @@ no supply-chain check in CI can see. [tech-debt.md](../tech-debt.md) carries the
 invite, so no new processor. So Clerk holds an invitee's address from the invitation, whether or not they ever sign in.
 ⏳ How long Clerk keeps a pending, revoked or accepted invitation is Clerk's setting and is **not read back**; a household
 erasure, a removal before setup and the weekly purge each **delete** the address's invitations, whatever their status
-(`admit --remove` and `--purge`; runbooks.md → "Admit a family"), so for an address the correction holds an admission for, none is left at Clerk revoked with the address on it. An invitation left by a run that stopped between the send and the write (it holds no admission) is not deleted by the purge: the purge counts it as **stranded**, and `admit --remove` deletes it for that address.
+(`admit --remove` and `--purge`; runbooks.md → "Admit a family"), so for an address the correction holds an admission for, none is left at Clerk revoked with the address on it. An invitation left by a run that stopped between the send and the write (it holds no admission) is not deleted by the purge: the purge counts it as **stranded** while it is pending (14 days; once expired it is neither counted nor deleted, a filed gap), and `admit --remove` deletes it for that address.
 What Clerk returns to the correction are whole records: each matching user, with all its addresses, and each invitation. The correction keeps, in memory for the run only, an account's primary address and whether it is verified, and an invitation's id, address, status and creation time; it stores none of them and prints none.
 The admit correction is what makes Clerk send the invitation email: to the address, with no metadata on the invitation.
 
