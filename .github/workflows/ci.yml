@@ -283,6 +283,18 @@ jobs:
           BASE_SHA: ${{ steps.base.outputs.sha }}
         run: node .github/scripts/check-catalog-append-only.mjs "$BASE_SHA"
 
+      # ── Hold the bar (docs/plans/dx-hold-the-bar-script.md) ───────────────────
+      # Fails a PR that silences a checker, focuses or skips a test, or swallows an error without
+      # saying why; warns (annotations, exit 0) on a deleted or thinned test and an edit to the bar
+      # itself. --committed reads HEAD, the merge commit, not the work tree. Plain node + git, so
+      # it runs before the setup steps, like the two guards above. No skip label: every failure is
+      # fixed in the diff by writing the reason.
+      - name: Hold the bar
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ steps.base.outputs.sha }}
+        run: node .github/scripts/hold-the-bar.mjs "$BASE_SHA" --committed
+
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
