@@ -32,10 +32,14 @@
  *   local run machine-wide. `--recover` does not take it.
  *
  * Usage: `node scripts/mutations.mjs` (all patches) · `--recover` (only restore an interrupted run's
- * journal, then exit) · `--only 271-278` or `--only <text>` (some patches) · `--shard i/n` (CI: every
- * n-th patch from i, 0-based) · `--report <file>` (write what ran, as JSON) · `--list` (print the
- * selection, run nothing) · `--list-paths` (every path any patch touches, for `changed-scopes.mjs`) ·
- * `--verify-reports <dir>` (CI: the shards' reports ran every patch exactly once). DX-18 D6.
+ * journal, then exit) · `--only 271-278` or `--only <text>` (some patches; a comma-separated list of
+ * either is their union, `--only 12,271-278`) · `--shard i/n` (CI: every n-th patch from i, 0-based)
+ * · `--report <file>` (write what ran, as JSON) · `--list` (print the selection, run nothing) ·
+ * `--list-paths` (every path any patch touches, for `changed-scopes.mjs`) · `--list-targets` (the
+ * same per patch: `<patch>\t<runner>\t<path>` lines) · `--verify-reports <dir>` (CI: the shards'
+ * reports ran every patch exactly once; with `--selected <numbers|->`, exactly the listed verify
+ * patches and every race patch, for a narrowed main run). DX-18 D6, and
+ * docs/plans/dx-18-affected-mutations-on-main.md.
  *
  * **Two runners** (Beta 1 G1 chunk 2w, 2w0): a patch's `.runner` file names the gate it must turn
  * red, `db:verify` (PGlite, the default) or `db:concurrency` (two connections on a real Postgres, for
@@ -335,9 +339,15 @@ function touchedPaths(path) {
 
 /**
  * The patches `--only <spec>` names: a number (`288`) or an inclusive range (`271-278`) of the
- * leading number, or else any patch whose name contains the text.
+ * leading number, or else any patch whose name contains the text. A comma-separated list is the union
+ * of its parts, in directory order (main's narrowed run passes the selected numbers this way).
  */
 export function selectOnly(patches, spec) {
+  if (spec.includes(',')) {
+    const parts = spec.split(',').filter(Boolean);
+    const picked = new Set(parts.flatMap((part) => selectOnly(patches, part)));
+    return patches.filter((p) => picked.has(p));
+  }
   const range = /^(\d+)(?:-(\d+))?$/.exec(spec);
   if (!range) return patches.filter((p) => p.includes(spec));
   const [lo, hi] = [Number(range[1]), Number(range[2] ?? range[1])];
@@ -383,7 +393,7 @@ function flag(name) {
  * report (CI's e2e job, 2w0) is its own kind: one run, no shard index. A report written before 2w0
  * has no `runner` and is a `verify` one.
  */
-function verifyReports(dir) {
+function verifyReports(dir, selected) {
   const files = readdirSync(dir, { recursive: true })
     .map(String)
     .filter((f) => f.endsWith('.json'));
@@ -392,10 +402,28 @@ function verifyReports(dir) {
     .map((r) => ({ ...r, runner: r.runner ?? DEFAULT_RUNNER }));
   const shardReports = reports.filter((r) => r.runner === DEFAULT_RUNNER);
   const problems = [];
+  const all = allPatches();
+  // `--selected`: a narrowed main run. The expected verify patches are the listed numbers (`-`: none),
+  // and every race patch is expected as always: e2e runs them on every main run.
+  const narrowed = selected !== undefined;
+  const expected = narrowed
+    ? all.filter((p) =>
+        runnerOf(p) === DEFAULT_RUNNER
+          ? selected !== '-' && selectOnly([p], selected).length === 1
+          : true,
+      )
+    : all;
+  if (narrowed && selected !== '-' && !/^\d+(?:,\d+)*$/.test(selected)) {
+    problems.push(`--selected takes patch numbers, comma separated, or -; got ${selected}`);
+  }
+  const wantVerify = expected.some((p) => runnerOf(p) === DEFAULT_RUNNER);
   const strange = reports.filter((r) => !RUNNERS.includes(r.runner)).map((r) => r.runner);
   if (strange.length) problems.push(`a report names no runner this gate knows: ${strange}`);
   const totals = new Set(shardReports.map((r) => r.total));
-  if (shardReports.length === 0) problems.push('no shard reports were found');
+  if (wantVerify && shardReports.length === 0) problems.push('no shard reports were found');
+  if (!wantVerify && shardReports.length > 0) {
+    problems.push(`no verify patch was selected, yet ${shardReports.length} shard report(s) exist`);
+  }
   if (totals.size > 1) problems.push(`the reports disagree on the shard count: ${[...totals]}`);
   const total = shardReports[0]?.total;
   const shards = shardReports.map((r) => r.index).sort((x, y) => x - y);
@@ -404,10 +432,12 @@ function verifyReports(dir) {
     problems.push(`shards reported: [${shards}], expected [${wantShards}]`);
   }
   const ran = reports.flatMap((r) => r.patches);
-  const all = allPatches();
   const twice = ran.filter((p, i) => ran.indexOf(p) !== i);
-  const missing = all.filter((p) => !ran.includes(p));
+  const missing = expected.filter((p) => !ran.includes(p));
   const unknown = ran.filter((p) => !all.includes(p));
+  const unlisted = shardReports.flatMap((r) =>
+    r.patches.filter((p) => all.includes(p) && !expected.includes(p)),
+  );
   const wrongRunner = reports.flatMap((r) =>
     r.patches
       .filter((p) => all.includes(p) && runnerOf(p) !== r.runner)
@@ -416,6 +446,7 @@ function verifyReports(dir) {
   if (twice.length) problems.push(`run more than once: ${[...new Set(twice)].join(', ')}`);
   if (missing.length) problems.push(`never run: ${missing.join(', ')}`);
   if (unknown.length) problems.push(`not a committed patch: ${unknown.join(', ')}`);
+  if (unlisted.length) problems.push(`run but not selected: ${unlisted.join(', ')}`);
   if (wrongRunner.length) problems.push(`run by the wrong gate: ${wrongRunner.join(', ')}`);
   if (problems.length) {
     console.error(
@@ -423,12 +454,14 @@ function verifyReports(dir) {
     );
     process.exit(1);
   }
-  const races = all.filter((p) => runnerOf(p) !== DEFAULT_RUNNER).length;
-  const who = races > 0 ? `${total} shards and the concurrency run` : `${total} shards`;
+  const races = expected.filter((p) => runnerOf(p) !== DEFAULT_RUNNER).length;
+  const shardsRan = wantVerify ? `${total} shards` : 'no shards';
+  const who = races > 0 ? `${shardsRan} and the concurrency run` : shardsRan;
   const raceNote = races > 0 ? ` (${races} on the concurrency runner)` : '';
-  console.log(
-    `✓ mutation gate: ${who} ran all ${all.length} patches${raceNote}, each exactly once`,
-  );
+  const what = narrowed
+    ? `the ${expected.length} selected of ${all.length} patches`
+    : `all ${all.length} patches`;
+  console.log(`✓ mutation gate: ${who} ran ${what}${raceNote}, each exactly once`);
 }
 
 async function main() {
@@ -438,8 +471,14 @@ async function main() {
     for (const path of [...paths].sort()) console.log(path);
     return;
   }
+  if (process.argv.includes('--list-targets')) {
+    for (const p of allPatches()) {
+      for (const path of touchedPaths(join(DIR, p))) console.log(`${p}\t${runnerOf(p)}\t${path}`);
+    }
+    return;
+  }
   const reportsDir = flag('--verify-reports');
-  if (reportsDir !== undefined) return verifyReports(reportsDir);
+  if (reportsDir !== undefined) return verifyReports(reportsDir, flag('--selected'));
 
   const only = flag('--only');
   const shardFlag = flag('--shard');

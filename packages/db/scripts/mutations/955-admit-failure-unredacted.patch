@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
+index 4c5f0d07..e28fe006 100644
+--- a/packages/db/scripts/corrections/admit.ts
++++ b/packages/db/scripts/corrections/admit.ts
+@@ -791,7 +791,7 @@
+     // V4: not `redactedFailure`'s "nothing committed": an invitation may have been sent or deleted,
+     // and the purge may have committed addresses before this one. The counts say which.
+     const { code, constraint } = redactedFields(err);
+-    throw new Error(`${ADMIT_NAME} failed after ${progressText(progress)}: ${code} ${constraint}`);
++    throw err;
+   }
+ }
+ 

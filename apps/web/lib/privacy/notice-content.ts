@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-16. This is a beta."
+            "text": "Last updated: 2026-12-17. This is a beta."
           }
         ]
       }
@@ -580,7 +580,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " When the\nmaintainer invites you, that address is stored in the database with the date the invitation\nexpires, so that signing in with it for the first time takes you to setup. Setting up your\nhousehold removes the address in the same step; what stays is when the invitation was used and\nwhich household it set up. If you never set up, the address is deleted at a clean-up we run by\nhand each week, once 30 days have passed since the invitation expired. It is never in an export,\nand it is only ever an invited adult's, never a child's. Nothing is stored there until invitations\nare sent this way."
+              "text": " When the\nmaintainer invites you, that address is stored in the database with the date the invitation\nexpires, so that signing in with it for the first time takes you to setup. Setting up your\nhousehold removes the address in the same step; what stays is when the invitation was used and\nwhich household it set up. If you never set up, the address is deleted at a clean-up we run by\nhand each week, once 30 days have passed since the invitation expired. It is never in an export,\nand it is only ever an invited adult's, never a child's."
             }
           ]
         }
@@ -600,7 +600,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " The invitation is made at Clerk, which runs the\nsign-in, so Clerk has your address before you have an account, whether or not you ever sign in."
+              "text": " The invitation is made at Clerk, which runs the\nsign-in, so Clerk has your address before you have an account, whether or not you ever sign in.\nIf you never set up your household, the invitation is deleted at Clerk with the address here, at\nthe same weekly clean-up, or at once if you ask. A sign-in account made from an invitation you never\nused stays at Clerk until you ask us to delete it."
             }
           ]
         }
@@ -1744,7 +1744,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "Held by Clerk. Its length is Clerk's setting and this notice does not yet state it — ask and you will be told."
+            "text": "Held by Clerk. If you never set up your household, deleted with the address you were invited at; ask and it is deleted at once. Once you have set up, Clerk's own setting decides — ask and you will be told."
           }
         ]
       },
@@ -3416,6 +3416,19 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       {
         "k": "text",
         "text": " re-reviewed against how long a removal held up on our side can wait: after a week we ask you to keep it or wait; a wait lasts 30 days, then we ask once more, and with no reply within 30 days it is kept and its record deleted. We no longer say we will fix what holds it up. Nothing new is kept.\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
+            "text": "2026-12-17:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " re-reviewed against the script that sends invitations and writes the invited address: if you never set up your household, your invitation at Clerk is now deleted with that address, at the weekly clean-up or at once if you ask, where before this notice did not say how long Clerk kept it; and a sign-in account made from an invitation you never used is now said to stay at Clerk until you ask.\n"
       },
       {
         "k": "strong",

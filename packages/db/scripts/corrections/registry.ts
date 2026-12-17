@@ -37,6 +37,16 @@ import {
   parseAccountList,
 } from './accounts';
 import { CorrectionRefusal, FAILED_AT, redactedFailure } from './redact';
+import {
+  ADMIT_EMAIL_ENV,
+  ADMIT_FLAGS,
+  ADMIT_NAME,
+  admitLockOn,
+  CLERK_SECRET_KEY_ENV,
+  PURGE_AS_OF_ENV,
+  runAdmit,
+} from './admit';
+import { clerkInvitationsPort } from './clerk-invitations';
 import { note, summaryLine, type CorrectionLine } from './summary';
 import {
   correctionTargetDatabaseIsUnnamed,
@@ -174,7 +184,12 @@ export type Correction = {
    * that describes no write ("nothing to do", "already claimed") is a `note(…)`, which the runner
    * prints and never counts (`./summary.ts`).
    */
-  run: (db: Database, apply: boolean) => Promise<CorrectionLine[]>;
+  run: (db: Database, apply: boolean, flags?: ReadonlySet<string>) => Promise<CorrectionLine[]>;
+  /**
+   * The flags this correction takes besides `--apply` (the admit correction's modes, chunk 2w D7).
+   * `correct.ts` refuses any flag not listed here, so a correction with none takes `--apply` only.
+   */
+  flags?: readonly string[];
 };
 
 /**
@@ -2215,6 +2230,36 @@ const deleteLegacyMovements: Correction = {
   },
 };
 
+/**
+ * Beta 1 G1 chunk 2w (2w2): the admit correction, its `--remove` and K13's weekly `--purge`. The body
+ * and its rules are `./admit.ts`; this entry only wires the real dependencies.
+ */
+const admitEntry: Correction = {
+  name: ADMIT_NAME,
+  what: 'an invited adult cannot set up a household until their email is admitted, and the app cannot admit one',
+  issue: 'BETA1-G1',
+  flags: ADMIT_FLAGS,
+  run: (db, apply, flags = new Set()) =>
+    runAdmit({
+      apply,
+      flags,
+      env: {
+        email: process.env[ADMIT_EMAIL_ENV],
+        clerkKey: process.env[CLERK_SECRET_KEY_ENV],
+        // V1: the direct string only, as an erasure reads it; unset refuses `--apply`.
+        targetUrl: correctionTargetUrl({ kind: 'erasure' }),
+        ci: process.env.CI,
+        purgeAsOf: process.env[PURGE_AS_OF_ENV],
+      },
+      reads: db,
+      withLock: admitLockOn(db),
+      port: clerkInvitationsPort,
+      isTTY: process.stdout.isTTY === true,
+      print: (line) => console.log(line),
+      now: () => new Date(),
+    }),
+};
+
 export const CORRECTIONS: readonly Correction[] = [
   kbSwingsLoadRepsSwap,
   bodyweightDuplicates,
@@ -2230,4 +2275,5 @@ export const CORRECTIONS: readonly Correction[] = [
   removeProgramsEntry,
   removeWorkoutEntry,
   removeItemEntry,
+  admitEntry,
 ];

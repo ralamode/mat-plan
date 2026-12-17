@@ -1,0 +1,16 @@
+diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
+index 4c5f0d07..acf68fb4 100644
+--- a/packages/db/scripts/corrections/admit.ts
++++ b/packages/db/scripts/corrections/admit.ts
+@@ -767,7 +767,10 @@
+   const progress = newProgress();
+   try {
+     const mode = admitModeOf(deps.flags, deps.apply);
+-    if (!deps.apply) return await dryRun(deps, mode);
++    if (!deps.apply) {
++      deps.port(deps.env.clerkKey ?? '');
++      return await dryRun(deps, mode);
++    }
+ 
+     // Before any call: the address or the purge's instant, and the key against the target.
+     const email = mode === 'purge' ? null : admitEmailOf(deps.env.email);

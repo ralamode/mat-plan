@@ -1,0 +1,15 @@
+diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
+index 4c5f0d07..cb0d0523 100644
+--- a/packages/db/scripts/corrections/admit.ts
++++ b/packages/db/scripts/corrections/admit.ts
+@@ -156,10 +156,6 @@
+   const wellFormed = pin === null || pin === PIN_REFUSAL;
+   if (key.startsWith('sk_live_')) {
+     // The rehearsal host is not production by digest, so it refuses here too.
+-    if (!isProduction) return LIVE_KEY_NOT_PRODUCTION;
+-    if (productionHostDigest(host) !== PRODUCTION_DB_HOST_SHA256) {
+-      return "the target names production's host through its pooled or dotted spelling; --apply needs the direct host; nothing done";
+-    }
+     return wellFormed ? null : asAdmitRefusal(pin);
+   }
+   if (key.startsWith('sk_test_')) {

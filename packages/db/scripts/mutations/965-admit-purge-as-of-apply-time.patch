@@ -1,0 +1,22 @@
+diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
+index 4c5f0d07..aa41ca8a 100644
+--- a/packages/db/scripts/corrections/admit.ts
++++ b/packages/db/scripts/corrections/admit.ts
+@@ -607,7 +607,7 @@
+   const due = await exec
+     .select({ id: schema.admissions.id, email: schema.admissions.email })
+     .from(schema.admissions)
+-    .where(isPurgeDue({ now: asOf }));
++    .where(isPurgeDue());
+   const byAddress = new Map<string, number[]>();
+   for (const row of due) {
+     if (row.email === null) continue; // an unused row always has one (`admissions_unused_has_email_check`)
+@@ -637,7 +637,7 @@
+         await assertHeld();
+         const rows = await tx
+           .delete(schema.admissions)
+-          .where(and(inArray(schema.admissions.id, ids), isPurgeDue({ now: asOf })))
++          .where(and(inArray(schema.admissions.id, ids), isPurgeDue()))
+           .returning({ id: schema.admissions.id });
+         return rows.length;
+       });

@@ -184,6 +184,8 @@ import { migratePglite } from './verify/pglite';
 import { verifyProgram } from './verify/program';
 import { verifySchema } from './verify/schema';
 import { verifySetup } from './verify/setup';
+import { verifyAdmissionPurge } from './verify/admissions';
+import { verifyAdmitCorrection } from './verify/admit';
 import { verifySingleValues } from './verify/single-values';
 
 /**
@@ -9272,5 +9274,9 @@ await verifyCatalogTables(verifyContext);
 await verifySeedLeavesHouseholdsAlone(verifyContext);
 // Beta 1 G1 chunk 2w (2w1): setting up a household. LAST, so no earlier mutation's first failure moves.
 await verifySetup(verifyContext);
+// Beta 1 G1 chunk 2w (2w2): K13's purge predicate and PURGE-1's counts. After setup, LAST.
+await verifyAdmissionPurge(verifyContext);
+// Beta 1 G1 chunk 2w (2w2): the admit correction's own rules, driven on this database. LAST.
+await verifyAdmitCorrection(verifyContext);
 
 console.log('✓ verify passed');

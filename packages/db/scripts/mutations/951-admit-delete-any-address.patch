@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
+index 4c5f0d07..ae30392c 100644
+--- a/packages/db/scripts/corrections/admit.ts
++++ b/packages/db/scripts/corrections/admit.ts
+@@ -297,7 +297,7 @@
+   progress: AdmitProgress,
+ ): Promise<number> {
+   // D7: `query` is a search and can return other addresses; a delete matches exactly, here.
+-  const mine = (await port.listInvitations(email)).filter((fact) => isForAddress(fact, email));
++  const mine = await port.listInvitations(email);
+   const ids = mine.map((fact) => fact.id);
+   if (ids.some((id) => typeof id !== 'string' || id === '')) {
+     throw new CorrectionRefusal(

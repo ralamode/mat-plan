@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/setup/purge.ts b/packages/db/src/queries/setup/purge.ts
+index 9c661f99..cbb49e04 100644
+--- a/packages/db/src/queries/setup/purge.ts
++++ b/packages/db/src/queries/setup/purge.ts
+@@ -44,7 +44,7 @@ export function isPurgeDue(opts: { now?: Date; extraDays?: number } = {}): SQL {
+   }
+   return and(
+     isNull(schema.admissions.usedAt),
+-    lt(schema.admissions.expiresAt, sql`${asOfSql(opts.now)} - make_interval(days => ${days})`),
++    lt(schema.admissions.expiresAt, sql`${asOfSql(opts.now)} - make_interval(days => ${days - ADMISSION_PURGE_AFTER_DAYS})`),
+   )!;
+ }
+ 

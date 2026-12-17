@@ -1,0 +1,91 @@
+import assert from 'node:assert/strict';
+
+import { newId } from '@mat-plan/shared';
+import { inArray, sql } from 'drizzle-orm';
+
+import { schema } from '../../src/client';
+import {
+  ADMISSION_PURGE_AFTER_DAYS,
+  countDue,
+  countOverdue,
+  isPurgeDue,
+} from '../../src/queries/setup/purge';
+import { asTx, rolledBack, type VerifyContext } from './harness';
+
+/**
+ * `db:verify` proofs for K13's purge predicate (Beta 1 G1 chunk 2w plan, PR 2w2): which admissions
+ * the admit correction's `--purge` deletes, and that PURGE-1's counts read the same fragment. One
+ * rolled-back transaction, so the shared database keeps no admission. Called after `verifySetup`,
+ * LAST, so no earlier mutation's first failure moves.
+ *
+ * The four shapes K13 names: due (unused, expired more than 30 days), not yet due (expired 29
+ * days), used (never due: its household erases it), and an unused join admission (due like a create
+ * one). Plus the boundary on each side of the 30th day, measured against a fixed `now`.
+ */
+export async function verifyAdmissionPurge(_ctx: VerifyContext): Promise<void> {
+  await rolledBack(async (tx) => {
+    const exec = asTx(tx);
+    const [household] = await tx
+      .insert(schema.households)
+      .values({ publicId: newId(), name: 'Purge proof' })
+      .returning({ id: schema.households.id });
+    const now = new Date('2026-12-17T12:00:00Z');
+    const daysAgo = (d: number) => new Date(now.getTime() - d * 86_400_000);
+
+    const inserted = await tx
+      .insert(schema.admissions)
+      .values([
+        { email: 'purge-due@example.test', expiresAt: daysAgo(31) },
+        { email: 'purge-recent@example.test', expiresAt: daysAgo(29) },
+        {
+          email: 'purge-edge-in@example.test',
+          expiresAt: daysAgo(ADMISSION_PURGE_AFTER_DAYS + 0.01),
+        },
+        {
+          email: 'purge-edge-out@example.test',
+          expiresAt: daysAgo(ADMISSION_PURGE_AFTER_DAYS - 0.01),
+        },
+        { email: 'purge-join@example.test', expiresAt: daysAgo(40), householdId: household!.id },
+        { email: 'purge-live@example.test', expiresAt: daysAgo(-7) },
+        {
+          email: null,
+          expiresAt: daysAgo(60),
+          usedAt: daysAgo(70),
+          usedClientId: sql`gen_random_uuid()`,
+          householdId: household!.id,
+        },
+      ])
+      .returning({ id: schema.admissions.id, email: schema.admissions.email });
+    const ids = inserted.map((r) => r.id);
+
+    const due = await tx
+      .select({ email: schema.admissions.email })
+      .from(schema.admissions)
+      .where(sql`${inArray(schema.admissions.id, ids)} AND ${isPurgeDue({ now })}`);
+    assert.deepEqual(
+      due.map((r) => r.email).sort(),
+      ['purge-due@example.test', 'purge-edge-in@example.test', 'purge-join@example.test'],
+      'K13 purge: due = unused, expired more than 30 days (a join admission included); never used, never recent',
+    );
+
+    // The counts read the same predicate: what PURGE-1 reports is what --purge deletes.
+    assert.equal(
+      await countDue(exec, { now }),
+      3,
+      'K13 purge: countDue counts the purge predicate',
+    );
+    assert.equal(
+      await countOverdue(exec, { now, graceDays: 9 }),
+      1,
+      'K13 purge: countOverdue counts only rows due for more than the grace (the join, 40 days)',
+    );
+    assert.equal(
+      await countDue(exec, { now: daysAgo(-365) }),
+      6,
+      'K13 purge: a year on, every unused admission is due and the used one still is not',
+    );
+  });
+  console.log(
+    '✓ 2w2: the purge deletes unused admissions 30 days past expiry, joins included, never a used one; its counts read the same predicate',
+  );
+}
