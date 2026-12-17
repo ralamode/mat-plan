@@ -2005,11 +2005,14 @@ family's data destroyed, and how a training log disappears from a dispute it was
 first owner, the sign-in address is the address they were invited at. The email thread it replaces
 had the same weakness; it is stated here because it is now the whole check.
 
-**Other owners are told on day 0.** Every other live owner of the household (the first dry run's
-`here: live` accounts, each looked up in the Clerk dashboard) gets the scope message at their own
-sign-in address: what was asked, the date, and that they can object by replying. An objection
-pauses the request and goes to the maintainer. Nothing new is recorded: their addresses stay in
-Clerk _(maintainer, 2026-12-17, erasure-40)_.
+**Other owners are told on day 0.** To find them, run step 3's dry run on day 0 (read-only; it
+changes nothing), and for each `here: live` account other than the requester's, run step 0's role
+query; those whose role is `owner` are the other owners, each looked up in the Clerk dashboard. Each
+gets their own message at their own sign-in address, copying no other address: what was asked, the
+date, and that replying objects. An objection pauses the request and goes to the maintainer; while
+it is paused nothing is applied, and the request resumes, with a new date, or is cancelled, as the
+maintainer decides. Nothing new is recorded: their addresses stay in Clerk _(maintainer,
+2026-12-17, erasure-40)_.
 
 **Settle the scope with them; never infer it.** The whole household is this section; one athlete is
 ["Erase one athlete"](#erase-one-athlete-fam-1-step-5); no household set up yet is
@@ -2763,7 +2766,8 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
   deleted after the sitting. A restore and its bind finish inside the branch's
   window; a restored household not yet bound when it ends is erased again, or the maintainer
   decides. **A request whose re-confirmation goes unanswered lapses** 7 days after it was sent:
-  nothing is deleted, the entry and its address go, and the requester is told _(maintainer, 2026-12-17, erasure-40)_. No branch of production outlives 7 days from the point
+  nothing is deleted, the entry and its address go, and the requester is told _(maintainer, 2026-12-17, erasure-40)_. A request paused by another owner's objection keeps its entry and
+  address, with no date limit, until the maintainer decides: it resumes, or is cancelled and both go. No branch of production outlives 7 days from the point
   its data was taken from (§ "Cut a Neon RESTORE branch"), and a branch can be cut from a point at
   most 6 hours back (Neon's point-in-time window), so after that no copy can bring the target back
   and the entry protects against nothing. A `pending` entry is kept as its grain's procedure says,
@@ -4082,8 +4086,9 @@ On the verified channel, with no athlete's name and no logged value in any messa
 
 1. **On verifying:** the request is received, and the scope question.
 2. **Once the scope is confirmed:** what will be erased; the date, 7 days out; that replying cancels
-   it (for an adult athlete's own request, only that adult's reply); for a household, the same
-   message to every other live owner, who may object (Precondition 1); that nothing changes until then; the export offer (Delete a household step 1).
+   it (for an adult athlete's own request, only that adult's reply); that nothing changes until
+   then; the export offer (Delete a household step 1). For a household, every other live owner gets
+   their own message, where a reply objects rather than cancels (Precondition 1).
 3. **Immediately before the apply:** the re-confirmation Precondition 1 requires. No answer is not a
    yes: wait. Unanswered 7 days after it was sent, the request lapses: nothing is deleted, and the
    requester is told (The deletion ledger → Retention).
