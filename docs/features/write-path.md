@@ -696,6 +696,11 @@ The shapes those lanes agree on, the fakes and the preview route are
     on a replay, which inserts nothing; mutation 591). The lock
     comes BEFORE the replay lookup on purpose: a same-key twin then finds its twin's row instead of
     counting it ([plan](../plans/td-athlete-cap-lock.md)).
+    ⚠️ **`locks.ts` holds one session-scoped lock, and it is not the app's**: `ADVISORY_LOCK.admitCorrection`
+    serializes the admit correction (`scripts/corrections/admit.ts`, chunk 2w 2w2), which spans Clerk calls no
+    transaction may hold. It is taken with `pg_try_advisory_lock` on one dedicated client over the direct
+    string, never behind PgBouncer, and a run that finds it held refuses. No app path may copy it: every
+    lock the app takes stays `_xact_` (the file's header).
     ⚠️ **`uq_profiles_client_id` is GLOBAL and non-partial**, so a caller-chosen key collides across
     households by design — which makes `profileByClientId`'s `inHousehold` the only thing standing
     between household B and household A's row. **Without it, B's replay of A's key returns A's

@@ -1,0 +1,12 @@
+diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
+index 4c5f0d07..831b16f3 100644
+--- a/packages/db/scripts/corrections/admit.ts
++++ b/packages/db/scripts/corrections/admit.ts
+@@ -773,7 +773,6 @@
+     const email = mode === 'purge' ? null : admitEmailOf(deps.env.email);
+     const asOf = mode === 'purge' ? purgeAsOfOf(deps.env.purgeAsOf) : null;
+     const keyIssue = clerkKeyIssue(deps.env.clerkKey, deps.env.targetUrl);
+-    if (keyIssue) throw new CorrectionRefusal(keyIssue);
+     const port = guardedPort(deps.port(deps.env.clerkKey!));
+ 
+     const lines = await deps.withLock(async (exec, assertHeld) => {

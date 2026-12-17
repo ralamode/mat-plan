@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
+index af451d6e..725ea7ce 100644
+--- a/packages/db/scripts/corrections/admit.ts
++++ b/packages/db/scripts/corrections/admit.ts
+@@ -378,7 +378,7 @@ async function admitApply(
+       'K13: an accepted invitation for this address, with no account behind it; fails closed, nothing written',
+     );
+   }
+-  const pending = invitations.filter((i) => i.status === 'pending' && !i.revoked);
++  const pending = invitations.filter((i) => i.status === 'pending');
+   if (pending.length > 1) {
+     throw new CorrectionRefusal(
+       `K13: ${pending.length} pending invitations for this address; fails closed, nothing written`,

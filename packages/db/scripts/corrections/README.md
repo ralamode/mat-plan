@@ -33,6 +33,12 @@ still needs its own PR. Each correction below names the row that fixes the cause
    request, again and again, and its row says `standing — never dated`.
 7. **All writes in one `db.transaction`.** The runner's refusal message tells the operator a failure
    rolled back; that is only true when every write is inside one transaction.
+   **The one departure: `admit`** (chunk 2w [plan](../../../../docs/plans/beta1-g1-chunk-2w-writers.md)
+   D7). It calls Clerk between its database writes, and no transaction may span a network call, so
+   it holds a session-scoped advisory lock instead (`ADVISORY_LOCK.admitCorrection`) and orders each
+   step so a failure leaves a state a re-run finishes: the invitation before the admission, the
+   invitations before the row on `--remove` and `--purge`. Each database write is still its own
+   transaction, and a Clerk failure says what was kept.
 8. **A DELETION correction inverts rules 2 and 5, and that is the only sanctioned exception.** A
    household deletion under
    [PRIV-1](../../../../docs/runbooks.md) ("Delete a household and everyone in it") must remove
