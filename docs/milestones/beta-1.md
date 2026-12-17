@@ -712,7 +712,12 @@ gantt
   Lane P - the programs pages (4a)                     :active, p4, after ga lanes, 8d
   Lane O - documents and tests that need no contract   :active, o0, after lanes, 4d
   Lane O - the starter screen (5a)                     :        o5s, after o5, 4d
-  Chunk 6 - the invite week                            :crit,   iw, after w2s mlm l3 p4 o0 o5s hh, 7d
+  13+ - the direction's docs record                    :active, a13d, 2026-12-17, 1d
+  13+ - notice and data inventory                      :        a13n, after a13d, 1d
+  13+ - migration, the tick's version and time         :        a13m, after a13d, 1d
+  13+ - screen copy, Group and Admin                   :        a13c, after a13n a13m, 1d
+  13+ - the setup tick, with the setup screen          :        a13t, after a13n a13m o5, 1d
+  Chunk 6 - the invite week                            :crit,   iw, after w2s mlm l3 p4 o0 o5s hh a13c a13t, 7d
   Invite family 1                                      :milestone, inv, after iw ops3 clerk, 0d
 
   section After the invite - from MANUAL-1
