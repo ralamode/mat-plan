@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
+index 4c5f0d07..f71e68ae 100644
+--- a/packages/db/scripts/corrections/admit.ts
++++ b/packages/db/scripts/corrections/admit.ts
+@@ -168,7 +168,7 @@
+     }
+     if (isLocalDbHost(targetUrl)) return null;
+     if (host === '') return 'the target URL names no host; nothing done';
+-    return wellFormed ? null : asAdmitRefusal(pin!);
++    return null;
+   }
+   return `${CLERK_SECRET_KEY_ENV} is not a Clerk secret key (sk_live_ or sk_test_); nothing done`;
+ }

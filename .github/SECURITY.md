@@ -286,6 +286,17 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   with that person's Clerk **session** token as a bearer, through the same `getCurrentUser()`; MCP
   resolves its own principal and never widens that function ([ADR 0010](../docs/decisions/0010-api-transports.md) §3).
 - Secrets live in Vercel env; only the DAL reads `process.env`; no secret gets a `NEXT_PUBLIC_` prefix.
+- **The admit correction holds the Clerk secret key on the operator's machine only**
+  (`packages/db/scripts/corrections/admit.ts`, chunk 2w 2w2). It is read from the environment for one
+  run, never typed on a command line, never stored in CI or the repo, and never printed: a Clerk
+  failure reaches the output as its HTTP status and Clerk's error code only. It is **paired to its
+  target** before any call, and the target is `DATABASE_URL_UNPOOLED` alone (no fallback to the pooled
+  string): production's `sk_live_` key runs only against production's exact pinned direct host, through
+  the erasure pin's checks (no `host` override in the URL or `pg`'s environment, TLS). An `sk_test_`
+  key refuses every spelling of production (its pooled `-pooler` host, a trailing dot) and runs only
+  against a local database or a remote one that passes the same checks, the rehearsal host included.
+  A dry run builds no Clerk client at all, and the client runs with Clerk's telemetry off. What it sends Clerk is the invited address and nothing else. Procedure: [runbooks](../docs/runbooks.md)
+  → "Admit a family".
 
 ## CI / Actions secrets
 
@@ -337,6 +348,18 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   step); the production CSP's `connect-src` confines where page script can connect, and the drift
   job itself saves no cache. It reopens if that sandbox can no longer be enabled on the runner. The
   narrower close, if ever wanted, is dropping `cache: pnpm` from `migrate.yml`.
+- **Accepted residual: a forged full-proof marker narrows one main run's mutation proof**
+  _(DX-18, [plan](../docs/plans/dx-18-affected-mutations-on-main.md) D3)_. CI's `mutations-marker`
+  job restores a commit id from `main`'s Actions cache scope, which any writer named above can also
+  write, and a push to `main` runs only the mutation patches changed since that commit. The job holds
+  no permission, checks nothing out and has no secret, so a forged entry that takes it over gains
+  only the string it passes on; the job that consumes it re-checks the shape, that the commit is an
+  ancestor of `HEAD` and no more than 36 hours older, or every patch runs. A forger can name the tip
+  itself, which also stops the nightly from running every patch (it skips when the tip has already
+  passed). So the bound is the triggers, not the nightly: any change to `packages/db`,
+  `packages/shared`, the dependencies or `.github` still runs every patch on its own push. The worst
+  case: a merge that touches none of those, yet could change a patch's result, is not re-proved on
+  `main` (its pull request's own run is the proof).
 - Threat model and both panel rounds: [DX-1 plan](../docs/plans/dx-1-claude-review.md).
 
 ## API shape

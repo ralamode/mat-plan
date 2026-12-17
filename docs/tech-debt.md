@@ -71,14 +71,6 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Proposed fix:** read what Clerk stores in its dashboard, then say it in the Clerk rows.
 - **Severity:** low (Clerk already holds the account).
 
-### The inventory still says admissions have no writer, though setup reads and clears them (added 2026-12-17, the 13+ notice's review)
-
-- **What & why it's debt:** `data-inventory.md` §1a and §8's admissions rows say "no writer yet",
-  but `packages/db/src/writers/setup/setup-household.ts` (#1103) reads an admission, records its
-  use and clears its email. Only the admit correction (#1114) that creates one is missing.
-- **Proposed fix:** #1114's privacy-docs edit rewrites both rows.
-- **Severity:** low (understates; no data is wrongly kept).
-
 ### The notice says the app asks Clerk for your record each time you open it without a household (added 2026-12-17, the 13+ notice's review)
 
 - **What & why it's debt:** that read is in `apps/web/lib/dal/setup/setup.ts`, reached only from

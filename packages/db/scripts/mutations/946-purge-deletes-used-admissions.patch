@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/setup/purge.ts b/packages/db/src/queries/setup/purge.ts
+index 9c661f99..0c315ccd 100644
+--- a/packages/db/src/queries/setup/purge.ts
++++ b/packages/db/src/queries/setup/purge.ts
+@@ -43,7 +43,6 @@ export function isPurgeDue(opts: { now?: Date; extraDays?: number } = {}): SQL {
+     throw new RangeError('extraDays must be a whole number of days, zero or more');
+   }
+   return and(
+-    isNull(schema.admissions.usedAt),
+     lt(schema.admissions.expiresAt, sql`${asOfSql(opts.now)} - make_interval(days => ${days})`),
+   )!;
+ }

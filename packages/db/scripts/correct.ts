@@ -35,6 +35,23 @@ if (!correction) {
   process.exit(1);
 }
 
+// A correction declares its own flags (Beta 1 G1 chunk 2w plan D7, the admit correction's modes);
+// the runner refuses any other, so a mistyped mode never runs as a plain admit or a plain dry run.
+const flags = new Set(args.filter((a) => a.startsWith('--') && a !== '--apply'));
+// The flag itself is never printed: a mistyped `--email=<address>` would echo its value.
+if ([...flags].some((f) => !(correction.flags ?? []).includes(f))) {
+  console.error(
+    `'${correction.name}' takes no such flag. Its flags: --apply` +
+      (correction.flags ?? []).map((f) => `, ${f}`).join(''),
+  );
+  process.exit(1);
+}
+const positional = args.filter((a) => !a.startsWith('--'));
+if (positional.length > 1) {
+  console.error('One correction name only; nothing else on the command line.');
+  process.exit(1);
+}
+
 // Single-sourced in `corrections/target-url.ts` so a correction's own guard resolves the SAME
 // string this connects with (AUTH-1 1c-4a). See that file for why the ordering is the hazard.
 const url = correctionTargetUrl();
@@ -86,7 +103,7 @@ try {
   // Only changes are counted; a note ("already claimed … no change") is printed and never counted.
   // A correction that cannot tell "already applied" from "the guard refused" should say so from
   // inside `run` — see the bodyweight one, which throws rather than returning nothing.
-  for (const line of summarize(await correction.run(db, apply), { isReport, apply })) {
+  for (const line of summarize(await correction.run(db, apply, flags), { isReport, apply })) {
     console.log(line);
   }
 } catch (err) {

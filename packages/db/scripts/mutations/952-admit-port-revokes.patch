@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/clerk-invitations.ts b/packages/db/scripts/corrections/clerk-invitations.ts
+index 92395868..bce9211c 100644
+--- a/packages/db/scripts/corrections/clerk-invitations.ts
++++ b/packages/db/scripts/corrections/clerk-invitations.ts
+@@ -176,7 +176,7 @@ export function clerkInvitationsPort(
+       ),
+     deleteInvitation: (id) =>
+       clerkCall(async () => {
+-        await clerk.invitations.deleteInvitation(id);
++        await clerk.invitations.revokeInvitation(id);
+       }),
+   };
+ }

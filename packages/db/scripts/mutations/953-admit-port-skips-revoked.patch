@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/clerk-invitations.ts b/packages/db/scripts/corrections/clerk-invitations.ts
+index 92395868..139b968e 100644
+--- a/packages/db/scripts/corrections/clerk-invitations.ts
++++ b/packages/db/scripts/corrections/clerk-invitations.ts
+@@ -147,7 +147,7 @@ export function clerkInvitationsPort(
+     listInvitations: (email) =>
+       clerkCall(async () => {
+         const out: InvitationFact[] = [];
+-        for (const status of INVITATION_STATUSES) {
++        for (const status of INVITATION_STATUSES.filter((s) => s !== 'revoked')) {
+           const rows = await allPages((offset) =>
+             clerk.invitations.getInvitationList({ query: email, status, limit: PAGE, offset }),
+           );

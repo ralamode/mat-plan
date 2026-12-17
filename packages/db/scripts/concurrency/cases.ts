@@ -1,5 +1,6 @@
 import type { RaceCase } from './harness';
 import { harnessBlockerProof, harnessProof } from './harness-proof';
+import { ADMIT_RACE_CASES } from './admit';
 import { SETUP_RACE_CASES } from './setup';
 
 /**
@@ -12,4 +13,5 @@ export const RACE_CASES: readonly RaceCase[] = [
   harnessProof,
   harnessBlockerProof,
   ...SETUP_RACE_CASES,
+  ...ADMIT_RACE_CASES,
 ];

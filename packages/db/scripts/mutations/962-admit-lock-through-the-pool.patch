@@ -1,0 +1,20 @@
+diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
+index af451d6e..de1d7fff 100644
+--- a/packages/db/scripts/corrections/admit.ts
++++ b/packages/db/scripts/corrections/admit.ts
+@@ -630,10 +630,11 @@ export function admitLockOn(db: Database): WithAdmitLock {
+     try {
+       const exec = drizzle(client, { schema, casing: 'snake_case' });
+       const ns = ADVISORY_LOCK.admitCorrection;
+-      const got = await client.query<{ got: boolean }>(
+-        'SELECT pg_try_advisory_lock($1, 0) AS got',
+-        [ns],
+-      );
++      const got = {
++        rows: rowsOf<{ got: boolean }>(
++          await db.execute(sql`SELECT pg_try_advisory_lock(${ns}, 0) AS got`),
++        ),
++      };
+       if (got.rows[0]?.got !== true) {
+         throw new CorrectionRefusal(
+           'another admit, remove or purge run holds the lock; nothing done. Re-run once it finishes',
