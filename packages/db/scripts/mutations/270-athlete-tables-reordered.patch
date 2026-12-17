@@ -1,5 +1,5 @@
 diff --git a/packages/db/src/erasure/graph.ts b/packages/db/src/erasure/graph.ts
-index 3410c1e5..7f773dec 100644
+index 450dbbe0..4524349f 100644
 --- a/packages/db/src/erasure/graph.ts
 +++ b/packages/db/src/erasure/graph.ts
 @@ -356,14 +356,14 @@ export const HOUSEHOLD_GRAPH: readonly HouseholdGraphTable[] = [
@@ -20,4 +20,4 @@ index 3410c1e5..7f773dec 100644
 +  },
    {
      // Beta 1 G1 chunk 1 (c). AND: a move of H's athlete on another household's assignment (or of
-     // another household's athlete on H's) is matched by neither. No workout conjunct: the
+     // another household's athlete on H's) is matched by neither. No workout conjunct, and nothing ties

@@ -1,15 +1,16 @@
 diff --git a/packages/db/src/erasure/graph.ts b/packages/db/src/erasure/graph.ts
-index 3410c1e5..c431bc0d 100644
+index 450dbbe0..c0a85127 100644
 --- a/packages/db/src/erasure/graph.ts
 +++ b/packages/db/src/erasure/graph.ts
-@@ -364,14 +364,6 @@ export const HOUSEHOLD_GRAPH: readonly HouseholdGraphTable[] = [
+@@ -364,15 +364,6 @@ export const HOUSEHOLD_GRAPH: readonly HouseholdGraphTable[] = [
      table: schema.rampTargets,
      householdRows: (s) => sql`${schema.rampTargets.profileId} IN ${profilesOf(s)}`,
    },
 -  {
 -    // Beta 1 G1 chunk 1 (c). AND: a move of H's athlete on another household's assignment (or of
--    // another household's athlete on H's) is matched by neither. No workout conjunct: the
--    // assignment's own predicate already requires its program to be H's.
+-    // another household's athlete on H's) is matched by neither. No workout conjunct, and nothing ties
+-    // the workout to the assignment's block yet (a writer-queue proof): a move on H's assignment of
+-    // another household's workout goes with H, and that household's erasure aborts on the FK first.
 -    table: schema.workoutMoves,
 -    householdRows: (s) =>
 -      sql`(${schema.workoutMoves.profileId} IN ${profilesOf(s)} AND ${schema.workoutMoves.assignmentId} IN (SELECT ${schema.programAssignments.id} FROM ${schema.programAssignments} WHERE ${assignmentRows(s)}))`,
@@ -17,14 +18,15 @@ index 3410c1e5..c431bc0d 100644
    {
      // AND: a target of H's athlete on another household's prescription is matched by neither.
      table: schema.prescriptionTargets,
-@@ -399,6 +391,14 @@ export const HOUSEHOLD_GRAPH: readonly HouseholdGraphTable[] = [
+@@ -400,6 +391,15 @@ export const HOUSEHOLD_GRAPH: readonly HouseholdGraphTable[] = [
    },
    // AND: an assignment of H's athlete to another household's block is matched by neither.
    { table: schema.programAssignments, householdRows: assignmentRows },
 +  {
 +    // Beta 1 G1 chunk 1 (c). AND: a move of H's athlete on another household's assignment (or of
-+    // another household's athlete on H's) is matched by neither. No workout conjunct: the
-+    // assignment's own predicate already requires its program to be H's.
++    // another household's athlete on H's) is matched by neither. No workout conjunct, and nothing ties
++    // the workout to the assignment's block yet (a writer-queue proof): a move on H's assignment of
++    // another household's workout goes with H, and that household's erasure aborts on the FK first.
 +    table: schema.workoutMoves,
 +    householdRows: (s) =>
 +      sql`(${schema.workoutMoves.profileId} IN ${profilesOf(s)} AND ${schema.workoutMoves.assignmentId} IN (SELECT ${schema.programAssignments.id} FROM ${schema.programAssignments} WHERE ${assignmentRows(s)}))`,

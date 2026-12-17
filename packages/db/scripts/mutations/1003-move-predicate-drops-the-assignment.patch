@@ -1,9 +1,9 @@
 diff --git a/packages/db/src/erasure/graph.ts b/packages/db/src/erasure/graph.ts
-index 3410c1e5..bf8ff4a1 100644
+index 450dbbe0..dd5edffe 100644
 --- a/packages/db/src/erasure/graph.ts
 +++ b/packages/db/src/erasure/graph.ts
-@@ -370,7 +370,7 @@ export const HOUSEHOLD_GRAPH: readonly HouseholdGraphTable[] = [
-     // assignment's own predicate already requires its program to be H's.
+@@ -371,7 +371,7 @@ export const HOUSEHOLD_GRAPH: readonly HouseholdGraphTable[] = [
+     // another household's workout goes with H, and that household's erasure aborts on the FK first.
      table: schema.workoutMoves,
      householdRows: (s) =>
 -      sql`(${schema.workoutMoves.profileId} IN ${profilesOf(s)} AND ${schema.workoutMoves.assignmentId} IN (SELECT ${schema.programAssignments.id} FROM ${schema.programAssignments} WHERE ${assignmentRows(s)}))`,
