@@ -79,10 +79,10 @@ GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_LFS_SKIP_SMUDGE=1 \
   worktree add --quiet --detach "$HEAD_DIR" "$SHA"
 
 # ── 7 (runs here, before the rename). The quality-bar guard: the BASE's trusted script against the
-#    head as committed (git/awk only). After step 4 the renamed config would read as deleted. ──
+#    head as committed (plain node + git). After step 4 the renamed config would read as deleted. ──
 # Likewise no system/global git config while the base's scripts run git in the head.
 export GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null
-(cd "$OUT/head" && bash "$REPO/.claude/skills/hold-the-bar/check.sh" "origin/$BASE") >"$OUT/hold-the-bar.txt" 2>&1 || true
+(cd "$OUT/head" && node "$REPO/.github/scripts/hold-the-bar.mjs" "origin/$BASE" --committed) >"$OUT/hold-the-bar.txt" 2>&1 || true
 # The feature-guide gate, likewise the BASE's script against the head: never `pnpm guides:check` in the
 # head, which would run the PR's own package.json script.
 (cd "$OUT/head" && node "$REPO/.github/scripts/check-feature-guides.mjs" "origin/$BASE") >"$OUT/guides.txt" 2>&1 || true
