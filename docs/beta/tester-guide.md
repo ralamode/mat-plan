@@ -11,9 +11,9 @@ each day, and their weigh-ins. Each athlete logs their own day, usually on a pho
 
 ## Before you start
 
-- **The consent form comes back first.** The maintainer sends you a form to sign. One form covers
-  the whole household. No child is added until it is back.
-- **Your age, or your child's, is never asked.**
+- **mat-plan is for people 13 and older, and only adults (18 or older) sign in.** When you set up
+  your household you tick one statement: "I'm 18 or older, and everyone I add will be 13 or older."
+- **Nobody's age or date of birth is asked.** Each athlete is 13–17 or 18 or older, and that is all.
 
 ## Signing in
 
@@ -51,11 +51,11 @@ Anything older than yesterday is fixed by writing to the address below.
 invitation email: replies to it are not known to reach anyone. Please do not post about your family
 in the project's public issues.
 
-## Leaving, or taking a child out
+## Leaving, or taking an athlete out
 
-Write to the same address: that is where a request arrives. **It is then confirmed with you on the
-email thread your consent form was exchanged on**, never on whatever message arrived. You can take
-the whole household out, or one child. Nothing is removed for 7 days after that confirmation, and
-you can cancel in that time; you can take a full copy of your data first. Just before anything is
-removed, you are asked to confirm once more on the same thread. If one child leaves and the others
-stay, the consent form is signed again without them.
+Write to the same address: that is where a request arrives. **It is then confirmed with you at the
+address you sign in with**, never on whatever message arrived. You can take the whole household
+out, or one athlete. Any other adult who signs in to your household is told and can object. Nothing
+is removed for 7 days after that confirmation, and you can cancel in that time; you can take a full
+copy of your data first. Just before anything is removed, you are asked to confirm once more at the
+same address; if you don't answer within 7 days, nothing is removed.

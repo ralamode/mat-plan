@@ -1972,10 +1972,6 @@ stay with the operator, step by step below. No step types a `DELETE`.
 
 ### ⛔ Precondition 1 — verify the requester through the verified channel
 
-⛔ **Until the 13+ notice PR merges, no outside household is invited, and any outside household's
-request goes to the maintainer first.** Until then [notice.md](./privacy/notice.md) still describes
-the old consent paperwork, which this section no longer uses. The notice PR removes this paragraph.
-
 **Who may ask: any owner of the household** (the role the app will show as the group's Admin), and
 the owner who asks confirms their own request _(maintainer, 2026-12-16, 13+ decided item 6;
 2026-12-17, `process/deletion-confirmation`)_. Step 0 checks the role. Once the in-app request
