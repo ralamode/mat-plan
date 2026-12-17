@@ -2405,7 +2405,7 @@ for each account step 6 will delete:
 - remove any Clerk waitlist entry (Clerk dashboard → Waitlist);
 - delete every Clerk invitation and every unused admission for **each address that adult was
   admitted at**, and only theirs: the Clerk user's addresses and every address the maintainer's own
-  invitation messages to them went to (the maintainer's mailbox; read them before they are deleted). Run § "Remove an unused admission" (`admit
+  invitation messages to them went to, read in the maintainer's mailbox before those messages are deleted. Run § "Remove an unused admission" (`admit
 --remove`, its prerequisites first) once per address, and read each back. A parent re-invited at a
   second address is the common case, and a used admission keeps no email to link the two.
 
@@ -4106,7 +4106,7 @@ there is nothing in the database to restore.
 2. **Close the way in first,** so setup cannot happen while this runs: delete every Clerk
    invitation, any status, and every unused admission for **each address they were admitted at**
    (the Clerk user's addresses, if an account exists, and every address the maintainer's own
-   invitation messages to them went to, read in the mailbox before they are deleted), with § "Remove an unused admission" (`admit --remove`) once
+   invitation messages to them went to, read in the maintainer's mailbox before those messages are deleted), with § "Remove an unused admission" (`admit --remove`) once
    per address. Read each back.
 3. **Confirm no household was made.** If a Clerk account exists for their address, check that it
    holds no membership (`household_members`, by its Clerk user id). **If it holds one, stop:** setup
