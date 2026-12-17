@@ -156,7 +156,9 @@ function isReasonComment(line) {
 function reasonCommentAt(lines, j) {
   const line = lines[j] ?? '';
   if (isReasonComment(line)) return true;
-  if (!/\*\/\}?\s*$/.test(line)) return false;
+  // Only a comment's own last line: `x = 1 /* */` or `/x*/` ends in `*/` too, and is code.
+  if (!/\*\/\}?\s*$/.test(line) || !(isCommentLine(line) || /^\s*\*+\/\}?\s*$/.test(line)))
+    return false;
   for (let k = j; k >= 0 && j - k < 50; k--) {
     const l = lines[k] ?? '';
     const inner = l.replace(/^\s*\{?\/\*+|^\s*\*+(?!\/)/, '').replace(/\*\/\}?\s*$/, '');

@@ -104,6 +104,12 @@ check "a JSDoc block directly above is a reason (catch)" 0 "✓ hold-the-bar"
 printf '/**\n */\n// @ts-ignore\n' >>"$tmp/src/x.ts"
 check "an empty block above is not a reason" 1 "$FAIL_SUPPRESSION"
 
+printf 'const x = 1 /* a b */\n// @ts-ignore\n' >>"$tmp/src/x.ts"
+check "code ending in a block comment above is not a reason" 1 "$FAIL_SUPPRESSION"
+
+printf 'const re = /\\s*/\np.catch(() => {})\n' >>"$tmp/src/x.ts"
+check "a regex ending in */ above is not a reason" 1 "$FAIL_SWALLOWED"
+
 printf -- '-- The five DROPs below are each preceded by a squawk-ignore\n' >>"$tmp/migrations/0001.sql"
 check "a squawk-ignore named in a SQL comment is a mention" 0 "✓ hold-the-bar"
 
