@@ -79,6 +79,8 @@ export * from './queries/program';
 // By NAME: the predicate fragment and the setup scope stay in the package.
 export * from './writers/setup';
 export { holdsEligibleCreateAdmission, normalizeAdmissionEmail } from './queries/setup/admission';
+// PURGE-1 PR 1's scheduled check counts with the purge's own predicate (numbers only, no Clerk).
+export { ADMISSION_PURGE_AFTER_DAYS, countDue, countOverdue } from './queries/setup/purge';
 // The fixed-identity seed public_ids (household + kid profiles) — re-exported so
 // tooling (e.g. the ephemeral screenshot fixture) can target the seeded profile by
 // its stable id instead of re-typing the UUID (constants convention, single source).
