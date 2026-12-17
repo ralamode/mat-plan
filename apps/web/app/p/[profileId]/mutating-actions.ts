@@ -72,11 +72,17 @@ import { keyBySelf, type TRANSPORT_REFUSALS } from '@mat-plan/shared';
  *   make foreign (adding an athlete, renaming a movement), or the body carries one and the WRITER
  *   makes the one check of that athlete inside the household scope (Put on, Take off, Program
  *   order: FAM-1 15 and 15c). Such an action owes the foreign-id proof the module docblock above sets out.
+ * - `principal` — the action is addressed by the caller's LOGIN alone: the caller holds no
+ *   household yet, and the body names none (household setup, chunk 2w PR 2w1). Neither matrix
+ *   above can drive it: there is no profile to make foreign and no household scope to make miss. So
+ *   its binding carries its own rows (`principalRows`, `test/action-matrix.ts`), each a state of the
+ *   caller's login (another email's admission, a join admission, a member, another household's
+ *   `clientId`) and the exact answer it gets, and the principal matrix runs them.
  *
  * Four sibling plans already write `scope:` for this, so the name stays; this docblock is the
  * disambiguation.
  */
-export const ACTION_SCOPES = ['profile', 'household'] as const;
+export const ACTION_SCOPES = ['profile', 'household', 'principal'] as const;
 export type ActionScope = (typeof ACTION_SCOPES)[number];
 export const ACTION_SCOPE = keyBySelf(ACTION_SCOPES);
 

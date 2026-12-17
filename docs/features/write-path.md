@@ -357,7 +357,11 @@ The shapes those lanes agree on, the fakes and the preview route are
    household-addressed when the writer makes the one check of that athlete inside the scope (Put on,
    Take off, Program order: FAM-1 15 and 15c), or when the action's one DAL call checks it inside
    the one scope it resolves (the day page's four row writes since PERF-3 2a,
-   `lib/dal/day/row-scope.ts`); such an action owes invariant 13's foreign-id row. Because the
+   `lib/dal/day/row-scope.ts`); such an action owes invariant 13's foreign-id row. A third,
+   `principal` (household setup, chunk 2w 2w1), is addressed by the caller's login alone: the caller
+   holds no household and the body names none, so neither matrix can drive it, and its binding
+   carries its own rows (`principalRows` in `test/action-matrix.ts`), one per state of the login
+   with its exact answer. Because the
    two members are exclusive — **which required `excluded?: never` on one and `scope?: never` on the
    other; WP-1 claimed exclusivity without them and it was not true, since TypeScript's
    excess-property check on a non-discriminated union only needs each property to exist in SOME
@@ -875,7 +879,9 @@ in the [V1-9b plan](../plans/v1-9b-delete-and-restore.md); `delete-and-restore.m
     **Since TEN-1 1d those exceptions are a TEST rather than this paragraph** —
     `apps/web/lib/dal/scoped.test.ts`, two assertions with one exception list each: (1) nothing in
     `lib/dal` reaches `db` without resolving or being handed a `HouseholdScope` (exceptions:
-    `catalog.ts`'s **two** reference reads, since `TEN-2b` scoped the third), and (2) nothing builds
+    `catalog.ts`'s **two** reference reads, since `TEN-2b` scoped the third, and household setup's
+    write, `setup/setup.ts#setupHouseholdForCaller`, whose caller has no household yet: chunk 2w
+    2w1), and (2) nothing builds
     its own ownership predicate (exception:
     `household.ts#reportScopeMiss`, the probe). Two lists rather than one because assertion 1 **cannot** see the
     probe: it resolves a scope to classify the outcome and then queries without it, so it reads as
