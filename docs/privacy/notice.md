@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-12-16. This is a beta.**
+**Last updated: 2026-12-17. This is a beta.**
 
 mat-plan is a training log for young athletes. It records what a child did in a session — the
 movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. That is
@@ -519,7 +519,7 @@ the fresh start, covering every re-review above.
 **2026-12-14:** re-reviewed against closing the waitlist: the sign-in screen no longer offers to join it, and an entry made before it closed is removed under the same rule.
 **2026-12-16:** re-reviewed against setting up a household: while you have no household, the app asks Clerk for your account record and uses one thing from it, your verified sign-in email address, to compare with your invitation; nothing from the answer is stored or logged. Your name and picture are now said to be never used rather than never read, because they arrive in that answer.
 **2026-12-16:** re-reviewed against how long a removal held up on our side can wait: after a week we ask you to keep it or wait; a wait lasts 30 days, then we ask once more, and with no reply within 30 days it is kept and its record deleted. We no longer say we will fix what holds it up. Nothing new is kept.
-**2026-12-17:** re-reviewed against the script that sends invitations and writes the invited address: if you never set up your household, your invitation at Clerk is now deleted with that address, at the weekly clean-up or at once if you ask, where before this notice did not say how long Clerk kept it.
+**2026-12-17:** re-reviewed against the script that sends invitations and writes the invited address: if you never set up your household, your invitation at Clerk is now deleted with that address, at the weekly clean-up or at once if you ask, where before this notice did not say how long Clerk kept it; and a sign-in account made from an invitation you never used is now said to stay at Clerk until you ask.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
