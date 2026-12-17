@@ -18,9 +18,10 @@ only way a notice about minors' health data is worth anything.
 > `docs/beta/tester-guide.md`. **§7 and §8:** the Drive processor row and the signed-form retention
 > row are removed. No form is collected, and the maintainer states none was ever stored. ⏳ **Owed
 > before merge:** the maintainer's one dated search of Drive and the mailbox that confirms it,
-> recorded here with its date; and the maintainer's dated statement that no profile in production,
-> live or hidden, is under 13, since `kid` rows were written when the value meant "a child" with no
-> floor, and the notice now says mat-plan is for people 13 or older. **§8 gains a row** for an adult's 13+ statement, 🚧 not stored yet
+> recorded here with its date. ✅ **No profile under 13**, since `kid` rows were written when the
+> value meant "a child" with no floor, and the notice now says mat-plan is for people 13 or older:
+> _"As of 2026-12-17, no profile in production is under 13."_ _(maintainer, 2026-12-17)_ A
+> statement, not a read of the database: nothing stores an age to read. **§8 gains a row** for an adult's 13+ statement, 🚧 not stored yet
 > (13+ PR 3 adds where it lives, PR 5 writes it). The notice already lists it, with the two kinds
 > of adult who have none on record. ⚠️ **A promise the runbooks do not route yet:** the notice says
 > an athlete found to be under 13 is erased and the owners told, but "Erase one athlete" takes a
