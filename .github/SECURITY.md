@@ -285,6 +285,14 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   with that person's Clerk **session** token as a bearer, through the same `getCurrentUser()`; MCP
   resolves its own principal and never widens that function ([ADR 0010](../docs/decisions/0010-api-transports.md) §3).
 - Secrets live in Vercel env; only the DAL reads `process.env`; no secret gets a `NEXT_PUBLIC_` prefix.
+- **The admit correction holds the Clerk secret key on the operator's machine only**
+  (`packages/db/scripts/corrections/admit.ts`, chunk 2w 2w2). It is read from the environment for one
+  run, never typed on a command line, never stored in CI or the repo, and never printed: a Clerk
+  failure reaches the output as its HTTP status and Clerk's error code only. It is **paired to its
+  target** before any call: production's `sk_live_` key runs only against production's pinned database
+  host, an `sk_test_` key only elsewhere, the rehearsal host included. A dry run builds no Clerk client
+  at all. What it sends Clerk is the invited address and nothing else. Procedure: [runbooks](../docs/runbooks.md)
+  → "Admit a family".
 
 ## CI / Actions secrets
 

@@ -2403,9 +2403,8 @@ gives no answer, and no answer permits no deletion, except under step 6's last-h
 for each account step 6 will delete:
 
 - remove any Clerk waitlist entry (Clerk dashboard → Waitlist);
-- revoke any pending Clerk invitation (Clerk dashboard → Users → Invitations);
-- 🚧 remove any unused admission for that adult's address, and only theirs: _owed by the admit
-  correction's PR (chunk 2w), which fills this in and walks it_.
+- delete every Clerk invitation for that adult's address and any unused admission for it, and only
+  theirs: § "Remove an unused admission" (`admit --remove`, its prerequisites first).
 
 **Read each back** (the file absent from Drive and its trash, the entry absent, the invitation no
 longer usable, the admission gone) and record each as a date in the ledger, never the address. A step
@@ -3900,6 +3899,65 @@ what changed, so point them at the control before reaching for the database:
 **Never** edit through the Neon console, and never match a row by a person's name: names are not
 unique across households.
 
+## Admit a family (BETA1-G1 K13)
+
+**When:** an adult's request to join is confirmed on the verified channel (Delete a household →
+Precondition 1), and they are to set up a household. One command sends Clerk's invitation and writes
+the admission the setup screen asks for (chunk 2w [plan](./plans/beta1-g1-chunk-2w-writers.md) D7).
+It is the `admit` correction; every run below takes its prerequisites first.
+
+**Prerequisites, for every run in this section and the two after it:**
+
+- **Your own machine, in an interactive terminal.** Never CI, never a recorded or logged terminal
+  session.
+- **The direct string for the target,** `$PROD_DB` as elsewhere in this file (`DATABASE_URL_UNPOOLED`).
+- **The Clerk secret key paired with that database,** read into the environment, never typed on a
+  command line: `read -rs CLERK_SECRET_KEY && export CLERK_SECRET_KEY`. Production's `sk_live_` key
+  runs only against production, an `sk_test_` key only elsewhere. A mismatch refuses before any call.
+  A dry run needs no key.
+- **The address, the same way:** `read -r ADMIT_EMAIL && export ADMIT_EMAIL`. It is trimmed and
+  lower-cased, and no output prints it. The purge needs no address.
+- **No other admit, remove or purge running.** A second run refuses on the correction's lock
+  (`another admit, remove or purge run holds the lock`); re-run once the first ends.
+- **Afterwards:** `unset ADMIT_EMAIL CLERK_SECRET_KEY`.
+
+```bash
+DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct admit           # dry run: the database only
+DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct admit --apply   # asks Clerk, then acts
+```
+
+The dry run reads the admission's state and calls nothing at Clerk. The apply's line says what
+happened. Each answer, and what to do next:
+
+| The line says                                                                    | It means, and next                                                                                                                                                |
+| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sent 1 invitation and wrote 1 create admission`                                 | Done. Clerk emails the invitation; it and the admission last 14 days.                                                                                             |
+| `wrote 1 create admission for a matching pending invitation`                     | Done. An invitation already stood and is still usable for over a day; no second email.                                                                            |
+| `a live create admission already stands … unchanged`                             | Nothing to do: its expiry is not extended. If they cannot get in, see "A tester can't get in".                                                                    |
+| `an account already exists for this address`                                     | They have a Clerk account. Confirm on the verified channel that it is theirs, then re-run with `--recover`: it writes the admission and sends nothing.            |
+| `--recover needs exactly one account whose verified primary address is this one` | The account holds the address only as a secondary or unverified one, or two accounts match. Nothing written; ask the maintainer.                                  |
+| `this address's create admission has expired`                                    | Re-confirm on the verified channel, then re-run with `--fresh`: it deletes the address's invitations, sends a new one and replaces the row.                       |
+| `revoked or expired` / `too old to confirm usable`                               | Run `--remove` (below), then a plain admit.                                                                                                                       |
+| `holds a join admission`                                                         | Never touched by this correction. G1 builds no joining: see "A tester can't get in", cause 3.                                                                     |
+| `K13: an unrecognised refusal, a timeout or a permission failure at Clerk`       | Clerk failed. Nothing was written (a remove keeps the admission); the line carries the status and Clerk's code only. Re-run later; if it persists, check the key. |
+
+### Remove an unused admission
+
+**When:** the person no longer wants in before they set up, an erasure before setup ("Delete a
+household" → "Before setup"), or the table above says so. The prerequisites above, with the address.
+
+```bash
+DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct admit --remove           # dry run: counts the unused admissions
+DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct admit --remove --apply
+#   → "deleted I invitation(s) and A unused admission(s) for the address"
+```
+
+It deletes every Clerk invitation for exactly this address, whatever its status, then the address's
+unused admissions. A deleted invitation cannot be accepted and keeps no copy of the address; a used
+admission (a household was made) is never touched. A Clerk failure stops before the database is
+touched, so the admission stays for a re-run. **Read back:** the dry run again says `would delete 0 unused
+admission(s)`, and the Clerk dashboard (Users → Invitations) lists none for the address.
+
 ## A tester can't get in (BETA1-G1 O5)
 
 **When:** an invited adult says they signed in and see "No household for this account", or never
@@ -3913,11 +3971,11 @@ how a stranger joins a family's household. Work through the causes in order:
 1. **The wrong Google account,** the likeliest on a phone. Ask whether they signed in with the
    address the invitation went to; they need not send it. If not, the fix is theirs: Sign out, then
    sign in with that address.
-2. **An admission that is missing, expired or used.** 🚧 _Owed by the admit correction's PR (chunk
-   2w), which fills this step in and walks it._ The shape: the correction's dry run, with the address
-   taken from the environment as that correction does, prints the admission's state and never the
-   address. A missing or expired one is re-issued only after re-confirming on the verified
-   channel. A **used** one has had its email cleared, so it is found through `household_members` and
+2. **An admission that is missing, expired or used.** Run § "Admit a family"'s dry run with their
+   address (its prerequisites first). It reads the admission's state and never prints the address:
+   `already stands` means the admission is fine and the cause is another one; `has expired` is
+   re-issued with `--fresh`, and `--apply would ask Clerk` (none stands) with a plain admit, each
+   only after re-confirming on the verified channel; a join refusal is cause 3. A **used** one has had its email cleared, so it is found through `household_members` and
    the Clerk dashboard instead: a household was made with it, and this is step 4.
 3. **A join admission** (one issued with a household already set). G1 does not build joining, so the
    person sees the same screen by design. Tell them it is expected; nothing to do until `INVITE-1` or
@@ -4026,8 +4084,8 @@ there is nothing in the database to restore.
 1. **Verify** that the request comes from the adult who signed the form, on the email thread the
    form was sent on. There is no owner yet, so Precondition 2 does not apply.
 2. **Close the way in first,** so setup cannot happen while this runs: revoke any pending Clerk
-   invitation for their address (Clerk dashboard → Users → Invitations), and 🚧 remove the unused
-   admission, _owed by the admit correction's PR (chunk 2w)_.
+   invitation for their address and remove the unused admission, both with § "Remove an unused
+   admission" (`admit --remove`).
 3. **Confirm no household was made.** If a Clerk account exists for their address, check that it
    holds no membership (`household_members`, by its Clerk user id). **If it holds one, stop:** setup
    happened, and this is the household path above, with its 7-day pause.
@@ -4125,9 +4183,20 @@ no longer takes an address (load it, never submit). Record both, dated, here.
 
 ## Purge expired admissions (BETA1-G1 K13)
 
-🚧 _Owed by the admit correction's PR (chunk 2w), which writes the purge and fills this section in._
 The rule: an unused admission is deleted at a weekly clean-up, by hand, once 30 days have passed
-since it expired (notice, inventory §8). Each run also does this, by hand:
+since it expired (notice, inventory §8). It is the `admit` correction's `--purge`, with § "Admit a
+family"'s prerequisites (no address). A used admission is never due: it goes with its household.
+
+```bash
+DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct admit --purge
+#   → "N unused admission(s) are due (expired more than 30 days); Clerk is not called on a dry run"
+DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct admit --purge --show-due-addresses
+#   → the due addresses, between "----- due addresses: begin -----" and "… end -----"
+```
+
+`--show-due-addresses` prints only to an interactive terminal outside CI (a pipe or CI refuses), and
+only on a dry run; it is for step 1 below and nothing else: never under a recorded terminal session,
+never copied anywhere. Each run, by hand:
 
 1. **For each address the dry run lists, before the apply,** find its signed consent form and its
    consent-form email thread. ⛔ **Ask whether the form's signer set up a household, not whether
@@ -4139,6 +4208,15 @@ since it expired (notice, inventory §8). Each run also does this, by hand:
    dashboard → Users) first. If it is still unclear, keep it and ask the maintainer. Otherwise delete the form from Drive and then from Drive's trash, and the thread from
    the mailbox _(maintainer, 2026-12-11, #1022 decision 4)_. Note the date in the ops notes, never
    the address.
+2. **Apply:** `admit --purge --apply`. For each due address it deletes that address's Clerk
+   invitations, then its due admissions; an address that also holds another unused admission keeps
+   its invitations. It answers `purged A due admission(s) over N address(es); deleted I
+invitation(s)`, then two counts: addresses whose invitations were kept, and **stranded** pending
+   invitations (an address with no unused admission). A stranded one is acted on only with
+   § "Remove an unused admission", for that address, after checking why it exists.
+3. **A Clerk failure** stops the run at the address it names by position (`stopped at address k of
+N`); what was deleted before it stays deleted, the rest are kept. Re-run later: it starts again
+   from what is still due.
 
 ---
 
