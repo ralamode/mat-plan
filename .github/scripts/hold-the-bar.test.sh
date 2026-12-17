@@ -86,8 +86,23 @@ check "a run of squawk-ignore/statement pairs shares the reason above" 0 "✓ ho
 printf '// We never use eslint-disable in this module.\n' >>"$tmp/src/x.ts"
 check "a directive named in prose is a mention" 0 "✓ hold-the-bar"
 
-printf '/**\n * Each @ts-expect-error below asserts.\n */\n' >>"$tmp/src/x.ts"
-check "a directive inside a JSDoc line is a mention" 0 "✓ hold-the-bar"
+printf '/**\n * @ts-expect-error\n */\n' >>"$tmp/src/x.ts"
+check "a directive on a JSDoc continuation line is a mention" 0 "✓ hold-the-bar"
+
+printf 'const src = "// @ts-ignore"\nconst rule = "-- squawk-ignore ban-drop-column"\n' >>"$tmp/src/x.ts"
+check "a directive inside a string is a mention" 0 "✓ hold-the-bar"
+
+printf '/**\n * The fixture is deliberately the wrong type here.\n */\n// @ts-expect-error\n' >>"$tmp/src/x.ts"
+check "a JSDoc block directly above is a reason (directive)" 0 "✓ hold-the-bar"
+
+printf '{/*\n  The label is read by the screen reader instead.\n*/}\n{/* eslint-disable-next-line jsx-a11y/no-autofocus */}\n' >>"$tmp/src/x.ts"
+check "a multi-line JSX comment directly above is a reason" 0 "✓ hold-the-bar"
+
+printf '/**\n * teardown: the cluster may already be gone.\n */\np.catch(() => {})\n' >>"$tmp/src/x.ts"
+check "a JSDoc block directly above is a reason (catch)" 0 "✓ hold-the-bar"
+
+printf '/**\n */\n// @ts-ignore\n' >>"$tmp/src/x.ts"
+check "an empty block above is not a reason" 1 "$FAIL_SUPPRESSION"
 
 printf -- '-- The five DROPs below are each preceded by a squawk-ignore\n' >>"$tmp/migrations/0001.sql"
 check "a squawk-ignore named in a SQL comment is a mention" 0 "✓ hold-the-bar"
@@ -113,10 +128,19 @@ check "a path with a space is read (the reason above is found)" 0 "✓ hold-the-
 mkdir -p "$tmp/src/a b" && printf '// @ts-ignore\n' >"$tmp/src/a b/c.ts" && git -C "$tmp" add -A
 check "a path with a space is reported" 1 "src/a b/c.ts:1"
 
-mkdir -p "$tmp/src/a b" && printf '// @ts-ignore\n' >"$tmp/src/a b/c.ts" && git -C "$tmp" add -A
+# From a subdirectory the file must still be READ (the reason above is found), not only reported.
+mkdir -p "$tmp/src/a b" && printf '// The fixture is the wrong type on purpose.\n// @ts-ignore\n' >"$tmp/src/a b/c.ts" && git -C "$tmp" add -A
 out="$(cd "$tmp/src" && env -u GITHUB_ACTIONS node "$guard" base 2>&1)"
-grep -qF "src/a b/c.ts:1" <<<"$out" && printf '✓ %s\n' "runs from a subdirectory" || { printf '✗ from a subdirectory:\n%s\n' "$out"; fails=$((fails + 1)); }
+code=$?
+if [ "$code" -eq 0 ] && grep -qF "✓ hold-the-bar" <<<"$out"; then printf '✓ %s\n' "runs from a subdirectory (files read from the top)"
+else printf '✗ from a subdirectory: exit %s\n%s\n' "$code" "$out"; fails=$((fails + 1)); fi
 git -C "$tmp" reset -q --hard base && git -C "$tmp" clean -qfd
+
+# A check that cannot run is red with its reason (exit 2), never a pass.
+out="$(cd "$tmp" && env -u GITHUB_ACTIONS node "$guard" no-such-ref 2>&1)"
+code=$?
+if [ "$code" -eq 2 ] && grep -qF "hold-the-bar could not run" <<<"$out"; then printf '✓ %s\n' "a bad base exits 2 with the reason"
+else printf '✗ a bad base: exit %s\n%s\n' "$code" "$out"; fails=$((fails + 1)); fi
 
 printf '*.ts -diff\n' >"$tmp/.gitattributes" && git -C "$tmp" add -A
 check "an edit to .gitattributes warns" 0 "The bar itself changed"
@@ -161,7 +185,7 @@ check "it.todo is a register entry, not a skip" 0 "✓ hold-the-bar"
 printf 'const cases = ["describe.skip", "it.only"]\n' >>"$tmp/src/a.test.ts"
 check "a pattern inside a string is a mention" 0 "✓ hold-the-bar"
 
-printf ' * it cannot pass as a fit (the 320px row)\n' >>"$tmp/src/a.test.ts"
+printf ' * it.only("x") is the shape we refuse\n' >>"$tmp/src/a.test.ts"
 check "a pattern on a comment line is a mention" 0 "✓ hold-the-bar"
 
 printf 'it.only("o", () => {})\n' >>"$tmp/src/x.ts"

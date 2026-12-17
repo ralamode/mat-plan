@@ -149,6 +149,24 @@ function isReasonComment(line) {
 }
 
 /**
+ * Line `j` (0-based) is a comment that says why: a plain comment line, or the last line of a
+ * block comment (` *\/`, JSX's `*\/}`) any of whose lines does. JSDoc blocks are this repo's usual
+ * comment style, so a reason written in one, directly above, counts.
+ */
+function reasonCommentAt(lines, j) {
+  const line = lines[j] ?? '';
+  if (isReasonComment(line)) return true;
+  if (!/\*\/\}?\s*$/.test(line)) return false;
+  for (let k = j; k >= 0 && j - k < 50; k--) {
+    const l = lines[k] ?? '';
+    const inner = l.replace(/^\s*\{?\/\*+|^\s*\*+(?!\/)/, '').replace(/\*\/\}?\s*$/, '');
+    if (!isDirective(l) && isReason(inner)) return true;
+    if (/\/\*/.test(l)) return false;
+  }
+  return false;
+}
+
+/**
  * Is there a reason on the lines above line `i` (0-based)? The line directly above is a comment
  * that says something, or a directive of any kind that carries its own reason, or a directive
  * whose own lines above have one: a run of directives shares one reason. In SQL, a run is
@@ -159,7 +177,7 @@ function reasonAbove(lines, i, sql) {
   let j = i - 1;
   for (let hops = 0; j >= 0 && hops < 50; hops++) {
     const above = lines[j] ?? '';
-    if (isReasonComment(above)) return true;
+    if (reasonCommentAt(lines, j)) return true;
     if (isDirective(above)) {
       if (directiveReason(above)) return true;
       j--;
@@ -302,13 +320,18 @@ export function holdTheBar({ base, committed = false, head = 'HEAD' } = {}) {
     const sql = path.endsWith('.sql');
     const isTest = TEST_FILE.test(path);
     for (const { n, text } of added) {
-      if (isDirective(text) && !directiveReason(text) && !reasonAbove(lines, n - 1, sql)) {
+      // A directive inside a string (`"// @ts-ignore"`) is a mention: test the line without them.
+      if (
+        isDirective(stripStrings(text)) &&
+        !directiveReason(text) &&
+        !reasonAbove(lines, n - 1, sql)
+      ) {
         add(fails, 'suppression', path, n, text);
       }
       // Calls, not mentions: a comment line, or the inside of a string, names a pattern harmlessly.
       if (isCommentLine(text)) continue;
       const bare = stripStrings(text);
-      const reasoned = () => commentReason(text) || (n > 1 && isReasonComment(lines[n - 2] ?? ''));
+      const reasoned = () => commentReason(text) || (n > 1 && reasonCommentAt(lines, n - 2));
       if (isTest && FOCUSED.test(bare)) add(fails, 'focused', path, n, text);
       else if (
         isTest &&
