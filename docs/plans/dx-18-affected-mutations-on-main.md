@@ -1,6 +1,6 @@
 # DX-18 — main runs only the mutation patches a merge can affect, plus one full run nightly
 
-> **Status: revised after round 1 (2026-12-16).** One PR. A CI change: the correctness and security
+> **Status: reviewed by its panel, no open P0 or P1; implemented in the same PR (2026-12-16).** One PR. A CI change: the correctness and security
 > lenses reviewed this plan before implementation (AGENTS.md → Review by risk; a schedule trigger
 > counts as a workflow change for the security lens). Round 1's findings and verdicts are in the
 > review-response log at the end. Gated: the maintainer double-checks and merges.

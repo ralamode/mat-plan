@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Self-test for changed-scopes.mjs (DX-18 D7). Builds a throwaway repo with the real layout (the
 # script, the mutation runner and one patch that touches a file outside the packages), changes files
-# on top of a base commit, and reads the five flags. No network. Runs in guards:test.
+# on top of a base commit, and reads the five flags; then main's narrowed selection (the last
+# section). No network. Runs in guards:test.
 set -uo pipefail
 source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh" || exit 1
 
@@ -445,6 +446,158 @@ else
 fi
 reads="$(grep -vE '^[[:space:]]*(\*|//|/\*)' "$GUARD" | grep -c 'RUN_IMPORT_PINS')"
 [ "$reads" -eq 1 ] && ok "the import-pins guard reads RUN_IMPORT_PINS once, outside comments" || no "the import-pins guard reads RUN_IMPORT_PINS $reads times outside comments (want 1)"
+
+# ── On main: only the patches a merge can affect (docs/plans/dx-18-affected-mutations-on-main.md) ──
+# Two more patches on top of BASE: 02 targets another app file, 03 is a race patch (runner
+# `concurrency`), which main never lists (the e2e job runs it on every main run). F is that commit.
+g reset -q --hard "$BASE"
+for n in 02-other:other 03-race:race; do
+  p="${n%%:*}" f="${n##*:}"
+  [ -f "$R/apps/web/lib/$f.ts" ] || { printf 'export const v = 1;\n' >"$R/apps/web/lib/$f.ts"; g add -A && g commit -qm "$f"; }
+  printf 'export const v = 2;\n' >"$R/apps/web/lib/$f.ts"
+  g diff >"$R/packages/db/scripts/mutations/$p.patch"
+  g checkout -q -- "apps/web/lib/$f.ts"
+done
+printf 'concurrency\n' >"$R/packages/db/scripts/mutations/03-race.runner"
+g add -A && g commit -qm patches
+F="$(g rev-parse HEAD)"
+
+# main_scopes <event> [base]: the script on HEAD as `mutations-plan` runs it on main. With one
+# argument, MUTATION_BASE_SHA is unset (the other jobs on main).
+main_scopes() {
+  if [ $# -eq 1 ]; then
+    (cd "$R" && env -u MUTATION_BASE_SHA GITHUB_EVENT_NAME="$1" GITHUB_REF=refs/heads/main node .github/scripts/changed-scopes.mjs 2>/dev/null)
+  else
+    (cd "$R" && GITHUB_EVENT_NAME="$1" GITHUB_REF=refs/heads/main MUTATION_BASE_SHA="$2" node .github/scripts/changed-scopes.mjs 2>/dev/null)
+  fi
+}
+# main_got <output>: "<run_mutations> <mutation_only>|all-four", where all-four says the other four
+# flags stayed true. An absent mutation_only reads as empty: every patch.
+main_got() {
+  local m only others
+  m="$(sed -n 's/^run_mutations=//p' <<<"$1")"
+  only="$(sed -n 's/^mutation_only=//p' <<<"$1")"
+  others="$(grep -cE '^run_(build|e2e|import_pins|upgrade)=true$' <<<"$1")"
+  echo "$m ${only:-}|$others"
+}
+# main_case <name> <want "run_mutations mutation_only"> [event] [base]: commits the staged change,
+# checks (the other four flags must be true), then resets to F.
+main_case() {
+  local name="$1" want="$2" event="${3:-push}" base="${4-$F}" got
+  g add -A && g commit -qm "$name" --allow-empty
+  if [ "$#" -ge 4 ] && [ "$4" = UNSET ]; then got="$(main_got "$(main_scopes "$event")")"
+  else got="$(main_got "$(main_scopes "$event" "$base")")"; fi
+  if [ "$got" = "$want|4" ]; then ok "main: $name → '$want'"; else no "main: $name: want '$want|4', got '$got'"; fi
+  g reset -q --hard "$F"
+}
+
+printf 'more\n' >>"$R/docs/a.md"
+main_case "a docs-only merge runs no patch" "false "
+printf 'export const v = 3;\n' >"$R/apps/web/lib/other.ts"
+main_case "a merge touching one patch's target runs that patch" "true 2"
+printf 'export const v = 3;\n' >"$R/apps/web/lib/other.ts"
+sed -i.bak 's/"household"/"x"/' "$R/apps/web/lib/scoped.ts" && rm "$R/apps/web/lib/scoped.ts.bak"
+main_case "two patches' targets run both, sorted" "true 1,2"
+printf 'export const v = 3;\n' >"$R/apps/web/lib/race.ts"
+main_case "a race patch's target is never listed (e2e runs it)" "false "
+
+# Every trigger class runs every patch: the pull request's own list (D2, one definition).
+for t in packages/db/src/y.ts packages/db/scripts/mutations/01-scope.patch packages/shared/src/index.ts \
+  pnpm-lock.yaml apps/web/package.json apps/web/tsconfig.json .npmrc .github/workflows/ci.yml; do
+  mkdir -p "$R/$(dirname "$t")" && printf '\n' >>"$R/$t"
+  main_case "a trigger ($t) runs every patch" "true "
+done
+
+# D3's checks, on a docs-only merge (which would otherwise run no patch): each failing one runs all.
+printf 'more\n' >>"$R/docs/a.md"
+main_case "no MUTATION_BASE_SHA (quality, e2e) runs all" "true " push UNSET
+for bad in "" "zzz" "${F}
+" "-${F:1}" "${F}0" "$(tr 'a-f' 'A-F' <<<"$F")" "$F " "0123456789abcdef0123456789abcdef01234567"; do
+  printf 'more\n' >>"$R/docs/a.md"
+  main_case "an unusable base ($(printf '%q' "$bad")) runs all" "true " push "$bad"
+done
+side="$(g commit-tree "$F^{tree}" -m side)"
+printf 'more\n' >>"$R/docs/a.md"
+main_case "a base that is not an ancestor of HEAD runs all" "true " push "$side"
+main_case "a base equal to HEAD (an empty diff) runs all" "true "
+old="$(GIT_COMMITTER_DATE='2000-01-01T00:00:00Z' g commit-tree "$F^{tree}" -p "$F" -m old)"
+g reset -q --hard "$old"
+printf 'more\n' >>"$R/docs/a.md"
+g add -A && g commit -qm newer
+got="$(main_got "$(main_scopes push "$old")")"
+[ "$got" = "true |4" ] && ok "main: a base more than 36 hours older than HEAD runs all" || no "main: an old base: want 'true |4', got '$got'"
+g reset -q --hard "$F"
+
+# The nightly runs all, unless F is HEAD (a quiet night: its shards skip, the total still checks).
+got="$(main_got "$(main_scopes schedule "$F")")" # HEAD is F: no commit on top
+[ "$got" = "false |4" ] && ok "main: the nightly with F == HEAD runs no shard" || no "main: the nightly with F == HEAD: want 'false |4', got '$got'"
+printf 'more\n' >>"$R/docs/a.md"
+main_case "the nightly with F behind HEAD runs every patch" "true " schedule
+# A pull request never reads the base: the pull-request answer, unchanged.
+printf 'more\n' >>"$R/docs/a.md"
+g add -A && g commit -qm pr-docs
+got="$(cd "$R" && GITHUB_EVENT_NAME=pull_request GITHUB_REF=refs/pull/1/merge MUTATION_BASE_SHA="$F" BASE_SHA="$F" node .github/scripts/changed-scopes.mjs 2>/dev/null | tr '\n' ' ')"
+[ "$got" = "run_mutations=false run_build=false run_e2e=false run_import_pins=false run_upgrade=false " ] &&
+  ok "a pull request ignores MUTATION_BASE_SHA" || no "a pull request with MUTATION_BASE_SHA: got '$got'"
+g reset -q --hard "$F"
+
+# C7: the two paths agree wherever the shared trigger test decides, the catalog exemption included.
+for t in "$CAT/data/batch-01.ts:false" "$CAT/fixture.ts:true"; do
+  path="${t%%:*}" want="${t##*:}"
+  printf '\n' >>"$R/$path"
+  g add -A && g commit -qm "$path"
+  pr="$(cd "$R" && GITHUB_EVENT_NAME=pull_request BASE_SHA="$F" node .github/scripts/changed-scopes.mjs 2>/dev/null | sed -n 's/^run_mutations=//p')"
+  mn="$(main_got "$(main_scopes push "$F")")"
+  [ "$pr" = "$want" ] && [ "${mn%% *}" = "$want" ] && ok "C7: $path runs the proof ($want) on both paths" ||
+    no "C7: $path: want $want on both, got pull request $pr, main $mn"
+  g reset -q --hard "$F"
+done
+
+# The target listing is checked before it is trusted (C4): empty, short or malformed runs all.
+sel() {
+  (cd "$R" && node --input-type=module -e "
+    const { mutationSelection } = await import('./.github/scripts/changed-scopes.mjs');
+    const [files, targets, committed] = JSON.parse(process.argv[1]);
+    console.log(JSON.stringify(mutationSelection(files, targets, committed, () => false)));" "$1")
+}
+T1='01-a.patch\tverify\tapps/x.ts'
+T3='03-r.patch\tconcurrency\tapps/x.ts'
+for c in \
+  "an empty listing|[[\"apps/x.ts\"],[],[\"01-a.patch\"]]|{\"all\":true}" \
+  "a listing missing a committed patch|[[\"apps/x.ts\"],[\"$T1\"],[\"01-a.patch\",\"02-b.patch\"]]|{\"all\":true}" \
+  "a malformed row|[[\"apps/x.ts\"],[\"01-a.patch apps/x.ts\"],[\"01-a.patch\"]]|{\"all\":true}" \
+  "no committed patch|[[\"apps/x.ts\"],[\"$T1\"],[]]|{\"all\":true}" \
+  "a complete listing|[[\"apps/x.ts\"],[\"$T1\",\"$T3\"],[\"01-a.patch\",\"03-r.patch\"]]|{\"patches\":[1]}"; do
+  IFS='|' read -r name json want <<<"$c"
+  got="$(sel "$json")"
+  [ "$got" = "$want" ] && ok "listing: $name → $want" || no "listing: $name: want $want, got $got"
+done
+
+# scopes-step.sh on main runs F's copy (S3, D6), only after every check (S6).
+printf '\nconsole.error("the copy at F decided");\n' >>"$R/.github/scripts/changed-scopes.mjs"
+cp "$HERE/scopes-step.sh" "$R/.github/scripts/"
+g add -A && g commit -qm marked
+FM="$(g rev-parse HEAD)"
+printf 'more\n' >>"$R/docs/a.md"
+git -C "$R" checkout -q "$F" -- .github/scripts/changed-scopes.mjs # HEAD's copy is unmarked
+g add -A && g commit -qm later
+step() { (cd "$R" && : >"$T/out" && GITHUB_OUTPUT="$T/out" RUNNER_TEMP="$T" GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/main MUTATION_BASE_SHA="$1" bash .github/scripts/scopes-step.sh 2>&1); }
+out="$(step "$FM")"
+# (HEAD's copy differs from F's, a `.github/` change, so the copy at F rightly runs every patch.)
+grep -q 'the copy at F decided' <<<"$out" && grep -qx 'run_mutations=true' "$T/out" &&
+  ok "scopes-step.sh runs F's copy on main" || no "scopes-step.sh did not run F's copy: $out"
+side2="$(g commit-tree "$FM^{tree}" -m side)"
+out="$(step "$side2")"
+! grep -q 'the copy at F decided' <<<"$out" && grep -qx 'run_mutations=true' "$T/out" &&
+  ok "scopes-step.sh refuses a base that is not an ancestor, and runs all" || no "scopes-step.sh ran a non-ancestor's copy: $out"
+g reset -q --hard "$F"
+
+# mutation_only: empty means every patch, so a workflow never compares it with anything but ''.
+if grep -nE "mutation_only[^#]*(==|!=)[[:space:]]*'[^']" "$ROOT"/.github/workflows/*.yml; then
+  no "a workflow compares mutation_only with a non-empty value"
+else
+  ok "no workflow compares mutation_only with a non-empty value"
+fi
 
 scratch_git_unchanged || fail=$((fail + 1))
 echo
