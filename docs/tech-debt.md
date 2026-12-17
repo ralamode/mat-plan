@@ -15,6 +15,18 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### The runbook pointer test reads only lower-case, comma-listed step citations (added 2026-12-17)
+
+- **What & why it's debt:** `erasure-gates.test.ts`'s `cited()` finds the step labels an erasure's
+  printed pointer names with `/steps? ((?:\d+[a-z]?(?:, | and )?)+)/`, so a capitalised "Step 9"
+  or a range ("steps 1–9") in the pointer text is never checked against the runbook. Every pointer
+  today is written in the matched shape. Found by the external read on #1118; it predates that PR.
+- **Impact:** a later pointer that cites a missing step in one of those shapes passes the test, and
+  the operator is sent to a step that does not exist.
+- **Proposed fix:** match case-insensitively and expand ranges, or fail on any `step`/`steps` token
+  the parser cannot read.
+- **Severity:** low (operator text; no data path).
+
 ### Each reload of "not linked yet" is one call to Clerk, with no per-person limit (added 2026-12-16)
 
 - **What & why it's debt:** before showing setup, the app asks Clerk for a signed-in adult's verified

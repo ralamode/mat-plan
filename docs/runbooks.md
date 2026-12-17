@@ -1647,20 +1647,16 @@ something else on the two sides; an id above production's sequence; any differen
 Output names tables, counts, hosts and states, never a value: it still describes one family, so it
 stays on the terminal.
 
-**Who may ask** (a precondition, like the deletion's): **the adult who signed the household's
-consent form, and only for a deletion that same adult asked for** (the entry's `Requester: signer`
-line), on **the channel recorded in the household's ledger entry** (that form's email thread, where
-the deletion was confirmed), never on the address the request came from. That is both the
-deletion's own verified requester and the signer [notice.md](./privacy/notice.md) → "What remains
-afterwards" names. **A deletion another owner asked for** (`Requester: another owner`, a consent
-withdrawal included) **is not put back by this procedure**, on anyone's request: a valid consent
-withdrawal is never reversed because someone else asked. **An entry with no `Requester:` line**
-(written before 2026-12-11): ask the maintainer before marking `reversing`. **The maintainer's own
-household** (`Requester: maintainer`) has no consent form: the maintainer asks, recorded as such in
-the entry's Reversal field, and no form is re-signed. Otherwise a **re-signed consent form**, signed by
-that adult and returned on the recorded channel, is on file **before the line is marked
-`reversing`**, so before any `--apply` (the deletion removed the old one; the notice tells the
-family to sign again first). A household is never put back unbound while a form is awaited.
+**Who may ask** (a precondition, like the deletion's): **only the owner who asked for the
+deletion** (the entry's `Requester: owner` line) _(maintainer, 2026-12-17,
+`process/deletion-confirmation`)_. Confirm it **through the address in the household's ledger
+entry** (the requester's address, where the deletion was confirmed): write to that address and wait
+for a reply to that message from it. Never act on the address the request came from. No other adult
+can have the household put back; the owner who asked re-invites them after the bind. **The
+maintainer's own household** (`Requester: maintainer`): the maintainer asks, recorded as such in the
+entry's Reversal field. **Any other `Requester:` value, or none** (an entry written before
+2026-12-17): ask the maintainer before marking `reversing`. The address is removed from the entry
+when the held branch is deleted, so a restore, and its bind, are finished inside the branch's window.
 
 **The ledger decides** (§ "The deletion ledger" → "How an entry is written"). The household's own
 `target:` line must be `reversing`, its entry must carry a `source:` line naming the branch read,
@@ -1678,9 +1674,8 @@ own procedure first, or the household is not restored).
 3. **The ledger file:** an export outside the repository and any synced or backed-up folder, written
    under `umask 077`, deleted after. On the household's entry add `source: <endpoint label>`, read
    from **the held branch's own** console page (the `ep-…` id alone, never `-pooler`). Once the
-   request is verified as "Who may ask" says (the entry's `Requester:` line first) **and the
-   re-signed form is on file** (none for the maintainer's own household), mark the household's line
-   `reversing`, and write the date, the channel and the form's received date in the entry's
+   request is verified as "Who may ask" says (the entry's `Requester:` line first), mark the
+   household's line `reversing`, and write the date and how it was confirmed in the entry's
    Reversal field, on lines of their own: never on the `target:` line, which the reader refuses
    unless it is exactly `target: household <public_id> reversing`. Both marks go on the ledger itself, then export it:
    the file is a copy for the runner, never the place a mark is made.
@@ -1723,13 +1718,19 @@ moved, so the sitting stops and starts again at step 1.
 
 ### The bind
 
-After the sitting, bind **only the consent-form signer**: the account on the ledger's account block
-marked `signer: yes` if it still exists (`here: live`), or the account whose verified email in the
-production Clerk dashboard is the recorded channel, with `household-claim`. A `here: hidden` id is
-never bound; other adults are re-invited by that owner. If verification fails, the household is
-erased again by "Delete a household". A family that has signed up again holds a live membership,
-which `household-claim` refuses: the maintainer decides with them (move them, or keep the new
-household).
+After the sitting, bind **only the owner who asked**, with `household-claim`: the account on the
+ledger's account block marked `asked: yes` if it still exists, or, as usual once Delete a
+household's step 6 has deleted it, a new account whose verified email in the production Clerk
+dashboard is the entry's address. Sign-in is by invitation only, so for a new account the maintainer
+invites the entry's address; the owner signs in once and stops at the setup screen (setting up a
+household first gives them a live membership, which makes `household-claim` refuse); then confirm
+once more at that address, and bind. A `here: hidden` id is never bound; other adults are re-invited by that owner. The bind is
+done before the held branch is deleted, which removes the address. If verification fails, the
+household is erased again by "Delete a household". If the bind does not happen, revoke the
+invitation and delete that new account in the Clerk dashboard, and read both back: an account
+with no membership is not in a dry run's `PERSONAL` block, so no later step finds it. A household that has signed up again holds a
+live membership, which `household-claim` refuses: the maintainer decides with them (move them, or
+keep the new household).
 
 **Partial loss is not this tool's.** Chosen with the household: give back what was lost by hand
 from the branch, or delete the household and restore it, which loses every write since the
@@ -1963,7 +1964,7 @@ is kept.
 **Why a script and a procedure:** the app has **no delete path at any level** — not for an entry,
 not for a profile, not for a household. The database part is a guarded script, `erase-household`
 (`PRIV-3` 2b), which counts, refuses and deletes in one transaction; the parts outside the database
-(the export, the consent form, the Clerk accounts) and the decisions (who asked, which accounts go)
+(the export, the mailbox, the Clerk accounts) and the decisions (who asked, which accounts go)
 stay with the operator, step by step below. No step types a `DELETE`.
 
 > ⚠️ **This is the most destructive procedure in the repo and it is irreversible by design.** Read
@@ -1971,17 +1972,52 @@ stay with the operator, step by step below. No step types a `DELETE`.
 
 ### ⛔ Precondition 1 — verify the requester through the verified channel
 
-⚠️ **Updated at `AUTH-1` 1d: Beta 0 now HAS per-person identity** — signing in with your own Google
-account is the only way in. The procedure below does **not** change, because a signed-in session still
-does not prove that the person asking for an irreversible deletion is entitled to ask for it, and
-nothing in the app records who requested what. Confirm the request through **the verified channel: the email thread the signed consent form was
-exchanged on** _(maintainer, 2026-12-01)_. A request usually **arrives** at the address in
-[notice.md](./privacy/notice.md) → "Asking for anything", but arriving there proves nothing about
-who sent it: confirm on the consent-form thread, every time, and never treat a reply to whatever
-message arrived as confirmation. Not a reply to Clerk's automated invitation either: those are not
-known to reach anyone. **Never act on whatever
-address the request arrived from**: that is how one adult gets another family's data destroyed, and
-how a training log disappears from a dispute it was evidence in.
+⛔ **Until the 13+ notice PR merges, no outside household is invited, and any outside household's
+request goes to the maintainer first.** Until then [notice.md](./privacy/notice.md) still describes
+the old consent paperwork, which this section no longer uses. The notice PR removes this paragraph.
+
+**Who may ask: any owner of the household** (the role the app will show as the group's Admin), and
+the owner who asks confirms their own request _(maintainer, 2026-12-16, 13+ decided item 6;
+2026-12-17, `process/deletion-confirmation`)_. Step 0 checks the role. Once the in-app request
+(`DEL-1`) ships, it is confirmed by that owner signed in. Until then, **the verified channel** is
+chosen this way:
+
+- **An owner: the address their account signs in with.** Find it in the production Clerk dashboard
+  (Users), where Clerk has verified it. Write to it, and wait for a reply to that message from that
+  address: that reply is the confirmation. That address is the verified channel for every later step:
+  the scheduled date, the re-confirmation, the full copy, the close-out. The full copy is sent as a
+  new message to that address, never as a reply on the confirmation thread.
+- **Someone with no household yet** (an invited adult who never set up; "Before setup" and "A tester
+  can't get in"): **the address they were invited at**, the same way. It is an exception, and a
+  bounded one: nothing of an athlete's is at stake before setup, and **it never authorises a bind**
+  (`household-claim`), which needs an owner's sign-in address or the maintainer.
+- **Anyone else, or an owner who has lost their sign-in** (their Google account gone): take it to the
+  maintainer.
+
+A request usually **arrives** at the address in [notice.md](./privacy/notice.md) → "Asking for
+anything", but arriving there proves nothing about who sent it. If it came from any other address,
+write to the sign-in address anyway, and never treat a reply to whatever message arrived as
+confirmation. Not a reply to Clerk's automated invitation either: those are not known to reach anyone.
+**Never act on whatever address the request arrived from**: that is how one adult gets another
+family's data destroyed, and how a training log disappears from a dispute it was evidence in.
+
+⚠️ **What this does not prove:** anyone who can read that mailbox passes, until `DEL-1`. For the
+first owner, the sign-in address is the address they were invited at. The email thread it replaces
+had the same weakness; it is stated here because it is now the whole check.
+
+**Other owners are told on day 0.** To find them, run step 3's dry run on day 0 (read-only; it
+changes nothing), and for each `here: live` account other than the requester's, run step 0's role
+query; those whose role is `owner` are the other owners, each looked up in the Clerk dashboard. Each
+gets their own message at their own sign-in address, copying no other address and not naming who asked: what was
+asked, the date, and that replying objects. An objection pauses the request and goes to the maintainer; while
+it is paused nothing is applied, and the request resumes, with a new date, or is cancelled, as the
+maintainer decides. Nothing new is recorded: their addresses stay in Clerk _(maintainer,
+2026-12-17, erasure-40)_.
+
+**Settle the scope with them; never infer it.** The whole household is this section; one athlete is
+["Erase one athlete"](#erase-one-athlete-fam-1-step-5); no household set up yet is
+["Leaving" → Before setup](#before-setup-no-household-yet). What they are told, and when, is
+["Leaving" → What the household is told](#what-the-household-is-told).
 
 Then:
 
@@ -2025,14 +2061,24 @@ against the checkout. The dry run prints the step labels this section must be do
 **Every value they print about the family stays in the operator's terminal and the private ledger**
 (corrections README rule 9).
 
-**0. Record the request.** In the deletion ledger (below), before anything else, with who asked:
-`Requester: signer` when the consent-form signer asked, `Requester: another owner` when another
-owner did (a consent withdrawal by an owner who did not sign is one), or `Requester: maintainer` for
-the maintainer's own household, which has no form. Never a name. The requester is **who first
-asked, not who confirmed on the consent-form thread** (every request is confirmed there, so the
-signer's reply proves nothing about who asked); a consent withdrawal names the owner withdrawing.
-**If unsure, write `another owner`**: it refuses a restore, which the maintainer can still decide. A
-restore reads it (§ "Restore one household from a Neon branch" → Who may ask).
+**0. Record the request.** In the deletion ledger (below), before anything else but the role check
+below (a request it refuses is never recorded), with who asked:
+`Requester: owner` when an owner asked (the owner who confirmed from their sign-in address), or
+`Requester: maintainer` for the maintainer's own household. Never a name. A restore reads it (§
+"Restore one household from a Neon branch" → Who may ask). Record **the requester's address** too
+(the ledger's "Requester's address" field): the only address a restore is confirmed through, and
+written nowhere else but the restore sitting's ledger export, not in the ops notes and not in
+the corrections table. **Issue no new admission
+for this household while the request is open.**
+
+**Check that the requester is an owner.** The dry run's `PERSONAL` block prints no role, and
+`member` is a role. Find the requester's account (Clerk dashboard → Users, by the address the
+request was confirmed from) and run Erase one athlete's step 0 query for it, the same way (a read-only session, the
+account's id by hidden prompt, nothing recorded). One row, its role `owner`, and its `public_id` the
+household's (its `public_id` becomes the ledger's, and must match the request's if it names one): go
+on. No row, a
+`member` role, another household, or anything else: stop, record nothing, and take it to the
+maintainer. Run this check first, then record.
 
 **0b. Record the household's sign-in accounts — from the last dry run before `--apply`.** After
 `AUTH-1` the Clerk↔household mapping lives in exactly the rows step 4 destroys. If step 6 is
@@ -2112,9 +2158,9 @@ It reads in one read-only snapshot and writes nothing. Then:
   `read -r PROD_HOST && printf %s "$PROD_HOST" | tr 'A-Z' 'a-z' | shasum -a 256 | cut -d' ' -f1; unset PROD_HOST`.
 - No `migration check:` line. One means the checkout and the database disagree; it says which way.
 - Record the `PERSONAL` block (step 0b) and the `households not in SEED_PUBLIC_IDS` note.
-- **The household is the requester's.** Find the sign-in account of the adult who signed the consent
-  form (Clerk dashboard → Users, by the consent-form thread's address): the block must list that
-  account `here: live`. Not listed, or `here: hidden`: stop. The id in the ledger is not the
+- **The household is the requester's.** Find the requester's sign-in account (Clerk dashboard →
+  Users, by the address step 0 recorded): the block must list that account `here: live`. Mark that
+  line `asked: yes` in the ledger (the requester mark, § "How an entry is written"). Not listed, or `here: hidden`: stop. The id in the ledger is not the
   requester's household, and every check after this one would accept it. A household with no sign-in
   account (no `PERSONAL` block, its count line `0`) has nothing to check against: whether to go on is
   decided with the maintainer and recorded in the ledger, and 5b's "no accounts" applies.
@@ -2268,11 +2314,12 @@ confirm on the verified channel that the household still wants to be deleted**, 
 name it typed may stay with another household because of a fault in the app, never which household,
 and that it may stay even if the household cancels afterwards. The copy can then show in that
 household's app; nothing here removes it _(maintainer, 2026-12-05)_. Tell the household again at
-step 4's re-confirm and at the close-out (step 7, or a consent withdrawal's step 8). The ledger's
+step 4's re-confirm and at the close-out (step 7). The ledger's
 "(d) repoint" field says `ran, N movement(s)` or `none`, never a name. **A cancel after the
 repoint:** the copy stays (it is that household's row now, and its records need it); record the
 ledger's outcome as `cancelled after the (d) repoint`, and delete the restore branch 7 days after
-the last pair's `COMMIT`, with its deleted date, as step 7 does.
+the last pair's `COMMIT`, with its deleted date, as step 7 does. Remove the requester's address
+from the entry at the cancel, with its date: a household never erased has nothing to restore.
 
 It runs in a **write session**: the read session's command without `default_transaction_read_only=on`
 in `PGOPTIONS` (keep `statement_timeout`), and the same first lines, where `SHOW` now prints `off`
@@ -2380,11 +2427,8 @@ live households means H was the last one, and the re-check will refuse. When the
 `live 0, hidden 0`, step 6 follows its last-household rule. Any other zero-live note stops 5b's accounts' part and step 6 until it is decided with the
 maintainer and recorded in the ledger. Nothing is deleted by default.
 
-**5b. The stores outside the database: the signed form, the waitlist, any invitation** (BETA1-G1).
-**The household's part is unconditional:** permanently delete its signed consent form **by its
-file**, from Drive and then that same file from Drive's trash (never empty the whole trash), whatever
-happens to the accounts. **The accounts' part runs the re-check first** and covers only the accounts
-step 6 will delete; a kept account keeps its waitlist entry, invitation and admission. **A household
+**5b. The waitlist and any invitation** (BETA1-G1). **It runs the re-check first** and covers only
+the accounts step 6 will delete; a kept account keeps its waitlist entry, invitation and admission. **A household
 whose `PERSONAL` block lists no account skips the re-check and step 6**, and the ledger records "no
 accounts". Otherwise run the re-check, pasting after the `read` line **every id of the apply's block
 (after a reconciled 4b, step 0b's), hidden ones included, in that block's order, on one line
@@ -2407,8 +2451,7 @@ for each account step 6 will delete:
 - 🚧 remove any unused admission for that adult's address, and only theirs: _owed by the admit
   correction's PR (chunk 2w), which fills this in and walks it_.
 
-**Read each back** (the file absent from Drive and its trash, the entry absent, the invitation no
-longer usable, the admission gone) and record each as a date in the ledger, never the address. A step
+**Read each back** (the entry absent, the invitation no longer usable, the admission gone) and record each as a date in the ledger, never the address. A step
 that fails is recorded as pending and retried without re-running step 4. **Step 6 waits until all of
 5b reads back,** because 5b finds its targets through the Clerk users step 6 deletes.
 
@@ -2446,12 +2489,17 @@ failure as pending, as in 5b). The database delete does not touch Clerk. The not
 accounts are kept and why ([notice.md](./privacy/notice.md) → "Deleting your data"). Then
 `unset PROD_DB PROD_DB_PASSWORD ERASE_RECHECK_CLERK_USER_IDS` and close the shell.
 
-**7. Close out.** Record completion in the ledger, delete the held restore branch once the 7-day
-window has passed, and tell the household it is done — pointing them at
+**Then, the same day:** ["Leaving"](#leaving-the-mailbox-the-read-back-and-every-store-beta1-g1-o5)
+steps 1 and 2, the mailbox and the read-back of every store outside the database.
+
+**7. Close out, in two parts.** **When every store reads back:** record completion in the ledger and
+tell the household it is done, with the date the held copy will be deleted, pointing them at
 [notice.md](./privacy/notice.md) → "Deleting your data", which holds the **single** list of what
 remains. Do not restate that list here; one list, one place. If the (d) repoint ran, say again that
-a name it typed may stay with another household. For a consent withdrawal, that
-section's steps 6–8 replace this step.
+a name it typed may stay with another household. **Once the held branch's 7-day window has
+passed:** delete the held restore branch, then remove the requester's address from the ledger entry
+and record the date, then delete the confirmation thread (received, sent and trash). Neither goes
+earlier: a restore inside the window is confirmed through them.
 
 ### What the script deletes, and in what order (reference)
 
@@ -2619,8 +2667,8 @@ household, and this repo is public and permanent.
 | -------------------------------- | ---------------------------------------------------------------------------------------------------------- |
 | Request date                     | The clock for the 7-day window                                                                             |
 | Household `public_id`            | The target, never a name                                                                                   |
-| **The channel that verified it** | Precondition 1's audit trail                                                                               |
-| Requester (step 0)               | `signer`, `another owner` or `maintainer`; never a name: who may ask for it back                           |
+| **Requester's address (step 0)** | The owner's sign-in address that confirmed it: the only channel a restore uses; removed as Retention says. |
+| Requester (step 0)               | `owner` or `maintainer`; never a name: only that requester may ask for it back                             |
 | Grain                            | `household`; the athlete and item sections write their own                                                 |
 | Sign-in accounts (step 0b)       | The last dry run's `PERSONAL` block, ids with both marks: step 6's list                                    |
 | Apply date                       | What `OPS-3` replays against                                                                               |
@@ -2635,11 +2683,11 @@ household, and this repo is public and permanent.
 | Restore-branch-deleted date      | Proof the held copy is gone                                                                                |
 | Export outcome (fresh start)     | K15: the in-app export and full copy, each taken or declined at the go                                     |
 | Branch name and expiry           | Which held copy exists, and until when                                                                     |
-| Form deleted (step 5b)           | The date the signed form left Drive and its trash; no copy kept                                            |
 | Waitlist and invitation cleared  | The date, or "none found"; never an address                                                                |
 | **Target line**                  | `target: household <public_id> <state>`: what a restore must respect                                       |
-| Signer mark (step 3)             | `signer: yes` on the consent-form signer's account line, if listed                                         |
-| Reversal (`OPS-3` only)          | `reversing` date, channel and the re-signed form's received date; `reversed` and the restore's commit time |
+| Requester mark (step 3)          | `asked: yes` on the requester's account line, if listed                                                    |
+| Reversal (`OPS-3` only)          | `reversing` date and how it was confirmed; `reversed` and the restore's commit time                        |
+| Address removed (step 7)         | The date the requester's address left the entry, at branch deletion, or at a cancel                        |
 | `source:` lines (`OPS-3` only)   | The held branch's endpoint label, added at a restore sitting                                               |
 
 **No names, no email bodies, no counts of a child's rows.** The invariant `OPS-3` must honour: a
@@ -2668,13 +2716,13 @@ item's) is written this way:
   hides a target. **An id followed by a state word reads as a target line too**: write answers as
   `keep` or `remove` and an outcome in its own field, never `<id> removed`.
 
-| State       | When                                                                                                                                                                                                                                                                              |
-| ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pending`   | Nothing is removed yet: the request is recorded and waiting, the outcome is `unknown` until its read-back, or a removal is `refused: asked again` or `held: maintainer`                                                                                                           |
-| `removed`   | The apply committed (outcome `committed`, or `unknown` read back as committed)                                                                                                                                                                                                    |
-| `renamed`   | A typed item's name was replaced on its logs (Q12); the item still exists                                                                                                                                                                                                         |
-| `reversing` | Household only: a restore is authorised on the verified channel, with the signer's re-signed consent form, returned on that channel, on file (none for the maintainer's own household), and not yet read back. Written with the date and the channel before the restore's dry run |
-| `reversed`  | Household only: the restore's `--apply` printed its commit line and a dry run since refused "already present". Written with the commit time                                                                                                                                       |
+| State       | When                                                                                                                                                                                                                                                           |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pending`   | Nothing is removed yet: the request is recorded and waiting, the outcome is `unknown` until its read-back, or a removal is `refused: asked again` or `held: maintainer`                                                                                        |
+| `removed`   | The apply committed (outcome `committed`, or `unknown` read back as committed)                                                                                                                                                                                 |
+| `renamed`   | A typed item's name was replaced on its logs (Q12); the item still exists                                                                                                                                                                                      |
+| `reversing` | Household only: a restore is authorised by the owner who asked, confirmed through the entry's address (the maintainer, for the maintainer's own household), and not yet read back. Written with the date and how it was confirmed before the restore's dry run |
+| `reversed`  | Household only: the restore's `--apply` printed its commit line and a dry run since refused "already present". Written with the commit time                                                                                                                    |
 
 A cancelled or withdrawn request's entry is deleted when its grain says so; one that is kept for
 its restore branch (`cancelled after the (d) repoint`) stays `pending`, since nothing it names was
@@ -2687,12 +2735,14 @@ an athlete, program, workout or item line.
   `source: <endpoint label>`, the `ep-…` endpoint id alone (the held branch's host name is written nowhere), read from the held branch's own console page once compute is
   attached, never with `-pooler`, one line per branch the restore reads (a child cut for
   the schema remedy gets its own). The restore refuses a source whose label is not on the entry.
-- **The signer mark**: in the account block written at step 3, the consent-form signer's line ends
-  with `signer: yes` (the account whose verified email is the recorded channel's, the one step 3
-  identifies). At most one line carries it; if the signer's account is not in the block, write the
-  field `Signer account: not in the block`. A restore binds only that account (`OPS-3` § 5).
+- **The requester mark**: in the account block written at step 3, the requester's line ends with
+  `asked: yes` (the account whose verified email is the entry's address, the one step 3 identifies).
+  Not `requester:`, which `erase-athlete` prints for another meaning. At most one line carries it;
+  if the requester's account is not in the block, write the field `Requester account: not in the
+block`. A restore binds only that account, or the account with the entry's address (§ "The
+  bind").
 - **Backfill.** An entry written before this format gets its `### Ledger entry` heading and its target line (and, for a household, its
-  signer mark) before the next restore sitting or replay; one whose retention has passed is deleted
+  requester mark) before the next restore sitting or replay; one whose retention has passed is deleted
   instead. ⚠️ **The reader finds an entry only by its heading**, so it cannot see an entry that has
   neither heading nor target line: its ids are read as mentions of the entry above, and a missed
   backfill lets a restore through. Before a restore sitting or a replay, read the file top to bottom:
@@ -2700,7 +2750,7 @@ an athlete, program, workout or item line.
   first one.
 
 ⚠️ **The ledger is itself personal data, and it is the one new store this procedure creates.** A
-household `public_id`, Clerk user ids and a contact channel are data about an identifiable family,
+household `public_id`, Clerk user ids and an email address are data about an identifiable family,
 and the entry is a permanent record that **this household asked to be deleted** — which is precisely
 the kind of thing someone asking to be deleted does not expect to be kept. It is held because
 `OPS-3` cannot make a deletion survive a restore without it, and that is the only reason.
@@ -2708,7 +2758,16 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
 - **Retention: 7 days and 6 hours after the apply, at every grain** (after the restore's commit for
   a `reversed` entry), then delete the entry. A `reversing` entry is never deleted by date: it is
   kept until its read-back settles it, `reversed`, or the household absent and the line back to
-  `removed`. No branch of production outlives 7 days from the point
+  `removed`. **The requester's address is removed sooner, in every state:** when the held restore
+  branch is deleted (step 7), recorded as "Address removed"; for a request that never reaches the
+  apply, when it is cancelled: with the entry, or, for one `cancelled after the (d) repoint` (whose
+  entry stays for its branch), from the entry at the cancel, since a household never erased has
+  nothing to restore. The sitting's ledger export (§ "The sitting", step 3) copies it, and is
+  deleted after the sitting. A restore and its bind finish inside the branch's
+  window; a restored household not yet bound when it ends is erased again, or the maintainer
+  decides. **A request whose re-confirmation goes unanswered lapses** 7 days after it was sent:
+  nothing is deleted, the entry and its address go, and the requester is told _(maintainer, 2026-12-17, erasure-40)_. A request paused by another owner's objection keeps its entry and
+  address, with no date limit, until the maintainer decides: it resumes, or is cancelled and both go. No branch of production outlives 7 days from the point
   its data was taken from (§ "Cut a Neon RESTORE branch"), and a branch can be cut from a point at
   most 6 hours back (Neon's point-in-time window), so after that no copy can bring the target back
   and the entry protects against nothing. A `pending` entry is kept as its grain's procedure says,
@@ -2765,7 +2824,7 @@ section used before 3b): tell that household the removal is now built, and run s
      precondition 1; the household may cancel during the pause (outcome `cancelled`, in the ledger
      below);
    - **an adult athlete, about their own profile.** Nothing in the database links a profile to a
-     person, so the **owner confirms, on the consent-form thread, which profile is theirs**, and the
+     person, so **an owner confirms, on the verified channel, which profile is theirs**, and the
      profile must be `kind = 'adult'` (step 2). **The adult confirms from the address they first wrote
      from, twice:** with the request, and again at the pre-apply re-confirmation _(maintainer,
      2026-12-01)_. Never on whatever address asked. **The owner is told before anything happens, and cannot cancel**:
@@ -2801,9 +2860,9 @@ heading go to the household and the ledger as ids only, never a name (correction
 `owner` or `adult` (Precondition 1); and the requesting household's `public_id`, **taken from the
 requester's own sign-in**, never read off the profile row or the profile link the request names (a
 mistyped or forwarded link is another family's athlete, and every check after this one would accept
-its household). Find the sign-in account of the adult who signed the consent form (Clerk dashboard →
-Users, by the consent-form thread's address; for an adult's own request too, since the owner confirms
-which profile is theirs), and read its live membership in a read-only session, the account's id by
+its household). Find the sign-in account of the owner who confirmed the request (Clerk dashboard →
+Users, by the sign-in address it was confirmed from; for an adult's own request, the owner who
+confirmed which profile is theirs), and read its live membership in a read-only session, the account's id by
 hidden prompt (`psql` 15 or later; the host, database and role from the Neon console's production
 project, as the read session below):
 
@@ -3129,8 +3188,10 @@ same `target:`, prints `NOT FOUND: athlete not in this household …` and `elsew
 ERASE_ATHLETE_PUBLIC_ID EXPECT_ATHLETE_ID_TAIL REQUESTER_CLERK_USER_ID`. If the household answered
 "remove" for any program, go on to step 5a in this shell, the freeze still on. Otherwise `unset
 ERASE_HOUSEHOLD_PUBLIC_ID PROD_DB PROD_DB_PASSWORD`, close the shell, and lift the merge freeze. Then
-run each copy or item removal step 1 recorded, from that section's step 2. For a consent withdrawal,
-steps 5 and 5a are the verification steps that section runs up to.
+run each copy or item removal step 1 recorded, from that section's step 2.
+
+**Then, the same day:** ["Leaving"](#leaving-the-mailbox-the-read-back-and-every-store-beta1-g1-o5)
+steps 1 and 2, for this athlete: the mailbox and the read-back.
 
 **5a. Remove the programs the household answered "remove" for.** One run per household, every
 "remove" in one list. **In a sitting of its own** (an adult's household answering later, a `held:
@@ -3211,11 +3272,12 @@ removal step 1 recorded (`remove-workout`, `remove-item`, or their hand transact
 them runs more than 4 days after step 4 (an adult's erasure whose household answered later), it cuts
 its own branch first, with no compute, and holds it 3 days after the removal.
 
-**6. Close out.** Record completion in the ledger, delete the held restore branch once its 7-day
-window has passed, and tell the household it is done, pointing them at
-[notice.md](./privacy/notice.md) → "Deleting your data", which holds the **single** list of what
-remains. Do not restate it here. For a consent withdrawal, that section's steps 6–8 replace this
-step.
+**6. Close out.** When every store reads back, record completion in the ledger and tell the
+household it is done (for an adult's own request, the adult too, at their own address), pointing
+them at [notice.md](./privacy/notice.md) → "Deleting your data", which holds the **single** list of
+what remains. Do not restate it here. Once its 7-day window has passed, delete the held restore
+branch, then the request's email threads (received, sent and trash): for an adult's own request,
+the adult's and the owner's.
 
 ### What the script deletes (reference)
 
@@ -3244,7 +3306,7 @@ One ledger with the household delete, kept the same way and as long. An athlete 
 | Profile `public_id`                | The target, never a name: `OPS-3`'s replay erases it again after a restore                                                                                                     |
 | Requesting household's `public_id` | From the requester's sign-in (step 0), never read off the profile row: a replay after the athlete moved household refuses ("athlete not in this household") and erases nothing |
 | Requester (step 0)                 | `owner` or `adult` (Precondition 1); the apply's `requester:` line, which must agree                                                                                           |
-| **The channel that verified it**   | Precondition 1's audit trail                                                                                                                                                   |
+| How it was confirmed               | `owner's sign-in address` or `the adult's own address`; never the address itself                                                                                               |
 | Grain                              | `athlete`                                                                                                                                                                      |
 | Programs and answers (step 1)      | The dry run's programs, each with its keep-or-remove answer: `public_id`s and answers only, never a name or an internal id; never a copy's or an item's answer                 |
 | Apply date                         | What `OPS-3` replays against                                                                                                                                                   |
@@ -3801,8 +3863,8 @@ afterwards"). The app's next export shows the new one.
 ### The ledger, at item grain
 
 One ledger with the household delete. An entry records the request date, **the `public_id`** of the
-program, workout or item (`OPS-3`'s replay re-applies the removal after a restore), the verifying
-channel, the household's keep-or-remove answer to report lines (3) and (4) **by the copy's or the
+program, workout or item (`OPS-3`'s replay re-applies the removal after a restore), how it was
+confirmed (`owner's sign-in address`, never the address itself), the household's keep-or-remove answer to report lines (3) and (4) **by the copy's or the
 item's `public_id`**, `alternative offered: yes/no`, `accepted: yes/no`, `adult athletes told: a count and the date`, `copy sent` and `copy confirmed` dates (or "not
 confirmed, 3 days"), and for a Q12 rename `name replaced: yes`, the new name and a count, the apply date and the restore-branch-deleted date. **A removal run by `remove-programs`**
 ("Erase one athlete" → step 5a) is **one entry per program removed** (`OPS-3`'s restore reader takes
@@ -3945,135 +4007,98 @@ cause, ask; do not read more data.
 ["Sign-in is broken in dev or preview"](#sign-in-is-broken-in-dev-or-preview--tell-the-four-causes-apart)
 and the incident page (`docs/beta/incident-procedure.md`, lane O's O-5).
 
-## A family withdraws consent (BETA1-G1 O5)
+## Leaving: the mailbox, the read-back and every store (BETA1-G1 O5)
 
-**When:** an adult in an invited family says they no longer agree to the app holding a child's data,
-for the whole family or for one child. The signed form ([spec](./specs/beta-1-g1-first-invited-family.md)
-D18) is what they withdraw. **There is one form per household, covering every child** _(maintainer,
-2026-12-01)_.
+**When:** every deletion, on its apply day. [Delete a household](#delete-a-household-and-everyone-in-it-priv-1)
+runs steps 1 and 2 below after its step 6, and
+[Erase one athlete](#erase-one-athlete-fam-1-step-5) after its step 5 (or 5a); each then closes out
+once, at its own last step. This section also holds what is done before setup, every store and
+which step reaches it, and what the household is told.
 
-**This section chooses and orders; the erasing is done by** [Delete a household](#delete-a-household-and-everyone-in-it-priv-1)
-and [Erase one athlete](#erase-one-athlete-fam-1-step-5). This section picks which one runs, runs it
-up to its verification step, then finishes the stores those two do not reach, and closes out once.
+There is no separate withdrawal procedure. mat-plan collects no consent paperwork, so a family that no longer
+agrees to the app holding their data asks for a deletion, like anyone else: an owner's request,
+verified and scoped by Delete a household → Precondition 1 _(maintainer, 2026-12-16, 13+ decided
+items 6 and 7; 2026-12-17, `process/erasure-confirmation-pr`)_.
 
-⛔ **Before first use:** the notice and inventory must describe the stores this section touches (the
-signed form in Drive, the maintainer's mailbox, the waitlist rule). Until they do, a withdrawal is
-still honoured, but tell the maintainer first.
+### Steps
 
-### ⛔ Preconditions
-
-1. **Verify the requester** exactly as Delete a household → Precondition 1, on the verified channel.
-   Its scheduled date, 7-day pause, re-confirmation and held restore branch all apply; a withdrawal
-   does not shorten them.
-2. **For a household that exists, the requester is one of its owners.** Any owner may withdraw for a
-   child _(maintainer, 2026-12-01)_. Anyone else: stop, and take it to the maintainer.
-3. **`OPS-3`'s single-household restore has been rehearsed.** Delete a household's Precondition 1
-   makes it a precondition of the first outside family's deletion. If it has not run, tell the
-   family the new date, and tell the maintainer.
-4. **Settle the scope on the verified channel; never infer it.**
-
-   | What is asked                                         | Runs                                                    |
-   | ----------------------------------------------------- | ------------------------------------------------------- |
-   | Everyone out                                          | Delete a household, then the steps below                |
-   | One child (or each child, named); the household stays | Erase one athlete, once per child, then the steps below |
-   | A form was signed, but no household was ever set up   | [Before setup](#before-setup-no-household-yet) only     |
-
-### Steps (a household exists)
-
-1. **Record the request** in the deletion ledger, as step 0 of the runbook the scope chose. One
-   ledger entry, one lifecycle: this section's close-out is that entry's close-out.
-2. **Send the first message** (below) the same day. For one child, it asks for the form re-signed
-   without them, so it can come back during the pause.
-3. **Pause new intake, without destroying anything.** Issue no new admission for this household
-   while the request is open. Nothing is revoked or deleted yet: the family can cancel during the
-   pause, and nothing they have changes before the apply day.
-4. **On the apply day, run the chosen runbook up to and including its verification step** (Delete a
-   household step 5, or Erase one athlete's steps 5 and 5a). Do not run its close-out: step 8 here is the close-out.
-   For a household, that includes steps 0b, 5b (the form, then the account re-check and each
-   account's waitlist entry and invitation, each read back) and 6 (the re-check again, then the Clerk
-   users its rule allows, only after 5b is read back).
-5. **One child only, on the apply day:** permanently delete the **old form file** (by its file, in
-   Drive, then that same file in Drive's trash; never empty the whole trash). If the re-signed form
-   has not come back, the erasure still runs.
-   ⚠️ _The household is then asked not to log for the remaining children until it returns. The app
-   does not enforce this: nothing in it reads the off-app form._ The pause is
-   request-only, and a backlog row is filed only if it ever matters _(maintainer, 2026-12-01)_.
-6. **The mailbox and the operator's own copies, on the apply day.** Delete every copy of the
-   withdrawn form and every emailed export: in the maintainer's mailbox (received, sent and trash)
-   and any copy downloaded to the operator's machine. Delete any message that names a withdrawn child
-   or carries their logged values. The family's other mail follows the beta rule: kept while they are
-   in the beta, deleted when it ends or they leave _(maintainer, 2026-12-01)_; for one child, that
-   is the remaining household's mail. The withdrawal thread is kept only until close-out.
-7. **Read back** every store outside the database before closing: the form absent from Drive and
-   its trash; the waitlist entry absent; the invitation no longer usable; the mailbox and the operator's
-   copies searched again and clear; for a household, the Clerk users gone, except an account kept by step 6's rule. A store that failed is recorded as pending in the ledger and retried, without
-   re-running the database erasure. For one child, a program removal Erase one athlete's step 5a
-   left `refused: asked again` or `held: maintainer` is recorded as pending too: the household's
-   program, asked about once more or held as "A hold has a limit" says, which does not hold up the child's
-   close-out. The family is not told it is done until every applicable store
-   reads back.
-8. **Close out:** record completion in the ledger, delete the held restore branch once its window
-   has passed (the chosen runbook's rule), delete the withdrawal thread, and send the last message
-   (for a household whose (d) repoint ran, it says again that a name it typed may stay with another
-   household).
+1. **The mailbox and the operator's own copies, on the apply day.** Delete every emailed export: in
+   the maintainer's mailbox (received, sent and trash) and any copy downloaded to the operator's
+   machine. Delete any message that names an erased athlete or carries their logged values. For a
+   household, its other mail goes too: the beta rule keeps a household's mail while it is in the
+   beta and deletes it when it ends or they leave _(maintainer, 2026-12-01)_; for one athlete, the
+   remaining household's mail stays. **The rest of the confirmation thread is kept** until the
+   close-out deletes it, once the held branch is deleted: it records how the request was confirmed.
+   Any message in it that carries an export, an athlete's name or a logged value goes today, with the other mail above.
+2. **Read back** every store outside the database before closing: for each account step 6 deletes,
+   the waitlist entry absent and the invitation no longer usable; the mailbox and the operator's
+   copies searched again and clear, except the rest of the confirmation thread; for a
+   household, the Clerk users gone, except an account kept by step 6's rule. A store that failed is
+   recorded as pending in the ledger and retried, without re-running the database erasure. For one
+   athlete, a program removal Erase one athlete's step 5a left `refused: asked again` or `held:
+maintainer` is recorded as pending too: the household's program, asked about once more or held as
+   "A hold has a limit" says, which does not hold up the athlete's close-out. The household is not
+   told it is done until every applicable store reads back.
 
 ### Before setup (no household yet)
 
-The form was signed and returned, but no household was made and no athlete exists. An unused
-admission and a pending invitation for the signer's address may exist. No pause and no ledger entry:
-there is nothing in the database to restore.
+An adult was invited (and perhaps admitted), but no household was made and no athlete exists. An
+unused admission and a pending invitation for their address may exist. No pause and no ledger
+entry: there is nothing in the database to restore.
 
-1. **Verify** that the request comes from the adult who signed the form, on the email thread the
-   form was sent on. There is no owner yet, so Precondition 2 does not apply.
+1. **Verify** that the request comes from that adult, at the address they were invited at (Delete a
+   household → Precondition 1, its second arm). There is no owner yet, so the role check does not
+   apply.
 2. **Close the way in first,** so setup cannot happen while this runs: revoke any pending Clerk
    invitation for their address (Clerk dashboard → Users → Invitations), and 🚧 remove the unused
    admission, _owed by the admit correction's PR (chunk 2w)_.
 3. **Confirm no household was made.** If a Clerk account exists for their address, check that it
    holds no membership (`household_members`, by its Clerk user id). **If it holds one, stop:** setup
    happened, and this is the household path above, with its 7-day pause.
-4. **Only then remove** the form (by its file, from Drive and that same file in Drive's trash), their
-   waitlist entry, the Clerk account if one exists, and the mailbox and operator copies, as step 6.
-5. **Read back** each, as step 7, then tell them it is done.
+4. **Only then remove** their waitlist entry, the Clerk account if one exists, and the mailbox and
+   operator copies, as step 1 above does.
+5. **Read back** each, as step 2 does, then tell them it is done, and delete the thread.
 
 ### Every store, and which step reaches it
 
 A checklist, not a second "what remains" list: that list is [notice.md](./privacy/notice.md) →
 "Deleting your data". Each row cites the inventory, which owns retention.
 
-| Store                                                           | Whole household                                                                                                        | One child                                                                                                   |
+| Store                                                           | Whole household                                                                                                        | One athlete                                                                                                 |
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | The database, hidden rows included (inventory §1a, §5)          | Delete a household, step 4                                                                                             | Erase one athlete; its report and confirmations still apply to household-owned programs and typed movements |
 | A used admission (spec K13)                                     | Step 4 (migration (d) put admissions in the erasure graph)                                                             | Stays: it belongs to the household                                                                          |
 | An unused admission and a pending Clerk invitation              | Delete a household step 5b (the admission is owed by the admit correction's PR)                                        | Not touched                                                                                                 |
-| The signed form, in Drive and Drive's trash                     | Delete a household step 5b                                                                                             | Step 5: the old form; the re-signed one stays                                                               |
 | Clerk accounts and their sessions                               | Delete a household steps 0b, 5b and 6; an account kept by step 6's rule stays (deleting a user ends its sessions)      | Not touched                                                                                                 |
 | Clerk's own sign-in logs                                        | Not reached: Clerk's retention after a user is deleted is a console read still owed (inventory §8)                     | Not touched                                                                                                 |
 | A Clerk waitlist entry                                          | Delete a household step 5b                                                                                             | Not touched                                                                                                 |
-| The maintainer's mailbox                                        | Step 6                                                                                                                 | Step 6, for that child                                                                                      |
+| The maintainer's mailbox                                        | Leaving step 1; the confirmation thread at the close-out                                                               | Leaving step 1; its threads at Erase one athlete step 6                                                     |
 | Neon point-in-time history and the held restore branch          | Their own windows (inventory §8); the branch at close-out                                                              | The same                                                                                                    |
-| The deletion ledger entry                                       | Created here; deleted on the ledger's own rule                                                                         | The same                                                                                                    |
+| The deletion ledger entry                                       | Created at step 0; deleted on the ledger's own rule                                                                    | The same                                                                                                    |
 | Sentry, Vercel logs                                             | Their own windows (inventory §7, §8). Sentry is not "no id": a scope-miss event carries a refused resource's public id | The same                                                                                                    |
 | Upstash keys                                                    | The app's keys expire in minutes; Upstash's own retention is a console read still owed (inventory §8)                  | The same                                                                                                    |
 | A Clerk user id in the scope-capture set (`reportedUnresolved`) | Held in the server process's memory until it restarts (inventory §8)                                                   | The same                                                                                                    |
 | Exports the family downloaded, and their browsers               | Theirs (inventory §8)                                                                                                  | The same                                                                                                    |
 
-### What the family is told
+### What the household is told
 
-On the verified channel, with no child's name and no logged value in any message:
+On the verified channel, with no athlete's name and no logged value in any message:
 
 1. **On verifying:** the request is received, and the scope question.
 2. **Once the scope is confirmed:** what will be erased; the date, 7 days out; that replying cancels
-   it; that nothing changes until then; the export offer (Delete a household step 1); for one child,
-   the request for the re-signed form, and that logging for the others should wait until it is back.
+   it (for an adult athlete's own request, only that adult's reply); that nothing changes until
+   then; the export offer (Delete a household step 1). For a household, every other live owner gets
+   their own message, where a reply objects rather than cancels (Precondition 1).
 3. **Immediately before the apply:** the re-confirmation Precondition 1 requires. No answer is not a
-   yes: wait.
+   yes: wait. Unanswered 7 days after it was sent, the request lapses: nothing is deleted, and the
+   requester is told (The deletion ledger → Retention).
 4. **After every store reads back:** it is done; the date the held restore copy will be deleted; and
    notice.md → "Deleting your data" for what remains.
 
 ### What is proven, and what is not
 
 - The database erasure is proven only as far as each erasure runbook says of itself.
-- The stores outside the database are dashboard acts; step 7's readback is their only evidence, and
+- The stores outside the database are dashboard acts; step 2's readback is their only evidence, and
   the ledger records it.
 - Admissions are only partly the code's: migration (d) added the table, and nothing writes it until the admit correction (chunk 2w).
 - The household erasure's dry run was walked once, by the maintainer, on a throwaway branch of the
@@ -4129,16 +4154,17 @@ no longer takes an address (load it, never submit). Record both, dated, here.
 The rule: an unused admission is deleted at a weekly clean-up, by hand, once 30 days have passed
 since it expired (notice, inventory §8). Each run also does this, by hand:
 
-1. **For each address the dry run lists, before the apply,** find its signed consent form and its
-   consent-form email thread. ⛔ **Ask whether the form's signer set up a household, not whether
-   this address did:** a parent invited at one address is often re-invited at another (sign-in is
+1. **For each address the dry run lists, before the apply,** find the maintainer's invitation
+   messages to it in the mailbox. ⛔ **Ask whether that person set up a household, not whether this
+   address did:** an adult invited at one address is often re-invited at another (sign-in is
    Google-only, and an address outside printable ASCII is refused), and a used admission keeps no
-   email to link the two. Read the thread: if the signer was admitted at any other address, or the
-   form is the one on file for any household, **keep it**. A thread that never mentions another
-   address is not proof: check the signer's name against the owners of every live household (Clerk
-   dashboard → Users) first. If it is still unclear, keep it and ask the maintainer. Otherwise delete the form from Drive and then from Drive's trash, and the thread from
-   the mailbox _(maintainer, 2026-12-11, #1022 decision 4)_. Note the date in the ops notes, never
-   the address.
+   email to link the two. Read the messages: if the person was admitted at any other address,
+   **keep them**. Messages that never mention another address are not proof: check the person's
+   name against the owners of every live household (Clerk dashboard → Users) first. If it is still
+   unclear, keep them and ask the maintainer. Otherwise delete the messages from the mailbox
+   (received, sent and trash) _(maintainer, 2026-12-11, #1022 decision 4)_. Note the date in the ops
+   notes, never the address. The addresses to look for are the Clerk account's addresses and the
+   maintainer's own invitation messages in the mailbox _(maintainer, 2026-12-17, erasure-40)_.
 
 ---
 
