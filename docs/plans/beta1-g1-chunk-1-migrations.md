@@ -576,6 +576,10 @@ CREATE INDEX idx_workout_moves_moved_by ON workout_moves (moved_by);
   6. **The notice is not changed here.** The table holds nothing until chunk 2w's move writer, so the
      notice's two sentences that deny recording who did what stay true; that writer changes them
      (data-inventory.md → re-review trigger 3, which lists what it owes).
+  7. **"Within one household, a removed member's moves keep standing with no actor" (Erasure, above)
+     is wrong.** Removing a member is a soft delete, so `moved_by`'s `SET NULL` never fires within a
+     household: a removed member's moves keep naming them until the household's erasure, which
+     deletes H's moves before H's members (data-inventory.md §1a; #1113's privacy review).
 
 ### (e) `beta1_g1_1e_starter_slug` — `program_blocks.starter_slug`
 

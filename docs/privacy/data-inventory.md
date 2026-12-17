@@ -41,7 +41,7 @@ only way a notice about minors' health data is worth anything.
 > H's moves are gone); erasing a
 > household is refused first (pre-flight (j)) while another household's move names one of its members.
 > Not exported (§6; spec K6: a schedule fact, not a logged value). notice.md: no change while the table
-> holds nothing. Its "the app does not record who did what" and the onboarding notice's line are owed
+> holds nothing. Both of its sentences that deny recording who did what, and the onboarding notice's line, are owed
 > by the first writer of `moved_by` or `reason` (re-review triggers, below).
 > 🔴 **§1a / §2 / §6 re-read 2026-12-12 for `BETA1-G1` chunk 1 (b)** ([plan](../plans/beta1-g1-chunk-1-migrations.md) → § (b)):
 > migration `0035` adds four nullable columns to `program_assignment_weekdays`: `effective_from` and

@@ -1078,7 +1078,7 @@ flowchart TD
   G["HOUSEHOLD_GRAPH<br/>23 tables, child before parent<br/>12 of them athlete grain, 5 program grain"]
   P["db:verify P1 P2 P7 P8<br/>the catalog and a household in every table"]
   C["delete core (PRIV-3 2a, athlete grain 3-i, program grain 3b-i,<br/>workout and item grains 3c-i)<br/>lock the grain's parent rows<br/>re-run pre-flights: a to h, a b c h for one athlete,<br/>or named checks for programs, a workout or an item<br/>delete in graph order"]
-  EH["erase-household (PRIV-3 2b)<br/>household grain: all 22"]
+  EH["erase-household (PRIV-3 2b)<br/>household grain: all 23"]
   EA["erase-athlete (PRIV-3 3-ii)<br/>athlete grain: the 11"]
   RM["remove-programs, remove-workout, remove-item<br/>(PRIV-3 3b-ii, 3c-ii)<br/>refused while anyone's data refers to the target"]
   L["deletion ledger<br/>grain and public id"]

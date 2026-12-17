@@ -3832,7 +3832,8 @@ async function verifyChunk1c({ A_SCOPE }: VerifyContext): Promise<void> {
       tx,
     );
 
-    // Deleting a member keeps their moves, with no actor (ON DELETE SET NULL).
+    // Hard-deleting a member keeps their moves, with no actor (ON DELETE SET NULL). A removal is a
+    // soft delete, which this FK never sees.
     const [kept] = await tx
       .insert(schema.workoutMoves)
       .values(row({ firstDueDay: '2026-12-15', fromDay: '2026-12-15', toDay: '2026-12-16' }))
