@@ -186,6 +186,9 @@ is for program rows only _(maintainer, 2026-11-16)_.
 - **Enter in the confirm field must never clear.** The footer's action is a submit, so the field's
   `onKeyDown` stops Enter and moves focus to Clear day instead; the e2e asserts the dialog is still
   open after it.
+- **`clear-day.test.tsx` runs on a coarse pointer, set by `stubPointer`** (`apps/web/test/pointer.ts`),
+  so focus opens on the title as on a phone. Leave it to jsdom and the suite follows jsdom's
+  `matchMedia`: 31.1 added one that reports a fine pointer, and ten of its tests moved at once.
 
 - **"Delete" is a tombstone.** Nothing here removes a row. Code or copy that assumes the row is gone
   is wrong until `PRIV-3` ships the purge.
