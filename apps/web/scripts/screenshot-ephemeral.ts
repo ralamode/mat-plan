@@ -385,7 +385,7 @@ const STATES = {
   // FAM-1 15c PR 1: the Program order dialog OPEN, on the preview route
   // (`/design/program?screen=day&fixture=today-three-programs-one-ending`): it exists only after a tap.
   'program-order-open': null,
-  // FAM-1 12d — Change on a set row, typed over and not yet saved ("Not saved. Was …" and the ✕),
+  // FAM-1 12d — Change on a set row, typed over and not yet saved ("Not saved yet. Was …", the ✕ and an un-ticked ✓),
   // in today's superset. Interaction-only: the state exists only between typing and leaving the row.
   'day-change-typed-over': null,
   // PERF-3 1a/1b — a set card whose last set's ✓ is still saving: the row dashed and busy, the card
@@ -912,7 +912,7 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     }
     const load = superset.getByRole('textbox', { name: /set 1, in (?!reps$)/ }).first();
     await load.fill(String(Number(await load.inputValue()) + 5));
-    await superset.getByText(/^Not saved\. Was /).waitFor();
+    await superset.getByText(DAY_COPY.change.notSavedLead).waitFor();
   },
   // The last set's ✓ held in flight (`holdLastSetTick`).
   'day-set-saving': async (page) => {

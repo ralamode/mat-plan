@@ -99,7 +99,9 @@ in both themes:
 
 - **The fill carries the state, not the hue.** A ticked ✓ is filled with `done` and is at least 3:1
   against the un-ticked control (`muted`), so it reads in greyscale and to a red-green colour-blind
-  eye. It also sets `aria-pressed` and keeps its accessible name. Under `forced-colors` the fill
+  eye. It also sets `aria-pressed` and keeps its accessible name. The fill and `aria-pressed` follow
+  what is shown, not only what is stored: a logged row whose number is typed over and not yet sent
+  shows an un-ticked ✓ (docs/features/day-page.md, invariant 16). Under `forced-colors` the fill
   disappears, so a ticked ✓ needs a second cue there (a thicker border or a different glyph).
 - **The tint is decoration.** `done-surface` is about 1.1:1 against a card in light and 1.3:1 in
   dark. A done card keeps a `border-done` edge, which is what shows the row's boundary.
