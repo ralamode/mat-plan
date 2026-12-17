@@ -91,14 +91,17 @@ The nightly (D4) runs every patch within a day.
   step, `actions/cache/save` (the `actions/cache` the e2e job already pins), saves it under
   `mutation-proof-full-green-<sha>-<run_id>-<run_attempt>`. The condition is computed in the step
   that ran the check, not from a separate expression.
-- **Read: a new job, `mutations-marker`**, on `push` and `schedule` of `refs/heads/main` only, with
-  `permissions: {}`, **no checkout** and no secrets (round 1, S1: `@actions/cache` extracts its tar
-  with absolute paths, so an entry can write files outside its own path; this job has nothing to
-  overwrite). It restores with an exact key that never exists (`mutation-proof-full-green-none`) and
-  `restore-keys: mutation-proof-full-green-`, which returns the newest entry; `path` is one literal,
-  identical in the save and the restore (the cache version hashes it). One step reads at most 41
-  bytes, and emits `sha=<v>` only when `v` matches `^[0-9a-f]{40}$`; the step cannot fail the job
-  (`|| true`), and logs `cache-matched-key`.
+- **Read: a new job, `mutations-marker`**, with `permissions: {}`, **no checkout** and no secrets
+  (round 1, S1: `@actions/cache` extracts its tar with absolute paths, so an entry can write files
+  outside its own path; this job has nothing to overwrite, and each job is a fresh VM). **It runs on
+  every event and always succeeds** (re-check, S5): its steps, not the job, are gated to `push` and
+  `schedule` of `refs/heads/main`, and the restore step is `continue-on-error`. So `mutations-plan`
+  keeps its plain `needs:` and the shards' implicit `success()` never meets a skipped or failed
+  ancestor, and pull requests are unchanged (D7). It restores with an exact key that never exists
+  (`mutation-proof-full-green-none`) and `restore-keys: mutation-proof-full-green-`, which returns
+  the newest entry; `path` is one literal, identical in the save and the restore (the cache version
+  hashes it). One step reads at most 41 bytes, emits `sha=<v>` only when `v` matches
+  `^[0-9a-f]{40}$`, cannot fail (`|| true`), and logs `cache-matched-key`.
 - **Who can write an entry the reader sees:** any code that runs in `main`'s cache scope, which is
   more than merged code: `.github/SECURITY.md` names `claude-code-action`'s installer and the
   `signin-drift.yml` chain. A forged entry can only choose `F`, and `F` must still pass the checks
@@ -150,7 +153,8 @@ The nightly (D4) runs every patch within a day.
 
 **D6. Which copy of `changed-scopes.mjs` decides on `main`: `F`'s** (round 1, S3; H3 kept).
 `scopes-step.sh`, when `GITHUB_EVENT_NAME` is `push` or `schedule`, `GITHUB_REF` is `refs/heads/main`
-and `MUTATION_BASE_SHA` passes the shape and commit checks, runs
+and `MUTATION_BASE_SHA` passes **every one of D3's checks** (shape, commit, ancestor of `HEAD`, the
+36-hour limit; re-check, S6), runs
 `git show "$F:.github/scripts/changed-scopes.mjs"`. A copy older than this PR prints no
 `mutation_only` and runs everything, which is safe; the first full run after this PR merges writes a
 marker at a commit that has the new copy. A change to the selection logic is a `.github/` change, so
@@ -162,16 +166,16 @@ it runs all and moves `F` forward. Only `mutations-plan` passes `MUTATION_BASE_S
 
 ## File-by-file
 
-| File                                                      | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.github/workflows/ci.yml`                                | `on.schedule`; the concurrency suffix; `if:` on `quality` and `migrate-upgrade`; new `mutations-marker`; `mutations-plan` needs it (`if: !cancelled()`) and passes `MUTATION_BASE_SHA`, outputs `mutation_only`, shard count from it; `mutations` passes `--only`; `mutations-total` runs on every main run, `--selected`, writes and saves the marker; `mutations-red-on-main` on `push` or `schedule`; header comments ("since the last full proof"). |
-| `.github/scripts/changed-scopes.mjs`                      | The trigger test extracted and shared; `mutationSelection()`; the `push`/`schedule` branch of `decide()` (D3's checks); the `mutation_only` output; header.                                                                                                                                                                                                                                                                                             |
-| `.github/scripts/scopes-step.sh`                          | The main-branch branch (D6).                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `.github/scripts/changed-scopes.test.sh`                  | Cases below.                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| `packages/db/scripts/mutations.mjs`, `mutations.test.sh`  | `--only` lists, `--list-targets`, `--verify-reports … --selected`. Outside the lane's list: approved (board question ops-ci-split-1).                                                                                                                                                                                                                                                                                                                   |
-| `AGENTS.md`                                               | The one sentence in "Local hooks vs CI merge-gates" that says the proof runs "in full on `main`". Approved, same question.                                                                                                                                                                                                                                                                                                                              |
-| `.github/SECURITY.md`                                     | One residual bullet: the marker reader in `main`'s cache scope. Outside the lane's list: asked.                                                                                                                                                                                                                                                                                                                                                         |
-| `docs/plan.md` (DX-18 row), changelog fragment, this plan | Docs that ride with the change.                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| File                                                      | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| --------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.github/workflows/ci.yml`                                | `on.schedule`; the concurrency suffix; `if:` on `quality` and `migrate-upgrade`; new `mutations-marker` (every event, steps gated to main); `mutations-plan` needs it and passes `MUTATION_BASE_SHA`, outputs `mutation_only`, shard count from it; `mutations` passes `--only`; `mutations-total` runs on every main run, `--selected`, writes and saves the marker; `mutations-red-on-main` on `push` or `schedule`; header comments ("since the last full proof"). |
+| `.github/scripts/changed-scopes.mjs`                      | The trigger test extracted and shared; `mutationSelection()`; the `push`/`schedule` branch of `decide()` (D3's checks); the `mutation_only` output; header.                                                                                                                                                                                                                                                                                                           |
+| `.github/scripts/scopes-step.sh`                          | The main-branch branch (D6).                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `.github/scripts/changed-scopes.test.sh`                  | Cases below.                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `packages/db/scripts/mutations.mjs`, `mutations.test.sh`  | `--only` lists, `--list-targets`, `--verify-reports … --selected`. Outside the lane's list: approved (board question ops-ci-split-1).                                                                                                                                                                                                                                                                                                                                 |
+| `AGENTS.md`                                               | The one sentence in "Local hooks vs CI merge-gates" that says the proof runs "in full on `main`". Approved, same question.                                                                                                                                                                                                                                                                                                                                            |
+| `.github/SECURITY.md`                                     | One residual bullet: the marker reader in `main`'s cache scope. Outside the lane's list: asked.                                                                                                                                                                                                                                                                                                                                                                       |
+| `docs/plan.md` (DX-18 row), changelog fragment, this plan | Docs that ride with the change.                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 ## Test plan (mutation-style: each case fails if its line is removed)
 
@@ -191,6 +195,10 @@ it runs all and moves `F` forward. Only `mutations-plan` passes `MUTATION_BASE_S
 9. `scopes-step.sh` runs `F`'s copy (a marker in the copy under test proves which ran), and a copy
    without `mutation_only` yields all.
 10. the polarity scan still passes, and `mutation_only` is only ever compared with `''`.
+11. the same catalog-data-only diff (unreachable) and the same non-catalog `packages/shared` diff,
+    run through the pull-request path and the main path, agree on whether every patch runs (the C1
+    re-check's P2: one helper, not two lists).
+12. `scopes-step.sh` refuses `F`'s copy for an `F` that is not an ancestor of `HEAD` (S6).
 
 `mutations.test.sh`: `--only 1,2` selects both, and a range plus a number in one list;
 `--list-targets` prints one line per patch and path; `--verify-reports --selected` passes on exactly
@@ -246,6 +254,18 @@ Round 1 (2026-12-16): `correctness-reviewer` (P0 0 · P1 1 · P2 5) and `securit
 | correctness | —   | The 49/1/100 table does not reproduce                                                                             | accepted      | the lens's 53/0/97                                                                          |
 | correctness | —   | Derive the save condition where the check ran; restrict to main                                                   | accepted      | D3                                                                                          |
 | correctness | —   | "Since the last green main run" is no longer "every patch passed"                                                 | accepted      | issue body and `ci.yml` header say "since the last full proof"                              |
+
+Re-checks (2026-12-16, medium effort, on `27626302`): **C1 closed** (correctness, P0 0 · P1 0 · P2 1);
+**S1 closed** (security, P0 0 · P1 1 · P2 1). New from the re-checks:
+
+| Lens        | Id  | Critique                                                                                                    | Verdict       | Resolution                                                    |
+| ----------- | --- | ----------------------------------------------------------------------------------------------------------- | ------------- | ------------------------------------------------------------- |
+| security    | S5  | A skipped (every PR) or failed marker job can, through the shards' implicit `success()`, skip the PR shards | **holds, P1** | D3: the job runs on every event, steps gated, always succeeds |
+| security    | S6  | D6 runs `F`'s script after only the shape and commit checks; ancestry should come first                     | accepted (P2) | D6: every D3 check first; test 12                             |
+| correctness | C7  | No test pins that the PR and main paths agree where the catalog exemption decides                           | accepted (P2) | test 11                                                       |
+
+S5 holds on the documented risk, unconfirmed from the runner source; the fix removes the question
+rather than relying on the answer.
 
 The P2s are fixed in the plan rather than filed: each changes a plan not yet built, so fixing it
 costs no more than filing it. Re-check: each P1 fix goes back to the lens that raised it, reading
