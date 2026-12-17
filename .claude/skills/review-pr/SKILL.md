@@ -341,13 +341,20 @@ a **baseline audit**, P0s become backlog rows or a single `fix/` PR, one concern
 
 When asked to iterate until a PR is ready, post the approval as a PR comment whose **first line is
 `## shipit`** (the `keep-mergeable` sweep finds PRs by that heading). Post it only when **all** of
-these hold:
+these hold. Where the workflow board is set up ([parallel-work.md](../../../docs/parallel-work.md)), a
+script checks every part of them that is mechanical, so write the shipit to a file first and run
+`board.py pr <n> shipit-check --draft <file>`: post only on PASS. A HOLD names each condition that
+failed, and a GitHub read that fails is a HOLD, never a pass. What the script cannot check stays
+yours: whether each fix resolves its finding, and whether the description claims only what the diff
+does.
 
 - every P0 and P1 has a recorded verdict (holds, held at P2, or rejected with the reason), and each
   that holds at P0 or P1 is fixed
 - every P2, rejected finding and finding outside the diff is fixed by a one-line change or filed as
   a tech-debt row, and the shipit names each row's title (AGENTS.md → Review by risk, "P2s are filed,
-  not fixed")
+  not fixed"). The shipit accounts for them in one line, `Tech-debt: filed N · folded N · repeated N`
+  (_repeated_: a finding a later round or a second lens reported again), and gives each filed row's
+  title on its own `- "title"` line
 - each P0 and P1 fix was re-checked by a lens that didn't write it, reading only the fix (AGENTS.md → Review by risk, "One pass per finding set"); none is owed when the review found no P0 or P1
 - CI is green on the current head (CodeQL excepted: a red results check does not block once each
   alert is graded by the CodeQL rule and resolved under the first bullet, P0 and P1 fixed or declined
