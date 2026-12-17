@@ -848,6 +848,8 @@ describe('AddAthleteForm — an answer that arrives before hydration (td-unhydra
       const link = block.querySelector('a')!;
       expect(link.getAttribute('href')).toBe(SETTINGS_PATH);
       expect(link.textContent).toBe(SETTINGS_COPY.heading);
+      // The sentence names the screen the link under it opens, in that link's own words.
+      expect(ATHLETE_FORM_COPY.restoreFailedBeforeLoad).toContain(`from ${SETTINGS_COPY.heading}.`);
       // Named from its own sentence, as `Callout` is, so focusing it is heard (round 1, Codex P1-3).
       expect(
         within(container).getByRole('group', { name: ATHLETE_FORM_COPY.restoreFailedBeforeLoad }),
