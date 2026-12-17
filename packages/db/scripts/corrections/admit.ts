@@ -45,8 +45,9 @@ import { note, summaryLine, type CorrectionLine } from './summary';
  * - **Inputs: the environment only.** The address from `ADMIT_EMAIL`, the key from
  *   `CLERK_SECRET_KEY`; neither is an argument, and neither is ever printed.
  * - **A dry run calls nothing at Clerk, in every mode** (spec `:461`): it is built with no port.
- * - **The key must match the target** ({@link clerkKeyIssue}): `sk_live_` only against production's
- *   pinned host, `sk_test_` never against it, anything else refused, before any call.
+ * - **The key must match the target** ({@link clerkKeyIssue}), before any call: the target is
+ *   `DATABASE_URL_UNPOOLED` alone; `sk_live_` only against production's exact pinned direct host,
+ *   `sk_test_` never against any spelling of it and only against a target recognised as safe.
  * - **Read first, then act** (D7 steps 1–4): the database's standing admission, then Clerk's
  *   accounts, then its invitations decide the outcome; nothing is written, at Clerk or here, before
  *   step 4. Anything a read cannot confirm fails closed (RG49).
@@ -55,8 +56,9 @@ import { note, summaryLine, type CorrectionLine } from './summary';
  *   invitation, which the next admit reads as "matching pending" and completes, or `--remove` deletes.
  * - **One run at a time** (RG50(f)): a session-scoped advisory lock on one dedicated client
  *   (`locks.ts` names the exception), checked before every write; a run that finds it held refuses.
- * - **Nothing reaches the output raw.** The whole body rethrows through `redact.ts`; a Clerk failure
- *   is a {@link ClerkCallFailed} (status and code only), turned into a refusal naming K13's row.
+ * - **Nothing reaches the output raw.** A database failure prints its SQLSTATE and constraint
+ *   (`redact.ts`'s `redactedFields`) and the run's progress in counts; a Clerk failure is a
+ *   {@link ClerkCallFailed} (status and code only), turned into a refusal naming K13's row.
  */
 
 export const ADMIT_NAME = 'admit';

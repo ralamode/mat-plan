@@ -2403,11 +2403,14 @@ gives no answer, and no answer permits no deletion, except under step 6's last-h
 for each account step 6 will delete:
 
 - remove any Clerk waitlist entry (Clerk dashboard → Waitlist);
-- delete every Clerk invitation for that adult's address and any unused admission for it, and only
-  theirs: § "Remove an unused admission" (`admit --remove`, its prerequisites first).
+- delete every Clerk invitation and every unused admission for **each address that adult was
+  admitted at**, and only theirs: the Clerk user's addresses and every address on their consent-form
+  thread (read the thread before it is deleted). Run § "Remove an unused admission" (`admit
+--remove`, its prerequisites first) once per address, and read each back. A parent re-invited at a
+  second address is the common case, and a used admission keeps no email to link the two.
 
 **Read each back** (the file absent from Drive and its trash, the entry absent, the invitation no
-longer usable, the admission gone) and record each as a date in the ledger, never the address. A step
+longer listed, any status, the admission gone, for each address) and record each as a date in the ledger, never the address. A step
 that fails is recorded as pending and retried without re-running step 4. **Step 6 waits until all of
 5b reads back,** because 5b finds its targets through the Clerk users step 6 deletes.
 
@@ -3910,36 +3913,43 @@ It is the `admit` correction; every run below takes its prerequisites first.
 
 - **Your own machine, in an interactive terminal.** Never CI, never a recorded or logged terminal
   session.
-- **The direct string for the target,** `$PROD_DB` as elsewhere in this file (`DATABASE_URL_UNPOOLED`).
+- **The direct string for the target,** `$PROD_DB` as elsewhere in this file, as
+  `DATABASE_URL_UNPOOLED`. `--apply` reads that variable and nothing else: unset, or a pooled
+  (`-pooler`) host, refuses before any call, so the run and its lock never go through PgBouncer.
 - **The Clerk secret key paired with that database,** read into the environment, never typed on a
   command line: `read -rs CLERK_SECRET_KEY && export CLERK_SECRET_KEY`. Production's `sk_live_` key
-  runs only against production, an `sk_test_` key only elsewhere. A mismatch refuses before any call.
-  A dry run needs no key.
-- **The address, the same way:** `read -r ADMIT_EMAIL && export ADMIT_EMAIL`. It is trimmed and
+  runs only against production's exact direct host; an `sk_test_` key never against production, in
+  any spelling, and only against a local database or a remote one whose URL passes the erasure pin's
+  checks (TLS, no host override). A mismatch refuses before any call. A dry run needs no key.
+- **The address, the same way:** `read -rs ADMIT_EMAIL && export ADMIT_EMAIL`. It is trimmed and
   lower-cased, and no output prints it. The purge needs no address.
 - **No other admit, remove or purge running.** A second run refuses on the correction's lock
   (`another admit, remove or purge run holds the lock`); re-run once the first ends.
-- **Afterwards:** `unset ADMIT_EMAIL CLERK_SECRET_KEY`.
+- **Afterwards:** `unset ADMIT_EMAIL CLERK_SECRET_KEY PURGE_AS_OF`.
 
 ```bash
-DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct admit           # dry run: the database only
-DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct admit --apply   # asks Clerk, then acts
+# dry run: the database only
+DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct admit
+# asks Clerk, then acts
+DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct admit --apply
 ```
 
 The dry run reads the admission's state and calls nothing at Clerk. The apply's line says what
 happened. Each answer, and what to do next:
 
-| The line says                                                                    | It means, and next                                                                                                                                                |
-| -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `sent 1 invitation and wrote 1 create admission`                                 | Done. Clerk emails the invitation; it and the admission last 14 days.                                                                                             |
-| `wrote 1 create admission for a matching pending invitation`                     | Done. An invitation already stood and is still usable for over a day; no second email.                                                                            |
-| `a live create admission already stands … unchanged`                             | Nothing to do: its expiry is not extended. If they cannot get in, see "A tester can't get in".                                                                    |
-| `an account already exists for this address`                                     | They have a Clerk account. Confirm on the verified channel that it is theirs, then re-run with `--recover`: it writes the admission and sends nothing.            |
-| `--recover needs exactly one account whose verified primary address is this one` | The account holds the address only as a secondary or unverified one, or two accounts match. Nothing written; ask the maintainer.                                  |
-| `this address's create admission has expired`                                    | Re-confirm on the verified channel, then re-run with `--fresh`: it deletes the address's invitations, sends a new one and replaces the row.                       |
-| `revoked or expired` / `too old to confirm usable`                               | Run `--remove` (below), then a plain admit.                                                                                                                       |
-| `holds a join admission`                                                         | Never touched by this correction. G1 builds no joining: see "A tester can't get in", cause 3.                                                                     |
-| `K13: an unrecognised refusal, a timeout or a permission failure at Clerk`       | Clerk failed. Nothing was written (a remove keeps the admission); the line carries the status and Clerk's code only. Re-run later; if it persists, check the key. |
+| The line says                                                                    | It means, and next                                                                                                                                                                                                                                                  |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `sent 1 invitation and wrote 1 create admission`                                 | Done. Clerk emails the invitation; it and the admission last 14 days.                                                                                                                                                                                               |
+| `wrote 1 create admission for a matching pending invitation`                     | Done. An invitation already stood and is still usable for over a day; no second email.                                                                                                                                                                              |
+| `a live create admission already stands … unchanged`                             | Nothing to do: its expiry is not extended. If they cannot get in, see "A tester can't get in".                                                                                                                                                                      |
+| `an account already exists for this address`                                     | They have a Clerk account. Confirm on the verified channel that it is theirs, then re-run with `--recover`: it writes the admission (replacing an expired one) and sends nothing.                                                                                   |
+| `--recover needs exactly one account whose verified primary address is this one` | The account holds the address only as a secondary or unverified one, or two accounts match. Nothing written; ask the maintainer.                                                                                                                                    |
+| `this address's create admission has expired`                                    | Re-confirm on the verified channel, then re-run with `--fresh`: with a usable pending invitation it replaces the row and sends nothing; otherwise it deletes the address's invitations, sends a new one and replaces the row. With an account, `--recover` instead. |
+| `replaced 1 expired create admission …`                                          | Done, by `--fresh` or `--recover`; the line says whether an invitation was sent.                                                                                                                                                                                    |
+| `revoked or expired` / `too old to confirm usable`                               | Run `--remove` (below), then a plain admit.                                                                                                                                                                                                                         |
+| `holds a join admission`                                                         | Never touched by this correction. G1 builds no joining: see "A tester can't get in", cause 3.                                                                                                                                                                       |
+| `K13: an unrecognised refusal, a timeout or a permission failure at Clerk`       | Clerk failed. No admission was written (a remove keeps the admission); the line says how many invitations were deleted before it, and carries the status and Clerk's code only. Re-run the same command later; if it persists, check the key.                       |
+| `admit failed after …`                                                           | A database failure. The counts say what already happened at Clerk (an invitation sent or deleted). Re-run the dry run, then the same command: a `--fresh` that sent is finished by `--fresh` again, with no second email.                                           |
 
 ### Remove an unused admission
 
@@ -3947,7 +3957,8 @@ happened. Each answer, and what to do next:
 household" → "Before setup"), or the table above says so. The prerequisites above, with the address.
 
 ```bash
-DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct admit --remove           # dry run: counts the unused admissions
+# dry run: counts the unused admissions
+DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct admit --remove
 DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct admit --remove --apply
 #   → "deleted I invitation(s) and A unused admission(s) for the address"
 ```
@@ -3956,7 +3967,14 @@ It deletes every Clerk invitation for exactly this address, whatever its status,
 unused admissions. A deleted invitation cannot be accepted and keeps no copy of the address; a used
 admission (a household was made) is never touched. A Clerk failure stops before the database is
 touched, so the admission stays for a re-run. **Read back:** the dry run again says `would delete 0 unused
-admission(s)`, and the Clerk dashboard (Users → Invitations) lists none for the address.
+admission(s)`, and the Clerk dashboard (Users → Invitations) lists none for the address. **Then the
+Waitlist** (Clerk dashboard → Waitlist): remove any entry for the address by hand. Whether deleting
+an approved entry's invitation also removes the entry is not yet known, so it is checked every time.
+
+An adult may have been admitted at more than one address (sign-in is Google-only, and a parent is
+often re-invited at another). Wherever this section is used to remove a person rather than one
+address, run it for **every** address they were admitted at: the Clerk user's addresses and every
+address on their consent-form thread, read before the thread is deleted.
 
 ## A tester can't get in (BETA1-G1 O5)
 
@@ -4083,9 +4101,11 @@ there is nothing in the database to restore.
 
 1. **Verify** that the request comes from the adult who signed the form, on the email thread the
    form was sent on. There is no owner yet, so Precondition 2 does not apply.
-2. **Close the way in first,** so setup cannot happen while this runs: revoke any pending Clerk
-   invitation for their address and remove the unused admission, both with § "Remove an unused
-   admission" (`admit --remove`).
+2. **Close the way in first,** so setup cannot happen while this runs: delete every Clerk
+   invitation, any status, and every unused admission for **each address they were admitted at**
+   (the Clerk user's addresses, if an account exists, and every address on the consent-form thread,
+   read before the thread is deleted), with § "Remove an unused admission" (`admit --remove`) once
+   per address. Read each back.
 3. **Confirm no household was made.** If a Clerk account exists for their address, check that it
    holds no membership (`household_members`, by its Clerk user id). **If it holds one, stop:** setup
    happened, and this is the household path above, with its 7-day pause.
@@ -4102,7 +4122,7 @@ A checklist, not a second "what remains" list: that list is [notice.md](./privac
 | --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | The database, hidden rows included (inventory §1a, §5)          | Delete a household, step 4                                                                                             | Erase one athlete; its report and confirmations still apply to household-owned programs and typed movements |
 | A used admission (spec K13)                                     | Step 4 (migration (d) put admissions in the erasure graph)                                                             | Stays: it belongs to the household                                                                          |
-| An unused admission and a pending Clerk invitation              | Delete a household step 5b (the admission is owed by the admit correction's PR)                                        | Not touched                                                                                                 |
+| An unused admission and a Clerk invitation, any status          | Delete a household step 5b, for each address the adult was admitted at (`admit --remove`)                              | Not touched                                                                                                 |
 | The signed form, in Drive and Drive's trash                     | Delete a household step 5b                                                                                             | Step 5: the old form; the re-signed one stays                                                               |
 | Clerk accounts and their sessions                               | Delete a household steps 0b, 5b and 6; an account kept by step 6's rule stays (deleting a user ends its sessions)      | Not touched                                                                                                 |
 | Clerk's own sign-in logs                                        | Not reached: Clerk's retention after a user is deleted is a console read still owed (inventory §8)                     | Not touched                                                                                                 |
@@ -4133,7 +4153,10 @@ On the verified channel, with no child's name and no logged value in any message
 - The database erasure is proven only as far as each erasure runbook says of itself.
 - The stores outside the database are dashboard acts; step 7's readback is their only evidence, and
   the ledger records it.
-- Admissions are only partly the code's: migration (d) added the table, and nothing writes it until the admit correction (chunk 2w).
+- Admissions are the code's: migration (d) added the table, the admit correction writes it, and
+  `admit --remove`, the purge and setup itself remove its unused rows. Which addresses a person was
+  admitted at is not the code's: step 5b and "Before setup" step 2 read them from Clerk and the
+  consent thread.
 - The household erasure's dry run was walked once, by the maintainer, on a throwaway branch of the
   preview project where the seed household was given new ids (2026-12-05, #916: the preview holds no
   other household, and nothing in the app creates one); an agent session never runs an erasure entry
@@ -4188,9 +4211,9 @@ since it expired (notice, inventory §8). It is the `admit` correction's `--purg
 family"'s prerequisites (no address). A used admission is never due: it goes with its household.
 
 ```bash
-DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct admit --purge
-#   → "N unused admission(s) are due (expired more than 30 days); Clerk is not called on a dry run"
 DATABASE_URL_UNPOOLED="$PROD_DB" pnpm --filter @mat-plan/db db:correct admit --purge --show-due-addresses
+#   → "N unused admission(s) are due (expired more than 30 days); …"
+#   → "as of 2026-12-21T15:04:05.123Z: set PURGE_AS_OF to this instant for --apply"
 #   → the due addresses, between "----- due addresses: begin -----" and "… end -----"
 ```
 
@@ -4206,17 +4229,23 @@ never copied anywhere. Each run, by hand:
    form is the one on file for any household, **keep it**. A thread that never mentions another
    address is not proof: check the signer's name against the owners of every live household (Clerk
    dashboard → Users) first. If it is still unclear, keep it and ask the maintainer. Otherwise delete the form from Drive and then from Drive's trash, and the thread from
-   the mailbox _(maintainer, 2026-12-11, #1022 decision 4)_. Note the date in the ops notes, never
-   the address.
-2. **Apply:** `admit --purge --apply`. For each due address it deletes that address's Clerk
+   the mailbox _(maintainer, 2026-12-11, #1022 decision 4)_. Remove any Clerk Waitlist entry for the
+   address (dashboard → Waitlist). Note the date in the ops notes, never the address. **Then clear
+   the terminal** (`clear`, and the scrollback), so the list does not stay on screen.
+2. **Apply, as of the dry run:** `export PURGE_AS_OF=<the instant the dry run printed>`, then
+   `admit --purge --apply`. It deletes what was due **at that instant**, the list step 1 worked
+   from: an admission that fell due since waits for next week. A missing, malformed or future
+   `PURGE_AS_OF` refuses. For each due address it deletes that address's Clerk
    invitations, then its due admissions; an address that also holds another unused admission keeps
    its invitations. It answers `purged A due admission(s) over N address(es); deleted I
 invitation(s)`, then two counts: addresses whose invitations were kept, and **stranded** pending
    invitations (an address with no unused admission). A stranded one is acted on only with
-   § "Remove an unused admission", for that address, after checking why it exists.
+   § "Remove an unused admission", for that address, after checking why it exists. If Clerk cannot
+   be read for that count, the line says `stranded count unavailable`: the purge itself finished.
 3. **A Clerk failure** stops the run at the address it names by position (`stopped at address k of
-N`); what was deleted before it stays deleted, the rest are kept. Re-run later: it starts again
-   from what is still due.
+N`) and how many it deleted before it; those stay deleted, the rest are kept. Re-run later, with
+   the same `PURGE_AS_OF`: it starts again from what is still due. A database failure says the same
+   counts (`admit failed after …`).
 
 ---
 

@@ -289,9 +289,12 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   (`packages/db/scripts/corrections/admit.ts`, chunk 2w 2w2). It is read from the environment for one
   run, never typed on a command line, never stored in CI or the repo, and never printed: a Clerk
   failure reaches the output as its HTTP status and Clerk's error code only. It is **paired to its
-  target** before any call: production's `sk_live_` key runs only against production's pinned database
-  host, an `sk_test_` key only elsewhere, the rehearsal host included. A dry run builds no Clerk client
-  at all. What it sends Clerk is the invited address and nothing else. Procedure: [runbooks](../docs/runbooks.md)
+  target** before any call, and the target is `DATABASE_URL_UNPOOLED` alone (no fallback to the pooled
+  string): production's `sk_live_` key runs only against production's exact pinned direct host, through
+  the erasure pin's checks (no `host` override in the URL or `pg`'s environment, TLS). An `sk_test_`
+  key refuses every spelling of production (its pooled `-pooler` host, a trailing dot) and runs only
+  against a local database or a remote one that passes the same checks, the rehearsal host included.
+  A dry run builds no Clerk client at all, and the client runs with Clerk's telemetry off. What it sends Clerk is the invited address and nothing else. Procedure: [runbooks](../docs/runbooks.md)
   → "Admit a family".
 
 ## CI / Actions secrets
