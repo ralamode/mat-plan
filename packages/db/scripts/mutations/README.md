@@ -6,14 +6,14 @@ anything.
 
 ## Where it runs
 
-**In CI, on every pull request that can affect a patch, and on every push to `main`** (DX-18 PR 2,
+**In CI, on every pull request that can affect a patch, on a push to `main` only for the patches it can affect, and nightly on `main` for every patch** (DX-18 PR 2,
 [plan](../../../../docs/plans/dx-18-heavy-runs-to-ci.md) D6): `ci.yml`'s `mutations-plan` job decides
-whether to run and how many shards (4, on every event since #728; `ci.yml`'s "Shard count" step is the one place it is written), the `mutations`
+whether to run and how many shards (4 whenever every patch runs, since #728; a narrowed main run takes one per 40 patches, at most 4; `ci.yml`'s "Shard count" step is the one place it is written), the `mutations`
 matrix runs `--shard i/n`, each shard writes a `--report`, and `mutations-total` checks with `--verify-reports`
-that together they ran every patch exactly once. `changed-scopes.mjs` skips the shards on a PR that
+that together they ran every patch exactly once (on a narrowed main run, `--selected`: the selected patches and every race patch). `changed-scopes.mjs` skips the shards on a PR that
 touches nothing a patch reaches (its `--list-paths`, the packages, the lockfile, `pnpm-workspace.yaml`, a manifest, a tsconfig, the root
 `.npmrc`, or any `.github/` file outside `INERT`, such as a workflow, a CI script or `dependabot.yml`). Locally, run what you are writing: `pnpm --filter @mat-plan/db db:mutations --only 335`
-(a number, a range such as `330-335`, or text in the file name).
+(a number, a range such as `330-335`, or text in the file name; a comma-separated list of these is their union). Main's narrowed run, `--list-targets`, `--selected` and the nightly: [plan](../../../../docs/plans/dx-18-affected-mutations-on-main.md).
 
 **Two gates** (Beta 1 G1 chunk 2w, 2w0). Most patches turn `db:verify` (PGlite) red. A mutation only
 an interleaving of two transactions reaches (a lost re-check, a dropped lock) cannot show on PGlite's

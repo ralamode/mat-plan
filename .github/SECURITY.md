@@ -340,10 +340,14 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   _(DX-18, [plan](../docs/plans/dx-18-affected-mutations-on-main.md) D3)_. CI's `mutations-marker`
   job restores a commit id from `main`'s Actions cache scope, which any writer named above can also
   write, and a push to `main` runs only the mutation patches changed since that commit. The job holds
-  no permission, checks nothing out and has no secret, and passes on only a 40-hex value; the commit
-  must be an ancestor of `HEAD` and no more than 36 hours older, or every patch runs. The worst case
-  is a main run that skips patches it should have run, until the nightly full run (or a change to
-  `packages/db`, `packages/shared`, the dependencies or `.github`) runs them all.
+  no permission, checks nothing out and has no secret, so a forged entry that takes it over gains
+  only the string it passes on; the job that consumes it re-checks the shape, that the commit is an
+  ancestor of `HEAD` and no more than 36 hours older, or every patch runs. A forger can name the tip
+  itself, which also stops the nightly from running every patch (it skips when the tip has already
+  passed). So the bound is the triggers, not the nightly: any change to `packages/db`,
+  `packages/shared`, the dependencies or `.github` still runs every patch on its own push. The worst
+  case: a merge that touches none of those, yet could change a patch's result, is not re-proved on
+  `main` (its pull request's own run is the proof).
 - Threat model and both panel rounds: [DX-1 plan](../docs/plans/dx-1-claude-review.md).
 
 ## API shape

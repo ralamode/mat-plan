@@ -270,3 +270,16 @@ rather than relying on the answer.
 The P2s are fixed in the plan rather than filed: each changes a plan not yet built, so fixing it
 costs no more than filing it. Re-check: each P1 fix goes back to the lens that raised it, reading
 only D2 and D3 (rule/review-chain).
+
+Diff round (2026-12-16, on `aaac96f4`): `correctness-reviewer` (P0 0 · P1 0 · P2 3) and
+`security-reviewer` (P0 0 · P1 0 · P2 3), both Opus. Every finding is a one-line or doc fix, taken in
+the PR:
+
+| Lens        | Id  | Critique                                                                                                    | Verdict       | Resolution                                                                 |
+| ----------- | --- | ----------------------------------------------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------- |
+| security    | S7  | A forged marker naming the tip also stops the nightly; SECURITY.md's bullet overstated the bound            | accepted (P2) | The bullet states the real bound: the triggers, on every push              |
+| security    | S8  | The marker job had no job-level timeout; a hung step could hold main's group for six hours                  | accepted (P2) | `timeout-minutes: 3` on the job                                            |
+| security    | S9  | The bullet credited the 40-hex check inside a VM a forger controls; the job echoed an attacker-writable key | accepted (P2) | The bullet credits the consumers' re-check; the echo is gone               |
+| correctness | D1  | Two of `scopes-step.sh`'s guards (age, event/ref) could be deleted with every test green                    | accepted (P2) | Four `refused` cases; each guard, deleted alone, turns one red (probed)    |
+| correctness | D2  | `changed-scopes.mjs`'s header still said main runs every patch on the merge                                 | accepted (P2) | It cites the nightly                                                       |
+| correctness | D3  | The gate's README said "every push to `main`", "4, on every event", "every patch exactly once"              | accepted (P2) | Three sentences and a flags note (board question ops-ci-split-3: approved) |

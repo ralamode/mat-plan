@@ -590,6 +590,15 @@ side2="$(g commit-tree "$FM^{tree}" -m side)"
 out="$(step "$side2")"
 ! grep -q 'the copy at F decided' <<<"$out" && grep -qx 'run_mutations=true' "$T/out" &&
   ok "scopes-step.sh refuses a base that is not an ancestor, and runs all" || no "scopes-step.sh ran a non-ancestor's copy: $out"
+# Each of main_base's other guards, alone (round 2, D1): the base's copy never runs, every patch does.
+refused() { ! grep -q 'the copy at F decided' <<<"$2" && grep -qx 'run_mutations=true' "$T/out" &&
+  ok "scopes-step.sh refuses $1, and runs all" || no "scopes-step.sh ran the base's copy for $1: $2"; }
+refused "an uppercase base" "$(step "$(tr 'a-f' 'A-F' <<<"$FM")")"
+refused "a pull request's event" "$(cd "$R" && : >"$T/out" && GITHUB_OUTPUT="$T/out" RUNNER_TEMP="$T" GITHUB_EVENT_NAME=pull_request BASE_SHA= GITHUB_REF=refs/heads/main MUTATION_BASE_SHA="$FM" bash .github/scripts/scopes-step.sh 2>&1)"
+refused "a ref other than main" "$(cd "$R" && : >"$T/out" && GITHUB_OUTPUT="$T/out" RUNNER_TEMP="$T" GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/other MUTATION_BASE_SHA="$FM" bash .github/scripts/scopes-step.sh 2>&1)"
+late="$(GIT_COMMITTER_DATE="@$(( $(g show -s --format=%ct "$FM") + 37 * 3600 )) +0000" g commit-tree "HEAD^{tree}" -p HEAD -m late)"
+g reset -q --hard "$late"
+refused "a base more than 36 hours older than HEAD" "$(step "$FM")"
 g reset -q --hard "$F"
 
 # mutation_only: empty means every patch, so a workflow never compares it with anything but ''.

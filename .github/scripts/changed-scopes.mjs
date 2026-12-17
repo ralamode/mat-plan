@@ -24,8 +24,9 @@
  *   `packages/db` runs, nor any other `@mat-plan/shared` export, reaches it. **What it gives up:** a
  *   path to the data the walk cannot see: one built at run time (a name assembled from pieces, a
  *   directory listing of a parent) rather than an import or a literal path it reads as text. The
- *   data is plain constants read only by two web DAL files no patch targets, and `main` still runs
- *   every patch on the merge, so the proof is moved to after the merge, not dropped.
+ *   data is plain constants read only by two web DAL files no patch targets, and the nightly full run
+ *   (docs/plans/dx-18-affected-mutations-on-main.md D4) runs every patch on `main` within a day, so
+ *   the proof is moved to after the merge, not dropped.
  *
  * - **On `main`** (docs/plans/dx-18-affected-mutations-on-main.md): a `push` or `schedule` run of
  *   `refs/heads/main` that is given `MUTATION_BASE_SHA` (only CI's `mutations-plan` job passes it) diffs
