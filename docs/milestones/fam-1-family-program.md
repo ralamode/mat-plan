@@ -541,7 +541,7 @@ From [PROG-1](./prog-1-programs-and-scheduling.md), everything not listed above:
 - PROGS-1/2;
 - V1-22 chunk 3.
 
-[beta-1 → Beta 1](./beta-1.md#beta-1--35-families-all-the-major-features) proposes the order.
+[beta-1 → Beta 1](./beta-1.md#beta-1--35-groups-all-the-major-features) proposes the order.
 
 ## Gaps this milestone found
 
