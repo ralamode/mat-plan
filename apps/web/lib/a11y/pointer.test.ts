@@ -8,7 +8,7 @@ describe('prefersFineFocus', () => {
     vi.unstubAllGlobals();
   });
 
-  it('is false where matchMedia is missing (the server, jsdom before 31.1)', () => {
+  it('is false where matchMedia is missing (jsdom before 31.1)', () => {
     vi.stubGlobal('matchMedia', undefined);
     expect(prefersFineFocus()).toBe(false);
   });
