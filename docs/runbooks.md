@@ -440,7 +440,7 @@ insert into `sessions`, `supersets` or `entries`, so all logging; meanwhile roll
 previous deployment (its code works on either schema), then re-run as below. 0025: no request-path
 statement (the only insert into `prescriptions` is the fixtures seed, and nothing reads or writes
 `prescription_quantities`), so the app keeps serving; re-run as below. 0030 (V1-9b B2-0): as 0024,
-EVERY insert into `entries` and every hide and restore, so all logging; roll Vercel back, then re-run. 0031 (lane A's VALIDATE): no request-path statement (it only scans), so the app keeps serving; a `23514` names the constraint and table, never the row (the read in [its plan](./plans/tdebt-validate-name-and-nan-checks.md) finds it), and its correction must repair the value, since a soft delete of that row is refused too; then re-run as below. 0032 (CAT-3 A1): EVERY insert into `movements` (a new item, the seed) fails `42703`; reads are unaffected and nothing reads the new tables. Roll Vercel back (old code runs on either schema) and re-dispatch `migrate.yml` at once: merges are frozen (step 2), so do not wait for a later push to retry it. A failed insert's parameters carry `movements.name`, a household's free text, so keep them out of anything shared. 0033 (Beta 1 G1 chunk 1 (a)): as 0024, EVERY insert into `entries`, `entry_sets` and `entry_set_quantities`, so all logging. It merges behind the promotion gate, so its build is normally not serving yet; if it was promoted, roll Vercel back, then re-dispatch the workflow that failed. Run no `db:correct` or erasure while it is pending: their statements lock these tables in the opposite order. 0035 (Beta 1 G1 chunk 1 (b)): EVERY insert into `program_assignment_weekdays`, so Put on, fails `42703`; reads are unaffected. It merges behind the promotion gate, as 0033. A `55P03` or `57014` is retryable: re-dispatch. **Its row guard is not:** `SQLSTATE P0001` from 0035 is the guard (its only `DO` block; the log prints no message), not a `db:correct` case, and a re-dispatch fails the same way, so freeze the queue and take it to the board ([the chunk 1 plan](./plans/beta1-g1-chunk-1-migrations.md) → § The queue, the permanent case).
+EVERY insert into `entries` and every hide and restore, so all logging; roll Vercel back, then re-run. 0031 (lane A's VALIDATE): no request-path statement (it only scans), so the app keeps serving; a `23514` names the constraint and table, never the row (the read in [its plan](./plans/tdebt-validate-name-and-nan-checks.md) finds it), and its correction must repair the value, since a soft delete of that row is refused too; then re-run as below. 0032 (CAT-3 A1): EVERY insert into `movements` (a new item, the seed) fails `42703`; reads are unaffected and nothing reads the new tables. Roll Vercel back (old code runs on either schema) and re-dispatch `migrate.yml` at once: merges are frozen (step 2), so do not wait for a later push to retry it. A failed insert's parameters carry `movements.name`, a household's free text, so keep them out of anything shared. 0033 (Beta 1 G1 chunk 1 (a)): as 0024, EVERY insert into `entries`, `entry_sets` and `entry_set_quantities`, so all logging. It merges behind the promotion gate, so its build is normally not serving yet; if it was promoted, roll Vercel back, then re-dispatch the workflow that failed. Run no `db:correct` or erasure while it is pending: their statements lock these tables in the opposite order. 0035 (Beta 1 G1 chunk 1 (b)): EVERY insert into `program_assignment_weekdays`, so Put on, fails `42703`; reads are unaffected. It merges behind the promotion gate, as 0033. A `55P03` or `57014` is retryable: re-dispatch. **Its row guard is not:** `SQLSTATE P0001` from 0035 is the guard (its only `DO` block; the log prints no message), not a `db:correct` case, and a re-dispatch fails the same way, so freeze the queue and take it to the board ([the chunk 1 plan](./plans/beta1-g1-chunk-1-migrations.md) → § The queue, the permanent case). 0036 (Beta 1 G1 chunk 1 (c)): no request-path statement (a new table, which no writer or read names until chunk 2w's move writer), so the app keeps serving; a `55P03` or `57014` is retryable: re-dispatch.
 ⚠️ **Once B2 has shipped, never roll Vercel back past B2-0's deploy:** older code un-hides without
 clearing `hide_reason`, which the CHECK refuses (`23514`) on any row Clear this day hid. ⚠️ Once the migration is
 observed applied, **promote the latest deployment again**: as Vercel documents it, a rollback stops
@@ -453,6 +453,31 @@ failure in the window logs the operation, the error's type and the SQLSTATE, and
 day from a read. If a deploy predates B1-2, or a write failed outside the DAL, record it in the
 deletion ledger's incident notes (`docs/privacy/data-inventory.md` §7) rather than assume the logs
 are clean.
+
+---
+
+## Roll back Vercel and re-dispatch `migrate.yml`
+
+**When:** a migration failed to apply after the build that names its columns was already serving
+(the chunk 1 plan → § The queue, "If an apply fails after its build is live"). A letter behind the
+promotion gate ((a), (b), (e)) is normally not serving yet, so this is the case where it was
+promoted anyway, or where auto-promotion was still on.
+
+1. **Roll production back** to the previous production deployment (Vercel dashboard → Deployments →
+   the last one before the merge → Instant Rollback). Its code ran on the old schema, and an additive
+   migration leaves the old schema working, so logging recovers at once.
+2. **Fix the cause**, as "A pending migration wedges prod" above says (steps 1–3): read the one-line
+   SQLSTATE, then correct the data or wait out the lock. A permanent failure (a migration's own guard)
+   is not retried: freeze the queue and take it to the board.
+3. **Re-dispatch the workflow that failed** (`migrate.yml`, or `migrate-preview.yml` for preview) on
+   the current `main`, and confirm the apply: the run green on that SHA **and** M10's catalog read
+   (the PR body has it). A green run alone has passed with nothing applied before.
+4. **Promote the latest deployment again.** After a rollback, production stops following new
+   deployments automatically (as Vercel documents it; unverified here, so check the dashboard), so
+   later merges would not go live until you do.
+
+Nothing here is destructive. Don't run a `db:correct` or an erasure while a migration is pending (the
+note above, for 0033).
 
 ---
 
