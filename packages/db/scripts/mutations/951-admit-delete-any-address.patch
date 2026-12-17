@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
+index af451d6e..d732458b 100644
+--- a/packages/db/scripts/corrections/admit.ts
++++ b/packages/db/scripts/corrections/admit.ts
+@@ -212,7 +212,7 @@ async function deleteInvitationsOf(port: ClerkInvitationsPort, email: string): P
+   let deleted = 0;
+   for (const fact of await port.listInvitations(email)) {
+     // D7: `query` is a search and can return other addresses; a delete matches exactly, here.
+-    if (!isForAddress(fact, email) || typeof fact.id !== 'string' || fact.id === '') continue;
++    if (typeof fact.id !== 'string' || fact.id === '') continue;
+     await port.deleteInvitation(fact.id);
+     deleted += 1;
+   }

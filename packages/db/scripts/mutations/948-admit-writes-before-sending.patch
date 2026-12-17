@@ -1,0 +1,22 @@
+diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
+index af451d6e..46184064 100644
+--- a/packages/db/scripts/corrections/admit.ts
++++ b/packages/db/scripts/corrections/admit.ts
+@@ -417,15 +417,8 @@ async function admitApply(
+ 
+   // Step 4: act.
+   if (mode === 'fresh') await deleteInvitationsOf(port, email);
+-  const created = await port.createInvitation(email, ADMIT_DAYS);
+-  const createdAt = invitationOf(created)?.createdAt;
+-  const r = await writeAdmission(
+-    exec,
+-    assertHeld,
+-    email,
+-    createdAt === undefined ? 'now+ADMIT_DAYS' : new Date(createdAt + ADMIT_DAYS * DAY_MS),
+-    mode === 'fresh',
+-  );
++  const r = await writeAdmission(exec, assertHeld, email, 'now+ADMIT_DAYS', mode === 'fresh');
++  await port.createInvitation(email, ADMIT_DAYS);
+   if (r === 'already') return [ALREADY_LINE];
+   return [
+     mode === 'fresh'

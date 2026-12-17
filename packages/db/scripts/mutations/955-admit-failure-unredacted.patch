@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
+index af451d6e..e6eba29f 100644
+--- a/packages/db/scripts/corrections/admit.ts
++++ b/packages/db/scripts/corrections/admit.ts
+@@ -615,7 +615,7 @@ export async function runAdmit(deps: AdmitDeps): Promise<CorrectionLine[]> {
+     });
+     return [...lines, summaryLine(`${ADMIT_NAME} (${mode}) finished`)];
+   } catch (err) {
+-    throw redactedFailure(ADMIT_NAME, err);
++    throw err;
+   }
+ }
+ 

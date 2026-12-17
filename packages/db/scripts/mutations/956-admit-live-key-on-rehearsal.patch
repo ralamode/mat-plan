@@ -1,0 +1,15 @@
+diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
+index af451d6e..e35f5f79 100644
+--- a/packages/db/scripts/corrections/admit.ts
++++ b/packages/db/scripts/corrections/admit.ts
+@@ -112,9 +112,7 @@ export function clerkKeyIssue(
+   }
+   const isProduction = productionHostDigest(host) === PRODUCTION_DB_HOST_SHA256;
+   if (key.startsWith('sk_live_')) {
+-    return isProduction
+-      ? null
+-      : 'a production Clerk key against a database that is not production; nothing done';
++    return null;
+   }
+   if (key.startsWith('sk_test_')) {
+     return isProduction
