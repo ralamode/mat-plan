@@ -16,8 +16,8 @@ This plan does that for the part a workflow controls, and says plainly what it d
 - **(a)** A new workflow runs the diff checkers **from `main`'s copy**, against the pull request's
   tree read as data. Its workflow file is `main`'s too (`pull_request_target`), so a pull request
   cannot edit the run that judges it.
-- **(b)** A pull request that touches a verifier path, or carries a skip label, waits on a GitHub
-  environment that the maintainer approves.
+- **(b)** When a pull request touches a verifier path, that same check waits on a GitHub
+  environment that the maintainer approves before it runs. Skip labels do not apply to it.
 - **(c)** A best-effort local tripwire: a hook that makes an agent session ask before editing a
   verifier path, and refuses the API calls that approve or dismantle (b).
 
@@ -38,10 +38,11 @@ runner needs no "skip when absent" case.
 
 1. A PR that edits `.github/scripts/check-feature-guides.mjs` to always pass, and touches a
    guide-owned file without its guide, gets a red `verifiers`: `main`'s copy ran.
-2. The same PR's `verifier-change` waits for approval. It waits again after any new push or edit.
-3. A PR that touches no verifier path and carries no skip label shows `verifier-change` passed with no
-   wait. Any failure in `detect` makes it wait, never pass.
-4. A stacked PR gets no `verifiers` run; retargeting it to `main` runs both jobs against `main`.
+2. Because that PR touches a verifier path, its `verifiers` waits for approval before running. It
+   waits again after any new push or edit.
+3. A PR that touches no verifier path runs `verifiers` with no wait. A failed or missing `detect`
+   makes it wait, never skip. A skip label does not change `verifiers`' result.
+4. A stacked PR gets no `verifiers` run; retargeting it to `main` runs it against `main`.
 5. `verifiers.yml` runs no code from the PR, uses no cache or artifact, and puts no `${{ }}`
    expression in any `run:` line: a static lint in the self-test fails each.
 6. Rename, non-ASCII, space and newline paths into or out of a verifier path all set `changed=true`.
@@ -58,7 +59,7 @@ runner needs no "skip when absent" case.
 on:
   pull_request_target:
     branches: [main]
-    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+    types: [opened, synchronize, reopened, edited]
 permissions: {}
 concurrency:
   group: verifiers-${{ github.event.pull_request.number }}
@@ -68,9 +69,13 @@ concurrency:
 - **`branches: [main]`.** A stacked PR gets no run; once the checks are required it cannot merge
   until it is retargeted, and the retarget (`edited`) runs it against `main`. Every run recomputes
   from scratch; no event-type `if:` skips, since a skipped run would report success over an earlier
-  failure. `labeled`/`unlabeled` because a skip label changes (b)'s answer.
-- **Permissions.** Workflow `{}`; `verifiers` and `detect` take `contents: read`; `verifier-change`
-  stays `{}` and checks nothing out. No secrets. `persist-credentials: false`.
+  failure.
+- **One required check, two jobs.** `detect` (b) decides, then `verifiers` waits where it must and
+  runs the checkers. Only `verifiers` is required. One check means no result can be paired with
+  another run's: no labels are read, so every run on a head commit answers the same way (security
+  re-check A).
+- **Permissions.** Workflow `{}`; `detect` and `verifiers` take `contents: read`. No secrets.
+  `persist-credentials: false`.
 - **No cache, no artifact, no dispatch.** `pull_request_target` runs in `main`'s Actions cache scope
   (GitHub's documented behaviour; unverified here), and `migrate.yml` restores a pnpm cache in the
   job that holds the production credential. So: no `actions/cache`, no `setup-node` (the runner's
@@ -81,11 +86,16 @@ concurrency:
   `git fetch --no-tags origin +refs/pull/<n>/merge:refs/remotes/pr/merge` plus `main`, with full
   history (asserted: `git rev-parse --is-shallow-repository` is `false`), and a checkout of that
   commit. `<n>` and `head.sha` come through `env:`.
-- **Git hardened for a hostile tree**, as job env so the checkout and every later git call agree:
-  `GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL=/dev/null`, `GIT_LFS_SKIP_SMUDGE=1`, and through
-  `GIT_CONFIG_COUNT`: `core.symlinks=false` (a PR symlink becomes a file holding its target's path),
-  `core.quotePath=false`, and `attr.tree=<base>` (git ≥ 2.42, asserted; a PR's `.gitattributes`
-  cannot mark files `-diff` and hide lines from hold-the-bar). No `--recurse-submodules` anywhere.
+- **Git hardened for a hostile tree**, by the scripts, never on the `actions/checkout` step (the
+  lint checks): one shared `verifier-git-env.sh`, sourced by `detect`'s script and the runner before
+  `pr/` exists, exports `GIT_CONFIG_NOSYSTEM=1`, `GIT_CONFIG_GLOBAL` = a fresh empty file under
+  `$RUNNER_TEMP` (not `/dev/null`, which a global write cannot lock), `GIT_LFS_SKIP_SMUDGE=1`, and
+  through `GIT_CONFIG_COUNT`: `core.symlinks=false` (a PR symlink becomes a file holding its
+  target's path) and `core.quotePath=false`. `attr.tree` is added only **after** the resolver: it
+  is set to the resolved `HEAD^1`, validated as 40 hex, and the script asserts
+  `git config attr.tree` equals `git rev-parse HEAD^1` before any diff (an empty value silently
+  falls back to the PR's `.gitattributes`, correctness re-check 1). git ≥ 2.42 asserted. No
+  `--recurse-submodules` anywhere.
 - **Its own resolver, not `resolve-pr-base.sh`** (that one exits empty off `pull_request` and checks
   `GITHUB_SHA`, which is `main`'s tip here). `pr/`'s `HEAD^2` must equal `head.sha`; the merge ref is
   built asynchronously, so up to six fetches over ~30 s, then fail. Never fall back to the head ref.
@@ -95,29 +105,29 @@ concurrency:
   `hold-the-bar.mjs --committed`, each as `node "$VERIFIERS/.github/scripts/<x>.mjs" "$BASE" …`.
   Node resolves imports and package scope from the script's path; each checker spawns only `git`
   (`execFileSync('git', …)`), so nothing under `pr/` is loaded. `GITHUB_ACTIONS` is set and the base
-  is non-empty, or `defaultBase` exits 2 (fails closed). `STATUS_BRANCH` and the label booleans come
-  through `env:`, as `ci.yml` passes them. A checker missing from `main`'s copy is a failure.
-- **Output is data.** The runner prints each checker's output inside a random
-  `::stop-commands::<token>` window, so a file name or line from the PR cannot issue a workflow
-  command. It runs every checker and exits non-zero if any failed.
+  is non-empty, or `defaultBase` exits 2 (fails closed). `STATUS_BRANCH` comes through `env:`, as
+  `ci.yml` passes it; `STATUS_SKIP` and `docs-skip-feature-map` are never passed (skip labels stay
+  `quality`'s). A checker missing from `main`'s copy is a failure.
+- **Output is data.** The runner prints each checker's output, stdout and stderr merged into one
+  stream (`2>&1`), inside a random `::stop-commands::<token>` window, so a file name or line from the
+  PR cannot issue a workflow command. It runs every checker and exits non-zero if any failed.
 
 The `quality` steps stay: a fast signal on the same run as everything else, and the required check
 until the maintainer adds the new ones. Removing the duplicates is a follow-up.
 
-### (b) `detect` and `verifier-change`
+### (b) `detect`, and the wait on `verifiers`
 
 1. `detect` (`contents: read`) lists changed paths with
    `git diff -z --name-only --no-renames "$BASE" HEAD` in `pr/` (both sides of a rename, unquoted,
    NUL-split), and matches them with `verifiers/.github/scripts/verifier-paths.mjs` against
-   `verifiers/.github/verifier-paths`. It also sets `changed=true` when `docs-skip-feature-map` or
-   `docs-skip-changelog` is on the PR (read from the event file, not `${{ }}`). It writes
-   `changed=false` only as its last action, after every assertion passed, and only the literal
-   `true`/`false`.
-2. `verifier-change` runs with `if: ${{ !cancelled() }}` and
-   `environment: ${{ needs.detect.outputs.changed == 'false' && 'verifier-none' || 'verifier-change' }}`:
-   anything but an explicit `false` (a failed or missing `detect`) waits on the protected
-   environment. `verifier-none` has no protection rule. Its one step prints a fixed message; the path
-   list is printed by `detect`, inside a stop-commands window.
+   `verifiers/.github/verifier-paths`. It prints the matched paths inside a stop-commands window
+   (one stream). It writes `changed=false` only as its last action, after every assertion passed,
+   and only the literal `true`/`false`.
+2. `verifiers` runs with `if: ${{ !cancelled() }}` and
+   `environment: ${{ (needs.detect.result == 'success' && needs.detect.outputs.changed == 'false') && 'verifier-none' || 'verifier-change' }}`:
+   anything but a successful `detect` that wrote an explicit `false` waits on the protected
+   environment, then runs the checkers. `verifier-none` has no protection rule. The lint pins the
+   expression.
 
 `.github/verifier-paths`, one glob per line: `.github/workflows/**`, `.github/scripts/**`,
 `.github/verifier-paths`, `.github/audit-exceptions.json`, `.github/dependabot.yml`,
@@ -132,11 +142,11 @@ author is the maintainer's account. Each new run waits again, so an approval bin
 
 1. A `pull_request_target` check attaches to the PR's head commit and the ruleset's picker offers it.
    Probe: `gh pr checks` on the next PR; the ruleset UI.
-2. Whether a same-named job from a PR's own new workflow (`on: pull_request`, jobs `verifiers` and
-   `verifier-change` that pass) satisfies the required check while the real one waits; the ruleset
+2. Whether a same-named job from a PR's own new workflow (`on: pull_request`, a job named `verifiers`
+   that passes) satisfies the required check while the real one waits; the ruleset
    pins `context` + `integration_id` (the Actions app), not the workflow. Probe: a throwaway PR adding
    `.github/workflows/fake.yml`, then `gh api repos/{o}/{r}/commits/<sha>/check-runs` and
-   `gh pr view --json mergeStateStatus`. That PR's real `verifier-change` waits regardless, since it
+   `gh pr view --json mergeStateStatus`. That PR's real `verifiers` waits regardless, since it
    adds a workflow; if the fake satisfies the rule, the residual says so.
 3. The runner's system git config (`git config --system --get-regexp '^filter\.'`): moot under
    `GIT_CONFIG_NOSYSTEM`, recorded for the header.
@@ -165,18 +175,18 @@ and `Bash`; exits first under CI (`review-prefetch.sh`'s pin covers it: `SETTING
 
 ## File-by-file changes (this PR)
 
-| File                                         | Change                                                                                                                                                                                                                                                                                                                                                                                                            |
-| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.github/workflows/verifiers.yml`            | new: `verifiers`, `detect`, `verifier-change`; header: threat model, the never-list                                                                                                                                                                                                                                                                                                                               |
-| `.github/scripts/run-base-verifiers.sh`      | new: the checker list, the hardened env, stop-commands window, run-all                                                                                                                                                                                                                                                                                                                                            |
-| `.github/scripts/verifier-paths.mjs`         | new: NUL-split path list × glob list → `true`/`false`; no dependency                                                                                                                                                                                                                                                                                                                                              |
-| `.github/scripts/run-base-verifiers.test.sh` | new, on `scratch-git.sh`: head-edited checker not the one run; missing checker fails; rename out, unicode, space, newline, leading `-` paths; symlinked data file read as text; `-diff` attribute ignored; skip label → `true`; one failure does not stop the others; static lint of `verifiers.yml` (no `${{` in `run:`, no cache/artifact/setup-node/pnpm/npx, `branches: [main]`, `!cancelled()`, permissions) |
-| `.github/verifier-paths`                     | new: the list                                                                                                                                                                                                                                                                                                                                                                                                     |
-| `package.json`                               | `guards:test` gains the self-test                                                                                                                                                                                                                                                                                                                                                                                 |
-| `.github/SECURITY.md`                        | Supply chain: the base-copy verifier, why its one `pull_request_target` is safe and what it must never gain; residuals: same account, admin bypass `always`, same-named check (probe result), `main`'s cache scope as a third entrant to the existing cache residual                                                                                                                                              |
-| `AGENTS.md`                                  | "Local hooks vs CI merge-gates": `verifiers` and `verifier-change`, not required until the ruleset names them; "retarget, then push" beside the label rule                                                                                                                                                                                                                                                        |
-| `ci.yml`                                     | the "not a security boundary" comment points at `verifiers.yml`                                                                                                                                                                                                                                                                                                                                                   |
-| `docs/changelog/<fragment>.md`               | the fragment                                                                                                                                                                                                                                                                                                                                                                                                      |
+| File                                         | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `.github/workflows/verifiers.yml`            | new: `detect`, then `verifiers` (environment-gated); header: threat model, the never-list                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `.github/scripts/run-base-verifiers.sh`      | new: the checker list, the hardened env, stop-commands window, run-all                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `.github/scripts/verifier-paths.mjs`         | new: NUL-split path list × glob list → `true`/`false`; no dependency                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `.github/scripts/run-base-verifiers.test.sh` | new, on `scratch-git.sh`: head-edited checker not the one run; missing checker fails; rename out, unicode, space, newline, leading `-` paths; symlinked data file read as text; `-diff` attribute ignored; a skip label changes nothing; one failure does not stop the others; static lint of `verifiers.yml` (no `${{` in `run:`, no cache/artifact/setup-node/pnpm/npx, `branches: [main]`, `!cancelled()` and the `needs.detect.result` expression, permissions, no hardening on the checkout step) |
+| `.github/verifier-paths`                     | new: the list                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `package.json`                               | `guards:test` gains the self-test                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `.github/SECURITY.md`                        | Supply chain: the base-copy verifier, why its one `pull_request_target` is safe and what it must never gain; residuals: same account, admin bypass `always`, same-named check (probe result), `main`'s cache scope as a third entrant to the existing cache residual                                                                                                                                                                                                                                   |
+| `AGENTS.md`                                  | "Local hooks vs CI merge-gates": `verifiers`, not required until the ruleset names them; "retarget, then push" beside the label rule                                                                                                                                                                                                                                                                                                                                                                   |
+| `ci.yml`                                     | the "not a security boundary" comment points at `verifiers.yml`                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `docs/changelog/<fragment>.md`               | the fragment                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 About 300 changed lines of code and config, tests not counted.
 
@@ -208,7 +218,7 @@ About 300 changed lines of code and config, tests not counted.
 
 1. Create two environments: `verifier-change` (required reviewer: the maintainer; "Prevent
    self-review" off; no secrets) and `verifier-none` (no rules).
-2. After the probes, add `verifiers` and `verifier-change` to "Protect Main"'s required checks.
+2. After the probes, add `verifiers` to "Protect Main"'s required checks.
 
 ## Needs a decision
 
@@ -233,7 +243,7 @@ holes; each is listed once with both sources.
 | 3   | PR file names reach a `run:` line through job outputs; printed names can issue workflow commands (S2, P0)         | holds               | outputs carry only `true`/`false`; no `${{ }}` in `run:`; stop-commands window; lint                     |
 | 4   | `--name-only` quotes non-ASCII and shows only a rename's destination (C3, S3, P0)                                 | holds               | `-z --no-renames`, `quotePath=false`; fail closed; hostile-name cases                                    |
 | 5   | A checker renamed away is then skipped green forever (C3, P1)                                                     | holds               | a missing checker fails; implementation lands after #1111, so no optional entry                          |
-| 6   | Skip labels give the same pass as editing a checker (C4, S8, P1)                                                  | holds               | a skip label sets `changed=true`; label events trigger; hook denies adding one (c)                       |
+| 6   | Skip labels give the same pass as editing a checker (C4, S8, P1)                                                  | holds               | superseded at the fix re-check (A): `verifiers` reads no skip label; hook denies adding one (c)          |
 | 7   | A PR `.gitattributes` `-diff` hides lines from hold-the-bar (C5, P1)                                              | holds               | `attr.tree=<base>`, git ≥ 2.42 asserted; `**/.gitattributes` is a verifier path                          |
 | 8   | Fetch depth and the asynchronous merge ref unspecified; `resolve-pr-base.sh` cannot be reused (C6, P1)            | holds               | full history asserted; own resolver with bounded retry, no fallback                                      |
 | 9   | Hook Bash heuristics stall gate runs that log output, and miss GraphQL, implied POST, worktree paths (C7, S5, P1) | holds               | lexer write-targets only; full deny list; common-dir path matching; "tripwire" wording                   |
@@ -249,3 +259,15 @@ into 12); per-job permissions and `env:` for the branch name (S).
 
 **Outside the diff:** "Protect Main" has an admin bypass in mode `always` (S). AGENTS.md's "enforced
 since DX-5(a)" does not mention it. Not this PR's to change: Needs a decision 2.
+
+### Plan fix re-check (2026-12-17): correctness P0 0 · P1 2; security P0 0 · P1 2
+
+Every round-1 P0 and P1 is closed, except security 8's skip-label half (A below). The fixes
+introduced four P1s; all **hold** and are fixed:
+
+| #   | Finding (lens)                                                                                                                                                                 | Verdict | Change                                                                                                                                                  |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1  | `attr.tree=<base>` cannot be job env (the base is a step's result), and an empty value silently re-reads the PR's `.gitattributes` (C, P1)                                     | holds   | set after the resolver, validated as 40 hex, asserted equal to `HEAD^1` before any diff; the self-test goes through the runner's own setup              |
+| R2  | `GIT_CONFIG_GLOBAL=/dev/null` as job env likely breaks `actions/checkout`'s global config writes (C, P1, unverified for checkout itself)                                       | holds   | hardening sourced by the scripts after checkout, never on the checkout step (linted); `GIT_CONFIG_GLOBAL` is a fresh empty file under `$RUNNER_TEMP`    |
+| A   | Labels belong to an event, not a commit: two runs on one head (a re-run replays the old payload) can pair a skipped-green `verifiers` with a passing `verifier-change` (S, P1) | holds   | one required check: `verifier-change` folded into `verifiers` as its environment; skip labels are not read at all, so every run on a head answers alike |
+| B   | The environment expression did not require `detect` to have succeeded; outputs survive a later failed step (S, P1)                                                             | holds   | `needs.detect.result == 'success' &&` in the expression (linted); checker and `detect` output merged into one stream inside the window                  |
