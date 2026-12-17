@@ -16,8 +16,9 @@ CSS-variable tokens, so a reskin is a token change and both themes are already d
   reserved for meaning (primary actions, destructive, charts, a logged row).
 - **Kid ergonomics as defaults:** interactive targets ≥ 44px, `inputmode="numeric"` on number
   fields, high contrast, generous text size — applied everywhere, no separate "kid mode."
-- **Adaptive / mobile-first:** the kids use this **primarily on phones and tablets**, so design at the
-  narrow width first and let it scale up. Fluid, responsive layouts (Tailwind breakpoints); no
+- **Adaptive / mobile-first:** athletes 13 and up, teens on a gym floor among them, log
+  **primarily on phones and tablets** (only adults hold accounts), so design at the narrow width
+  first and let it scale up. Fluid, responsive layouts (Tailwind breakpoints); no
   desktop-only fixed widths; content wraps/stacks gracefully from ~360px through desktop. UI PRs are
   screenshotted at mobile + tablet + desktop (AGENTS.md) — a layout that only works wide is a defect.
 
@@ -99,7 +100,9 @@ in both themes:
 
 - **The fill carries the state, not the hue.** A ticked ✓ is filled with `done` and is at least 3:1
   against the un-ticked control (`muted`), so it reads in greyscale and to a red-green colour-blind
-  eye. It also sets `aria-pressed` and keeps its accessible name. Under `forced-colors` the fill
+  eye. It also sets `aria-pressed` and keeps its accessible name. The fill and `aria-pressed` follow
+  what is shown, not only what is stored: a logged row whose number is typed over and not yet sent
+  shows an un-ticked ✓ (docs/features/day-page.md, invariant 16). Under `forced-colors` the fill
   disappears, so a ticked ✓ needs a second cue there (a thicker border or a different glyph).
 - **The tint is decoration.** `done-surface` is about 1.1:1 against a card in light and 1.3:1 in
   dark. A done card keeps a `border-done` edge, which is what shows the row's boundary.

@@ -25,20 +25,29 @@ feedback is worth more than another month of guessing:
 - **Beta 0 — the maintainer's household** (re-scoped 2026-11-14: nobody is invited until Beta 1).
   The thinnest slice that is _safe_: isolation, identity, privacy, and
   just enough self-serve to start. **≈ 20–25 PRs.**
-- **Beta 1 — 3–5 families, all the major features.** Program editing, schedules, streaks, invites,
+- **Beta 1 — 3–5 groups, all the major features.** Program editing, schedules, streaks, invites,
   in-place correction. **≈ 20–30 more.**
 
 Everything after that is post-beta (offline, the engine, the MCP, NL logging).
+
+⚠️ **Who it is for, decided 2026-12-16 (maintainer):** mat-plan is a training log for anyone 13 or
+older. Only adults (18 or older) hold accounts. An adult adds athletes, all 13 or older, and a known
+under-13 is never added. This holds from the first invite. In place of a signed consent form, each
+adult will tick "I'm 18 or older, and everyone I add will be 13 or older" at setup or when they
+join, its version and time stored (decided, not built: the 13+ bars below) ([spec D18](../specs/beta-1-g1-first-invited-family.md), § Delta
+10). No birthday or age is asked. On screen, a household is a "Group" and its owner an "Admin"; the
+code keeps its names. Beta 1 is therefore 3–5 groups. Dated text below that says "family" or "kid"
+is kept as written: read it as a group, and as an athlete aged 13–17.
 
 ## Decisions
 
 **Made (Ray, 2026-09-30):**
 
-| Decision         | Choice                       | Consequence                                                                                                                                                                                                                                                                                          |
-| ---------------- | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Offline logging  | **Online-only beta**         | v1.5's PWA/sync phase is the first milestone after beta. On bad wifi a tester may have to retry a save; per-item `client_id` + `ON CONFLICT` makes a retry of the same submit a no-op.                                                                                                               |
-| Who signs in     | **Parents and coaches only** | No child accounts. But a kid tapping their tile on a parent's phone **is** a child using the service, so PRIV-1 still needs a real privacy review — see below. For beta, **only a parent creates a household or an athlete**; a coach joins by a parent's invite (Beta 1).                           |
-| Sign-in provider | **Google only, via Clerk**   | Clerk was already the spec'd choice; this **pulls it forward from v1.5** (spec, plan and AGENTS.md "Stack" are amended in this PR). Facebook and email links wait for a tester to ask. **Sign-up is invitation-only** — an open Google sign-up on a public repo is an open beta, not an invited one. |
+| Decision         | Choice                     | Consequence                                                                                                                                                                                                                                                                                          |
+| ---------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Offline logging  | **Online-only beta**       | v1.5's PWA/sync phase is the first milestone after beta. On bad wifi a tester may have to retry a save; per-item `client_id` + `ON CONFLICT` makes a retry of the same submit a no-op.                                                                                                               |
+| Who signs in     | **Adults only (18+)**      | ⚠️ _Changed 2026-12-16 (maintainer; was "parents and coaches"):_ no child accounts, and every athlete is 13 or older. A 13–17 tapping their tile on an adult's phone **is** a minor using the service, so PRIV-1's review still applies. Only an adult creates a household or an athlete.            |
+| Sign-in provider | **Google only, via Clerk** | Clerk was already the spec'd choice; this **pulls it forward from v1.5** (spec, plan and AGENTS.md "Stack" are amended in this PR). Facebook and email links wait for a tester to ask. **Sign-up is invitation-only** — an open Google sign-up on a public repo is an open beta, not an invited one. |
 
 **To decide — before the work that depends on it:**
 
@@ -611,7 +620,7 @@ revisited against the actual mix, which is a separate exercise.
 `PROG-1`'s order. All worth doing; none of it moves Beta 0 closer. **If the goal is to invite family
 #1, items 1–12 above are the list.**
 
-## Beta 1 — 3–5 families, all the major features
+## Beta 1 — 3–5 groups, all the major features
 
 ### Beta 1 schedule (Gantt): the one chart, updated as work merges
 
@@ -637,7 +646,7 @@ The PR counts are the spec's ([§ Chunks, in order](../specs/beta-1-g1-first-inv
 
 ```mermaid
 gantt
-  title Beta 1 — gate 1 (first invited family), then gate 2 (3–5 families)
+  title Beta 1 — gate 1 (first invited family), then gate 2 (3–5 groups)
   dateFormat YYYY-MM-DD
   axisFormat %b %d
   todayMarker on
@@ -687,8 +696,7 @@ gantt
   Chunk 1 - migration (e)                              :        me, after mc c03, 1d
   Chunk 2 - the thin slice (slice 1)                   :active, ts, after ma, 2d
   Chunk 2w - household setup writer (slice 2)          :crit,   w2h, after ts md, 1d
-  PURGE-1 plan - the scheduled purge                   :active, pg1p, 2026-12-11, 1d
-  PURGE-1 job - dry run, then apply                    :crit,   pg1, after pg1p w2h, 3d
+  PURGE-1 plan - the scheduled purge                   :done,   pg1p, 2026-12-11, 1d
   Lane O - setup and not-linked-yet screens (5a)       :crit, active, o5, after ga lanes, 4d
   Slice 2 - the contract owner's integration PR        :crit,   s2i, after w2h o5, 12h
   Contract owner - e2e admission seam (lane O's O-7)   :crit,   seam, after w2h, 12h
@@ -698,14 +706,27 @@ gantt
   Chunk 2w - days writers (slice 3)                    :        w2d, after s2i mc, 2d
   Chunk 2w - extras (slice 4)                          :        w2x, after w2d, 1d
   Chunk 2w - starter writer (slice 5)                  :        w2s, after w2x me d5, 1d
-  Chunk 1 - migrations (f) to (k), behind the writers  :        m1b, after w2d w2x me, 3d
+  13+ - the direction's docs record                    :active, a13d, 2026-12-17, 1d
+  13+ - deletion and restore confirmed without a form  :        a13e, after a13d, 1d
+  13+ - notice and data inventory                      :        a13n, after a13e, 1d
+  13+ - migration, the tick's version and time         :        a13m, after a13d me, 1d
+  13+ - screen copy, Group and Admin                   :        a13c, after a13n a13m, 1d
+  13+ - the setup tick, with the setup screen          :        a13t, after a13n a13m o5, 1d
+  Chunk 1 - migrations (f) to (k), behind the writers  :        m1b, after w2d w2x me a13m, 3d
   Chunk 1 - migrations (l) and (m), if adopted         :        mlm, after m1b, 1d
   Lane L - the day page, two seats (3a)                :active, l3, after ga lanes, 8d
   Lane P - the programs pages (4a)                     :active, p4, after ga lanes, 8d
   Lane O - documents and tests that need no contract   :active, o0, after lanes, 4d
   Lane O - the starter screen (5a)                     :        o5s, after o5, 4d
-  Chunk 6 - the invite week                            :crit,   iw, after w2s mlm l3 p4 o0 o5s hh, 7d
-  Invite family 1                                      :milestone, inv, after iw ops3 clerk pg1, 0d
+  Chunk 6 - the invite week                            :crit,   iw, after w2s mlm l3 p4 o0 o5s hh a13c a13t, 7d
+  Invite family 1                                      :milestone, inv, after iw ops3 clerk, 0d
+
+  section After the invite - from MANUAL-1
+  Admit screen - core, operator gate, screen (3 PRs)   :        adm, after inv, 4d
+  Deletion asked in the app - DEL-1 (7 PRs)            :        del, after inv, 8d
+  Second adult joins - plan and 6 PRs (from G2)        :        join, after inv, 8d
+  Household rename, the name shown (2 PRs)             :        ren, after inv, 2d
+  PURGE-1 PR 1 - the scheduler                         :        pg1, after inv, 2d
 
   section G1b - the weight work
   Chunk 7 - G1b migrations                             :        m7, after mlm, 4d
@@ -713,13 +734,13 @@ gantt
   Chunk 8 - catalog                                    :        cat, after m7, 4d
   Chunk 9 - weights screens                            :        wt, after cat g1f, 7d
 
-  section G2 - 3-5 families
+  section G2 - 3-5 groups
   G2 spec and prototype                                :        g2s, after ga ri, 6d
   G2 first slice - a streak number on the day page     :        g2a, after inv g2s, 5d
   G2 new routes - History, Progress                    :        g2n, after g2a, 16d
-  G2 on shared surfaces - Last time, copy, invites     :        g2p, after g2a, 9d
+  G2 on shared surfaces - Last time, copy              :        g2p, after g2a, 9d
   Two weeks of use, then the feedback check-in         :        use, after inv, 14d
-  Widen to 3-5 families                                :milestone, wide, after g2n g2p use, 0d
+  Widen to 3-5 groups                                  :milestone, wide, after g2n g2p use adm del join, 0d
 ```
 
 **How to read and update it:**
@@ -730,8 +751,9 @@ gantt
   - `crit`: on the critical path, or a gate held by the maintainer.
 - **Dependencies are `after`,** so moving one bar's dates moves everything behind it. Every `after`
   names a bar above it. Chunk 0's are its plan's table (§ The PRs), edge for edge.
-- **The migration queue is one serial queue, drawn as seven bars and then chunk 7,** because its
-  letters wait on different things. Its order is (a), (d), (b), (c), (e): (d) moved up so that
+- **The migration queue is one serial queue, drawn as eight bars and then chunk 7,** because its
+  letters wait on different things. Its order is (a), (d), (b), (c), (e), then the 13+ tick's
+  migration (`a13m`, 2026-12-16), then (f) to (k): (d) moved up so that
   household setup can be slice 2. (a) waits for O4's test, which every later migration PR edits.
   (c) waits for lane O's runbook entries, because it edits the same file. The thin slice waits for
   (a) alone, and each writer bar for its own letters. Letters (f) to (k) wait for the writers.
@@ -750,8 +772,8 @@ gantt
   - migration (d) seen applied, and the setup case green on both runners;
   - the integration PR merged, and lane O's e2e green on the live setup screen.
 - **The milestone proves the capability, with a test admission.** It is not leave to invite the
-  first family. That still waits for every launch gate, among them O5's checklist and the signed
-  form, which comes back before a child is added (spec D18).
+  first family. That still waits for every launch gate, among them O5's checklist and the 13+
+  tick at setup, which replaced the signed form on 2026-12-16 (spec D18).
 - **(l) and (m) are drawn as adopted.** If chunk 1's plan adopts the EXCLUDE, they are part of
   slice 3 and the invite week waits for them. If it does not, they do not exist: the bar is deleted,
   and what named it names (f) to (k).
@@ -763,7 +785,18 @@ gantt
   same way, at its own Gate B, inside these bars: its integration PR takes a slot in the writer
   queue, and its lane's e2e follows. So there is no integration bar at the end.
 - **The invite waits for every gate it has:** the writers, the migrations, all three lanes and lane
-  O's documents, then the invite week, the `OPS-3` drill, `PURGE-1`'s job and The Daily Five.
+  O's documents, the 13+ direction's bars (spec § Delta 10), then the invite week, the `OPS-3`
+  drill and The Daily Five. ⚠️ _Changed
+  2026-12-16:_ `PURGE-1`'s job left the invite's path; its PR 2 is dropped and PR 1 follows the
+  invite (spec § Delta 9).
+- **"After the invite" is what `MANUAL-1` moved into Beta 1** (maintainer, 2026-12-16; spec
+  § Delta 9). The widening waits for the Admit screen and deletion asked in the app, and, as gate
+  2's exit box "A second adult joins by invitation" already had it, for the second adult's join.
+  Nothing waits for the household rename or `PURGE-1`'s scheduler. The rename, `DEL-1`'s household
+  screen and the join's screen share lane O's settings surface: they run there one after another,
+  and the chart draws each at its earliest start. The
+  first of the Admit screen and the join to start re-hosts the admit core that both need; the chart
+  cannot draw "whichever is first", so both start at the invite.
 - **G1b and G2 hold nothing of each other's** (spec § Delta 2). No G2 bar waits for a G1b bar, and
   none the other way: each is drawn at its own earliest start. Where chunk 9 and a G2 bar overlap on
   a surface they share, the order book runs them one after the other, whichever is ready first.
@@ -781,7 +814,7 @@ The G1 spec, signed off on 2026-11-30, re-cut all of it, so the list is gone;
 - **Who builds what at the same time:** [§ Lanes for Beta 1](#lanes-for-beta-1-vertical-slicing).
 - **When:** the chart above.
 
-**Gate 2, 3 to 5 families, has no spec yet.** The family invited at G1a uses the app for two weeks,
+**Gate 2, 3 to 5 groups, has no spec yet.** The family invited at G1a uses the app for two weeks,
 and the maintainer's read of their feedback decides the widening. That check-in is a step, not an
 afterthought: it is the reason for the beta.
 
@@ -790,16 +823,18 @@ afterthought: it is the reason for the beta.
 - **In gate 1:** parts of `ASSIGN-1`, `ONB-2`, `OPS-3`, `MOV-1`, `V1-32` and `CAT-3` A3 (the
   [`BETA1-G1`](../plan.md#beta1-g1) row).
 - **Given to gate 2 by the spec's § Out of scope:** streaks and excused days (`MOT-1`), the history
-  feed (the old list's `FEED-0`), in-app invites with roles and confirm-it's-you, rotation, program
-  copy and archive (`CLONE-1`'s remainder, `RETIRE-1`), the item note, "Last time", and the audit
-  table. `HIST-1` stays deferred (spec § Delta 1).
+  feed (the old list's `FEED-0`), in-app invites with roles and confirm-it's-you (⚠️ the join,
+  revoke and step-up on invite moved to just after the invite, 2026-12-16), rotation, program copy
+  and archive (`CLONE-1`'s remainder, `RETIRE-1`), the item note, "Last time", and the audit table.
+  `HIST-1` stays deferred (spec § Delta 1).
 - **Placed by nothing yet:** `PICK-1` PR 4, structured worn load (`GAP-3` PR 4b), `SCHED-1` 1b, 1d
   and 1e, `ASSIGN-READ`, `V1-22` A4-3c, A4-4 and chunk 3's verdict, `PROGS-1`, `PROGS-2`, `TGT-1`,
   changing a superset mid-workout, `ITEM-1` with `ACT-1`, `V1-16`, `CAT-4`, `CAT-5`, `PROF-1`'s
-  rename and archive, `V1-24`'s in-place corrections, self-serve deletion and client-side Sentry.
-  Some of these may have shipped in Beta 0 under another id; this PR did not check each one. Each
-  keeps its row in [plan.md](../plan.md), and G2's spec gives it a place, defers it or marks it
-  done. The older bullet list that sat under the ordering list went with it, on the same terms.
+  rename and archive, `V1-24`'s in-place corrections and client-side Sentry. Self-serve deletion
+  (`DEL-1`) is placed after the invite (spec § Delta 9). Some of these may have shipped in Beta 0
+  under another id; this PR did not check each one. Each keeps its row in [plan.md](../plan.md), and
+  G2's spec gives it a place, defers it or marks it done. The older bullet list that sat under the
+  ordering list went with it, on the same terms.
 
 ### Lanes for Beta 1 (vertical slicing)
 
@@ -888,9 +923,9 @@ first entry.
 - **Slice 5 is last because it alone waits for the maintainer:** `copyStarter` and the starter's
   first line wait for The Daily Five's confirmation.
 - **What gates the invite without being on the path starts now:** lane O's documents, the `OPS-3`
-  drill, `PURGE-1`'s plan and job (the waitlist and unused invitations cleared on a schedule,
-  [row](../plan.md#purge-1); added 2026-12-11), and the check of the spec's assumption A3 need no contract
-  ([parallel-work](../parallel-work.md) → "Start the hidden gates early").
+  drill and the check of the spec's assumption A3 need no contract
+  ([parallel-work](../parallel-work.md) → "Start the hidden gates early"). `PURGE-1` was one from
+  2026-12-11 until 2026-12-16, when it left the invite's path ([row](../plan.md#purge-1)).
 
 **The migration queue's order is (a), (d), (b), (c), (e), then (f) to (k).** The letters keep the
 names the spec gives them; only the queue's order changes. **(d) can take any slot after (a):** it
@@ -954,7 +989,7 @@ against its fixture until the answer lands.
 | Composing pages: `app/p/[profileId]/page.tsx`, `app/p/page.tsx`                                                                                                                          | Contract owner, integration                              | A lane builds in its own files; integration mounts them                                                                                                                                                                                                                                                           |
 | Live action wiring: `PROGRAM_ACTIONS` in `app/programs/actions.contract.ts`; the `dayActions` object the day's composing page builds                                                     | Contract owner, the writer's own PR                      | A route file in lane P's list passes the whole actions object, so wiring a member needs no route edit. If one does, it is an integration step, ordered with lane P                                                                                                                                                |
 | The preview registry and the pending-screen list, under `app/design/program/`                                                                                                            | Contract owner                                           | ⚠️ A lane PR that added its screen here would owe `program-contract.md`, and all three lanes would. So the plan's PR 10 registers every G1a screen by path before the lanes start, from the dry run's lists. A screen found later is a contract request                                                           |
-| `docs/privacy/` (the inventory and the notice)                                                                                                                                           | Contract owner, the migration queue                      | Each line rides with the migration that adds its column. O4's lines that have no column (the signed form as a processor, an invitee's email at the sign-in provider, the waitlist's retention) ride with migration (d)                                                                                            |
+| `docs/privacy/` (the inventory and the notice)                                                                                                                                           | Contract owner, the migration queue                      | Each line rides with the migration that adds its column. O4's lines that have no column (the signed form as a processor, ⚠️ dropped 2026-12-16 by spec § Delta 10, an invitee's email at the sign-in provider, the waitlist's retention) ride with migration (d)                                                  |
 | O4's test                                                                                                                                                                                | Lane O builds it; then the migration queue owns the file | It is a file of its own, merged before migration (a) opens, because every later migration PR edits its list. If it has to sit in `verify/erasure.ts`, the migration queue builds it instead                                                                                                                       |
 | `docs/runbooks.md`                                                                                                                                                                       | Contract owner, the migration queue                      | One open PR at a time. Lane O's O5 sections merge first, in one PR, before migration (c) opens. After that only the migration queue edits it. A lane O section that misses that slot waits for (c) to merge. The admission correction's weekly-purge line is the contract owner's own edit, ordered with the rest |
 | `day-page.reads.test.ts`                                                                                                                                                                 | Contract owner                                           | It pins the resolver's round trips, so a writer PR changes it. The plan's PR 11 moved it to `day-writers.md` with the rest (2026-12-09)                                                                                                                                                                           |
@@ -1107,14 +1142,14 @@ reason. Sequencing changes nothing but the order book.
 
 A provisional order, and the surface each slice would land on:
 
-| Order | Slice                                           | Lands on           | Would be                                               |
-| ----- | ----------------------------------------------- | ------------------ | ------------------------------------------------------ |
-| 1     | The streak (`MOT-1`)                            | The day page       | Lane L, over a verdict the contract owner's data gives |
-| 2     | History                                         | A new route        | A new lane, with its own directory and guide           |
-| 3     | Progress, with the streak's calendar            | A new route        | A new lane, the same way                               |
-| 4     | The "Last time" sheet                           | The day page       | Lane L, in the day page's next free slot               |
-| 5     | Program copy and archive                        | The programs pages | Lane P, in the programs pages' next free slot          |
-| 6     | Member invites, with roles and confirm-it's-you | Setup and settings | Lane O, in settings' next free slot                    |
+| Order | Slice                                           | Lands on           | Would be                                                                                                                                                                                                                                                                               |
+| ----- | ----------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | The streak (`MOT-1`)                            | The day page       | Lane L, over a verdict the contract owner's data gives                                                                                                                                                                                                                                 |
+| 2     | History                                         | A new route        | A new lane, with its own directory and guide                                                                                                                                                                                                                                           |
+| 3     | Progress, with the streak's calendar            | A new route        | A new lane, the same way                                                                                                                                                                                                                                                               |
+| 4     | The "Last time" sheet                           | The day page       | Lane L, in the day page's next free slot                                                                                                                                                                                                                                               |
+| 5     | Program copy and archive                        | The programs pages | Lane P, in the programs pages' next free slot                                                                                                                                                                                                                                          |
+| 6     | Member invites, with roles and confirm-it's-you | Setup and settings | Lane O, in settings' next free slot. ⚠️ _Changed 2026-12-16 (spec § Delta 9):_ joining, revoking an invite and step-up on invite left this slot for the first free one after the invite. Roles and member removal stay here; until then joiners are owners and removal is a correction |
 
 **G2's spec owes, before any of it is built:** its own frozen contract and fixture inventory;
 `MOT-1`'s settle mechanism, its snapshot and its reason rule; an occurrence that crosses G2's first
@@ -1190,7 +1225,7 @@ its O5 checklist, the invite week, and the two weeks of use._
 **Gate 1b, the weight work,** gates neither the invite nor gate 2 (spec § Delta 2). Its criteria are
 checked at its own release.
 
-**Gate 2. Widen to 3 to 5 families when** (provisional until G2 has a spec):
+**Gate 2. Widen to 3 to 5 groups when** (provisional until G2 has a spec):
 
 - [ ] The invited family has used the app for two weeks, and the maintainer has read their feedback
       and decided to widen.
@@ -1200,7 +1235,11 @@ checked at its own release.
 - [ ] A second adult joins by invitation; the invite is single-use and expires; only an owner can
       invite, remove or delete; those actions and export require step-up. ⚠️ _Changed 2026-11-30:_
       at G1 the first family's second adult is bound by the `household-claim` correction, as an
-      owner (spec D17). In-app invites, roles and confirm-it's-you are G2.
+      owner (spec D17). In-app invites, roles and confirm-it's-you are G2. ⚠️ _Changed 2026-12-16
+      (spec § Delta 9):_ the join, revoking an invite and step-up on invite come in the first free
+      slot after the invite. Joiners stay owners, and removing a member stays a guarded correction
+      until G2's member slot (§ G2, provisionally, row 6). That correction is still to be written
+      (`MANUAL-1` A4).
 - [ ] Every logged thing can be corrected or deleted in the app. ⚠️ _Changed 2026-11-30:_ a schedule
       change has no Undo (spec § Delta 2). The way back from a move is Move back, and from Change
       days it is Change days again.
@@ -1208,7 +1247,14 @@ checked at its own release.
       values. ⚠️ _Changed 2026-11-30:_ the audit table is G2 (spec § Out of scope). The G1 spec does
       not place client-side Sentry; G2's spec does, or defers it.
 - [ ] Recovery and member-removal runbooks exist and were walked once. ⚠️ _Changed 2026-11-30:_
-      account recovery is G1a (O5). Member removal arrives with in-app invites, at G2.
+      account recovery is G1a (O5). Member removal arrives with in-app invites, at G2. ⚠️ _Changed
+      2026-12-16 (spec § Delta 9):_ until G2's member slot, removing a member is a guarded correction,
+      still to be written (`MANUAL-1` A4), so its runbook is that correction's.
+- [ ] Every stopgap whose replacement has shipped is gone. ⚠️ _Added 2026-12-16 (maintainer):_ each
+      stopgap retires with the feature that replaces it, and that feature's plan lists what it
+      removes (the script, its runbook section, its tests) and its PR deletes them. The pairs are in
+      [`MANUAL-1`](../specs/manual-1-what-is-still-done-by-hand.md) → "Stopgaps and what retires
+      them".
 
 ## Risks
 

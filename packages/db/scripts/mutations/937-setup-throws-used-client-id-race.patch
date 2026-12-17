@@ -1,0 +1,11 @@
+diff --git a/packages/db/src/writers/setup/setup-household.ts b/packages/db/src/writers/setup/setup-household.ts
+--- a/packages/db/src/writers/setup/setup-household.ts
++++ b/packages/db/src/writers/setup/setup-household.ts
+@@ -167,7 +167,6 @@
+ /** The unique indexes a lost setup race can hit, each answered by the re-read, never thrown. */
+ const LOST_RACE_INDEXES = [
+   HOUSEHOLD_MEMBER_CLERK_USER_UNIQUE_INDEX,
+-  ADMISSION_USED_CLIENT_ID_UNIQUE_INDEX,
+ ];
+ 
+ /** Thrown inside the transaction when the conditional update consumed nothing: rolls it back. */

@@ -1032,21 +1032,26 @@ under its own CAT-3 heading).
   `Transport` (`day`, `programs`, `readDay`) and assert what they answer and what the day then
   reads. It never holds an id: it reads the day and finds an item and a row by name, through
   `exactlyOne`. It never names a Server Action, `FormData` or a module path, so a second transport
-  (ADR 0010) can drive the same table. `as` is a login (`owner`, or `no-household`), never a profile.
+  (ADR 0010) can drive the same table. `as` is a login (`owner`, `no-household`, and setup's
+  `invited` and `join-invited`), never a profile. `setup` is the setup screen's object (chunk 2w 2w1).
 - **The real runner** (`real-runner.test.ts`) builds the transport from the day page's object (pinned
   to `page.tsx`, member for member), `PROGRAM_ACTIONS` and `getDayPlan`, over a migrated PGlite
   seeded by `seedTestHousehold` (`packages/db/scripts/verify/test-database.ts`, built with
   `pglite.ts`, the bootstrap `db:verify` uses too). It mocks only the edges: the DB client (handed a gate,
-  `gate.ts`), Clerk's `auth()` and `clerkIsConfigured`, the session bypass (off), the limiter's
-  check, today's date and `next/cache`. The household resolver, the DAL, the writers and the day's
+  `gate.ts`), Clerk's `auth()` and `clerkIsConfigured`, Clerk's `getUser` (a verified primary
+  address for each setup login, which `run` admits first with `admitForCase`), the session bypass
+  (off), the limiter's check, today's date and `next/cache`. The household resolver, the DAL, the writers and the day's
   resolver run for real. Its real-only members are `programs` and `programNamed` (a program's
   public id by its name), `stored` (plain SQL on the ungated handle: every set row of an entry with
   its set number, liveness, reps and quantities, and their stored origin columns; whether an entry is hidden at an exact token, and
-  why; a count of `entries` and `program_assignments`), `session` and `withNoDatabase` (a refusal
+  why; a count of `entries` and `program_assignments`; a count of households, and the signed-in
+  login's admission as stored), `session` and `withNoDatabase` (a refusal
   run with the database cut away). A case may only start on the seeded world (`SEEDED_SOURCE`);
   any other `from` fails by name.
 - **The fake runner** (`fake-runner.test.ts`) builds it from the preview route's day fake over the
-  case's fixture. Only a test file may import the fakes and fixtures outside the preview route
+  case's fixture, and `setup` from the setup fake seeded with the login's state (`SETUP_CALLER`), so
+  a setup case may run there signed in as a login with no household; no other such case may. Only a
+  test file may import the fakes and fixtures outside the preview route
   (`app/design/program/fakes.test.ts`), so the fake transport lives in `fake-runner.test.ts` and
   `Case.from` is a string each runner checks.
 - **The gate is the control.** A case green with the gate cut whole was never reaching a database;
@@ -1060,7 +1065,8 @@ under its own CAT-3 heading).
 - **The isolation contract (P19):** one database per runner file, and every case runs alone, sets
   up its own preconditions and gives the same answer in any order. E1 and its controls are the one
   ordered scenario. The first writer PR that adds a case changing shared household, assignment or
-  history state picks the strategy first (P19's three; an owed line in `owed.test.ts`).
+  history state picks the strategy first (P19's three; an owed line in `owed.test.ts`). The setup
+  cases (2w1) change no shared state: each signs in as its own login, from its own admission.
 - **The one edge into `packages/db/scripts`** is `real-runner.test.ts` onto
   `scripts/verify/test-database.ts`, pinned in `apps/web/test/program-imports.test.ts`, with what
   that module reaches held to the bootstrap and `packages/db/src`.
@@ -1078,7 +1084,7 @@ file; this is where to find it.
   names or that its writer PR flips (chunk 2a: `amended-replay` for RG37, `copied-fill` for RG07 and
   RG20); nothing else changes the file. Chunk 2b flipped `stored-value-origins` and `unticked-read`
   with RG08 and RG11 (RG07 waits on `copied-fill`), beside the L5 contract case
-  `untick-reload-retick`. The real runner fails an `RG` case whose steps never call its action. An
+  `untick-reload-retick`; chunk 2w's 2w1 flipped `setup` with RG10 and RG48. The real runner fails an `RG` case whose steps never call its action. An
   `RG` case's file is its id in lower case (`rg08.ts` holds RG08; file names are kebab-case), held
   by `fake-runner.test.ts`'s case-file check with its controls (chunk 2 plan D9). A component or
   correction entry is its owner's test, titled with the id.

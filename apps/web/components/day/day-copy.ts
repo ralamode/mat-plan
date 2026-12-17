@@ -32,6 +32,8 @@ function onDaySaid(day: string, today: string): string {
 
 /** P2's Move back, which its accessible name starts with. */
 const MOVE_BACK = 'Move back';
+/** Change's line while a typed number is not saved (`DAY_COPY.change.notSaved`). */
+const NOT_SAVED_LEAD = 'Not saved yet. Was';
 
 /**
  * The day screen's words (FAM-1 step 13), defined once so the components and their tests read the
@@ -231,7 +233,12 @@ export const DAY_COPY = {
   change: {
     changed: (from: string, to: string) => `Changed ${from} → ${to}`,
     changedBack: (to: string) => `Changed back to ${to}`,
-    notSaved: (was: string) => `Not saved. Was ${was}.`,
+    /**
+     * The opening of `notSaved`, which tests match on, so a reworded line moves them with it. "yet":
+     * this is a number still being typed, not a refusal ("Not saved." opens those: `closed`).
+     */
+    notSavedLead: NOT_SAVED_LEAD,
+    notSaved: (was: string) => `${NOT_SAVED_LEAD} ${was}.`,
     failed: (still: string) => `Couldn’t save. Still ${still}.`,
     undoFailed: (still: string) => `Couldn’t undo. Still ${still}.`,
     kept: {

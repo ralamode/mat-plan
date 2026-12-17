@@ -20,9 +20,9 @@ g() { git -c user.email=t@t -c user.name=t "$@"; }
 # Origin: main carries the scripts under test; refs/pull/7/head is the hostile PR.
 git init -q --bare -b main "$tmp/origin.git"
 g clone -q "$tmp/origin.git" "$tmp/seed" 2>/dev/null
-mkdir -p "$tmp/seed/.github/scripts" "$tmp/seed/.claude/skills/hold-the-bar"
+mkdir -p "$tmp/seed/.github/scripts"
 cp "$here/review-prefetch.sh" "$tmp/seed/.github/scripts/"
-cp "$real/.claude/skills/hold-the-bar/check.sh" "$tmp/seed/.claude/skills/hold-the-bar/"
+cp "$real/.github/scripts/hold-the-bar.mjs" "$real/.github/scripts/default-base.mjs" "$tmp/seed/.github/scripts/"
 cp "$real/.github/scripts/check-feature-guides.mjs" "$tmp/seed/.github/scripts/"
 echo base >"$tmp/seed/f" && echo rules >"$tmp/seed/AGENTS.md" # a bar file the PR leaves alone
 (cd "$tmp/seed" && g add -A && g commit -qm base && g branch -M main && g push -q origin main)

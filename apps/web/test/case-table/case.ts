@@ -5,6 +5,7 @@ import type {
   DayRow,
   DayWorkout,
   ProgramActions,
+  SetupActions,
 } from '@mat-plan/shared';
 
 /**
@@ -43,9 +44,29 @@ export type StoredSet = {
   }[];
 };
 
+/**
+ * One admission as the database holds it (the real runner's direct read; re-typed, as
+ * {@link StoredSet} is). `household` is named from the signed-in login's memberships.
+ */
+export type StoredAdmission = {
+  used: boolean;
+  usedClientId: string | null;
+  /** `true` once the email is NULL: K13 clears it on use. */
+  emailCleared: boolean;
+  household: 'none' | 'the seed' | 'the caller’s' | 'another';
+};
+
+/** `SetupActions`' members: the one write a login with no household is meant to reach. */
+export const SETUP_MEMBERS = ['setupHousehold'] as const satisfies readonly (keyof SetupActions)[];
+
 export type Transport = {
   /** The object a day screen is handed. */
   day: DayActions;
+  /**
+   * The setup screen's object (chunk 2w 2w1): the Server Action on the real runner; on the fake,
+   * the setup fake seeded with the signed-in login's state (`fake-runner.test.ts`).
+   */
+  setup: SetupActions;
   /** Real only in PR 6: the day fake and the program fake share no state. */
   programs?: ProgramActions;
   /** Real only: a fixture program's public id, by its name. */
@@ -70,6 +91,10 @@ export type Transport = {
      * an update in place; a refusal on another table needs that table counted first.
      */
     counts(): Promise<{ entries: number; assignments: number }>;
+    /** Every household, live or not (a setup case's "one household"). */
+    households(): Promise<number>;
+    /** The admission the runner gave the signed-in login (an `invited` or `join-invited` case). */
+    admission(): Promise<StoredAdmission>;
   };
   /**
    * Real only: run `call` with the database cut away (control E2 (c)), for a refusal that must need
@@ -86,11 +111,16 @@ export type Case = {
   /** `tick-read-untick` here; an RG id in PR 10's register. */
   id: string;
   /** The member the case is about. A setup call (Put on before a ✓) does not count. */
-  action: keyof DayActions | keyof ProgramActions;
+  action: keyof DayActions | keyof ProgramActions | keyof SetupActions;
   /** Only an action entry has a case (P70); a component or correction entry is its owner's test. */
   layer: 'action';
-  /** Who is signed in: a login, never a profile. Anything but `owner` is real only. */
-  as: 'owner' | 'no-household';
+  /**
+   * Who is signed in: a login, never a profile. `invited` holds a live create admission and
+   * `join-invited` only a join admission to the seed household (RG48); the real runner admits each,
+   * and Clerk answers each a verified primary address. Anything but `owner` is real only, except
+   * a setup case: the setup fake is seeded with the login's state, so it models who is signed in.
+   */
+  as: 'owner' | 'no-household' | 'invited' | 'join-invited';
   /**
    * Whose world, athlete and day it starts on: a `DAY_PLAN_FIXTURE_SOURCES` name. A string, checked
    * by each runner as it starts the case: outside the preview route, only a test file may import the

@@ -52,7 +52,7 @@ lane-o-onboarding-and-ops:
 
 # Beta 1, gate 1 — the first invited family
 
-> **Status: signed off by the maintainer, 2026-11-30; two Deltas the same day (§ Delta 2, then § Delta 1), a third that changes only the lanes' file lists (§ Delta 3), a fourth on 2026-12-01 for admission (§ Delta 4), and a fifth the same day for chunk 1's merged letters and five launch answers (§ Delta 5); a sixth on 2026-12-09 for the contract freeze (§ Delta 6); a seventh on 2026-12-10 for what the freeze left owed (§ Delta 7); an eighth on 2026-12-11 for the thin slice's share of the live ✓ (§ Delta 8).** Panelled by eight lenses, with a
+> **Status: signed off by the maintainer, 2026-11-30; two Deltas the same day (§ Delta 2, then § Delta 1), a third that changes only the lanes' file lists (§ Delta 3), a fourth on 2026-12-01 for admission (§ Delta 4), and a fifth the same day for chunk 1's merged letters and five launch answers (§ Delta 5); a sixth on 2026-12-09 for the contract freeze (§ Delta 6); a seventh on 2026-12-10 for what the freeze left owed (§ Delta 7); an eighth on 2026-12-11 for the thin slice's share of the live ✓ (§ Delta 8); a ninth on 2026-12-16 for what Beta 1 builds after the invite (§ Delta 9); a tenth the same day for who mat-plan is for: athletes 13 or older, accounts for adults only (§ Delta 10).** Panelled by eight lenses, with a
 > second pass by the four whose findings reshaped it. The maintainer answered the three questions the
 > panel raised, and every finding is reconciled (§ Review-response log). This is the
 > engineering spec for the first household outside the maintainer's own. It executes a product scope
@@ -64,6 +64,98 @@ lane-o-onboarding-and-ops:
 > items: no profile is tied to a login, no age rule is added, and no athlete is pinned to a household
 > (the setup screen binds a login, as AUTH-1 does). `IMPORT-1` and `MCP-1` come after Beta 1.
 > Streaks (`MOT-1`) are gate 2, and read this spec's move facts._
+
+## Delta 2026-12-16 (10) — athletes are 13 or older, and a tick replaces the signed form
+
+**Source.** The maintainer's decision of 2026-12-16 on who mat-plan is for. It answers § Delta 9's
+items 2 and 5. Each changed body line is marked ⚠️ _Changed 2026-12-16, see § Delta 10._
+
+_Roadmap alignment (2026-12-16): the tick is a statement an adult makes, not an age rule. Nothing is
+allowed or refused by age, so `ID-1` item 5 holds. No birthday or age is stored, so O3 holds._
+
+1. **mat-plan is a training log for anyone 13 or older.** Only adults (18 or older) hold accounts.
+   An adult adds athletes, all 13 or older, and a known under-13 is never added. This holds from
+   the first invite, for the invited family and the maintainer's own household alike.
+2. **`kind` keeps its values, `kid` and `adult`,** and now means 13–17 or 18 or older. On screen the
+   choice reads "13–17" or "18 or older". L17's weigh-in wording holds, now for a 13–17's profile.
+3. **D18 becomes a tick.** At setup, and when another adult joins, each adult ticks "I'm 18 or
+   older, and everyone I add will be 13 or older". Its version and time are stored per adult, in a
+   shape decided by the plan of the PR that stores them. No signed form exists, so nothing is held in
+   Google Drive, and § Delta 5's launch answer 3 is superseded. The tick's criteria (its wording
+   version, its storage, setup and join) are written before the PRs that build it.
+4. **Households created before the tick ships get no tick.** Today that is only the maintainer's
+   own. The gap is recorded, not filled. _(maintainer, 2026-12-17)_ A second gap sits beside it: an
+   adult attached to a household by the `household-claim` correction before the in-app join ships
+   ticks nothing. They are not asked to tick at their first sign-in, and the claim is not refused.
+   That gap closes when the join screen ships, because joiners tick there.
+5. **Who confirms a deletion or a restore** _(maintainer, 2026-12-17)_. Any admin may ask for the
+   household's deletion, and confirms their own request. An adult's deletion of their own profile
+   is confirmed by that adult. A restore goes only to the admin who asked, by email to an address
+   kept from the request until the restore point is deleted (the 7-day pause plus 7 days, about 14
+   days), then deleted. That address is one new retained value: the notice and data inventory PR
+   will list it, with its own line in the notice, and settle where it is held and who deletes it. Confirming happens signed in to
+   the app (`DEL-1`). Until `DEL-1` ships, it is an email from the person's own sign-in address,
+   confirmed by a reply from that same address. An under-13 athlete the operator learns of is erased
+   through the existing erasure path, and the admin is told.
+6. **On screen only,** a household is a "Group" and its owner an "Admin". The code, the tables and
+   the `'owner'` role keep their names. Gate 2 is 3 to 5 groups.
+7. **The privacy notice ships with the first invite** and is amended after a legal read. Nothing
+   here claims the statement is legally sufficient.
+
+- **The body:** D18; O4's new stores; O5's withdrawal runbook; § Where this sits (gate 2); § Out of
+  scope's consent record; § Launch and rollback.
+- **Unchanged:** every chunk and size; O3; L17 and its test; the family program's reads.
+
+## Delta 2026-12-16 (9) — what Beta 1 builds after the invite, from `MANUAL-1`
+
+**Source.** The maintainer's answers, 2026-12-16, to questions on which of
+[`MANUAL-1`](./manual-1-what-is-still-done-by-hand.md)'s by-hand processes Beta 1 turns into the
+app. Each answer was the one proposed. **Nothing in gate 1 changes:** no G1a criterion, chunk, shape
+or size moves, and chunk 2w's admit correction (2w2) is built as approved. All the new work lands
+after "Invite family 1"; the [milestone](../milestones/beta-1.md) holds its order and chart, and
+which of it "Widen to 3–5" waits for. Each changed body line is marked
+⚠️ _Changed 2026-12-16, see § Delta 9._
+
+_Roadmap alignment (2026-12-16): advances `MANUAL-1` (rows A1, A3 to A5, B1, B2, D1, D2, E1),
+`DEL-1` and `PURGE-1`. Joining relies on one household per person only inside the resolver (`ID-1`
+item 3); a pending deletion is keyed on the household's or the profile's own id (items 3 and 4); no
+age logic (item 5). Checked against the private roadmap: nothing to add here._
+
+1. **The first family is admitted by the CLI.** 2w2 is built as approved (§ Delta 4, D7). After the
+   invite and before the widening, an **operator Admit screen** replaces the CLI, in three PRs: the
+   admit core re-hosted as a runtime module with the CLI as its wrapper; an operator gate (an
+   allowlist of user ids plus step-up); the screen. Its privacy conditions: no household id in the
+   operator's input, with a boundary test; "has an account" and "holds a join admission" collapse
+   into one refusal; an inventory line for the allowlist; and a scrub test that a Clerk error
+   carrying the address never reaches Sentry or the logs. `--recover`, `--fresh` and `--remove` stay
+   on the CLI. Its plan adds the operator kind to ADR 0010 § 1.
+2. **Deleting a household or an athlete is asked for in the app** (`DEL-1`), after the invite and
+   before the widening, in seven PRs: the request, a 7-day pending state and Cancel. During the
+   pause the household works normally, with a banner, and export keeps working. Only the adult who
+   asked can cancel in the app; anyone else writes to the operator, who settles it; how a request
+   is confirmed is § Delta 10 item 5. **The day-7 erase stays the
+   operator's guarded `PRIV-3` run** in Beta 1; automating it is the Pilot's.
+3. **The household can be renamed in Household settings** after the invite, and the name is shown
+   there, in two PRs.
+4. **The second adult joins in the app,** in the first free slot after the invite: G2's last slice
+   moves earlier. It brings joining, revoking a pending invite and step-up on invite, with their
+   privacy rules: join admissions in the household's erasure graph with a proof, deleted with their
+   invitations by a deletion request, which also blocks new invites; their own purge rule; the
+   notice's "never asks you to type an email address" changed; and the invitee told who holds
+   their address and why. Joiners stay owners (D17), and removing a member stays a correction, one
+   still to be written (`MANUAL-1` A4). Until the join ships, a co-parent is bound by
+   `household-claim` (D17).
+5. **Consent is superseded** by the 13+ direction, recorded in § Delta 10.
+6. **`PURGE-1` leaves the invite's path.** Its PR 2, the waitlist half, is dropped; the entries from
+   before the waitlist closed are cleared once by hand. PR 1, the scheduler, is built after the
+   invite. Unused admissions follow option A: a reminder, and a person deletes.
+7. **No ADR 0010 amendment now.** Each line lands with the PR that needs it.
+8. **A stopgap retires with its replacement** (the CLI admit, `household-claim`, the operator-run
+   erase, calendar reminders): `MANUAL-1` names each pair, and Beta 1's exit criteria check it.
+
+- **The body:** D17; § Out of scope; § Delta 4's join admission and setup's reserved `joined`
+  result (joiners are owners, not members).
+- **Unchanged:** every G1 criterion, chunk and size; § Delta 4's admit correction.
 
 ## Delta 2026-12-11 (8) — the thin slice carries the live ✓'s origins and copy
 
@@ -398,7 +490,8 @@ _Roadmap alignment (2026-12-01): advances Beta 1's first gate; the merged migrat
 2. **Waitlist retention.** An entry is removed when its invitation is sent. Entries
    still waiting are removed every 30 days.
 3. **One signed consent form per household, not per child.** The form must still
-   come back before any child is added, and is held off-app as D18 states.
+   come back before any child is added, and is held off-app as D18 states. ⚠️ _Superseded
+   2026-12-16, see § Delta 10:_ no signed form exists; each adult ticks a 13+ statement instead.
 4. **Setup prefills the household name as "Home".** The person can change it before
    submitting setup (O1).
 5. **The withdrawn-movement runbook states the gap plainly:** a movement cannot yet
@@ -1135,15 +1228,15 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
 - **K13:** adds `used_client_id` (a UUID, nullable, set with `used_at`): the `clientId` of the setup
   that used the admission (§ Replay contract). **Setup's outcomes:**
 
-  | Request                                                                                | Answer                                                                                                                                                        |
-  | -------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | The first setup that commits                                                           | `{ ok: true, existed: false }`, one household made                                                                                                            |
-  | A retry with the same `clientId`                                                       | The identical first result (`existed: false`), found by `used_client_id`; nothing is made                                                                     |
-  | A member calling again with another `clientId`                                         | `{ ok: true, existed: true }`; nothing is made                                                                                                                |
-  | Two concurrent submits                                                                 | One household. Each answers by the rows above once the first has committed, so the same `clientId` gets the identical result and another gets `existed: true` |
-  | The caller holds only a join admission (§ Delta 4)                                     | "Not linked yet" (`not_linked`), and nothing is written (RG48)                                                                                                |
-  | A `clientId` another household's setup used, from a non-member with a create admission | `not_found`; nothing written, the admission still unused (ADR 0010 §6). The screen never resends that `clientId` ⚠️ _Changed 2026-12-09, see § Delta 6._      |
-  | **Reserved, not built at G1:** a join admission is used, once in-app invites exist     | `{ ok: true, existed: false, joined: true }`: one membership, as a member, in the admission's household. No household is made                                 |
+  | Request                                                                                | Answer                                                                                                                                                                              |
+  | -------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | The first setup that commits                                                           | `{ ok: true, existed: false }`, one household made                                                                                                                                  |
+  | A retry with the same `clientId`                                                       | The identical first result (`existed: false`), found by `used_client_id`; nothing is made                                                                                           |
+  | A member calling again with another `clientId`                                         | `{ ok: true, existed: true }`; nothing is made                                                                                                                                      |
+  | Two concurrent submits                                                                 | One household. Each answers by the rows above once the first has committed, so the same `clientId` gets the identical result and another gets `existed: true`                       |
+  | The caller holds only a join admission (§ Delta 4)                                     | "Not linked yet" (`not_linked`), and nothing is written (RG48)                                                                                                                      |
+  | A `clientId` another household's setup used, from a non-member with a create admission | `not_found`; nothing written, the admission still unused (ADR 0010 §6). The screen never resends that `clientId` ⚠️ _Changed 2026-12-09, see § Delta 6._                            |
+  | **Reserved, not built at G1:** a join admission is used, once in-app invites exist     | `{ ok: true, existed: false, joined: true }`: one membership, as a member (⚠️ _Changed 2026-12-16, see § Delta 9:_ as an owner), in the admission's household. No household is made |
 
   The same-id check runs first, so a retry never turns into `existed: true`. That, and "one household per person", are G1
   rules and not the model: `ID-1` keeps a second membership open (keep-open item 3), which is why a
@@ -1157,8 +1250,9 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
   - **Two kinds of admission, told apart by state.** No column is added.
     - **Create:** unused, with `household_id` NULL. Setup uses it, and then records the household it
       made.
-    - **Join:** issued with `household_id` already set. It means "join that household as a member",
-      and belongs to `INVITE-1` and G2's in-app invites.
+    - **Join:** issued with `household_id` already set. It means "join that household as a member"
+      (⚠️ _Changed 2026-12-16, see § Delta 9:_ as an owner), and belongs to `INVITE-1` and G2's
+      in-app invites.
     - Once either is used it holds a household, so the two then read alike. Nothing at G1 needs
       to tell them apart afterwards. A membership's role is not that record, because a role can
       change. If in-app invites need the original outcome for a replay, their plan says how it is
@@ -1346,7 +1440,7 @@ ON program_assignment_weekdays (assignment_id, weekday, effective_from) WHERE de
     also true of an adult who holds only a join admission (RG48).
 - **O4:** also lists the external stores as a **checklist** item: Clerk holds an invitee's email
   (⚠️ § Delta 4: the admit correction is what sends it, and its PR updates that inventory line);
-  Google Drive holds the form. The never-copy mark is inventoried with value origins, and
+  Google Drive holds the form (⚠️ _changed 2026-12-16, § Delta 10:_ no form exists, so nothing is in Drive). The never-copy mark is inventoried with value origins, and
   `used_client_id` with admissions.
 - **O2:** edited in place (§ Delta 2): the starter's two lines.
 - **O5:** each launch item links its evidence.
@@ -1670,8 +1764,9 @@ already resolved.
   Undo. The starter's line is new.
 - **Milestone:** [Beta 1](../milestones/beta-1.md). ⚠️ Its own note records the re-plan, but its feature
   table and exit criteria still treat the invite as Beta 0's exit. Beta 0 ended with the maintainer's own household on the fresh start
-  (2026-11-26). The first outside family is now **Beta 1 gate 1 (G1)**; 3 to 5 families are gate 2
-  (G2). Chunk 0 rewrites the milestone's stale lines.
+  (2026-11-26). The first outside family is now **Beta 1 gate 1 (G1)**; 3 to 5 groups are gate 2
+  (G2; ⚠️ _Changed 2026-12-16, see § Delta 10:_ "groups", where it said "families"). Chunk 0
+  rewrites the milestone's stale lines.
 - **G1 is two releases** (maintainer, 2026-11-30):
   - **G1a — the invite.** Only what the invited family uses. They start on The Daily Five, which
     is all bodyweight.
@@ -1716,8 +1811,8 @@ Each is the maintainer's, dated, and not reopened here.
 | D14 | **The picker shows "N picked · View"**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | G1a                           | 2026-11-30               |
 | D15 | **"+ New item" asks** what is counted, then, unless it's "Just ✓", whether weight is usually, sometimes or rarely added, then Total or In each hand. The answers set the type and load class, once                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        | G1b                           | 2026-11-30               |
 | D16 | **The G1 starter is The Daily Five**, an editable copy. ⚠️ _Changed 2026-11-30, see § Delta 2:_ the app says **"Drafted with AI help; every rep checked by a person."**, which is true once the maintainer confirms the definition (O5), and **"No set ever goes to failure."** Its review stays internal. It carries no weights. A second tap makes no second copy. There is no default program                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | G1a                           | 2026-11-29, 11-30        |
-| D17 | **Admission is email-bound, single-use and expiring,** and ends in-app where the household is created. The first family's second adult is bound by the existing `household-claim` correction, as an owner; in-app invites are G2. ⚠️ _Changed 2026-12-01, see § Delta 4:_ the admit correction also creates the Clerk invitation, and an admission issued with a household already set is reserved for those invites                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | G1a                           | 2026-11-26, 11-30        |
-| D18 | ⚠️ _Changed 2026-12-01, see § Delta 5._ **One signed consent form per household, not per child, comes back before any child is added.** It is held off-app in Google Drive. No child's age is asked. Withdrawal at G1 is by runbook                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | G1a                           | 2026-11-26               |
+| D17 | **Admission is email-bound, single-use and expiring,** and ends in-app where the household is created. The first family's second adult is bound by the existing `household-claim` correction, as an owner; in-app invites are G2. ⚠️ _Changed 2026-12-01, see § Delta 4:_ the admit correction also creates the Clerk invitation, and an admission issued with a household already set is reserved for those invites. ⚠️ _Changed 2026-12-16, see § Delta 9:_ the in-app join moves to the first free slot after the invite; until it ships, `household-claim` binds a co-parent, and joiners stay owners                                                                                                                                                                                                                                                                                                                                                 | G1a                           | 2026-11-26, 11-30        |
+| D18 | ⚠️ _Changed 2026-12-01, see § Delta 5._ ⚠️ _Changed 2026-12-16, see § Delta 10:_ **the signed consent form is replaced by a tick.** At setup, and when another adult joins, each adult ticks "I'm 18 or older, and everyone I add will be 13 or older"; its version and time are stored per adult. No signed form exists. No birthday or age is asked: each athlete is "13–17" or "18 or older". Withdrawal is a deletion request, verified as § Delta 10 states                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | G1a                           | 2026-11-26, 12-16        |
 | D19 | **The day comes from today's zone cookie** (`getActiveTimeZone`). A stored zone (athlete, with a household default) is G2                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | G1a                           | 2026-11-26               |
 | D20 | **The maintainer has no access path into a family's household.** Launch-week help, and entering a program a family asks for, happen over the parent's shared screen                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | G1a                           | 2026-11-30               |
 | D21 | **Nothing in G1 calls a model.** The LLM never authors a load (AGENTS.md)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | all                           | —                        |
@@ -1802,7 +1897,7 @@ parsed in a test. Each extends what exists, named here.
 | K10 | ⚠️ _Changed 2026-11-30, see § Delta 1._ **New item**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | `newItemSchema`, `findOrCreateTypedMovement`                                                                                                                       | **G1b.** `{ name, counts: reps \| time \| distance \| check, weight?: usually \| sometimes \| rarely, basis?: total \| each_hand }`. `weight` is required unless `check`. One exported table maps the answers to a type and a load class                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | K11 | ⚠️ _Changed 2026-11-30, see § Delta 1._ **The starter**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `seedProgramFixtures`' `World` path (`writers/program/seed-fixtures.ts`), not `copyWorkout`, which needs a live workout                                            | **G1a.** The Daily Five as one exported `World`-shaped constant, committed in chunk 2w's `copyStarter` PR (§ Delta 2) **after the maintainer confirms its definition** (`docs/programs/daily-five-default.md` says it is model-drafted and unconfirmed). "Make an editable copy" writes it through that path. Once per household: `program_blocks.starter_slug` (nullable, unique per household while live, migration 1e); a second tap answers "You already have a copy"                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | K12 | ⚠️ _Changed 2026-11-30, see § Delta 1 and § Delta 2._ **Refusals**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `PROGRAM_REFUSALS`, `ROW_REFUSALS`                                                                                                                                 | **G1a.** Row writes (✓, un-tick, re-tick, Change, `addExtra`, `removeExtra`, `restoreExtra`) join `ROW_REFUSALS`; program writes (`putOn`, `moveWorkout`, `changeDays`, `copyStarter`) join `PROGRAM_REFUSALS`, which already holds `limit_reached` (the cap); `setupHousehold` gets `SETUP_REFUSALS` (`no_admission`, `admission_used`, `admission_expired`; § Delta 2 took `already_member` out, for a state-based success). New reasons: `already_on_day`, `past_day`, `started`, `out_of_window`, `moved_home`, and `not_scheduled`, which is already a row word. Each action gets a `clientId` and a column: anyone, or owner only (at G1 every cell is "anyone"). No refusal sends a value or an id to Sentry                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| K13 | ⚠️ _Changed 2026-11-30, see § Delta 1; changed 2026-12-01, see § Delta 4._ **Admission** `admissions { email (lower-cased), expires_at, used_at, household_id? }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | new table; the setup DAL                                                                                                                                           | **G1a.** **The admission is the gate: signing in to a new account creates a household for an admitted email only, and this is not open sign-up** (§ Delta 4). Issued by a guarded correction (dry run by default, the email from the environment), after the signed form is back. On `--apply` the same correction first creates the Clerk invitation for that email through the Backend API, and writes the admission only once Clerk has answered (§ Delta 4); no token: the match is the adult's verified primary email, read from Clerk's Backend API. On use its email is cleared and it records its household, so it is erased with it (`HOUSEHOLD_GRAPH`). An unused one is deleted 30 days after it expires by the correction's `--purge` mode, which the maintainer runs weekly (a runbook line), and a db:verify proof tests the purge query. Its own inventory line. **This reverses, for invitees only and until use, the schema's "no email column, deliberately"** (`schema.ts`, `households`). The waitlist's email stays `INVITE-1`'s question. The server checks it, because the Clerk access mode can't be read and production runs `Waitlist`. Setup needs a signed-in adult with **no membership** and an **unused, unexpired admission for their verified primary email, with no `household_id`** (a create admission; one issued with a household already set is a join admission, reserved and answered "not linked yet" at G1, § Delta 4). The household, the membership (owner) and `used_at` are written in **one transaction**, and `uq_household_members_clerk_user` keeps it single. With no admission the adult sees "not linked yet". That is where the second adult lands before `household-claim` binds them. An `ALLOWED_UNSCOPED` entry with its reason. The household name: required, at most 60 characters, no control characters, never in a header or filename |
+| K13 | ⚠️ _Changed 2026-11-30, see § Delta 1; changed 2026-12-01, see § Delta 4._ **Admission** `admissions { email (lower-cased), expires_at, used_at, household_id? }`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | new table; the setup DAL                                                                                                                                           | **G1a.** **The admission is the gate: signing in to a new account creates a household for an admitted email only, and this is not open sign-up** (§ Delta 4). Issued by a guarded correction (dry run by default, the email from the environment); ⚠️ no forms (D18, § Delta 10). On `--apply` the same correction first creates the Clerk invitation for that email through the Backend API, and writes the admission only once Clerk has answered (§ Delta 4); no token: the match is the adult's verified primary email, read from Clerk's Backend API. On use its email is cleared and it records its household, so it is erased with it (`HOUSEHOLD_GRAPH`). An unused one is deleted 30 days after it expires by the correction's `--purge` mode, which the maintainer runs weekly (a runbook line), and a db:verify proof tests the purge query. Its own inventory line. **This reverses, for invitees only and until use, the schema's "no email column, deliberately"** (`schema.ts`, `households`). The waitlist's email stays `INVITE-1`'s question. The server checks it, because the Clerk access mode can't be read and production runs `Waitlist`. Setup needs a signed-in adult with **no membership** and an **unused, unexpired admission for their verified primary email, with no `household_id`** (a create admission; one issued with a household already set is a join admission, reserved and answered "not linked yet" at G1, § Delta 4). The household, the membership (owner) and `used_at` are written in **one transaction**, and `uq_household_members_clerk_user` keeps it single. With no admission the adult sees "not linked yet". That is where the second adult lands before `household-claim` binds them. An `ALLOWED_UNSCOPED` entry with its reason. The household name: required, at most 60 characters, no control characters, never in a header or filename |
 
 ## Acceptance criteria
 
@@ -2008,7 +2103,8 @@ A test can fail each one; the ones marked **checklist** are launch gates instead
     record who did what" changes;
   - value origins;
   - extras;
-  - the signed form, held in Google Drive, which becomes a processor in §7;
+  - ~~the signed form, held in Google Drive, which becomes a processor in §7;~~ ⚠️ _Changed
+    2026-12-16, see § Delta 10:_ no signed form exists; each adult's 13+ tick, its version and time;
   - Clerk holding an invitee's email before sign-up.
 
   New in G1b: the three weigh-in times (the notice names them), added weight and its kind, and the
@@ -2023,7 +2119,8 @@ A test can fail each one; the ones marked **checklist** are launch gates instead
     the erasure runbooks; the household's signed consent form is deleted with the household),
     each walked once. Consent withdrawal goes to the same address as feedback, in the privacy
     notice's "Asking for anything" section, never the public repo's issues or a reply to the
-    invitation;
+    invitation. ⚠️ _Changed 2026-12-16, see § Delta 10:_ there is no consent form to delete;
+    withdrawal is a deletion request, verified as § Delta 10 item 5 states;
   - a one-page incident procedure;
   - the waitlist's retention, stated: an entry is removed when its invitation is sent, and
     otherwise every 30 days;
@@ -2110,14 +2207,20 @@ run). Chunk 0 sets per-lane id ranges and a test-athlete budget.
 - **G2:**
   - streaks and excused days;
   - the history feed;
-  - in-app invites, roles and confirm-it's-you;
+  - in-app invites, roles and confirm-it's-you; ⚠️ _Changed 2026-12-16, see § Delta 9:_ joining,
+    revoking an invite and step-up on invite come first after the invite, and joiners stay owners
+    (D17);
   - rotation;
   - program copy and archive;
   - the item note and the "Last time" peek;
   - a stored zone (the athlete's, with a household default, per `active-timezone.ts`);
-  - an in-app consent record;
+  - an in-app consent record; ⚠️ _Changed 2026-12-16, see § Delta 10:_ none is collected. Each
+    adult's 13+ tick is stored from the invite (D18);
   - the audit table;
   - retiring the `vest`, `ankle` and `wrist` slots.
+- ⚠️ _Added 2026-12-16, see § Delta 9:_ **after the invite:** the operator Admit screen and
+  deletion asked for in the app (`DEL-1`), both before the widening; the household rename; and
+  `PURGE-1`'s scheduler.
 - **After Beta 1:** program import (`IMPORT-1`), the MCP connector (`MCP-1`), offline, the
   progression engine.
 - **Left G1 in § Delta 2, with no row yet:** a server-side Undo of a move or of Change days. The way
@@ -2148,7 +2251,8 @@ run). Chunk 0 sets per-lane id ranges and a test-athlete budget.
 ## Launch and rollback
 
 - **Who sees it first:** the maintainer's household runs G1a for a week (chunk 6). Then one invited
-  family, after their signed form is back and an admission is issued for their email.
+  family, after their signed form is back and an admission is issued for their email. ⚠️ _Changed
+  2026-12-16, see § Delta 10:_ no form; the family's adult ticks the 13+ statement at setup.
 - **What is watched:** Sentry errors, the feedback email, and a weekly screen-share check-in with the
   parent. **Stop** on any cross-household read, any stored origin that is wrong, or any lost logged
   value.
@@ -2159,7 +2263,8 @@ run). Chunk 0 sets per-lane id ranges and a test-athlete budget.
     which would discard every household's later writes;
   - one household is restored alone through OPS-3's path.
 - **What can't be rolled back:** the rows the family wrote, which are theirs and stay in their
-  export, and their signed form, which stays with the maintainer until they withdraw.
+  export, and their signed form, which stays with the maintainer until they withdraw. ⚠️ _Changed
+  2026-12-16, see § Delta 10:_ no signed form exists.
 
 ## Context read
 

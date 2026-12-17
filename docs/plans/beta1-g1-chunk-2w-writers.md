@@ -362,6 +362,17 @@ Mutations: the replay check dropped; the re-check after an empty update dropped;
 expiry dropped; a join admission accepted; the admission left unused after the household is made;
 the scope constructor called with an id not from `RETURNING`; a scrubber mask removed.
 
+- _As built (2026-12-16):_ the transaction inserts the household BEFORE the one conditional
+  `UPDATE` that consumes the admission (5a item 2.4 consumed it first): `admissions_used_cleared_check`
+  forces `used_at`, `household_id` and `email = NULL` into one statement, and an empty update rolls
+  the household back. The writer's barrel is `writers/setup/index.ts` (there is no
+  `writers/index.ts`); `HOUSEHOLD_MEMBER_CLERK_USER_UNIQUE_INDEX` is exported from `schema.ts`; the
+  DAL's resolver checks membership through `getHouseholdScope()`; `lib/dal/scoped.test.ts` gains one
+  exception for setup (its caller has no household). The PR also carries three race-runner fixes:
+  the barrier waits on the session a case names, the race report is keyed on the run attempt, and a
+  red race step no longer skips the smoke. Mutations `931`–`939` run on `db:verify`; `941` and
+  `942` on the race runner.
+
 ### 2w2 · The admit correction: one command admits a family (K13, RG49, RG50)
 
 | File                                                            | Change                                                                                                                                                                                                       |

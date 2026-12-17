@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/setup/admission.ts b/packages/db/src/queries/setup/admission.ts
+--- a/packages/db/src/queries/setup/admission.ts
++++ b/packages/db/src/queries/setup/admission.ts
+@@ -56,7 +56,7 @@
+  * the read that decides and the write that consumes ask the same question.
+  */
+ export function isEligibleCreateAdmission(email: string): SQL {
+-  return and(unusedCreateAdmissionFor(email), notExpired())!;
++  return and(unusedCreateAdmissionFor(email))!;
+ }
+ 
+ /**

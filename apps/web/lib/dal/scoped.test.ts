@@ -15,7 +15,8 @@ import { code } from '@/test/source-scan';
  *
  * 1. **nothing reaches the database without resolving or being handed a household scope** — exception:
  *    `ALLOWED_UNSCOPED` below, **two** `catalog.ts` entries, both global reference reads (TEN-2b
- *    removed the third, `findOrCreateMovementId`, by scoping it);
+ *    removed the third, `findOrCreateMovementId`, by scoping it), and household setup's write,
+ *    whose caller has no household yet (chunk 2w 2w1);
  * 2. **nothing builds its own ownership predicate** — exception: `household.ts#reportScopeMiss`, the
  *    existence-only probe.
  *
@@ -165,6 +166,13 @@ const ALLOWED_UNSCOPED: Readonly<Record<string, string>> = {
     'any household.',
   'catalog.ts#getMetricDefinition':
     '`metric_definitions` — same: global, seeded from the same consts, no household column.',
+  // Chunk 2w 2w1: the one write whose caller has no household yet.
+  'setup/setup.ts#setupHouseholdForCaller':
+    'Household setup makes the household, so its caller holds none and there is no scope to ' +
+    'resolve or be handed. It is addressed by the session principal alone; the writer re-checks ' +
+    "the caller's memberships and replay itself, and mints the new household's scope only from " +
+    'its own INSERT … RETURNING (`writers/setup/scope.ts`). Proved in `db:verify` ' +
+    '(`scripts/verify/setup.ts`) and the concurrency runner, not here.',
   // ✅ `catalog.ts#findOrCreateMovementId` WAS the third entry; **TEN-2b deleted it.** The function
   // takes a `HouseholdScope` now and resolves global-first, so it no longer appears in `unscoped` —
   // and the dead-entry assertion below is what FORCED the removal, rather than leaving it standing
