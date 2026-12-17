@@ -176,6 +176,11 @@ export function Tick({
   tickRef: React.RefObject<HTMLButtonElement | null>;
 }) {
   if (r.canWrite) {
+    // What the ✓ shows: logged, unless a number is typed over and not on its way (invariant 16; the
+    // maintainer read a filled ✓ beside "Not saved yet" as "tap to save"). The fill, the forced-colours
+    // border and `aria-pressed` all follow it, so a screen reader hears what is seen: pressing an
+    // un-ticked ✓ records what is shown, which is what this press does (`use-change.ts`).
+    const shownLogged = r.logged !== null && !change.unsaved;
     return (
       <button
         ref={tickRef}
@@ -193,7 +198,7 @@ export function Tick({
           tickRef.current?.focus();
           void change.pressTick(event.timeStamp);
         }}
-        aria-pressed={r.logged !== null}
+        aria-pressed={shownLogged}
         aria-label={DAY_COPY.logLabel(label)}
         // Dimmed only while a Change saves, when a tap is dropped; a tap during a ✓ or un-tick is
         // kept, so the ✓ stays usable then (PERF-3 PR 3, U4).
@@ -216,9 +221,9 @@ export function Tick({
           // No double-tap zoom on a phone, so two quick taps are two taps (decided 2).
           'touch-manipulation',
           // Ticked: the `done` fill carries the state (at least 3:1 against an un-ticked ✓), and
-          // under forced colours, where fills vanish, a heavier border does. Un-ticked: a muted
-          // glyph, as v12's is.
-          r.logged
+          // under forced colours, where fills vanish, a heavier border does. Un-ticked (or typed over,
+          // not yet sent): a muted glyph, as v12's is.
+          shownLogged
             ? 'bg-done text-done-foreground border-done forced-colors:border-4'
             : 'bg-background text-muted-foreground',
           // FAM-1 12c: a ✓ still being sent does not look saved. Dashes in the foreground colour,

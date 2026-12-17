@@ -7,6 +7,14 @@ walking `packages/db/src/schema.ts` and the third-party call sites — **not fro
 only way a notice about minors' health data is worth anything.
 
 > **Derived at `38f62de`, 2026-10-07** (PRIV-1, [plan](../plans/priv-1-privacy-review.md)).
+> 🔴 **§8 / §9 re-read 2026-12-16 for `PRIV-3` 3c-ii's follow-ups** (#1076's answers, maintainer
+> 2026-12-15): a removal held by another household's row (`held: maintainer`) is never cleared by us,
+> in the program case and the hand item case too, and a "wait" on it now lasts 30 days: asked again
+> after 7 days, then once more after the wait, and no answer within 30 days of either question counts
+> as keep and the entry is deleted (the `refused: asked again` timing; the entry stays
+> `held: maintainer`). What a second "wait" does is not settled yet. §8's ledger retention says so. §9 residuals 5 and 6 no longer say
+> the fresh start's restore branch holds the household's rows: it was deleted before 2026-12-15. Nothing
+> new is stored, received or sent; the notice's held-removal sentences gain the "wait" bound.
 > 🔴 **§7 / §8 re-read 2026-12-14: the waitlist is closed.** The maintainer moved the production
 > instance's access mode from `Waitlist` back to `Invite-only` (`restricted`) on purpose; the weekly
 > sign-in drift check saw Clerk's "Join waitlist" link gone between 2026-12-11 and 2026-12-12.
@@ -1506,7 +1514,12 @@ kept 3 days before): no branch of production outlives 7 days from its data's poi
 cut from at most 6 hours back. `refused: asked again` is kept until the household
 answers: asked once more, with no answer 30 days after that question it counts as keep and the
 entry is deleted _(maintainer, 2026-12-08, erasure-19)_; `held: maintainer` until the removal runs,
-then as `committed`, or, after 7 days, asked again as `refused: asked again`; `withdrawn` is deleted then. An entry holding a kept copy's `clear the name` answer that has not run is kept until the name is cleared (`PRIV-3` 3c's script records `cleared:` and its date against the answer; then 7 days and 6 hours after that apply) or that copy is removed or the answer withdrawn (then at once, or 7 days and 6 hours after the entry's own apply if that is later), or the household is erased (then with the household's own entry), every such entry written since 3b-ii (2026-12-10) included _(maintainer, 2026-12-10)_: without it the answer would be deleted before the script that runs it exists. The hold has no date limit until 3c-iii ships _(maintainer, 2026-12-11)_. A `waiting` athlete entry left from before 3b-ii is
+then as `committed`, or, after 7 days, the household is asked again (keep it, or wait): with no answer
+30 days after that question it counts as keep and the entry is deleted, and a "wait" lasts 30 days, after
+which a removal that still cannot run is asked about once more, with no answer 30 days after that
+question counting as keep, the entry staying `held: maintainer` throughout (the `refused: asked again`
+timing, not its label) _(maintainer, 2026-12-15)_; a second "wait" is not settled yet. The row that holds it is another
+household's and is never cleared by us _(maintainer, 2026-12-15)_; `withdrawn` is deleted then. An entry holding a kept copy's `clear the name` answer that has not run is kept until the name is cleared (`PRIV-3` 3c's script records `cleared:` and its date against the answer; then 7 days and 6 hours after that apply) or that copy is removed or the answer withdrawn (then at once, or 7 days and 6 hours after the entry's own apply if that is later), or the household is erased (then with the household's own entry), every such entry written since 3b-ii (2026-12-10) included _(maintainer, 2026-12-10)_: without it the answer would be deleted before the script that runs it exists. The hold has no date limit until 3c-iii ships _(maintainer, 2026-12-11)_. A `waiting` athlete entry left from before 3b-ii is
 kept as it was until step 5a runs for its programs, then as an athlete entry. It exists only because `OPS-3` cannot
 make a deletion survive a database restore without it, it lives **outside git and outside the restorable database**,
 and it is deleted 7 days and 6 hours after its apply (runbooks.md → "The deletion ledger" → Retention).
@@ -1636,10 +1649,11 @@ program builder or a test seed; its numbers are still an instruction, not testim
    The real names in `profiles.name` were the household's own legitimate data. Since `OPS-2` PR 1
    production's seed writes no profile at all (it was `onConflictDoNothing` on `public_id` before, so
    it never renamed a live row either). The fresh start's step 3 hard-deleted the seeded household
-   with its profiles (2026-11-26); only its 7-day restore branch still holds them (§8).
+   with its profiles (2026-11-26), and its restore branch was deleted before 2026-12-15 (§8 → "A Neon
+   branch of production cut for a migration"), so no copy of production holds them now.
 
 6. ⚠️ **A correction keeps the ids and save times of an athlete's erased weigh-ins.** The bodyweight de-dup in `packages/db/scripts/corrections/registry.ts` (lines 283–300, #200) commits the athlete's profile `public_id`, the day (2026-09-30) and the unit, and three weigh-in rows' `public_id`s with their `entries.updated_at` tokens to the microsecond (`KEEPER`, `LOSERS`): which profile weighed in three times that day, and when each reading was saved. §1a has declared both personal since `BETA1-G1`
-   (2026-12-01). The rows themselves were hard-deleted at the fresh start (2026-11-26), so the values point at nothing in production; the fresh start's restore branch holds them until it is deleted (residual 5, §8). They stay in the working tree, as the correction's own guard, and
+   (2026-12-01). The rows themselves were hard-deleted at the fresh start (2026-11-26), so the values point at nothing in production, and the fresh start's restore branch, the last copy that held those rows, was deleted before 2026-12-15 (residual 5, §8). They stay in the working tree, as the correction's own guard, and
    in history (residual 1). Noted, not acted on.
 
 7. ⚠️ **A real weekly timetable, removed from the working tree 2026-12-12, but for one comment.** The `SCHED-2` row in
