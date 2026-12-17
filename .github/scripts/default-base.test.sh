@@ -44,7 +44,7 @@ out="$(cd "$tmp/repo" && PATH="$tmp/bin:$PATH" GITHUB_ACTIONS=true node --input-
   -e "import { defaultBase } from '$helper'; defaultBase(undefined);" 2>&1)"; code=$?
 if [ "$code" -eq 2 ] && [ ! -e "$tmp/gh-calls" ]; then printf '✓ %s\n' 'in CI with no base: exit 2, gh never called'
 else printf '✗ in CI with no base: exit %s, gh-calls %s\n%s\n' "$code" "$([ -e "$tmp/gh-calls" ] && echo yes || echo no)" "$out"; fails=$((fails + 1)); fi
-# The CLI form hold-the-bar uses.
+# The CLI form, for a bash caller.
 fake_gh 'feat/parent' 0
 got="$(cd "$tmp/repo" && PATH="$tmp/bin:$PATH" GITHUB_ACTIONS= node "$helper" 2>/dev/null)"
 [ "$got" = 'origin/feat/parent' ] && printf '✓ %s\n' 'the CLI prints the base' || { printf '✗ CLI printed %s\n' "$got"; fails=$((fails + 1)); }
@@ -52,7 +52,7 @@ got="$(cd "$tmp/repo" && PATH="$tmp/bin:$PATH" GITHUB_ACTIONS= node "$helper" 2>
 mkdir -p "$tmp/with space" && ln -s "$helper" "$tmp/with space/link.mjs"
 got="$(cd "$tmp/repo" && PATH="$tmp/bin:$PATH" GITHUB_ACTIONS= node "$tmp/with space/link.mjs" 2>/dev/null)"
 [ "$got" = 'origin/feat/parent' ] && printf '✓ %s\n' 'the CLI works through a symlink and a space' || { printf '✗ CLI via symlink printed [%s]\n' "$got"; fails=$((fails + 1)); }
-if grep -q 'default-base.mjs' "$here/../../.claude/skills/hold-the-bar/check.sh"; then printf '✓ %s\n' 'hold-the-bar uses it'
+if grep -q "^import { defaultBase } from './default-base.mjs';" "$here/hold-the-bar.mjs"; then printf '✓ %s\n' 'hold-the-bar uses it'
 else printf '✗ hold-the-bar does not use it\n'; fails=$((fails + 1)); fi
 fake_gh 'main' 0
 check 'a PR into main: origin/main'                         '' '' 'origin/main'
