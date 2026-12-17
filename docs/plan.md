@@ -1560,6 +1560,12 @@ parked** off P0 pending [PICK-1](#pick-1) usage data. Kept for provenance.
        these six items. The map has no row yet: it needs its own plan, a UX panel, and one shape
        per muscle of `MUSCLES` (`packages/shared/src/catalog/vocabulary.ts`), which is why that
        list is held stable.
+       _2026-12-16 (maintainer):_ **only adults hold accounts, and every athlete is 13 or older.**
+       Each adult ticks "I'm 18 or older, and everyone I add will be 13 or older", and its version
+       and time are stored. **The tick is a statement an adult makes, not age-based permission
+       logic:** nothing is allowed or refused by it, and it adds no age check to any auth path, so
+       this item holds. `kind` keeps `kid` and `adult`, now meaning 13–17 and 18 or older, and no
+       birthday or age is collected.
     6. **Household roles stay a shared const plus a CHECK** (1b's role list), so adding `guardian`
        later is an additive expansion.
 
@@ -2194,6 +2200,9 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   **Open questions for the maintainer:** audience — tuned for **youth wrestlers ~8–14** with a parent present; if
   mat-plan will serve high-school and open wrestlers, onboarding needs an age gate. **One rule stays
   hard at every tier:** never substitute a loaded wrestler's bridge for the neck isometrics.
+  ⚠️ _Closed 2026-12-16 (maintainer):_ **the age-gate question is closed by the audience direction.**
+  Every athlete is 13 or older and only adults hold accounts, so no age gate is built. The Daily Five
+  stays the default starter, and its pending dose sign-off is now for teens and adults.
   The finisher is stored as the routine's `shot` check-in but reaches **no CSV** until the
   exporter writes check-in rows (the checkins export is header-only today).
 
@@ -2793,7 +2802,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
 
 - **MANUAL-1 — decide which by-hand processes become part of the app.** 🔴 **P0, the first item
   after Beta 1's exit** _(maintainer, 2026-12-12)_. Admitting an adult, creating a household,
-  adding or removing a second adult, consent and its withdrawal, deleting a household or an athlete,
+  adding or removing a second adult, consent and its withdrawal (retired 2026-12-16, below),
+  deleting a household or an athlete,
   clearing the waitlist and renaming a household are each carried out today by the maintainer, with
   a guarded correction, a dashboard or an email thread. A handful of invited families can live with
   that; a club of 50–70 athletes cannot. [The inventory](./specs/manual-1-what-is-still-done-by-hand.md)
@@ -2814,6 +2824,10 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     from gate 2. Consent is superseded by process/audience-13-plus, and that direction's docs PR
     records it. Each stopgap retires with its replacement (the inventory names the pairs). The other
     rows are still the discussion after Beta 1's exit.
+  - **Consent and its withdrawal are retired as a process** _(maintainer, 2026-12-16;
+    [G1 spec § Delta 10](./specs/beta-1-g1-first-invited-family.md))_. Every athlete is 13 or older
+    and only adults hold accounts, so no signed form exists. Each adult ticks a 13+ statement in the
+    app instead, its version and time stored. Withdrawing is a deletion request (`DEL-1`).
 
 <a id="del-1"></a>
 
@@ -2822,7 +2836,11 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   widening, in 7 PRs, [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md).)_ Today a family asks by email:
   the maintainer confirms on the consent-form thread, waits out a 7-day pause, then runs `PRIV-3`'s
   guarded scripts ([runbooks.md](./runbooks.md) → "Delete a household and everyone in it";
-  [notice.md](./privacy/notice.md) → "Deleting your data"). This row moves the asking and the pause
+  [notice.md](./privacy/notice.md) → "Deleting your data"). ⚠️ _Changed 2026-12-16 (maintainer):_
+  no consent-form thread exists. A deletion, an adult's own-profile deletion or a restore is
+  verified as the household's admin signed in to the app, through this row's in-app request. Until
+  this row ships, it is an email from the admin's sign-in address, confirmed by a reply from that
+  same address. This row moves the asking and the pause
   into the app, behind step-up, which is where the [CRUD-1 spec](./specs/crud-1-fix-it-yourself.md)
   already puts household deletion (Out of scope: "beta-1 → Beta 1, behind step-up").
   - **The shape:** the owner confirms in Household settings, and the household is pending for 7 days.
@@ -2845,7 +2863,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   - **Mistakes and fraud:** `OPS-3`'s restore tool ([plan](./plans/ops-3-restore-drill.md); built,
     not yet drilled) is the operator's break-glass for a **household** deletion made by mistake or
     obtained by fraud, on the notice's terms: within the 7 days the restore point is held after the
-    erase, asked by the consent-form signer. It does not put back one athlete, so for decision 3 the
+    erase, asked by the household's admin (⚠️ _2026-12-16:_ was "the consent-form signer"; verified
+    as above). It does not put back one athlete, so for decision 3 the
     pause and its confirmation are the whole protection. A restore from a backup holds every family's data, so it is never self-serve.
   - **Decided** _(maintainer, 2026-12-10; this wording approved 2026-12-11)_:
     1. **Only the household owner can delete the household.** Another adult can delete their own data,
@@ -2854,13 +2873,15 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
        waits for `ID-1`: knowing which profile is a login's own, and that it is an adult's, is that
        row's one policy (keep-open items 1 and 5). Until then it stays the notice's request by email,
        and unlinking must be squared with CRUD-1's "a transfer is an owner act at both ends".
-    2. **Before confirming, an adult who deletes is told what happens to the children's data.**
+    2. **Before confirming, an adult who deletes is told what happens to the other athletes' data.**
+       (⚠️ _2026-12-16:_ was "the children's data"; every athlete is 13 or older.)
     3. **Deleting one athlete gets the same 7-day pause.** This answers CRUD-1's Q11 (the spec's Q11
        cell is updated when this row is planned).
   - **Open, for a refine-idea session with the maintainer** (⚠️ _2026-12-16:_ items 1 and 4 are
     answered above, and item 3 is the Pilot's):
     1. Who may cancel during the pause when the owner is not the consent-form signer. The notice ties
-       putting a household back to the signer, so the two rules must agree.
+       putting a household back to the signer, so the two rules must agree. ⚠️ _2026-12-16:_ there
+       is no signer; the household's admin, verified as above, takes that place.
     2. The step-up re-confirmation: what the owner proves again before confirming.
     3. The scheduled job that runs the erase. It is the app's first automated write to production, so
        it gets its own plan and the security lens.
@@ -2879,7 +2900,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     confirmation and the pause change, and the pending state is a new stored fact. The plan says,
     for each step of the runbook outside the database (the ledger, the restore point, the sign-in
     accounts, the signed form, the full copy, the questions asked first, the day-7 re-confirm),
-    whether the job does it, an operator still does, or the notice changes.
+    whether the job does it, an operator still does, or the notice changes. (⚠️ _2026-12-16:_ the
+    signed form no longer exists, so that step drops.)
 
 <a id="purge-1"></a>
 

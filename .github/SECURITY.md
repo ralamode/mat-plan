@@ -6,9 +6,10 @@
 operator and one family, which stopped being what is being built the moment Beta 0 meant "invite
 other people's children".
 
-**Actors.** Several **adult operators**, each owning a household (Clerk, after AUTH-1). **No child
-accounts** — but **children use an adult's session on a shared phone**, so a kid tapping a tile is a
-real user of this system, and the in-app profile tiles are a **UX switch, never a security boundary**.
+**Actors.** Several **adult operators**, each owning a household (Clerk, after AUTH-1). **Only adults
+(18 or older) hold accounts, and every athlete is 13 or older** _(maintainer, 2026-12-16)_ — but
+**athletes aged 13–17 use an adult's session on a shared phone**, so a 13–17 tapping a tile is a
+minor using this system, and the in-app profile tiles are a **UX switch, never a security boundary**.
 A **coach** is a future cross-household grant (`COACH-1`, captured, not scoped). Two actors this file
 previously left unstated and should not: the **operator/maintainer**, who has direct database access,
 runs SQL by hand and leaves no audit trail — the most privileged actor here, and not a hypothetical
@@ -397,13 +398,17 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   review." Child accounts are still out. **"No third-party sharing" was never true of the running
   system** — Neon, Vercel, GitHub Actions, Sentry and Upstash each receive a slice today, and Clerk
   and Google join at AUTH-1. So the trigger had fired, and the review is what discharges it rather
-  than the sentence. (2025 FTC COPPA amendments: compliance by 2026-04-22.)
-- **An invited family's consent, as it is done** (Beta 1 gate 1; the spec's D18 and Delta 5). One
-  consent form per household, signed by the parent, comes back **before any child is added**. It is
-  held off-app (D18 names where), never in the database. Withdrawing it goes to the address in
-  `notice.md`'s "Asking for anything" section, and is carried out by runbook. These are the facts of
-  the process. **Nothing here says it is legally sufficient**; that is `notice.md` → About this
-  notice's one copy.
+  than the sentence. (2025 FTC COPPA amendments: compliance by 2026-04-22.) COPPA governs children
+  under 13. Since 2026-12-16 no account is a child's and every athlete is 13 or older, so the
+  product does not knowingly hold an under-13's data. Whether that is enough is for a legal read,
+  which is pending; this file does not claim compliance.
+- **The 13+ statement, as it is done** (Beta 1 gate 1; the spec's D18 and Delta 10, which replaced
+  the signed consent form on 2026-12-16). Each adult, at setup or when they join a household, ticks
+  "I'm 18 or older, and everyone I add will be 13 or older". Its version and time are stored per
+  adult. No signed form exists, and no birthday or age is asked: an athlete is only "13–17" or "18 or
+  older". An under-13 athlete the operator learns of is erased through the existing erasure path,
+  and the household's admin is told. These are the facts of the process. **Nothing here says it is
+  legally sufficient**; that is `notice.md` → About this notice's one copy.
 - **Data minimisation and a defined retention/delete path remain the rule.** The path now exists:
   [runbooks.md](../docs/runbooks.md) → "Delete a household and everyone in it".
 - **Pointers, not copies** — one owner each, because this list had already drifted:
