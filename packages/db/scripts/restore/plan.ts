@@ -44,7 +44,7 @@ export const RESTORE_PLAN = {
   movements: 'copy',
   profiles: 'copy',
   household_members: {
-    skip: 'Access is never restored by copy; the consent-form signer is bound after verification (plan §5).',
+    skip: 'Access is never restored by copy; the owner who asked for the deletion is bound after verification (runbooks.md → The bind).',
   },
   admissions: {
     skip: 'Access is never restored by copy: a join admission would re-open a way in, and a used one is setup replay evidence a restored household never needs.',

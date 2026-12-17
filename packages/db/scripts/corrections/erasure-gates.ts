@@ -700,8 +700,12 @@ export function erasureLines(
 /** The runbook section `erase-household` belongs to; its unit test holds the heading to the file. */
 export const HOUSEHOLD_RUNBOOK_HEADING = 'Delete a household and everyone in it';
 
-/** The consent-withdrawal section, whose steps 6–8 replace step 7 for a withdrawal (R2b-8). */
-export const CONSENT_RUNBOOK_HEADING = 'A family withdraws consent';
+/**
+ * The section every deletion runs on the apply day, after its database steps: the mailbox and the
+ * read-back (R2b-8). It replaced "A family withdraws consent" when the signed form went (13+
+ * decided items 6 and 7): a withdrawal is now an owner's deletion request.
+ */
+export const OUTSIDE_STORES_RUNBOOK_HEADING = 'Leaving: the mailbox, the read-back and every store';
 
 /**
  * The step labels `erase-household`'s pointers cite, by section (R2b-8). The output points at the
@@ -710,7 +714,7 @@ export const CONSENT_RUNBOOK_HEADING = 'A family withdraws consent';
  */
 export const HOUSEHOLD_RUNBOOK_CITES = {
   household: ['1', '5', '5b', '6', '7'],
-  consent: ['6', '7', '8'],
+  outside: ['1', '2'],
 } as const;
 
 /** The dry run's pointer: what must be done before `--apply` (R2b-8). */
@@ -722,9 +726,9 @@ export const HOUSEHOLD_RUNBOOK_BEFORE =
 
 /** The apply's pointer: what comes after (R2b-8). A `here: hidden` account is never deleted. */
 export const HOUSEHOLD_RUNBOOK_AFTER =
-  `next: docs/runbooks.md → "${HOUSEHOLD_RUNBOOK_HEADING}": steps 5, 5b and 6, then step 7; for a ` +
-  `consent withdrawal, "${CONSENT_RUNBOOK_HEADING}" steps 6, 7 and 8 in place of step 7. Delete a ` +
-  'sign-in account only as step 6 allows; one marked here: hidden is never deleted.';
+  `next: docs/runbooks.md → "${HOUSEHOLD_RUNBOOK_HEADING}": steps 5, 5b and 6, then step 7. Delete a ` +
+  'sign-in account only as step 6 allows; one marked here: hidden is never deleted. After step 6, ' +
+  `the same day: "${OUTSIDE_STORES_RUNBOOK_HEADING}" steps 1 and 2.`;
 
 /** The runbook section `erase-athlete` belongs to (R3-7); the pointer test holds it to the file. */
 export const ATHLETE_RUNBOOK_HEADING = 'Erase one athlete';
