@@ -4,10 +4,14 @@ import { readdirSync, readFileSync } from 'node:fs';
 import {
   DEFAULT_TRACKING_TYPE,
   GATE_COLORS,
+  HOUSEHOLD_ROLE,
   localWeekday,
   MAX_SETS_PER_MOVEMENT,
   MAX_STORABLE_QUANTITY,
   MAX_WORKOUT_ITEMS,
+  MOVE_REASON,
+  MOVE_REASONS,
+  type MoveReason,
   FREE_TEXT_NOTE_MAX,
   MOVEMENT_SEED_ROWS,
   newId,
@@ -77,6 +81,8 @@ import {
   PRESCRIPTION_WORKOUT_SLOT_UNIQUE_INDEX,
   SESSION_WORKOUT_DAY_UNIQUE_INDEX,
   SUPERSET_PRESCRIPTION_GROUP_UNIQUE_INDEX,
+  WORKOUT_MOVES_CHANGE_ID_UNIQUE_INDEX,
+  WORKOUT_MOVES_OCCURRENCE_UNIQUE_INDEX,
 } from '../../src/schema';
 import { ATHLETE_GRAPH, ATHLETE_GRAPH_TABLES } from '../../src/erasure/graph';
 import { seed } from '../../src/seed';
@@ -145,6 +151,7 @@ export async function verifySchema(ctx: VerifyContext): Promise<void> {
   await verifyChunk1a(ctx);
   await verifyChunk1d();
   await verifyChunk1b(ctx);
+  await verifyChunk1c(ctx);
 }
 
 // The marker the migration puts on the line above its typing statement.
@@ -3647,5 +3654,207 @@ async function verifyChunk1b({ A_SCOPE }: VerifyContext): Promise<void> {
 
   console.log(
     "✓ chunk 1 (b): the four weekday columns are nullable with no default, and an insert that omits them stores NULL; the migration alters, guards, then backfills; its own backfill text gives a live or soft-deleted weekday of a live or soft-deleted assignment that assignment's active_from, keeps a set date, leaves no NULL and changes nothing on a second run; a single-day and a start-less period are accepted, a reversed one refused 23514 by name; the stamps store the UUID sent; a second run touches no row; the last statement is the marked backfill; the guard passes at 1000 NULL rows and raises at 1001 with a live row",
+  );
+}
+
+// ── Beta 1 G1 chunk 1 (c): the workout_moves table ──────────────────────────────────────────────
+
+/** The table's columns, with catalog type and nullability. No default except the two timestamps. */
+const CHUNK_1C_COLUMNS = [
+  ['change_id', 'uuid', 'NO'],
+  ['profile_id', 'bigint', 'NO'],
+  ['assignment_id', 'bigint', 'NO'],
+  ['workout_id', 'bigint', 'NO'],
+  ['first_due_day', 'date', 'NO'],
+  ['from_day', 'date', 'NO'],
+  ['to_day', 'date', 'NO'],
+  ['reason', 'text', 'YES'],
+  ['moved_by', 'bigint', 'YES'],
+  ['superseded_at', 'timestamp with time zone', 'YES'],
+  ['superseded_by_change_id', 'uuid', 'YES'],
+  ['cleared_at', 'timestamp with time zone', 'YES'],
+  ['cleared_by_client_id', 'uuid', 'YES'],
+] as const;
+
+/**
+ * Migration (c) (`docs/plans/beta1-g1-chunk-1-migrations.md` § (c) and its 2026-12-16 amendment;
+ * spec K6, K14). Every CHECK refuses one bad row per arm, by name, and the reason CHECK is pinned to
+ * `MOVE_REASONS` both ways. Then the keys: the occurrence key refuses a second active row, while a
+ * superseded row and a cleared row each let a new active row in (one conjunct each); a superseded row
+ * may be cleared too (a move home clears the whole chain, RG23: no one-mark CHECK); one `change_id`
+ * is refused twice. Last, deleting a member keeps their move and sets `moved_by` NULL. The erasure
+ * side (P1, P2, P7, P8, the `moves` checks and pre-flight (j)) is `verify/erasure.ts`'s.
+ *
+ * No writer exists yet (chunk 2w's), so the probes insert directly, inside {@link rolledBack}.
+ */
+async function verifyChunk1c({ A_SCOPE }: VerifyContext): Promise<void> {
+  for (const [column, type, nullable] of CHUNK_1C_COLUMNS) {
+    assert.deepEqual(
+      await columnCatalogShape('workout_moves', column),
+      { data_type: type, is_nullable: nullable, column_default: null },
+      `chunk 1 (c): workout_moves.${column} is ${nullable === 'YES' ? 'a nullable' : 'a NOT NULL'} ${type} with no default`,
+    );
+  }
+  await assertCheckCoversConst('workout_moves_reason_check', MOVE_REASONS);
+
+  await rolledBack(async (tx) => {
+    const exec = asTx(tx);
+    const blockId = await mkTemplateBlock(exec, A_SCOPE, 'chunk-1c');
+    const householdId = await householdOfBlock(tx, blockId);
+    const profileId = await mkKid(tx, householdId, 'Moves probe');
+    const assignmentId = await mkAssignment(tx, { blockId, profileId });
+    const [{ id: workoutId }] = await tx
+      .insert(schema.workouts)
+      .values({ publicId: newId(), clientId: newId(), blockId, name: 'Moved' })
+      .returning({ id: schema.workouts.id });
+    const [{ id: member }] = await tx
+      .insert(schema.householdMembers)
+      .values({
+        publicId: newId(),
+        householdId,
+        clerkUserId: 'user_chunk_1c_probe',
+        role: HOUSEHOLD_ROLE.member,
+      })
+      .returning({ id: schema.householdMembers.id });
+
+    const occurrence = { profileId, assignmentId, workoutId, firstDueDay: '2026-12-07' };
+    const row = (v: Partial<typeof schema.workoutMoves.$inferInsert> = {}) => ({
+      changeId: newId(),
+      ...occurrence,
+      fromDay: '2026-12-07',
+      toDay: '2026-12-09',
+      reason: MOVE_REASON.rest,
+      movedBy: member,
+      ...v,
+    });
+    const addIn = (exec: VerifyTx, v: Partial<typeof schema.workoutMoves.$inferInsert> = {}) =>
+      exec.insert(schema.workoutMoves).values(row(v));
+    const add = (v: Partial<typeof schema.workoutMoves.$inferInsert> = {}) => addIn(tx, v);
+    const at = new Date('2026-12-08T12:00:00Z');
+    const superseded = { supersededAt: at, supersededByChangeId: newId() };
+    const cleared = { clearedAt: at, clearedByClientId: newId(), reason: null, movedBy: null };
+
+    // Each CHECK, one bad row per arm. Each row is otherwise valid and not active, so no key fires.
+    await expectRejectedBy(
+      'workout_moves_reason_check',
+      () => add({ ...superseded, reason: 'holiday' as MoveReason }),
+      tx,
+    );
+    await expectRejectedBy(
+      'workout_moves_days_differ_check',
+      () => add({ ...superseded, toDay: '2026-12-07' }),
+      tx,
+    );
+    await expectRejectedBy(
+      'workout_moves_superseded_pair_check',
+      () => add({ supersededAt: at }),
+      tx,
+    );
+    await expectRejectedBy(
+      'workout_moves_superseded_pair_check',
+      () => add({ supersededByChangeId: newId() }),
+      tx,
+    );
+    await expectRejectedBy(
+      'workout_moves_cleared_pair_check',
+      () => add({ ...cleared, clearedByClientId: null }),
+      tx,
+    );
+    await expectRejectedBy(
+      'workout_moves_cleared_pair_check',
+      () => add({ ...cleared, clearedAt: null }),
+      tx,
+    );
+    await expectRejectedBy(
+      'workout_moves_cleared_is_bare_check',
+      () => add({ ...cleared, reason: MOVE_REASON.travel }),
+      tx,
+    );
+    await expectRejectedBy(
+      'workout_moves_cleared_is_bare_check',
+      () => add({ ...cleared, movedBy: member }),
+      tx,
+    );
+
+    // The chain K14 writes is storable: a first move later superseded, the active second move (no
+    // reason: § Delta 2), and a move home that cleared the superseded row too (RG23).
+    const first = row(superseded);
+    await assert.doesNotReject(
+      tx.transaction(async (sp) => {
+        await sp.insert(schema.workoutMoves).values(first);
+        await addIn(sp, { fromDay: '2026-12-09', toDay: '2026-12-10', reason: null });
+      }),
+      'chunk 1 (c): a superseded first move and an active second move with no reason are storable',
+    );
+
+    // The occurrence key: a second active row is refused…
+    await expectRejectedBy(
+      WORKOUT_MOVES_OCCURRENCE_UNIQUE_INDEX,
+      () => add({ fromDay: '2026-12-10', toDay: '2026-12-11' }),
+      tx,
+    );
+    // …a superseded row and a cleared row each stand beside the active one (one conjunct each)…
+    await assert.doesNotReject(
+      tx.transaction(async (sp) => {
+        await addIn(sp, { ...superseded, fromDay: '2026-12-10', toDay: '2026-12-12' });
+      }),
+      'chunk 1 (c): a superseded row stands beside the active row of its occurrence',
+    );
+    await assert.doesNotReject(
+      tx.transaction(async (sp) => {
+        await addIn(sp, { ...cleared, fromDay: '2026-12-10', toDay: '2026-12-13' });
+      }),
+      'chunk 1 (c): a cleared row stands beside the active row of its occurrence',
+    );
+    // …and a superseded row takes a move home's mark too: a move home clears the whole chain.
+    await assert.doesNotReject(
+      tx.transaction(async (sp) => {
+        await sp
+          .update(schema.workoutMoves)
+          .set({ clearedAt: at, clearedByClientId: newId(), reason: null, movedBy: null })
+          .where(eq(schema.workoutMoves.changeId, first.changeId));
+      }),
+      'chunk 1 (c): a superseded row can also be cleared (a move home clears the whole chain)',
+    );
+    const [both] = await tx
+      .select({ s: schema.workoutMoves.supersededAt, c: schema.workoutMoves.clearedAt })
+      .from(schema.workoutMoves)
+      .where(eq(schema.workoutMoves.changeId, first.changeId));
+    assert.ok(
+      both !== undefined && both.s !== null && both.c !== null,
+      'chunk 1 (c): the cleared superseded row keeps both marks',
+    );
+
+    // The change_id key, not partial: one change_id is refused twice, whatever the row's state.
+    await expectRejectedBy(
+      WORKOUT_MOVES_CHANGE_ID_UNIQUE_INDEX,
+      () => add({ ...superseded, changeId: first.changeId, firstDueDay: '2026-12-14' }),
+      tx,
+    );
+
+    // Deleting a member keeps their moves, with no actor (ON DELETE SET NULL).
+    const [kept] = await tx
+      .insert(schema.workoutMoves)
+      .values(row({ firstDueDay: '2026-12-15', fromDay: '2026-12-15', toDay: '2026-12-16' }))
+      .returning({ id: schema.workoutMoves.id });
+    await assert.doesNotReject(
+      tx.transaction(async (sp) => {
+        await sp.delete(schema.householdMembers).where(eq(schema.householdMembers.id, member));
+      }),
+      'chunk 1 (c): a member who moved a workout can be deleted',
+    );
+    const after = await tx
+      .select({ movedBy: schema.workoutMoves.movedBy })
+      .from(schema.workoutMoves)
+      .where(eq(schema.workoutMoves.id, kept.id));
+    assert.deepEqual(
+      after,
+      [{ movedBy: null }],
+      'chunk 1 (c): deleting a member keeps their move and sets moved_by NULL',
+    );
+  });
+
+  console.log(
+    '✓ chunk 1 (c): workout_moves has its thirteen columns as specified; the reason CHECK is MOVE_REASONS both ways; each CHECK refuses one bad row per arm by name (an unknown reason; a move to the same day; each mark half-set, both ways; a cleared row with a reason or a mover); a superseded move and an active one with no reason are storable; a second active row of an occurrence is refused, while a superseded and a cleared row each stand beside it; a superseded row can also be cleared; one change_id is refused twice; deleting a member keeps their move with moved_by NULL',
   );
 }
