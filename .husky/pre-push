@@ -1,3 +1,6 @@
 # The term scan first (OSS-1): only on the machine that holds the term list; one line elsewhere.
 node .github/scripts/scan-refs.mjs --push "$@" || exit 1
+# The diff did not quietly lower the bar (hold-the-bar.mjs): the checked-out branch's commits against
+# its PR base, not the refs being pushed; CI checks the pull request itself.
+node .github/scripts/hold-the-bar.mjs --committed || exit 1
 pnpm typecheck && pnpm test:changed

@@ -154,6 +154,13 @@ erasure graph".
   expects the helper's own throw, whichever caller meets it first, provided that caller's assertion
   surfaces the rejection's message, as P3's `assert.doesNotReject` does (a bare `await`, or
   `assert.rejects` with its own message, would leave the runner no matching line).
+- **The household pointer cites two sections, and the second numbers other lists 1–3 too.**
+  `HOUSEHOLD_RUNBOOK_AFTER` names Delete a household's steps and then "Leaving: the mailbox, the
+  read-back and every store" steps 1 and 2 (`OUTSIDE_STORES_RUNBOOK_HEADING`, which replaced the
+  consent-withdrawal section when the form went, 2026-12-17). "Before setup" and "What the household
+  is told" sit in that section with their own 1., 2., 3., so the unit test holds each cited label to
+  the section's `### Steps` alone, exactly once: a section-wide match would stay green with a step
+  deleted. The same test fails on any consent-form, signer or withdrawal wording in `runbooks.md`.
 - `movementIsAvailableTo` and `templateBlockIn` / `liveTemplateBlockIn` look like the right leaves
   and are not: the first adds `household_id IS NULL` (the global catalog, which must survive), the
   others miss legacy blocks (`liveTemplateBlockIn` hidden ones too). The athlete report
