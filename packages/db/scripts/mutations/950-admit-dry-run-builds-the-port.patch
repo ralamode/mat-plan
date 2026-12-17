@@ -1,9 +1,9 @@
 diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
-index af451d6e..1620c1bb 100644
+index 4c5f0d07..acf68fb4 100644
 --- a/packages/db/scripts/corrections/admit.ts
 +++ b/packages/db/scripts/corrections/admit.ts
-@@ -593,7 +593,10 @@ async function dryRun(deps: AdmitDeps, mode: Mode): Promise<CorrectionLine[]> {
- export async function runAdmit(deps: AdmitDeps): Promise<CorrectionLine[]> {
+@@ -767,7 +767,10 @@
+   const progress = newProgress();
    try {
      const mode = admitModeOf(deps.flags, deps.apply);
 -    if (!deps.apply) return await dryRun(deps, mode);
@@ -12,5 +12,5 @@ index af451d6e..1620c1bb 100644
 +      return await dryRun(deps, mode);
 +    }
  
-     // Before any call: the address (for every mode but the purge) and the key against the target.
+     // Before any call: the address or the purge's instant, and the key against the target.
      const email = mode === 'purge' ? null : admitEmailOf(deps.env.email);

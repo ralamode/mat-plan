@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
+index 4c5f0d07..b376a1f0 100644
+--- a/packages/db/scripts/corrections/admit.ts
++++ b/packages/db/scripts/corrections/admit.ts
+@@ -493,7 +493,7 @@
+       // RG50(a): confirmed usable, whoever made it; write the admission, send nothing. Under
+       // `--fresh` this is how a run that sent and then failed to write is finished (V2): the
+       // expired row is replaced against the invitation already sent, never a second email.
+-      const r = await writeAdmission(exec, assertHeld, email, new Date(expiresAt), replaceExpired);
++      const r = await writeAdmission(exec, assertHeld, email, new Date(expiresAt), false);
+       progress.admissionWritten = r === 'written';
+       return r === 'written'
+         ? [

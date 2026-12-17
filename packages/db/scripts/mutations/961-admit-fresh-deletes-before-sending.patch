@@ -1,16 +1,16 @@
 diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
-index af451d6e..6490bf95 100644
+index 4c5f0d07..8d5cbbfa 100644
 --- a/packages/db/scripts/corrections/admit.ts
 +++ b/packages/db/scripts/corrections/admit.ts
-@@ -417,6 +417,11 @@ async function admitApply(
+@@ -516,6 +516,11 @@
  
    // Step 4: act.
-   if (mode === 'fresh') await deleteInvitationsOf(port, email);
+   if (mode === 'fresh') await deleteInvitationsOf(port, email, progress);
 +  if (mode === 'fresh') {
 +    await exec
 +      .delete(schema.admissions)
 +      .where(and(eq(schema.admissions.email, email), isNull(schema.admissions.usedAt)));
 +  }
    const created = await port.createInvitation(email, ADMIT_DAYS);
+   progress.sent += 1;
    const createdAt = invitationOf(created)?.createdAt;
-   const r = await writeAdmission(

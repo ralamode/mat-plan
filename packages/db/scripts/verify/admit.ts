@@ -274,7 +274,7 @@ export async function verifyAdmitCorrection(_ctx: VerifyContext): Promise<void> 
           env: {
             email,
             clerkKey: 'sk_live_verify',
-            targetUrl: `postgres://u:p@${REHEARSAL_DB_HOST}:5432/mat_plan`,
+            targetUrl: `postgres://u:p@${REHEARSAL_DB_HOST}:5432/mat_plan?sslmode=require`,
           },
           port: () => {
             built += 1;
