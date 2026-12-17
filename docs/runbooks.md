@@ -1726,7 +1726,9 @@ invites the entry's address; the owner signs in once and stops at the setup scre
 household first gives them a live membership, which makes `household-claim` refuse); then confirm
 once more at that address, and bind. A `here: hidden` id is never bound; other adults are re-invited by that owner. The bind is
 done before the held branch is deleted, which removes the address. If verification fails, the
-household is erased again by "Delete a household". A household that has signed up again holds a
+household is erased again by "Delete a household". If the bind does not happen, revoke the
+invitation and delete that new account in the Clerk dashboard, and read both back: an account
+with no membership is not in a dry run's `PERSONAL` block, so no later step finds it. A household that has signed up again holds a
 live membership, which `household-claim` refuses: the maintainer decides with them (move them, or
 keep the new household).
 
@@ -2060,14 +2062,16 @@ below (a request it refuses is never recorded), with who asked:
 `Requester: maintainer` for the maintainer's own household. Never a name. A restore reads it (§
 "Restore one household from a Neon branch" → Who may ask). Record **the requester's address** too
 (the ledger's "Requester's address" field): the only address a restore is confirmed through, and
-written nowhere else, not in the ops notes and not in the corrections table. **Issue no new admission
+written nowhere else but the restore sitting's ledger export, not in the ops notes and not in
+the corrections table. **Issue no new admission
 for this household while the request is open.**
 
 **Check that the requester is an owner.** The dry run's `PERSONAL` block prints no role, and
 `member` is a role. Find the requester's account (Clerk dashboard → Users, by the address the
 request was confirmed from) and run Erase one athlete's step 0 query for it, the same way (a read-only session, the
 account's id by hidden prompt, nothing recorded). One row, its role `owner`, and its `public_id` the
-household's (the `public_id` the request names, which becomes the ledger's): go on. No row, a
+household's (its `public_id` becomes the ledger's, and must match the request's if it names one): go
+on. No row, a
 `member` role, another household, or anything else: stop, record nothing, and take it to the
 maintainer. Run this check first, then record.
 
@@ -2309,7 +2313,8 @@ step 4's re-confirm and at the close-out (step 7). The ledger's
 "(d) repoint" field says `ran, N movement(s)` or `none`, never a name. **A cancel after the
 repoint:** the copy stays (it is that household's row now, and its records need it); record the
 ledger's outcome as `cancelled after the (d) repoint`, and delete the restore branch 7 days after
-the last pair's `COMMIT`, with its deleted date, as step 7 does.
+the last pair's `COMMIT`, with its deleted date, as step 7 does. Remove the requester's address
+from the entry at the cancel, with its date: a household never erased has nothing to restore.
 
 It runs in a **write session**: the read session's command without `default_transaction_read_only=on`
 in `PGOPTIONS` (keep `statement_timeout`), and the same first lines, where `SHOW` now prints `off`
@@ -2677,7 +2682,7 @@ household, and this repo is public and permanent.
 | **Target line**                  | `target: household <public_id> <state>`: what a restore must respect                                       |
 | Requester mark (step 3)          | `asked: yes` on the requester's account line, if listed                                                    |
 | Reversal (`OPS-3` only)          | `reversing` date and how it was confirmed; `reversed` and the restore's commit time                        |
-| Address removed (step 7)         | The date the requester's address left the entry, once the held branch was deleted                          |
+| Address removed (step 7)         | The date the requester's address left the entry, at branch deletion, or at a cancel                        |
 | `source:` lines (`OPS-3` only)   | The held branch's endpoint label, added at a restore sitting                                               |
 
 **No names, no email bodies, no counts of a child's rows.** The invariant `OPS-3` must honour: a
@@ -4017,8 +4022,7 @@ items 6 and 7; 2026-12-17, `process/erasure-confirmation-pr`)_.
    beta and deletes it when it ends or they leave _(maintainer, 2026-12-01)_; for one athlete, the
    remaining household's mail stays. **The rest of the confirmation thread is kept** until the
    close-out deletes it, once the held branch is deleted: it records how the request was confirmed.
-   Any message in it that carries an export, an athlete's name or a logged value goes today, with
-   the rest.
+   Any message in it that carries an export, an athlete's name or a logged value goes today, with the other mail above.
 2. **Read back** every store outside the database before closing: for each account step 6 deletes,
    the waitlist entry absent and the invitation no longer usable; the mailbox and the operator's
    copies searched again and clear, except the rest of the confirmation thread; for a

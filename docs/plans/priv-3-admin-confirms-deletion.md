@@ -362,3 +362,27 @@ partly fixed and the bind wording open.
 | P7     | The invitee arm must never authorise a bind                                  | holds       | Said in the arm                                                                   |
 
 N1's fix is re-checked by both lenses in the diff review, which reads step 7 as written.
+
+### Diff review, round 1 (head 12b7484b): Fable correctness and privacy, and Codex as the external read
+
+No P0. Four P1s hold and are fixed at acde8bc6. One P1 from Codex is rejected as a finding against the
+diff. Each verdict is in the PR's first comment, and in this table:
+
+| Finding                                                                                            | Verdict               | Fix                                                                                                     |
+| -------------------------------------------------------------------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------- |
+| The no-form test misses a phrase split across a line; `signer` matches inside a word               | holds, P1             | The test reads flattened text; `\bsigners?\b`; `Drive` is matched case-sensitively                      |
+| A request cancelled after the (d) repoint, or one refused at step 0, keeps the address with no end | holds, P1             | The address is removed at the cancel; the role check runs first, so a refused request is never recorded |
+| A full copy sent on the confirmation thread survives the apply-day mailbox deletion                | holds, P1             | The copy goes as its own message; any message in the thread carrying an athlete's data goes that day    |
+| The bind leaves out the invitation that invite-only sign-in needs                                  | holds, P1             | Invite the address, the owner stops at setup, confirm again, then bind                                  |
+| The merge conditions, erasure-40 (a) and (b), are still open                                       | rejected as a finding | The PR's merge gate, stated in the PR body; the PR stays a draft until both are answered                |
+
+Both lenses re-checked only the fix. Neither found a new P0 or P1. Their P2 leftovers are fixed as
+one-liners:
+
+- the cancel step itself removes the address;
+- the ledger field covers a cancel;
+- an unbound restore revokes its invitation and deletes the new account;
+- the ledger export is named wherever "written nowhere else" appears;
+- Leaving step 1's second "the rest" is reworded.
+
+One older gap goes to tech-debt.md: the step-citation parser misses a capitalised "Step" and a range.
