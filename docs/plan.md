@@ -2084,10 +2084,13 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   blocker: the invited family can already get in, and shipping a dead end to strangers is the status
   quo rather than a regression.
 
-  **Owed, with G2's in-app invites** _(maintainer, 2026-12-07, [plan](./plans/td-routine-editor-authz.md) §
-  Owed)_: an invited member gets every member right, editing any athlete's routine included. Members
-  are adults today by who is admitted, not by a check, so the invite is where that is kept or changed:
-  who an owner may invite, and what the invite tells them a member can change.
+  **Owed, with G2's in-app invites** _(maintainer, 2026-12-07,
+  [plan](./plans/td-routine-editor-authz.md) § Owed; ⚠️ 2026-12-16: the in-app join moves to just
+  after the invite, and joiners are owners, [G1 spec § Delta
+  9](./specs/beta-1-g1-first-invited-family.md))_: an invited member gets every member right,
+  editing any athlete's routine included. Members are adults today by who is admitted, not by a
+  check, so the invite is where that is kept or changed: who an owner may invite, and what the
+  invite tells them a member can change.
 
 <a id="onb-2"></a>
 
@@ -2799,15 +2802,24 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   - **What the discussion decides:** that choice for each row; an owner for the rows with none
     (in-app invites and member removal, roles, in-app consent, household rename); whether `DEL-1`'s
     plan builds erasing one athlete (its decision 3 already covers the case); and the order against
-    the Pilot.
+    the Pilot. ⚠️ _2026-12-16:_ in-app invites, the household rename and erasing one
+    athlete are decided (below); member removal and roles are decided only for Beta 1.
   - **Not a build row.** Each decision becomes its own row, or a line in gate 2's spec, or a
     recorded "kept by hand". The rows already owned (`PURGE-1`, `DEL-1`, chunk 2w's setup, gate 2's
     invites) keep their own plans.
+  - **Decided for Beta 1** _(maintainer, 2026-12-16;
+    [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md))_: after the first invite, Beta 1
+    builds an operator Admit screen (3 PRs), deletion asked in the app (`DEL-1`, 7 PRs), the
+    household rename with the name shown (2 PRs) and the second adult's in-app join, moved earlier
+    from gate 2. Consent is superseded by process/audience-13-plus, and that direction's docs PR
+    records it. Each stopgap retires with its replacement (the inventory names the pairs). The other
+    rows are still the discussion after Beta 1's exit.
 
 <a id="del-1"></a>
 
 - **DEL-1 — the household owner deletes the household from the app, with 7 days to cancel.**
-  _(maintainer, 2026-12-10; after Beta 1's invite work; not scoped.)_ Today a family asks by email:
+  _(maintainer, 2026-12-10; ⚠️ placed 2026-12-16: Beta 1, after the first invite and before the
+  widening, in 7 PRs, [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md).)_ Today a family asks by email:
   the maintainer confirms on the consent-form thread, waits out a 7-day pause, then runs `PRIV-3`'s
   guarded scripts ([runbooks.md](./runbooks.md) → "Delete a household and everyone in it";
   [notice.md](./privacy/notice.md) → "Deleting your data"). This row moves the asking and the pause
@@ -2816,7 +2828,20 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   - **The shape:** the owner confirms in Household settings, and the household is pending for 7 days.
     Nothing is removed during the pause, and signing in offers **Cancel deletion**. When the pause
     ends, the erase runs automatically through the `PRIV-3` core: the same proved table list, never a
-    second delete path.
+    second delete path. ⚠️ _Changed 2026-12-16:_ in Beta 1 the erase is the operator's guarded
+    `PRIV-3` run, reading the pending state; the automatic run is the Pilot's (open item 3).
+  - **Answered 2026-12-16** _(maintainer)_:
+    - **During the pause the household works normally,** with a banner giving the date and Cancel,
+      and export keeps working.
+    - **Open item 1: only the adult who asked can cancel in the app.** Anyone else writes to the
+      operator, who settles it.
+    - **Open item 4:** the operator answers the day the request
+      arrives, with the date and how to cancel.
+    - **The 7 PRs:** the plan; one migration (who asked, and when, on households and profiles); the
+      request and cancel writers and actions; the household screen; the athlete screen; the
+      correction reads the due list and refuses anything not yet due; the notice, inventory and
+      runbooks. Step-up is shared and counted with the second adult's join. The plan checks the
+      who-asked column on `profiles` against `ID-1` keep-open item 1.
   - **Mistakes and fraud:** `OPS-3`'s restore tool ([plan](./plans/ops-3-restore-drill.md); built,
     not yet drilled) is the operator's break-glass for a **household** deletion made by mistake or
     obtained by fraud, on the notice's terms: within the 7 days the restore point is held after the
@@ -2832,7 +2857,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     2. **Before confirming, an adult who deletes is told what happens to the children's data.**
     3. **Deleting one athlete gets the same 7-day pause.** This answers CRUD-1's Q11 (the spec's Q11
        cell is updated when this row is planned).
-  - **Open, for a refine-idea session with the maintainer:**
+  - **Open, for a refine-idea session with the maintainer** (⚠️ _2026-12-16:_ items 1 and 4 are
+    answered above, and item 3 is the Pilot's):
     1. Who may cancel during the pause when the owner is not the consent-form signer. The notice ties
        putting a household back to the signer, so the two rules must agree.
     2. The step-up re-confirmation: what the owner proves again before confirming.
@@ -2858,7 +2884,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
 <a id="purge-1"></a>
 
 - **PURGE-1 — the waitlist and unused invitations are cleared on a schedule, not by hand.**
-  _(maintainer, 2026-12-11; Beta 1, before the first invite.)_ Two stores of email addresses, from people waiting to be
+  _(maintainer, 2026-12-11; ⚠️ changed 2026-12-16: PR 2 dropped, and PR 1 follows the first invite,
+  [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md).)_ Two stores of email addresses, from people waiting to be
   invited and from invited adults who never set up, have retention rules that only a person carries
   out. The published notice says so ("a clean-up we run by hand"):
   - **The waitlist at Clerk**, emptied by hand today: an entry is removed when its invitation goes
@@ -2866,8 +2893,9 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     ([runbooks.md](./runbooks.md) → "Clear the waitlist"; notice "How long we keep it").
     ⚠️ **The waitlist closed in December 2026** (production's access mode is `Invite-only` again,
     on purpose; issue #1084). No new entries arrive, so once the next 30-day clean-up has run there
-    may be nothing left for this half to clear. Whether the waitlist half is still built is the
-    maintainer's call, not settled here.
+    may be nothing left for this half to clear. ⚠️ _Decided 2026-12-16 (maintainer):_ the waitlist
+    half is not built. Its PR 2 is dropped, and the entries from before the close are cleared once
+    by hand.
   - **Unused admissions** (`admissions`, migration `0034`, the database's first email column). The
     table has no writer yet, so this clean-up is the stated rule from chunk 2w, when the admit
     correction writes the table and its purge. An unused admission is deleted at a weekly clean-up
@@ -2933,7 +2961,10 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     installed version before planning.
   - **Release: Beta 1, gate 1a, before "Invite family 1"** _(maintainer, 2026-12-11)_. It sits on
     the invite's path next to the `OPS-3` drill ([beta-1.md](./milestones/beta-1.md) → "What gates
-    the invite without being on the path"). **It owes its own plan before it is built:** where the
+    the invite without being on the path"). ⚠️ _Changed 2026-12-16 (maintainer):_ off the invite's
+    path. PR 1, the scheduler, is built after the invite. Open item 3 (the plan's Q1) is
+    option A: the job reminds and a person deletes.
+    Until PR 1 ships, unused admissions are a calendar reminder. **It owes its own plan before it is built:** where the
     job runs, its secrets and its permissions, so the security and privacy lenses apply.
   - **Plan:** [purge-1-scheduled-purge.md](./plans/purge-1-scheduled-purge.md) (2026-12-11): a route on
     Vercel clears the waitlist and counts admissions due, started daily by a GitHub workflow that holds

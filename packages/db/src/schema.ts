@@ -176,6 +176,9 @@ export const households = pgTable('households', {
   ...timestamps,
 });
 
+/** One live membership per Clerk account; also the setup writer's race backstop (spec K13). */
+export const HOUSEHOLD_MEMBER_CLERK_USER_UNIQUE_INDEX = 'uq_household_members_clerk_user';
+
 /**
  * AUTH-1 1b — which Clerk account belongs to which household. **Ships DARK: nothing reads it.**
  * 1c's `getHouseholdScope()` is the first reader. The only writers are two maintainer-run
@@ -230,7 +233,7 @@ export const householdMembers = pgTable(
     // made every `client_id` unique NON-partial, for the reason written at that index. The shape
     // this one shares is with the SLOT uniques (an ordinal, a day, a position), not with an
     // offline identity.
-    uniqueIndex('uq_household_members_clerk_user')
+    uniqueIndex(HOUSEHOLD_MEMBER_CLERK_USER_UNIQUE_INDEX)
       .on(t.clerkUserId)
       .where(sql`${t.deletedAt} is null`),
     // Inlines the shared HOUSEHOLD_ROLES literals (a CHECK can't import a const); db:verify pins the

@@ -492,8 +492,8 @@ test.describe('Change on real data', () => {
     const was = await loadField(page, loaded).inputValue();
     const next = String(Number(was) + 5);
     await loadField(page, loaded).fill(next);
-    // Typed over: "Not saved. Was …" until focus leaves the row.
-    await expect(supersetWorkout(page).getByText(/^Not saved\. Was /)).toBeVisible();
+    // Typed over: "Not saved yet. Was …" until focus leaves the row.
+    await expect(supersetWorkout(page).getByText(DAY_COPY.change.notSavedLead)).toBeVisible();
     await expectNoAxeViolations(page, 'Change, typed over, 360px');
     await expectTapTargets(page, 'Change, typed over, 360px');
     await expectNoHorizontalOverflow(page, 'Change, typed over');
@@ -1163,7 +1163,7 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
         for (const { field } of [...fields].sort((a, b) => Number(a.logged) - Number(b.logged))) {
           await field.fill(await widestFor(field));
         }
-        await expect(main.getByText(/^Not saved\. Was /).first()).toBeVisible();
+        await expect(main.getByText(DAY_COPY.change.notSavedLead).first()).toBeVisible();
         await expectFieldsHoldTheirText(main, 'every field typed');
         await measure('every field typed');
       });

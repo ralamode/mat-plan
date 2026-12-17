@@ -43,6 +43,8 @@ const REGISTRY = {
   // Two actions that speak the FAM-1 contract (contract change C7), one of each addressing.
   contractProfileAction: { refusal: TRANSPORT_REFUSALS, scope: ACTION_SCOPE.profile },
   contractHouseholdAction: { refusal: TRANSPORT_REFUSALS, scope: ACTION_SCOPE.household },
+  // Chunk 2w 2w1: addressed by the caller's login alone, driven by its own rows.
+  contractPrincipalAction: { refusal: TRANSPORT_REFUSALS, scope: ACTION_SCOPE.principal },
 } as const satisfies ActionRegistry;
 
 type Bindings = ActionBindings<typeof REGISTRY>;
@@ -57,6 +59,9 @@ const body = () => new FormData();
 const rowFn = async (_input: RowWrite): Promise<RowResult> => ({ ok: false, reason: 'retry' });
 const programFn = async (_input: { name: string }): Promise<ProgramResult> => ({ ok: true });
 const input = () => ({});
+const principalRows = {
+  principalRows: [{ state: 's', arrange: () => undefined, answer: { ok: true as const } }],
+} as const;
 
 /** The shapes that MUST be accepted — so the pins below cannot pass by rejecting everything. */
 const accepted: Bindings = {
@@ -64,12 +69,14 @@ const accepted: Bindings = {
   householdAction: { fn, writers: [write], ...scopeMiss },
   contractProfileAction: { fn: rowFn, writers: [write] },
   contractHouseholdAction: { fn: programFn, writers: [write], ...scopeMiss },
+  contractPrincipalAction: { fn: programFn, writers: [write], ...principalRows },
 };
 const acceptedBodies: Bodies = {
   profileAction: body,
   householdAction: body,
   contractProfileAction: input,
   contractHouseholdAction: input,
+  contractPrincipalAction: input,
 };
 
 // A `RowResult` action and a `ProgramResult` action are both contract actions.
@@ -114,6 +121,39 @@ void _householdWithoutMiss;
 const _profileWithMiss: Bindings['profileAction'] = { fn, writers: [write], ...scopeMiss };
 void _profileWithMiss;
 
+// @ts-expect-error — a principal-addressed action must carry the rows that drive it (chunk 2w 2w1)
+const _principalWithoutRows: Bindings['contractPrincipalAction'] = {
+  fn: programFn,
+  writers: [write],
+};
+void _principalWithoutRows;
+
+const _principalWithEmptyRows: Bindings['contractPrincipalAction'] = {
+  fn: programFn,
+  writers: [write],
+  // @ts-expect-error — and at least one: an empty list would drive nothing
+  principalRows: [],
+};
+void _principalWithEmptyRows;
+
+// @ts-expect-error — nor a `scopeMiss` it would never use
+const _principalWithMiss: Bindings['contractPrincipalAction'] = {
+  fn: programFn,
+  writers: [write],
+  ...principalRows,
+  ...scopeMiss,
+};
+void _principalWithMiss;
+
+// @ts-expect-error — and a household-addressed action may not carry principal rows
+const _householdWithRows: Bindings['householdAction'] = {
+  fn,
+  writers: [write],
+  ...scopeMiss,
+  ...principalRows,
+};
+void _householdWithRows;
+
 // @ts-expect-error — `writers` is a non-empty tuple: a binding cannot claim an action writes nothing
 const _noWriters: Bindings['profileAction'] = { fn, writers: [] };
 void _noWriters;
@@ -150,6 +190,7 @@ describe('the action-matrix types hold a module to its registry', () => {
       'householdAction',
       'contractProfileAction',
       'contractHouseholdAction',
+      'contractPrincipalAction',
     ];
     expect(Object.keys(accepted)).toEqual(matrixNames);
     expect(Object.keys(acceptedBodies)).toEqual(matrixNames);

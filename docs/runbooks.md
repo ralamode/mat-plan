@@ -2158,21 +2158,25 @@ WITH h AS (SELECT id FROM households WHERE public_id = :'household_public_id'),
      b AS (SELECT id FROM program_blocks WHERE household_id = (SELECT id FROM h))
 ```
 
-| Letter | What it found                                                                                 | Remedy                                                                                               |
-| ------ | --------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| (a)    | A prescription target whose athlete and prescription are in different households, either in H | A correction hard-deletes the target (a row about the other family's child, which no writer makes)   |
-| (b)    | An entry of an athlete outside H in one of H's sessions                                       | A correction repoints or hides the entry                                                             |
-| (c)    | An entry of an athlete outside H in one of H's supersets                                      | A correction repoints or hides the entry                                                             |
-| (d)    | Another household's entry or prescription on one of H's movements                             | The repoint below, in its own transaction                                                            |
-| (e)    | Another household's workout copied from one of H's                                            | A correction clears both provenance columns on the other household's row                             |
-| (f)    | Another household's session naming one of H's workouts                                        | A correction clears both `workout_id` and `workout_name` on that session                             |
-| (g)    | Another household's entry naming one of H's prescriptions                                     | A correction clears `prescription_id`, `prescribed_snapshot` and the superset's `prescription_group` |
-| (h)    | An assignment whose athlete and program are in different households, either in H              | A correction hard-deletes the assignment and its weekday rows                                        |
-| (i)    | _Retired from the procedure:_ an entry in another profile's session. A diagnostic, not a gate | None here; see below                                                                                 |
-| (j)    | Another household's move recorded by one of H's members                                       | A correction clears `moved_by` on that move (it keeps standing with no actor)                        |
+| Letter | What it found                                                                                 | Remedy                                                                                                                                                      |
+| ------ | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| (a)    | A prescription target whose athlete and prescription are in different households, either in H | A correction hard-deletes the target (a row about the other family's child, which no writer makes)                                                          |
+| (b)    | An entry of an athlete outside H in one of H's sessions                                       | A correction repoints or hides the entry                                                                                                                    |
+| (c)    | An entry of an athlete outside H in one of H's supersets                                      | A correction repoints or hides the entry                                                                                                                    |
+| (d)    | Another household's entry or prescription on one of H's movements                             | The repoint below, in its own transaction                                                                                                                   |
+| (e)    | Another household's workout copied from one of H's                                            | A correction clears only H's link and text on that row: both provenance columns                                                                             |
+| (f)    | Another household's session naming one of H's workouts                                        | A correction clears only H's link and text on that session: `workout_id` and `workout_name`                                                                 |
+| (g)    | Another household's entry naming one of H's prescriptions                                     | A correction clears only H's link and text on that entry and its superset: `prescription_id`, `prescribed_snapshot` and the superset's `prescription_group` |
+| (h)    | An assignment whose athlete and program are in different households, either in H              | A correction hard-deletes the assignment and its weekday rows, which cannot outlive H's athlete or program                                                  |
+| (i)    | _Retired from the procedure:_ an entry in another profile's session. A diagnostic, not a gate | None here; see below                                                                                                                                        |
+| (j)    | Another household's move recorded by one of H's members                                       | A correction clears only H's link on that move: `moved_by` (the move stays, with no actor)                                                                  |
 
 Every remedy except (d)'s repoint is a **guarded correction** (AGENTS.md → "Start here"), never a
-hand write, and the defect that made the row gets its own PR: no writer makes any of these rows. None
+hand write, and the defect that made the row gets its own PR: no writer makes any of these rows. **(e)–(h) and (j) are part of H's erasure,
+not a removal on request:** each correction changes only what is H's, its link and its typed text on
+the other household's row, or (h)'s row, which cannot outlive H's side of it; nothing else of that
+household's row is changed. "Never cleared by us" (the one-workout case) is for removals on request
+only _(maintainer, 2026-12-16)_. None
 of the queries filters `deleted_at`, because a hidden row still holds its foreign key.
 
 ```sql
@@ -2944,8 +2948,11 @@ ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" ERASE_ATHLETE_PUBLIC_ID="
   (["Remove one program"](#remove-one-program-workout-or-typed-item-on-request) → "A program"): a
   row there is another household's, goes to the maintainer only, and is never told to the requester
   or written to the ledger. The household is told nothing for that program; if they answered
-  "remove", it leaves step 5a's list, its removal entry is `held: maintainer`, and step 5a runs for it
-  once the maintainer's correction has cleared that row. Otherwise tell the household only that it cannot be removed with the
+  "remove", it leaves step 5a's list, and its removal entry is `held: maintainer`. **That row is never
+  cleared by us** (the workout case's rule, in "Remove one program, workout or typed item on request"):
+  step 5a runs for the program only once the row is gone by that household's own doing, or the
+  removal is done by hand, only with that household's say; until then the hold runs as ["The ledger,
+  at item grain"](#the-ledger-at-item-grain) → "A hold has a limit" says. Otherwise tell the household only that it cannot be removed with the
   athlete, and offer to keep it, or the hand program case (told who, accepted). Which check made it
   `no` is read after step 4, in step 5a's dry run for that one program, by the operator only. The
   marks are never the removal's list, and are not recorded: the household's "remove" answers are
@@ -3176,8 +3183,9 @@ answers`, each id must be one the ledger records as "remove", and every "remove"
   to find the one that prints it. Take that program out of the list, and run the hand program case's
   STOP 1 for it, as step 3 says for a `no`:
   - **STOP 1 is not 0:** another household's row. It goes to the maintainer only. Tell the household
-    nothing, start no clock, and record `held: maintainer`; step 5a runs for the program once the
-    maintainer's correction has cleared that row.
+    nothing, start no 30-day clock, and record `held: maintainer`. The row is never cleared by us (step 3):
+    step 5a runs for the program only once it is gone by that household's own doing, or the removal
+    is done by hand, only with that household's say, and the hold runs as "A hold has a limit" says.
   - **STOP 1 is 0:** the program goes back to the owner: keep it, or the hand program case (told
     who, accepted). Record `refused: asked again`.
 - Keep the `total` and the `removal digest:` for the apply.
@@ -3370,7 +3378,8 @@ Then offer, as the default, the change that touches nobody's data:
 **Remove only if the requester, told who, explicitly accepts changing those athletes' data.** If they
 pick the alternative or withdraw, nothing is removed, and **the ledger entry is deleted then**. A
 stop or a script's check that refuses is kept instead, as the ledger below says: `refused: asked
-again` for the household's own rows (30 days at most), `held: maintainer` for another household's. The one exception is a typed name replaced on its logs (Q12, below), whose entry is kept. An **adult** athlete
+again` for the household's own rows (30 days at most), `held: maintainer` for another household's (asked
+again after 7 days, then bounded as the ledger below says). The one exception is a typed name replaced on its logs (Q12, below), whose entry is kept. An **adult** athlete
 among those affected is told first, on their own channel, and cannot cancel it (Q9). **Before the apply
 they are sent their own full copy**: their assignment rows and their targets on it, which the in-app
 export does not hold. **The apply waits until they confirm they have it, and at most 3 days after it was
@@ -3389,9 +3398,10 @@ write) has rolled everything back: re-run the transaction from the top.
 -- STOP 1 (must be 0): rows of ANOTHER household on this program, the household delete's (a), (e),
 -- (f), (g) and (h): a target or an assignment for a profile outside H, an entry of theirs logged
 -- against its prescription, a copy of its workout in their program, or their session naming its
--- workout; and their move of its workout (the script's `moves`). No writer makes one. STOP, and clear the stray row with a correction first ((g)'s
--- correction clears the entry's prescription_id, prescribed_snapshot and its superset's
--- prescription_group, which are H's text).
+-- workout; and their move of its workout (the script's `moves`). No writer makes one. STOP: the
+-- removal is `held: maintainer`, and the row is never cleared by us (the workout case below): the
+-- removal runs only once the row is gone by that household's own doing, or is done by hand, only
+-- with that household's say.
 SELECT 'target' k, t.id FROM prescription_targets t
   JOIN prescriptions x ON x.id = t.prescription_id JOIN profiles p ON p.id = t.profile_id
  WHERE x.block_id = :B AND p.household_id <> :H
@@ -3553,7 +3563,7 @@ name.** Read:
   `assignments` and `copies` count only another household's: the household's own athletes on the
   program are the `on the program:` line below, and its own copies are kept.
 - **A `pre-flight (…, foreign) …: --apply WILL refuse` line:** another household's row. Tell the
-  household nothing, start no clock, and record `held: maintainer`. **That row is never cleared by
+  household nothing, start no 30-day clock, and record `held: maintainer`. **That row is never cleared by
   us:** the maintainer neither deletes nor moves another household's history, an assignment of any
   state (open, closed or hidden) included. While it refers to the workout the removal stays held, and
   the household is told as "A hold has a limit" (below) says; the script runs only once the row is
@@ -3630,8 +3640,9 @@ SELECT e.profile_id, (e.deleted_at IS NOT NULL) AS hidden, count(*) FROM entries
 SELECT x.id, x.workout_id FROM prescriptions x JOIN program_blocks b ON b.id = x.block_id
  WHERE x.movement_id = :M AND b.household_id = :H AND x.deleted_at IS NULL;
 -- STOP 4 (must be 0): ANOTHER household's rows on it, the household delete's (d) and (a)/(g) shapes:
--- their entry or prescription naming :M ((d): repoint it to a clone, as (d) says, never delete it),
--- or their target or entry on one of this household's hidden prescriptions of :M. No writer makes one.
+-- their entry or prescription naming :M, or their target or entry on one of this household's hidden
+-- prescriptions of :M. No writer makes one. STOP: the removal is `held: maintainer`, and the row is
+-- never cleared by us (the workout case): no (d) repoint, no delete, for a removal on request.
 SELECT 'entry' k, e.id FROM entries e JOIN profiles p ON p.id = e.profile_id
  WHERE e.movement_id = :M AND p.household_id <> :H
 UNION ALL SELECT 'prescription', x.id FROM prescriptions x JOIN program_blocks b ON b.id = x.block_id
@@ -3846,8 +3857,14 @@ entry until the household answers (asked once more; with no answer 30 days after
 counts as keep, and the entry is deleted), then as this section's program case; a `held: maintainer`
 one until step 5a (for a workout or an item, its script) has run for it, then as `committed`. **A hold has a limit:** when it has not
 been able to run within 7 days of the request's answer, the household is told only
-that the program, workout or item could not be removed yet, and asked again (keep it, or wait); from then it is
-`refused: asked again`, with its 30 days. A `withdrawn` entry is deleted then. **An entry holding a
+that the program, workout or item could not be removed yet, and asked again (keep it, or wait); with
+no answer 30 days after that question it counts as keep, and the entry is deleted. **A `wait` lasts
+30 days** from the answer: if the removal still cannot run then, the household is told only that it
+still could not be removed and asked once more, and with no answer 30 days after that question it
+counts as keep, and the entry is deleted _(maintainer, 2026-12-15)_: the `refused: asked again`
+timing, but the entry stays `held: maintainer` throughout, since `refused: asked again` means only the
+household's own rows refer to it. A second "wait" at that last question is not settled: take it to
+the maintainer. A `withdrawn` entry is deleted then. **An entry holding a
 `clear the name` answer that has not run** is kept until the name is cleared, that copy is
 removed, the answer is withdrawn or the household is erased (§ "The deletion ledger" → Retention).
 An entry an athlete erasure's step 1 opened is marked `follows an athlete erasure` with that request's date, and holds nothing of the athlete's (never the profile's `public_id`). **Never who was on the program
@@ -4012,7 +4029,7 @@ still honoured, but tell the maintainer first.
    copies searched again and clear; for a household, the Clerk users gone, except an account kept by step 6's rule. A store that failed is recorded as pending in the ledger and retried, without
    re-running the database erasure. For one child, a program removal Erase one athlete's step 5a
    left `refused: asked again` or `held: maintainer` is recorded as pending too: the household's
-   program, asked about once more or waiting on the maintainer, which does not hold up the child's
+   program, asked about once more or held as "A hold has a limit" says, which does not hold up the child's
    close-out. The family is not told it is done until every applicable store
    reads back.
 8. **Close out:** record completion in the ledger, delete the held restore branch once its window

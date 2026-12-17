@@ -687,8 +687,7 @@ gantt
   Chunk 1 - migration (e)                              :        me, after mc c03, 1d
   Chunk 2 - the thin slice (slice 1)                   :active, ts, after ma, 2d
   Chunk 2w - household setup writer (slice 2)          :crit,   w2h, after ts md, 1d
-  PURGE-1 plan - the scheduled purge                   :active, pg1p, 2026-12-11, 1d
-  PURGE-1 job - dry run, then apply                    :crit,   pg1, after pg1p w2h, 3d
+  PURGE-1 plan - the scheduled purge                   :done,   pg1p, 2026-12-11, 1d
   Lane O - setup and not-linked-yet screens (5a)       :crit, active, o5, after ga lanes, 4d
   Slice 2 - the contract owner's integration PR        :crit,   s2i, after w2h o5, 12h
   Contract owner - e2e admission seam (lane O's O-7)   :crit,   seam, after w2h, 12h
@@ -705,7 +704,14 @@ gantt
   Lane O - documents and tests that need no contract   :active, o0, after lanes, 4d
   Lane O - the starter screen (5a)                     :        o5s, after o5, 4d
   Chunk 6 - the invite week                            :crit,   iw, after w2s mlm l3 p4 o0 o5s hh, 7d
-  Invite family 1                                      :milestone, inv, after iw ops3 clerk pg1, 0d
+  Invite family 1                                      :milestone, inv, after iw ops3 clerk, 0d
+
+  section After the invite - from MANUAL-1
+  Admit screen - core, operator gate, screen (3 PRs)   :        adm, after inv, 4d
+  Deletion asked in the app - DEL-1 (7 PRs)            :        del, after inv, 8d
+  Second adult joins - plan and 6 PRs (from G2)        :        join, after inv, 8d
+  Household rename, the name shown (2 PRs)             :        ren, after inv, 2d
+  PURGE-1 PR 1 - the scheduler                         :        pg1, after inv, 2d
 
   section G1b - the weight work
   Chunk 7 - G1b migrations                             :        m7, after mlm, 4d
@@ -717,9 +723,9 @@ gantt
   G2 spec and prototype                                :        g2s, after ga ri, 6d
   G2 first slice - a streak number on the day page     :        g2a, after inv g2s, 5d
   G2 new routes - History, Progress                    :        g2n, after g2a, 16d
-  G2 on shared surfaces - Last time, copy, invites     :        g2p, after g2a, 9d
+  G2 on shared surfaces - Last time, copy              :        g2p, after g2a, 9d
   Two weeks of use, then the feedback check-in         :        use, after inv, 14d
-  Widen to 3-5 families                                :milestone, wide, after g2n g2p use, 0d
+  Widen to 3-5 families                                :milestone, wide, after g2n g2p use adm del join, 0d
 ```
 
 **How to read and update it:**
@@ -763,7 +769,17 @@ gantt
   same way, at its own Gate B, inside these bars: its integration PR takes a slot in the writer
   queue, and its lane's e2e follows. So there is no integration bar at the end.
 - **The invite waits for every gate it has:** the writers, the migrations, all three lanes and lane
-  O's documents, then the invite week, the `OPS-3` drill, `PURGE-1`'s job and The Daily Five.
+  O's documents, then the invite week, the `OPS-3` drill and The Daily Five. ⚠️ _Changed
+  2026-12-16:_ `PURGE-1`'s job left the invite's path; its PR 2 is dropped and PR 1 follows the
+  invite (spec § Delta 9).
+- **"After the invite" is what `MANUAL-1` moved into Beta 1** (maintainer, 2026-12-16; spec
+  § Delta 9). The widening waits for the Admit screen and deletion asked in the app, and, as gate
+  2's exit box "A second adult joins by invitation" already had it, for the second adult's join.
+  Nothing waits for the household rename or `PURGE-1`'s scheduler. The rename, `DEL-1`'s household
+  screen and the join's screen share lane O's settings surface: they run there one after another,
+  and the chart draws each at its earliest start. The
+  first of the Admit screen and the join to start re-hosts the admit core that both need; the chart
+  cannot draw "whichever is first", so both start at the invite.
 - **G1b and G2 hold nothing of each other's** (spec § Delta 2). No G2 bar waits for a G1b bar, and
   none the other way: each is drawn at its own earliest start. Where chunk 9 and a G2 bar overlap on
   a surface they share, the order book runs them one after the other, whichever is ready first.
@@ -790,16 +806,18 @@ afterthought: it is the reason for the beta.
 - **In gate 1:** parts of `ASSIGN-1`, `ONB-2`, `OPS-3`, `MOV-1`, `V1-32` and `CAT-3` A3 (the
   [`BETA1-G1`](../plan.md#beta1-g1) row).
 - **Given to gate 2 by the spec's § Out of scope:** streaks and excused days (`MOT-1`), the history
-  feed (the old list's `FEED-0`), in-app invites with roles and confirm-it's-you, rotation, program
-  copy and archive (`CLONE-1`'s remainder, `RETIRE-1`), the item note, "Last time", and the audit
-  table. `HIST-1` stays deferred (spec § Delta 1).
+  feed (the old list's `FEED-0`), in-app invites with roles and confirm-it's-you (⚠️ the join,
+  revoke and step-up on invite moved to just after the invite, 2026-12-16), rotation, program copy
+  and archive (`CLONE-1`'s remainder, `RETIRE-1`), the item note, "Last time", and the audit table.
+  `HIST-1` stays deferred (spec § Delta 1).
 - **Placed by nothing yet:** `PICK-1` PR 4, structured worn load (`GAP-3` PR 4b), `SCHED-1` 1b, 1d
   and 1e, `ASSIGN-READ`, `V1-22` A4-3c, A4-4 and chunk 3's verdict, `PROGS-1`, `PROGS-2`, `TGT-1`,
   changing a superset mid-workout, `ITEM-1` with `ACT-1`, `V1-16`, `CAT-4`, `CAT-5`, `PROF-1`'s
-  rename and archive, `V1-24`'s in-place corrections, self-serve deletion and client-side Sentry.
-  Some of these may have shipped in Beta 0 under another id; this PR did not check each one. Each
-  keeps its row in [plan.md](../plan.md), and G2's spec gives it a place, defers it or marks it
-  done. The older bullet list that sat under the ordering list went with it, on the same terms.
+  rename and archive, `V1-24`'s in-place corrections and client-side Sentry. Self-serve deletion
+  (`DEL-1`) is placed after the invite (spec § Delta 9). Some of these may have shipped in Beta 0
+  under another id; this PR did not check each one. Each keeps its row in [plan.md](../plan.md), and
+  G2's spec gives it a place, defers it or marks it done. The older bullet list that sat under the
+  ordering list went with it, on the same terms.
 
 ### Lanes for Beta 1 (vertical slicing)
 
@@ -888,9 +906,9 @@ first entry.
 - **Slice 5 is last because it alone waits for the maintainer:** `copyStarter` and the starter's
   first line wait for The Daily Five's confirmation.
 - **What gates the invite without being on the path starts now:** lane O's documents, the `OPS-3`
-  drill, `PURGE-1`'s plan and job (the waitlist and unused invitations cleared on a schedule,
-  [row](../plan.md#purge-1); added 2026-12-11), and the check of the spec's assumption A3 need no contract
-  ([parallel-work](../parallel-work.md) → "Start the hidden gates early").
+  drill and the check of the spec's assumption A3 need no contract
+  ([parallel-work](../parallel-work.md) → "Start the hidden gates early"). `PURGE-1` was one from
+  2026-12-11 until 2026-12-16, when it left the invite's path ([row](../plan.md#purge-1)).
 
 **The migration queue's order is (a), (d), (b), (c), (e), then (f) to (k).** The letters keep the
 names the spec gives them; only the queue's order changes. **(d) can take any slot after (a):** it
@@ -1107,14 +1125,14 @@ reason. Sequencing changes nothing but the order book.
 
 A provisional order, and the surface each slice would land on:
 
-| Order | Slice                                           | Lands on           | Would be                                               |
-| ----- | ----------------------------------------------- | ------------------ | ------------------------------------------------------ |
-| 1     | The streak (`MOT-1`)                            | The day page       | Lane L, over a verdict the contract owner's data gives |
-| 2     | History                                         | A new route        | A new lane, with its own directory and guide           |
-| 3     | Progress, with the streak's calendar            | A new route        | A new lane, the same way                               |
-| 4     | The "Last time" sheet                           | The day page       | Lane L, in the day page's next free slot               |
-| 5     | Program copy and archive                        | The programs pages | Lane P, in the programs pages' next free slot          |
-| 6     | Member invites, with roles and confirm-it's-you | Setup and settings | Lane O, in settings' next free slot                    |
+| Order | Slice                                           | Lands on           | Would be                                                                                                                                                                                                                                                                               |
+| ----- | ----------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | The streak (`MOT-1`)                            | The day page       | Lane L, over a verdict the contract owner's data gives                                                                                                                                                                                                                                 |
+| 2     | History                                         | A new route        | A new lane, with its own directory and guide                                                                                                                                                                                                                                           |
+| 3     | Progress, with the streak's calendar            | A new route        | A new lane, the same way                                                                                                                                                                                                                                                               |
+| 4     | The "Last time" sheet                           | The day page       | Lane L, in the day page's next free slot                                                                                                                                                                                                                                               |
+| 5     | Program copy and archive                        | The programs pages | Lane P, in the programs pages' next free slot                                                                                                                                                                                                                                          |
+| 6     | Member invites, with roles and confirm-it's-you | Setup and settings | Lane O, in settings' next free slot. ⚠️ _Changed 2026-12-16 (spec § Delta 9):_ joining, revoking an invite and step-up on invite left this slot for the first free one after the invite. Roles and member removal stay here; until then joiners are owners and removal is a correction |
 
 **G2's spec owes, before any of it is built:** its own frozen contract and fixture inventory;
 `MOT-1`'s settle mechanism, its snapshot and its reason rule; an occurrence that crosses G2's first
@@ -1200,7 +1218,11 @@ checked at its own release.
 - [ ] A second adult joins by invitation; the invite is single-use and expires; only an owner can
       invite, remove or delete; those actions and export require step-up. ⚠️ _Changed 2026-11-30:_
       at G1 the first family's second adult is bound by the `household-claim` correction, as an
-      owner (spec D17). In-app invites, roles and confirm-it's-you are G2.
+      owner (spec D17). In-app invites, roles and confirm-it's-you are G2. ⚠️ _Changed 2026-12-16
+      (spec § Delta 9):_ the join, revoking an invite and step-up on invite come in the first free
+      slot after the invite. Joiners stay owners, and removing a member stays a guarded correction
+      until G2's member slot (§ G2, provisionally, row 6). That correction is still to be written
+      (`MANUAL-1` A4).
 - [ ] Every logged thing can be corrected or deleted in the app. ⚠️ _Changed 2026-11-30:_ a schedule
       change has no Undo (spec § Delta 2). The way back from a move is Move back, and from Change
       days it is Change days again.
@@ -1208,7 +1230,14 @@ checked at its own release.
       values. ⚠️ _Changed 2026-11-30:_ the audit table is G2 (spec § Out of scope). The G1 spec does
       not place client-side Sentry; G2's spec does, or defers it.
 - [ ] Recovery and member-removal runbooks exist and were walked once. ⚠️ _Changed 2026-11-30:_
-      account recovery is G1a (O5). Member removal arrives with in-app invites, at G2.
+      account recovery is G1a (O5). Member removal arrives with in-app invites, at G2. ⚠️ _Changed
+      2026-12-16 (spec § Delta 9):_ until G2's member slot, removing a member is a guarded correction,
+      still to be written (`MANUAL-1` A4), so its runbook is that correction's.
+- [ ] Every stopgap whose replacement has shipped is gone. ⚠️ _Added 2026-12-16 (maintainer):_ each
+      stopgap retires with the feature that replaces it, and that feature's plan lists what it
+      removes (the script, its runbook section, its tests) and its PR deletes them. The pairs are in
+      [`MANUAL-1`](../specs/manual-1-what-is-still-done-by-hand.md) → "Stopgaps and what retires
+      them".
 
 ## Risks
 

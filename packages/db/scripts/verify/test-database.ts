@@ -15,7 +15,8 @@ import { asNodePg, assertPglite, type PgliteDb } from './pglite';
 
 /**
  * **The web runner's database** (Beta 1 chunk 0, PR 6, P14): the test seed, plus one membership for
- * each login a case signs in as, and three direct reads of what a write stored.
+ * each login a case signs in as, an admission a setup case starts from, and direct reads of what
+ * a write stored.
  *
  * - **One seed.** `seed(db, { fixtures: true })` writes the household, its athletes and the fixture
  *   world's programs through the real program writers, as `db:verify` and every e2e database do.
@@ -174,5 +175,69 @@ export async function membershipsOf(db: PgliteDb, clerkUserId: string): Promise<
     from household_members m
     join households h on h.id = m.household_id
     where m.clerk_user_id = ${clerkUserId} and m.deleted_at is null and h.deleted_at is null`);
+  return result.rows[0]!.n;
+}
+
+/** Which household an admission records, seen from the login a case signs in as. */
+export type AdmissionHousehold = 'none' | 'the seed' | 'the caller’s' | 'another';
+
+/** One admission as the database holds it (chunk 2w 2w1, the setup cases): plain SQL, no writer. */
+export type StoredAdmission = {
+  used: boolean;
+  usedClientId: string | null;
+  /** `true` once the email is NULL: K13 clears it on use. */
+  emailCleared: boolean;
+  household: AdmissionHousehold;
+};
+
+/**
+ * Admit `email` directly, as the admit correction (2w2) will: a live `create` admission (no
+ * household), or a `join` one whose household is the seed's (RG48: "seeded directly"). Returns its
+ * id, the handle `storedAdmission` reads it by once its email is cleared.
+ */
+export async function admitForCase(
+  db: PgliteDb,
+  email: string,
+  kind: 'create' | 'join',
+): Promise<number> {
+  assertPglite(db);
+  const result = await db.execute<{ id: number }>(sql`
+    insert into admissions (email, expires_at, household_id)
+    values (${email}, now() + interval '7 days',
+            ${kind === 'join' ? sql`(select id from households where public_id = ${SEED_HOUSEHOLD_PUBLIC_ID})` : sql`null`})
+    returning id::int as id`);
+  return result.rows[0]!.id;
+}
+
+/** Admission `id` as stored, its household named from `clerkUserId`'s live memberships. */
+export async function storedAdmission(
+  db: PgliteDb,
+  id: number,
+  clerkUserId: string,
+): Promise<StoredAdmission> {
+  const result = await db.execute<StoredAdmission>(sql`
+    select a.used_at is not null as "used",
+           a.used_client_id::text as "usedClientId",
+           a.email is null as "emailCleared",
+           case
+             when a.household_id is null then 'none'
+             when h.public_id = ${SEED_HOUSEHOLD_PUBLIC_ID} then 'the seed'
+             when exists (select 1 from household_members m
+                          where m.household_id = a.household_id
+                            and m.clerk_user_id = ${clerkUserId}
+                            and m.deleted_at is null) then 'the caller’s'
+             else 'another'
+           end as "household"
+    from admissions a
+    left join households h on h.id = a.household_id
+    where a.id = ${id}`);
+  const row = result.rows[0];
+  if (!row) throw new Error(`storedAdmission: no admission ${id}`);
+  return row;
+}
+
+/** Every household, live or not: a setup case's "one household" is this count plus one. */
+export async function storedHouseholds(db: PgliteDb): Promise<number> {
+  const result = await db.execute<{ n: number }>(sql`select count(*)::int as n from households`);
   return result.rows[0]!.n;
 }

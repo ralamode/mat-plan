@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-12-14. This is a beta.**
+**Last updated: 2026-12-16. This is a beta.**
 
 mat-plan is a training log for young athletes. It records what a child did in a session — the
 movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. That is
@@ -95,9 +95,13 @@ is honest about it, because the shorter version would not be:
 - **Google tells Clerk your email address, your name and your profile picture** — that set comes with
   Google's basic sign-in and **cannot be narrowed**; it is the minimum Google issues to sign someone
   in, not a choice this app made.
-- **This app reads none of it except to know which account signed in.** Your name and picture are
-  **never read and never stored** by this app, no athlete's record contains them, and nothing here can
-  display a photo. What the database keeps is an opaque account identifier and nothing else (and,
+- **This app reads which account signed in, and, while you have no household, your account record
+  at Clerk.** Each time you open the app without a household, it asks Clerk for that record. It takes
+  one thing from it: the email address you sign in with, and only when Clerk marks it verified, to
+  compare with the address you were invited at. Clerk's answer also holds your name, your picture's
+  address and any other email address on the account. The app uses none of those, and stores and logs
+  nothing from the answer. Your name and picture are **never used and never stored** by this app, no
+  athlete's record contains them, and nothing here can display a photo. What the database keeps is an opaque account identifier and nothing else (and,
   until you set up your household, the address you were invited at: see "If you were invited").
 - **A child is never asked to sign in**, and never asked for an email address. Sign-in is for the
   adult who runs the household.
@@ -366,7 +370,9 @@ A program another athlete has trained on is not removed, and we will tell you. *
 holds up the athlete's erasure.** A program you ask to have removed is removed right after it. If, in
 between, another athlete starts on that program or logs against it, it is not removed, and we ask you
 again; if you don't reply within 30 days, it is kept. If something on our side holds a removal up, we
-remove it as soon as we have fixed that, and ask you again if it takes more than a week. A copied
+may not be able to clear it ourselves. If it clears, we remove it then; after a week we ask you:
+keep it, or wait 30 days more. If you don't reply within 30 days, it is kept, and after a wait we ask
+you once more. A copied
 workout or a movement you ask to have removed is removed afterwards too, as its own request (below).
 
 **The record we keep of the erasure.** It holds **no names**: the athlete's internal identifier, the
@@ -379,7 +385,8 @@ a program keeps a record of its own: the internal identifier of the household an
 removed, and of each copied workout we kept with your answer, and whether it was removed. It is
 deleted 7 days and 6 hours after the removal. If we had to ask you again, the record is kept until
 you answer or the 30 days are up: if the program is then kept, the record is deleted straight away;
-if it is removed, 7 days and 6 hours after that. If you asked us to clear the name of the program a
+if it is removed, 7 days and 6 hours after that. If you chose to wait, the record is kept for the
+30 days of the wait. If it still cannot be removed and we ask you once more, the record is kept until you answer; if you don't reply within 30 more days, the program is kept and the record is deleted. If you asked us to clear the name of the program a
 kept copy came from, the record is kept until we have cleared it, and deleted 7 days and 6 hours
 after that. We cannot clear it yet, so for now that record has no end date. If the copy is removed,
 or you take the answer back, it is deleted then, or 7 days and 6 hours after the program's removal
@@ -396,7 +403,7 @@ that touches nobody's data first. When the removal is part of an athlete's erasu
 days of it, no new copy is made: the one saved before the erasure already holds what is removed, and it is deleted 7 days
 after the erasure.
 
-The removal keeps a short record: the internal identifier of your household and of what was removed, and of each copy of it we kept, with your answer (and, for a rename, the new name), how we confirmed the request, your answers, whether the removal was carried out and on which database, how many adult athletes were told and when, and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than that copy is kept, so that it outlasts every backup copy we keep that could still hold what was removed. If a workout or a movement is not removed because the data of an athlete in your household still refers to it, or one of your workouts still uses it, we tell you and ask you again; the record is kept until you answer, and if you don't reply within 30 days of that question, the workout or movement is kept and the record is deleted. If something on our side holds a removal up, the record is kept until we have fixed that; if it takes more than a week we ask you again, and if you don't reply within 30 days of that question, it is kept and the record is deleted. If you asked us to clear the name a kept copy of a removed program carries, the record is kept as the erasure section above describes.
+The removal keeps a short record: the internal identifier of your household and of what was removed, and of each copy of it we kept, with your answer (and, for a rename, the new name), how we confirmed the request, your answers, whether the removal was carried out and on which database, how many adult athletes were told and when, and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than that copy is kept, so that it outlasts every backup copy we keep that could still hold what was removed. If a workout or a movement is not removed because the data of an athlete in your household still refers to it, or one of your workouts still uses it, we tell you and ask you again; the record is kept until you answer, and if you don't reply within 30 days of that question, the workout or movement is kept and the record is deleted. If something on our side holds a removal up, the record is kept until that has cleared, which we may not be able to make happen ourselves; if it takes more than a week we ask you again whether to keep it or wait, and if you don't reply within 30 days of that question, it is kept and the record is deleted. If you choose to wait, we wait 30 days more; if it still cannot be removed then, we ask you once more, and if you don't reply within 30 days of that question, it is kept and the record is deleted. If you asked us to clear the name a kept copy of a removed program carries, the record is kept as the erasure section above describes.
 
 What athletes logged keeps its names: a workout's name as it was on the day, the movement
 names, the targets as they were prescribed and the name of a group of exercises stay on their logs,
@@ -508,6 +515,8 @@ the fresh start, covering every re-review above.
 **2026-12-12:** re-reviewed against removing one workout or one movement you typed by a checked script rather than by hand: its record lists your household's internal identifier, each kept copy with your answer, whether the removal was carried out and on which database, and how many adult athletes were told and when, and it is kept while the removal waits on you (at most 30 days after we ask again) or on us (until we have fixed that; after a week we ask again). Still no one's name _(the maintainer approved it)_.
 **2026-12-13:** re-reviewed against the copies of the whole database made before a change to its structure or to the data in it: the one kept at most 7 days in case the change goes wrong, and the one made to try the change on first, deleted when that work is finished and never kept more than 7 days. These copies were already being made; the notice now lists them. Neither is a new kind of data, and only the provider that already holds the database holds them _(the maintainer approved it)_.
 **2026-12-14:** re-reviewed against closing the waitlist: the sign-in screen no longer offers to join it, and an entry made before it closed is removed under the same rule.
+**2026-12-16:** re-reviewed against setting up a household: while you have no household, the app asks Clerk for your account record and uses one thing from it, your verified sign-in email address, to compare with your invitation; nothing from the answer is stored or logged. Your name and picture are now said to be never used rather than never read, because they arrive in that answer.
+**2026-12-16:** re-reviewed against how long a removal held up on our side can wait: after a week we ask you to keep it or wait; a wait lasts 30 days, then we ask once more, and with no reply within 30 days it is kept and its record deleted. We no longer say we will fix what holds it up. Nothing new is kept.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
@@ -517,6 +526,20 @@ direction of understating what the app protects.
 **This notice must be reviewed again when** a new company starts receiving data, a retention period
 changes, a new kind of information starts being stored, sign-in goes live, or anything is made
 publicly visible. The engineering triggers are in [data-inventory.md](./data-inventory.md).
+
+## What changed on 16 December 2026
+
+- **Setting up your household reads your sign-in email address from Clerk.** While you have no
+  household, the app asks Clerk for your account record each time you open it, and uses one thing from
+  the answer: the email address you sign in with, when Clerk marks it verified, to check it against
+  the address you were invited at. Nothing from the answer is stored or logged.
+- **Your name and picture are now said to be "never used", not "never read".** They are part of
+  Clerk's answer, so the app receives them; it uses neither and stores neither.
+- **A wait on a held-up removal now lasts 30 days.** If a program, workout or movement you asked us
+  to remove cannot be removed for more than a week because of something on our side, we ask you to
+  keep it or wait. A wait lasts 30 days; if it still cannot be removed, we ask you once more, and if
+  you don't reply within 30 days, it is kept and the record of the request is deleted. We no longer
+  say we will fix what holds it up: sometimes we cannot, and then it is kept.
 
 ## What changed on 14 December 2026
 
