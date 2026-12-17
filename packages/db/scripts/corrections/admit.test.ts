@@ -230,12 +230,59 @@ describe('K13 and RG50: what Clerk answers decides what is written', () => {
     expect(clerk.invitations.map((i) => i.status)).toEqual(['pending']);
   });
 
-  it('--fresh refuses a usable pending invitation (no second email)', async () => {
+  it('V2: --fresh over a usable pending invitation replaces the expired row and sends no second email', async () => {
     await admission(EMAIL, -1);
-    clerk.invite(EMAIL, 'pending', NOW.getTime() - DAY);
-    expect(await refusal(deps({ flags: [ADMIT_FLAG.fresh] }))).toContain('second');
+    const createdAt = NOW.getTime() - DAY;
+    clerk.invite(EMAIL, 'pending', createdAt);
+    const lines = await runAdmit(deps({ flags: [ADMIT_FLAG.fresh] }));
+    expect(writes(lines)[0]).toContain(
+      'replaced 1 expired create admission for a matching pending',
+    );
     expect(clerk.ops()).not.toContain('createInvitation');
     expect(clerk.ops()).not.toContain('deleteInvitation');
+    const after = await rows();
+    expect(after).toHaveLength(1);
+    expect(after[0]!.expiresAt.getTime()).toBe(createdAt + ADMIT_DAYS * DAY);
+  });
+
+  it('V2: a --fresh that sent and then failed to write is finished by --fresh again, with no second email', async () => {
+    await admission(EMAIL, -1);
+    clerk.invite(EMAIL, 'expired', NOW.getTime() - 20 * DAY);
+    let failWrite = true;
+    const failingLock: AdmitDeps['withLock'] = (fn) =>
+      fn(db, async () => {
+        if (failWrite) {
+          failWrite = false;
+          throw Object.assign(new Error(`params: ${EMAIL}`), {
+            cause: { code: '57014', constraint: undefined, detail: EMAIL },
+          });
+        }
+      });
+    const message = await refusal(deps({ flags: [ADMIT_FLAG.fresh], withLock: failingLock }));
+    expect(message).toContain('1 invitation(s) sent');
+    expect(message).toContain('no admission written');
+    expect(clerk.ops().filter((o) => o === 'createInvitation')).toHaveLength(1);
+
+    clerk.calls = [];
+    const lines = await runAdmit(deps({ flags: [ADMIT_FLAG.fresh] }));
+    expect(writes(lines)[0]).toContain(
+      'replaced 1 expired create admission for a matching pending',
+    );
+    expect(clerk.ops()).not.toContain('createInvitation');
+    const after = await rows();
+    expect(after).toHaveLength(1);
+    expect(after[0]!.expiresAt.getTime()).toBeGreaterThan(Date.now());
+  });
+
+  it('V2: an expired admission and an exact account: --recover replaces the row and sends nothing', async () => {
+    await admission(EMAIL, -1);
+    clerk.accounts.push({ primaryEmail: EMAIL, primaryVerified: true, addresses: [EMAIL] });
+    const lines = await runAdmit(deps({ flags: [ADMIT_FLAG.recover] }));
+    expect(writes(lines)[0]).toContain('replaced 1 expired create admission');
+    expect(clerk.ops()).not.toContain('createInvitation');
+    const after = await rows();
+    expect(after).toHaveLength(1);
+    expect(after[0]!.expiresAt.getTime()).toBeGreaterThan(Date.now());
   });
 
   it('--fresh refuses when no expired admission stands', async () => {
@@ -280,6 +327,20 @@ describe('RG49: a Clerk failure fails closed and prints nothing of it', () => {
       expect(await rows()).toHaveLength(0);
     },
   );
+
+  it('V4: a database failure after the send says the invitation went out', async () => {
+    const failWrite: AdmitDeps['withLock'] = (fn) =>
+      fn(db, async () => {
+        throw Object.assign(new Error(`params: ${EMAIL}`), {
+          cause: { code: '23514', constraint: 'admissions_email_shape_check', detail: EMAIL },
+        });
+      });
+    const message = await refusal(deps({ withLock: failWrite }));
+    expect(message).toBe(
+      'admit failed after 1 invitation(s) sent, 0 invitation(s) deleted, 0 admission(s) deleted, ' +
+        'no admission written: 23514 admissions_email_shape_check',
+    );
+  });
 
   it('a database failure prints a SQLSTATE and a constraint, never the address', async () => {
     const message = await refusal(
@@ -327,10 +388,81 @@ describe('the key must match the target', () => {
   });
 
   it.each([
-    ['sk_live_ against production', 'sk_live_x', `postgres://u:p@${PROD_HOST}/db`],
+    ['sk_live_ against production', 'sk_live_x', `postgres://u:p@${PROD_HOST}/db?sslmode=require`],
     ['sk_test_ against a local database', 'sk_test_x', LOCAL_URL],
+    [
+      'sk_test_ against a well-formed remote that is not production',
+      'sk_test_x',
+      'postgres://u:p@ep-dev.example.test:5432/db?sslmode=require',
+    ],
+    [
+      'sk_test_ against the rehearsal host',
+      'sk_test_x',
+      `postgres://u:p@${REHEARSAL_DB_HOST}:5432/db?sslmode=require`,
+    ],
   ])('accepts %s', (_label, key, url) => {
     expect(clerkKeyIssue(key, url)).toBeNull();
+  });
+
+  // V1: what `pg` dials, not only the URL's host, decides. Each refuses before any call.
+  const pooled = PROD_HOST.replace(/^([^.]+)/, '$1-pooler');
+  it.each([
+    [
+      'sk_live_ through ?host= to production',
+      'sk_live_x',
+      `postgres://u:p@localhost/db?host=${PROD_HOST}&sslmode=require`,
+    ],
+    [
+      'sk_live_ through ?%68ost=',
+      'sk_live_x',
+      `postgres://u:p@${PROD_HOST}/db?%68ost=localhost&sslmode=require`,
+    ],
+    [
+      'sk_live_ against production with ?host= elsewhere',
+      'sk_live_x',
+      `postgres://u:p@${PROD_HOST}/db?host=elsewhere.test&sslmode=require`,
+    ],
+    [
+      'sk_live_ against the pooled host',
+      'sk_live_x',
+      `postgres://u:p@${pooled}/db?sslmode=require`,
+    ],
+    [
+      'sk_live_ against a trailing dot',
+      'sk_live_x',
+      `postgres://u:p@${PROD_HOST}./db?sslmode=require`,
+    ],
+    ['sk_live_ without TLS', 'sk_live_x', `postgres://u:p@${PROD_HOST}/db`],
+    [
+      'sk_test_ against the pooled host',
+      'sk_test_x',
+      `postgres://u:p@${pooled}/db?sslmode=require`,
+    ],
+    [
+      'sk_test_ against a trailing dot',
+      'sk_test_x',
+      `postgres://u:p@${PROD_HOST}./db?sslmode=require`,
+    ],
+    [
+      'sk_test_ through ?host= to production',
+      'sk_test_x',
+      `postgres://u:p@localhost/db?host=${PROD_HOST}`,
+    ],
+    [
+      'sk_test_ through ?%68ost= to production',
+      'sk_test_x',
+      `postgres://u:p@localhost/db?%68ost=${PROD_HOST}`,
+    ],
+    ['sk_test_ against a hostless URL', 'sk_test_x', 'postgres:///db?sslmode=require'],
+    ['sk_test_ against a remote without TLS', 'sk_test_x', 'postgres://u:p@ep-dev.example.test/db'],
+    ['no target (DATABASE_URL_UNPOOLED unset)', 'sk_test_x', undefined],
+  ])('V1: refuses %s', async (_label, key, url) => {
+    expect(clerkKeyIssue(key, url)).not.toBeNull();
+    expect(clerkKeyIssue(key, url)).toMatch(/; nothing done$/);
+    await refusal(
+      deps({ env: { email: EMAIL, clerkKey: key, targetUrl: url }, port: throwingPort }),
+    );
+    expect(await rows()).toHaveLength(0);
   });
 });
 
@@ -372,6 +504,21 @@ describe('--remove', () => {
     expect(clerk.invitations.map((i) => i.email)).toEqual([OTHER]);
   });
 
+  it('an invitation for the address with no id fails closed before any delete', async () => {
+    await admission(EMAIL, 7);
+    clerk.invite(EMAIL, 'pending', NOW.getTime());
+    clerk.invitations.push({
+      id: '',
+      email: EMAIL,
+      status: 'expired',
+      revoked: false,
+      createdAt: 1,
+    });
+    expect(await refusal(deps({ flags: [ADMIT_FLAG.remove] }))).toContain('no id');
+    expect(clerk.ops()).not.toContain('deleteInvitation');
+    expect(await rows()).toHaveLength(1);
+  });
+
   it('a Clerk failure keeps the admission for a re-run', async () => {
     await admission(EMAIL, 7);
     clerk.invite(EMAIL, 'pending', NOW.getTime());
@@ -386,6 +533,11 @@ describe('--purge (K13’s weekly run)', () => {
   const RECENT = 'recent@example.test';
   const BESIDE = 'beside@example.test';
   const STRANDED = 'stranded@example.test';
+  const PURGE_ENV = (asOf = new Date(Date.now() - 1000)) => ({
+    clerkKey: 'sk_test_x',
+    targetUrl: LOCAL_URL,
+    purgeAsOf: asOf.toISOString(),
+  });
 
   beforeEach(async () => {
     await admission(DUE, -31); // due: expired more than 30 days ago
@@ -406,9 +558,7 @@ describe('--purge (K13’s weekly run)', () => {
   });
 
   it('deletes each due admission and its address’s invitations; keeps the rest', async () => {
-    const lines = await runAdmit(
-      deps({ flags: [ADMIT_FLAG.purge], env: { clerkKey: 'sk_test_x', targetUrl: LOCAL_URL } }),
-    );
+    const lines = await runAdmit(deps({ flags: [ADMIT_FLAG.purge], env: PURGE_ENV() }));
     expect(writes(lines)).toEqual([
       'purged 2 due admission(s) over 2 address(es); deleted 2 invitation(s)',
     ]);
@@ -424,9 +574,7 @@ describe('--purge (K13’s weekly run)', () => {
 
   it('a Clerk failure stops the run with the address’s admission kept', async () => {
     clerk.failOn = 'deleteInvitation';
-    const message = await refusal(
-      deps({ flags: [ADMIT_FLAG.purge], env: { clerkKey: 'sk_test_x', targetUrl: LOCAL_URL } }),
-    );
+    const message = await refusal(deps({ flags: [ADMIT_FLAG.purge], env: PURGE_ENV() }));
     expect(message).toContain('kept for a re-run');
     expect((await rows()).map((r) => r.email)).toContain(DUE);
   });
@@ -453,6 +601,64 @@ describe('--purge (K13’s weekly run)', () => {
     expect(printed[0]).toBe(DUE_ADDRESSES_BEGIN);
     expect(printed.at(-1)).toBe(DUE_ADDRESSES_END);
     expect(printed.slice(1, -1).sort()).toEqual([BESIDE, DUE]);
+  });
+
+  it('V3: the dry run prints its instant, and --apply deletes only what was due then', async () => {
+    const dry = await runAdmit(
+      deps({ apply: false, port: throwingPort, flags: [ADMIT_FLAG.purge] }),
+    );
+    const asOfNote = dry.filter(isNote).find((n) => n.note.startsWith('as of '))!.note;
+    expect(asOfNote).toMatch(/^as of \d{4}-\d{2}-\d{2}T[\d:.]+Z: set PURGE_AS_OF/);
+    // Two days earlier, DUE (expired 31 days ago) was not yet due: nothing is deleted.
+    const lines = await runAdmit(
+      deps({ flags: [ADMIT_FLAG.purge], env: PURGE_ENV(new Date(Date.now() - 2 * DAY)) }),
+    );
+    expect(writes(lines)[0]).toMatch(/^purged 1 due admission/); // BESIDE's join row, 40 days
+    expect((await rows()).map((r) => r.email)).toContain(DUE);
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['unparseable', 'last tuesday'],
+    ['in another spelling', '2026-12-01T00:00:00Z'],
+    ['later than the database clock', new Date(Date.now() + 3_600_000).toISOString()],
+  ])('V3: --purge --apply refuses PURGE_AS_OF %s', async (_label, purgeAsOf) => {
+    const message = await refusal(
+      deps({ flags: [ADMIT_FLAG.purge], env: { ...PURGE_ENV(), purgeAsOf } }),
+    );
+    expect(message).toContain('PURGE_AS_OF');
+    expect(clerk.ops()).not.toContain('deleteInvitation');
+    expect(await rows()).toHaveLength(5);
+  });
+
+  it('V4: a database failure at address 2 says what the run already deleted', async () => {
+    let writesSeen = 0;
+    const failSecond: AdmitDeps['withLock'] = (fn) =>
+      fn(db, async () => {
+        writesSeen += 1;
+        if (writesSeen === 2) {
+          throw Object.assign(new Error(`params: ${CANARY_EMAIL}`), {
+            cause: { code: '57014', detail: CANARY_EMAIL },
+          });
+        }
+      });
+    const message = await refusal(
+      deps({ flags: [ADMIT_FLAG.purge], env: PURGE_ENV(), withLock: failSecond }),
+    );
+    expect(message).toMatch(/^admit failed after /);
+    expect(message).toContain('1 admission(s) deleted');
+    expect(message).toContain('stopped at address 2 of 2');
+    expect(message).toContain('57014');
+    expect(message).not.toContain('nothing committed');
+  });
+
+  it('V4: a failed stranded read is a note after the purge, never a failure', async () => {
+    clerk.failOn = 'listPendingInvitations';
+    const lines = await runAdmit(deps({ flags: [ADMIT_FLAG.purge], env: PURGE_ENV() }));
+    expect(writes(lines)[0]).toMatch(/^purged 2 due admission/);
+    expect(lines.filter(isNote).map((n) => n.note)).toContain(
+      'stranded count unavailable (403, authorization_invalid)',
+    );
   });
 
   it('--show-due-addresses refuses beside --apply, and outside --purge', async () => {

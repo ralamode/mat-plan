@@ -38,10 +38,10 @@ if (!correction) {
 // A correction declares its own flags (Beta 1 G1 chunk 2w plan D7, the admit correction's modes);
 // the runner refuses any other, so a mistyped mode never runs as a plain admit or a plain dry run.
 const flags = new Set(args.filter((a) => a.startsWith('--') && a !== '--apply'));
-const unknownFlag = [...flags].find((f) => !(correction.flags ?? []).includes(f));
-if (unknownFlag !== undefined) {
+// The flag itself is never printed: a mistyped `--email=<address>` would echo its value.
+if ([...flags].some((f) => !(correction.flags ?? []).includes(f))) {
   console.error(
-    `'${correction.name}' takes no flag '${unknownFlag}'. Its flags: --apply` +
+    `'${correction.name}' takes no such flag. Its flags: --apply` +
       (correction.flags ?? []).map((f) => `, ${f}`).join(''),
   );
   process.exit(1);

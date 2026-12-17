@@ -43,6 +43,7 @@ import {
   ADMIT_NAME,
   admitLockOn,
   CLERK_SECRET_KEY_ENV,
+  PURGE_AS_OF_ENV,
   runAdmit,
 } from './admit';
 import { clerkInvitationsPort } from './clerk-invitations';
@@ -2245,8 +2246,10 @@ const admitEntry: Correction = {
       env: {
         email: process.env[ADMIT_EMAIL_ENV],
         clerkKey: process.env[CLERK_SECRET_KEY_ENV],
-        targetUrl: correctionTargetUrl(),
+        // V1: the direct string only, as an erasure reads it; unset refuses `--apply`.
+        targetUrl: correctionTargetUrl({ kind: 'erasure' }),
         ci: process.env.CI,
+        purgeAsOf: process.env[PURGE_AS_OF_ENV],
       },
       reads: db,
       withLock: admitLockOn(db),

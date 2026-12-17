@@ -129,7 +129,8 @@ export function clerkInvitationsPort(
   secretKey: string,
   makeClient: typeof createClerkClient = createClerkClient,
 ): ClerkInvitationsPort {
-  const clerk = makeClient({ secretKey });
+  // Telemetry off: the SDK's usage events would be a call to Clerk this correction does not name.
+  const clerk = makeClient({ secretKey, telemetry: { disabled: true } });
   return {
     findAccounts: (email) =>
       clerkCall(async () => {

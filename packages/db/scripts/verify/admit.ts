@@ -4,7 +4,7 @@ import type { createClerkClient } from '@clerk/backend';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 
 import { schema } from '../../src/client';
-import type { Executor } from '../../src/writers/executor';
+import { rowsOf, type Executor } from '../../src/writers/executor';
 import { ADMIT_FLAG, runAdmit, type AdmitDeps } from '../corrections/admit';
 import { clerkInvitationsPort, INVITATION_STATUSES } from '../corrections/clerk-invitations';
 import { REHEARSAL_DB_HOST } from '../corrections/erasure-gates';
@@ -80,6 +80,14 @@ async function unusedRows(exec: Executor, email: string) {
     .where(and(eq(schema.admissions.email, email), isNull(schema.admissions.usedAt)));
 }
 
+/** The transaction's `now()`, as `PURGE_AS_OF` spells it, `daysBack` days earlier. */
+async function asOfIso(exec: Executor, daysBack = 0): Promise<string> {
+  const [row] = rowsOf<{ ms: string }>(
+    await exec.execute(sql`SELECT floor(extract(epoch FROM now()) * 1000)::bigint::text AS ms`),
+  );
+  return new Date(Number(row?.ms) - daysBack * DAY_MS).toISOString();
+}
+
 async function admission(exec: Executor, email: string, expiresInDays: number) {
   await exec.insert(schema.admissions).values({
     email,
@@ -110,8 +118,12 @@ function recordingSdk() {
       },
     },
   };
-  const make = (() => sdk) as unknown as typeof createClerkClient;
-  return { calls, make };
+  const options: unknown[] = [];
+  const make = ((o: unknown) => {
+    options.push(o);
+    return sdk;
+  }) as unknown as typeof createClerkClient;
+  return { calls, make, options };
 }
 
 export async function verifyAdmitCorrection(_ctx: VerifyContext): Promise<void> {
@@ -176,7 +188,12 @@ export async function verifyAdmitCorrection(_ctx: VerifyContext): Promise<void> 
       const clerk = new FakeClerk();
       clerk.invite(email, 'expired', Date.now() - 54 * DAY_MS);
       const kept = clerk.invite(near, 'pending', Date.now());
-      await runAdmit(depsOn(exec, clerk, { flags: [ADMIT_FLAG.purge] }));
+      await runAdmit(
+        depsOn(exec, clerk, {
+          flags: [ADMIT_FLAG.purge],
+          env: { ...ENV, purgeAsOf: await asOfIso(exec) },
+        }),
+      );
       assert.deepEqual(
         clerk.invitations.map((i) => i.id),
         [kept],
@@ -187,8 +204,13 @@ export async function verifyAdmitCorrection(_ctx: VerifyContext): Promise<void> 
     // 5–6. The real port: a delete is Clerk's delete (a revoke keeps the email copy), and an
     // address's listing asks for every status (the default listing omits revoked ones).
     {
-      const { calls, make } = recordingSdk();
+      const { calls, make, options } = recordingSdk();
       const port = clerkInvitationsPort('sk_test_verify', make);
+      assert.deepEqual(
+        options,
+        [{ secretKey: 'sk_test_verify', telemetry: { disabled: true } }],
+        '2w2 admit: the real port builds its client with telemetry off',
+      );
       await port.deleteInvitation('inv_verify');
       assert.deepEqual(
         calls,
@@ -331,8 +353,86 @@ export async function verifyAdmitCorrection(_ctx: VerifyContext): Promise<void> 
         '2w2 admit: --fresh keeps the expired admission when the new invitation is not sent',
       );
     }
+
+    // 14. V1: an sk_test_ key is accepted only for a target recognised as safe: a URL whose
+    // `?host=` would send `pg` elsewhere is neither local nor well-formed, and refuses.
+    {
+      const email = 'admit-test-key@example.test';
+      const clerk = new FakeClerk();
+      let built = 0;
+      const out = await attempt(
+        depsOn(exec, clerk, {
+          env: {
+            email,
+            clerkKey: 'sk_test_verify',
+            targetUrl: 'postgres://u:p@localhost:5432/mat_plan?host=elsewhere.example.test',
+          },
+          port: () => {
+            built += 1;
+            return clerk;
+          },
+        }),
+      );
+      assert.ok(
+        out.error !== null && built === 0,
+        '2w2 admit: an sk_test_ key against a URL that overrides its host refuses before any Clerk port is built',
+      );
+    }
+
+    // 15. V2: a --fresh that sent and then failed to write is finished by --fresh again: the
+    // expired row is replaced against the invitation already sent, and no second one goes out.
+    {
+      const email = 'admit-fresh-twice@example.test';
+      await admission(exec, email, -1);
+      const clerk = new FakeClerk();
+      clerk.invite(email, 'expired', Date.now() - 20 * DAY_MS);
+      let failWrite = true;
+      await attempt(
+        depsOn(exec, clerk, {
+          env: { ...ENV, email },
+          flags: [ADMIT_FLAG.fresh],
+          withLock: (fn) =>
+            fn(exec, async () => {
+              if (failWrite) {
+                failWrite = false;
+                throw Object.assign(new Error('write failed'), { cause: { code: '57014' } });
+              }
+            }),
+        }),
+      );
+      const again = await attempt(
+        depsOn(exec, clerk, { env: { ...ENV, email }, flags: [ADMIT_FLAG.fresh] }),
+      );
+      const live = (await unusedRows(exec, email)).filter(
+        (r) => r.expiresAt.getTime() > Date.now(),
+      );
+      assert.ok(
+        again.error === null &&
+          live.length === 1 &&
+          clerk.ops().filter((o) => o === 'createInvitation').length === 1,
+        '2w2 admit: --fresh again after a failed write replaces the expired admission, sending no second invitation',
+      );
+    }
+
+    // 16. V3: the purge deletes what was due as of the dry run's instant, not its own.
+    {
+      const email = 'admit-purge-as-of@example.test';
+      await admission(exec, email, -31); // due now; not yet due two days ago
+      const clerk = new FakeClerk();
+      await runAdmit(
+        depsOn(exec, clerk, {
+          flags: [ADMIT_FLAG.purge],
+          env: { ...ENV, purgeAsOf: await asOfIso(exec, 2) },
+        }),
+      );
+      assert.equal(
+        (await unusedRows(exec, email)).length,
+        1,
+        '2w2 admit: the purge deletes only what was due as of PURGE_AS_OF',
+      );
+    }
   });
   console.log(
-    '✓ 2w2: the admit correction sends before it writes, never uses a revoked invitation, calls nothing on a dry run, deletes only its address, fails closed without leaking, matches key to target, recovers only a verified primary',
+    '✓ 2w2: the admit correction sends before it writes, never uses a revoked invitation, calls nothing on a dry run, deletes only its address, fails closed without leaking, matches key to target, recovers only a verified primary, finishes an expired row, purges as of its dry run',
   );
 }
