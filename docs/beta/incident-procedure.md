@@ -20,7 +20,7 @@ it.
 
 ## Who is told, and when
 
-- **An affected family:** the same day, on the verified channel: the address its owner signs in with (runbooks.md → Delete a household → Precondition 1). Say what happened, what data, and what is
+- **An affected family:** the same day, on the verified channel: the address each of its owners signs in with (runbooks.md → Delete a household → Precondition 1). Say what happened, what data, and what is
   being done. No other family's details, and no child's name or logged value, in any message.
 - **Every family**, if the incident could reach more than one household.
 - **The board**, at once, while lanes are running.

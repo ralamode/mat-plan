@@ -586,11 +586,13 @@ describe('the runbook pointers (R2b-8, R3-7)', () => {
     // A deletion or restore is confirmed by the owner who asked, at their sign-in address; no form
     // exists to verify on, re-sign or delete, so a procedure that still asks for one is a step
     // nobody can do.
+    // Matched on whitespace-flattened text, so a phrase wrapped across two lines is still seen.
+    const flat = (text: string) => text.replace(/\s+/g, ' ');
     const form =
-      /consent[- ]form|consent thread|signer|re-signed|signed form|withdraws consent|consent withdrawal/gi;
-    expect(runbooks.match(form) ?? []).toEqual([]);
-    // In the sections that delete, restore or confirm, not even a bare "form" or "Drive" (where the
-    // form was kept) survives: those are the steps an operator would try to follow.
+      /consent[\s-]+form|consent[\s-]+thread|\bsigners?\b|re-signed|signed form|withdraws consent|consent withdrawal/gi;
+    expect(flat(runbooks).match(form) ?? []).toEqual([]);
+    // In the sections that delete, restore or confirm, not even a bare "form", or Drive (where the
+    // form was kept), survives: those are the steps an operator would try to follow.
     for (const heading of [
       HOUSEHOLD_RUNBOOK_HEADING,
       ATHLETE_RUNBOOK_HEADING,
@@ -598,7 +600,9 @@ describe('the runbook pointers (R2b-8, R3-7)', () => {
       'Restore one household from a Neon branch',
       'Purge expired admissions',
     ]) {
-      expect(section(heading).match(/\b(?:forms?|Drive)\b/gi) ?? [], heading).toEqual([]);
+      const text = flat(section(heading));
+      expect(text.match(/\bforms?\b/gi) ?? [], heading).toEqual([]);
+      expect(text.match(/\bDrive\b/g) ?? [], heading).toEqual([]);
     }
   });
 
