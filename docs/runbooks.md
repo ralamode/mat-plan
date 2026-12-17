@@ -2818,7 +2818,11 @@ section used before 3b): tell that household the removal is now built, and run s
 1. **Who may ask** _(maintainer, 2026-11-16)_:
    - **the household owner**, confirmed on the verified channel, exactly as the household delete's
      precondition 1; the household may cancel during the pause (outcome `cancelled`, in the ledger
-     below);
+     below). **When the profile is `kind = 'kid'` (13–17), every other owner is told on day 0**,
+     found and written to exactly as the household delete's "Other owners are told on day 0" says,
+     with the athlete as their profile link (`/p/<public_id>`, which a member opens in the app to see
+     who it is), never a name; replying objects, and an objection pauses the request and goes to the
+     maintainer _(maintainer, 2026-12-17, #1120 item 4)_;
    - **an adult athlete, about their own profile.** Nothing in the database links a profile to a
      person, so **an owner confirms, on the verified channel, which profile is theirs**, and the
      profile must be `kind = 'adult'` (step 2). **The adult confirms from the address they first wrote
@@ -4083,8 +4087,10 @@ On the verified channel, with no athlete's name and no logged value in any messa
 1. **On verifying:** the request is received, and the scope question.
 2. **Once the scope is confirmed:** what will be erased; the date, 7 days out; that replying cancels
    it (for an adult athlete's own request, only that adult's reply); that nothing changes until
-   then; the export offer (Delete a household step 1). For a household, every other live owner gets
-   their own message, where a reply objects rather than cancels (Precondition 1).
+   then; the export offer (Delete a household step 1). For a household, or an owner's request about
+   one athlete aged 13–17, every other live owner gets their own message, where a reply objects
+   rather than cancels (each section's Precondition 1). Not for an adult athlete's own request,
+   which only that adult can cancel.
 3. **Immediately before the apply:** the re-confirmation Precondition 1 requires. No answer is not a
    yes: wait. Unanswered 7 days after it was sent, the request lapses: nothing is deleted, and the
    requester is told (The deletion ledger → Retention).

@@ -12,7 +12,8 @@
   - The signed consent form, its email thread and its Google Drive row are gone. No form was ever
     kept.
   - A deletion or a restore is confirmed with the owner who asked, at the address they sign in
-    with. Every other owner is told the same day and can object. An unanswered last check lets
+    with. Every other owner is told the same day and can object, for a household and for an
+    owner's request about one athlete aged 13–17 (not an adult athlete's own). An unanswered last check lets
     the request lapse. That owner's address is kept about 14 days, and the notice says so.
   - The tester guide's "Before you start" and "Leaving" sections follow the same changes. The
     deletion runbook's hold on outside households' requests, which waited on this notice, is

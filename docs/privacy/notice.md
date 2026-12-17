@@ -367,7 +367,8 @@ athlete is kept in full until you restore them, or until you ask us to delete th
 readiness, the targets set for them, and which programs they were on and when are **permanently removed
 from the database**. The household owner asks; or an adult athlete may ask about their own profile, in
 which case the owner is told first but **cannot cancel it**: only the adult can, because it is their
-data. The same confirmation, 7-day pause and restore point as a household deletion apply (an owner confirms, the same way as for a household, which profile is the adult's; the adult
+data. When an owner asks about an athlete aged 13–17, every other owner of the household is told
+the same day and can object, as for a household deletion. The same confirmation, 7-day pause and restore point as a household deletion apply (an owner confirms, the same way as for a household, which profile is the adult's; the adult
 confirms from the address they first wrote from, once with the request and again just before the
 deletion; and their full copy goes to them), and "What remains
 afterwards" below applies too. What stays is the household's: the programs you built, any name typed into a program, workout or
@@ -576,7 +577,8 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
   Google Drive is deleted; Google Drive is no longer listed.
 - **A deletion or a restore is confirmed with the owner who asked, at the address they sign in
   with,** not on a consent form's email thread. Every other owner is told the same day and can
-  object, which pauses the deletion until the maintainer decides. If our last check before a
+  object, which pauses the deletion until the maintainer decides; the same holds when an owner asks
+  to erase one athlete aged 13–17, but not for an adult athlete's own request. If our last check before a
   deletion goes unanswered for 7 days, the request lapses and nothing is deleted. Only the owner who
   asked can have a deleted household put back.
 - **The address of the owner who asked is kept about 14 days**, in the record of the deletion, until

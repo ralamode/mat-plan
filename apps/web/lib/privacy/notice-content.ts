@@ -2488,7 +2488,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ": only the adult can, because it is their\ndata. The same confirmation, 7-day pause and restore point as a household deletion apply (an owner confirms, the same way as for a household, which profile is the adult's; the adult\nconfirms from the address they first wrote from, once with the request and again just before the\ndeletion; and their full copy goes to them), and \"What remains\nafterwards\" below applies too. What stays is the household's: the programs you built, any name typed into a program, workout or\nmovement, including copies of that text kept on other athletes' logs, and every sign-in account; an\nadult athlete can ask for their own account to be deleted as well. Any athlete can be erased on\nrequest: every athlete in the app was added by someone using the app."
+        "text": ": only the adult can, because it is their\ndata. When an owner asks about an athlete aged 13–17, every other owner of the household is told\nthe same day and can object, as for a household deletion. The same confirmation, 7-day pause and restore point as a household deletion apply (an owner confirms, the same way as for a household, which profile is the adult's; the adult\nconfirms from the address they first wrote from, once with the request and again just before the\ndeletion; and their full copy goes to them), and \"What remains\nafterwards\" below applies too. What stays is the household's: the programs you built, any name typed into a program, workout or\nmovement, including copies of that text kept on other athletes' logs, and every sign-in account; an\nadult athlete can ask for their own account to be deleted as well. Any athlete can be erased on\nrequest: every athlete in the app was added by someone using the app."
       }
     ]
   },
@@ -3717,7 +3717,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " not on a consent form's email thread. Every other owner is told the same day and can\nobject, which pauses the deletion until the maintainer decides. If our last check before a\ndeletion goes unanswered for 7 days, the request lapses and nothing is deleted. Only the owner who\nasked can have a deleted household put back."
+              "text": " not on a consent form's email thread. Every other owner is told the same day and can\nobject, which pauses the deletion until the maintainer decides; the same holds when an owner asks\nto erase one athlete aged 13–17, but not for an adult athlete's own request. If our last check before a\ndeletion goes unanswered for 7 days, the request lapses and nothing is deleted. Only the owner who\nasked can have a deleted household put back."
             }
           ]
         }

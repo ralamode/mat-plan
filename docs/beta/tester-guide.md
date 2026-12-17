@@ -58,7 +58,8 @@ in the project's public issues.
 Write to the same address: that is where a request arrives. **It is then confirmed with you at the
 address you sign in with**, never on whatever message arrived. (An adult athlete asking about their
 own record, rather than an owner, confirms as the privacy notice says.) You can take the whole
-household out, or one athlete. When the whole household is asked for, any other owner of it is told
-and can object. Nothing is removed for 7 days after that confirmation, and you can cancel in that
+household out, or one athlete. When an owner asks for the whole household, or for one athlete aged
+13–17, any other owner of it is told and can object. An adult athlete's own request is not: only that
+adult can cancel it. Nothing is removed for 7 days after that confirmation, and you can cancel in that
 time; you can take a full copy of your data first. Just before anything is removed, you are asked to
 confirm once more at the same address; if you don't answer within 7 days, nothing is removed.
