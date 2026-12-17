@@ -1170,6 +1170,12 @@ export const HOUSEHOLD_FULL = `A household can hold ${MAX_HOUSEHOLD_ATHLETES} at
 export const E2E_HOUSEHOLD_ATHLETES = 100;
 
 /**
+ * Household settings' name. Import it as `SETTINGS_COPY.heading`; this binding exists only because
+ * `ATHLETE_FORM_COPY`, declared before `SETTINGS_COPY`, names the screen in a sentence too.
+ */
+const SETTINGS_HEADING = 'Household settings';
+
+/**
  * The athlete form's copy (PROF-1 a-r; a-1's add form reuses it).
  *
  * `legend`/`heading` are deliberately absent: the edit screen's `<h1>` already names the athlete
@@ -1355,9 +1361,8 @@ export const ATHLETE_FORM_COPY = {
    */
   restoredBeforeLoad: 'Restored. They’re back on your list.',
   openRestored: 'Open the restored athlete',
-  /** The same Restore, refused; the link below it is `SETTINGS_COPY.heading`. */
-  restoreFailedBeforeLoad:
-    'Couldn’t restore that athlete. You can restore them from Household settings.',
+  /** The same Restore, refused; the link below it is `SETTINGS_COPY.heading`, the screen it names. */
+  restoreFailedBeforeLoad: `Couldn’t restore that athlete. You can restore them from ${SETTINGS_HEADING}.`,
   /** The day page's link to this screen, and the spec that locates it. One definition. */
   renameLink: (name: string) => `→ Rename ${name}`,
   /** The rename screen's way back to the athlete. */
@@ -1382,7 +1387,7 @@ export const ATHLETE_FORM_COPY = {
  * data model cannot keep.
  */
 export const SETTINGS_COPY = {
-  heading: 'Household settings',
+  heading: SETTINGS_HEADING,
   athletes: 'Athletes',
   archived: 'Archived',
   archiveHelp:
@@ -1391,7 +1396,7 @@ export const SETTINGS_COPY = {
   /** The Archived section when there is nothing in it. Short, because `archiveHelp` carries the meaning. */
   archivedEmpty: 'None.',
   /** The picker's way in. An arrow, so it reads as navigation rather than as a setting. */
-  navLink: 'Household settings ›',
+  navLink: `${SETTINGS_HEADING} ›`,
   archivedCount: (n: number) => `${n} archived`,
   archive: 'Archive',
   restore: 'Restore',
