@@ -41,7 +41,9 @@ runner needs no "skip when absent" case.
 2. Because that PR touches a verifier path, its `verifiers` waits for approval before running. It
    waits again after any new push or edit.
 3. A PR that touches no verifier path runs `verifiers` with no wait. A failed or missing `detect`
-   makes it wait, never skip. A skip label does not change `verifiers`' result.
+   makes it wait, never skip; so does cancelling the run mid-`detect`. A skip label
+   (`docs-skip-feature-map`, `docs-skip-changelog`) still skips its guard, but only in a run that
+   waited for and got the maintainer's approval; a re-run reads the labels as they are then.
 4. A stacked PR gets no `verifiers` run; retargeting it to `main` runs it against `main`.
 5. `verifiers.yml` runs no code from the PR, uses no cache or artifact, and puts no `${{ }}`
    expression in any `run:` line: a static lint in the self-test fails each.
@@ -59,7 +61,7 @@ runner needs no "skip when absent" case.
 on:
   pull_request_target:
     branches: [main]
-    types: [opened, synchronize, reopened, edited]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
 permissions: {}
 concurrency:
   group: verifiers-${{ github.event.pull_request.number }}
@@ -72,9 +74,11 @@ concurrency:
   failure.
 - **One required check, two jobs.** `detect` (b) decides, then `verifiers` waits where it must and
   runs the checkers. Only `verifiers` is required. One check means no result can be paired with
-  another run's: no labels are read, so every run on a head commit answers the same way (security
-  re-check A).
-- **Permissions.** Workflow `{}`; `detect` and `verifiers` take `contents: read`. No secrets.
+  another run's (security re-check A). Labels are read **live** by `detect` through the API at run
+  time, never from the event payload, so a re-run of an old run sees today's labels, and any skip
+  label sends the run to the protected environment (correctness re-check 2).
+- **Permissions.** Workflow `{}`; `detect` takes `contents: read` and `pull-requests: read` (the
+  live label read); `verifiers` takes `contents: read`. No secrets.
   `persist-credentials: false`.
 - **No cache, no artifact, no dispatch.** `pull_request_target` runs in `main`'s Actions cache scope
   (GitHub's documented behaviour; unverified here), and `migrate.yml` restores a pnpm cache in the
@@ -106,8 +110,10 @@ concurrency:
   Node resolves imports and package scope from the script's path; each checker spawns only `git`
   (`execFileSync('git', …)`), so nothing under `pr/` is loaded. `GITHUB_ACTIONS` is set and the base
   is non-empty, or `defaultBase` exits 2 (fails closed). `STATUS_BRANCH` comes through `env:`, as
-  `ci.yml` passes it; `STATUS_SKIP` and `docs-skip-feature-map` are never passed (skip labels stay
-  `quality`'s). A checker missing from `main`'s copy is a failure.
+  `ci.yml` passes it. A skip reaches a checker only through `detect`'s literal `true`/`false`
+  outputs `skip_feature_map` and `skip_changelog`, and `detect` sets `changed=true` whenever either
+  is `true`, so a honoured skip is always an approved run. A checker missing from `main`'s copy is a
+  failure.
 - **Output is data.** The runner prints each checker's output, stdout and stderr merged into one
   stream (`2>&1`), inside a random `::stop-commands::<token>` window, so a file name or line from the
   PR cannot issue a workflow command. It runs every checker and exits non-zero if any failed.
@@ -122,12 +128,15 @@ until the maintainer adds the new ones. Removing the duplicates is a follow-up.
    NUL-split), and matches them with `verifiers/.github/scripts/verifier-paths.mjs` against
    `verifiers/.github/verifier-paths`. It prints the matched paths inside a stop-commands window
    (one stream). It writes `changed=false` only as its last action, after every assertion passed,
-   and only the literal `true`/`false`.
-2. `verifiers` runs with `if: ${{ !cancelled() }}` and
+   and only the literal `true`/`false`. It reads the PR's labels with `gh api` (the label names go
+   to the skip outputs as literals, never printed outside the window).
+2. `verifiers` runs with `if: ${{ always() }}` (never `!cancelled()`: a job skipped by its `if:` in
+   a cancelled run reports success on a required check, security re-check 2) and
    `environment: ${{ (needs.detect.result == 'success' && needs.detect.outputs.changed == 'false') && 'verifier-none' || 'verifier-change' }}`:
    anything but a successful `detect` that wrote an explicit `false` waits on the protected
    environment, then runs the checkers. `verifier-none` has no protection rule. The lint pins the
-   expression.
+   expression and the `if:`. A superseded run's job may sit waiting; cancelling it again ends it
+   `cancelled`, which never satisfies a required check.
 
 `.github/verifier-paths`, one glob per line: `.github/workflows/**`, `.github/scripts/**`,
 `.github/verifier-paths`, `.github/audit-exceptions.json`, `.github/dependabot.yml`,
@@ -148,7 +157,10 @@ author is the maintainer's account. Each new run waits again, so an approval bin
    `.github/workflows/fake.yml`, then `gh api repos/{o}/{r}/commits/<sha>/check-runs` and
    `gh pr view --json mergeStateStatus`. That PR's real `verifiers` waits regardless, since it
    adds a workflow; if the fake satisfies the rule, the residual says so.
-3. The runner's system git config (`git config --system --get-regexp '^filter\.'`): moot under
+3. The conclusion of `verifiers` when its run is cancelled while `detect` runs (`gh run cancel`,
+   then `gh api repos/{o}/{r}/commits/<sha>/check-runs` and `mergeStateStatus`): must not be
+   `skipped` or `success`.
+4. The runner's system git config (`git config --system --get-regexp '^filter\.'`): moot under
    `GIT_CONFIG_NOSYSTEM`, recorded for the header.
 
 ### (c) `.claude/hooks/guard-verifiers.mjs` (next PR)
@@ -170,7 +182,8 @@ and `Bash`; exits first under CI (`review-prefetch.sh`'s pin covers it: `SETTING
   `branches/*/protection` unless plainly a GET (`-X`/`--method` in every spelling, and `-f`/`-F`/
   `--input`/`--field` imply POST); `gh api graphql` naming `approveDeployments`,
   `reviewDeployments`, `RepositoryRuleset` or `BranchProtection`; `gh pr merge … --admin`; a
-  `git push` whose refspec targets `main`; `gh pr edit --add-label docs-skip-*`.
+  `git push` whose refspec targets `main`; `gh pr edit --add-label docs-skip-*` and the labels API; `gh run cancel` and `gh run rerun` on
+  `verifiers.yml` runs.
 - `hooks.test.sh` gains a three-way helper (allow/ask/deny); today's `guard()` folds `ask` into allow.
 
 ## File-by-file changes (this PR)
@@ -271,3 +284,15 @@ introduced four P1s; all **hold** and are fixed:
 | R2  | `GIT_CONFIG_GLOBAL=/dev/null` as job env likely breaks `actions/checkout`'s global config writes (C, P1, unverified for checkout itself)                                       | holds   | hardening sourced by the scripts after checkout, never on the checkout step (linted); `GIT_CONFIG_GLOBAL` is a fresh empty file under `$RUNNER_TEMP`    |
 | A   | Labels belong to an event, not a commit: two runs on one head (a re-run replays the old payload) can pair a skipped-green `verifiers` with a passing `verifier-change` (S, P1) | holds   | one required check: `verifier-change` folded into `verifiers` as its environment; skip labels are not read at all, so every run on a head answers alike |
 | B   | The environment expression did not require `detect` to have succeeded; outputs survive a later failed step (S, P1)                                                             | holds   | `needs.detect.result == 'success' &&` in the expression (linted); checker and `detect` output merged into one stream inside the window                  |
+
+### Plan fix re-check 2 (2026-12-17): correctness P0 0 · P1 1; security P0 0 · P1 1
+
+R1, R2, A and B are closed. The fold introduced two P1s; both **hold** and are fixed:
+
+| #   | Finding (lens)                                                                                                                                               | Verdict | Change                                                                                                                                         |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| C2  | With skip labels ignored, a PR using the documented `docs-skip-feature-map` (21 merged PRs) can never pass the required `verifiers` (C, P1)                  | holds   | `detect` reads labels live (API, `pull-requests: read`); a skip sets `changed=true`, so it is honoured only in an approved run; labels trigger |
+| S2  | `if: !cancelled()` on the single required job: a run cancelled mid-`detect` may leave `verifiers` skipped, which passes a required check (S, P1, unverified) | holds   | `if: always()`, linted; probe 3; (c) denies `gh run cancel` / `rerun` on `verifiers.yml`                                                       |
+
+The review cap for this PR (two rounds after P0s) is reached with these fixed, not re-checked:
+whether to re-check them is the maintainer's call (Needs a decision 3 on the PR).
