@@ -110,14 +110,15 @@ export const admitTwoRuns: RaceCase = {
       const other = new FakeClerk();
       const refused = await errorOf(runAdmit(deps(second.db, other)));
       release();
-      const lines = await running.promise;
+      // A refusal here (the lock lost before the write) is this case's failure, not a crash.
+      const lines = await running.promise.catch(() => null);
 
       assert.ok(
         refused?.message.includes('holds the lock') === true && other.calls.length === 0,
         'admit race: a second run while the first holds the lock refuses, calling Clerk nothing',
       );
       assert.ok(
-        lines.some((l) => typeof l === 'string' && l.startsWith('sent 1 invitation')) &&
+        lines?.some((l) => typeof l === 'string' && l.startsWith('sent 1 invitation')) === true &&
           (await unusedCount(observer)) === 1,
         'admit race: the run that holds the lock sends one invitation and writes one admission',
       );
