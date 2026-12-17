@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/setup/setup-household.ts b/packages/db/src/writers/setup/setup-household.ts
+--- a/packages/db/src/writers/setup/setup-household.ts
++++ b/packages/db/src/writers/setup/setup-household.ts
+@@ -148,7 +148,7 @@ export async function setupHousehold(
+     });
+   } catch (e) {
+     if (!(e instanceof LostAdmission) && !isUniqueViolationOn(e, LOST_RACE_INDEXES)) throw e;
+-    lost = e;
++    lost = new LostAdmission();
+   }
+ 
+   // The race was lost and its transaction rolled back: re-read what the winner committed.

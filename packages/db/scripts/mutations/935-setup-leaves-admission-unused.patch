@@ -1,0 +1,14 @@
+diff --git a/packages/db/src/writers/setup/setup-household.ts b/packages/db/src/writers/setup/setup-household.ts
+--- a/packages/db/src/writers/setup/setup-household.ts
++++ b/packages/db/src/writers/setup/setup-household.ts
+@@ -209,10 +209,7 @@
+   const [used] = await tx
+     .update(schema.admissions)
+     .set({
+-      usedAt: sql`now()`,
+-      usedClientId: caller.clientId,
+       householdId: household!.id,
+-      email: null,
+       updatedAt: sql`now()`,
+     })
+     .where(isEligibleCreateAdmission(email))

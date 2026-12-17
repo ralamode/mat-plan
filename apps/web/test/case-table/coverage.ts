@@ -15,6 +15,11 @@ export const WITHOUT_A_CASE_BECAUSE = {
   earlier: 'shipped before the case table',
   /** A case calls it to set up what it is about. */
   step: 'a step of another case',
+  /**
+   * Its cases are named by its plan and not written yet; the entry names them, and the PR that
+   * writes them deletes it (the "never both" rule then fails if it stays).
+   */
+  owed: 'its cases are owed, named beside it',
 } as const;
 
 const { form, earlier, step } = WITHOUT_A_CASE_BECAUSE;
@@ -47,4 +52,5 @@ export const WITHOUT_A_CASE: Readonly<Record<string, string>> = {
   newItemAction: earlier,
   putOnAction: step,
   takeOffAction: earlier,
+  // `app/setup-actions.ts`: `setupHouseholdAction` has cases (RG10, RG48).
 };

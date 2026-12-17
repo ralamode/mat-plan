@@ -1,14 +1,18 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
-import type { DayPlan } from '@mat-plan/shared';
+import { type DayPlan, SETUP_REFUSAL } from '@mat-plan/shared';
 import { DAY_PLAN_FIXTURE_SOURCES, DAY_PLAN_FIXTURES } from '@mat-plan/shared/program/fixtures';
 import { describe, expect, it } from 'vitest';
 
-import { createFakeDayActions } from '@/app/design/program/fakes';
+import {
+  createFakeDayActions,
+  createFakeSetupActions,
+  type FakeSetupState,
+} from '@/app/design/program/fakes';
 import { WEB_DIR } from '@/test/source-scan';
 
-import type { Case, Runner, Transport } from './case';
+import { type Case, type Runner, SETUP_MEMBERS, type Transport } from './case';
 import { CASES } from './cases';
 
 /**
@@ -33,8 +37,25 @@ function fakeTransport(c: Case): Transport {
   const fake = createFakeDayActions(plan, (next) => {
     plan = next;
   });
-  return { day: fake.actions, readDay: async () => structuredClone(plan) };
+  return {
+    day: fake.actions,
+    setup: createFakeSetupActions(SETUP_CALLER[c.as]).actions,
+    readDay: async () => structuredClone(plan),
+  };
 }
+
+/**
+ * **What the setup fake knows of each login** (chunk 2w 2w1): the state the real runner gives the
+ * same login (`real-runner.test.ts`: the owner's membership, the admissions it inserts). A join
+ * admission is `no_admission` to setup (RG48), as the writer answers it. A new login fails to
+ * compile here, so the fake can never run a setup case for a login it does not model.
+ */
+const SETUP_CALLER: Record<Case['as'], FakeSetupState> = {
+  owner: { member: true, admission: SETUP_REFUSAL.no_admission },
+  'no-household': { member: false, admission: SETUP_REFUSAL.no_admission },
+  invited: { member: false, admission: 'create' },
+  'join-invited': { member: false, admission: SETUP_REFUSAL.no_admission },
+};
 
 /**
  * D9 (chunk 2 plan): each case file defines one case, under its own name, and every case has a
@@ -128,8 +149,12 @@ describe('the case list', () => {
     expect(CASES.filter((c) => !(c.from in DAY_PLAN_FIXTURE_SOURCES)).map((c) => c.id)).toEqual([]);
   });
 
-  it('runs a case signed in as anyone but the owner on the real runner only', () => {
-    // The fakes have no session: such a case would pass there whoever it claimed to be.
-    expect(CASES.filter((c) => c.as !== 'owner' && c.runners.includes('fake'))).toEqual([]);
+  it('runs a case signed in as anyone but the owner on the real runner only, unless it is setup’s', () => {
+    // The day fake has no session: such a case would pass there whoever it claimed to be. The setup
+    // fake is seeded per login (`SETUP_CALLER`), so a setup case is held to who it signs in as.
+    const isSetup = (c: Case) => (SETUP_MEMBERS as readonly string[]).includes(c.action);
+    expect(
+      CASES.filter((c) => c.as !== 'owner' && c.runners.includes('fake') && !isSetup(c)),
+    ).toEqual([]);
   });
 });

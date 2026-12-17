@@ -891,6 +891,18 @@ HEAD)"` before opening a PR — the bare form takes a different path and may pas
   check that the race case is the step that failed: the first count, "8 failures", included seven
   runs that had failed on other steps, the audit in four of them. _(2026-12-04.)_
 
+- **A job re-run reads an artifact an EARLIER attempt uploaded, so a report a failed step never wrote
+  can still read as passed.** → Artifacts belong to the run, not the attempt: on "Re-run failed
+  jobs", an upload with no files creates nothing and the previous attempt's artifact of the same
+  name survives, and `download-artifact` (by name or by pattern) hands it to the downstream job.
+  `overwrite: true` does not help, since nothing is uploaded to overwrite with. And
+  `download-artifact` with an EMPTY `name` downloads every artifact of the run. → **Fix:** name the
+  artifact for the attempt (`…-attempt-${{ github.run_attempt }}`), publish that name as a job-level
+  output of the producing job (`needs.<job>.outputs` is always its latest attempt, even when it was
+  not re-run), fail when the output is empty, and download by that exact name, so a missing report
+  fails the download. Keep it outside any `pattern:` the other reports use. (The e2e job's race
+  mutations, `ci.yml`; 2w1, 2026-12-16.)
+
 ## Next.js 16
 
 - **A server component that imports a non-component value from a `'use client'` module gets a

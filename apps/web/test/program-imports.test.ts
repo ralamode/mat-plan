@@ -80,6 +80,10 @@ const LANE_P_BARRELS = [
 const PROGRAM_DAL = 'apps/web/lib/dal/program/';
 const DAY_DAL = 'apps/web/lib/dal/day/';
 const ENTRIES_DAL = 'apps/web/lib/dal/entries.ts';
+/** Household setup's DAL (chunk 2w 2w1): the one app caller of the setup writer and predicate. */
+const SETUP_DAL = 'apps/web/lib/dal/setup/';
+/** Household setup's Server Action module (2w1): no importer until the setup screen (2w3). */
+const SETUP_ACTIONS = 'apps/web/app/setup-actions.ts';
 const WEB = 'apps/web/';
 const WEB_TEST = 'apps/web/test/';
 const DAY_PAGE = 'apps/web/app/p/[profileId]/page.tsx';
@@ -158,6 +162,11 @@ const OVERRIDES: Record<string, readonly string[]> = {
   liveTemplateBlockIn: [],
   // PRIV-3 3-i: the erasure's resolve (live or hidden). The app resolves with `isLiveProfile`.
   athleteInHousehold: [],
+  // Chunk 2w 2w1: the setup writer and D8's point read are the setup DAL's alone. The writer's own
+  // use of the predicate (`isEligibleCreateAdmission`) is not published, so it stays in the package.
+  setupAnswerWithoutClerk: [SETUP_DAL],
+  setupHousehold: [SETUP_DAL],
+  holdsEligibleCreateAdmission: [SETUP_DAL],
 };
 
 /** Where lane P's writers and reads are defined: a name that ORIGINATES here is lane P's. */
@@ -242,6 +251,11 @@ const MODULES: readonly ModuleRule[] = [
       // The contract assembles the actions (7a-ii), so it imports `./actions`; the module's own
       // files may name each other. Neither registry imports either module, so neither is listed.
       /^apps\/web\/app\/programs\/actions(?:\.contract)?\.ts$/.test(f),
+  },
+  {
+    // Chunk 2w 2w1: setup's action lands before its screen; 2w3 names the page that mounts it.
+    files: [SETUP_ACTIONS],
+    may: () => false,
   },
   {
     files: ['apps/web/app/p/[profileId]/row-actions.ts'],
@@ -579,6 +593,12 @@ const DB_IMPORTERS: Record<string, Record<string, string>> = {
   [`${LP_Q}index.ts`]: { [DB_INDEX]: 'star' },
   [`${LP_W}index.ts`]: { [DB_INDEX]: 'star' },
   [`${LP_W}seed-fixtures.ts`]: { 'packages/db/src/seed.ts': 'static' }, // seedProgramFixtures
+  // Chunk 2w 2w1: the setup writer through its barrel, and D8's point read, by name, to the entry.
+  'packages/db/src/writers/setup/setup-household.ts': {
+    'packages/db/src/writers/setup/index.ts': 're-export',
+  },
+  'packages/db/src/writers/setup/index.ts': { [DB_INDEX]: 'star' },
+  'packages/db/src/queries/setup/admission.ts': { [DB_INDEX]: 're-export' },
 };
 
 /**

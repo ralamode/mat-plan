@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/setup/setup-household.ts b/packages/db/src/writers/setup/setup-household.ts
+index b9d2cbac..f86b3f89 100644
+--- a/packages/db/src/writers/setup/setup-household.ts
++++ b/packages/db/src/writers/setup/setup-household.ts
+@@ -202,7 +202,7 @@ async function refusalBeforeWriting(
+ ): Promise<SetupHouseholdOutcome | null> {
+   const refusal = await refusalByAdmission(exec, caller.clientId, email);
+   if (!refusal) return null;
+-  return (await setupAnswerWithoutClerk(exec, caller)) ?? refusal;
++  return refusal;
+ }
+ 
+ /** Step 2's two reads: what the caller's admission and the `clientId` alone would answer. */
