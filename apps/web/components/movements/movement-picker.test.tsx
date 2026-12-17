@@ -28,6 +28,7 @@ import {
 } from '@/lib/movements/movement-option';
 import { CUSTOM_OPEN_AT_MOST } from '@/lib/movements/browse-view';
 import { code } from '@/test/source-scan';
+import { stubPointer } from '@/test/pointer';
 import { MOVEMENT_PICKER_COPY as COPY } from '@/lib/movements/movement-picker-copy';
 import { SHEET_COPY } from '@/components/ui/sheet';
 
@@ -44,7 +45,13 @@ import {
 
 import { listedAs, MovementPicker, type TodaysProgramForPicker } from './movement-picker';
 
-afterEach(cleanup);
+// A phone, the device the picker is designed for: the sheet opens with focus on its title and no
+// keyboard (criterion 18). A test about a mouse says so with `stubPointer('fine')`.
+beforeEach(() => stubPointer('coarse'));
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 // ── Fixtures, built from the REAL seeded catalog ──────────────────────────────────────────────────
 // Not hand-written options: the names are the seeded rows' and the library rows are the test
@@ -1489,7 +1496,7 @@ describe('search (CAT-3 B1: short forms and similar names)', () => {
   });
 
   it('on a touch screen, Enter over listed rows puts the keyboard away; over nothing it does not', () => {
-    // jsdom has no `matchMedia`, so the picker takes the coarse-pointer path here.
+    // The suite's pointer is coarse (`stubPointer`, top of file): the touch-screen path.
     render(<Harness data={{ options: ALL_CATALOG }} />);
     open();
     type('bulgarain');

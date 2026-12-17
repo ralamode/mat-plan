@@ -395,6 +395,10 @@ path and **creating** the deliberate one.
   render against the previous `open`, React's documented pattern for deriving state from a prop.
 - ⚠️ **Do not define a section component inside the picker.** A component created during render is a
   new type every pass: it remounts its subtree and loses focus.
+- ⚠️ **`movement-picker.test.tsx` runs on a coarse pointer, set by `stubPointer('coarse')`**
+  (`test/pointer.ts`), so the sheet opens on its title as on a phone; a test about a mouse calls
+  `stubPointer('fine')`. Other suites that render the picker or the add-extra sheet inherit jsdom's
+  `matchMedia`, which since 31.1 reports a fine pointer: pin one before asserting where focus opens.
 - ⚠️ **In a jsdom test, query the trigger from the DOM, not through `screen`.** Radix's modal puts
   `aria-hidden` on the rest of the document, so a role query stops finding the opener the moment the
   sheet opens — and fails with an error that reads as "the harness did not render".
