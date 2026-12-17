@@ -2820,12 +2820,15 @@ section used before 3b): tell that household the removal is now built, and run s
 
 1. **Who may ask** _(maintainer, 2026-11-16)_:
    - **the household owner**, confirmed on the verified channel, exactly as the household delete's
-     precondition 1; the household may cancel during the pause (outcome `cancelled`, in the ledger
-     below). **When the profile is `kind = 'kid'` (13–17), every other owner is told on day 0**,
-     found and written to exactly as the household delete's "Other owners are told on day 0" says,
-     with the athlete as their profile link (`/p/<public_id>`, which a member opens in the app to see
-     who it is), never a name; replying objects, and an objection pauses the request and goes to the
-     maintainer _(maintainer, 2026-12-17, #1120 item 4)_;
+     precondition 1; the owner who asked may cancel during the pause (outcome `cancelled`, in the
+     ledger below). **When the profile is `kind = 'kid'` (13–17), every other owner is told on day
+     0** _(maintainer, 2026-12-17, #1120 item 4)_. Read the kind from the `kind:` line of the dry run
+     run at the start of the pause (step 1), never from the request. Find the other owners with
+     `erase-household`'s dry run for the requesting household (Delete a household step 3, read-only:
+     it lists the accounts; nothing from it is written to this entry), then write to each as that
+     section's "Other owners are told on day 0" says, with the athlete as their profile link
+     (`/p/<public_id>`, which a member opens in the app to see who it is), never a name. Replying
+     objects, and an objection pauses the request and goes to the maintainer;
    - **an adult athlete, about their own profile.** Nothing in the database links a profile to a
      person, so **an owner confirms, on the verified channel, which profile is theirs**, and the
      profile must be `kind = 'adult'` (step 2). **The adult confirms from the address they first wrote
@@ -2982,7 +2985,8 @@ ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" ERASE_ATHLETE_PUBLIC_ID="
   characters of the profile's `public_id`). Each must match the request: the name is the athlete it
   named, the tail ends the profile id it gave, and, for an adult asking about themself, the kind is
   `adult`. Any mismatch: stop. Write the name and the tail nowhere, the ledger included; step 4 asks
-  for the tail again at a hidden prompt.
+  for the tail again at a hidden prompt. `kind: kid` under `requester: owner` when the other owners
+  were not told on day 0 (Precondition 1): stop, and take it to the maintainer.
 - **A kind refusal goes to the maintainer.** Under `ERASE_REQUESTER=adult`, a profile that is not an
   adult's refuses:
   `ERASE_REQUESTER is adult but this profile is not an adult's: stop and take it to the maintainer; never re-run it as owner; nothing erased`.
@@ -3280,7 +3284,8 @@ household it is done (for an adult's own request, the adult too, at their own ad
 them at [notice.md](./privacy/notice.md) → "Deleting your data", which holds the **single** list of
 what remains. Do not restate it here. Once its 7-day window has passed, delete the held restore
 branch, then the request's email threads (received, sent and trash): for an adult's own request,
-the adult's and the owner's.
+the adult's and the owner's; for a 13–17 athlete, each other owner's day-0 message and any reply to
+it as well.
 
 ### What the script deletes (reference)
 
@@ -4171,8 +4176,8 @@ On the verified channel, with no athlete's name and no logged value in any messa
    it (for an adult athlete's own request, only that adult's reply); that nothing changes until
    then; the export offer (Delete a household step 1). For a household, or an owner's request about
    one athlete aged 13–17, every other live owner gets their own message, where a reply objects
-   rather than cancels (each section's Precondition 1). Not for an adult athlete's own request,
-   which only that adult can cancel.
+   rather than cancels (each section's Precondition 1). For an adult athlete's own request the owner
+   is told, but nobody can object: only that adult can cancel it.
 3. **Immediately before the apply:** the re-confirmation Precondition 1 requires. No answer is not a
    yes: wait. Unanswered 7 days after it was sent, the request lapses: nothing is deleted, and the
    requester is told (The deletion ledger → Retention).

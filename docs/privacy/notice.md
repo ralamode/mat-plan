@@ -402,7 +402,8 @@ internal identifier of the household the request came from, whether the owner or
 asked, how we confirmed the request, the dates, whether a full copy was taken, whether the erasure has
 been done, and the internal identifier of each program we asked you about with your answer (keep or
 remove; never its name), and no login ids unless their account went too. If you withdraw the
-request, it is deleted then; otherwise it is deleted 7 days and 6 hours after the erasure. Removing
+request, or it is cancelled, it is deleted then; while another owner's objection waits on the
+maintainer, it is kept; otherwise it is deleted 7 days and 6 hours after the erasure. Removing
 a program keeps a record of its own: the internal identifier of the household and of each program
 removed, and of each copied workout we kept with your answer, and whether it was removed. It is
 deleted 7 days and 6 hours after the removal. If we had to ask you again, the record is kept until
@@ -467,7 +468,7 @@ the steps below stay in place:
 - **Database backups.** A point-in-time copy made before the deletion still contains the data until
   that window expires. We also deliberately hold a restore point for **7 days after** deleting, so
   that a deletion obtained with an owner's email could be put right for that owner; then it is
-  deleted too. For a household's deletion, every other owner's protection is the message they get on the day
+  deleted too. For a household's deletion, or an owner's request about one athlete aged 13–17, every other owner's protection is the message they get on the day
   it is asked: object before the date. ⚠️ **Today we cannot
   use it to put a household back:** it is a copy of every family's data, so restoring it would also
   undo every other family's changes since it was made. Until a way to put back one household on its
@@ -581,7 +582,8 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
 - **A deletion or a restore is confirmed with the owner who asked, at the address they sign in
   with,** not on a consent form's email thread. Every other owner is told the same day and can
   object, which pauses the deletion until the maintainer decides; the same holds when an owner asks
-  to erase one athlete aged 13–17, but not for an adult athlete's own request. If our last check before a
+  to erase one athlete aged 13–17. For an adult athlete's own request the owner is told, but nobody
+  can object: only that adult can cancel it. If our last check before a
   deletion goes unanswered for 7 days, the request lapses and nothing is deleted. Only the owner who
   asked can have a deleted household put back.
 - **The address of the owner who asked is kept about 14 days**, in the record of the deletion, until

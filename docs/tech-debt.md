@@ -15,6 +15,17 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### An adult athlete's own erasure tells "the owner", not each owner (added 2026-12-17, the 13+ notice's re-check)
+
+- **What & why it's debt:** `docs/runbooks.md` → "Erase one athlete", Precondition 1, says the owner
+  is told before anything happens, in the singular. A household with two owners leaves the operator
+  to guess whether one or both are written to. An owner's request about an 18-or-older athlete's
+  profile is the one erasure where no other person is told; the maintainer has not been asked about
+  it.
+- **Proposed fix:** the next erasure PR names each owner, and asks the maintainer whether an owner's
+  request about an adult's profile tells the adult or the other owners.
+- **Severity:** low (an adult's own request still cannot be cancelled by an owner).
+
 ### An adult athlete's own erasure is confirmed from the address the request came from (added 2026-12-17, the 13+ notice's review)
 
 - **What & why it's debt:** "Erase one athlete" → Precondition 1 has an adult athlete confirm
