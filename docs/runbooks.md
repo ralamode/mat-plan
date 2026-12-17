@@ -2089,7 +2089,7 @@ one list** for 5b and 6, its order and its marks both.
 **1. The household exports its own data, in the app, while it still has access.**
 `/p/<profileId>/export` per athlete, **downloaded by the household's owner** (only an owner login gets
 an export, since 2026-11-19). An adult who is not an owner may ask for the full copy of **their own**
-data, on their own verified channel; a child's copy goes only to an owner's channel.
+data, on their own verified channel; an under-18 athlete's copy goes only to an owner's channel.
 
 ⚠️ **That export is a partial copy** — no readiness colours, no "how it felt" notes (check-ins are in
 it since FAM-1 14b), no per-athlete prescribed targets

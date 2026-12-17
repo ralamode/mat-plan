@@ -16,7 +16,8 @@ says so rather than leaving you to find out.
 
 ## Who it is for
 
-- **Everyone on mat-plan is 13 or older.** An athlete under 13 is never added.
+- **mat-plan is for people 13 or older.** We do not check ages: each adult states it (below), and
+  an athlete we know to be under 13 is never added.
 - **Only adults (18 or older) have accounts.** An adult signs in and can add other athletes, every
   one of them 13 or older. Athletes under 18 never sign in.
 - **Each adult ticks one statement when they set up a household or join one:** "I'm 18 or older,
@@ -26,8 +27,8 @@ says so rather than leaving you to find out.
 - **Two kinds of adult have no statement on record.** An adult in a household set up before the
   statement existed: today that is only the maintainer's own. And an adult we add to an existing
   household by hand, before the app can do that itself: they are not asked.
-- **If we learn an athlete is under 13,** we erase that athlete, as under "Ask, and one athlete is
-  erased" below, and tell the household's owner.
+- **If we learn an athlete is under 13,** we erase that athlete without waiting for anyone to ask,
+  and tell the household's owners.
 
 ## What we store
 
@@ -37,7 +38,7 @@ below. Nothing is bought, imported or inferred.
 
 ### About the people in your household
 
-- A **name** for each athlete. Whatever you type — a first name, a nickname, "Kid 1". It is up to you
+- A **name** for each athlete. Whatever you type — a first name, a nickname, "Athlete 1". It is up to you
   how identifying that is. The household itself is named "Home" for now; you will be able to name it
   once the setup screen asks for it.
 - Whether each athlete is **13–17 or 18 or older**. That is all; there is no age and no date of
@@ -129,8 +130,8 @@ See "What changed on 1 November 2026".
 - **The email address you were invited at, so that you can set up your household.** When the
   maintainer invites you, that address is stored in the database with the date the invitation
   expires, so that signing in with it for the first time takes you to setup. Setting up your
-  household removes the address in the same step; what stays is when the invitation was used and
-  which household it set up. If you never set up, the address is deleted at a clean-up we run by
+  household removes the address in the same step; what stays is when the invitation was used,
+  which household it set up, and the random-looking code your device made for that step. If you never set up, the address is deleted at a clean-up we run by
   hand each week, once 30 days have passed since the invitation expired. It is never in an export,
   and it is only ever an invited adult's. Nothing is stored there until invitations are sent this
   way.
@@ -141,7 +142,9 @@ See "What changed on 1 November 2026".
   a household or an athlete is deleted, any full copy we emailed and any message naming an erased
   athlete or carrying their numbers are deleted on the day of the deletion (for a household, the
   rest of its mail too), and the emails that confirmed the request once the restore point is
-  deleted ("Deleting your data").
+  deleted ("Deleting your data"). If you never set up your household, the maintainer's invitation
+  emails to you and anything you wrote are deleted at the weekly clean-up that deletes the address
+  you were invited at, unless you set up a household from another address we invited.
 
 ## Athletes aged 13–17
 
@@ -220,7 +223,7 @@ Running the app means other companies handle some of your data. Each one, and wh
 | **Upstash**    | **The identifier of whoever is signed in**, briefly, to stop the app being hammered. A counter that expires in minutes. ✅ **It no longer receives your IP address at all** (new in this version): the IP was only ever used to stop someone guessing the shared access code, and there is no code to guess. No name, no email, and never any training or weigh-in data.                                                                                                                                                     |
 | **Clerk**      | Runs the sign-in screen, and **sign-in is switched on**. Clerk holds your email address, your name, your profile picture, your Google account identifier and your sign-in sessions, and sees your IP address and browser on the sign-in screen and on every page once you are signed in (new in this version: no longer on the home page or this one, below). ⚠️ **And, if you joined the waitlist before it closed, your email address — no account attached to it**, on Clerk's page. Never any training or weigh-in data. |
 | **Google**     | Provides the sign-in, and **it is the only sign-in method offered — so everyone who signs in goes through Google**. Google is told that you signed in to this app, and gives Clerk your email address, your name, your profile picture and your account identifier. Nothing about your athletes is sent to Google by the app or by signing in; the Gmail row below is a Google service too, and holds what that row says.                                                                                                    |
-| **Gmail**      | The mailbox at the address under "Asking for anything": **what you write to it**, the emails that confirm a deletion or a restore with you, and any full copy of your data we email you. Only the maintainer reads it.                                                                                                                                                                                                                                                                                                       |
+| **Gmail**      | The mailbox at the address under "Asking for anything": **what you write to it**, the maintainer's invitation emails, the emails about a deletion or a restore (confirming it with you, and telling the household's other owners), and any full copy of your data we email you. Only the maintainer reads it.                                                                                                                                                                                                                |
 | **Anthropic**  | Only source code, and only when a code review is explicitly requested on a change. Never the database.                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 **Clerk also holds an invited adult's email address from the moment the invitation is made**, before any
@@ -259,27 +262,27 @@ Clerk's own usage reporting is switched off in this app's code rather than left 
 
 ## How long we keep it
 
-| What                                                                          | How long                                                                                                                                                                                                                                                                                                               |
-| ----------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Your training data                                                            | While you are using the app. Deleted when you ask, and we will ask you once when the beta ends.                                                                                                                                                                                                                        |
-| **Something you "delete" in the app**                                         | ⚠️ **Hidden, not erased.** See below.                                                                                                                                                                                                                                                                                  |
-| The timezone cookie                                                           | One year. ⚠️ The access-code cookie listed here previously no longer exists; a browser still holding one is cleared on its next visit.                                                                                                                                                                                 |
-| **Your sign-in session** (a cookie, and the record at Clerk)                  | Held by Clerk, not by this app. Its exact length is Clerk's setting and this notice does not yet state it — ask and you will be told. Signing out ends it immediately.                                                                                                                                                 |
-| **A waitlist entry** (your email address, no account)                         | Held by Clerk. The sign-in screen no longer offers to join. One made before goes when your invitation does, or at a clean-up we run by hand every 30 days. Ask and it is removed sooner.                                                                                                                               |
-| **The email address you were invited at**                                     | Until you set up your household, when it is removed. If you never do, at a weekly clean-up by hand once 30 days have passed since the invitation expired.                                                                                                                                                              |
-| **The address of the owner who asked for a household's deletion**             | About 14 days: from the request until the restore point is deleted (the 7-day pause, then 7 days). Sooner if you cancel. Up to 7 days longer while our last check before the deletion waits for an answer; with none, the request lapses and the address goes. If another owner objects, until the maintainer decides. |
-| **Your 13+ statement** (which version you ticked, and when)                   | Until your household is deleted.                                                                                                                                                                                                                                                                                       |
-| Your invitation at Clerk                                                      | Held by Clerk. Its length is Clerk's setting and this notice does not yet state it — ask and you will be told.                                                                                                                                                                                                         |
-| What you write to us (the maintainer's mailbox)                               | While you are in the beta. Deleted when it ends or you leave.                                                                                                                                                                                                                                                          |
-| Your theme choice                                                             | In your browser, until you clear it                                                                                                                                                                                                                                                                                    |
-| The signed-in account identifier, used for rate limiting                      | Minutes. ⚠️ No IP address is used for this any more.                                                                                                                                                                                                                                                                   |
-| Server error reports                                                          | 30 days                                                                                                                                                                                                                                                                                                                |
-| Server request logs                                                           | 24 hours                                                                                                                                                                                                                                                                                                               |
-| Database backups                                                              | Point-in-time recovery: 6 hours. A copy made before deleting data, or before changing the database's structure or the data in it, is kept at most 7 days (see below).                                                                                                                                                  |
-| A record of a deletion or removal you asked for                               | 7 days and 6 hours after it is carried out. No one's name. Longer only in the cases under "Deleting your data".                                                                                                                                                                                                        |
-| An export you have downloaded                                                 | Yours — we cannot keep or delete it                                                                                                                                                                                                                                                                                    |
-| The public source code                                                        | Permanently, including its history                                                                                                                                                                                                                                                                                     |
-| A sign-in account kept after your household is deleted ("Deleting your data") | Held by Clerk until its holder asks for it to be deleted, or, for one that joined another household, until that household is deleted. Nothing else removes it.                                                                                                                                                         |
+| What                                                                          | How long                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Your training data                                                            | While you are using the app. Deleted when you ask, and we will ask you once when the beta ends.                                                                                                                                                                                                                                                                                                                                        |
+| **Something you "delete" in the app**                                         | ⚠️ **Hidden, not erased.** See below.                                                                                                                                                                                                                                                                                                                                                                                                  |
+| The timezone cookie                                                           | One year. ⚠️ The access-code cookie listed here previously no longer exists; a browser still holding one is cleared on its next visit.                                                                                                                                                                                                                                                                                                 |
+| **Your sign-in session** (a cookie, and the record at Clerk)                  | Held by Clerk, not by this app. Its exact length is Clerk's setting and this notice does not yet state it — ask and you will be told. Signing out ends it immediately.                                                                                                                                                                                                                                                                 |
+| **A waitlist entry** (your email address, no account)                         | Held by Clerk. The sign-in screen no longer offers to join. One made before goes when your invitation does, or at a clean-up we run by hand every 30 days. Ask and it is removed sooner.                                                                                                                                                                                                                                               |
+| **The email address you were invited at**                                     | Until you set up your household, when it is removed. If you never do, at a weekly clean-up by hand once 30 days have passed since the invitation expired.                                                                                                                                                                                                                                                                              |
+| **The address of the owner who asked for a household's deletion**             | About 14 days: from the request until the restore point is deleted (the 7-day pause, then 7 days). Sooner if you cancel. Up to 7 days longer while our last check before the deletion waits for an answer; with none, the request lapses and the address goes. Longer while something on our side holds the deletion up (we tell you the new date), and, with no fixed limit, while another owner's objection waits on the maintainer. |
+| **Your 13+ statement** (which version you ticked, and when)                   | Until your household is deleted.                                                                                                                                                                                                                                                                                                                                                                                                       |
+| Your invitation at Clerk                                                      | Held by Clerk. Its length is Clerk's setting and this notice does not yet state it — ask and you will be told.                                                                                                                                                                                                                                                                                                                         |
+| What you write to us (the maintainer's mailbox)                               | While you are in the beta. Deleted when it ends or you leave, except the emails about a deletion, kept until its restore point is deleted. If you never set up, at the weekly clean-up.                                                                                                                                                                                                                                                |
+| Your theme choice                                                             | In your browser, until you clear it                                                                                                                                                                                                                                                                                                                                                                                                    |
+| The signed-in account identifier, used for rate limiting                      | Minutes. ⚠️ No IP address is used for this any more.                                                                                                                                                                                                                                                                                                                                                                                   |
+| Server error reports                                                          | 30 days                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| Server request logs                                                           | 24 hours                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Database backups                                                              | Point-in-time recovery: 6 hours. A copy made before deleting data, or before changing the database's structure or the data in it, is kept at most 7 days (see below).                                                                                                                                                                                                                                                                  |
+| A record of a deletion or removal you asked for                               | 7 days and 6 hours after it is carried out. No one's name, though a household's record holds an email address for about 14 days (above). Longer only in the cases under "Deleting your data".                                                                                                                                                                                                                                          |
+| An export you have downloaded                                                 | Yours — we cannot keep or delete it                                                                                                                                                                                                                                                                                                                                                                                                    |
+| The public source code                                                        | Permanently, including its history                                                                                                                                                                                                                                                                                                                                                                                                     |
+| A sign-in account kept after your household is deleted ("Deleting your data") | Held by Clerk until its holder asks for it to be deleted, or, for one that joined another household, until that household is deleted. Nothing else removes it.                                                                                                                                                                                                                                                                         |
 
 ⚠️ **Right now, "delete" means "hidden".** The app has no Delete button yet. You can **clear a
 weigh-in or a wrestling practice** on today or yesterday (tap Change, empty the field, tap its Clear button): that
@@ -438,7 +441,7 @@ only (the details listed under "Who else it passes through") and holds none of y
   of your request. They can ask us to delete it, at the address under "Asking for anything".
 
 **Today, a deletion cannot be undone** ("What remains afterwards" says what is being built). So
-both of the steps below stay in place:
+the steps below stay in place:
 
 - **Any owner of the household can ask, and we confirm it with the owner who asked, at the address
   they sign in with.** We write to that address and wait for a reply from it: not a reply to
@@ -460,13 +463,16 @@ both of the steps below stay in place:
 
 - **Database backups.** A point-in-time copy made before the deletion still contains the data until
   that window expires. We also deliberately hold a restore point for **7 days after** deleting, so
-  that a deletion obtained by fraud could be put right; then it is deleted too. ⚠️ **Today we cannot
+  that a deletion obtained with an owner's email could be put right for that owner; then it is
+  deleted too. Every other owner's protection is the message they get on the day it is asked: object
+  before the date. ⚠️ **Today we cannot
   use it to put a household back:** it is a copy of every family's data, so restoring it would also
   undo every other family's changes since it was made. Until a way to put back one household on its
   own is built and tested, the confirmation and the 7-day pause above are the protection. Once that is built, **a deleted household is put back within those 7 days only if the owner who
   asked for the deletion asks**: we confirm it at the address the deletion was confirmed at, exactly
-  as for a deletion, and nobody else can ask. That owner signs in again and we confirm with them once
-  more before access comes back. Only that owner's sign-in gets access back; anyone else gets access
+  as for a deletion, and nobody else can ask. If that owner's sign-in was deleted with the household, we
+  invite them again, and once they have signed in we confirm with them once more before access comes
+  back. Only that owner's sign-in gets access back; anyone else gets access
   again only if that owner invites them. An adult athlete's own erasure stays erased if the household
   is put back. What is being built puts back a whole household, not one athlete.
 - **A copy made before a change to the database.** Before some changes to the database's
@@ -481,7 +487,7 @@ both of the steps below stay in place:
   you took a full copy, and whether the deletion has been done — **no names**. It also holds **the
   email address of the owner who asked** (which may contain a name), because a restore is confirmed
   there; it is removed from the record when the restore point is deleted, about 14 days after the
-  request ("How long we keep it"). If your household is ever put back, the record also holds when
+  request, or longer in the cases "How long we keep it" lists. If your household is ever put back, the record also holds when
   and how that was asked and confirmed, and which backup it was restored from. It is kept outside
   the source code and the database. It is deleted **7 days and 6 hours** after the deletion (or
   after your household was put back): by then we have deleted the restore point, and the database
@@ -507,8 +513,10 @@ both of the steps below stay in place:
 ## Asking for anything
 
 To get a full copy of your data, delete your household, correct something, or ask a question:
-**write to matplandev@gmail.com.** Any address you write from reaches us, but a deletion or a
-restore is confirmed at the address you sign in with, so writing from that one is quickest. Please
+**write to matplandev@gmail.com.** Any address you write from reaches us. An owner's request to
+delete a household or one athlete, or to put a household back, is confirmed at the address that owner signs in with,
+so writing from that one is quickest; an adult athlete asking about their own record confirms as
+"Ask, and one athlete is erased" says. Please
 **do not**
 post a request publicly — not in a GitHub issue or anywhere else on the open internet — because it
 would put your household's details on a permanently archived, searchable page.
@@ -563,7 +571,7 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
 - **Each adult ticks one statement when they set up or join a household**, and we store which
   version they ticked, and when. Adults in a household set up before the statement existed, and an
   adult we add to a household by hand, have none on record. If we learn an athlete is under 13, we
-  erase that athlete and tell the household's owner.
+  erase that athlete and tell the household's owners.
 - **The signed consent form is gone, and so are its rows.** No form was ever kept, so nothing in
   Google Drive is deleted; Google Drive is no longer listed.
 - **A deletion or a restore is confirmed with the owner who asked, at the address they sign in
@@ -572,7 +580,7 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
   deletion goes unanswered for 7 days, the request lapses and nothing is deleted. Only the owner who
   asked can have a deleted household put back.
 - **The address of the owner who asked is kept about 14 days**, in the record of the deletion, until
-  the restore point is deleted. It is listed under "How long we keep it".
+  the restore point is deleted, and longer in the cases listed there. It is listed under "How long we keep it".
 - **"Children" is now "Athletes aged 13–17".** The tiles are still a convenience, not a lock.
 
 ## What changed on 16 December 2026

@@ -85,13 +85,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "Everyone on mat-plan is 13 or older."
+                  "text": "mat-plan is for people 13 or older."
                 }
               ]
             },
             {
               "k": "text",
-              "text": " An athlete under 13 is never added."
+              "text": " We do not check ages: each adult states it (below), and\nan athlete we know to be under 13 is never added."
             }
           ]
         }
@@ -171,7 +171,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " we erase that athlete, as under \"Ask, and one athlete is\nerased\" below, and tell the household's owner."
+              "text": " we erase that athlete without waiting for anyone to ask,\nand tell the household's owners."
             }
           ]
         }
@@ -227,7 +227,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " for each athlete. Whatever you type — a first name, a nickname, \"Kid 1\". It is up to you\nhow identifying that is. The household itself is named \"Home\" for now; you will be able to name it\nonce the setup screen asks for it."
+              "text": " for each athlete. Whatever you type — a first name, a nickname, \"Athlete 1\". It is up to you\nhow identifying that is. The household itself is named \"Home\" for now; you will be able to name it\nonce the setup screen asks for it."
             }
           ]
         }
@@ -694,7 +694,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " When the\nmaintainer invites you, that address is stored in the database with the date the invitation\nexpires, so that signing in with it for the first time takes you to setup. Setting up your\nhousehold removes the address in the same step; what stays is when the invitation was used and\nwhich household it set up. If you never set up, the address is deleted at a clean-up we run by\nhand each week, once 30 days have passed since the invitation expired. It is never in an export,\nand it is only ever an invited adult's. Nothing is stored there until invitations are sent this\nway."
+              "text": " When the\nmaintainer invites you, that address is stored in the database with the date the invitation\nexpires, so that signing in with it for the first time takes you to setup. Setting up your\nhousehold removes the address in the same step; what stays is when the invitation was used,\nwhich household it set up, and the random-looking code your device made for that step. If you never set up, the address is deleted at a clean-up we run by\nhand each week, once 30 days have passed since the invitation expired. It is never in an export,\nand it is only ever an invited adult's. Nothing is stored there until invitations are sent this\nway."
             }
           ]
         }
@@ -734,7 +734,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " stays in the maintainer's mailbox,\na Gmail account, while you are in the beta, and is deleted when the beta ends or you leave. When\na household or an athlete is deleted, any full copy we emailed and any message naming an erased\nathlete or carrying their numbers are deleted on the day of the deletion (for a household, the\nrest of its mail too), and the emails that confirmed the request once the restore point is\ndeleted (\"Deleting your data\")."
+              "text": " stays in the maintainer's mailbox,\na Gmail account, while you are in the beta, and is deleted when the beta ends or you leave. When\na household or an athlete is deleted, any full copy we emailed and any message naming an erased\nathlete or carrying their numbers are deleted on the day of the deletion (for a household, the\nrest of its mail too), and the emails that confirmed the request once the restore point is\ndeleted (\"Deleting your data\"). If you never set up your household, the maintainer's invitation\nemails to you and anything you wrote are deleted at the weekly clean-up that deletes the address\nyou were invited at, unless you set up a household from another address we invited."
             }
           ]
         }
@@ -1461,7 +1461,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
           },
           {
             "k": "text",
-            "text": ", the emails that confirm a deletion or a restore with you, and any full copy of your data we email you. Only the maintainer reads it."
+            "text": ", the maintainer's invitation emails, the emails about a deletion or a restore (confirming it with you, and telling the household's other owners), and any full copy of your data we email you. Only the maintainer reads it."
           }
         ]
       },
@@ -1811,7 +1811,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "About 14 days: from the request until the restore point is deleted (the 7-day pause, then 7 days). Sooner if you cancel. Up to 7 days longer while our last check before the deletion waits for an answer; with none, the request lapses and the address goes. If another owner objects, until the maintainer decides."
+            "text": "About 14 days: from the request until the restore point is deleted (the 7-day pause, then 7 days). Sooner if you cancel. Up to 7 days longer while our last check before the deletion waits for an answer; with none, the request lapses and the address goes. Longer while something on our side holds the deletion up (we tell you the new date), and, with no fixed limit, while another owner's objection waits on the maintainer."
           }
         ]
       },
@@ -1862,7 +1862,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "While you are in the beta. Deleted when it ends or you leave."
+            "text": "While you are in the beta. Deleted when it ends or you leave, except the emails about a deletion, kept until its restore point is deleted. If you never set up, at the weekly clean-up."
           }
         ]
       },
@@ -1946,7 +1946,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "7 days and 6 hours after it is carried out. No one's name. Longer only in the cases under \"Deleting your data\"."
+            "text": "7 days and 6 hours after it is carried out. No one's name, though a household's record holds an email address for about 14 days (above). Longer only in the cases under \"Deleting your data\"."
           }
         ]
       },
@@ -2713,7 +2713,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " (\"What remains afterwards\" says what is being built). So\nboth of the steps below stay in place:"
+        "text": " (\"What remains afterwards\" says what is being built). So\nthe steps below stay in place:"
       }
     ]
   },
@@ -2879,7 +2879,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " deleting, so\nthat a deletion obtained by fraud could be put right; then it is deleted too. ⚠️ "
+              "text": " deleting, so\nthat a deletion obtained with an owner's email could be put right for that owner; then it is\ndeleted too. Every other owner's protection is the message they get on the day it is asked: object\nbefore the date. ⚠️ "
             },
             {
               "k": "strong",
@@ -2905,7 +2905,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ": we confirm it at the address the deletion was confirmed at, exactly\nas for a deletion, and nobody else can ask. That owner signs in again and we confirm with them once\nmore before access comes back. Only that owner's sign-in gets access back; anyone else gets access\nagain only if that owner invites them. An adult athlete's own erasure stays erased if the household\nis put back. What is being built puts back a whole household, not one athlete."
+              "text": ": we confirm it at the address the deletion was confirmed at, exactly\nas for a deletion, and nobody else can ask. If that owner's sign-in was deleted with the household, we\ninvite them again, and once they have signed in we confirm with them once more before access comes\nback. Only that owner's sign-in gets access back; anyone else gets access\nagain only if that owner invites them. An adult athlete's own erasure stays erased if the household\nis put back. What is being built puts back a whole household, not one athlete."
             }
           ]
         }
@@ -2971,7 +2971,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " (which may contain a name), because a restore is confirmed\nthere; it is removed from the record when the restore point is deleted, about 14 days after the\nrequest (\"How long we keep it\"). If your household is ever put back, the record also holds when\nand how that was asked and confirmed, and which backup it was restored from. It is kept outside\nthe source code and the database. It is deleted "
+              "text": " (which may contain a name), because a restore is confirmed\nthere; it is removed from the record when the restore point is deleted, about 14 days after the\nrequest, or longer in the cases \"How long we keep it\" lists. If your household is ever put back, the record also holds when\nand how that was asked and confirmed, and which backup it was restored from. It is kept outside\nthe source code and the database. It is deleted "
             },
             {
               "k": "strong",
@@ -3153,7 +3153,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " Any address you write from reaches us, but a deletion or a\nrestore is confirmed at the address you sign in with, so writing from that one is quickest. Please\n"
+        "text": " Any address you write from reaches us. An owner's request to\ndelete a household or one athlete, or to put a household back, is confirmed at the address that owner signs in with,\nso writing from that one is quickest; an adult athlete asking about their own record confirms as\n\"Ask, and one athlete is erased\" says. Please\n"
       },
       {
         "k": "strong",
@@ -3677,7 +3677,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ", and we store which\nversion they ticked, and when. Adults in a household set up before the statement existed, and an\nadult we add to a household by hand, have none on record. If we learn an athlete is under 13, we\nerase that athlete and tell the household's owner."
+              "text": ", and we store which\nversion they ticked, and when. Adults in a household set up before the statement existed, and an\nadult we add to a household by hand, have none on record. If we learn an athlete is under 13, we\nerase that athlete and tell the household's owners."
             }
           ]
         }
@@ -3737,7 +3737,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ", in the record of the deletion, until\nthe restore point is deleted. It is listed under \"How long we keep it\"."
+              "text": ", in the record of the deletion, until\nthe restore point is deleted, and longer in the cases listed there. It is listed under \"How long we keep it\"."
             }
           ]
         }
