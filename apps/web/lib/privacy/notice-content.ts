@@ -580,7 +580,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " When the\nmaintainer invites you, that address is stored in the database with the date the invitation\nexpires, so that signing in with it for the first time takes you to setup. Setting up your\nhousehold removes the address in the same step; what stays is when the invitation was used and\nwhich household it set up. If you never set up, the address is deleted at a clean-up we run by\nhand each week, once 30 days have passed since the invitation expired. It is never in an export,\nand it is only ever an invited adult's, never a child's. Nothing is stored there until invitations\nare sent this way."
+              "text": " When the\nmaintainer invites you, that address is stored in the database with the date the invitation\nexpires, so that signing in with it for the first time takes you to setup. Setting up your\nhousehold removes the address in the same step; what stays is when the invitation was used and\nwhich household it set up. If you never set up, the address is deleted at a clean-up we run by\nhand each week, once 30 days have passed since the invitation expired. It is never in an export,\nand it is only ever an invited adult's, never a child's."
             }
           ]
         }
@@ -600,7 +600,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " The invitation is made at Clerk, which runs the\nsign-in, so Clerk has your address before you have an account, whether or not you ever sign in.\nIf you never set up your household, the invitation is deleted at Clerk with the address here, at\nthe same weekly clean-up, or at once if you ask."
+              "text": " The invitation is made at Clerk, which runs the\nsign-in, so Clerk has your address before you have an account, whether or not you ever sign in.\nIf you never set up your household, the invitation is deleted at Clerk with the address here, at\nthe same weekly clean-up, or at once if you ask. A sign-in account made from an invitation you never\nused stays at Clerk until you ask us to delete it."
             }
           ]
         }

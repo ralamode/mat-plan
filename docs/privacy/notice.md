@@ -116,12 +116,12 @@ See "What changed on 1 November 2026".
   household removes the address in the same step; what stays is when the invitation was used and
   which household it set up. If you never set up, the address is deleted at a clean-up we run by
   hand each week, once 30 days have passed since the invitation expired. It is never in an export,
-  and it is only ever an invited adult's, never a child's. Nothing is stored there until invitations
-  are sent this way.
+  and it is only ever an invited adult's, never a child's.
 - **Clerk holds it too, from the invitation.** The invitation is made at Clerk, which runs the
   sign-in, so Clerk has your address before you have an account, whether or not you ever sign in.
   If you never set up your household, the invitation is deleted at Clerk with the address here, at
-  the same weekly clean-up, or at once if you ask.
+  the same weekly clean-up, or at once if you ask. A sign-in account made from an invitation you never
+  used stays at Clerk until you ask us to delete it.
 - **Your signed consent form is kept in Google Drive**, in the maintainer's account, not in the
   app. It is deleted on the day the data it covers is deleted ("Deleting your data"). If you never
   set up your household, the form and its emails are deleted when the address you were invited at

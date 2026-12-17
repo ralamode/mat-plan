@@ -3968,8 +3968,9 @@ unused admissions. A deleted invitation cannot be accepted and keeps no copy of 
 admission (a household was made) is never touched. A Clerk failure stops before the database is
 touched, so the admission stays for a re-run. **Read back:** the dry run again says `would delete 0 unused
 admission(s)`, and the Clerk dashboard (Users → Invitations) lists none for the address. **Then the
-Waitlist** (Clerk dashboard → Waitlist): remove any entry for the address by hand. Whether deleting
-an approved entry's invitation also removes the entry is not yet known, so it is checked every time.
+Waitlist** (Clerk dashboard → Waitlist): remove any entry for the address by hand. A Waitlist entry
+is taken to be a separate record that deleting the invitation leaves in place (untested: the Waitlist
+is off), so it is checked every time.
 
 An adult may have been admitted at more than one address (sign-in is Google-only, and a parent is
 often re-invited at another). Wherever this section is used to remove a person rather than one
