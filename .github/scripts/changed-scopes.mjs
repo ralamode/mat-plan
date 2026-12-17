@@ -24,8 +24,18 @@
  *   `packages/db` runs, nor any other `@mat-plan/shared` export, reaches it. **What it gives up:** a
  *   path to the data the walk cannot see: one built at run time (a name assembled from pieces, a
  *   directory listing of a parent) rather than an import or a literal path it reads as text. The
- *   data is plain constants read only by two web DAL files no patch targets, and `main` still runs
- *   every patch on the merge, so the proof is moved to after the merge, not dropped.
+ *   data is plain constants read only by two web DAL files no patch targets, and the nightly full run
+ *   (docs/plans/dx-18-affected-mutations-on-main.md D4) runs every patch on `main` within a day, so
+ *   the proof is moved to after the merge, not dropped.
+ *
+ * - **On `main`** (docs/plans/dx-18-affected-mutations-on-main.md): a `push` or `schedule` run of
+ *   `refs/heads/main` that is given `MUTATION_BASE_SHA` (only CI's `mutations-plan` job passes it) diffs
+ *   from that base, `F`, the last commit whose mutation proof ran every patch and passed. The same
+ *   trigger test as a pull request's (`mutationTriggered`) runs every patch; otherwise only the
+ *   patches whose target files changed (`mutation_only`, their numbers), or none. Every other flag
+ *   stays `true`. A missing, malformed, unknown, non-ancestor or over-36-hour-old base runs all. A
+ *   nightly (`schedule`) runs all unless `F` is `HEAD`. `mutation_only` is printed only there: empty
+ *   or absent means every patch.
  *
  * What never skips (format, lint, typecheck, tests, db:verify, gitleaks, the guards, the audit, the
  * status check) is not decided here: those steps take no flag. The one exception inside a step is
@@ -78,6 +88,11 @@ const MUTATION_TRIGGERS = [
   /(^|\/)tsconfig[^/]*\.json$/,
   /^\.npmrc$/, // every shard runs `pnpm install`, which reads it
 ];
+
+/** The run on `main` that set the base writes it; a base this much older than `HEAD` runs all (D3). */
+export const MAX_BASE_AGE_SECONDS = 36 * 60 * 60;
+const MAIN_REF = 'refs/heads/main';
+const SHA = /^[0-9a-f]{40}$/;
 
 const ALL_RUN = {
   run_mutations: true,
@@ -226,6 +241,44 @@ export function catalogReachable(io) {
 }
 
 /**
+ * Whether a change can alter a mutation patch's result without being its target: the one trigger
+ * test, shared by a pull request's `run_mutations` and main's selection (D2), so there is one list.
+ * The maintainer's ruling 2 of 2026-11-19 (dx-18-mutation-savings.md, B1): all of `packages/db/`.
+ */
+function mutationTriggered(files, catalogReaches) {
+  const trigger = (f) => MUTATION_TRIGGERS.some((re) => re.test(f));
+  return (
+    touchesWorkflowsOrScriptsIn(files) ||
+    files.some((f) => !isCatalogDataFile(f) && trigger(f)) ||
+    (files.some(isCatalogDataFile) && catalogReaches())
+  );
+}
+
+/**
+ * Main's selection: `{ all: true }`, or `{ patches }`, the numbers of the verify-runner patches whose
+ * target files changed (possibly none). `targets` are `mutations.mjs --list-targets` lines
+ * (`<patch>\t<runner>\t<path>`); `committed` is every committed `.patch` file name. A listing that is
+ * malformed or misses a committed patch proves nothing, so it runs all (H2). The race patches are
+ * never listed: the e2e job runs them on every main run.
+ */
+export function mutationSelection(files, targets, committed, catalogReaches = () => true) {
+  if (files.length === 0 || mutationTriggered(files, catalogReaches)) return { all: true };
+  const rows = targets.map((line) => line.split('\t'));
+  if (rows.length === 0 || rows.some((r) => r.length !== 3 || !/^\d+-/.test(r[0]) || !r[2])) {
+    return { all: true };
+  }
+  const listed = new Set(rows.map(([patch]) => patch));
+  if (committed.length === 0 || committed.some((p) => !listed.has(p))) return { all: true };
+  const changed = new Set(files);
+  const numbers = new Set(
+    rows
+      .filter(([, runner, path]) => runner === 'verify' && changed.has(path))
+      .map(([patch]) => Number(/^(\d+)-/.exec(patch)[1])),
+  );
+  return { patches: [...numbers].sort((a, b) => a - b) };
+}
+
+/**
  * The flags for one list of changed files. `patchPaths()` returns every path a mutation patch
  * touches (`mutations.mjs --list-paths`): a change to one of those runs the proof even outside the
  * packages. It is called only when no trigger already decided, so it usually does not run.
@@ -237,10 +290,7 @@ export function scopesFor(files, patchPaths, catalogReaches = () => true) {
   const inert = files.every((f) => INERT.some((re) => re.test(f)));
   const touchesWorkflowsOrScripts = touchesWorkflowsOrScriptsIn(files);
   const trigger = (f) => MUTATION_TRIGGERS.some((re) => re.test(f));
-  const triggered =
-    touchesWorkflowsOrScripts ||
-    files.some((f) => !isCatalogDataFile(f) && trigger(f)) ||
-    (files.some(isCatalogDataFile) && catalogReaches());
+  const triggered = mutationTriggered(files, catalogReaches);
   // `run_upgrade` (the migrate-upgrade job) is the mutation trigger without its patch-paths arm: a
   // change that can alter a migration, the seed or what installs them. Catalog data counts whether
   // or not `catalogReaches`, because the seed writes it.
@@ -264,15 +314,86 @@ function git(args) {
   return execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
+// HEAD's tree, as the shards would see it. Any error keeps the catalog data a trigger.
+const catalogReachesHere = () => {
+  try {
+    return catalogReachable({
+      read: (path) => readFileSync(path, 'utf8'),
+      isFile: (path) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false,
+      listDb: () => git(['ls-files', '-z', '--', 'packages/db']).split('\0').filter(Boolean),
+    });
+  } catch {
+    return true; // an error proves nothing: the catalog data still triggers
+  }
+};
+
+const changedSince = (base) =>
+  git(['diff', '--name-only', '--no-renames', '-z', base, 'HEAD']).split('\0').filter(Boolean);
+
+/**
+ * A `push` or `schedule` run of main, given `MUTATION_BASE_SHA` (D3's checks, in order: the shape
+ * before git sees the value, then the commit, its ancestry and its age).
+ */
+function decideMain(event) {
+  const all = (why) => ({ flags: { ...ALL_RUN }, why: `main: ${why}; every patch runs` });
+  const base = process.env.MUTATION_BASE_SHA ?? '';
+  if (!SHA.test(base)) return all('no full-proof base');
+  try {
+    git(['rev-parse', '--verify', '--quiet', '--end-of-options', `${base}^{commit}`]);
+    git(['merge-base', '--is-ancestor', base, 'HEAD']);
+  } catch {
+    return all(`base ${base} is not an ancestor of HEAD in this checkout`);
+  }
+  const time = (rev) => Number(git(['show', '-s', '--format=%ct', rev, '--']).trim());
+  const age = time('HEAD') - time(base);
+  if (!(age >= 0 && age <= MAX_BASE_AGE_SECONDS)) return all(`base ${base} is ${age}s older`);
+  const head = git(['rev-parse', 'HEAD']).trim();
+  if (event === 'schedule') {
+    if (base !== head) return all(`nightly, base ${base}`);
+    return {
+      flags: { ...ALL_RUN, run_mutations: false, mutation_only: '' },
+      why: `main: nightly, HEAD ${head} already passed every patch`,
+    };
+  }
+  const files = changedSince(base);
+  const targets = execFileSync('node', ['packages/db/scripts/mutations.mjs', '--list-targets'], {
+    encoding: 'utf8',
+    env: { ...process.env, GITHUB_OUTPUT: '' },
+    timeout: 60_000,
+  })
+    .split('\n')
+    .filter(Boolean);
+  const committed = git(['ls-files', '-z', '--', 'packages/db/scripts/mutations/'])
+    .split('\0')
+    .filter((f) => f.endsWith('.patch'))
+    .map((f) => posix.basename(f));
+  const selection = mutationSelection(files, targets, committed, catalogReachesHere);
+  if (selection.all) return all(`${files.length} changed file(s) since ${base}`);
+  return {
+    flags: {
+      ...ALL_RUN,
+      run_mutations: selection.patches.length > 0,
+      mutation_only: selection.patches.join(','),
+    },
+    why: `main: ${files.length} changed file(s) since ${base}; patches [${selection.patches}]`,
+  };
+}
+
 function decide() {
+  const event = process.env.GITHUB_EVENT_NAME;
+  if (
+    (event === 'push' || event === 'schedule') &&
+    process.env.GITHUB_REF === MAIN_REF &&
+    process.env.MUTATION_BASE_SHA !== undefined
+  ) {
+    return decideMain(event);
+  }
   if (process.env.GITHUB_EVENT_NAME !== 'pull_request') {
     return { flags: { ...ALL_RUN }, why: `event ${process.env.GITHUB_EVENT_NAME || '(none)'}` };
   }
   const base = process.env.BASE_SHA ?? '';
   if (!/^[0-9a-f]{40}$/.test(base)) return { flags: { ...ALL_RUN }, why: 'no base SHA' };
-  const files = git(['diff', '--name-only', '--no-renames', '-z', base, 'HEAD'])
-    .split('\0')
-    .filter(Boolean);
+  const files = changedSince(base);
   // HEAD's patches, listed by HEAD's runner: they are what the shards would apply. That is the PR's
   // own code, so it gets no GITHUB_OUTPUT to write to and a minute to answer. Any change to the
   // runner is under packages/db/ and already triggered the shards, so this runs only on a PR that
@@ -287,20 +408,8 @@ function decide() {
         .split('\n')
         .filter(Boolean),
     );
-  // HEAD's tree, as the shards would see it. Any error keeps the catalog data a trigger.
-  const catalogReaches = () => {
-    try {
-      return catalogReachable({
-        read: (path) => readFileSync(path, 'utf8'),
-        isFile: (path) => statSync(path, { throwIfNoEntry: false })?.isFile() ?? false,
-        listDb: () => git(['ls-files', '-z', '--', 'packages/db']).split('\0').filter(Boolean),
-      });
-    } catch {
-      return true; // an error proves nothing: the catalog data still triggers
-    }
-  };
   return {
-    flags: scopesFor(files, patchPaths, catalogReaches),
+    flags: scopesFor(files, patchPaths, catalogReachesHere),
     why: `${files.length} changed file(s)`,
   };
 }

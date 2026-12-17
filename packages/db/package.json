@@ -26,6 +26,7 @@
     "pg": "catalog:"
   },
   "devDependencies": {
+    "@clerk/backend": "3.37.0",
     "@electric-sql/pglite": "catalog:",
     "@types/node": "^26",
     "@types/pg": "catalog:",

@@ -60,10 +60,10 @@ import {
   erasureRefusal,
   erasureTargetIssue,
   erasureTargetOf,
-  CONSENT_RUNBOOK_HEADING,
   HOUSEHOLD_RUNBOOK_AFTER,
   HOUSEHOLD_RUNBOOK_BEFORE,
   HOUSEHOLD_RUNBOOK_CITES,
+  OUTSIDE_STORES_RUNBOOK_HEADING,
   HOUSEHOLD_RUNBOOK_HEADING,
   RECHECK_LAST_HOUSEHOLD_PREFIX,
   recheckLastHousehold,
@@ -546,29 +546,64 @@ describe('the runbook pointers (R2b-8, R3-7)', () => {
     for (const label of HOUSEHOLD_RUNBOOK_CITES.household) {
       expect(household, `step ${label}`).toMatch(new RegExp(`^\\*\\*${escaped(label)}\\. `, 'm'));
     }
-    const consent = section(CONSENT_RUNBOOK_HEADING);
-    for (const label of HOUSEHOLD_RUNBOOK_CITES.consent) {
-      expect(consent, `consent step ${label}`).toMatch(
-        new RegExp(`^${escaped(label)}\\. \\*\\*`, 'm'),
-      );
+    // The outside section numbers its messages and "Before setup" 1–3 too, so its labels are held
+    // to its `### Steps` subsection alone, each exactly once: a label dropped from the steps fails
+    // even while another list in the section still starts with that number.
+    const outside = section(OUTSIDE_STORES_RUNBOOK_HEADING);
+    const stepsStart = outside.search(/^### Steps$/m);
+    expect(stepsStart, 'the outside section has a "### Steps" subsection').toBeGreaterThanOrEqual(
+      0,
+    );
+    const afterSteps = outside.slice(stepsStart + 4).search(/^### /m);
+    const steps = outside.slice(
+      stepsStart,
+      afterSteps < 0 ? undefined : stepsStart + 4 + afterSteps,
+    );
+    for (const label of HOUSEHOLD_RUNBOOK_CITES.outside) {
+      expect(
+        steps.match(new RegExp(`^${escaped(label)}\\. \\*\\*`, 'gm')) ?? [],
+        `outside step ${label}`,
+      ).toHaveLength(1);
     }
   });
 
   it('names every cited label in the text it prints, and no other step', () => {
-    // Per section, in order: the consent half runs from its heading to "in place of", and every
-    // other step the two lines name is the household section's.
-    const halves = HOUSEHOLD_RUNBOOK_AFTER.split(`"${CONSENT_RUNBOOK_HEADING}"`);
-    expect(halves, 'the consent section is named once').toHaveLength(2);
-    const [afterHousehold, fromConsent] = halves;
-    const [consentHalf, rest] = fromConsent.split(' in place of ');
+    // Per section, in order: everything before the quoted outside heading is the household
+    // section's, and everything after it the outside section's.
+    const halves = HOUSEHOLD_RUNBOOK_AFTER.split(`"${OUTSIDE_STORES_RUNBOOK_HEADING}"`);
+    expect(halves, 'the outside section is named once').toHaveLength(2);
+    const [household, outside] = halves;
     const unique = (labels: string[]) => [...new Set(labels)];
-    expect(
-      unique([...cited(HOUSEHOLD_RUNBOOK_BEFORE), ...cited(afterHousehold), ...cited(rest ?? '')]),
-    ).toEqual([...HOUSEHOLD_RUNBOOK_CITES.household]);
-    expect(unique(cited(consentHalf))).toEqual([...HOUSEHOLD_RUNBOOK_CITES.consent]);
+    expect(unique([...cited(HOUSEHOLD_RUNBOOK_BEFORE), ...cited(household)]).sort()).toEqual(
+      [...HOUSEHOLD_RUNBOOK_CITES.household].sort(),
+    );
+    expect(unique(cited(outside))).toEqual([...HOUSEHOLD_RUNBOOK_CITES.outside]);
     expect(HOUSEHOLD_RUNBOOK_BEFORE).toContain(HOUSEHOLD_RUNBOOK_HEADING);
-    expect(HOUSEHOLD_RUNBOOK_AFTER).toContain(CONSENT_RUNBOOK_HEADING);
     expect(HOUSEHOLD_RUNBOOK_AFTER).toMatch(/here: hidden is never deleted/);
+  });
+
+  it('names no consent form, signer or consent withdrawal (13+ decided items 6 and 7)', () => {
+    // A deletion or restore is confirmed by the owner who asked, at their sign-in address; no form
+    // exists to verify on, re-sign or delete, so a procedure that still asks for one is a step
+    // nobody can do.
+    // Matched on whitespace-flattened text, so a phrase wrapped across two lines is still seen.
+    const flat = (text: string) => text.replace(/\s+/g, ' ');
+    const form =
+      /consent[\s-]+form|consent[\s-]+thread|\bsigners?\b|re-signed|signed form|withdraws consent|consent withdrawal/gi;
+    expect(flat(runbooks).match(form) ?? []).toEqual([]);
+    // In the sections that delete, restore or confirm, not even a bare "form", or Drive (where the
+    // form was kept), survives: those are the steps an operator would try to follow.
+    for (const heading of [
+      HOUSEHOLD_RUNBOOK_HEADING,
+      ATHLETE_RUNBOOK_HEADING,
+      OUTSIDE_STORES_RUNBOOK_HEADING,
+      'Restore one household from a Neon branch',
+      'Purge expired admissions',
+    ]) {
+      const text = flat(section(heading));
+      expect(text.match(/\bforms?\b/gi) ?? [], heading).toEqual([]);
+      expect(text.match(/\bDrive\b/g) ?? [], heading).toEqual([]);
+    }
   });
 
   it("cites only the athlete section's step labels, and names each one it cites", () => {

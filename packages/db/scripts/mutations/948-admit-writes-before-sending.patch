@@ -1,0 +1,23 @@
+diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
+index 4c5f0d07..f3008337 100644
+--- a/packages/db/scripts/corrections/admit.ts
++++ b/packages/db/scripts/corrections/admit.ts
+@@ -516,16 +516,9 @@
+ 
+   // Step 4: act.
+   if (mode === 'fresh') await deleteInvitationsOf(port, email, progress);
+-  const created = await port.createInvitation(email, ADMIT_DAYS);
++  const r = await writeAdmission(exec, assertHeld, email, 'now+ADMIT_DAYS', replaceExpired);
++  await port.createInvitation(email, ADMIT_DAYS);
+   progress.sent += 1;
+-  const createdAt = invitationOf(created)?.createdAt;
+-  const r = await writeAdmission(
+-    exec,
+-    assertHeld,
+-    email,
+-    createdAt === undefined ? 'now+ADMIT_DAYS' : new Date(createdAt + ADMIT_DAYS * DAY_MS),
+-    replaceExpired,
+-  );
+   progress.admissionWritten = r === 'written';
+   if (r === 'already') return [ALREADY_LINE];
+   return [

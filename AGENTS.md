@@ -366,8 +366,10 @@ movement picker.
   each patch in `packages/db/scripts/mutations/` and asserts `db:verify` goes **RED** — a boundary
   test that cannot fail is worse than none ([TEN-1](./docs/plans/ten-1-household-scope.md)). In CI it
   is the `mutations` matrix plus `mutations-total`, skipped on a PR only when
-  [changed-scopes.mjs](./.github/scripts/changed-scopes.mjs) says no patch can be affected, and run in
-  full on `main`, where a burst of pushes coalesces into at most two runs (DX-18 D6, revised).
+  [changed-scopes.mjs](./.github/scripts/changed-scopes.mjs) says no patch can be affected. On `main`,
+  where a burst of pushes coalesces into at most two runs (DX-18 D6, revised), a push runs only the
+  patches it can affect since the last full proof, and a nightly scheduled run runs every patch
+  ([plan](./docs/plans/dx-18-affected-mutations-on-main.md)).
   **This section is the one list of where each gate runs**; other docs point here rather than
   restating it. `skills:check`, `guards:test` (every guard self-test `package.json` lists) and `audit:check` run here
   **and** in CI's `quality`, from the same `package.json` definition; `status:check` runs locally and

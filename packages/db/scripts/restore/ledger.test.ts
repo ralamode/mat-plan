@@ -34,10 +34,12 @@ const OUTSIDE = '0193a6f0-1c2d-7e3f-8a4b-5c6d7e8f9a05';
 const WORKOUT = '0193a6f0-1c2d-7e3f-8a4b-5c6d7e8f9a06';
 const SOURCE = 'ep-quiet-meadow-482913';
 const OLDER_SOURCE = 'ep-quiet-meadow-117204';
-const PROSE = 'verified on the consent-form thread';
+const PROSE = 'confirmed at the owner sign-in address';
+/** The requester's address a household entry holds until its held branch is deleted. */
+const ADDRESS = 'owner@example.com';
 
 const IDS = [H, ATHLETE, PROGRAM, OTHER_HOUSEHOLD, OUTSIDE, WORKOUT];
-const VALUES = [...IDS, SOURCE, OLDER_SOURCE, PROSE];
+const VALUES = [...IDS, SOURCE, OLDER_SOURCE, PROSE, ADDRESS];
 
 function entry(...lines: string[]): string {
   return [LEDGER_ENTRY_HEADING, ...lines, ''].join('\n');
@@ -46,7 +48,7 @@ function entry(...lines: string[]): string {
 /** H's own entry, authorised for a restore from SOURCE. */
 const H_ENTRY = entry(
   `target: household ${H} reversing`,
-  `- Channel: ${PROSE}`,
+  `- Requester's address (step 0): ${ADDRESS}, ${PROSE}`,
   `- Target host (step 3): the production endpoint`,
   `source: ${SOURCE}`,
 );

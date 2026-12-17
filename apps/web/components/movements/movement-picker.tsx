@@ -519,7 +519,7 @@ export function MovementPicker({
 
   // 🔴 **The search box takes focus only when there is no on-screen keyboard to raise** (criterion
   // 18): focusing a field on touch covers the list the sheet exists to show. Where `matchMedia` is
-  // absent (jsdom) the default (the sheet's title) applies (`lib/a11y/pointer.ts`).
+  // absent (the server) the default (the sheet's title) applies (`lib/a11y/pointer.ts`).
 
   // 🔴 **ONE query drives everything below: the deferred one.** `query` itself reaches only the
   // `<input>`'s own `value`. Filtering ~110 rows on the deferred value keeps typing responsive

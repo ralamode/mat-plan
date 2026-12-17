@@ -236,6 +236,11 @@ check "two shards partition the patches: each once, none twice" \
 run --list --only 1; check "--only 1 takes patch 01 alone" '[ "$(cat "$T/out")" = "01-drop-scope.patch" ]'
 run --list --only 1-2; check "--only 1-2 takes both" '[ "$(wc -l <"$T/out" | tr -d " ")" = 2 ]'
 run --list --only drop-second; check "--only <text> matches by name" '[ "$(cat "$T/out")" = "02-drop-second.patch" ]'
+run --list --only 2,1-1; check "--only a list is the union, in directory order" '[ "$(cat "$T/out" | tr "\n" " ")" = "01-drop-scope.patch 02-drop-second.patch " ]'
+run --list --only 1,; check "--only a list ignores an empty part" '[ "$(cat "$T/out")" = "01-drop-scope.patch" ]'
+run --list-targets
+check "--list-targets prints <patch> TAB <runner> TAB <path>, one line per patch and path" \
+  '[ "$(code)" = 0 ] && [ "$(cat "$T/out")" = "$(printf "01-drop-scope.patch\tverify\tpackages/db/src/a.ts\n02-drop-second.patch\tverify\tpackages/db/src/b.ts")" ]'
 run --list-paths
 check "--list-paths prints every path the patches touch" \
   '[ "$(cat "$T/out")" = "$(printf "packages/db/src/a.ts\npackages/db/src/b.ts")" ]'
@@ -300,6 +305,30 @@ printf '%s\n' '{"runner":"verify","index":0,"total":1,"patches":["01-drop-scope.
 run --verify-reports "$T/rr"
 check "--verify-reports: a race patch in a verify report: exit 1, wrong gate" \
   '[ "$(code)" = 1 ] && out_has "run by the wrong gate: 02-drop-second.patch (a concurrency patch, in a verify report)"'
+# A narrowed main run (docs/plans/dx-18-affected-mutations-on-main.md D5): `--selected` expects the
+# listed verify patches and EVERY race patch. A third verify patch (a copy) is the unlisted one.
+M="$R/packages/db/scripts/mutations"
+cp "$M/01-drop-scope.patch" "$M/03-copy.patch" && cp "$M/01-drop-scope.expect" "$M/03-copy.expect"
+sel_reports() { rm -rf "$T/sel" && mkdir -p "$T/sel"; [ "$1" = none ] || printf '{"runner":"verify","index":0,"total":1,"patches":%s}\n' "$1" >"$T/sel/verify.json"; [ "$2" = none ] || printf '{"runner":"concurrency","index":0,"total":1,"patches":%s}\n' "$2" >"$T/sel/race.json"; }
+sel_reports '["01-drop-scope.patch"]' '["02-drop-second.patch"]'; run --verify-reports "$T/sel" --selected 1
+check "--selected 1: the listed patch and the race patch, once each: exit 0" \
+  '[ "$(code)" = 0 ] && out_has "1 shards and the concurrency run ran the 2 selected of 3 patches"'
+sel_reports '["01-drop-scope.patch"]' none; run --verify-reports "$T/sel" --selected 1
+check "--selected: the race patch is always expected: exit 1" '[ "$(code)" = 1 ] && out_has "never run: 02-drop-second.patch"'
+sel_reports '[]' '["02-drop-second.patch"]'; run --verify-reports "$T/sel" --selected 1
+check "--selected: a listed patch that never ran: exit 1" '[ "$(code)" = 1 ] && out_has "never run: 01-drop-scope.patch"'
+sel_reports '["01-drop-scope.patch","03-copy.patch"]' '["02-drop-second.patch"]'; run --verify-reports "$T/sel" --selected 1
+check "--selected: a verify report with an unlisted patch: exit 1" '[ "$(code)" = 1 ] && out_has "run but not selected: 03-copy.patch"'
+sel_reports none '["02-drop-second.patch"]'; run --verify-reports "$T/sel" --selected -
+check "--selected -: no shard, the race patch only: exit 0" \
+  '[ "$(code)" = 0 ] && out_has "no shards and the concurrency run ran the 1 selected of 3 patches"'
+sel_reports '["01-drop-scope.patch"]' '["02-drop-second.patch"]'; run --verify-reports "$T/sel" --selected -
+check "--selected -: a shard report anyway: exit 1" '[ "$(code)" = 1 ] && out_has "no verify patch was selected, yet 1 shard report(s) exist"'
+sel_reports '["01-drop-scope.patch"]' '["02-drop-second.patch"]'; run --verify-reports "$T/sel" --selected '1;2'
+check "--selected that is not numbers: exit 1" '[ "$(code)" = 1 ] && out_has "--selected takes patch numbers"'
+sel_reports '["01-drop-scope.patch"]' '["02-drop-second.patch"]'; run --verify-reports "$T/sel"
+check "without --selected, the check stays strict: the unlisted copy never ran: exit 1" '[ "$(code)" = 1 ] && out_has "never run: 03-copy.patch"'
+rm "$M/03-copy.patch" "$M/03-copy.expect"
 echo both >"$R/packages/db/scripts/mutations/02-drop-second.runner"; run --list
 check "a .runner file that names no runner: exit 1, names the patch" \
   '[ "$(code)" = 1 ] && out_has "02-drop-second.patch: its .runner file says \"both\""'

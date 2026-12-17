@@ -4,20 +4,27 @@ on:
   pull_request:
   push:
     branches: [main]
+  # The nightly full mutation proof (docs/plans/dx-18-affected-mutations-on-main.md D4): a push to main
+  # runs only the patches it can affect, so once a night every patch runs on main's tip. 08:17 UTC,
+  # off the hour. `quality` and `migrate-upgrade` skip on it; it has its own concurrency group.
+  schedule:
+    - cron: '17 8 * * *'
 
 # A pull request cancels its own older run. Pushes to main share ONE group (`refs/heads/main`) and
 # never cancel a run in progress: GitHub keeps only one PENDING run per group (AGENTS.md records it
 # for migrate.yml), so a burst of merges costs at most two runs, the one going and the last to queue
 # (normally the newest), and the pending runs between them are dropped. The survivor checks the whole
-# tree, so a red run covers the commits since the last green one: `db:mutations --only <n>` names the
+# tree, so a red run covers the commits since the last full proof: `db:mutations --only <n>` names the
 # patch, and `git bisect` with it the commit. The maintainer's revision of DX-18 D6 (2026-11-19),
 # which gave each commit its own group: eleven queued main runs had held every PR behind them.
 # - The exception is the secret scan: gitleaks scans only its push's own commits, so main's scan
 #   is its own per-commit workflow (secret-scan-main.yml), and the job below runs on PRs only.
 # - Retry a flaky main run by pushing, not by re-running an old run: a re-run joins this group and
 #   can displace the tip's pending run. If the tip's run reads "cancelled", the next push checks it.
+# - The nightly (`schedule`) gets its own group, `…-nightly`, so it never displaces a pending push run
+#   and a push never displaces it (DX-18 panel finding 8).
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}${{ github.event_name == 'schedule' && '-nightly' || '' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 # Least privilege by default; the gitleaks job widens to read PRs.
@@ -27,6 +34,8 @@ permissions:
 jobs:
   quality:
     name: quality
+    # Not on the nightly: it is the mutation proof's run, and `quality` ran on the push that made the tip.
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-latest
     env:
       # pnpm 11 defaults verify-deps-before-run to `install`: the first `pnpm run`
@@ -734,6 +743,7 @@ jobs:
   # No secret, no token: the database is the service below, which the app never reads.
   migrate-upgrade:
     name: migrate-upgrade
+    if: github.event_name != 'schedule' # not the nightly's job (see `quality`)
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -884,11 +894,52 @@ jobs:
   # do not, the shard and total jobs are SKIPPED at job level and take no runner: before this, every
   # PR started all of them just to skip their steps, and eight open PRs queued each other for most of
   # an hour (2026-11-19). On a PR, `cancel-in-progress` (top of this file) ends a superseded run.
+  #
+  # On main (docs/plans/dx-18-affected-mutations-on-main.md): a push runs only the patches it can
+  # affect since `F`, the last commit whose proof ran every patch and passed, and a nightly runs all.
+  # `F` is a marker in the Actions cache. `mutations-marker` reads it in a job that holds no
+  # permission, checks nothing out and has no secret (an entry can write anywhere in the job's VM),
+  # and passes on only a 40-hex value. It runs on EVERY event and always succeeds, its steps gated to
+  # main: a job skipped or failed at job level would, through the shards' implicit `success()`, skip
+  # a pull request's shards (round 1, S5).
+  mutations-marker:
+    name: mutations-marker
+    runs-on: ubuntu-latest
+    permissions: {}
+    # A crafted entry (a FIFO, a planted binary) could hang a step; the job, not only the restore, is
+    # bounded, so it cannot hold main's concurrency group for the 6-hour default (round 2, S8).
+    timeout-minutes: 3
+    outputs:
+      sha: ${{ steps.read.outputs.sha }}
+    steps:
+      - name: Restore the full-proof marker (main only)
+        id: restore
+        if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main'
+        continue-on-error: true # a cache error means no base, so every patch runs
+        timeout-minutes: 5
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          # 🔴 The same literal in the save step (`mutations-total`): the cache version hashes the path.
+          path: ${{ runner.temp }}/mutation-proof-marker
+          key: mutation-proof-full-green-none # never saved: the newest prefix match is restored
+          restore-keys: mutation-proof-full-green-
+
+      # At most 41 bytes, and only a 40-hex value is passed on: never a newline, never a leading `-`.
+      - name: Read it
+        id: read
+        if: (github.event_name == 'push' || github.event_name == 'schedule') && github.ref == 'refs/heads/main'
+        # The restored key is not echoed: it is attacker-writable text (round 2, S9). The value is.
+        run: |
+          v="$(head -c 41 "$RUNNER_TEMP/mutation-proof-marker/sha" 2>/dev/null || true)"
+          if [[ "$v" =~ ^[0-9a-f]{40}$ ]]; then echo "full-proof base: $v"; echo "sha=$v" >>"$GITHUB_OUTPUT"; else echo "no usable marker: every patch runs"; fi
+
   mutations-plan:
     name: mutations-plan
+    needs: mutations-marker
     runs-on: ubuntu-latest
     outputs:
       run_mutations: ${{ steps.scopes.outputs.run_mutations }} # the scope's own name: the polarity scan reads it
+      mutation_only: ${{ steps.scopes.outputs.mutation_only }} # empty: every patch (the polarity rule)
       shards: ${{ steps.shards.outputs.shards }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -908,14 +959,24 @@ jobs:
         id: scopes
         env:
           BASE_SHA: ${{ steps.base.outputs.sha }}
+          # Main only: scopes-step.sh re-checks it and runs that commit's copy of the script (D6).
+          MUTATION_BASE_SHA: ${{ needs.mutations-marker.outputs.sha }}
         run: bash .github/scripts/scopes-step.sh
 
-      # 🔴 The one place the shard count is written: 4 on every event. A push to main ran 8 until
+      # 🔴 The one place the shard count is written: 4 when every patch runs. A push to main ran 8 until
       # 2026-11-19, when eleven queued main runs (8 shards of 7–14 min each) held every PR behind
-      # them; 4 shards still run every patch, in fewer, longer jobs (maintainer, 2026-11-19).
+      # them; 4 shards still run every patch, in fewer, longer jobs (maintainer, 2026-11-19). A
+      # narrowed main run takes one shard per 40 patches, at most 4, so no shard is ever empty.
       - name: Shard count
         id: shards
-        run: echo 'shards=[0,1,2,3]' >>"$GITHUB_OUTPUT"
+        env:
+          ONLY: ${{ steps.scopes.outputs.mutation_only }}
+        run: |
+          if [ -z "$ONLY" ]; then echo 'shards=[0,1,2,3]' >>"$GITHUB_OUTPUT"; exit 0; fi
+          k="$(tr ',' '\n' <<<"$ONLY" | grep -c .)"
+          n=$(( (k + 39) / 40 )); [ "$n" -le 4 ] || n=4
+          echo "shards=$(seq -s, 0 $((n - 1)) | sed 's/^/[/; s/$/]/')" >>"$GITHUB_OUTPUT"
+          echo "$k selected patch(es) on $n shard(s)"
 
   mutations:
     name: mutations (${{ strategy.job-index }})
@@ -949,9 +1010,11 @@ jobs:
         env:
           SHARD: ${{ strategy.job-index }}/${{ strategy.job-total }}
           REPORT: ${{ runner.temp }}/mutations-ran/shard-${{ strategy.job-index }}.json
+          ONLY: ${{ needs.mutations-plan.outputs.mutation_only }} # empty: every patch
         run: |
           mkdir -p "$(dirname "$REPORT")"
-          pnpm --filter @mat-plan/db db:mutations --runner verify --shard "$SHARD" --report "$REPORT"
+          only=(); [ -z "$ONLY" ] || only=(--only "$ONLY")
+          pnpm --filter @mat-plan/db db:mutations --runner verify "${only[@]}" --shard "$SHARD" --report "$REPORT"
 
       - name: Upload what this shard ran
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -967,22 +1030,28 @@ jobs:
   # mutations' report and reads nothing else of that job: a failed smoke does not turn this red, and
   # a race mutation step that failed or never ran in the e2e job's latest attempt leaves no artifact
   # under the name that attempt gives (`race_report`), so the download fails (2w1).
+  # On main it runs on every push and nightly, even when no shard ran, so a red race patch still
+  # turns it red (round 1, C3); a narrowed run checks the selection plus every race patch.
   mutations-total:
     name: mutations-total
     needs: [mutations-plan, mutations, e2e]
-    if: "!cancelled() && needs.mutations-plan.outputs.run_mutations != 'false'"
+    if: "!cancelled() && (needs.mutations-plan.outputs.run_mutations != 'false' || github.event_name != 'pull_request')"
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false # nothing here fetches or pushes
 
+      # Shards `skipped` pass only when the plan said, literally, that none should run.
       - name: Every shard passed
         env:
           PLAN: ${{ needs.mutations-plan.result }}
           RESULT: ${{ needs.mutations.result }}
+          RUN: ${{ needs.mutations-plan.outputs.run_mutations }}
         run: |
-          if [ "$PLAN" != success ] || [ "$RESULT" != success ]; then
+          if [ "$PLAN" = success ] && [ "$RUN" = false ] && [ "$RESULT" = skipped ]; then
+            echo "no shard ran: the plan selected no verify patch"
+          elif [ "$PLAN" != success ] || [ "$RESULT" != success ]; then
             echo "::error::the mutation proof did not pass (plan: $PLAN, shards: $RESULT)"
             exit 1
           fi
@@ -1013,16 +1082,43 @@ jobs:
           name: ${{ needs.e2e.outputs.race_report }}
           path: ${{ runner.temp }}/mutations-ran/race
 
+      # Plain node: --verify-reports reads files and applies nothing, so nothing is installed. Narrowed
+      # (`--selected`): the listed patches and every race patch. Otherwise, today's strict check, and
+      # only that strict pass on main writes the full-proof marker, decided here, where it ran.
       - name: Every patch ran exactly once
-        # Plain node: --verify-reports reads files and applies nothing, so nothing is installed.
-        run: node packages/db/scripts/mutations.mjs --verify-reports "$RUNNER_TEMP/mutations-ran"
+        id: verify
+        env:
+          RUN: ${{ needs.mutations-plan.outputs.run_mutations }}
+          ONLY: ${{ needs.mutations-plan.outputs.mutation_only }}
+          EVENT: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          SHA: ${{ github.sha }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/mutations-ran"
+          if [ "$RUN" = false ]; then selected=(--selected -)
+          elif [ -n "$ONLY" ]; then selected=(--selected "$ONLY")
+          else selected=(); fi
+          node packages/db/scripts/mutations.mjs --verify-reports "$RUNNER_TEMP/mutations-ran" "${selected[@]}"
+          if [ "${#selected[@]}" -eq 0 ] && [ "$REF" = refs/heads/main ] &&
+            { [ "$EVENT" = push ] || [ "$EVENT" = schedule ]; }; then
+            mkdir -p "$RUNNER_TEMP/mutation-proof-marker"
+            printf '%s\n' "$SHA" >"$RUNNER_TEMP/mutation-proof-marker/sha"
+            echo "full=yes" >>"$GITHUB_OUTPUT"
+          fi
+
+      - name: Save the full-proof marker
+        if: steps.verify.outputs.full == 'yes'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ runner.temp }}/mutation-proof-marker # the same literal as `mutations-marker`'s restore
+          key: mutation-proof-full-green-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   # A red proof on main opens (or comments on) one issue, so it is not a red mark nobody reads.
   mutations-red-on-main:
     name: mutations-red-on-main
     needs: [mutations-plan, mutations, mutations-total]
     if: >-
-      !cancelled() && github.event_name == 'push' &&
+      !cancelled() && (github.event_name == 'push' || github.event_name == 'schedule') &&
       (needs.mutations-plan.result == 'failure' || needs.mutations.result == 'failure' ||
        needs.mutations-total.result == 'failure')
     runs-on: ubuntu-latest
@@ -1035,10 +1131,12 @@ jobs:
           REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           SHA: ${{ github.sha }}
+          EVENT: ${{ github.event_name }}
         run: |
           title='mutation gate red on main'
-          # Main's runs coalesce (DX-18 D6 as revised), so a red run may cover several merges.
-          body="The mutation proof failed on $SHA: $RUN_URL. Main's runs coalesce, so the cause may be any commit since the last green main run. The shard log names the failing patch; find the commit with \`git bisect run pnpm --filter @mat-plan/db db:mutations --only <n>\` (a commit where the patch does not apply counts as bad)."
+          # Main's runs coalesce (DX-18 D6 as revised), so a red run may cover several merges; and a
+          # push runs only the patches it can affect, so the range is since the last FULL proof.
+          body="The mutation proof failed on $SHA ($EVENT run): $RUN_URL. The cause may be any commit since the last full proof on main (every patch green; a push runs only the patches it can affect, the nightly runs all). The shard log names the failing patch; find the commit with \`git bisect run pnpm --filter @mat-plan/db db:mutations --only <n>\` (a commit where the patch does not apply counts as bad)."
           # The plain listing, not --search: search indexing lags, so two quick red pushes would
           # each miss the other's issue and open two.
           number="$(gh issue list --repo "$REPO" --state open --limit 200 --json number,title \
