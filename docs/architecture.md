@@ -1007,6 +1007,7 @@ sequenceDiagram
   OP->>CH: confirm with the owner who asked, at their sign-in address
   Note over OP,CH: never the address that asked
   OP->>CH: scheduled for T+7, here is how to cancel
+  OP->>CH: every other live owner told, at their sign-in address (may object)
   OP->>LED: request date · household public_id · Requester: owner · requester's address
   OP->>PG: read-only role check: the requester owns this household
   CH->>APP: household exports its own data

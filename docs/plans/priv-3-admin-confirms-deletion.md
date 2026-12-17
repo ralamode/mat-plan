@@ -67,9 +67,9 @@ new uses of the consent thread that this PR has to replace (Risks).
     maintainer first. The notice PR removes the guard. It replaces the withdrawal section's
     "⛔ Before first use".
 
-  **Other owners** _(erasure-40 (a), open)_: who else is told on day 0 and where an objection goes is
-  the maintainer's to decide. The recommendation is every other live owner, at their own sign-in
-  address. The answer becomes one bullet here.
+  **Other owners** _(erasure-40 (a), answered 2026-12-17)_: every other live owner is told on day 0
+  at their own sign-in address and may object; an objection pauses the request and goes to the
+  maintainer.
 
 - **Step 0:**
   - `Requester: owner` or `maintainer` (the maintainer's own household); `signer` and `another owner`
@@ -114,7 +114,7 @@ new uses of the consent thread that this PR has to replace (Risks).
     request that never reaches the apply, until it is cancelled or lapses". About 14 days is the
     usual case, not a ceiling (round 1b, P2).
   - A request that never reaches the apply: removed with the entry when the request is cancelled or
-    lapses _(lapse: erasure-40 (b), open)_.
+    lapses _(erasure-40 (b): an unanswered re-confirmation lapses 7 days after it is sent)_.
   - The address is written nowhere else: not in the ops notes, not in the corrections table.
 - **Athlete and item grains record no address.** Their "channel" field becomes **how it was
   confirmed**: `owner's sign-in address` or `the adult's own address`. Neither grain has a restore to
@@ -235,8 +235,8 @@ bound after verification (runbooks.md → The bind).'`.
   - The interim channel's weakness is stated (anyone who can read the mailbox passes, until
     `DEL-1`).
   - A second adult no longer hears of every deletion by default: the signer's thread reached one,
-    and the owner who asks now confirms their own request. The answer to erasure-40 (a) is recorded
-    here (round 1b, P1).
+    and the owner who asks now confirms their own request. erasure-40 (a)'s answer tells every other live
+    owner on day 0 (round 1b, P1).
   - **⏳ Owed by the notice PR:** `notice.md`'s form, thread and signer lines (≈123-126, 207-208, 256,
     351, 427-431, 443-446, 455-459, 484).
 - **The ledger paragraph** (≈1484), **the item entry** (≈1503) and **the athlete entry**: changed to
@@ -294,8 +294,9 @@ consent|Drive"` over `packages/`, `docs/runbooks.md`, `docs/architecture.md`, `d
   that would otherwise merge clean: step 5b and "Before setup" step 2 ("every address on the
   consent-form thread"), "Remove an unused admission" and "What is proven". It also rewrites step 5b's
   read-back sentence and re-pads the inventory's retention table (`@@ -1445,38`) and the Drive and
-  Gmail rows. This PR replaces those uses with erasure-40 (c)'s answer (recommended: the Clerk
-  account's addresses plus the maintainer's own invitation messages), and the grep above re-runs.
+  Gmail rows. erasure-40 (c) answered: the Clerk account's addresses plus the maintainer's own invitation
+  messages; #1114's own amendment rewrites those lines, so this PR merges main in after it and the
+  grep above re-runs.
 - **#1113** (gated, open) edits `runbooks.md` beside the close-outs and `docs/features/erasure.md`
   rows 40–43. Whichever lands second merges main in. Conflicts keep their text and re-apply this PR's
   removals.
@@ -315,8 +316,8 @@ consent|Drive"` over `packages/`, `docs/runbooks.md`, `docs/architecture.md`, `d
 
 - erasure-40 (board #121): (a) are the other owners told on day 0; (b) when an unanswered
   re-confirmation lapses; (c) the address source for #1114's admissions steps once there is no
-  thread. Each answer is one hunk of this PR. **The PR does not merge while (a) or (b) is open**;
-  (c) is applied when #1114 is on main.
+  thread. Each answer is one hunk of this PR. **Answered 2026-12-17, all three as recommended**
+  (`pr/erasure-40/answers`), and applied.
 
 ## Review-response log (adversarial panel)
 
