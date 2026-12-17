@@ -18,9 +18,9 @@ only way a notice about minors' health data is worth anything.
 > row: about 14 days); the ledger bullet's address; and the mailbox's apply-day deletion (§7's Gmail
 > row). Every form, consent-thread and signer line goes, from the notice and from
 > `docs/beta/tester-guide.md`. **§7 and §8:** the Drive processor row and the signed-form retention
-> row are removed. No form is collected, and the maintainer states none was ever stored. ⏳ **Owed
-> before merge:** the maintainer's one dated search of Drive and the mailbox that confirms it,
-> recorded here with its date. ✅ **No profile under 13**, since `kid` rows were written when the
+> row are removed. No form is collected, and the maintainer states none was ever stored. ✅ **The
+> search that confirms it:** _"Searched Drive and my mailbox on 2026-12-17: no signed consent form
+> stored"_ _(maintainer, 2026-12-17)_. ✅ **No profile under 13**, since `kid` rows were written when the
 > value meant "a child" with no floor, and the notice now says mat-plan is for people 13 or older:
 > _"As of 2026-12-17, no profile in production is under 13."_ _(maintainer, 2026-12-17)_ A
 > statement, not a read of the database: nothing stores an age to read. **§8 gains a row** for an adult's 13+ statement, 🚧 not stored yet
@@ -59,13 +59,13 @@ only way a notice about minors' health data is worth anything.
 > plainly:** until `DEL-1`'s in-app request, anyone who can read the owner's mailbox passes the check.
 > And a second adult no longer hears of every deletion by default: the signer's thread reached one,
 > and the owner who asks now confirms their own request; every other live owner is told on day 0 at
-> their own sign-in address and may object, which pauses the request (erasure-40 (a)). ✅ **Done by the 13+ notice PR** (the entry above), all but the dated search, which it still owes before merge: `notice.md`'s form, consent-thread and
+> their own sign-in address and may object, which pauses the request (erasure-40 (a)). ✅ **Done by the 13+ notice PR** (the entry above), the dated search included (2026-12-17): `notice.md`'s form, consent-thread and
 > signer lines (≈123-126, 207-208, 256, 351, 427-431, 443-446, 455-459, 484) and the tester guide's; and
 > five additions: other owners are told of a deletion on day 0 and may object; an unanswered
 > re-confirmation lapses after 7 days; the requester's address and its retention line; the ledger bullet (≈453-461:
 > it now holds an email address), and the mailbox lines (≈127-128: a deletion's mail goes on its
 > apply day). The notice PR also deletes the Drive and form rows here, which now say no form is
-> held, ⏳ after one dated search of Drive and the mailbox confirms the maintainer's statement.
+> held, ✅ confirmed by the maintainer's search of Drive and the mailbox on 2026-12-17.
 > 🔴 **§8 / §9 re-read 2026-12-16 for `PRIV-3` 3c-ii's follow-ups** (#1076's answers, maintainer
 > 2026-12-15): a removal held by another household's row (`held: maintainer`) is never cleared by us,
 > in the program case and the hand item case too, and a "wait" on it now lasts 30 days: asked again

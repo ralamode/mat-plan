@@ -22,6 +22,7 @@
   `notice-content.test.ts` is repointed from the old "Children" sentence to the same sentence in
   its new wording.
 - **Privacy:** the data inventory removes the Drive and form rows and adds a row for the 13+
-  statement, which is not stored yet. It records what is still owed: the maintainer's dated
-  search of Drive and the mailbox before this merges, and the under-13 erasure route (13+ PR 6).
+  statement, which is not stored yet. It records the maintainer's dated search of Drive and the
+  mailbox (no signed form stored) and their statement that no production profile is under 13, and
+  what is still owed: the under-13 erasure route (13+ PR 6).
 - **Roadmap:** nothing moves; this is the 13+ direction's notice PR.
