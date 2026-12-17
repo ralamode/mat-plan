@@ -28,8 +28,10 @@ skill's `description` is its index entry).
 
 ## What this is
 
-A portable, entity-based activity logger (kids' wrestling S&C + Ray's PPL), offline-capable, with a
-data export families can take with them (no longer byte-faithful to a legacy workflow:
+A portable, entity-based training log for anyone 13 or older. Only adults (18+) hold accounts; an
+adult adds the athletes they train, all 13 or older _(maintainer, 2026-12-16)_. It began as a
+family's wrestling S&C plus the maintainer's PPL. Offline-capable, with a data export people can
+take with them (no longer byte-faithful to a legacy workflow:
 [ADR 0009](./docs/decisions/0009-retire-the-byte-faithful-csv-contract.md)). Built at ~4h/wk → **scope
 discipline is a first-class constraint.** The one inviolable product rule: **the LLM never authors
 loads/weights** (bad loads are an injury risk) — the model may draft _definitions_ a human confirms,

@@ -1,12 +1,13 @@
 # mat-plan
 
-A strength-and-conditioning logger for a **parent coaching their own kids' training.** It replaces
-the trainer I was paying to write my kids' programming — logging weigh-ins, lifts, calisthenics,
-habits and practice on a phone, with an export a family can take with them.
+A strength-and-conditioning logger for **athletes 13 and up, and the adults who coach them.** Only
+adults hold accounts; an adult adds the athletes they train. It began by replacing the trainer I was
+paying to write my kids' programming — logging weigh-ins, lifts, calisthenics, habits and practice
+on a phone, with an export people can take with them.
 
 It is also the project I use to work in the open. Real users (my family), real constraints, and a
 design rule that makes the engineering interesting: **in this system a bad number doesn't degrade a
-metric, it tells a child to lift something.**
+metric, it tells a teenager to lift something.**
 
 🔗 **[mat-plan.dev](https://mat-plan.dev)** — a public landing page; the logger itself sits behind Google sign-in.
 
