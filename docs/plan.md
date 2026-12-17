@@ -15,7 +15,7 @@ came out of writing it down.
 
 > **Sequenced as a milestone:** [Beta](./milestones/beta-1.md) orders these rows (plus the ops,
 > tenancy and privacy work a second family needs) into **Beta 0** (one invited family) and **Beta 1**
-> (3–5 families), with exit criteria. When the two disagree on order, the milestone wins.
+> (3–5 groups since 2026-12-16; it said families), with exit criteria. When the two disagree on order, the milestone wins.
 
 ### P0
 
@@ -1561,9 +1561,9 @@ parked** off P0 pending [PICK-1](#pick-1) usage data. Kept for provenance.
        per muscle of `MUSCLES` (`packages/shared/src/catalog/vocabulary.ts`), which is why that
        list is held stable.
        _2026-12-16 (maintainer):_ **only adults hold accounts, and every athlete is 13 or older.**
-       Each adult ticks "I'm 18 or older, and everyone I add will be 13 or older", and its version
-       and time are stored. **The tick is a statement an adult makes, not age-based permission
-       logic:** nothing is allowed or refused by it, and it adds no age check to any auth path, so
+       Each adult will tick "I'm 18 or older, and everyone I add will be 13 or older", its version
+       and time stored (decided, not built). **The tick is a statement an adult makes, not age-based
+       permission logic:** nothing is allowed or refused by age, and it adds no age check to any auth path, so
        this item holds. `kind` keeps `kid` and `adult`, now meaning 13–17 and 18 or older, and no
        birthday or age is collected.
     6. **Household roles stay a shared const plus a CHECK** (1b's role list), so adding `guardian`
@@ -2202,7 +2202,7 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   hard at every tier:** never substitute a loaded wrestler's bridge for the neck isometrics.
   ⚠️ _Closed 2026-12-16 (maintainer):_ **the age-gate question is closed by the audience direction.**
   Every athlete is 13 or older and only adults hold accounts, so no age gate is built. The Daily Five
-  stays the default starter, and its pending dose sign-off is now for teens and adults.
+  stays the default starter. Its doses were confirmed 2026-12-01 for ages 8–14; a sign-off for teens and adults is owed.
   The finisher is stored as the routine's `shot` check-in but reaches **no CSV** until the
   exporter writes check-in rows (the checkins export is header-only today).
 
@@ -2826,8 +2826,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     rows are still the discussion after Beta 1's exit.
   - **Consent and its withdrawal are retired as a process** _(maintainer, 2026-12-16;
     [G1 spec § Delta 10](./specs/beta-1-g1-first-invited-family.md))_. Every athlete is 13 or older
-    and only adults hold accounts, so no signed form exists. Each adult ticks a 13+ statement in the
-    app instead, its version and time stored. Withdrawing is a deletion request (`DEL-1`).
+    and only adults hold accounts, so no signed form exists. Each adult will tick a 13+ statement in
+    the app instead, its version and time stored (decided, not built). Withdrawing is a deletion request (`DEL-1`).
 
 <a id="del-1"></a>
 
@@ -4373,4 +4373,4 @@ logged.`) and **duplicates** — have unit coverage (`bodyweight-section.test.ts
   rewritten.
 - PIN → deferred; `pin_hash` column only.
 - Habits CSV → app-only until the v3 API.
-- Auth provider → Clerk (COPPA stays deferred; kids have no accounts).
+- Auth provider → Clerk (COPPA stays deferred; kids have no accounts). ⚠️ _2026-12-16:_ accounts are adults' only and every athlete is 13+; see `SECURITY.md` → minors.

@@ -33,8 +33,8 @@ Everything after that is post-beta (offline, the engine, the MCP, NL logging).
 ⚠️ **Who it is for, decided 2026-12-16 (maintainer):** mat-plan is a training log for anyone 13 or
 older. Only adults (18 or older) hold accounts. An adult adds athletes, all 13 or older, and a known
 under-13 is never added. This holds from the first invite. In place of a signed consent form, each
-adult ticks "I'm 18 or older, and everyone I add will be 13 or older" at setup or when they join;
-its version and time are stored ([spec D18](../specs/beta-1-g1-first-invited-family.md), § Delta
+adult will tick "I'm 18 or older, and everyone I add will be 13 or older" at setup or when they
+join, its version and time stored (decided, not built: the 13+ bars below) ([spec D18](../specs/beta-1-g1-first-invited-family.md), § Delta
 10). No birthday or age is asked. On screen, a household is a "Group" and its owner an "Admin"; the
 code keeps its names. Beta 1 is therefore 3–5 groups. Dated text below that says "family" or "kid"
 is kept as written: read it as a group, and as an athlete aged 13–17.
@@ -706,17 +706,17 @@ gantt
   Chunk 2w - days writers (slice 3)                    :        w2d, after s2i mc, 2d
   Chunk 2w - extras (slice 4)                          :        w2x, after w2d, 1d
   Chunk 2w - starter writer (slice 5)                  :        w2s, after w2x me d5, 1d
-  Chunk 1 - migrations (f) to (k), behind the writers  :        m1b, after w2d w2x me, 3d
+  13+ - the direction's docs record                    :active, a13d, 2026-12-17, 1d
+  13+ - notice and data inventory                      :        a13n, after a13d, 1d
+  13+ - migration, the tick's version and time         :        a13m, after a13d me, 1d
+  13+ - screen copy, Group and Admin                   :        a13c, after a13n a13m, 1d
+  13+ - the setup tick, with the setup screen          :        a13t, after a13n a13m o5, 1d
+  Chunk 1 - migrations (f) to (k), behind the writers  :        m1b, after w2d w2x me a13m, 3d
   Chunk 1 - migrations (l) and (m), if adopted         :        mlm, after m1b, 1d
   Lane L - the day page, two seats (3a)                :active, l3, after ga lanes, 8d
   Lane P - the programs pages (4a)                     :active, p4, after ga lanes, 8d
   Lane O - documents and tests that need no contract   :active, o0, after lanes, 4d
   Lane O - the starter screen (5a)                     :        o5s, after o5, 4d
-  13+ - the direction's docs record                    :active, a13d, 2026-12-17, 1d
-  13+ - notice and data inventory                      :        a13n, after a13d, 1d
-  13+ - migration, the tick's version and time         :        a13m, after a13d, 1d
-  13+ - screen copy, Group and Admin                   :        a13c, after a13n a13m, 1d
-  13+ - the setup tick, with the setup screen          :        a13t, after a13n a13m o5, 1d
   Chunk 6 - the invite week                            :crit,   iw, after w2s mlm l3 p4 o0 o5s hh a13c a13t, 7d
   Invite family 1                                      :milestone, inv, after iw ops3 clerk, 0d
 
@@ -750,8 +750,9 @@ gantt
   - `crit`: on the critical path, or a gate held by the maintainer.
 - **Dependencies are `after`,** so moving one bar's dates moves everything behind it. Every `after`
   names a bar above it. Chunk 0's are its plan's table (§ The PRs), edge for edge.
-- **The migration queue is one serial queue, drawn as seven bars and then chunk 7,** because its
-  letters wait on different things. Its order is (a), (d), (b), (c), (e): (d) moved up so that
+- **The migration queue is one serial queue, drawn as eight bars and then chunk 7,** because its
+  letters wait on different things. Its order is (a), (d), (b), (c), (e), then the 13+ tick's
+  migration (`a13m`, 2026-12-16), then (f) to (k): (d) moved up so that
   household setup can be slice 2. (a) waits for O4's test, which every later migration PR edits.
   (c) waits for lane O's runbook entries, because it edits the same file. The thin slice waits for
   (a) alone, and each writer bar for its own letters. Letters (f) to (k) wait for the writers.
@@ -783,7 +784,8 @@ gantt
   same way, at its own Gate B, inside these bars: its integration PR takes a slot in the writer
   queue, and its lane's e2e follows. So there is no integration bar at the end.
 - **The invite waits for every gate it has:** the writers, the migrations, all three lanes and lane
-  O's documents, then the invite week, the `OPS-3` drill and The Daily Five. ⚠️ _Changed
+  O's documents, the 13+ direction's bars (spec § Delta 10), then the invite week, the `OPS-3`
+  drill and The Daily Five. ⚠️ _Changed
   2026-12-16:_ `PURGE-1`'s job left the invite's path; its PR 2 is dropped and PR 1 follows the
   invite (spec § Delta 9).
 - **"After the invite" is what `MANUAL-1` moved into Beta 1** (maintainer, 2026-12-16; spec
@@ -986,7 +988,7 @@ against its fixture until the answer lands.
 | Composing pages: `app/p/[profileId]/page.tsx`, `app/p/page.tsx`                                                                                                                          | Contract owner, integration                              | A lane builds in its own files; integration mounts them                                                                                                                                                                                                                                                           |
 | Live action wiring: `PROGRAM_ACTIONS` in `app/programs/actions.contract.ts`; the `dayActions` object the day's composing page builds                                                     | Contract owner, the writer's own PR                      | A route file in lane P's list passes the whole actions object, so wiring a member needs no route edit. If one does, it is an integration step, ordered with lane P                                                                                                                                                |
 | The preview registry and the pending-screen list, under `app/design/program/`                                                                                                            | Contract owner                                           | ⚠️ A lane PR that added its screen here would owe `program-contract.md`, and all three lanes would. So the plan's PR 10 registers every G1a screen by path before the lanes start, from the dry run's lists. A screen found later is a contract request                                                           |
-| `docs/privacy/` (the inventory and the notice)                                                                                                                                           | Contract owner, the migration queue                      | Each line rides with the migration that adds its column. O4's lines that have no column (the signed form as a processor, an invitee's email at the sign-in provider, the waitlist's retention) ride with migration (d)                                                                                            |
+| `docs/privacy/` (the inventory and the notice)                                                                                                                                           | Contract owner, the migration queue                      | Each line rides with the migration that adds its column. O4's lines that have no column (the signed form as a processor, ⚠️ dropped 2026-12-16 by spec § Delta 10, an invitee's email at the sign-in provider, the waitlist's retention) ride with migration (d)                                                  |
 | O4's test                                                                                                                                                                                | Lane O builds it; then the migration queue owns the file | It is a file of its own, merged before migration (a) opens, because every later migration PR edits its list. If it has to sit in `verify/erasure.ts`, the migration queue builds it instead                                                                                                                       |
 | `docs/runbooks.md`                                                                                                                                                                       | Contract owner, the migration queue                      | One open PR at a time. Lane O's O5 sections merge first, in one PR, before migration (c) opens. After that only the migration queue edits it. A lane O section that misses that slot waits for (c) to merge. The admission correction's weekly-purge line is the contract owner's own edit, ordered with the rest |
 | `day-page.reads.test.ts`                                                                                                                                                                 | Contract owner                                           | It pins the resolver's round trips, so a writer PR changes it. The plan's PR 11 moved it to `day-writers.md` with the rest (2026-12-09)                                                                                                                                                                           |

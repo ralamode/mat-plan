@@ -5,12 +5,12 @@
   never added. It holds from the first invite.
 - The G1 spec gains § Delta 10. D18's signed consent form per household becomes a tick each adult
   makes at setup or when they join ("I'm 18 or older, and everyone I add will be 13 or older"), its
-  version and time stored per adult. No birthday or age is asked. A deletion or restore is verified
-  by the household's admin signed in to the app, or until `DEL-1` ships, by email from the admin's
-  sign-in address. Households created before the tick get none; the gap is recorded.
+  version and time stored per adult (decided, not built). No birthday or age is asked. A deletion or
+  restore is verified by the household's admin signed in to the app, or until `DEL-1` ships, by email
+  from the admin's sign-in address, confirmed by a reply from that same address. Households created before the tick get none; the gap is recorded.
 - The milestone says 3–5 groups and records the direction. `SECURITY.md`'s actors and minors
-  section, `docs/spec.md`'s auth row (which had said the COPPA review was done while `SECURITY.md`
-  said it was deferred), `AGENTS.md`, the README and `design.md` describe the 13+ audience.
+  section, `docs/spec.md`'s auth row (which had said the COPPA review was done while `docs/plan.md`'s
+  decisions list said COPPA stays deferred), `AGENTS.md`, the README and `design.md` describe the 13+ audience.
 - In `docs/plan.md`: `ID-1` records that the tick is a statement, not age-based permission logic;
   `ONB-2`'s age-gate question is closed; `MANUAL-1`'s consent process is retired, in its inventory
   too; `DEL-1`'s verification and wording follow the new rule.

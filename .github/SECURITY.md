@@ -399,16 +399,19 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   system** — Neon, Vercel, GitHub Actions, Sentry and Upstash each receive a slice today, and Clerk
   and Google join at AUTH-1. So the trigger had fired, and the review is what discharges it rather
   than the sentence. (2025 FTC COPPA amendments: compliance by 2026-04-22.) COPPA governs children
-  under 13. Since 2026-12-16 no account is a child's and every athlete is 13 or older, so the
-  product does not knowingly hold an under-13's data. Whether that is enough is for a legal read,
-  which is pending; this file does not claim compliance.
-- **The 13+ statement, as it is done** (Beta 1 gate 1; the spec's D18 and Delta 10, which replaced
-  the signed consent form on 2026-12-16). Each adult, at setup or when they join a household, ticks
-  "I'm 18 or older, and everyone I add will be 13 or older". Its version and time are stored per
-  adult. No signed form exists, and no birthday or age is asked: an athlete is only "13–17" or "18 or
-  older". An under-13 athlete the operator learns of is erased through the existing erasure path,
-  and the household's admin is told. These are the facts of the process. **Nothing here says it is
-  legally sufficient**; that is `notice.md` → About this notice's one copy.
+  under 13. The rule since 2026-12-16 is that only adults hold accounts and every athlete is 13 or
+  older. Whether that rule is enough is for a legal read, which is pending; this file does not
+  claim compliance.
+- **The 13+ statement: decided 2026-12-16, not built yet** (Beta 1 gate 1; the spec's D18 and
+  Delta 10, which replaced the signed consent form). Each adult, at setup or when they join a
+  household, will tick "I'm 18 or older, and everyone I add will be 13 or older", its version and
+  time stored per adult. Until that ships, nothing in the app asks or records it. **The gap:**
+  households created before the tick ships get none, so their adults have no 13+ statement on
+  record (today only the maintainer's own household). No signed form exists, and no birthday or age
+  is asked: an athlete is only "13–17" or "18 or older". An under-13 athlete the operator learns of
+  is erased through the existing erasure path, and the household's admin is told. These are the
+  facts of the process. **Nothing here says it is legally sufficient**; that is `notice.md` → About
+  this notice's one copy.
 - **Data minimisation and a defined retention/delete path remain the rule.** The path now exists:
   [runbooks.md](../docs/runbooks.md) → "Delete a household and everyone in it".
 - **Pointers, not copies** — one owner each, because this list had already drifted:
