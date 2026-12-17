@@ -1007,7 +1007,8 @@ sequenceDiagram
   OP->>CH: confirm with the owner who asked, at their sign-in address
   Note over OP,CH: never the address that asked
   OP->>CH: scheduled for T+7, here is how to cancel
-  OP->>LED: request date · household public_id · channel
+  OP->>LED: request date · household public_id · Requester: owner · requester's address
+  OP->>PG: read-only role check: the requester owns this household
   CH->>APP: household exports its own data
   Note over OP,CH: export is PARTIAL — offer a full extract
   OP->>PG: erase-household dry run (read only): counts, pre-flights, PERSONAL block
@@ -1026,13 +1027,15 @@ sequenceDiagram
     end
   end
   OP->>PG: erasure-account-recheck (5b): a live membership? positions only
-  OP->>CH: the form, the waitlist, invitations of accounts to delete (read back)
+  OP->>CH: the waitlist, invitations of accounts to delete (read back)
   OP->>PG: erasure-account-recheck again (6)
   OP->>CLK: delete only "no" (or the last-household refusal) + here: live, keep the rest, with the reason
   OP->>LED: apply date · outcome · restore point · each account deleted or kept
+  Note over OP,CH: same day: mailbox and operator copies deleted, every store read back
+  OP->>CH: done + what remains (notice → Deleting your data) + when the copy goes
   OP->>PG: delete the restore branch (T+7 after apply)
-  OP->>LED: branch-deleted date, then clear the entry
-  OP->>CH: done + what remains (notice → Deleting your data)
+  OP->>LED: branch-deleted date · requester's address removed, then clear the entry
+  Note over OP,CH: then the confirmation thread is deleted
 ```
 
 ⛔ **Two preconditions this diagram assumes**: the household's `public_id` is **not a seed id** (an
