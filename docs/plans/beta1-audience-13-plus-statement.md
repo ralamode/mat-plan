@@ -1,7 +1,8 @@
 # Beta 1 — the adult's 13+ statement, recorded (13+ PR 3)
 
-> **Status: plan, under review.** No migration code in this PR. The migration PR that follows it
-> implements § The migration; 13+ PR 5 (the setup tick) is its first writer.
+> **Status: plan, under review.** This PR is the plan only, with no migration code. The migration PR
+> that follows it is 13+ PR 3 itself (bar `a13m`) and implements § The migration; 13+ PR 5 (the
+> setup tick) is its first writer.
 
 ## Where this sits
 
@@ -19,30 +20,34 @@
   Nothing here argues for moving it ahead. One unapplied migration on `main` at a time still holds.
 - _Roadmap alignment (2026-12-17): advances the 13+ direction (spec § Delta 10); gates `a13t` and,
   through it, the invite week. Checked against `ID-1`: the statement is something an adult says, not
-  an age rule, so nothing is allowed or refused by it and keep-open item 5 holds. It sits on the
-  membership, so if `ID-1` lets one login hold two memberships (item 3), each membership carries its
-  own statement, which is what "everyone I add" means. Checked against the private roadmap; nothing
+  an age rule, so nothing is allowed or refused by age and keep-open item 5 holds (13+ PR 5 refuses
+  a setup with no tick, which is a missing statement, not an age). It sits on the membership, so if
+  `ID-1` lets one login hold two memberships (item 3), each membership carries its own statement,
+  which is what "everyone I add" means. All six keep-open items are answered in the review-response
+  log. Checked against the private roadmap; nothing
   to add here._
 
 ## Goal
 
 When an adult sets up a household, or joins one, the database keeps which version of the statement
 "I'm 18 or older, and everyone I add will be 13 or older" they ticked, and when. This PR's migration
-adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change from this migration.
+The migration PR adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change from this migration.
 
 ## Decisions
 
 - **D1 — storage shape: two nullable columns on `household_members`**, `age_statement_version` and
   `age_statement_at`, not a table of their own.
-  - The statement is per adult per household (decided item 11), and that is exactly one membership
-    row. The one-live-membership index means one statement per login today; if `ID-1` relaxes it, a
+  - The statement is per adult per household (spec § Delta 10 item 3), and that is exactly one
+    membership row: **one statement per membership row**, not per login. The partial unique index
+    allows one live membership per login, but a hidden row keeps its statement, so a login removed
+    and later bound again carries a second one beside the first. If `ID-1` relaxes the index, a
     statement per membership is still right, because the promise is about the athletes added to that
     household.
   - **Its lifetime is already the published one.** A removed member's row is soft-deleted and kept
     until the household is erased (inventory § 5); `household_members` is in `HOUSEHOLD_GRAPH`. So
     "until your household is deleted" holds with no new erasure step.
-  - **Rejected: a table of its own** (`age_statements`, one row per tick). It would be the 20th
-    per-household table: a `HOUSEHOLD_GRAPH` entry, a deletion-runbook step, a pre-flight check and
+  - **Rejected: a table of its own** (`age_statements`, one row per tick). It would be the 24th
+    per-household table (`HOUSEHOLD_GRAPH` holds 23): a `HOUSEHOLD_GRAPH` entry, a deletion-runbook step, a pre-flight check and
     a mutation patch, all to keep a history of ticks that nothing asks for. Its one advantage is
     keeping an older tick when an adult ticks a newer wording; see D2 for why that is not needed yet.
 - **D2 — the version: a short id from a shared const, pinned by a member CHECK; the time is the
@@ -56,9 +61,15 @@ adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change fr
     date in the row reads as a time the adult acted.
   - `age_statement_version` carries `CHECK (age_statement_version IN ('v1'))`, and `db:verify` pins
     that CHECK to the const with `assertCheckCoversConst`, as (e) does for `STARTER_SLUGS` (AGENTS.md:
-    every enum's members are one list). A new wording costs one migration that widens the CHECK; the
+    every enum's members are one list). A new wording costs one migration that widens the CHECK (two deploys, below); the
     lawyer's amendment is expected once, and a reviewed migration is a fair price for a change to
     what adults are told they agreed to.
+  - **A new wording is two deploys**, because `assertCheckCoversConst` makes the list and the
+    CHECK one PR, and a build that sends `'v2'` before production's CHECK allows it fails every
+    setup with a thrown `23514`. First: `'v2'` joins `AGE_STATEMENT_VERSIONS` and the CHECK (drop and
+    re-add in one file, the same ignore and reason), the current version unchanged; seen applied.
+    Second: the current version moves and the screen shows the new wording. So the const exports two
+    values, the list the CHECK is pinned to and `CURRENT_AGE_STATEMENT_VERSION`.
   - **A pair CHECK:** both columns NULL, or both set. NULL/NULL is the recorded gap (D5).
   - **The time is the server's**, `now()` inside the writer's transaction, never a client clock. A
     replayed setup does not rewrite it: setup's replay returns the first result (spec § Replay
@@ -73,7 +84,8 @@ adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change fr
     table might return).
 - **D3 — who writes it: the membership's own insert, at setup and at join; nothing else.**
   - `setupHousehold` (13+ PR 5) writes both columns in the owner's membership insert, in the same
-    transaction, and refuses a request whose version is not the current one (zod, a literal).
+    transaction, and refuses a request whose version is not the current one (zod over the list,
+    then the writer: § The writers and readers).
   - The join writer, when it is built, does the same for the joining adult.
   - **The corrections write NULL:** `household-claim` and `create-household` bind an adult by hand and
     record no statement. The two are not the same gap:
@@ -110,7 +122,7 @@ adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change fr
   covered.** A restore copies no membership (`RESTORE_PLAN`), and its owner is bound back by hand with
   `household-claim` (runbooks → "The bind"), so after a restore they have none on record. Copying the
   old statement onto the new account would be a value written by hand, which the maintainer ruled out
-  for existing households (decided item 12). The notice's second kind of adult now reads "an adult we
+  for existing households (spec § Delta 10 item 4). The notice's second kind of adult now reads "an adult we
   add to an existing household by hand, before the app can do that itself"; a restore's bind stays by
   hand for good, so the migration PR drops "before the app can do that itself" and the inventory row
   names the restore case. This closes the tech-debt row "A restored household's owner has no 13+
@@ -167,8 +179,8 @@ adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change fr
 ```sql
 SET lock_timeout = '2s';--> statement-breakpoint
 SET statement_timeout = '60s';--> statement-breakpoint
-ALTER TABLE "household_members" ADD COLUMN IF NOT EXISTS "age_statement_version" text,
-  ADD COLUMN IF NOT EXISTS "age_statement_at" timestamptz;--> statement-breakpoint
+ALTER TABLE "household_members" ADD COLUMN "age_statement_version" text,
+  ADD COLUMN "age_statement_at" timestamptz;--> statement-breakpoint
 -- household_members holds a handful of rows (one per adult), and both columns
 -- are NULL on every row, so the validating scan reads rows that cannot fail. A NOT VALID → VALIDATE
 -- split across two PRs would buy nothing (0033's argument).
@@ -180,16 +192,26 @@ ALTER TABLE "household_members"
     CHECK (("age_statement_version" IS NULL) = ("age_statement_at" IS NULL));
 ```
 
+- **What `generate` emits, hardened only:** the header, the two `SET`s, the two `ADD COLUMN`s merged
+  and the two `ADD CONSTRAINT`s merged under one ignore. **No `IF NOT EXISTS`:** a column already
+  there with another type or default would pass silently and void the "every value is NULL"
+  argument. The file is not re-runnable by design: one transaction, all or nothing, under the
+  journal.
 - **Nullable, no default:** a catalog-only `ADD COLUMN`, no rewrite. Every existing row stays
-  NULL/NULL, which is decided item 12's gap, recorded and not filled.
+  NULL/NULL, which is spec § Delta 10 item 4's gap, recorded and not filled.
 - **No index:** nothing reads by the statement.
 - **Locks:** `ACCESS EXCLUSIVE` on `household_members` for the two `ALTER`s, on a handful of rows.
-  The membership resolver reads that table on every signed-in request, so a 2s `lock_timeout` makes a
-  blocked migration fail and retry rather than queue every sign-in behind it.
+  The locks are held to the commit of drizzle's one transaction. The membership resolver reads that
+  table on every signed-in request, so a 2s `lock_timeout` makes a blocked migration fail (`55P03`)
+  and stay pending rather than queue every sign-in behind it; it is re-dispatched, and nothing else
+  merges meanwhile (below). The migration PR records `count(*)` of `household_members` on production
+  and on preview.
 - **The `42703` window, and which merge checklist applies.** Drizzle names every column in an
   `INSERT`, so a deploy that reaches Vercel before `migrate.yml` applies makes a membership insert
-  fail. Every membership **read** names its columns (`queries/household-membership.ts`; setup's
-  checks select `1`), so sign-in is untouched. The inserts are `setupHousehold` and the operator's
+  fail. Every **deployed** membership read names its columns (`queries/household-membership.ts`;
+  setup's checks select `1`), so sign-in is untouched. Some `db:verify` fixtures use a bare
+  `.select()`, which expands to every schema column; they run only against a database migrated in
+  the same run, so they are not in the window. The inserts are `setupHousehold` and the operator's
   `household-claim` and `create-household`. Today `setupHouseholdAction` (`app/setup-actions.ts`) is
   imported by no page or route, so no request can reach the insert; chunk 2's integration mounts it,
   and that may merge before this migration does. So the migration PR's merge checklist is chosen at
@@ -214,16 +236,26 @@ ALTER TABLE "household_members"
   the CHECKs as `check(...)` entries; the version CHECK's name exported as a const for
   `assertCheckCoversConst`. `drizzle-kit generate`, then hand-harden the SQL as above.
 - **The const:** `AGE_STATEMENT_VERSIONS` and the wording, in a new `packages/shared/src/age-statement.ts`
-  exported through `@mat-plan/shared/values` (the setup screen imports the wording). Not in
-  `packages/shared/src/program/**`, which is the contract owner's.
+  zod-free, re-exported by `@mat-plan/shared/values` (the setup screen imports the wording) and by
+  the package's `index.ts`, as `values.ts`'s header requires. Not in `packages/shared/src/program/**`,
+  which is the contract owner's; but 13+ PR 5's schema change lands in `setupHouseholdSchema`
+  (`packages/shared/src/program/writes.ts`), so PR 5 is a question for the desk to sequence.
 
 ## The writers and readers
 
 - **This PR and the migration PR: none.** The columns ship dark, as (a)'s and (c)'s did.
-- **13+ PR 5 (`a13t`):** `setupHousehold`'s input gains the version (`z.literal(CURRENT_AGE_STATEMENT_VERSION)`,
-  in the setup schema), and `insertHouseholdMember` takes it and writes `age_statement_at = now()`.
-  The screen shows the current version's wording beside the box and sends the version, never the
-  text. A call with no tick, or an old version, is refused before any write.
+- **13+ PR 5 (`a13t`):** `setupHousehold`'s input gains the version, a `z.enum` over
+  `AGE_STATEMENT_VERSIONS` in the setup schema, so a forged string is refused at the edge. A version
+  that is listed but not current is refused in the writer, **after** the replay answer and before any
+  write, with its own refusal word: a client that sent `'v1'`, lost the response and retries after
+  `'v2'` becomes current gets the first answer (spec § Replay contract), not `invalid`.
+  `insertHouseholdMember` takes a **required** `statement: { version } | { byHand: true }`, so every
+  caller names its case at compile time and a correction's NULL is a visible choice; it writes
+  `age_statement_at = now()`. The screen shows the current version's wording beside the box and
+  sends the version, never the text. A call with no tick is refused before any write.
+- **Owed proofs as `it.todo`, not prose:** PR 5's cases and the join writer's case are `it.todo`
+  lines in an owned `packages/db/src/writers/setup/owed.test.ts`, each deleted by the PR that proves
+  it (the `packages/shared/src/program/owed.test.ts` pattern).
 - **The join writer**, when built: the same input and the same insert.
 - **Readers:** none planned. The statement is evidence for the operator, read by `psql` if ever
   asked; no DTO, page or export carries it. That claim is a test, not a sentence (below): a later
@@ -239,7 +271,9 @@ ALTER TABLE "household_members"
   Postgres tests CHECKs in name order, and the proof would pass for the wrong reason); a version
   without a time, and a time without a version, are refused by the pair CHECK; NULL/NULL is accepted
   (a claimed adult); `('v1', now())` is accepted; `assertCheckCoversConst` pins the version CHECK to
-  `AGE_STATEMENT_VERSIONS`.
+  `AGE_STATEMENT_VERSIONS`; `columnCatalogShape` pins `age_statement_version` as nullable `text`
+  and `age_statement_at` as nullable `timestamp with time zone`, neither with a default, so the
+  applied types are tied back to `schema.ts`.
 - `db:verify`, erasure (`packages/db/scripts/verify/erasure.ts`, where the household fixture plants
   its member): the fixture sets `('v1', now())` on a live membership and on a hidden (soft-deleted)
   one, and asserts both are set before the erasure runs, so the columns ride through the real delete.
@@ -258,7 +292,8 @@ ALTER TABLE "household_members"
 - Squawk, the forward-only guard, `snapshots:check`, the drift check and `migrate-upgrade` as usual.
 
 **Owed by 13+ PR 5, recorded here so it is not lost:** the setup action's boundary tests (no tick,
-an old version, a forged version → refused, no row); the replay keeps the first time, proved with
+an old version, a forged version → refused, no row); a replay carrying the previous version after a
+bump → the first answer, no write; the replay keeps the first time, proved with
 the first tick's time written by hand older than `now()` before the replay (inside one transaction
 `now()` is one instant, so a rewrite would be invisible: `docs/lessons.md`); a mutation that drops
 the statement from the insert goes RED.
@@ -275,7 +310,7 @@ the statement from the insert goes RED.
 ## Out of scope
 
 - The setup tick and the join screen (13+ PR 5 and the join chunk).
-- A tick for households set up before it ships (decided item 12: none).
+- A tick for households set up before it ships (spec § Delta 10 item 4: none).
 - A re-tick when the wording changes (D2).
 - The statement in the zip (D6); the full copy on request carries an adult's own.
 - The notice's other 13+ lines (13+ PR 2, merged as #1120); only D5's one phrase changes here.
@@ -307,18 +342,40 @@ marked _pending the maintainer_ where it stands, so it is complete either way.
 Lenses: `db-safety-reviewer` and `privacy-reviewer` on Fable, `correctness-reviewer` on Opus, and one
 Codex read on the plan text (the plan's migration writes production). P0 0. P1: 10 raised, 6
 distinct after merging duplicates, and all 6 hold. One more is held at P2. P2: 19. NIT: 6. Verdicts
-are in the PR's "Verdicts — round 1" comment. The fixes land in the next commit, then a re-check of
-the fix only.
+are in the PR's "Verdicts — round 1" comment. Each P1 is fixed in its own commit; the P2s and NITs
+folded into the plan follow, then a re-check of the fixes only.
 
-| Finding                                            | Verdict              | Response (fix lands next commit)                                                                                      |
-| -------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------- |
-| DB-1 = Codex P1-1 = C1 (setup may be live)         | holds at P1          | Merge-time check: if a route mounts `setupHousehold`, the promotion gate applies; otherwise the no-binding checklist  |
-| DB-2 = Codex P1-2 = C2 (queue omits `a13m`)        | holds at P1          | Chunk 1's order line, an `a13m` row, (f) waits on `a13m`; `a13m` follows the rules for every letter (M10, preview)    |
-| PRIV-3 = Codex P1-3 = C6 (`create-household`)      | holds at P1          | D3 records it; the maintainer decides between refusing the correction after the tick and widening the notice          |
-| Codex P1-5 = C5 = DB-7 (erasure proof)             | holds at P1          | Plant `('v1', now())` on a live and a hidden membership, assert before, by-id proof after, another household survives |
-| PRIV-1 (removal keeps the statement)               | holds at P1          | The notice's removal sentence and its runbook line name the statement                                                 |
-| PRIV-2 = Codex P2-8 = C8 (inventory lines)         | holds at P1          | D6 names § 1a's cell, § 2's no-writer row, § 5, § 8, the header lines and the `created_at` parenthetical              |
-| Codex P1-4 (generated notice)                      | held at P2           | Folded: `pnpm privacy:generate` and `notice-content.ts` in the migration PR's file list                               |
-| DB-3 to DB-6, C3, C4, C7, PRIV-6, P2-9, P2-10      | P2, folded           | One line of plan text each                                                                                            |
-| PRIV-4, PRIV-5, PRIV-7                             | P2, decided in fix   | To the maintainer (PRIV-5 belongs with D5) or to the tech-debt sheet                                                  |
-| DB-8 = PRIV-8 (`age_statement_at` vs `created_at`) | NIT, answered in fix | Say why the time is its own column, or drop it                                                                        |
+| Finding                                            | Verdict              | Response (fix commit)                                                                              |
+| -------------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------- |
+| DB-1 = Codex P1-1 = C1 (setup may be live)         | holds at P1          | `45c364c6`: the merge checklist is chosen at merge time by grepping for a route that mounts setup  |
+| DB-2 = Codex P1-2 = C2 (queue omits `a13m`)        | holds at P1          | `ea41caee`: chunk 1's order line, an `a13m` row, (f) waits on `a13m`; the rules for every letter   |
+| PRIV-3 = Codex P1-3 = C6 (`create-household`)      | holds at P1          | `d2a541ac`, then `88f852a7`: D3 built to the recommendation, pending the maintainer                |
+| Codex P1-5 = C5 = DB-7 (erasure proof)             | holds at P1          | `2053ed9c`: a statement on a live and a hidden membership, by-id proof, another household survives |
+| PRIV-1 (removal keeps the statement)               | holds at P1          | `3bb08896`: the notice's removal sentence and its runbook line name the statement                  |
+| PRIV-2 = Codex P2-8 = C8 (inventory lines)         | holds at P1          | `aef2a0dd`: D6 lists every inventory line                                                          |
+| Codex P1-4 (generated notice)                      | held at P2           | Folded in `aef2a0dd`: `pnpm privacy:generate` and `notice-content.ts` in the migration PR          |
+| DB-4 (mutation numbers)                            | P2, folded           | Folded in `ea41caee`: `799` and `1004`, and the numbers that only look free                        |
+| PRIV-4 (full copy), PRIV-7 (dark-column test)      | P2, folded           | `88f852a7`: D6's full-copy line; the source-scan test in the migration PR                          |
+| PRIV-5 (the other by-hand binds)                   | P2, folded           | `88f852a7`: D5 names them; the spec and `SECURITY.md` are amended; asked of the maintainer         |
+| DB-3, DB-5, DB-6, C3, C4, C7, C8, P2-9, P2-10      | P2 or NIT, folded    | The folded-P2 commit after `88f852a7`, one plan line each                                          |
+| PRIV-6 (`ID-1`'s six items)                        | P2, folded           | The folded-P2 commit: "refused by age", and the six answered below                                 |
+| DB-8 = PRIV-8 (`age_statement_at` vs `created_at`) | NIT, answered in fix | `88f852a7`: D2 says why the time is its own column                                                 |
+
+The remaining P2s and NITs not folded here go to the Beta 1 tech-debt tracker, named in the shipit.
+
+**`ID-1`'s six keep-open items** (`docs/plan.md`, `ID-1`; an auth-table change answers all six):
+
+1. **The principal is a login, never a profile.** Holds. The statement sits on a membership, which
+   is a login's; it is never joined to particular athletes, and no column records who added one.
+2. **Every access decision goes through `getHouseholdScope()`.** Holds. No access decision reads the
+   columns; they ship dark, as a test.
+3. **Two memberships is a Beta 0 invariant, not the model.** Holds. One statement per membership
+   row, so a login with two memberships carries two.
+4. **Nothing pins an athlete to a household.** Holds, with two later questions recorded, not
+   solved: an athlete who leaves with their history leaves the adult's statement behind, and an
+   adult login with no membership (an athlete who claims their profile and leaves) has no row to
+   hold one. Both are additive later; the second is the one real case for the rejected table.
+5. **No age-based permission logic.** Holds. Nothing is allowed or refused by age; 13+ PR 5 refuses
+   a setup with no statement, which is not an age.
+6. **Roles stay a shared const plus a CHECK.** Holds, and the version follows the same pattern: a
+   shared const pinned by a CHECK.
