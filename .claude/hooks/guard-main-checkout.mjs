@@ -706,8 +706,17 @@ function analyzeSegment(tokens, state, out, inheritedEscape, piped = false) {
       if (rest[k] === '-R' || rest[k] === '--repo') k++;
       else if (!rest[k].startsWith('-')) pos.push(rest[k]);
     }
-    if ((pos[0] === 'pr' && pos[1] === 'checkout') || pos[0] === 'co')
-      out.push({ kind: 'gh', dir: state.dir, unsure: dirUnsure || false, escape });
+    // Every gh call is recorded with its arguments (guard-verifiers.mjs reads them); this guard
+    // acts only on `gh pr checkout` / `gh co`.
+    const checkout = (pos[0] === 'pr' && pos[1] === 'checkout') || pos[0] === 'co';
+    out.push({
+      kind: 'gh',
+      dir: state.dir,
+      unsure: dirUnsure || false,
+      escape,
+      args: rest,
+      checkout,
+    });
     return;
   }
   if (base !== 'git') return;
@@ -1121,6 +1130,7 @@ export function initsElsewhere(inv, projectDir) {
 export function check(command, cwd, projectDir) {
   for (const inv of invocations(command, cwd)) {
     if (inv.escape || initsElsewhere(inv, projectDir)) continue;
+    if (inv.kind === 'gh' && !inv.checkout) continue; // recorded for guard-verifiers.mjs only
     let ctx = null;
     if (!inv.unsure) {
       const dir = judgedDir(inv.dir);
