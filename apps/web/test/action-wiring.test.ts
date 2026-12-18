@@ -1,5 +1,4 @@
 import { readFileSync } from 'node:fs';
-import { builtinModules } from 'node:module';
 import { basename, join, relative } from 'node:path';
 
 import ts from 'typescript';
@@ -188,7 +187,6 @@ const DATABASE = ['apps/web/lib/dal/db.ts', 'packages/db/src/index.ts'];
 /** What opens a pool by itself, as written and as resolved. */
 const POOL_SPEC = /^(?:pg|drizzle-orm\/node-postgres)(?:\/|$)/;
 const POOL_FILE = /(?:^|\/)node_modules\/(?:(?:@types\/)?pg|drizzle-orm\/node-postgres)\//;
-const NODE_BUILTIN = new Set(builtinModules.flatMap((m) => [m, `node:${m}`]));
 
 /** How `root` reaches a database at run time, and what in that walk could not be followed. */
 function databaseFindings(root: string, texts: Readonly<Record<string, string>> = {}): string[] {
@@ -217,7 +215,7 @@ function databaseFindings(root: string, texts: Readonly<Record<string, string>> 
 
 /** The findings for one pinned specifier of one module. */
 function helperFindings(module: string, spec: string): string[] {
-  if (NODE_BUILTIN.has(spec)) return [];
+  if (spec.startsWith('node:')) return []; // a Node built-in has nothing to follow
   const root = resolveFrom(spec, join(REPO_DIR, module));
   if (root === null) return [`'${spec}' names no file`];
   return root.includes('node_modules/') ? [] : databaseFindings(root);
