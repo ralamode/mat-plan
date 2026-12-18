@@ -218,16 +218,29 @@ right name, list a decoy writer, or shorten `REPLAYED_ACTIONS`. PR 1 closes them
 
 - **`apps/web/test/action-pins.ts`** (new) holds the sorted literal lists:
   `EXCLUDED_ACTIONS` (`[]`), `PRINCIPAL_ACTIONS`, `HOUSEHOLD_ACTIONS`, `ROW_WRITE_LIMIT_ACTIONS` and
-  `REPLAYED_ACTIONS`. Adding a household, principal or `clientId` action
-  then edits this file, which PR 2 puts behind the maintainer's approval: the "Needs a decision" item.
+  `REPLAYED_ACTIONS`, plus the two per-module maps below (`WRITER_FNS`, `ACTION_IMPORTS`). Adding
+  a household, principal or `clientId` action, a writer or an import then edits this file, which PR 2 puts behind the maintainer's approval: the "Needs a decision" item.
 - **Identity, not name.** `describeActionMatrices` takes the module's namespace
   (`import * as actions from './actions'`) and asserts `bindings[n].fn === module[n]` for every name; today it checks
   only `fn.name === n`, which a stub named to match passes.
 - **`WRITER_FNS`**, in the same file: per action module, the sorted `[specifier, exportName]`
   pairs of the functions that write. A read or a revalidate helper that sits in the same module is
-  not pinned. `describeActionMatrices` imports each specifier as a namespace and reads the named
-  export, so rows (d) and (e) do not depend on what the bindings list. PR 2's checker confirms the
-  pin against the module's imports (below).
+  not pinned. The specifier is **the module the test mocks**, which is not always one the action
+  imports: setup imports only `@/lib/dal/setup/setup` (`app/setup-actions.ts:16`), its test keeps
+  that file real and mocks `@mat-plan/db` (`setup-actions.test.ts:75`), and the write happens
+  there, so setup's pin is `['@mat-plan/db', 'setupHousehold']`. `describeActionMatrices` imports
+  each specifier as a namespace, reads the named export and asserts it is `vi.isMockFunction`
+  (red, not a "not a spy" crash, when a test leaves it real), so rows (d) and (e) do not depend on
+  what the bindings list. `replay: 'before-writer'` means the pinned writers did not run on call 2;
+  setup's DAL function still runs and answers the replay from `setupAnswerWithoutClerk`
+  (`lib/dal/setup/setup.ts:148-158`), which is the behaviour the row pins.
+- **`ACTION_IMPORTS`**, in the same file: per action module, every `@/`, relative and
+  `@mat-plan/db` specifier it imports (type-only imports aside), each tagged `writes` (it holds a
+  pinned writer, or is the real file that reaches one, as setup's DAL file does), `boundary` (the
+  session and limiter entry, `@/app/p/mutation-entry`) or `helper` (no writes: `@/lib/constants`,
+  `@/lib/active-timezone`, `@/lib/dal/program/revalidate`, `./action-state` and the like). It
+  closes the wrapper path: an action that reaches a writer through a new `@/lib/x.ts` changes
+  this pin, which a person reads.
 - **The comparisons move with the lists.** A guarded list is worth nothing if the line that compares
   against it sits in a file every PR edits. So `describeActionMatrices` itself (in
   `action-matrix.ts`, a PR 2 verifier path) asserts, for the registry it is given: no `excluded`
@@ -281,8 +294,11 @@ right name, list a decoy writer, or shorten `REPLAYED_ACTIONS`. PR 1 closes them
      A specifier is resolved before it is compared: relative to the test's directory, the `@/`
      alias to `apps/web/` (as `vitest.config.ts` sets it), with or without an extension or
      `/index`;
-   - every specifier in the module's `WRITER_FNS` entry is one the module imports, and every name
-     pinned under it is one the module imports from it.
+   - the module's `@/`, relative and `@mat-plan/db` imports (type-only aside) equal its
+     `ACTION_IMPORTS` entry, both ways; a `helper`'s import closure, followed through `@/` and
+     relative specifiers, reaches neither `@/lib/dal/db` nor `@mat-plan/db` (it cannot hold the
+     database); and every specifier in the module's `WRITER_FNS` entry is the target of a top-level
+     `vi.mock` in the module's test, since that is the layer the pin names.
      It prints each failure as `JSON.stringify(path)` and a reason, never a raw path (a file name
      cannot inject a `::error::` annotation), and exits 1. It does not prove the rows run at
      runtime; the vitest JSON-reporter proof that they did is filed as a tech-debt row.
@@ -304,7 +320,7 @@ for the maintainer. Neither PR here claims more than that.
 | Path                                                            | Change     | What & why                                                                                                                                                                                                                                           |
 | --------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web/test/action-matrix.ts`                                | EDIT       | `invalid` and the writers' `replayAnswer` on the binding; rows (d) and (e) as exported assertion functions; `fn` identity against the module namespace.                                                                                              |
-| `apps/web/test/action-pins.ts`                                  | NEW        | The sorted pin lists: excluded, principal, household, row-write limit, replayed.                                                                                                                                                                     |
+| `apps/web/test/action-pins.ts`                                  | NEW        | The sorted pin lists: excluded, principal, household, row-write limit, replayed; the writer functions and the imports per module.                                                                                                                    |
 | `apps/web/test/action-matrix.contract.test.ts`                  | EDIT       | Four fixtures that must make the rows throw: no zod, a writer before zod, a re-minted `clientId`, a differing second answer; one that must pass: a read in a pinned writer's module that runs with no `clientId`. The derived replay set vs the pin. |
 | `apps/web/test/action-matrix.test.ts`                           | EDIT       | `@ts-expect-error` pins: a binding without `invalid`, a form `invalid` on a contract action and the reverse, a discriminated writer without `replayAnswer`.                                                                                          |
 | six `*.test.ts` beside the action modules                       | EDIT       | An `invalid` per action (25), `replayAnswer` where owed, the module namespace passed in. Hand-written bad-body and replay tests stay.                                                                                                                |
