@@ -11,7 +11,8 @@ PR 1 makes the shared matrix run all four boundary tests over every registered S
 request can still get an action past the matrix without touching it: write the action where no scan
 looks, export it in a form the scan does not read, drop the matrix call from the module's own test,
 or reach a writer through an import nobody pinned. This PR closes those routes with one small script
-and one test, and puts the matrix's own files behind the maintainer's approval.
+and one test, and lists the matrix's own files as verifier paths, which wait for the maintainer's
+approval once the `verifiers` workflow runs again (section 5).
 
 ## Where this sits
 
@@ -41,15 +42,17 @@ mistake is safe:
 4. A directive spelled with an escape (`'use\x20server'`), or carried in a `data:` script import, is
    red in any file.
 5. In a registered module: exactly one directive, first in the file; every export is an
-   `export async function <name>` or a declared type; every value import equals its pinned list.
+   `export async function <name>` at the start of a line or a declared type; its exported names equal its
+   registry's keys; every value import equals its pinned list.
 6. Every module's test calls `describeActionMatrices` as a top-level statement, with its own
    registry and module, and mocks none of the matrix's files.
-7. The files that hold this proof are verifier paths.
-8. Each rule has a self-test case that makes it red.
+7. The pinned modules equal the modules the tests scan, both ways.
+8. The files that hold this proof are verifier paths (enforced once `verifiers` runs again).
+9. Each rule has a self-test case that makes it red.
 
 ## Design
 
-### 1. The pinned lists: `.github/server-actions.json` (new)
+### 1. The pinned lists: `apps/web/test/server-actions.json` (new)
 
 ```json
 {
@@ -73,20 +76,25 @@ mistake is safe:
   read the list as data and never execute the PR's code. It reads the **PR's** list, because main's
   would be red on every PR that legitimately adds a module. The file is a verifier path, so changing
   it is what waits for approval.
+- **Under `apps/web/test/`, not `.github/`:** `changed-scopes.mjs` runs the whole mutation proof and the
+  upgrade job for any `.github/` change, and for neither here.
 - **`ACTION_IMPORTS` lives here** (PR 1 left it out). `imports` pins every value specifier, packages
-  included. `data` also pins the imported **names** for a specifier under `@/lib/dal/` or
-  `@mat-plan/db`, so a new writer taken from an already-imported module is an edit too. Type-only
+  included. Every specifier under `@/lib/dal/` or `@mat-plan/db` goes in `data`, which also pins the
+  imported **names**, so a new writer taken from an already-imported module is an edit too. Type-only
   imports are left out. There are no `writes`/`helper` tags: nothing could check them.
-- Today: 6 modules and 15 mentions.
+- An unknown key, a repeated key or a data-layer specifier outside `data` is red.
+- Today: 6 modules and 15 mentions. The script and the wiring test add themselves to `mentions`.
 
 ### 2. The script: `.github/scripts/check-server-actions.mjs` (new)
 
 Plain Node, no dependencies, spawns only `git`. It checks the whole tree and ignores the base that
 `run-base-verifiers.sh` passes as `argv[2]`. It lists files with `git ls-files -z` from the top of the
-work tree and reads those ending in `.[cm]?[jt]sx?` (any case). No other file can hold an action:
+work tree and reads those ending in `.[cm]?[jt]sx?` (any case). No other file can hold an action unless
+an import attribute or a bundler rule loads it as script, and both are refused below or in section 4:
 probed with Turbopack (`next build`'s default, 16.5.1), `.md` and `.mdx` do not build and a file with no
 extension builds but registers nothing; webpack's loader rule lists only `.tsx .ts .js .cjs .mjs .jsx`.
-A file it cannot read, a list that does not parse, and zero modules are each red.
+A file it cannot read, a list that does not parse, zero modules, a symlink and a submodule (git modes
+120000 and 160000, from `git ls-files -s`) are each red.
 
 Over every source file:
 
@@ -94,10 +102,16 @@ Over every source file:
   continuation, and a backslash before an ordinary character) and count `use server` again. A count
   that differs from the raw one is red, with no list to excuse it. This is a real route: Next 16.5.1's
   compiler registers both `'use\x20server'` and `'u\se server'` as actions.
-- **`data:` scripts.** In the decoded text, a quote followed by `data:` and a script MIME type
-  (`['"`]data:[^,'"`]*script`, any case) is red, with no list to excuse it. Turbopack compiles
+- **`data:` scripts.** In the decoded text, a quote, optional spaces, then `data:` and a script MIME
+  type (``['"`]\s*data:[^\s,'"`]*script``, any case) is red, with no list to excuse it. Turbopack compiles
   `import { a } from 'data:text/javascript,%22use%20server%22…'` and registers the action, and the percent
   or base64 encoding hides the directive from every other rule. Today's tree has no match.
+- **Bundler back doors.** In the decoded text, `turbopackLoader`, `private-next-rsc-` and
+  `__next_internal_action_entry_do_not_use__` (the compiler's own output marker, which registers an action
+  with no directive) are red, with no list. The tree has none.
+- **Twins.** Two tracked source files whose paths differ only in extension are red (`.d.ts` aside).
+  Turbopack loads `x.tsx` before `x.ts`; vitest and TypeScript load `x.ts`. So a `mutation-entry.tsx` would
+  replace the tested entry check in production only. The tree has none.
 - **Discovery.** A file whose raw text contains `use server` must be a key of `modules` or an entry of
   `mentions`. A listed path that no longer contains it is red, so the list cannot go stale.
 - **Directive position.** `(^|[\n\r\u2028\u2029{;]|\*/)\s*(['"])use server\2` finds the text wherever a
@@ -106,101 +120,147 @@ Over every source file:
 
 Over each registered module's raw text:
 
-- **Exports.** Every `export` word is (a) `export async function <name>` followed by `(` or `<`,
-  (b) `export type <Name>` or `export interface <Name>`, or (c) prose: not followed by anything that
-  can legally follow the keyword (`{ * = @ /`, `default`, `const`, `let`, `var`, `function`, `class`,
-  `async`, `type`, `interface`, `enum`, `abstract`, `declare`, `namespace`, `module`, `import`).
-  Anything else is red. `export async function` followed by a backtick is prose, as two docblocks have
-  it. The compiler does register `export const a = async () => …` and `export { a as b }` as actions,
-  and the matrix's name scan sees neither.
+- **Exports.** Every `export` word is (a) `export async function <name>` at the start of a line,
+  followed by `(` or `<`, (b) `export type <Name>` or `export interface <Name>`, or (c) prose: not
+  followed by anything that can legally follow the keyword (`{ = @ /`, a star export
+  (`\*\s*(as\s+\S+\s+)?from\b`, so that a docblock line that wraps after the word is prose), `default`,
+  `const`, `let`, `var`, `function`, `class`, `async`, `type`, `interface`, `enum`, `abstract`,
+  `declare`, `namespace`, `module`, `import`). Anything else is red. (a) is strict about the line
+  because the matrix's name scan is: an export after a same-line comment (`/** … */ export async
+function x(`) is a live action that scan cannot see. `export async function` followed by a backtick is
+  prose, as two docblocks have it. The compiler does register `export const a = async () => …` and
+  `export { a as b }` as actions, and the matrix's name scan sees neither.
 - **Imports.** The value imports, read from `^import … from '…';`, equal the module's pins both ways.
-  Every raw `from '…'` must belong to one of those statements. Red outright: `import(`, `import '…'`, a
-  comment between `import` or `from` and its specifier, a call to `require`, and a star or default
-  import of a `data` specifier. Comparing text is enough here because the pin is an allow-list: a
-  second spelling of the same file is a new entry, so it is red.
+  Every raw `\bfrom\s*(['"])[^'"\n]*\1` must belong to one of those statements. Red outright:
+  `import(`, `import '…'`, a comment between `import` or `from` and its specifier, a call to `require`,
+  and a star or default import of a `data` specifier. Type-only means a statement that opens `import
+type {`, `import type *` or `import type <Name> from`, or an inline `type <Name>` where `<Name>` is
+  not `as`: `import type from '…'` and `{ type as x }` are values. Comparing text is enough here because
+  the pin is an allow-list: a second spelling of the same file is a new entry, so it is red.
 
 Each failure prints `JSON.stringify(path)`, a line number and a reason, never raw PR text, and the
-script exits 1.
+script exits 1. A list that does not parse prints a fixed reason, because Node's parse error quotes the
+input. The script and its messages avoid the words that `run-base-verifiers.test.sh` bans in a checker,
+and only the `.test.sh` spells out an escaped directive, and it builds the back-door words from parts,
+so it passes its own rules.
 
 ### 3. The test: `apps/web/test/action-wiring.test.ts` (new)
 
-The on-disk cross-checks at the end of `app/p/[profileId]/actions.test.ts` move here unchanged
-("the registry matches every Server Action module on disk"): that file is edited by feature PRs, so it
-cannot be a verifier path. Then, on the syntax tree:
+The on-disk cross-checks at the end of `app/p/[profileId]/actions.test.ts` ("the registry matches every
+Server Action module on disk") move here: that file is edited by feature PRs, so it cannot be a verifier
+path. Two of them do not move, because the syntax-tree call rule below replaces them: the per-module text
+check for the matrix call, and its control, which asserts that its own file makes the call.
 
+Each rule is a function of (path, text), so the fixtures run through the same code as the real tree. "Each
+module" means each key of `modules`.
+
+- **One list.** The keys of `modules` equal `serverActionModules()`, both ways. An action module outside
+  `apps/web`, or in a file type that scan skips, is therefore red even when it is listed.
+- **The names.** Each module's exported function names, read from the syntax tree, equal its registry's
+  keys. The matrix then never rests on two text scans agreeing.
 - **The call.** Each module's test has exactly one **top-level statement** calling
   `describeActionMatrices`, imported under that name from `@/test/action-matrix`, with
   `testFile: import.meta.url`, `registry: ACTION_REGISTRY` (imported from the sibling registry) and
   `module:` naming the namespace import of the module. A call inside a comment, a string, an `if` or a
   `describe.skip` is not one.
 - **The mocks.** No call to a property named `mock`, `doMock` or `importMock` in those tests resolves to
-  the module, its registry or a file of the matrix. A first argument that is not a plain string is
-  red. No file outside `*.test.ts(x)` makes such a call at all (none does today, only docblocks
-  mention it), so a mock cannot come in through an imported helper.
+  the module, its registry, `@/app/p/mutation-entry` or a file section 4 lists under `apps/web/`. A
+  first argument that is not a plain string is red. No file outside `*.test.ts(x)` makes such a call at
+  all (none does today, only docblocks mention it), so a mock cannot come in through an imported helper.
 - **Helpers stay clear of the database.** For each specifier in a module's `imports`, the runtime
   closure from `test/import-graph.ts` (resolved files; `import()`, `require` and `export … from`
-  included) does not reach `apps/web/lib/dal/db.ts` or `packages/db/src/index.ts`, and has no blind
-  spot. There is no exception: `@/app/p/mutation-entry` reaches neither file. Those two files are
-  enough: `@mat-plan/db` exports only its index, and the pool is built only behind them. The test also
-  asserts that `@/lib/dal/setup/setup` does reach them, so a broken walk cannot pass.
+  included) reaches neither `apps/web/lib/dal/db.ts` nor `packages/db/src/index.ts`, and no first-party
+  file in it imports `pg`. A blind spot is red; a Node built-in is skipped. There is no exception:
+  `@/app/p/mutation-entry` reaches neither file. The two files are enough: `@mat-plan/db` exports only its
+  index, and the pool is built only behind them. The test also asserts that `@/lib/dal/setup/setup` does
+  reach them, so a broken walk cannot pass. A package resolves to its type declarations, so this says
+  nothing about a package's own runtime code.
 
 It reads files with `readFileSync` and joins `REQUIRED_SCANNERS` in `test-changed.mjs`, so pre-push
 always runs it.
 
 ### 4. Verifier paths
 
-`.github/verifier-paths` gains `.github/server-actions.json` and, under `apps/web/`:
-`test/action-wiring.test.ts`, `test/action-matrix.ts`, `test/action-matrix.contract.test.ts`,
-`test/action-pins.ts`, `test/action-registry.ts`, `test/action-boundaries.ts`, `test/source-scan.ts`,
-`test/import-graph.ts`, `test/server-only-stub.ts`, `vitest.config.*` and
-`app/p/[profileId]/mutating-actions.ts`; also `packages/shared/src/test-support/comments.ts`.
+`.github/verifier-paths` gains, under `apps/web/`: `test/server-actions.json`,
+`test/action-wiring.test.ts`, `test/action-matrix.ts`, `test/action-matrix.test.ts`,
+`test/action-matrix.contract.test.ts`, `test/action-pins.ts`, `test/action-registry.ts`,
+`test/action-boundaries.ts`, `test/source-scan.ts`, `test/import-graph.ts`, `test/server-only-stub.ts`,
+`vitest.config.*`, `tsconfig.json`, `next.config.*`, `app/p/[profileId]/mutating-actions.ts` and
+`app/p/[profileId]/mutating-actions.test.ts`; also `packages/shared/src/test-support/comments.ts`.
+`tsconfig.json` and `next.config.*` are there because Next follows them and vitest does not: a `paths`
+entry can send `@/app/p/mutation-entry` to another file in production while the tests load the real one.
+`test/program-imports.test.ts` fails such an edit today, but a PR can change both.
 `verifier-paths.mjs` escapes `[` and `]`, so `[profileId]` is literal; a self-test case pins that. The
 per-module tests and registries stay off the list, since every feature PR edits them.
 
 **Cost, measured:** of the 519 commits merged to `main` from 2026-11-18 to 2026-12-18, 10 would have edited
-`server-actions.json` (8 an import pin, 2 a mention). One of the 10 falls in the last two weeks.
+`server-actions.json` (8 an import pin, 2 a mention), one of them in the last two weeks. The existing files
+newly listed that changed in that month: `mutating-actions.test.ts` 5 times, `next.config.ts` 4,
+`action-matrix.test.ts` once, `tsconfig.json` never.
 
 ### 5. Where it runs, and what protects it today
 
-- CI's `quality` job, beside "Hold the bar": plain Node, before setup, on every event.
+- CI's `quality` job, beside "Hold the bar": plain Node, before setup, on pull requests and pushes.
 - `run-base-verifiers.sh`'s checker list (main's copy, the PR's tree). ⚠️ **The `verifiers` workflow is
   paused** (disabled 2026-12-18; GitHub blocks `pull_request_target` on public repositories by default).
   Until it is back, the only run is the PR's own copy in `quality`, and a verifier change is held by its
-  `verifier-change` label and the maintainer's merge. This PR claims no more than that.
+  `verifier-change` label and the maintainer's merge, both applied by hand. This PR claims no more than
+  that.
 - `pnpm server-actions:check`, inside `verify`. The self-test joins `guards:test`.
 
 ## File-by-file changes (the build)
 
-| Path                                                                         | Change | What and why                                                            |
-| ---------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------- |
-| `.github/server-actions.json`                                                | NEW    | The pinned modules, imports and mentions.                               |
-| `.github/scripts/check-server-actions.mjs`                                   | NEW    | The raw-text rules of section 2, about 150 lines.                       |
-| `.github/scripts/check-server-actions.test.sh`                               | NEW    | One scratch repository per rule, each made red, plus a green tree.      |
-| `apps/web/test/action-wiring.test.ts`                                        | NEW    | Section 3.                                                              |
-| `apps/web/app/p/[profileId]/actions.test.ts`                                 | EDIT   | Loses the cross-check block that moves, and only that.                  |
-| `.github/verifier-paths`, `run-base-verifiers.sh`, its self-test             | EDIT   | Section 4; a fifth checker; the bracket case.                           |
-| `.github/workflows/ci.yml`, `package.json`, `test-changed.mjs`               | EDIT   | The `quality` step; the script and `guards:test`; the required scanner. |
-| `mutating-actions.ts` (docblock), `docs/features/write-path.md`, `AGENTS.md` | EDIT   | What a new module adds; where the gate runs.                            |
-| `docs/plan.md`, a changelog fragment                                         | EDIT   | DX-21 done.                                                             |
+| Path                                                                                                                 | Change | What and why                                                                                            |
+| -------------------------------------------------------------------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------- |
+| `apps/web/test/server-actions.json`                                                                                  | NEW    | The pinned modules, imports and mentions.                                                               |
+| `.github/scripts/check-server-actions.mjs`                                                                           | NEW    | The raw-text rules of section 2, about 150 lines.                                                       |
+| `.github/scripts/check-server-actions.test.sh`                                                                       | NEW    | One scratch repository per rule, each made red, plus a green tree.                                      |
+| `apps/web/test/action-wiring.test.ts`                                                                                | NEW    | Section 3.                                                                                              |
+| `apps/web/app/p/[profileId]/actions.test.ts`                                                                         | EDIT   | Loses the cross-check block: most moves, two checks are replaced.                                       |
+| `.github/verifier-paths`, `run-base-verifiers.sh`, its self-test                                                     | EDIT   | Section 4; a fifth checker; the bracket case.                                                           |
+| `.github/workflows/ci.yml`, `package.json`, `test-changed.mjs`, its self-test                                        | EDIT   | The `quality` step; the script and `guards:test`; the required scanner, which the self-test also names. |
+| `run-base-verifiers.test.sh` (`CHECKERS`)                                                                            | EDIT   | The proof that a checker starts only `git` covers the new script.                                       |
+| `.claude/skills/add-server-action/SKILL.md`; docblocks in `action-registry.ts`, `action-matrix.ts`, `action-pins.ts` | EDIT   | They name the moved block, and the skill says a new module edits no shared table.                       |
+| `mutating-actions.ts` (docblock), `docs/features/write-path.md`, `AGENTS.md`                                         | EDIT   | What a new module adds; where the gate runs.                                                            |
+| `docs/plan.md`, a changelog fragment                                                                                 | EDIT   | DX-21 done.                                                                                             |
 
 ## Test plan
 
-- `bash .github/scripts/check-server-actions.test.sh`. Red cases: an inline action in a `.tsx`; a
-  directive after a comment, after `'use strict'` and after `{`; a mention file that gains a directive;
-  each escape form; a `data:` script import, percent-encoded and base64; a stale mention; `export const`, `export { a as b }`, `export default`,
-  `export async function*`; `import()`, `require(`, `export … from`, a relative path to a pinned file, a
-  star import of a `data` specifier, an unpinned name. Green cases: a `.tsx` full of closing tags, a
-  regex holding the directive text, a docblock quoting `export async function`.
-- The wiring test's own fixtures: the call commented out, inside `if (false)`, inside `describe.skip`,
-  aliased, and a mocked matrix file.
+- `bash .github/scripts/check-server-actions.test.sh`, one red case each:
+  - **List and files:** an unreadable file; a list that does not parse, has an unknown or repeated key,
+    has a data-layer specifier outside `data`, or has zero modules; a symlink; a submodule.
+  - **Discovery and directive:** an inline action in a `.tsx`; an unlisted `.mjs`; a directive after a
+    comment, after `'use strict'` and after `{`; a module with two, or with one not at byte 0; a mention
+    file that gains one; a stale mention.
+  - **Disguises:** each escape form; a `data:` import, percent-encoded, base64 and with a leading space;
+    each back-door word; a `.ts` and `.tsx` twin.
+  - **Exports:** an export after a same-line comment; `export const`; `export { a as b }`; `export default`;
+    `export async function*`; `export * from` on one line and on two.
+  - **Imports:** `import()`; `require(`; `import '…'`; `export … from`; a double-quoted import; a comment
+    before a specifier; a star and a default import of a `data` specifier; a relative path to a pinned file;
+    an unpinned specifier and an unpinned name; a pinned specifier and a pinned name no longer imported;
+    `import type from`; `{ type as x }`.
+  - **Green:** a `.tsx` full of closing tags; a regex holding the directive text; a docblock quoting
+    `export async function`; a docblock that wraps after "export"; prose containing `from" `.
+- The wiring test's own fixtures, each red:
+  - **List and names:** a listed module the scan does not find, and the reverse; an export after a same-line
+    comment that its registry lacks.
+  - **The call:** commented out; inside `if (false)`; inside `describe.skip`; aliased; made twice; imported
+    from another path; a wrong `testFile`, `registry` or `module`.
+  - **The mocks:** the module, its registry, the mutation entry and a matrix file; `doMock` and
+    `importMock`; a first argument that is not a string; a mock call in a file that is not a test.
+  - **The closure:** a helper that reaches each database file, one that imports `pg`, one with a blind spot.
 - One probe per rule on the real tree, in a scratch copy, before the build's PR opens.
 
 **Already run, as a prototype against #1130's tree (d6ddc18f):** 857 source files in about 0.15 s; 6
-modules, 15 mentions; no mention in directive position; no escaped spelling; every static import
-parsed; the only `export` alarms were six lines of docblock prose, which rule (c) above now accepts.
-**Also run there:** the closure of all ten distinct `imports` specifiers outside the data layer, with
-`runtimeClosure`. None reaches either database file, none has a blind spot, and the control
-(`@/lib/dal/setup/setup`) reaches both.
+modules, 15 mentions; no mention in directive position; no escaped spelling; every static import parsed;
+the only `export` alarms were six lines of docblock prose, which rule (c) above accepts (round 1 found
+one of them still red as first written; the star form above fixes it). The round 1 fixes were then run as
+rules on the same tree: no finding, with 25 actions and 48 `from` clauses read. Only `'` and `"` count as
+quotes in the import rules, because a backtick cannot delimit a static import and docblocks use it in prose. **Also run there:** the closure
+of all eleven distinct `imports` specifiers, with `runtimeClosure`. None reaches either database file or
+a first-party import of `pg`, none has a blind spot, and the control (`@/lib/dal/setup/setup`) reaches
+both.
 
 ## Alternatives
 
@@ -230,7 +290,7 @@ Mutating Route Handlers (none exists today), and what each schema rejects (`pack
 ## Open questions
 
 - **Needs a decision (maintainer), carried from #1127:** may `apps/web/test/action-pins.ts` and
-  `.github/server-actions.json` be verifier paths, so a PR that adds an action waits for approval?
+  `apps/web/test/server-actions.json` be verifier paths, so a PR that adds an action waits for approval?
   Recommended: yes; otherwise a PR can loosen a pin and grade itself. The cost is measured in section 4.
   **Pending.** Sections 1 and 4 are written to the recommendation; on a no, both files leave section 4's
   list and the plan says that a pin edit is then caught only by review.
@@ -254,4 +314,20 @@ Mutating Route Handlers (none exists today), and what each schema rejects (`pack
 
 ### Round 1 (this plan)
 
-Not run yet.
+Models: high-stakes no · correctness-reviewer: claude-opus-5-5, security-reviewer: claude-opus-5-5 ·
+external: not run (a plan owes none) · second pass: the same lenses, on the fixes only.
+
+| Finding                                                            | Verdict                                 | Answer                                                                                                |
+| ------------------------------------------------------------------ | --------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| C1, S1 (P0) an export after a same-line comment escapes everything | Holds, P0; reproduced                   | Exports must start the line, and the wiring test compares the syntax tree's names with the registry.  |
+| C2 (P1) the script is red on today's tree                          | Holds, P1                               | `*` is red only as a star export.                                                                     |
+| C3 (P1), S5 (P2) nothing ties `modules` to the scanned modules     | Holds, P1                               | "One list" in section 3.                                                                              |
+| C4 (P1) the cross-check block cannot move unchanged                | Holds, P1                               | Two of its checks are replaced, the rest move.                                                        |
+| C5 (P1) rules with no red case                                     | Holds, P1                               | The test plan lists one per rule; wiring rules are functions of (path, text).                         |
+| S2 (P1) a `.tsx` twin wins in production only                      | Holds, P1; reproduced                   | The "Twins" rule.                                                                                     |
+| S3 (P1) three more static routes                                   | Holds, P1; the leading space reproduced | The `data:` rule allows spaces; "Bundler back doors".                                                 |
+| S4 (P1) `tsconfig.json` and `next.config.*` can redirect an import | Holds, P1; reproduced                   | Both are verifier paths.                                                                              |
+| C6, C7, C8, C9, C11 (P2)                                           | Hold, P2                                | Folded in. For C9 the list moves to `apps/web/test/`.                                                 |
+| C10, S11 (P2) proof files missing from section 4                   | Hold, P2                                | Both test files added; "a file of the matrix" is section 4's list.                                    |
+| S6, S8, S9, S10, S12 (P2)                                          | Hold, P2                                | Folded in.                                                                                            |
+| S7 (P2) a module's test may mock the entry check                   | Holds, P2                               | Only `@/app/p/mutation-entry` joins the rule: two tests mock `@/lib/active-timezone` for good reason. |
