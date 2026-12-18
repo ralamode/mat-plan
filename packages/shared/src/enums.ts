@@ -17,7 +17,12 @@ export { keyBySelf };
  * Profile kind: the list, its keyed lookup and its labels live in the zod-free `./profile-kinds`
  * (so a client imports them through `@mat-plan/shared/values`); the zod enum lives here.
  */
-export { PROFILE_KIND, PROFILE_KIND_LABELS, PROFILE_KINDS } from './profile-kinds';
+export {
+  PROFILE_KIND,
+  PROFILE_KIND_LABELS,
+  PROFILE_KIND_STANDALONE_LABELS,
+  PROFILE_KINDS,
+} from './profile-kinds';
 export type { ProfileKind } from './profile-kinds';
 export const profileKindSchema = z.enum(PROFILE_KINDS);
 

@@ -79,7 +79,7 @@ export const PREVIEW_SCREENS = {
   // fixtures. Every setup result leaves for a live route on a tap (`preview-seeds.ts`), accepted
   // on a dev route.
   setup: {
-    title: 'Household setup',
+    title: 'Group setup',
     lane: 'O',
     fixtures: Object.keys(SETUP_SEEDS),
   },

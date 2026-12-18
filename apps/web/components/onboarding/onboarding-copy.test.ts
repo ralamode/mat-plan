@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { BODYWEIGHT_COPY, SETTINGS_COPY } from '@/lib/constants';
+
 import { NO_HOUSEHOLD_COPY, ONBOARDING_COPY } from './onboarding-copy';
 
 /** The onboarding screens' words (BETA1-G1 chunk 0 PR 9; spec O1, O2; plan P35, P36). */
@@ -36,5 +38,20 @@ describe('O5: settings’ Help line points at the notice, never copies its addre
   it('carries no email address and names the notice’s section', () => {
     for (const line of strings(ONBOARDING_COPY.help)) expect(line).not.toMatch(/@/);
     expect(ONBOARDING_COPY.help.feedbackAfter).toMatch(/Asking for anything/);
+  });
+});
+
+describe('the duplicate weigh-in hint routes to Help by the headings a reader passes on the way', () => {
+  // `BODYWEIGHT_COPY.duplicates` writes "Help" as a literal: `lib/constants` cannot import this
+  // module (it imports `lib/constants`). This pins that literal to the Help section's heading. It
+  // lives here, in lane O's file, because the day page's tests may not import onboarding copy.
+  it('every case names (Group settings → Help) from the two headings', () => {
+    const route = `(${SETTINGS_COPY.heading} → ${ONBOARDING_COPY.help.heading})`;
+    for (const values of [
+      ['1 lb', '1 lb'],
+      ['1 lb', '1 lb', '1 lb'],
+      ['1 lb', '2 lb'],
+    ])
+      expect(BODYWEIGHT_COPY.duplicates(values)).toContain(route);
   });
 });

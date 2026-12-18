@@ -164,12 +164,12 @@ describe('the workout editor’s caps (FAM-1 7b-ii): its own words for limit_rea
 
   it('a household at MAX_HOUSEHOLD_ITEMS: the stop before typing, and the refusal in the footer', () => {
     expect(ITEM_PICKER_COPY.householdFull).toBe(
-      'Your household has the most custom items it can keep (500). Pick one from the list instead.',
+      'Your group has the most custom items it can keep (500). Pick one from the list instead.',
     );
     expect(newItemRefusal(PROGRAM_REFUSAL.limit_reached)).toEqual({
       field: null,
       footer:
-        'Your household has the most custom items it can keep (500), so this one wasn’t made. Pick one from the list instead.',
+        'Your group has the most custom items it can keep (500), so this one wasn’t made. Pick one from the list instead.',
     });
   });
 

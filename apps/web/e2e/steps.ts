@@ -402,11 +402,11 @@ export async function archiveAdded(page: Page, names: readonly string[]): Promis
 // The program builder, as a parent uses it. Lifted from `program-builder.spec.ts` at FAM-1 15c, when
 // `day-page.spec.ts` became the second spec to build its own programs and put an athlete on them.
 
-/** Home → Programs, by the Household nav's row. */
+/** Home → Programs, by the home page's programs-and-settings nav. */
 export async function openPrograms(page: Page): Promise<void> {
   await page.goto(APP_HOME_PATH);
   await page
-    .getByRole('navigation', { name: 'Household' })
+    .getByRole('navigation', { name: 'Programs and settings' })
     .getByRole('link', { name: BUILDER_COPY.programsNavLink })
     .click();
   await expect(page).toHaveURL(PROGRAMS_PATH);
