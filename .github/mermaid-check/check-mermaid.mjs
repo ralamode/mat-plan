@@ -157,7 +157,7 @@ function contrastProblems(code) {
     .filter((s) => /^(style|classDef)\s/.test(s));
   for (const s of statements) {
     const fill = lastValue(s, FILL);
-    if (!fill) continue;
+    if (!fill || /^(none|transparent)$/i.test(fill)) continue; // the text sits on the theme's own page
     const color = lastValue(s, COLOR);
     if (!color) {
       problems.push(`"${s}" sets fill but no color; add color:#111827 (dark text) or color:#fff`);

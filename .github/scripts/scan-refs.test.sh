@@ -466,6 +466,8 @@ check "--text finds both classes, an author-ok term too, and names the line and 
 check "--text prints neither the term nor the text" silent
 text "$(node -e 'const l=Array(40).fill("SENTINEL");l[2]="the bexley";l[3]="marlow house";l[39]="BEXLEY  Marlow";console.log(JSON.stringify([{where:"body",text:l.join("\r\n")}]))')"
 check "--text names every line, a wrapped term at its first" '[ "$code" -eq 1 ] && grep -qF "[#3] (third-party) · body · lines 3, 40" "$T/out" && silent'
+text "$(node -e 'const w=process.argv[1].replace(/[A-Za-z]/g,(c)=>String.fromCharCode(c.charCodeAt(0)+0xfee0));console.log(JSON.stringify([{where:"body",text:"SENTINEL\n"+w}]))' "$THIRD")"
+check "--text gives the line of a full-width term" '[ "$code" -eq 1 ] && grep -qF "[#2] (third-party) · body · lines 2" "$T/out" && silent'
 text "$THIRD SENTINEL is not JSON"
 check "--text never quotes stdin that is not JSON" '[ "$code" -eq 2 ] && grep -q "unexpected error" "$T/out" && silent'
 text "[{\"where\":\"$THIRD\",\"text\":\"SENTINEL\"}]"

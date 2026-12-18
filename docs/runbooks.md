@@ -1886,7 +1886,7 @@ the Mermaid checker's packages, installed once in the main checkout and again af
 changes:
 
 ```bash
-pnpm --dir .github/mermaid-check install --frozen-lockfile
+pnpm --dir <main checkout>/.github/mermaid-check install --frozen-lockfile
 ```
 
 ### 2. Run it

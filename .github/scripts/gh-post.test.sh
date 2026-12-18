@@ -43,7 +43,7 @@ printf '/.local-secrets/*\nnode_modules\n' >"$R/.gitignore"
 cat >"$T/bin/gh" <<EOF
 #!/bin/sh
 printf '[%s]' "\$@" >"$GH.args"
-cat >"$GH.stdin"; exit "\${GH_STUB_EXIT:-0}"
+cat >"$GH.stdin"; [ -z "\${GH_STUB_KILL:-}" ] || kill -9 \$\$; exit "\${GH_STUB_EXIT:-0}"
 EOF
 chmod +x "$T/bin/gh"
 list() { printf '[third-party]\n%s\n' "$TERM_A" >"$LIST" && chmod 600 "$LIST"; }
@@ -88,8 +88,8 @@ printf 'text\n\n%smermaid\nBAD-DIAGRAM\n%s\n' "$F" "$F" >"$T/bad-diagram.md"
 # --- the bytes gh gets ----------------------------------------------------------------------------
 node -e 'process.stdout.write("first\r\nsecond — é 日本\n" + "x".repeat(60000) + "\n\n")' >"$T/bytes.md"
 B="$T/bytes.md"
-run pr create --title 'A title' --body-file "$B" --base main --head topic --draft --label A --label B -m 'Beta 1' -a me -r you
-posted 'pr create: every option, and the exact bytes' '[pr][create][--title=A title][--label=A][--label=B][--milestone=Beta 1][--assignee=me][--base=main][--head=topic][--draft][--reviewer=you][--body-file][-]' "$B"
+run pr create --title 'A title' --body-file "$B" --base main --head topic --draft --label A --label B -m 'Beta 1' -a me -a us -r you -r them
+posted 'pr create: every option, and the exact bytes' '[pr][create][--title=A title][--label=A][--label=B][--milestone=Beta 1][--assignee=me][--assignee=us][--base=main][--head=topic][--draft][--reviewer=you][--reviewer=them][--body-file][-]' "$B"
 run pr edit 5 --body-file "$B"; posted 'pr edit' '[pr][edit][5][--body-file][-]' "$B"
 run pr comment 5 -F "$B"; posted 'pr comment' '[pr][comment][5][--body-file][-]' "$B"
 run pr comment 5 --edit-last --create-if-none --body-file="$B"; posted 'pr comment --edit-last' '[pr][comment][5][--edit-last][--create-if-none][--body-file][-]' "$B"
@@ -98,7 +98,7 @@ run pr review 5 -r -F "$B"; posted 'pr review -r is --request-changes' '[pr][rev
 run issue create -t T -F "$B" -l x; posted 'issue create' '[issue][create][--title=T][--label=x][--body-file][-]' "$B"
 run issue edit 5 -F "$B"; posted 'issue edit' '[issue][edit][5][--body-file][-]' "$B"
 run issue comment 5 -F "$B"; posted 'issue comment' '[issue][comment][5][--body-file][-]' "$B"
-run comment-edit 77 -F "$B"; posted 'comment-edit names this repository' '[api][-X][PATCH][repos/scratch/app/issues/comments/77][-F][body=@-][--jq][.html_url]' "$B"
+run comment-edit 77 -F "$B"; posted 'comment-edit names this repository' '[api][--hostname][github.com][-X][PATCH][repos/scratch/app/issues/comments/77][-F][body=@-][--jq][.html_url]' "$B"
 run pr comment 5 --body-file - <"$B"; posted 'a body piped in' '[pr][comment][5][--body-file][-]' "$B"
 printf '%s' '- item' >"$T/item.md"
 run pr comment 5 --body '- item'; posted '--body that starts with a dash' '[pr][comment][5][--body-file][-]' "$T/item.md"
@@ -109,6 +109,7 @@ run pr edit 5 -t '--x=y'; posted 'a title that looks like an option stays one ar
 # Without a body no body option is passed: it would blank the description.
 run pr edit 5 --title 'New title' <"$B"; posted 'a title-only edit has no body option' '[pr][edit][5][--title=New title]'
 run pr edit 5 --add-label A --add-label B; posted 'a label-only edit has no body option' '[pr][edit][5][--add-label=A][--add-label=B]'
+run pr edit 5 --add-assignee me --add-assignee us --add-reviewer you --add-reviewer them; posted 'every other repeatable option' '[pr][edit][5][--add-assignee=me][--add-assignee=us][--add-reviewer=you][--add-reviewer=them]'
 run pr edit 5 --base main; posted 'a base-only edit has no body option' '[pr][edit][5][--base=main]'
 printf 'bad \377 byte\n' >"$T/latin.md"; run pr comment 5 -F "$T/latin.md"; refused 'a body that is not UTF-8' 2 'not valid UTF-8'
 printf 'a\0b\n' >"$T/nul.md"; run pr comment 5 -F "$T/nul.md"; refused 'a body with a NUL' 2 'holds a NUL'
@@ -151,14 +152,20 @@ done
 run pr edit 5 --remove-label verifier-change; refused 'pr edit --remove-label' 2 'not one this verb takes'
 run pr comment 5 --delete-last "${C[@]}"; refused 'pr comment --delete-last' 2 'not one this verb takes'
 run pr merge 5 --squash; refused 'pr merge is not a verb' 2 'not a verb'
+# zsh does not split an unquoted variable, so a two-word verb can arrive as one word.
+run 'pr create' --draft --title T --body b; refused 'a two-word verb as one word does not lose --draft' 2 'not a verb'
+run 'pr edit' 4 5 --title x; refused 'a two-word verb as one word does not lose a positional' 2 'not a verb'
+run 'pr comment' -Rscratch/elsewhere 5 --body b; refused 'a two-word verb as one word does not lose --repo' 2 'not a verb'
+run 'pr create'; refused 'a two-word verb as one word, alone' 2 'not a verb'
 run api graphql; refused 'api is not a verb' 2 'not a verb'
 run constructor; refused 'a name every object has is not a verb' 2 'not a verb'
 run; refused 'no arguments' 2 'not a verb'
 
 # --- which repository, whatever the caller's directory --------------------------------------------
 FROM="$T/other"
-run pr comment https://github.com/scratch/app/pull/5 "${C[@]}"; posted 'a URL carries its repository' '[pr][comment][5][--repo=scratch/app][--body-file][-]' "$T/clean.md"
-run pr comment https://github.com/scratch/app/pull/5 -R github.com/Scratch/App "${C[@]}"; posted 'a URL with the same --repo' '[pr][comment][5][--repo=scratch/app][--body-file][-]' "$T/clean.md"
+run pr comment https://github.com/scratch/app/pull/5 "${C[@]}"; posted 'a URL carries its repository' '[pr][comment][5][--repo=github.com/scratch/app][--body-file][-]' "$T/clean.md"
+run pr comment https://github.com/scratch/app/pull/5 -R github.com/Scratch/App "${C[@]}"; posted 'a URL with the same --repo' '[pr][comment][5][--repo=github.com/scratch/app][--body-file][-]' "$T/clean.md"
+run issue comment https://github.com/scratch/app/issues/5 "${C[@]}"; posted 'an issue URL carries its repository' '[issue][comment][5][--repo=github.com/scratch/app][--body-file][-]' "$T/clean.md"
 run pr comment https://github.com/scratch/app/pull/5 -R scratch/elsewhere "${C[@]}"; refused 'a URL with another --repo' 2 'name two repositories'
 run pr comment https://github.com/scratch/elsewhere/pull/5 "${C[@]}"; refused "another repository's URL" 2 "this repository's pull request"
 run pr comment 5 -R scratch/elsewhere "${C[@]}"; posted '--repo is passed on' '[pr][comment][5][--repo=scratch/elsewhere][--body-file][-]' "$T/clean.md"
@@ -190,6 +197,8 @@ broken "$S/scan-refs.mjs" "$READ" "process.kill(process.pid, 'SIGKILL'); $READ"
 run pr comment 5 "${C[@]}"; refused 'a scan killed by a signal' 2 'could not run (SIGKILL'; mended
 broken "$S/scan-refs.mjs" 'if (isMain) process.exitCode = await main();' ''
 run pr comment 5 "${C[@]}"; refused 'a scan that exits 0 in silence' 2 'the term scan could not run'; mended
+broken "$S/scan-refs.mjs" 'if (isMain) process.exitCode = await main();' 'if (isMain) { await main(); process.exitCode = 2; }'
+run pr comment 5 "${C[@]}"; refused 'a scan that prints its clean line and fails' 2 'the term scan could not run'; mended
 chmod 644 "$LIST"; run pr comment 5 "${C[@]}"; refused 'a world-readable list' 2 'chmod 600'; chmod 600 "$LIST"
 export MAT_PLAN_PII_TERMS="$T/SENTINEL.txt"
 run pr comment 5 "${C[@]}"; refused 'MAT_PLAN_PII_TERMS naming a missing file' 2 'names a file that is not there'
@@ -219,6 +228,12 @@ mv "$M/away" "$M/node_modules"
 cp "$M/check-mermaid.mjs" "$T/stub.mjs"
 printf "console.log('fine');\n" >"$M/check-mermaid.mjs"
 run pr comment 5 -F "$T/diagram.md"; refused 'a checker that exits 0 without its summary line' 2 'the Mermaid check could not run'
+printf "console.log('1 mermaid block(s), 0 failing');\nprocess.exitCode = 3;\n" >"$M/check-mermaid.mjs"
+run pr comment 5 -F "$T/diagram.md"; refused 'a checker that prints 0 failing and fails' 2 'the Mermaid check could not run'
+# With a limit of 3 s. If SIGTERM were sent, this checker would end by itself at 8 s and pass.
+printf "process.on('SIGTERM', () => {});\nsetTimeout(() => console.log('1 mermaid block(s), 0 failing'), 8000);\n" >"$M/check-mermaid.mjs"
+broken "$S/gh-post.mjs" 'const CHECK_TIMEOUT_MS = 30_000;' 'const CHECK_TIMEOUT_MS = 3_000;'
+run pr comment 5 -F "$T/diagram.md"; refused 'a checker that ignores SIGTERM is stopped at the limit' 2 'the Mermaid check could not run (SIGKILL'; mended
 printf "throw new Error('broken install');\n" >"$M/check-mermaid.mjs"
 run pr comment 5 -F "$T/diagram.md"; refused 'a checker that crashes with exit 1' 2 'the Mermaid check could not run'
 printf "import { readFileSync } from 'node:fs';\nreadFileSync('%s');\nconsole.log('1 mermaid block(s), 0 failing');\n" "$LIST" >"$M/check-mermaid.mjs"
@@ -233,6 +248,10 @@ export GH_STUB_EXIT=7
 run pr comment 5 "${C[@]}"
 if [ "$code" = 7 ] && [ -e "$GH.args" ]; then ok "gh's own exit code comes back"; else no "gh's own exit code comes back"; fi
 unset GH_STUB_EXIT
+export GH_STUB_KILL=1
+run pr comment 5 "${C[@]}"
+if [ "$code" = 2 ] && [ -e "$GH.args" ] && printf '%s' "$OUT" | grep -qF 'gh did not finish (SIGKILL); check whether it posted'; then ok 'a gh that is killed says the text may be posted'; else no 'a gh that is killed says the text may be posted'; fi
+unset GH_STUB_KILL
 run check --title T -F "$T/diagram.md"
 if [ "$code" = 0 ] && [ ! -e "$GH.args" ] && [ "$OUT" = 'gh-post: the checks pass; nothing was posted' ]; then ok 'check passes and posts nothing'; else no 'check passes and posts nothing'; fi
 

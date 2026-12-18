@@ -245,10 +245,10 @@ movement'`), which `architecture.md:99` already does and which renders. ⚠️ *
     (2026-12-08: three `style` lines in `architecture.md` and one in `roadmap.md`.)
   - **Since DX-20 the `pr-mermaid` check parses every block in a PR description** with the Mermaid
     version GitHub renders with (12.3.0 on 2026-12-05), on open, push and every description edit.
-    Comments and tracked docs are not checked by CI: before posting, write the body to a file and
-    run `pnpm --dir .github/mermaid-check install --frozen-lockfile` once, then
-    `pnpm --dir .github/mermaid-check check --file <file>`. `.github/scripts/gh-post.mjs` runs the
-    same checker on a description or comment before it posts it.
+    Comments and tracked docs are not checked by CI. For a description or comment,
+    `.github/scripts/gh-post.mjs` runs the same checker before it posts. For a tracked doc, run
+    `pnpm --dir <main checkout>/.github/mermaid-check install --frozen-lockfile` once, then
+    `pnpm --dir <main checkout>/.github/mermaid-check check --file <file>`.
     - **When GitHub moves Mermaid (the re-probe):** fetch GitHub's viewer with `curl -sL`,
       `https://viewscreen.githubusercontent.com/markdown/mermaid`. It names one
       `/static/assets/mermaidMarkdown-<hash>.js`; `curl` that from the same host and

@@ -21,11 +21,13 @@
  *
  * - **What it prints about a refused text** is line numbers and fixed words, never the text or an
  *   argument: a badly quoted title arrives as "an unexpected argument".
+ * - **What is scanned** is the title and the body. Label, milestone and branch names are not.
  * - **Which list and which repository** come from this file's own place, not the caller's directory.
- * - **No setting replaces or skips a check**, and what is not in VERBS is an error: no merge, no
- *   approval, no label removal, and none of `--fill`, `--template`, `--editor`, `--web`, whose text
- *   is never seen here.
- * - Exit: 1 a check found something · 2 usage, or a check that could not run · otherwise gh's own.
+ * - **No setting skips a check**, and one replaces the list: `MAT_PLAN_PII_TERMS` (scan-refs.mjs).
+ * - **What is not in VERBS is an error**: no merge, no approval, no label removal, and none of
+ *   `--fill`, `--template`, `--editor`, `--web`, whose text is never seen here.
+ * - Exit: 1 a check found something · 2 usage, or a check that could not run, and nothing was posted;
+ *   also a `gh` that was killed, with a message that the text may be posted · otherwise gh's own.
  */
 import { spawnSync } from 'node:child_process';
 import { readFileSync, realpathSync } from 'node:fs';
@@ -167,7 +169,8 @@ function joinValues(verb, argv) {
 }
 
 function parse(argv) {
-  const verb = [argv.slice(0, 2).join(' '), argv[0]].find((v) => Object.hasOwn(VERBS, v ?? ''));
+  // Word by word: "pr create" as one argument is not a verb, or the word after it would be lost.
+  const verb = Object.keys(VERBS).find((v) => v.split(' ').every((word, i) => argv[i] === word));
   if (!verb) throw usage(null, 'the first words are not a verb of gh-post.mjs');
   const { options, target, needs, oneOf } = VERBS[verb];
   let parsed;
@@ -240,7 +243,7 @@ function resolveTarget({ verb, values, positional }) {
     );
   if (values.repo !== undefined && !sameRepo(values.repo, here))
     throw usage(verb, 'the URL and --repo name two repositories');
-  return { number: url[2], repo: here };
+  return { number: url[2], repo: `github.com/${here}` }; // the host too: GH_HOST would supply another
 }
 
 // ---------------------------------------------------------------- the text
@@ -279,6 +282,7 @@ function scanTerms(texts) {
     input: JSON.stringify(texts), // never an argument: `ps` shows those
     encoding: 'utf8',
     timeout: CHECK_TIMEOUT_MS,
+    killSignal: 'SIGKILL',
   });
   // Exit 0 alone is not a pass: a scan that never ran its main() is silent and exits 0 too.
   if (r.status === EXIT.clean && r.stdout.trim() === TEXT_CLEAN) return;
@@ -324,6 +328,7 @@ function checkMermaid(text) {
       cwd: MERMAID,
       env: { PATH: process.env.PATH },
       timeout: CHECK_TIMEOUT_MS,
+      killSignal: 'SIGKILL', // SIGTERM can be ignored, and spawnSync would then wait for ever
     },
   );
   const out = (r.stdout ?? '').trim();
@@ -344,7 +349,8 @@ function checkMermaid(text) {
 function ghArgs({ verb, values, hasBody }, { number, repo }) {
   if (verb === 'comment-edit')
     return [
-      ...['api', '-X', 'PATCH', `repos/${repo}/issues/comments/${number}`],
+      ...['api', '--hostname', 'github.com'],
+      ...['-X', 'PATCH', `repos/${repo}/issues/comments/${number}`],
       ...['-F', 'body=@-', '--jq', '.html_url'],
     ];
   const args = [...verb.split(' '), ...(number ? [number] : [])];
@@ -382,9 +388,12 @@ function main(argv) {
     input: bytes ?? undefined,
     stdio: [bytes ? 'pipe' : 'ignore', 'inherit', 'inherit'],
   });
-  if (r.error && r.status === null)
-    throw new Stop(STOPPED, `gh could not run (${codeOf(r.error)}); check whether it posted`);
-  return r.status ?? STOPPED;
+  if (r.status === null)
+    throw new Stop(
+      STOPPED,
+      `gh did not finish (${r.signal ?? codeOf(r.error)}); check whether it posted before trying again`,
+    );
+  return r.status;
 }
 
 try {
