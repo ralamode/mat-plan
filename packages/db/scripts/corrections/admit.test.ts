@@ -10,6 +10,7 @@ import {
   ADMIT_FLAG,
   DUE_ADDRESSES_BEGIN,
   DUE_ADDRESSES_END,
+  TARGET_UNSET,
   clerkKeyIssue,
   runAdmit,
   type AdmitDeps,
@@ -372,6 +373,46 @@ describe('a dry run calls nothing at Clerk, in every mode (spec :461)', () => {
   });
 });
 
+// The runner falls back to DATABASE_URL when DATABASE_URL_UNPOOLED is unset; --apply never does.
+// So a dry run reading with no direct string could show another database than the one --apply
+// acts on (sheet row from #1114's db-safety re-check). Every mode refuses, before any read.
+describe('a dry run reads the direct string only, as --apply does', () => {
+  it.each([
+    [[], undefined],
+    [[ADMIT_FLAG.fresh], undefined],
+    [[ADMIT_FLAG.recover], ''],
+    [[ADMIT_FLAG.remove], undefined],
+    [[ADMIT_FLAG.purge], undefined],
+    [[ADMIT_FLAG.purge, ADMIT_FLAG.showDueAddresses], ''],
+  ])('flags %j with the target %j refuse, reading nothing', async (flags, targetUrl) => {
+    const reads = new Proxy(db, {
+      get() {
+        throw new Error('a dry run with no direct string read the database');
+      },
+    });
+    const message = await refusal(
+      deps({
+        apply: false,
+        flags,
+        port: throwingPort,
+        isTTY: true,
+        reads,
+        env: { email: EMAIL, targetUrl },
+      }),
+    );
+    expect(message).toBe(TARGET_UNSET);
+    expect(printed).toEqual([]);
+  });
+
+  it('--apply names the missing target before the missing key, address or PURGE_AS_OF', async () => {
+    for (const flags of [[], [ADMIT_FLAG.purge]]) {
+      const message = await refusal(deps({ flags, port: throwingPort, env: {} }));
+      expect(message).toBe(TARGET_UNSET);
+    }
+    expect(await rows()).toHaveLength(0);
+  });
+});
+
 describe('the key must match the target', () => {
   it.each([
     ['sk_live_ against the rehearsal host', 'sk_live_x', `postgres://u:p@${REHEARSAL_DB_HOST}/db`],
@@ -592,12 +633,12 @@ describe('--purge (K13’s weekly run)', () => {
       flags: [ADMIT_FLAG.purge, ADMIT_FLAG.showDueAddresses],
     };
     expect(await refusal(deps({ ...show, isTTY: false }))).toContain('interactive terminal');
-    expect(await refusal(deps({ ...show, isTTY: true, env: { ci: 'true' } }))).toContain(
-      'interactive terminal',
-    );
+    expect(
+      await refusal(deps({ ...show, isTTY: true, env: { targetUrl: LOCAL_URL, ci: 'true' } })),
+    ).toContain('interactive terminal');
     expect(printed).toEqual([]);
 
-    await runAdmit(deps({ ...show, isTTY: true, env: {} }));
+    await runAdmit(deps({ ...show, isTTY: true, env: { targetUrl: LOCAL_URL } }));
     expect(printed[0]).toBe(DUE_ADDRESSES_BEGIN);
     expect(printed.at(-1)).toBe(DUE_ADDRESSES_END);
     expect(printed.slice(1, -1).sort()).toEqual([BESIDE, DUE]);
