@@ -324,8 +324,9 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   model job has no shell, so they would not fire there even without the exit. The worst a broken
   kill guard could do outside CI is deny or allow a local `kill`; it reads stdin and writes one JSON
   decision, with no network, file write or subprocess. `guard-verifiers.mjs` is the exception on
-  both counts: it is also registered for the edit tools, so it does fire in the model job, and it
-  exits there on its first statement, before any import. Outside CI it starts `gh`, `git` and
+  both counts: it is also registered for the edit tools, so the model job could start it: its
+  registration's shell test skips it under CI, and it also exits on its first statement, before any
+  import. Outside CI it starts `gh`, `git` and
   `python3` (the board's `board.py`), each with an argument array and no shell.
 - **Accepted residual:** the pinned action installs the Claude CLI with `curl … | bash` inside the
   step that holds the token, verified only against a checksum from the same host. The action SHA does
@@ -563,11 +564,13 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
     `verifier-label.test.sh` lints it as an allowlist, and both files are verifier paths.
   - `.claude/hooks/guard-verifiers.mjs` denies an agent session's merge of a verifier PR without the
     maintainer's recorded approval (and unless it is pinned to the head the hook reads), its review approval, the `verifier-change`
-    environment's approval, and the calls that would undo the gate (the ruleset, branch protection,
-    environments, the two workflows and their runs, the label, a push to `main`).
+    environment's approval, and the spellings its self-test lists of the calls that would undo the gate (the ruleset, branch
+    protection, environments, the two workflows and their runs, the label, writes that move `main`).
   - **Accepted residuals.** The hook is best-effort, not a boundary: a script run by name, `curl`
     with `gh auth token`, `node -e`, an existing `gh` alias or a session started outside this project
-    gets past it. Its integrity check against `origin/main` catches a stale copy, not tampering: an
+    gets past it, as do calls it does not read: a default-branch change, label or environment changes
+    through calls not on its list, a command its parser cannot follow (diff review DS4–DS6, C5, C6, C8;
+    tech-debt rows). Its integrity check against `origin/main` catches a stale copy, not tampering: an
     agent can edit the main checkout's hook or move its local `origin/main` (plan review R1). A branch's own
     `.claude/settings.json`, or a local or user settings file, can drop the hook (plan review R2, S6; a tech-debt
     row). The one allow path is the board's approval record (`board.py pr <n> approved`), which any
