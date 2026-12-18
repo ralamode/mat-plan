@@ -1998,10 +1998,6 @@ stay with the operator, step by step below. No step types a `DELETE`.
 
 ### ⛔ Precondition 1 — verify the requester through the verified channel
 
-⛔ **Until the 13+ notice PR merges, no outside household is invited, and any outside household's
-request goes to the maintainer first.** Until then [notice.md](./privacy/notice.md) still describes
-the old consent paperwork, which this section no longer uses. The notice PR removes this paragraph.
-
 **Who may ask: any owner of the household** (the role the app will show as the group's Admin), and
 the owner who asks confirms their own request _(maintainer, 2026-12-16, 13+ decided item 6;
 2026-12-17, `process/deletion-confirmation`)_. Step 0 checks the role. Once the in-app request
@@ -2119,7 +2115,7 @@ one list** for 5b and 6, its order and its marks both.
 **1. The household exports its own data, in the app, while it still has access.**
 `/p/<profileId>/export` per athlete, **downloaded by the household's owner** (only an owner login gets
 an export, since 2026-11-19). An adult who is not an owner may ask for the full copy of **their own**
-data, on their own verified channel; a child's copy goes only to an owner's channel.
+data, on their own verified channel; an under-18 athlete's copy goes only to an owner's channel.
 
 ⚠️ **That export is a partial copy** — no readiness colours, no "how it felt" notes (check-ins are in
 it since FAM-1 14b), no per-athlete prescribed targets
@@ -2863,8 +2859,16 @@ section used before 3b): tell that household the removal is now built, and run s
 
 1. **Who may ask** _(maintainer, 2026-11-16)_:
    - **the household owner**, confirmed on the verified channel, exactly as the household delete's
-     precondition 1; the household may cancel during the pause (outcome `cancelled`, in the ledger
-     below);
+     precondition 1; the owner who asked may cancel during the pause (outcome `cancelled`, in the
+     ledger below). **When the profile is `kind = 'kid'` (13–17), every other owner is told on day
+     0** _(maintainer, 2026-12-17, #1120 item 4)_. Read the kind from the `kind:` line of the dry run
+     run at the start of the pause (step 1), never from the request. Find the other owners as that
+     section's "Other owners are told on day 0" says, its dry run being `erase-household`'s for the
+     requesting household (Delete a household step 3, read-only): only `here: live` accounts whose
+     step-0 role is `owner`, and nothing from either read is written to this entry. Then write to
+     each as that paragraph says, with the athlete as their profile link
+     (`/p/<public_id>`, which a member opens in the app to see who it is), never a name. Replying
+     objects, and an objection pauses the request and goes to the maintainer;
    - **an adult athlete, about their own profile.** Nothing in the database links a profile to a
      person, so **an owner confirms, on the verified channel, which profile is theirs**, and the
      profile must be `kind = 'adult'` (step 2). **The adult confirms from the address they first wrote
@@ -3021,7 +3025,9 @@ ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" ERASE_ATHLETE_PUBLIC_ID="
   characters of the profile's `public_id`). Each must match the request: the name is the athlete it
   named, the tail ends the profile id it gave, and, for an adult asking about themself, the kind is
   `adult`. Any mismatch: stop. Write the name and the tail nowhere, the ledger included; step 4 asks
-  for the tail again at a hidden prompt.
+  for the tail again at a hidden prompt. **On the apply day's run:** `kind: kid` under
+  `requester: owner`, and the mailbox's sent mail holds no day-0 message for an owner that the
+  household dry run and role query list today (Precondition 1): stop, and take it to the maintainer.
 - **A kind refusal goes to the maintainer.** Under `ERASE_REQUESTER=adult`, a profile that is not an
   adult's refuses:
   `ERASE_REQUESTER is adult but this profile is not an adult's: stop and take it to the maintainer; never re-run it as owner; nothing erased`.
@@ -3319,7 +3325,8 @@ household it is done (for an adult's own request, the adult too, at their own ad
 them at [notice.md](./privacy/notice.md) → "Deleting your data", which holds the **single** list of
 what remains. Do not restate it here. Once its 7-day window has passed, delete the held restore
 branch, then the request's email threads (received, sent and trash): for an adult's own request,
-the adult's and the owner's.
+the adult's and the owner's; for a 13–17 athlete, each other owner's day-0 message and any reply to
+it as well.
 
 ### What the script deletes (reference)
 
@@ -4216,8 +4223,10 @@ On the verified channel, with no athlete's name and no logged value in any messa
 1. **On verifying:** the request is received, and the scope question.
 2. **Once the scope is confirmed:** what will be erased; the date, 7 days out; that replying cancels
    it (for an adult athlete's own request, only that adult's reply); that nothing changes until
-   then; the export offer (Delete a household step 1). For a household, every other live owner gets
-   their own message, where a reply objects rather than cancels (Precondition 1).
+   then; the export offer (Delete a household step 1). For a household, or an owner's request about
+   one athlete aged 13–17, every other live owner gets their own message, where a reply objects
+   rather than cancels (each section's Precondition 1). For an adult athlete's own request the owner
+   is told, but nobody can object: only that adult can cancel it.
 3. **Immediately before the apply:** the re-confirmation Precondition 1 requires. No answer is not a
    yes: wait. Unanswered 7 days after it was sent, the request lapses: nothing is deleted, and the
    requester is told (The deletion ledger → Retention).
