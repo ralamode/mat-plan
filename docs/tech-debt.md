@@ -26,6 +26,56 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   re-run the shell tests, and check a cold signed-in page loads no `/seasonal/` file.
 - **Severity:** P0 on 2026-12-28 _(maintainer, 2026-12-17)_; low until then (no runtime effect after the end).
 
+### Which sign-in account is an adult athlete's rests on one owner's word (added 2026-12-17, #1123's review)
+
+- **What & why it's debt:** `docs/runbooks.md` → "Erase one athlete", Precondition 1: nothing in the
+  database links a profile to a person, so for both arms an owner says which `here: live` account is
+  the adult's. On an adult's own request nothing else checks it, and no owner can object. The
+  runbook's ⚠️ states the weakness, accepted by the maintainer (2026-12-17, #1123 round 1).
+- **Impact:** an owner who names the wrong account sends the adult's confirmation, and their full
+  copy, to another member of the household.
+- **Proposed fix:** `ID-1` links a profile to the account that is that person; the precondition then
+  reads the link instead of asking.
+- **Severity:** medium (another household member, never outside the household).
+
+### A household deletion does not tell its adult athletes (added 2026-12-17, #1123's review)
+
+- **What & why it's debt:** "Delete a household" tells the other owners on day 0, never an adult
+  athlete who is not an owner, though the deletion erases their training record. An owner's request
+  about one adult's profile now tells that adult (#1123); the household case was not asked.
+- **Proposed fix:** ask the maintainer; the next erasure PR writes the answer into the runbook and
+  the notice.
+- **Severity:** medium (an adult's record can go on another adult's word, with no notice to them).
+
+### The inventory says an athlete erasure's household comes from the requester's sign-in (added 2026-12-17, #1123's review)
+
+- **What & why it's debt:** `docs/privacy/data-inventory.md` (the athlete entry in §8's ledger
+  paragraph, and the 2026-12-17 note near the top) says the household id is read "from the
+  requester's own sign-in membership". For an adult's own request it is read from the confirming
+  owner's membership, and an adult with no account has none.
+- **Proposed fix:** name the confirming owner as the source in both places, and the runbook's
+  matching lines in "Erase one athlete".
+- **Severity:** low (the operator follows the runbook's step, which reads the owner's).
+
+### An archived athlete's export: the notice says it works, the runbook says it does not (added 2026-12-17, #1123's review)
+
+- **What & why it's debt:** `docs/privacy/notice.md` → "What the export does not yet include" says
+  "An archived athlete still exports" and, a paragraph later, "a hidden profile can no longer be
+  exported". `docs/runbooks.md` → "Erase one athlete" step 1 says "A hidden (archived) athlete has
+  no in-app export". Archived and hidden read as one state in two places and two in the third.
+- **Proposed fix:** read the export route for which state still exports, then make the notice and
+  the runbook say the same thing.
+- **Severity:** low (the runbook offers the full copy either way).
+
+### "Their own verified channel" is undefined in "Delete a household" step 1 (added 2026-12-17, #1123's review)
+
+- **What & why it's debt:** `docs/runbooks.md` → "Delete a household" step 1 sends an adult non-owner's full
+  copy "on their own verified channel", a phrase "Erase one athlete" no longer defines since its
+  adult arm moved to the sign-in address. The household section's preconditions already route an
+  adult who is not an owner to the maintainer, so the gap is wording.
+- **Proposed fix:** say "the address their sign-in account uses", as "Erase one athlete" does.
+- **Severity:** low (wording; the routing is safe).
+
 ### A reply that confirms a deletion is not checked for a forged sender (added 2026-12-17, the 13+ notice's review)
 
 - **What & why it's debt:** Delete a household → Precondition 1 accepts "a reply to that message

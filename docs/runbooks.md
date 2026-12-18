@@ -2986,8 +2986,8 @@ before anything goes out:** its `kind:` line decides who is told on day 0 and wh
 go (Precondition 1), so no day-0 message, scheduled date or copy is sent before it is read. Then
 offer the athlete's export, in the app (`/p/<profileId>/export`, which only the household's owner can
 download), and the full copy on request, **including hidden rows**, delivered on the verified channel: the owner's for a 13–17
-athlete; for an adult athlete, **only an address Precondition 1 confirmed as the adult's** (their
-sign-in account's, or one an owner confirmed). **A hidden (archived) athlete has no in-app export**, so for one
+athlete; for an adult athlete, **only the address their sign-in account uses**, the one Precondition 1
+confirmed. **A hidden (archived) athlete has no in-app export**, so for one
 offer the full copy outright, and record it delivered or declined before step 4. Afterwards there is
 nothing to export.
 
