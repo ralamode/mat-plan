@@ -96,6 +96,56 @@ type AnyResult = ActionState | ContractResult;
  */
 export type Writer = (...a: never[]) => unknown;
 
+/** The runtime mark `writer()` puts on an entry. Not exported, so only `writer()` can make one. */
+const WRITER_ENTRY: unique symbol = Symbol('action-matrix writer entry');
+
+/**
+ * What a writer answers when the matrix replays its action: its own answer type, or nothing to say
+ * for a writer that answers `void`. Bracketed so a union answer is not split.
+ */
+type ReplayAnswerArg<W extends Writer> = [Awaited<ReturnType<W>>] extends [void]
+  ? []
+  : [replayAnswer: Awaited<ReturnType<W>>];
+
+/**
+ * One writer as a binding lists it: the mocked function, and what it answers on a replay (DX-21).
+ * Made only by {@link writer}, which is where the answer's type is checked against the writer's own.
+ */
+export type WriterEntry = {
+  readonly fn: Writer;
+  /** Empty for a `void` writer; otherwise the one answer the mock gives on the replay row's 2nd call. */
+  readonly replay: readonly [] | readonly [answer: unknown];
+  readonly [WRITER_ENTRY]: true;
+};
+
+/**
+ * 🔴 **A binding's writer, with its replay answer (DX-21).** Real writers mark a replay in fields of
+ * their own (`existed: true`, `outcome: 'replay'`, `created: false` on each element), so the matrix
+ * cannot guess what one answers the second time. For **every writer whose answer is not `void`** the
+ * answer is required, and typed as the writer's own answer: `W` is inferred here, at the call, which
+ * a field inside the bindings' annotated type has no way to do. Both halves are pinned in
+ * `test/action-matrix.test.ts`. When a writer's replay answer equals its first, it says so by
+ * repeating it.
+ */
+export function writer<W extends Writer>(fn: W, ...replayAnswer: ReplayAnswerArg<W>): WriterEntry {
+  return { fn, replay: replayAnswer as WriterEntry['replay'], [WRITER_ENTRY]: true };
+}
+
+/** The writers' functions, for the rows that only ask whether one ran. */
+const writerFns = (entries: readonly WriterEntry[]): Writer[] => entries.map((w) => w.fn);
+
+/**
+ * The bad body for the matrix's zod row (DX-21): the action's valid body with exactly ONE key changed,
+ * and the action's whole answer to it. A form action's key is a `FormData` entry (`value: undefined`
+ * deletes it) and its answer an `ActionState`; a contract action's key is an object key and its
+ * answer a `ContractResult`, so binding one envelope's shape to the other does not compile.
+ */
+type InvalidBody<Value, Answer> = {
+  readonly key: string;
+  readonly value: Value;
+  readonly answer: Answer;
+};
+
 /**
  * What a matrix row needs to drive one action.
  *
@@ -109,9 +159,25 @@ export type Writer = (...a: never[]) => unknown;
  * is still owed, by `PROF-1` a-1."* Until then the only matrix rows reaching a household action would
  * have been unauth and rate-limit — no wrong-owner proof at all, which AGENTS.md calls mandatory.
  */
-type BindingBase<Fn = ActionFn, Result = ActionState> = {
+type BindingBase<
+  Fn = ActionFn,
+  Result = ActionState,
+  Invalid = InvalidBody<string | undefined, ActionState>,
+> = {
   readonly fn: Fn;
-  readonly writers: readonly [Writer, ...Writer[]];
+  readonly writers: readonly [WriterEntry, ...WriterEntry[]];
+  /**
+   * The one key to break in the valid body, and the action's whole answer to it (DX-21). Required:
+   * a missing one is a type error (pinned in `test/action-matrix.test.ts`). The bad-body row proves
+   * the refusal comes before the ownership lookup, any writer, a redirect or a revalidation.
+   */
+  readonly invalid: Invalid;
+  /**
+   * `'before-writer'`: the action answers a replay before its writer, by design (setup finds the
+   * household already set up), so on the replay row's second call no pinned writer may run. Absent:
+   * a writer runs on both calls and is handed the same `clientId` each time.
+   */
+  readonly replay?: 'before-writer';
   /**
    * Assert what a SUCCESSFUL call did, beyond `result.ok`. Optional; when absent the suite asserts
    * `ok` itself (see the happy row) —
@@ -182,7 +248,7 @@ export type PrincipalRows = readonly [PrincipalRow, ...PrincipalRow[]];
  */
 type ShapeBinding<Entry> = Entry extends { refusal: string }
   ? BindingBase
-  : BindingBase<ContractActionFn, ContractResult>;
+  : BindingBase<ContractActionFn, ContractResult, InvalidBody<unknown, ContractResult>>;
 
 /**
  * AUTH-1 1b-bis: the NAMES and the refusal copy come from the registry, so this table cannot
@@ -220,7 +286,11 @@ export type ValidBodies<R extends ActionRegistry> = {
 };
 
 /** A binding with its scope- and shape-dependent halves widened, for iterating by string. */
-type AnyBinding = BindingBase<ActionFn | ContractActionFn, never> & {
+type AnyBinding = BindingBase<
+  ActionFn | ContractActionFn,
+  never,
+  InvalidBody<unknown, AnyResult>
+> & {
   readonly scopeMiss?: () => void;
   readonly principalRows?: PrincipalRows;
 };
@@ -374,7 +444,7 @@ export function describeMatrixRows<R extends ActionRegistry>(
    * asserted by construction. (Those separate lines went at FAM-1 step 0b: `editRoutineAction`'s
    * binding declares that writer, so they asserted it a second time.)
    */
-  const ALL_WRITERS = [...new Set(MATRIX_NAMES.flatMap((n) => bindings[n]!.writers))];
+  const ALL_WRITERS = [...new Set(MATRIX_NAMES.flatMap((n) => writerFns(bindings[n]!.writers)))];
 
   /**
    * The body for the three rows that do not depend on it: two are refused before the body is read,
@@ -762,7 +832,9 @@ export function describeMatrixRows<R extends ActionRegistry>(
         const res = await action(validBody[name]!());
         expect(res).toEqual(row.answer);
         if (row.zeroWrites) {
-          for (const write of bindings[name]!.writers) expect(write).not.toHaveBeenCalled();
+          for (const write of writerFns(bindings[name]!.writers)) {
+            expect(write).not.toHaveBeenCalled();
+          }
         }
         if (!row.answer.ok) {
           expect(redirect).not.toHaveBeenCalled();
