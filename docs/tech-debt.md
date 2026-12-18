@@ -125,7 +125,8 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **What & why it's debt:** `docs/runbooks.md` → "Erase one athlete" Precondition 1 and the ledger's
   retention lines stop a request about an adult with no sign-in account, or one not `here: live` in
   the household, for the maintainer to decide case by case. Since 2026-12-18 "Delete a household"
-  does the same for a whole household with such an adult athlete. Nothing says how long it may wait or
+  does the same for a whole household when someone who must be told cannot be, or it is not clear who
+  must be. Nothing says how long it may wait or
   what the decision can be, so its ledger entry and the requester's address are kept with no date
   limit, and the requester is told nothing about the wait.
 - **Proposed fix:** name the outcomes (erase under a stated check, or cancel and delete the entry
@@ -146,11 +147,25 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   for the address's domain, on the maintainer's thread; the same for the last check and a restore.
 - **Severity:** low (by hand, several warnings in the way).
 
+### A deletion's day-0 messages go sooner than the notice says (added 2026-12-18, #1134's review)
+
+- **What & why it's debt:** `docs/runbooks.md` → "Leaving" step 1 deletes a household's other mail on
+  the apply day and keeps only the confirmation thread until the restore point is deleted. The day-0
+  messages to the other owners and adult athletes are threads of their own, so they go on the apply
+  day, while the notice's retention table says the emails about a deletion are kept until the restore
+  point is deleted.
+- **Proposed fix:** decide which is meant, then say in "Leaving" step 1 and the notice's row which
+  threads go on which day.
+- **Severity:** low (it errs towards deleting sooner, and nothing reads them after the apply).
+
 ### An athlete's 13–17 or 18-or-older choice cannot change when they turn 18 (added 2026-12-17, the 13+ notice's review)
 
 - **What & why it's debt:** the notice now reads `profiles.kind` as an age band, but the app
   cannot change it once an athlete is added (`apps/web/lib/constants.ts`). An athlete added at 17
   stays "13–17", so they cannot ask for their own erasure and their copy goes only to an owner.
+  When an owner asks to delete the whole household, the runbook asks that owner who has turned 18, so
+  telling such an athlete rests on the owner's answer; "Erase one athlete" reads the stored choice
+  only and does not ask.
 - **Impact:** a real adult is treated as a minor until someone changes the row by hand.
 - **Proposed fix:** decide with 13+ PR 4 or `ID-1` how the band changes (an edit, or a correction),
   and say in the notice how to ask.
