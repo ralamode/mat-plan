@@ -282,6 +282,16 @@ denied 'writing a file' "require('fs').writeFileSync('$TMP/probe', 'x')"
 denied 'starting a process' "require('child_process').execFileSync('true')"
 denied 'starting a worker' "new (require('worker_threads').Worker)('1', { eval: true })"
 
+# 8d. gh-post.mjs joined to this checker, confined, with the installed packages (its own suite uses a
+#     stub). `check` posts nothing, and the term list is made up.
+printf '[third-party]\nZebulonquix\n' > "$TMP/terms.txt" && chmod 600 "$TMP/terms.txt"
+joined() { MAT_PLAN_PII_TERMS="$TMP/terms.txt" node ../scripts/gh-post.mjs check --body-file "$1" 2>&1; }
+OUT="$(joined "$TMP/valid.md")"
+if [ $? = 0 ] && [ "$(last)" = 'gh-post: the checks pass; nothing was posted' ]; then ok 'gh-post: good blocks pass'; else bad "gh-post, good blocks: $OUT"; fi
+OUT="$(joined "$TMP/traps.md")"
+if [ $? = 1 ] && printf '%s\n' "$OUT" | grep -qxF '4 mermaid block(s), 4 failing'; then ok 'gh-post: bad blocks are refused'; else bad "gh-post, bad blocks: $OUT"; fi
+has 'gh-post: a bad block is named with its line' 'block 1 at line 3 (sequenceDiagram)'
+
 # 9. Through `pnpm … check`, a relative --file is read from the caller's directory (INIT_CWD), not the
 #    package's. Simulated with the variables pnpm sets, so no install runs here.
 mkdir -p "$TMP/caller"

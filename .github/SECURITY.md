@@ -554,3 +554,14 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   under CI". The file is **hash-pinned**, so ANY change, even a CI-no-op hook, fails the review
   workflow until the pin is re-read and updated. See "CI / Actions secrets" above; it is the one
   statement of the rule.
+- **Mermaid's ~150 packages run in two places**: CI's `pr-mermaid` job, which holds no secret, and,
+  through `.github/scripts/gh-post.mjs` ([plan](../docs/plans/dx-outbound-text-check.md)), a person's
+  own machine, beside `gh`'s token, env files and the private-term list. There the checker is started
+  under `node --permission`, able to read its own folder only, with `PATH` as its whole environment, a
+  30-second limit and the text on stdin; writing, child processes and workers are denied, and
+  `check-mermaid.test.sh` proves it on CI's Node. Nothing installs these packages but that job and one
+  command in the main checkout, from their own lockfile, with no install scripts.
+  - **Accepted residual:** Node's documentation offers its permission model as a limit on trusted code,
+    not as protection from malicious code, so this narrows what a bad package can reach and is not a
+    sandbox. Node 22 to 24 do not restrict the network, so there a package could send out the text it
+    was given, which is about to be public and has passed the term scan.
