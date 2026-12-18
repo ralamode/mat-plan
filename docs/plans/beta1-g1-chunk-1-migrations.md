@@ -86,7 +86,8 @@ it doesn't make "one starter per household" the model (K11).
 
 ## The queue
 
-**Order** (the board, 2026-12-01): (a), (d), (b), (c), (e), then (f)–(k) behind the writers, then
+**Order** (the board, 2026-12-01): (a), (d), (b), (c), (e), then `a13m` (the 13+ statement,
+[its plan](./beta1-audience-13-plus-statement.md); added 2026-12-17), then (f)–(k) behind the writers, then
 (l)–(m) if adopted (D1), then chunk 7. **(h)–(i) is one PR, and so is (l)–(m)** (the panel; the
 sequencing thread amends the spec's letter list). **Chunk 1 is 10 PRs, or 11 with the EXCLUDE**
 (the spec's § Chunks said 11–13). **The merged grouping holds only once the spec agrees:** the
@@ -179,7 +180,8 @@ one-letter-per-migration list governs, and those two would ship as four PRs.
 | (b)     | (d) seen applied; M1 cut; M3 re-run; M8's rehearsal under 2 s                                                                                                                                                                                                                                                                                                          |
 | (c)     | (b) seen applied; chunk 0's `MOVE_REASONS` on `main` (PR 5); and, on `docs/runbooks.md` and `erasure.md`, lane O's O-3 and `PRIV-3` 2b, 3 and 3b, all before (c), which the board sequences with lane O                                                                                                                                                                |
 | (e)     | (c) seen applied; `STARTER_SLUGS` on `main` (the contract owner's)                                                                                                                                                                                                                                                                                                     |
-| (f)     | (e) seen applied; M4's positive cutover; M1 cut; M3 re-run; M8 repeated for (f)                                                                                                                                                                                                                                                                                        |
+| `a13m`  | (e) seen applied; the 13+ statement plan merged                                                                                                                                                                                                                                                                                                                        |
+| (f)     | `a13m` seen applied; M4's positive cutover; M1 cut; M3 re-run; M8 repeated for (f)                                                                                                                                                                                                                                                                                     |
 | (g)     | (f) seen applied; M5 is zero                                                                                                                                                                                                                                                                                                                                           |
 | (h)–(i) | (g) seen applied; the old key's grep gates                                                                                                                                                                                                                                                                                                                             |
 | (j)     | (h)–(i) seen applied; every G1a writer that stores a value live in production, which fixes the cutoff; every set-insert site stamped with an origin (§ (j)); M6 is zero                                                                                                                                                                                                |
@@ -795,7 +797,7 @@ ALTER TABLE program_assignment_weekdays ADD CONSTRAINT program_assignment_weekda
 - **Mutations:** `776` makes the bounds `'[)'` (a shared last day is accepted, and the proof goes
   red); `777` drops the `deleted_at` predicate (the soft-deleted proof goes red).
 
-**Numbers:** `760`–`798` used, from the board's blocks `760`–`779` and `780`–`799` (2026-12-01; `789`–`792` taken by (a)'s amendments and review, 2026-12-09 and 2026-12-10; `793`–`795` by (d)'s review and `796`–`798` by its decisions 5 and 6, 2026-12-11); `799` spare. `1000`–`1009` appended for (c)'s erasure arms (board migrations-7, 2026-12-16). Retired numbers are kept.
+**Numbers:** `760`–`798` used, from the board's blocks `760`–`779` and `780`–`799` (2026-12-01; `789`–`792` taken by (a)'s amendments and review, 2026-12-09 and 2026-12-10; `793`–`795` by (d)'s review and `796`–`798` by its decisions 5 and 6, 2026-12-11); `799` taken by `a13m` (below). `1000`–`1009` appended for (c)'s erasure arms (board migrations-7, 2026-12-16), `1000`–`1003` used by (c). `a13m` takes `799` (its pair CHECK) and `1004` (its version CHECK), from this lane's own blocks (2026-12-17). Retired numbers are kept.
 
 ## Maintainer steps (routed through the board)
 
