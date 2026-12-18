@@ -9,6 +9,7 @@ import {
   CHRISTMAS_LIGHTS_CLASS,
   CHRISTMAS_LIGHTS_END,
   CHRISTMAS_LIGHTS_HREF,
+  CHRISTMAS_SNOW_CLASS,
   ChristmasLights,
   christmasLightsOn,
 } from './christmas-lights';
@@ -55,13 +56,16 @@ describe('the season ends on its own', () => {
 });
 
 describe('<ChristmasLights>', () => {
-  it('while on: one hidden, empty strip and the stylesheet link', () => {
+  it('while on: the hidden, empty strip and snow, and the stylesheet link', () => {
     const { container } = render(<ChristmasLights besideRail={false} on />);
     const strip = container.querySelector(`.${CHRISTMAS_LIGHTS_CLASS}`);
     expect(strip).not.toBeNull();
     expect(strip?.getAttribute('aria-hidden')).toBe('true');
     expect(strip?.childNodes).toHaveLength(0);
     expect(strip?.hasAttribute('data-beside-rail')).toBe(false);
+    const snow = container.querySelector(`.${CHRISTMAS_SNOW_CLASS}`);
+    expect(snow?.getAttribute('aria-hidden')).toBe('true');
+    expect(snow?.childNodes).toHaveLength(0);
     // React 19 hoists a `precedence` stylesheet into <head>; look anywhere in the document.
     expect(
       document.querySelectorAll(`link[rel="stylesheet"][href="${CHRISTMAS_LIGHTS_HREF}"]`),
@@ -92,28 +96,98 @@ describe('the stylesheet', () => {
   const file = readFileSync(join(__dirname, '../../public', CHRISTMAS_LIGHTS_HREF), 'utf8');
   /** The rules without their comments, which are prose and may say "URL" or "animation". */
   const css = file.replace(/\/\*[\s\S]*?\*\//g, '');
+  /** Each `@keyframes` block: its name and its body. */
+  const keyframes = [...css.matchAll(/@keyframes\s+([\w-]+)\s*\{((?:[^{}]*\{[^{}]*\})*)\s*\}/g)];
+  /** The declarations of the rule whose selector is exactly `selector`, outside any `@media`. */
+  const ruleBody = (selector: string): string => {
+    // Anchored to a rule's start (after a `}` or the file's start), so `.a::after` does not find
+    // the `.a::before,\n.a::after` rule that ends with the same text.
+    const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const match = new RegExp(`(?:^|\\})\\s*${escaped}\\s*\\{([^}]*)\\}`).exec(css);
+    expect(match, selector).not.toBeNull();
+    return match?.[1] ?? '';
+  };
+  /** Every rule's prelude, `@media` wrappers and `@keyframes` blocks removed first. */
+  const selectors = [
+    ...css
+      .replace(/@keyframes\s+[\w-]+\s*\{(?:[^{}]*\{[^{}]*\})*\s*\}/g, '')
+      .replace(/@media[^{]*\{/g, '')
+      .matchAll(/([^{}]+)\{/g),
+  ].map((m) => m[1]!.trim());
 
-  it('styles the class the component renders, and nothing outside it', () => {
-    // Every rule's prelude, the `@media` wrappers removed first.
-    const selectors = [...css.replace(/@media[^{]*\{/g, '').matchAll(/([^{}]+)\{/g)].map((m) =>
+  it('styles the two classes the component renders, and nothing outside them', () => {
+    expect(selectors.length).toBeGreaterThan(0);
+    const own = new RegExp(
+      `^(\\.dark )?\\.(${CHRISTMAS_LIGHTS_CLASS}|${CHRISTMAS_SNOW_CLASS})(\\[data-beside-rail\\])?(::before|::after)?$`,
+    );
+    for (const selector of selectors) {
+      for (const part of selector.split(',')) expect(part.trim(), selector).toMatch(own);
+    }
+  });
+
+  it('is decorative only: no imports, no URLs, no transitions', () => {
+    expect(css).not.toMatch(/@import|url\(|@font-face|transition/i);
+  });
+
+  it('never takes a tap: each element and each snow layer ignores the pointer', () => {
+    // 🔴 Pinned per rule: the snow is a fixed layer over the whole page, so if IT took the pointer,
+    // every tap on every signed-in page would land on decoration.
+    for (const rule of [
+      `.${CHRISTMAS_LIGHTS_CLASS}`,
+      `.${CHRISTMAS_SNOW_CLASS}`,
+      `.${CHRISTMAS_SNOW_CLASS}::before,\n.${CHRISTMAS_SNOW_CLASS}::after`,
+    ]) {
+      expect(ruleBody(rule), rule).toMatch(/pointer-events:\s*none;/);
+    }
+  });
+
+  it('keeps the snow under an open sheet (z-50)', () => {
+    expect(ruleBody(`.${CHRISTMAS_SNOW_CLASS}`)).toMatch(/z-index:\s*40;/);
+  });
+
+  it('loops seamlessly: each layer starts one tile up, is one tile taller, and falls one tile', () => {
+    for (const [layer, frames] of [
+      ['::before', 'xmas-snow-small'],
+      ['::after', 'xmas-snow-large'],
+    ] as const) {
+      const body = ruleBody(`.${CHRISTMAS_SNOW_CLASS}${layer}`);
+      const tile = Number(/background-size:\s*(\d+)px\s+(\d+)px/.exec(body)?.[2]);
+      expect(tile, layer).toBeGreaterThan(0);
+      expect(body).toContain(`top: -${tile}px;`);
+      expect(body).toContain(`height: calc(100vh + ${tile}px);`);
+      const frame = keyframes.find(([, name]) => name === frames)?.[2] ?? '';
+      expect(frame).toMatch(/0%\s*\{\s*transform: translate\(0, 0\);/);
+      expect(frame).toMatch(new RegExp(`100%\\s*\\{\\s*transform: translate\\(0, ${tile}px\\);`));
+    }
+  });
+
+  it('moves only the snow, and only by transform', () => {
+    expect(keyframes.length).toBeGreaterThan(0);
+    for (const [, name, body] of keyframes) {
+      expect(name).toMatch(new RegExp(`^${CHRISTMAS_SNOW_CLASS}-`));
+      for (const [, prop] of body!.matchAll(/([\w-]+)\s*:/g)) expect(prop, name).toBe('transform');
+    }
+    // Every `animation` or `animation-*` declaration sits in a rule whose EVERY selector is a snow
+    // layer, so a lights rule cannot be listed beside one.
+    const animated = [...css.matchAll(/([^{}]+)\{[^{}]*\banimation(?:-[\w-]+)?\s*:/g)].map((m) =>
       m[1]!.trim(),
     );
-    expect(selectors.length).toBeGreaterThan(0);
-    for (const selector of selectors) {
-      for (const part of selector.split(',')) {
-        expect(part.trim().startsWith(`.${CHRISTMAS_LIGHTS_CLASS}`), part).toBe(true);
+    expect(animated.length).toBeGreaterThan(0);
+    for (const rule of animated) {
+      for (const part of rule.split(',')) {
+        expect(part.trim(), rule).toMatch(
+          new RegExp(`^\\.${CHRISTMAS_SNOW_CLASS}::(before|after)$`),
+        );
       }
     }
   });
 
-  it('is decorative only: no imports, no URLs, no animation, never takes the pointer', () => {
-    expect(css).not.toMatch(/@import|url\(|@font-face|animation|transition/i);
-    expect(css).toMatch(/pointer-events:\s*none/);
-  });
-
-  it('switches off under forced colours', () => {
+  it('switches both off under forced colours and the snow under reduced motion', () => {
     expect(css).toMatch(
-      /@media \(forced-colors: active\)\s*\{\s*\.xmas-lights\s*\{\s*display: none;/,
+      /@media \(forced-colors: active\)\s*\{\s*\.xmas-lights,\s*\.xmas-snow\s*\{\s*display: none;/,
+    );
+    expect(css).toMatch(
+      /@media \(prefers-reduced-motion: reduce\)\s*\{\s*\.xmas-snow\s*\{\s*display: none;/,
     );
   });
 });

@@ -1,7 +1,7 @@
 /*
- * Christmas lights, 2026. TEMPORARY: the server stops linking this file at 2026-12-28 00:00
- * America/New_York (the end of December 27), and the removal PR deletes it. Decorative only: no JS, imports, URLs, fonts,
- * animation or data selectors. It styles one empty, aria-hidden element and nothing else.
+ * Christmas lights and snow, 2026. TEMPORARY: the server stops linking this file at 2026-12-28 00:00
+ * America/New_York (the end of December 27), and the removal PR deletes it. Decorative only: no JS,
+ * imports, URLs or fonts, and no selector that reads app data. It styles two empty, aria-hidden elements and nothing else; only the snow moves.
  *
  * Served from `public/` and linked only while the season is on (`christmas-lights.tsx`), so it is
  * not in the compiled CSS and no page downloads it once the season ends.
@@ -85,14 +85,118 @@
     radial-gradient(circle at 60px 10px, #ffd97660 0%, transparent 10px);
   background-size: 68px 26px;
 }
-/* High-contrast modes drop backgrounds anyway; remove the strip rather than leave an empty box. */
+/*
+ * Falling snow, over the whole page and behind every tap. Continuous by the maintainer's decision
+ * for this family-only release (2026-12-17); WCAG 2.2.2 asks for a stop control, which this
+ * deliberately does not have. Off for reduced motion, forced colours and print.
+ *
+ * z-index 40: over page content, under the only stacked layers the app has (z-50: an open sheet and
+ * the focused skip link). Two layers of small flakes on repeating tiles. Each layer starts one tile
+ * above the viewport and moves down by exactly one tile, so the loop is seamless, and it animates
+ * `transform` only, so the phone's compositor moves it without repainting. Each layer has a fixed
+ * height (`100vh`, the large viewport), so iOS collapsing its toolbar mid-scroll does not resize it.
+ * A gentle sway returns to its start, keeping the loop seamless; the layers overhang the sides so it
+ * never shows an edge.
+ *
+ * Keep it decorative, so a flake never hides a number or a ✓ (UX lens, 2026-12-17): solid centre
+ * 4px or less, opacity 0.8 or less, at most one flake per ~5,000px² across both layers, and at
+ * least 10px/s.
+ */
+.xmas-snow {
+  --xmas-flake: rgb(150 172 196 / 0.8);
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  pointer-events: none;
+}
+.dark .xmas-snow {
+  --xmas-flake: rgb(255 255 255 / 0.7);
+}
+.xmas-snow::before,
+.xmas-snow::after {
+  content: '';
+  position: absolute;
+  left: -8px;
+  right: -8px;
+  background-repeat: repeat;
+  pointer-events: none;
+}
+.xmas-snow::before {
+  top: -240px;
+  height: calc(100vh + 240px);
+  background-image:
+    radial-gradient(circle at 18px 30px, var(--xmas-flake) 0 1.2px, transparent 2px),
+    radial-gradient(circle at 96px 12px, var(--xmas-flake) 0 1.2px, transparent 2px),
+    radial-gradient(circle at 170px 64px, var(--xmas-flake) 0 1.2px, transparent 2px),
+    radial-gradient(circle at 52px 118px, var(--xmas-flake) 0 1.2px, transparent 2px),
+    radial-gradient(circle at 210px 150px, var(--xmas-flake) 0 1.2px, transparent 2px),
+    radial-gradient(circle at 128px 196px, var(--xmas-flake) 0 1.2px, transparent 2px);
+  background-size: 240px 240px;
+  animation: xmas-snow-small 14s linear infinite;
+}
+.xmas-snow::after {
+  top: -360px;
+  height: calc(100vh + 360px);
+  background-image:
+    radial-gradient(circle at 40px 60px, var(--xmas-flake) 0 1.8px, transparent 2.6px),
+    radial-gradient(circle at 250px 24px, var(--xmas-flake) 0 1.8px, transparent 2.6px),
+    radial-gradient(circle at 150px 170px, var(--xmas-flake) 0 1.8px, transparent 2.6px),
+    radial-gradient(circle at 320px 240px, var(--xmas-flake) 0 1.8px, transparent 2.6px),
+    radial-gradient(circle at 80px 300px, var(--xmas-flake) 0 1.8px, transparent 2.6px),
+    radial-gradient(circle at 220px 330px, var(--xmas-flake) 0 1.8px, transparent 2.6px);
+  background-size: 360px 360px;
+  animation: xmas-snow-large 22s linear infinite;
+}
+@keyframes xmas-snow-small {
+  0% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(8px, 60px);
+  }
+  50% {
+    transform: translate(0, 120px);
+  }
+  75% {
+    transform: translate(-8px, 180px);
+  }
+  100% {
+    transform: translate(0, 240px);
+  }
+}
+@keyframes xmas-snow-large {
+  0% {
+    transform: translate(0, 0);
+  }
+  25% {
+    transform: translate(-6px, 90px);
+  }
+  50% {
+    transform: translate(0, 180px);
+  }
+  75% {
+    transform: translate(6px, 270px);
+  }
+  100% {
+    transform: translate(0, 360px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .xmas-snow {
+    display: none;
+  }
+}
+/* High-contrast modes drop backgrounds anyway; remove the strip and the snow rather than leave empty boxes. */
 @media (forced-colors: active) {
-  .xmas-lights {
+  .xmas-lights,
+  .xmas-snow {
     display: none;
   }
 }
 @media print {
-  .xmas-lights {
+  .xmas-lights,
+  .xmas-snow {
     display: none;
   }
 }
