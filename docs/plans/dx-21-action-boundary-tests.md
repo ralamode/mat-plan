@@ -143,25 +143,44 @@ suite.
 
 ### Row (e): replay
 
-No new binding field. The row runs for an action when its valid body carries a `clientId` (a
-`FormData` with a `clientId` entry, or an object with an own `clientId` key). Each writer mock answers
-its success value on both calls, as the real writer does on a replay (`ON CONFLICT` returns the first
-answer: AGENTS.md → Idempotency). It asserts:
+The row runs for an action whose valid body carries a top-level `clientId` (a `FormData` with a
+`clientId` entry, or an object with an own `clientId` key). Today that is the seven in the
+inventory. The derived set is compared with `REPLAYED_ACTIONS`, a sorted literal list in
+`apps/web/test/action-pins.ts`; an action may be listed there as not replayed only with a one-line
+reason beside it, so an opt-out is an edit a person reads, never a silent skip.
 
-1. both results are `toEqual`;
-2. each writer was called exactly twice, and the `clientId` it received is the body's on both calls
-   (found by deep-searching the writer's arguments for the body's value, so the row does not depend
-   on each writer's parameter shape);
-3. the second call took the same path as the first: every mocked DAL function was called as many
-   times on the second call as on the first, so no app-level "already done?" branch answered it.
+The body is built **once** (`validBody[name]()`) and the same value is sent twice: a body thunk that
+mints a fresh id per call would otherwise make every replay a first call.
 
-"One effect" is the database's half: the writer's `UNIQUE` + `ON CONFLICT` behaviour. That is proved
-in `db:verify` per writer, not here. PR 1 lists, for each action the row covers, the `db:verify` block
-that proves its writer's replay, and any writer without one becomes a finding in that PR.
+A writer's replay answer is not always its first answer. Real writers answer `replay` or
+`created: false` on a conflict, so a binding's writer may declare `replayAnswer`: the mock answers
+the success value on call 1 and `replayAnswer` on call 2. Where the writer's result has a
+discriminant that a replay changes, `replayAnswer` is required (the type says so per writer). An
+action that answers a replay before reaching its writer by design (setup, which finds the household
+already set up) declares `replay: 'before-writer'` and its expected second answer.
 
-`REPLAYED_ACTIONS`, a sorted literal list in `test/action-matrix.contract.test.ts`, pins which
-actions the row covers, compared with the derived set. An action that drops its `clientId` makes the
-list wrong, so the change is visible.
+On call 2 the row asserts:
+
+1. the session check (`sessionUserOrNull`), the limiter (`checkMutationLimit`) and the ownership
+   lookup ran again, each exactly once: a replay is a new request, re-authenticated and
+   re-authorized, never answered from memory of the first;
+2. the answer equals call 1's, or the binding's declared second answer;
+3. every writer that ran on either call received the body's `clientId` unchanged: the search looks
+   for a `clientId` **key** holding the body's value in the writer's arguments, not for the value
+   anywhere, so an id passed through under another name, or a re-minted one, is red. Writers that
+   did not run are not asserted (an action may choose between alternative writers).
+
+An action whose success is a `redirect` (addAthlete) reuses the household row's throw handling: the
+redirect's target is the answer compared across the two calls.
+
+"Same answer" holds within the caller's scope. "One effect" is the database's half, the writer's
+`UNIQUE` + `ON CONFLICT` behaviour, proved per writer in `db:verify` or in `lib/dal/*.test.ts`, not
+here. PR 1 lists, for each of the seven, the block that proves its writer's replay, including a
+replay from **another household** with the same `clientId` (it must not answer with the first
+household's row); a writer without one is a finding in that PR.
+
+The row's body is an exported function, `assertReplayAnswersAlike(binding, ctx)`, called by the
+contract test on fixtures the same way as row (d)'s.
 
 ### The integrity half (PR 2, after #1119)
 
