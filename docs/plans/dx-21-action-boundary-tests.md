@@ -64,19 +64,28 @@ refusal copy).
 
 ## Acceptance
 
-- Every action in every registry has a bad-body row that sends a body zod rejects and asserts the
-  action's exact refusal and that none of its writers ran. Omitting the body is a type error.
-- Every action whose valid body carries a `clientId` has a replay row: two calls with the same body
-  return equal results, and each writer received the same `clientId` both times (no app-level
-  dedupe, no re-minted id). Which actions those are is a pinned, sorted list, so an action that stops
-  carrying a `clientId` is an edit a person reads.
-- The matrix's self-test (`test/action-matrix.contract.test.ts`) shows each new row going red on a
-  fixture action that skips zod, one that mints its own `clientId`, and one whose answer differs
-  between two identical calls.
-- A PR that edits the matrix's machinery waits for the maintainer's approval (`.github/verifier-paths`).
+- Every action in every registry has a bad-body row. It sends the action's valid body with exactly
+  one key changed, asserts the action's exact refusal, and asserts that nothing past zod ran: no
+  ownership lookup, no writer of the module (`ALL_WRITERS`), no `redirect`, `revalidatePath` or
+  `refresh`. Omitting the binding's `invalid` is a type error, pinned by `@ts-expect-error` in
+  `test/action-matrix.test.ts`.
+- Every action whose valid body carries a top-level `clientId` has a replay row: two calls with one
+  body built once; on the second call the session, the limiter and the ownership lookup run again;
+  the two answers are equal (or the second equals the binding's declared replay answer); and every
+  writer that ran received the body's `clientId` unchanged both times. Which actions those are is a
+  pinned, sorted list in `apps/web/test/action-pins.ts`, so an action that stops carrying a
+  `clientId` is an edit a person reads.
+- The two rows' bodies are exported assertion functions. The matrix's self-test
+  (`test/action-matrix.contract.test.ts`) calls each one on a fixture action and expects it to
+  throw: one that skips zod, one that reaches a writer before zod, one that mints its own
+  `clientId`, and one whose second answer differs from its first.
+- Every binding's `fn` is the module's own export (identity, not name), so a stub cannot stand in.
+- The pins a PR could otherwise loosen (excluded, principal-scoped, household-scoped, replayed) live
+  in `apps/web/test/action-pins.ts`, which PR 2 makes a verifier path together with the matrix's
+  machinery. What that buys, and the gate it is not yet: "The integrity half".
 - A checker run from main's copy fails a PR in which a `'use server'` module has no registry beside
-  it, or a test beside it that never calls `describeActionMatrices` with that registry, or exports an
-  action its registry does not name.
+  it, or a test beside it that never calls `describeActionMatrices` with that registry at top level,
+  or exports anything its registry does not name, or a registry entry marked `excluded`.
 
 ## The design, and why not a name-matching script
 
@@ -91,27 +100,46 @@ under review cannot edit it.
 
 ### Row (d): bad body
 
-`BindingBase` gains a required field:
+`BindingBase` gains a required field, typed per envelope through `ShapeBinding` so a form action's
+`invalid` is a `FormData` mutation and its answer an `ActionState`, and a contract action's an
+object mutation and a `ContractResult`:
 
 ```ts
-/** A body zod rejects, and the action's whole answer to it. Required: a missing one is a type error. */
-readonly invalid: { readonly body: () => FormData | object; readonly answer: Result };
+/**
+ * The one key to break in the valid body, and the action's whole answer to it. Required: a
+ * missing one is a type error (pinned in `test/action-matrix.test.ts`).
+ */
+readonly invalid: { readonly key: string; readonly value: unknown; readonly answer: Result };
 ```
 
-The row: session as the module's principal, limiter allows, ownership lookup answers as for the valid
-body; call the action with `invalid.body()`; expect `toEqual(invalid.answer)`; expect every writer in
-`binding.writers` not to have been called. Two guards against a row that proves nothing:
+The row builds the invalid body from the valid one: it calls `validBody[name]()` once and replaces
+(or, for `value: undefined`, deletes) exactly the one `key`. A binding never builds a bad body from
+scratch, so the only difference the action can see is the one the schema reads.
 
-- **The invalid body must differ from the valid one only where zod reads it.** Bindings build it as
-  `validBody` with one field broken (a wrong type, an empty required string, a missing key), never
-  from scratch, so the refusal can only come from the schema. A body that is refused for a different
-  reason (a foreign profile id) answers `notFound`, not the invalid answer, and the row is red.
-- **The answer is the exact envelope**, not `ok: false`. A form action's invalid answer is its
-  `ActionState` refusal copy; a contract action's is `{ ok: false, reason: 'invalid' }` (`INVALID`
-  in `programs/actions.ts`). An action that reaches its writer and fails there answers differently.
+With the session as the module's principal and the limiter allowing, the row calls the action and
+asserts, mechanically:
 
-One body per action, not a list: the row proves that zod runs before the writer. What each schema
+1. the answer is `toEqual(invalid.answer)`: the exact envelope, not `ok: false`;
+2. the ownership lookup the scope rows use was **not called**;
+3. **no** writer in `ALL_WRITERS` (every module writer, not the binding's own list) was called;
+4. `redirect`, `revalidatePath` and `refresh` were not called.
+
+So the refusal is proved to come before the action's first database read, not inferred from its
+wording. Several zod refusals share copy with the not-found answer by design; checks 2 to 4 tell
+them apart, and a body refused by the ownership lookup instead of zod is red on check 2.
+
+The answers are not one shape. A form action's is its `ActionState` refusal copy; a contract
+action's is `{ ok: false, reason: 'invalid' }` (`INVALID` in `programs/actions.ts`), except where the
+module answers otherwise (`bad_value` for a row write, setup's own refusal). The binding states the
+exact one; the row does not guess.
+
+One body per action, not a list: the row proves that zod runs before anything else. What each schema
 rejects is the schema's own unit test (`packages/shared`), not the boundary matrix's.
+
+The row's body is an exported function, `assertRefusesInvalidBody(binding, ctx)`, which
+`describeMatrixRows` wraps in an `it`. The contract test calls it directly on fixtures and expects
+it to throw, which is the only way a test can watch a row go red without a failing test in the
+suite.
 
 ### Row (e): replay
 
