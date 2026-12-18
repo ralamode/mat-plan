@@ -18,3 +18,29 @@ pnpm-workspace.yaml
 package.json
 apps/*/package.json
 packages/*/package.json
+# The Server Action boundary matrix and what it rests on (docs/plans/dx-21-action-checker.md, section
+# 4). action-wiring.test.ts reads the literal paths here: no module's test may mock one.
+apps/web/test/server-actions.json
+apps/web/test/action-wiring.test.ts
+apps/web/test/action-matrix.ts
+apps/web/test/action-matrix.test.ts
+apps/web/test/action-matrix.contract.test.ts
+apps/web/test/action-pins.ts
+apps/web/test/action-registry.ts
+apps/web/test/action-boundaries.ts
+apps/web/test/source-scan.ts
+apps/web/test/import-graph.ts
+apps/web/test/server-only-stub.ts
+apps/web/vitest.config.*
+apps/web/tsconfig.json
+apps/web/next.config.*
+apps/web/.babelrc*
+apps/web/.babelrc*/**
+apps/web/babel.config.*
+apps/web/babel.config.*/**
+apps/web/vercel.*
+apps/web/app/p/[profileId]/mutating-actions.ts
+apps/web/app/p/[profileId]/mutating-actions.test.ts
+packages/shared/src/test-support/comments.ts
+packages/shared/tsconfig.json
+packages/db/tsconfig.json

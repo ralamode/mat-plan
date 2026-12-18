@@ -11,10 +11,6 @@ import {
   PRACTICE_MINUTES_MIN,
   type EditPracticeInput,
 } from '@mat-plan/shared';
-import { existsSync } from 'node:fs';
-import { basename, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // INTEGRATION TIER (see docs/definition-of-done.md → Test pyramid). These exercise
@@ -136,20 +132,10 @@ import * as profilesModule from '@/lib/dal/profiles';
 import * as actions from './actions';
 // ⚠️ `app/p/profile-actions.ts`'s four actions were imported here from PROF-1 a-r until FAM-1 step
 // 0b, because this file's matrices ran over every module. Each module's own test runs them now, so
-// this file imports only the module it sits beside. The cross-module checks at the end read the
-// merged registry and the source on disk, never another module's functions.
+// this file imports only the module it sits beside. The checks across modules are in
+// `test/action-wiring.test.ts` (DX-21).
 import { ACTION_REGISTRY } from './actions.registry';
-import { excludedActionNames } from './mutating-actions';
 import { describeActionMatrices, writer } from '@/test/action-matrix';
-import { EXCLUDED_ACTIONS } from '@/test/action-pins';
-import { MUTATING_ACTIONS, REGISTRY_SHARDS, registryFilesOnDisk } from '@/test/action-registry';
-import {
-  code,
-  exportedActionNames,
-  serverActionModules,
-  USE_SERVER_RE,
-  WEB_DIR,
-} from '@/test/source-scan';
 
 // A valid tile-supplied public id (UUIDv7). The DAL re-validates it server-side;
 // the action must thread it through to both the ownership check and revalidate path.
@@ -160,9 +146,6 @@ const PRINCIPAL = E2E_SESSION_BYPASS_USER;
 
 /** The item id in `logCheckinEntries`' replay answer; the action reads only the outcome. */
 const REPLAYED_CLIENT_ID = '019826b4-0000-7000-8000-0000000000ad';
-
-/** A real call of the shared matrices, as a module's sibling test must make. */
-const MATRIX_CALL = /\bdescribeActionMatrices\s*\(\s*\{/;
 
 const initial: ActionState = { ok: false, error: null };
 
@@ -886,157 +869,6 @@ describe('editBodyweightAction — a blank clears, bounded by the row’s own da
     expect(res.ok).toBe(false);
     expect(res.fieldErrors?.value).toEqual([BODYWEIGHT_COPY.blankSave]);
     expect(clearBodyweightEntry).not.toHaveBeenCalled();
-  });
-});
-
-/**
- * AUTH-1 1b-bis. The bindings being keyed by the registry's names means a module's matrix cannot
- * SKIP an action in its registry — that is a type error. This closes the other direction: an action
- * added to a Server Action module and never added to a registry would be invisible to every
- * boundary suite, which is exactly the hole `docs/features/write-path.md` invariant 1 admitted in
- * writing ("only if you add it to that suite: do").
- *
- * It reads each module's SOURCE rather than its exports because `actions.ts` is mocked to the
- * eyeballs in this file — importing it for reflection would return the mocks, not the real surface.
- */
-/**
- * 🔴 **The registry matches EVERY Server Action module on disk, not just this one (WP-1).**
- *
- * Until WP-1 this `describe` hard-coded `actions.ts` in its own directory. That made the whole
- * refusal apparatus single-module by construction: `ALL_ACTIONS` is built from the registry's keys,
- * every `it.each(ALL_ACTIONS)` iterates it, and nothing forced a SECOND module's exports into the
- * registry. So a new `app/p/*-actions.ts` could be added, pass the pinned module list, pass the
- * source-text boundary guard — and face **no** unauth, rate-limit, wrong-household or
- * byte-identical-refusal test at all. The source guard proves the call is PRESENT, not that it runs
- * before the DAL, so that was the only thing covering it.
- *
- * Reading the scan instead closes it, and does so in the direction that matters: an exported action
- * missing from the registry fails here, and once it is in the registry `ActionBindings` forces a
- * binding, and every matrix runs it. **Detecting an unlisted module would NOT have been enough** —
- * that is bookkeeping, and the action would still be untested. This is why PROF-1 a-r was gated on
- * WP-1: it registered `renameAthleteAction` while that function lives in `app/p/profile-actions.ts`,
- * which would have made the old assertion fail with 8 keys against 7 exports.
- *
- * 🔴 **FAM-1 step 0b: the registry is COMPOSED now, and the chain above has one more link.**
- * `MUTATING_ACTIONS` is the merge of each module's own `*.registry.ts`
- * (`@/test/action-registry`), and the matrices run in each module's own test rather than in this
- * file. So "once it is in the registry, every matrix runs it" holds only if the module's test really
- * calls the matrices over that registry. Three things carry that, and the last `it`s below are the
- * part that is new:
- *
- * 1. the equality here — every exported action is in the merged registry;
- * 2. the type at each `describeActionMatrices` call — every registry entry has a binding and a body;
- * 3. **every module has its registry beside it and a test beside it that calls
- *    `describeActionMatrices`** — a source guard, because one test file cannot observe that another
- *    ran. The call takes the module from the test's own path and checks the registry it is handed
- *    is the sibling file's object, so the presence of the call is all this needs to establish.
- */
-describe('the registry matches every Server Action module on disk (WP-1)', () => {
-  const modules = serverActionModules();
-
-  it('the scan finds at least one module, so nothing below is vacuous', () => {
-    expect(modules.length).toBeGreaterThan(0);
-  });
-
-  it('every scanned module really carries the directive', () => {
-    for (const m of modules) expect(USE_SERVER_RE.test(code(m))).toBe(true);
-  });
-
-  it('the exported actions across all modules are exactly the registry keys', () => {
-    const onDisk = modules.flatMap((m) => exportedActionNames(m)).sort();
-    expect(onDisk).toEqual(Object.keys(MUTATING_ACTIONS).sort());
-  });
-
-  it('the detector is not vacuous — it finds a name that is really there', () => {
-    expect(modules.flatMap((m) => exportedActionNames(m))).toContain('logBodyweightAction');
-  });
-
-  /**
-   * ⚠️ Pinned EMPTY, the `ALLOWLIST` idiom. Exclusion is a member of the registry union, so a
-   * household-addressed action cannot be excluded as a matter of type — but nothing stops a
-   * `profile` one being excused, so the list is asserted rather than assumed. Every future entry is
-   * an edit to this line, read by a human.
-   */
-  it('no action is excluded from the matrices', () => {
-    expect(excludedActionNames(MUTATING_ACTIONS)).toEqual(EXCLUDED_ACTIONS);
-  });
-
-  /**
-   * A name exported by two modules would make the registry ambiguous and silently drop one from the
-   * sorted equality above. Cheap to pin, impossible to debug if it ever happens.
-   */
-  it('no action name is exported by two modules', () => {
-    const names = modules.flatMap((m) => exportedActionNames(m));
-    expect(names.length).toBe(new Set(names).size);
-  });
-
-  /**
-   * The same hazard on the registry side, new with the merge: `MUTATING_ACTIONS` is a plain
-   * `Object.assign` of the modules' registries, so a name two registries both carry would collapse
-   * to one entry, the later one's refusal and scope winning without a word.
-   */
-  it('no action name is registered by two modules', () => {
-    const counted = REGISTRY_SHARDS.reduce((n, s) => n + Object.keys(s.registry ?? {}).length, 0);
-    expect(counted).toBe(Object.keys(MUTATING_ACTIONS).length);
-  });
-
-  describe('each module carries its own registry and runs the matrices over it (FAM-1 step 0b)', () => {
-    it('the shards are the scanned modules, one for one', () => {
-      expect(REGISTRY_SHARDS.map((s) => join(WEB_DIR, s.module)).sort()).toEqual(
-        [...modules].sort(),
-      );
-      expect(REGISTRY_SHARDS.length).toBeGreaterThan(1);
-    });
-
-    it('every module has its registry file beside it, exporting ACTION_REGISTRY', () => {
-      expect(
-        REGISTRY_SHARDS.filter((s) => s.registry === null).map((s) => s.registryFile),
-        'a Server Action module with no registry: add this file beside it, exporting ' +
-          '`ACTION_REGISTRY` (the rule is in app/p/[profileId]/mutating-actions.ts)',
-      ).toEqual([]);
-    });
-
-    it('no registry file is left without a module (it would register nothing, silently)', () => {
-      const expected = new Set(REGISTRY_SHARDS.map((s) => s.registryFile));
-      expect(registryFilesOnDisk().length).toBeGreaterThan(1);
-      expect(registryFilesOnDisk().filter((f) => !expected.has(f))).toEqual([]);
-    });
-
-    /**
-     * 🔴 The link the merge added. An action in a registry is driven only if its module's test
-     * calls the matrices, and no assertion in this file can see another file's tests run. So each
-     * module's sibling test is read: it must exist, call `describeActionMatrices`, and hand it the
-     * registry imported from the sibling file. Comments are stripped, so a call in a docblock
-     * (this file has one) satisfies nothing.
-     */
-    it.each(REGISTRY_SHARDS.map((s) => [s.module, s] as const))(
-      '%s — the test beside it runs the matrices over its registry',
-      (_module, shard) => {
-        const testFile = join(WEB_DIR, shard.testFile);
-        expect(existsSync(testFile), `${shard.testFile} must exist`).toBe(true);
-        const src = code(testFile);
-        expect(src, `${shard.testFile} must call describeActionMatrices`).toMatch(MATRIX_CALL);
-        expect(
-          src,
-          `${shard.testFile} must pass its own path, so the module is not a choice`,
-        ).toMatch(/\btestFile:\s*import\.meta\.url\b/);
-        const registryModule = `./${basename(shard.registryFile).replace(/\.ts$/, '')}`;
-        expect(
-          src.includes(`import { ACTION_REGISTRY } from '${registryModule}'`),
-          `${shard.testFile} must import ACTION_REGISTRY from '${registryModule}'`,
-        ).toBe(true);
-        expect(src, `${shard.testFile} must drive that registry`).toMatch(
-          /\bregistry:\s*ACTION_REGISTRY\b/,
-        );
-      },
-    );
-
-    it('the call detector is not vacuous: it sees this file’s call, and an import is not a call', () => {
-      expect(code(fileURLToPath(import.meta.url))).toMatch(MATRIX_CALL);
-      expect("import { describeActionMatrices } from '@/test/action-matrix';").not.toMatch(
-        MATRIX_CALL,
-      );
-    });
   });
 });
 
