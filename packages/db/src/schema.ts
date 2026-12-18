@@ -178,6 +178,12 @@ export const households = pgTable('households', {
 
 /** One live membership per Clerk account; also the setup writer's race backstop (spec K13). */
 export const HOUSEHOLD_MEMBER_CLERK_USER_UNIQUE_INDEX = 'uq_household_members_clerk_user';
+/** The 13+ statement's version is one of `AGE_STATEMENT_VERSIONS` (db:verify pins the two). */
+export const HOUSEHOLD_MEMBER_AGE_STATEMENT_VERSION_CHECK =
+  'household_members_age_statement_version_check';
+/** The 13+ statement's version and time are both set, or both NULL. */
+export const HOUSEHOLD_MEMBER_AGE_STATEMENT_PAIR_CHECK =
+  'household_members_age_statement_pair_check';
 
 /**
  * AUTH-1 1b — which Clerk account belongs to which household. **Ships DARK: nothing reads it.**
@@ -221,6 +227,22 @@ export const householdMembers = pgTable(
     // that will be live when the resolver reads it.
     clerkUserId: text('clerk_user_id').notNull(),
     role: text('role').notNull(), // mirrors HOUSEHOLD_ROLES in @mat-plan/shared
+    // ── The adult's 13+ statement (Beta 1 13+ PR 3, `a13m`; spec § Delta 10 items 3 and 4) ──
+    // Plan: `docs/plans/beta1-audience-13-plus-statement.md`. **Ships DARK: no writer, no reader**
+    // until 13+ PR 5's setup tick (`apps/web/lib/age-statement-is-dark.test.ts` holds that).
+    //  - D1: one statement per membership row, so a login with two memberships carries two.
+    //  - D2: the version is a short id from `AGE_STATEMENT_VERSIONS` (a CHECK, pinned in db:verify);
+    //    the time is the database's `now()` in the writer's transaction, never a client clock. Its
+    //    own column, though it equals `created_at` on every row a writer fills: `created_at` is when
+    //    the row was made (for a claimed adult, the operator's bind), this is when the adult agreed.
+    //  - D3: written only by the membership's own insert, at setup and at join. The corrections
+    //    (`household-claim`, `create-household`) write NULL; no database rule forces a statement on a
+    //    new row, because the database cannot tell setup from a claim.
+    //  - D4: kept until the household is deleted. A removed member's hidden row keeps it.
+    //  - D5: a restore carries none; the restored owner is bound back by hand.
+    // NULL/NULL is the recorded gap: a household set up before the tick, or an adult bound by hand.
+    ageStatementVersion: text('age_statement_version'),
+    ageStatementAt: timestamp('age_statement_at', { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
@@ -240,6 +262,14 @@ export const householdMembers = pgTable(
     // accepted set to HOUSEHOLD_ROLES via assertCheckCoversConst — the sessions_day_role_check
     // pattern, NOT profiles_kind_check, which is the one enum CHECK here with no such assertion.
     check('household_members_role_check', sql`${t.role} in ('owner','member')`),
+    // Inlines AGE_STATEMENT_VERSIONS (a CHECK can't import a const); db:verify pins it with
+    // assertCheckCoversConst. A new wording widens this CHECK in its own migration, before any
+    // build sends the new id (D2: two deploys).
+    check(HOUSEHOLD_MEMBER_AGE_STATEMENT_VERSION_CHECK, sql`${t.ageStatementVersion} in ('v1')`),
+    check(
+      HOUSEHOLD_MEMBER_AGE_STATEMENT_PAIR_CHECK,
+      sql`(${t.ageStatementVersion} is null) = (${t.ageStatementAt} is null)`,
+    ),
   ],
 );
 

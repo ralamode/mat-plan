@@ -41,6 +41,8 @@ export * from './bodyweight';
 // schemas are the `/program/writes` subpath; their types come through `./program`.
 export * from './soft-notes';
 export * from './setup-shapes';
+// Beta 1 13+ PR 3 (a13m): the adult's 13+ statement, its versions and wording.
+export * from './age-statement';
 export * from './practice-shapes';
 export * from './clear-day-shapes';
 export * from './strength';
