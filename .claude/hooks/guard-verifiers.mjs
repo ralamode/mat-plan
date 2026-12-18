@@ -29,8 +29,8 @@
  *     and any GraphQL query this hook cannot read (from a file, stdin or a shell expansion);
  *   - removing the label (`gh pr|issue edit --remove-label`, `gh label delete|edit`), disabling the
  *     two workflows, cancelling, re-running or deleting their runs, `gh alias set|import`;
- *   - `git push` from this repository to `main` (any refspec form, `--all`, `--mirror`, a bare push
- *     from `main`).
+ *   - `git push` from this repository to `main` (a refspec on the command line, globs and `:`
+ *     included, `--all`, `--mirror`, a bare push from `main`; not a push target set in git config).
  * An Edit/Write to a verifier path in this repository gets a notice (a system message, no
  * decision), in every session (maintainer, 2026-12-18).
  *

@@ -24,7 +24,7 @@ This PR makes both deterministic:
   when someone removes it. No judgement, no agent.
 - **(ii) A local hook refuses the agent's side.** `.claude/hooks/guard-verifiers.mjs`, a
   `PreToolUse` hook in every agent session of this project whatever account it runs as, denies
-  merging a verifier pull request without the maintainer's recorded approval for its current head,
+  merging a verifier pull request without the maintainer's recorded approval (on the head it reads),
   approving one, approving the `verifier-change` environment, and the calls that would dismantle (b)
   or the label (the ruleset, branch protection, environments, the workflow, the label itself). An
   edit to a verifier path is surfaced before it happens (a notice; decision 1).
