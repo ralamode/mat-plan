@@ -66,13 +66,14 @@ refusal copy).
 
 - Every action in every registry has a bad-body row. It sends the action's valid body with exactly
   one key changed, asserts the action's exact refusal, and asserts that nothing past zod ran: no
-  ownership lookup, no writer of the module's pinned writer modules, no `redirect`, `revalidatePath` or
+  ownership lookup, no pinned writer (`WRITER_FNS`) or other mocked export of its module, no `redirect`, `revalidatePath` or
   `refresh`. Omitting the binding's `invalid` is a type error, pinned by `@ts-expect-error` in
   `test/action-matrix.test.ts`.
 - Every action whose valid body carries a top-level `clientId` has a replay row: two calls with one
   body built once; on the second call the session, the limiter and the ownership lookup run again;
-  the two answers are equal (or the second equals the binding's declared replay answer); and every
-  writer that ran received the body's `clientId` unchanged both times. Which actions those are is a
+  the two answers are equal (or the second equals the binding's declared replay answer); at least
+  one pinned writer ran on each call; and every pinned writer that ran received the body's
+  `clientId` unchanged both times. Which actions those are is a
   pinned, sorted list in `apps/web/test/action-pins.ts`, so an action that stops carrying a
   `clientId` is an edit a person reads.
 - The two rows' bodies are exported assertion functions. The matrix's self-test
@@ -128,9 +129,13 @@ asserts, mechanically, side effects first so a probe fails on the check that nam
 1. the scope's ownership lookup was **not called**. The lookup is per scope: `profile` actions read
    `getProfileByPublicId`; a `household` action's lookup is its writer (which is why each
    household `scopeMiss` mocks the writer), so check 2 covers it; a `principal` action has none;
-2. **no** writer of the module was called. The set is the module's **pinned writer modules**
-   (`WRITER_MODULES` in `action-pins.ts`, below): every function export of each, all mocked by the
-   module's test. It is not the union of the bindings' own `writers` lists (`ALL_WRITERS`,
+2. **no** pinned writer ran, and no other mocked export of a pinned writer's module ran. Writers
+   are pinned as **functions**, not modules (`WRITER_FNS` in `action-pins.ts`, below): a module
+   that holds a writer also holds reads (`@/lib/dal/profiles` exports `getProfileByPublicId`,
+   `lib/dal/profiles.ts:186`, beside `updateProfileRoutine`), so "every export is a writer" would
+   be false. This check is wider than the pin on purpose: every export of a pinned writer's module
+   that is a mock function must not have run, so a bad body that reaches a read is red as well. It
+   is not the union of the bindings' own `writers` lists (`ALL_WRITERS`,
    `test/action-matrix.ts:377`), which a PR can thin by binding decoys;
 3. `redirect`, `revalidatePath` and `refresh` were not called;
 4. the answer is `toEqual(invalid.answer)`: the exact envelope, not `ok: false`.
@@ -182,13 +187,16 @@ On call 2 the row asserts:
    action is re-authorized by its writer, which check 3 requires to run; a `principal` action
    (setup) has no lookup;
 2. the answer equals call 1's, or the binding's declared second answer;
-3. every writer that ran on either call received the body's `clientId` unchanged: the search looks
-   for a `clientId` **key** holding the body's value in the writer's arguments, not for the value
-   anywhere, so an id passed through under another name, or a re-minted one, is red. **At least one
-   writer from the module's pinned writer modules must have run on each call**, unless the binding
-   declares `replay: 'before-writer'` (then call 2 must run none). Writers that did not run are not
-   asserted (an action may choose between alternative writers), but "none ran" is red, so decoy
-   bindings cannot turn the check into a no-op.
+3. every pinned writer (`WRITER_FNS`) that ran on either call received the body's `clientId`
+   unchanged: the search looks for a `clientId` **key** holding the body's value in the writer's
+   arguments, not for the value anywhere, so an id passed through under another name, or a
+   re-minted one, is red. **At least one pinned writer of the module must have run on each call**,
+   unless the binding declares `replay: 'before-writer'` (then call 2 must run none). Writers that
+   did not run are not asserted (an action may choose between alternative writers), but "none ran"
+   is red, so decoy bindings cannot turn the check into a no-op. The check ranges over the pinned
+   functions only: the profile lookup and the revalidate helpers (`refreshPrograms`,
+   `refreshAssignment`, `lib/dal/program/revalidate.ts:16,25`) run on the success path with no
+   `clientId`, so they are neither asked to carry one nor able to meet the floor.
 
 An action whose success is a `redirect` (addAthlete) reuses the household row's throw handling: the
 redirect's target is the answer compared across the two calls.
@@ -215,15 +223,16 @@ right name, list a decoy writer, or shorten `REPLAYED_ACTIONS`. PR 1 closes them
 - **Identity, not name.** `describeActionMatrices` takes the module's namespace
   (`import * as actions from './actions'`) and asserts `bindings[n].fn === module[n]` for every name; today it checks
   only `fn.name === n`, which a stub named to match passes.
-- **`WRITER_MODULES`**, in the same file: per action module, the sorted specifiers of the DAL and
-  writer modules it imports (`@/lib/dal/...`, `@mat-plan/db/...`). The matrix imports each as a
-  namespace and treats every function export as a writer, so rows (d) and (e) do not depend on what
-  the bindings list. PR 2's checker confirms the list against the module's own imports.
+- **`WRITER_FNS`**, in the same file: per action module, the sorted `[specifier, exportName]`
+  pairs of the functions that write. A read or a revalidate helper that sits in the same module is
+  not pinned. `describeActionMatrices` imports each specifier as a namespace and reads the named
+  export, so rows (d) and (e) do not depend on what the bindings list. PR 2's checker confirms the
+  pin against the module's imports (below).
 - **The comparisons move with the lists.** A guarded list is worth nothing if the line that compares
   against it sits in a file every PR edits. So `describeActionMatrices` itself (in
   `action-matrix.ts`, a PR 2 verifier path) asserts, for the registry it is given: no `excluded`
   entry, each entry's scope and limit policy equal to the pins, the derived replayed set equal to
-  `REPLAYED_ACTIONS` for that module, and the module's writer namespaces equal to `WRITER_MODULES`.
+  `REPLAYED_ACTIONS` for that module, and every function named in the module's `WRITER_FNS` entry present in its specifier's namespace.
   The literal pins in `mutating-actions.test.ts:91,116,143,199` and `actions.test.ts:886` are
   deleted, not re-pointed; the per-module tests only call the matrix.
 
@@ -272,7 +281,8 @@ right name, list a decoy writer, or shorten `REPLAYED_ACTIONS`. PR 1 closes them
      A specifier is resolved before it is compared: relative to the test's directory, the `@/`
      alias to `apps/web/` (as `vitest.config.ts` sets it), with or without an extension or
      `/index`;
-   - the module's imports from `@/lib/dal/` and `@mat-plan/db` equal its `WRITER_MODULES` entry.
+   - every specifier in the module's `WRITER_FNS` entry is one the module imports, and every name
+     pinned under it is one the module imports from it.
      It prints each failure as `JSON.stringify(path)` and a reason, never a raw path (a file name
      cannot inject a `::error::` annotation), and exits 1. It does not prove the rows run at
      runtime; the vitest JSON-reporter proof that they did is filed as a tech-debt row.
@@ -291,17 +301,17 @@ for the maintainer. Neither PR here claims more than that.
 
 **PR 1 — the rows and the pins** (`test/` and the six module tests; no CI change):
 
-| Path                                                            | Change     | What & why                                                                                                                                                      |
-| --------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web/test/action-matrix.ts`                                | EDIT       | `invalid` and the writers' `replayAnswer` on the binding; rows (d) and (e) as exported assertion functions; `fn` identity against the module namespace.         |
-| `apps/web/test/action-pins.ts`                                  | NEW        | The sorted pin lists: excluded, principal, household, row-write limit, replayed.                                                                                |
-| `apps/web/test/action-matrix.contract.test.ts`                  | EDIT       | Four fixtures that must make the rows throw: no zod, a writer before zod, a re-minted `clientId`, a differing second answer. The derived replay set vs the pin. |
-| `apps/web/test/action-matrix.test.ts`                           | EDIT       | `@ts-expect-error` pins: a binding without `invalid`, a form `invalid` on a contract action and the reverse, a discriminated writer without `replayAnswer`.     |
-| six `*.test.ts` beside the action modules                       | EDIT       | An `invalid` per action (25), `replayAnswer` where owed, the module namespace passed in. Hand-written bad-body and replay tests stay.                           |
-| `app/p/[profileId]/mutating-actions.test.ts`, `actions.test.ts` | EDIT       | Their pins import from `action-pins.ts` instead of repeating the literals.                                                                                      |
-| `app/p/[profileId]/use-server-exports.test.ts`                  | EDIT       | Drops `export default async function` from the allowed forms (the matrix cannot see it).                                                                        |
-| `docs/features/write-path.md`                                   | EDIT       | Invariant 1 names rows (d) and (e) and the pins file. Corrects "a new module adds three files and edits none": the pinned lists are hand-edited.                |
-| `docs/plan.md`, changelog fragment                              | EDIT / NEW | DX-21's row ✅ for PR 1.                                                                                                                                        |
+| Path                                                            | Change     | What & why                                                                                                                                                                                                                                           |
+| --------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/test/action-matrix.ts`                                | EDIT       | `invalid` and the writers' `replayAnswer` on the binding; rows (d) and (e) as exported assertion functions; `fn` identity against the module namespace.                                                                                              |
+| `apps/web/test/action-pins.ts`                                  | NEW        | The sorted pin lists: excluded, principal, household, row-write limit, replayed.                                                                                                                                                                     |
+| `apps/web/test/action-matrix.contract.test.ts`                  | EDIT       | Four fixtures that must make the rows throw: no zod, a writer before zod, a re-minted `clientId`, a differing second answer; one that must pass: a read in a pinned writer's module that runs with no `clientId`. The derived replay set vs the pin. |
+| `apps/web/test/action-matrix.test.ts`                           | EDIT       | `@ts-expect-error` pins: a binding without `invalid`, a form `invalid` on a contract action and the reverse, a discriminated writer without `replayAnswer`.                                                                                          |
+| six `*.test.ts` beside the action modules                       | EDIT       | An `invalid` per action (25), `replayAnswer` where owed, the module namespace passed in. Hand-written bad-body and replay tests stay.                                                                                                                |
+| `app/p/[profileId]/mutating-actions.test.ts`, `actions.test.ts` | EDIT       | Their pins import from `action-pins.ts` instead of repeating the literals.                                                                                                                                                                           |
+| `app/p/[profileId]/use-server-exports.test.ts`                  | EDIT       | Drops `export default async function` from the allowed forms (the matrix cannot see it).                                                                                                                                                             |
+| `docs/features/write-path.md`                                   | EDIT       | Invariant 1 names rows (d) and (e) and the pins file. Corrects "a new module adds three files and edits none": the pinned lists are hand-edited.                                                                                                     |
+| `docs/plan.md`, changelog fragment                              | EDIT / NEW | DX-21's row ✅ for PR 1.                                                                                                                                                                                                                             |
 
 **PR 2 — the integrity checker** (after #1119 is on main; carries `verifier-change`):
 
