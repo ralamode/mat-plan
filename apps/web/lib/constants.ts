@@ -269,7 +269,7 @@ export const PRIVACY_LINK_LABEL = 'What this app stores';
  * (home) and privacy link** — `SiteFooter` is suppressed on this subtree. ⚠️ An earlier draft of this
  * line said "the footer", which is exactly wrong on the one route where the footer is `null`.
  *
- * `processor` + `privacyLink` are the lit state only, and they are DISCLOSURE AT THE DECISION POINT:
+ * `processor` (lit state only) + `privacyLink` (both states) are DISCLOSURE AT THE DECISION POINT:
  * the footer's "Privacy notice" link is chrome below a vendor card, Google's own consent screen
  * appears only AFTER the tap and is skipped for a returning account, and Clerk's "Secured by Clerk"
  * badge is a vendor's branding, not our disclosure. The link is labelled by what it ANSWERS rather
