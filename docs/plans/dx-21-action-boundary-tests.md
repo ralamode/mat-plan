@@ -268,15 +268,25 @@ right name, list a decoy writer, or shorten `REPLAYED_ACTIONS`. PR 1 closes them
    it: it checks the whole tree, not a diff, and never calls `defaultBase()` (which exits 2 on an
    empty base under `GITHUB_ACTIONS`), so the `quality` step needs no `env:`. It lists files with
    `git ls-files -z --full-name --literal-pathspecs` through `execFileSync` (no shell). It has its
-   **own tokenizer**, which emits typed tokens (comment, string, template, code); it cannot reuse
+   **own tokenizer**, which emits typed tokens (comment, string, template, regex, code); it cannot reuse
    `stripComments` (that loads `typescript`, and main's copy must not load the PR's dependencies).
    The directive and import specifiers are matched as **whole string tokens**; code patterns
    (`describeActionMatrices({`, `vi.mock(`) are matched in code tokens only, so text inside a
-   comment, string or template never counts. It **fails closed**:
-   - any tracked file, anywhere in the repo, with a line that is only a `'use server'` or
-     `"use server"` directive (after tokenizing) is a module; a module outside the registered set,
-     or with the directive anywhere in its prologue rather than first, or inline in a function, is
-     red, not skipped. A floor guards the vacuous pass: every `*.registry.ts` beside a source file
+   comment, string or template never counts. A `/` is a regex literal when the previous significant
+   token cannot end an expression (an operator, `(`, `,`, `=`, `:`, `[`, `!`, `&`, `|`, `?`, `{`,
+   `}`, `;`, a keyword such as `return`, or the start of the file), and division otherwise; a
+   template's `${ … }` is tokenized as code, nested to any depth. A file the tokenizer cannot finish
+   (an unterminated string, template, regex or comment, or an unbalanced `${`) is red, not skipped.
+   The self-test carries `use-server-exports.test.ts:87` verbatim
+   (`const RAW_DIRECTIVE = /^\s*['"]use server['"]/;`), the line a quote-only tokenizer loses its
+   place on. It **fails closed**:
+   - a directive is a string token whose value is exactly `use server`, standing as its own
+     statement: the previous significant token is the start of the file, `{`, `;` or another
+     directive, and the next is `;`, `}` or a line break. It need not be alone on its line, so
+     `async () => { 'use server'; … }` counts. Any tracked file, anywhere in the repo, whose
+     first statement is one is a module; a module outside the registered set is red, and so is a
+     directive anywhere else (later in the prologue, or inside a function body, inline actions
+     included), not skipped. A floor guards the vacuous pass: every `*.registry.ts` beside a source file
      must have found its module, so a tokenizer that finds no directives is red, not green;
    - a module's `<name>.registry.ts` and `<name>.test.ts` exist beside it, and none of the three is
      a symlink, read from the index (`git ls-files -s -z`, mode `120000`), not `lstat`: the runner
