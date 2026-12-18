@@ -2121,7 +2121,10 @@ data, on their own verified channel; an under-18 athlete's copy goes only to an 
 it since FAM-1 14b), no per-athlete prescribed targets
 ([data-inventory.md](./privacy/data-inventory.md) §6). The notice promises a full copy on request, so
 **ask whether they want one**, and if they do, produce it by hand **before step 4**, **including
-hidden rows** (`deleted_at IS NOT NULL`: a cleared weigh-in is one, and it is in no export). Handing
+hidden rows** (`deleted_at IS NOT NULL`: a cleared weigh-in is one, and it is in no export). An
+adult's copy includes **their own** 13+ statement (the version id, that version's wording from
+`AUDIENCE_STATEMENT_WORDING`, and `audience_statement_at`), never another adult's: an owner's
+household copy leaves out every other adult's statement, and each adult asks for their own. Handing
 over a partial copy immediately before irreversible destruction is not keeping that promise. Once
 it is delivered, delete your local copy and record the date in the ledger.
 
@@ -2979,7 +2982,8 @@ Erasing an athlete deletes no sign-in account. If an
 adult athlete also asks for **their account** to go, delete their Clerk user by the Clerk-dashboard
 half of the household delete's step 6 (the dashboard, then the read-back; it has no apply mark to
 check), and record its id at the ledger first; their `household_members` row is hidden by removing
-the membership and keeps its `clerk_user_id` until the household goes.
+the membership and keeps its `clerk_user_id` and their 13+ statement (`audience_statement_version`,
+`audience_statement_at`) until the household goes.
 
 **1. The export, and the household's answer for each program.** **Run the first dry run (below)
 before anything goes out:** its `kind:` line decides who is told on day 0 and where a full copy may
@@ -4184,6 +4188,13 @@ how a stranger joins a family's household. Work through the causes in order:
    address is a new adult: admit it (step 2), bind it (step 4). The old membership row stays until a
    correction to remove one exists, but it no longer leads to a working login; the ledger records
    it.
+
+**A bind here records no 13+ statement.** `household-claim` leaves the adult's
+`audience_statement_version` and `audience_statement_at` NULL, as the notice says of an adult added
+to an existing household by hand. ⛔ **`create-household` is never the fix for a tester:** it is run
+for no household but the maintainer's own _(maintainer, 2026-12-17, 13+ PR 3's D3)_, because the
+adults it binds have no statement on record and the notice names only the maintainer's household
+among those. A new household comes in through setup; 13+ PR 5 makes the correction refuse.
 
 **Where to look.** The Sentry tag `scope_outcome: no_membership` counts signed-in adults with no
 membership; [A cross-household scope miss](#a-cross-household-scope-miss-the-ten-1-alert) → Triage

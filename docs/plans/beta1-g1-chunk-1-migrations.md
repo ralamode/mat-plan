@@ -128,8 +128,9 @@ one-letter-per-migration list governs, and those two would ship as four PRs.
 - **Each migration's SQL:**
   - a header with the why, the locks and the row counts;
   - `SET lock_timeout` and `SET statement_timeout = '60s'`, each followed by a breakpoint. The lock
-    timeout is `'5s'`, except `'2s'` for (a) (since its 2026-12-10 amendment), (f), (h)–(i), (j) and
-    (l)–(m), which lock a table a live read or a logging write uses;
+    timeout is `'5s'`, except `'2s'` for (a) (since its 2026-12-10 amendment), (f), (h)–(i), (j),
+    (l)–(m) and `a13m` (13+ PR 3, added 2026-12-18), which lock a table a live read or a logging
+    write uses;
   - Squawk's output pasted in the PR;
   - each `-- squawk-ignore` directly above its statement, with its reason on the line above it,
     never inline ([lessons.md](../lessons.md)).
@@ -138,7 +139,8 @@ one-letter-per-migration list governs, and those two would ship as four PRs.
   assertion: a `VALIDATE`'s `convalidated`, which no insert can tell apart from `NOT VALID`, and
   CHECK-to-const parity. It is never an expectation on a constraint's definition text, which a
   mutation can pass by editing the expected string.
-- **Deploy windows:** merge outside logging hours for (a), (b), (e), (f), (h)–(i), (j) and (l)–(m).
+- **Deploy windows:** merge outside logging hours for (a), (b), (e), (f), (h)–(i), (j), (l)–(m) and
+  `a13m`.
   - **(a), (b) and (e)** add a column to an existing table, and Drizzle's insert names every column in
     `schema.ts` (drizzle-orm `pg-core/dialect.js:359`). So the build from the merge fails that table's
     inserts with `42703` from the moment Vercel serves it until `migrate.yml` has applied. The two run
@@ -159,6 +161,10 @@ one-letter-per-migration list governs, and those two would ship as four PRs.
 
   - **(f), (h)–(i), (j) and (l)–(m)** take `ACCESS EXCLUSIVE` on a table the dated ✓ and resolver
     read, or that logging writes.
+  - **`a13m`** (13+ PR 3, migration `0037`, added 2026-12-18) takes `ACCESS EXCLUSIVE` on
+    `household_members`, which the membership resolver reads on every signed-in request. Its
+    `42703` window and which merge checklist it carries (the promotion gate only once the setup
+    action is mounted) are in [its plan](./beta1-audience-13-plus-statement.md) § The migration.
 - **If an apply fails after its build is live:** roll Vercel back to the previous production
   deployment, fix the cause, re-dispatch `migrate.yml`, then redeploy. The runbook entry, "Roll back
   Vercel and re-dispatch `migrate.yml`", lands with (c), the queue's first edit of
@@ -854,7 +860,7 @@ while an earlier M1 cut comment is past its delete-by date with no deleted comme
 | (l)–(m) fails in `migrate.yml` on an overlap and blocks the queue                                   | M7 first. An overlap is the retryable case: a guarded correction fixes the rows, then the workflow is re-dispatched. An unavailable extension is the permanent case (§ The queue). An applied migration is never edited |
 | The extension can't be created by a migrator's role, and the pending batch fails                    | M2 on a Neon branch with that role, in production and preview. If it fails, (l)–(m) doesn't exist                                                                                                                       |
 | A migration from another queue lands between letters                                                | Only lane A writes migrations for Beta 1 (milestone). Each letter regenerates on top of `main`                                                                                                                          |
-| Lock waits on a table a live read or logging uses                                                   | Deploy windows; `lock_timeout` of 2 s for (a), (f), (h)–(i), (j) and (l)–(m), 5 s elsewhere, so a blocked DDL fails fast rather than queueing writes behind it                                                          |
+| Lock waits on a table a live read or logging uses                                                   | Deploy windows; `lock_timeout` of 2 s for (a), (f), (h)–(i), (j), (l)–(m) and `a13m`, 5 s elsewhere, so a blocked DDL fails fast rather than queueing writes behind it                                                  |
 | The build from a merge serves before its migration applies (`42703` on every insert into the table) | Windows for (a), (b) and (e); M10 confirms the apply; if it fails, roll Vercel back and re-dispatch (§ The queue)                                                                                                       |
 | (a) or (j) deadlocks against a writer                                                               | Both lock `entry_sets` before `entry_set_quantities` ((a) takes `entries` first), the writers' order, stated in each header                                                                                             |
 

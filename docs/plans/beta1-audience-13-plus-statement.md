@@ -1,8 +1,8 @@
 # Beta 1 — the adult's 13+ statement, recorded (13+ PR 3)
 
-> **Status: plan, under review.** This PR is the plan only, with no migration code. The migration PR
-> that follows it is 13+ PR 3 itself (bar `a13m`) and implements § The migration; 13+ PR 5 (the
-> setup tick) is its first writer.
+> **Status: approved (#1128, 2026-12-18); the migration is built** as `0037_beta1_a13m_audience_statement`
+> (13+ PR 3, bar `a13m`), which implements § The migration and makes the document edits D4–D6 name.
+> 13+ PR 5 (the setup tick) is its first writer.
 
 ## Where this sits
 
@@ -18,6 +18,8 @@
   an `a13m` row in "What waits for what", and (f) now waits on `a13m` seen applied). (e) goes first:
   its plan is reviewed and its const (`STARTER_SLUGS`) is on `main`, while `a13m` waits on this plan.
   Nothing here argues for moving it ahead. One unapplied migration on `main` at a time still holds.
+  _Amended 2026-12-18 (lane/migrations/a13m):_ (e) is held for the alignment, so `a13m` goes first
+  and is `0037`.
 - _Roadmap alignment (2026-12-17): advances the 13+ direction (spec § Delta 10); gates `a13t` and,
   through it, the invite week. Checked against `ID-1`: the statement is something an adult says, not
   an age rule, so nothing is allowed or refused by age and keep-open item 5 holds (13+ PR 5 refuses
@@ -176,8 +178,7 @@ adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change fr
 
 ## The migration
 
-`00NN_beta1_a13m_audience_statement` (`00NN` is the next free number when it merges: `0038` if (e) is
-`0037`).
+`0037_beta1_a13m_audience_statement` (the next free number; (e) is held, so `a13m` goes first).
 
 ```sql
 SET lock_timeout = '2s';--> statement-breakpoint
@@ -195,8 +196,10 @@ ALTER TABLE "household_members"
     CHECK (("audience_statement_version" IS NULL) = ("audience_statement_at" IS NULL));
 ```
 
-- **What `generate` emits, hardened only:** the header, the two `SET`s, the two `ADD COLUMN`s merged
-  and the two `ADD CONSTRAINT`s merged under one ignore. **No `IF NOT EXISTS`:** a column already
+- **The shape, not `generate`'s text:** the block above is written by hand to show the shape. The
+  committed file is what `generate` emits (lower-case, the CHECKs qualified by table, `timestamp with
+time zone`), hardened only: the header, the two `SET`s, the two `ADD COLUMN`s merged into one
+  `ALTER`, and the two `ADD CONSTRAINT`s merged into one under one ignore with its reason. **No `IF NOT EXISTS`:** a column already
   there with another type or default would pass silently and void the "every value is NULL"
   argument. The file is not re-runnable by design: one transaction, all or nothing, under the
   journal.
@@ -228,6 +231,9 @@ ALTER TABLE "household_members"
   - **Not mounted (the rule still reads `may: () => false`):** no promotion gate. The checklist is
     that no correction that binds an account (`household-claim`, `create-household`) runs between the merge and `migrate.yml`'s green
     run and M10's read.
+- **Merge outside logging hours**, as chunk 1's letters that lock a table a live read uses do: the
+  resolver reads `household_members` on every signed-in request, and a lock wait past 2s fails the
+  migration (it stays pending), not the sign-in.
 - **The rules for every letter apply.** One unapplied migration on `main` at a time; `migrate.yml`
   and `migrate-preview.yml` green; then M10's read-only catalog read on production, recorded on the
   PR: `information_schema.columns` shows both columns (`text` and `timestamp with time zone`,
@@ -301,7 +307,12 @@ an old version, a forged version → refused, no row); a replay carrying the pre
 bump → the first answer, no write; the replay keeps the first time, proved with
 the first tick's time written by hand older than `now()` before the replay (inside one transaction
 `now()` is one instant, so a rewrite would be invisible: `docs/lessons.md`); a mutation that drops
-the statement from the insert goes RED.
+the statement from the insert goes RED. These are `it.todo` lines in
+`packages/db/src/writers/setup/owed.test.ts`. **And its document edits**, listed under the
+inventory's re-review trigger 3: § 2's no-writer row goes and § 8's row says written; the notice's
+"until it is there, nobody can set up or join a household in the app" and the inventory's matching
+header line change; § 1a's `created_at` parenthetical and § 4 are re-read; the dark test is narrowed
+to the one writer; and the trigger on which `create-household` refuses is named.
 
 ## Risks / rollback
 
@@ -318,7 +329,9 @@ the statement from the insert goes RED.
 - A tick for households set up before it ships (spec § Delta 10 item 4: none).
 - A re-tick when the wording changes (D2).
 - The statement in the zip (D6); the full copy on request carries an adult's own.
-- The notice's other 13+ lines (13+ PR 2, merged as #1120); only D5's one phrase changes here.
+- The notice's other 13+ lines (13+ PR 2, merged as #1120). The migration PR changes only the
+  sentences D4–D6 name: the two on what a hidden membership keeps, D5's phrase and the restore
+  paragraph's line, the full copy's line, the date, a "What changed" entry and a re-review line.
 
 ## Open questions
 

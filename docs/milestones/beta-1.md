@@ -709,7 +709,7 @@ gantt
   13+ - the direction's docs record                    :active, a13d, 2026-12-17, 1d
   13+ - deletion and restore confirmed without a form  :        a13e, after a13d, 1d
   13+ - notice and data inventory                      :        a13n, after a13e, 1d
-  13+ - migration, the tick's version and time         :        a13m, after a13d me, 1d
+  13+ - migration, the tick's version and time         :active, a13m, after a13d mc, 1d
   13+ - screen copy, Group and Admin                   :        a13c, after a13n a13m, 1d
   13+ - the setup tick, with the setup screen          :        a13t, after a13n a13m o5, 1d
   Chunk 1 - migrations (f) to (k), behind the writers  :        m1b, after w2d w2x me a13m, 3d
@@ -752,8 +752,9 @@ gantt
 - **Dependencies are `after`,** so moving one bar's dates moves everything behind it. Every `after`
   names a bar above it. Chunk 0's are its plan's table (§ The PRs), edge for edge.
 - **The migration queue is one serial queue, drawn as eight bars and then chunk 7,** because its
-  letters wait on different things. Its order is (a), (d), (b), (c), (e), then the 13+ tick's
-  migration (`a13m`, 2026-12-16, [plan](../plans/beta1-audience-13-plus-statement.md)), then (f) to (k): (d) moved up so that
+  letters wait on different things. Its order is (a), (d), (b), (c), then the 13+ tick's
+  migration (`a13m`, 2026-12-16, [plan](../plans/beta1-audience-13-plus-statement.md)), then (e), then (f) to (k)
+  (`a13m` moved ahead of (e) on 2026-12-18, because (e) is held for the alignment): (d) moved up so that
   household setup can be slice 2. (a) waits for O4's test, which every later migration PR edits.
   (c) waits for lane O's runbook entries, because it edits the same file. The thin slice waits for
   (a) alone, and each writer bar for its own letters. Letters (f) to (k) wait for the writers.

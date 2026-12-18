@@ -2829,7 +2829,9 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   - **Consent and its withdrawal are retired as a process** _(maintainer, 2026-12-16;
     [G1 spec § Delta 10](./specs/beta-1-g1-first-invited-family.md))_. Every athlete is 13 or older
     and only adults hold accounts, so no signed form exists. Each adult will tick a 13+ statement in
-    the app instead, its version and time stored (decided, not built). Withdrawing is a deletion request (`DEL-1`).
+    the app instead, its version and time stored (decided; stored as two columns on the adult's
+    membership by migration `0037`, [plan](./plans/beta1-audience-13-plus-statement.md), with no writer
+    until the setup tick, 13+ PR 5). Withdrawing is a deletion request (`DEL-1`).
 
 <a id="del-1"></a>
 
