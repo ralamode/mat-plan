@@ -119,13 +119,22 @@ ALTER TABLE "household_members"
 - **Locks:** `ACCESS EXCLUSIVE` on `household_members` for the two `ALTER`s, on a handful of rows.
   The membership resolver reads that table on every signed-in request, so a 2s `lock_timeout` makes a
   blocked migration fail and retry rather than queue every sign-in behind it.
-- **The `42703` window is narrow here.** Drizzle names every column in an `INSERT`, so a deploy that
-  reaches Vercel before `migrate.yml` applies makes a membership insert fail. Every membership **read**
-  names its columns (`queries/household-membership.ts`; setup's checks select `1`), so sign-in is untouched. The
-  inserts are `setupHousehold` (not mounted by any route until chunk 2w's integration) and the
-  operator's `household-claim` and `create-household`. **Merge checklist:** no correction that binds
-  an account runs between the merge and `migrate.yml`'s green run. No promotion gate and no logging
-  window are needed, unlike (a), (b) and (e).
+- **The `42703` window, and which merge checklist applies.** Drizzle names every column in an
+  `INSERT`, so a deploy that reaches Vercel before `migrate.yml` applies makes a membership insert
+  fail. Every membership **read** names its columns (`queries/household-membership.ts`; setup's
+  checks select `1`), so sign-in is untouched. The inserts are `setupHousehold` and the operator's
+  `household-claim` and `create-household`. Today `setupHouseholdAction` (`app/setup-actions.ts`) is
+  imported by no page or route, so no request can reach the insert; chunk 2's integration mounts it,
+  and that may merge before this migration does. So the migration PR's merge checklist is chosen at
+  merge time, by one check: `git grep -ln "setupHouseholdAction" origin/main -- apps/web/app` outside
+  `setup-actions*.ts` and tests.
+  - **Mounted (any hit):** the promotion gate, as (a), (b) and (e) carry it ([chunk 1
+    plan](./beta1-g1-chunk-1-migrations.md) § The queue, decided 2026-12-01): auto-promotion off
+    before the merge, promoted after `migrate.yml` and `migrate-preview.yml` are green and M10's
+    catalog read matches, then auto-promotion back on.
+  - **Not mounted (no hit):** no promotion gate. The checklist is that no correction that binds an
+    account (`household-claim`, `create-household`) runs between the merge and `migrate.yml`'s green
+    run and M10's read.
 - **Schema:** the two columns in `householdMembers` (`schema.ts`), with a docblock naming D1–D5, and
   the CHECKs as `check(...)` entries; the version CHECK's name exported as a const for
   `assertCheckCoversConst`. `drizzle-kit generate`, then hand-harden the SQL as above.
