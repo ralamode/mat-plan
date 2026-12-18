@@ -154,7 +154,8 @@ ln -s other.ts "$repo/apps/web/lib/link.ts" && git -C "$repo" add -A
 red 'a symbolic link' '"apps/web/lib/link.ts"  a symbolic link'
 git -C "$repo" update-index --add --cacheinfo 160000,1111111111111111111111111111111111111111,vendor/sub
 red 'a submodule' '"vendor/sub"  a submodule'
-for config in apps/web/.babelrc apps/web/.babelrc.json apps/web/babel.config.cjs babel.config.js; do
+for config in apps/web/.babelrc apps/web/.babelrc.json apps/web/babel.config.cjs babel.config.js \
+  apps/web/babel.config.js/index.js; do
   put "$config" '{}'
   red "a Babel config named $config" "\"$config\"  a Babel config"
 done
@@ -310,6 +311,8 @@ import_case 1 'a comment between an import and its specifier' "import { z } from
 import_case 1 'a comment between an import and its specifier' "const a = () => import/**/('./z');"
 import_case 1 'a comment between an import and its specifier' "import /* a */ './z';"
 import_case 1 'a comment between an import and its specifier' "const a = require/**/('./z');"
+import_case 1 'a comment between an import and its specifier' "const a = require?./**/('./z');"
+import_case 1 'a comment between an import and its specifier' "const a = () => import // a${NL}('./z');"
 import_case 1 'an import whose names cannot be read' "import { /* a */ z } from './z';"
 import_case 1 'a star or default import of the data layer' "import * as dal from '@/lib/dal/setup';"
 import_case 1 'a star or default import of the data layer' "import dal from '@/lib/dal/setup';"

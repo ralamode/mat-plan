@@ -35,8 +35,10 @@ apps/web/vitest.config.*
 apps/web/tsconfig.json
 apps/web/next.config.*
 apps/web/.babelrc*
+apps/web/.babelrc*/**
 apps/web/babel.config.*
-apps/web/vercel.json
+apps/web/babel.config.*/**
+apps/web/vercel.*
 apps/web/app/p/[profileId]/mutating-actions.ts
 apps/web/app/p/[profileId]/mutating-actions.test.ts
 packages/shared/src/test-support/comments.ts

@@ -30,8 +30,8 @@ const DIRECTIVE = 'use server';
 const SOURCE = /\.[cm]?[jt]sx?$/i;
 /** Where the pinned NAMES matter as well as the specifier: the modules that read and write rows. */
 const DATA_LAYER = /^(?:@\/lib\/dal|@mat-plan\/db)(?:\/|$)/;
-/** The names `next build` looks for, and any other spelling of them. Vitest reads none of these. */
-const BABEL_CONFIG = /(?:^|\/)(?:\.babelrc[^/]*|babel\.config\.[^/]*)$/i;
+/** The names `next build` looks for, any other spelling, and a folder of that name. Vitest reads none. */
+const BABEL_CONFIG = /(?:^|\/)(?:\.babelrc[^/]*|babel\.config\.[^/]*)(?:\/|$)/i;
 
 const findings = [];
 const red = (path, line, reason) =>
@@ -285,7 +285,10 @@ function checkImports(path, text, pins) {
   forbid(/\bimport\s*\(/g, 'a dynamic import');
   forbid(/\bimport\s*['"]/g, 'an import for its side effects');
   forbid(/\brequire\s*(?:\?\.\s*)?\(/g, 'a call to the CommonJS loader');
-  forbid(/\b(?:import|from|require)\s*\/[*/]/g, 'a comment between an import and its specifier');
+  forbid(
+    /\b(?:import|from|require)\s*(?:\?\.\s*)?\/[*/]/g,
+    'a comment between an import and its specifier',
+  );
 }
 
 for (const [path, pins] of Object.entries(list.modules)) {
