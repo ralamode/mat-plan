@@ -38,7 +38,8 @@ mistake is safe:
 2. A tracked source file containing `use server` is a registered module or a listed mention;
    anything else is red. This covers an inline action in a `.tsx` component.
 3. A listed mention file that gains a real directive is red, though its path is listed.
-4. A directive spelled with an escape (`'use\x20server'`) is red in any file.
+4. A directive spelled with an escape (`'use\x20server'`), or carried in a `data:` script import, is
+   red in any file.
 5. In a registered module: exactly one directive, first in the file; every export is an
    `export async function <name>` or a declared type; every value import equals its pinned list.
 6. Every module's test calls `describeActionMatrices` as a top-level statement, with its own
@@ -82,9 +83,10 @@ mistake is safe:
 
 Plain Node, no dependencies, spawns only `git`. It checks the whole tree and ignores the base that
 `run-base-verifiers.sh` passes as `argv[2]`. It lists files with `git ls-files -z` from the top of the
-work tree and reads those ending in `.[cm]?[jt]sx?` (any case); Next's loader compiles no other
-extension, so Markdown and YAML cannot hold a directive. A file it cannot read, a list that does not
-parse, and zero modules are each red.
+work tree and reads those ending in `.[cm]?[jt]sx?` (any case). No other file can hold an action:
+probed with Turbopack (`next build`'s default, 16.5.1), `.md` and `.mdx` do not build and a file with no
+extension builds but registers nothing; webpack's loader rule lists only `.tsx .ts .js .cjs .mjs .jsx`.
+A file it cannot read, a list that does not parse, and zero modules are each red.
 
 Over every source file:
 
@@ -92,6 +94,10 @@ Over every source file:
   continuation, and a backslash before an ordinary character) and count `use server` again. A count
   that differs from the raw one is red, with no list to excuse it. This is a real route: Next 16.5.1's
   compiler registers both `'use\x20server'` and `'u\se server'` as actions.
+- **`data:` scripts.** In the decoded text, a quote followed by `data:` and a script MIME type
+  (`['"`]data:[^,'"`]*script`, any case) is red, with no list to excuse it. Turbopack compiles
+  `import { a } from 'data:text/javascript,%22use%20server%22…'` and registers the action, and the percent
+  or base64 encoding hides the directive from every other rule. Today's tree has no match.
 - **Discovery.** A file whose raw text contains `use server` must be a key of `modules` or an entry of
   `mentions`. A listed path that no longer contains it is red, so the list cannot go stale.
 - **Directive position.** `(^|[\n\r\u2028\u2029{;]|\*/)\s*(['"])use server\2` finds the text wherever a
@@ -133,8 +139,10 @@ cannot be a verifier path. Then, on the syntax tree:
   mention it), so a mock cannot come in through an imported helper.
 - **Helpers stay clear of the database.** For each specifier in a module's `imports`, the runtime
   closure from `test/import-graph.ts` (resolved files; `import()`, `require` and `export … from`
-  included) does not reach `apps/web/lib/dal/db.ts` or `packages/db/src/index.ts`.
-  `@/app/p/mutation-entry` is the one named exception: it is the session and limiter entry.
+  included) does not reach `apps/web/lib/dal/db.ts` or `packages/db/src/index.ts`, and has no blind
+  spot. There is no exception: `@/app/p/mutation-entry` reaches neither file. Those two files are
+  enough: `@mat-plan/db` exports only its index, and the pool is built only behind them. The test also
+  asserts that `@/lib/dal/setup/setup` does reach them, so a broken walk cannot pass.
 
 It reads files with `readFileSync` and joins `REQUIRED_SCANNERS` in `test-changed.mjs`, so pre-push
 always runs it.
@@ -179,7 +187,7 @@ per-module tests and registries stay off the list, since every feature PR edits 
 
 - `bash .github/scripts/check-server-actions.test.sh`. Red cases: an inline action in a `.tsx`; a
   directive after a comment, after `'use strict'` and after `{`; a mention file that gains a directive;
-  each escape form; a stale mention; `export const`, `export { a as b }`, `export default`,
+  each escape form; a `data:` script import, percent-encoded and base64; a stale mention; `export const`, `export { a as b }`, `export default`,
   `export async function*`; `import()`, `require(`, `export … from`, a relative path to a pinned file, a
   star import of a `data` specifier, an unpinned name. Green cases: a `.tsx` full of closing tags, a
   regex holding the directive text, a docblock quoting `export async function`.
@@ -190,7 +198,9 @@ per-module tests and registries stay off the list, since every feature PR edits 
 **Already run, as a prototype against #1130's tree (d6ddc18f):** 857 source files in about 0.15 s; 6
 modules, 15 mentions; no mention in directive position; no escaped spelling; every static import
 parsed; the only `export` alarms were six lines of docblock prose, which rule (c) above now accepts.
-**Not run yet:** the helper closure on the resolved graph. Run it before the panel.
+**Also run there:** the closure of all ten distinct `imports` specifiers outside the data layer, with
+`runtimeClosure`. None reaches either database file, none has a blind spot, and the control
+(`@/lib/dal/setup/setup`) reaches both.
 
 ## Alternatives
 
@@ -207,6 +217,8 @@ parsed; the only `export` alarms were six lines of docblock prose, which rule (c
   message names the line; the fix is to reword it.
 - **Changing the list's shape later.** Main's script would read the PR's new shape and go red, so such a
   change takes two PRs. The script's header says so.
+- **A specifier built at run time.** `import('data:text/java' + 'script,…')` matches no text rule outside a
+  registered module. The check stops omissions and shortcuts; a deliberate disguise is left to review.
 - **What it does not prove:** that the matrix's rows ran (a filed tech-debt row; hold-the-bar already
   fails an unexplained skip), or anything about actions shipped inside a dependency.
 - Rollback: revert the PR; no runtime code changes.
@@ -220,23 +232,25 @@ Mutating Route Handlers (none exists today), and what each schema rejects (`pack
 - **Needs a decision (maintainer), carried from #1127:** may `apps/web/test/action-pins.ts` and
   `.github/server-actions.json` be verifier paths, so a PR that adds an action waits for approval?
   Recommended: yes; otherwise a PR can loosen a pin and grade itself. The cost is measured in section 4.
+  **Pending.** Sections 1 and 4 are written to the recommendation; on a no, both files leave section 4's
+  list and the plan says that a pin edit is then caught only by review.
 
 ## Review-response log
 
 ### Carried from #1127, round 4 (tech-debt row 635)
 
-| Finding                                                 | Answer here                                                                                                        |
-| ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| R4-1 (P0) JSX closing tags break the tokenizer          | Accepted: no tokenizer. `.tsx` files are read as raw text, so an inline action is still seen.                      |
-| R4-2, R4-3 (P1) setup's replay seam, the writer helper  | Fixed in PR 1 (#1130).                                                                                             |
-| R4-4 (P1) every tracked file was tokenized              | Accepted: source extensions only, and nothing is tokenized.                                                        |
-| R4-5 (P1) `import()`, `require`, `export … from`, paths | Accepted: all red in a module; helpers are followed on the resolved graph.                                         |
-| C N10 a `/` in a regex class                            | Moot: no tokenizer.                                                                                                |
-| C N11 no tag for a lookup; `writes` unchecked           | Accepted: the tags are gone; names are pinned for the data layer instead.                                          |
-| S NIT-1 `./action-state` is type-only                   | Accepted: type-only imports are not pinned.                                                                        |
-| S NIT-2 setup's mock spreads the real `@mat-plan/db`    | Open: confirm that a real writer still fails if `@/lib/dal/db` is not mocked, then accept or rule on it.           |
-| S NIT-3 `vi.fn<T>(`, `import * as V`, the escaped form  | Accepted: the mock rule keys on the method name, not on `vi`; the escaped form is red, confirmed as a route.       |
-| S NIT-4 a pinned name in no registry                    | PR 1's merged checks cover the action lists; the rest is #1130's filed row on `REPLAYED_ACTIONS` and `WRITER_FNS`. |
+| Finding                                                 | Answer here                                                                                                          |
+| ------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
+| R4-1 (P0) JSX closing tags break the tokenizer          | Accepted: no tokenizer. `.tsx` files are read as raw text, so an inline action is still seen.                        |
+| R4-2, R4-3 (P1) setup's replay seam, the writer helper  | Fixed in PR 1 (#1130).                                                                                               |
+| R4-4 (P1) every tracked file was tokenized              | Accepted: source extensions only, and nothing is tokenized.                                                          |
+| R4-5 (P1) `import()`, `require`, `export … from`, paths | Accepted: all red in a module; helpers are followed on the resolved graph.                                           |
+| C N10 a `/` in a regex class                            | Moot: no tokenizer.                                                                                                  |
+| C N11 no tag for a lookup; `writes` unchecked           | Accepted: the tags are gone; names are pinned for the data layer instead.                                            |
+| S NIT-1 `./action-state` is type-only                   | Accepted: type-only imports are not pinned.                                                                          |
+| S NIT-2 setup's mock spreads the real `@mat-plan/db`    | Accepted, no rule needed. Run: with that mock removed and the real `setupHousehold` left in, the matrix still fails. |
+| S NIT-3 `vi.fn<T>(`, `import * as V`, the escaped form  | Accepted: the mock rule keys on the method name, not on `vi`; the escaped form is red, confirmed as a route.         |
+| S NIT-4 a pinned name in no registry                    | PR 1's merged checks cover the action lists; the rest is #1130's filed row on `REPLAYED_ACTIONS` and `WRITER_FNS`.   |
 
 ### Round 1 (this plan)
 
