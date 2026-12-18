@@ -19,209 +19,314 @@ maintainer's approval before they run. Two things are still left to an agent's m
 
 This PR makes both deterministic:
 
-- **(i) CI applies the label.** A new job in `verifiers.yml`, `label`, adds `verifier-change` to any
-  pull request whose diff matches `main`'s path list, at creation and on every push. No judgement,
-  no agent.
+- **(i) CI applies the label.** A new workflow, `verifier-label.yml`, adds `verifier-change` to any
+  pull request whose changed files match `main`'s path list, at creation, on every push, and again
+  when someone removes it. No judgement, no agent.
 - **(ii) A local hook refuses the agent's side.** `.claude/hooks/guard-verifiers.mjs`, a
-  `PreToolUse` hook in every agent session whatever account it runs as, denies `gh pr merge` on a
-  verifier pull request without the maintainer's recorded approval, any approving review of one,
-  approving the `verifier-change` environment, and the API calls that would dismantle (b) (the
-  ruleset, branch protection, environments). An edit to a verifier path in this repository is
-  surfaced before it happens (Needs a decision 1).
+  `PreToolUse` hook in every agent session of this project whatever account it runs as, denies
+  merging a verifier pull request without the maintainer's recorded approval for its current head,
+  approving one, approving the `verifier-change` environment, and the calls that would dismantle (b)
+  or the label (the ruleset, branch protection, environments, the workflow, the label itself). An
+  edit to a verifier path is surfaced before it happens (Needs a decision 1).
 
 **What this does not close.** The hook is a guard on agents that run this repo's hooks, not a
-security boundary: a script run by name, `curl` with `gh auth token`, `node -e`, or a session started
-outside this project all get past it, and the maintainer's account still holds the "Protect Main"
-admin bypass. The boundary is part (d), the agents' own GitHub identity (the maintainer's, not built
-here). The header and SECURITY.md say so.
+security boundary: a script run by name, `curl` with `gh auth token`, `node -e`, an existing `gh`
+alias, or a session started outside this project all get past it; so does any agent that writes
+the board's approval record itself (S1 below). The maintainer's account still holds the "Protect
+Main" admin bypass. The boundary is part (d), the agents' own GitHub identity (the maintainer's, not
+built here). The hook's header and SECURITY.md say so.
 
 Roadmap alignment (2026-12-17): checked against the private roadmap; nothing to add here. It advances
 no `docs/plan.md` row: ops work from the maintainer's prioritized list (`tech-debt` label).
 
 ## Acceptance
 
-1. A pull request into `main` whose diff touches a verifier path (either side of a rename) gets the
-   `verifier-change` label from the `label` job, on `opened` and again on every later event while it
-   still matches; removing the label by hand is undone by the next event's run. A pull request that
-   touches none is not labelled, and an existing label is never removed by CI.
-2. The `label` job runs no code from the pull request, reads nothing of its tree but detect's
-   `touched` output, and is the only job in the repository's `pull_request_target` workflow with a
-   write permission (`pull-requests: write`, nothing else); the self-test's lint fails any other.
-3. In an agent session (no `CI`/`GITHUB_ACTIONS`), each of these is denied, every spelling pinned in
-   `hooks.test.sh`:
-   - `gh pr merge` (any flags, by number, URL, branch or none) on a pull request that carries the
-     label **or** whose files match the main checkout's path list, unless the board answers that an
-     in-force `pr/<n>/approved` record sourced from the maintainer exists;
-   - `gh pr merge … --admin` on any pull request;
-   - `gh pr review --approve` (and `-a`) on such a pull request; `gh api …/pulls/<n>/reviews` with
-     `event=APPROVE` on any;
-   - `gh api` on `…/pending_deployments`, `…/environments…`, `…/rulesets…`,
-     `…/branches/<b>/protection…` with any method but GET (`-X`/`--method` in every spelling; `-f`,
-     `-F`, `--field`, `--raw-field`, `--input` imply POST); `gh api graphql` naming
-     `approveDeployments`, `reviewDeployments`, `Ruleset` or `BranchProtection`;
-   - `gh pr edit --remove-label verifier-change`, and a DELETE on `…/labels/verifier-change`;
-   - `gh run cancel` / `gh run rerun` of a `verifiers.yml` run;
-   - `git push` whose refspec's destination is `main`.
-4. A lookup the decision needs (the pull request's labels and files, the board's answer, a run's
-   workflow) that fails, times out or answers anything unexpected **denies**. Malformed hook input or
-   an internal error before any lookup allows, as the sibling guards do.
-5. Under `CI` or `GITHUB_ACTIONS` the hook exits before importing anything or running a subprocess.
+1. A pull request into `main` whose changed files (both names of a rename) match a verifier path
+   gets `verifier-change` from `verifier-label.yml` on `opened`, `synchronize`, `reopened`, `edited`
+   (a retarget to `main`) and `unlabeled`. That workflow has its own concurrency group, so a
+   `verifiers` run parked on approval never delays it. A pull request whose file list GitHub cannot
+   return in full (more files than the API lists) is labelled. A pull request that matches nothing
+   is not labelled, and CI never removes a label.
+2. `verifier-label.yml` checks out only `main`'s copy, reads the pull request only through the API
+   (file names, as data), runs one fixed POST, and holds exactly `contents: read` and
+   `pull-requests: write`. Its self-test lints all of it. `verifiers.yml` is unchanged.
+3. In an agent session (no `CI`/`GITHUB_ACTIONS`), for a pull request in this repository, each of
+   these is denied, every spelling pinned in `hooks.test.sh` beside an allowed twin:
+   - `gh pr merge` without an explicit number or URL, or without `--match-head-commit <sha>` equal
+     to the head the hook reads; `--auto` and `--admin` on any pull request;
+   - `gh pr merge` on a verifier pull request (it carries the label, or a changed file matches
+     `origin/main`'s list), unless the board answers that the maintainer's approval is in force for
+     that head;
+   - `gh pr review --approve`/`-a` on a verifier pull request;
+   - `gh api` with any method but GET on `…/pulls/<n>/merge`, `…/pulls/<n>/reviews` (event
+     `APPROVE`) and `…/reviews/<id>/events`, `…/pending_deployments`, `…/environments…`,
+     `…/rulesets…`, `…/branches/<b>/protection…`, `…/actions/workflows/<id>/disable`,
+     `…/actions/permissions…`, `…/actions/runs/<id>/…` and `…/actions/jobs/<id>/rerun` of a
+     `verifiers` or `verifier-label` run, `…/git/refs/heads/main`, `…/issues/<n>/labels` (PUT, or a
+     DELETE of all or of `verifier-change`), `…/labels/verifier-change`;
+   - `gh api graphql` whose query names `mergePullRequest`, `enablePullRequestAutoMerge`,
+     `addPullRequestReview`, `submitPullRequestReview`, `approveDeployments`, `reviewDeployments`,
+     a ruleset or branch-protection mutation, or a label removal, deletion or update; and any
+     `gh api graphql` that reads its query from a file or stdin;
+   - `gh pr edit` / `gh issue edit` removing `verifier-change` (any spelling, comma lists
+     included); `gh label delete|edit verifier-change`;
+   - `gh workflow disable` of `verifiers` or `verifier-label`; `gh run cancel|rerun|delete` of one of
+     their runs (a `--job <id>` rerun resolves the job's run);
+   - `gh alias set|import`;
+   - `git push` from this repository whose destination is `main` (every refspec form, `--delete`,
+     `--all`, `--mirror`, and a bare push from a checkout on `main`).
+4. Once a command is found to need a lookup or a lexical deny, every failure denies: a lookup that
+   errors, times out or answers anything unexpected, and an exception inside the hook. The hook
+   answers within one overall deadline (12 s), well inside its registered timeout (30 s), because
+   Claude Code lets a command through when a hook times out. Malformed input, or an error before
+   anything guarded is recognized, allows, as the sibling guards do.
+5. Under `CI` or `GITHUB_ACTIONS` the hook exits before importing anything or starting a
+   subprocess, and its registration skips it in the shell first.
+6. The hook that runs is `main`'s: the registration starts the main checkout's copy, and the hook
+   compares its own file and each module it imports with `origin/main`'s blobs; on any difference it
+   denies every guarded action, naming the file.
 
 ## Design
 
-### (i) The `label` job
-
-`verifier-detect.sh` already computes `touched` (the path match, before skip labels fold into
-`changed`). It gains one output line, `touched=<true|false>`, written beside the others. A new job:
+### (i) `verifier-label.yml`
 
 ```yaml
-label:
-  name: label
-  needs: detect
-  runs-on: ubuntu-latest
-  permissions:
-    pull-requests: write
-  steps:
-    - uses: actions/checkout@<pin> # main's copy, for the one script
-      with: { path: verifiers, persist-credentials: false, sparse-checkout: .github/scripts }
-    - name: Label a verifier change
-      env:
-        GH_TOKEN: ${{ github.token }}
-        PR_NUMBER: ${{ github.event.pull_request.number }}
-        TOUCHED: ${{ needs.detect.outputs.touched }}
-      run: bash verifiers/.github/scripts/verifier-label.sh
+name: verifier-label
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, unlabeled]
+permissions: {}
+concurrency:
+  group: verifier-label-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  label:
+    name: label
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@<pin>
+        with:
+          path: verifiers
+          persist-credentials: false
+      - name: Label a verifier change
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: bash verifiers/.github/scripts/verifier-label.sh
 ```
 
-`verifier-label.sh` exits 0 doing nothing unless `TOUCHED` is the literal `true`; then it checks
-`PR_NUMBER` is digits and runs one `gh api -X POST repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels
--f 'labels[]=verifier-change'`. It reads nothing of the pull request. A failed detect skips the job
-(no label), which is safe: `verifiers` waits on approval anyway, the board's shipit-check holds a
-matching pull request labelled or not, and the hook checks files as well as the label.
+`verifier-label.sh` opens the stop-commands window (`verifier-lib.sh`), checks `PR_NUMBER` is digits,
+then reads `pulls/<n>` (`changed_files`) and `gh api --paginate pulls/<n>/files` (each `filename` and
+`previous_filename` as one JSON string per line). `verifier-paths.mjs --json` matches them against
+`main`'s list. If the API returned fewer files than `changed_files`, or the match answers `true`, it
+runs one `gh api --silent -X POST repos/$GITHUB_REPOSITORY/issues/$PR_NUMBER/labels -f
+'labels[]=verifier-change'`. Any failure fails the job (red, not required).
 
-- **No new run per label.** A label added with `GITHUB_TOKEN` triggers no workflow run, so the job
-  does not re-fire `verifiers` (an `unlabeled` by a person or agent does, which is what re-applies
-  it).
-- **Not required, not gating.** `label` is not a required check; a red `label` changes no merge
-  state. It runs beside `verifiers`, so a run parked on approval has already labelled.
-- **The lint** (`run-base-verifiers.test.sh`) moves from "no write permission" to an allowlist: the
-  `label` job's permissions are exactly `pull-requests: write`, its steps exactly the pinned checkout
-  and the one script, and no other job may name `write`.
-- **The label name** lives in two places that cannot import each other (this shell script and the
-  hook's JS, which takes it from `verifier-paths.mjs`); a contract test pins both to
-  `verifier-change`, and the board's `board.json` names it a third time, outside this repo.
+- **Why its own workflow** (review C1, C8): `verifiers.yml`'s per-PR group holds every newer run
+  while one waits on approval, which is the normal state of a verifier pull request, so a label job
+  there would not run again until the maintainer approved. Reading files from the API also labels a
+  pull request that conflicts with `main`, where `detect` builds no tree.
+- **`cancel-in-progress: true` is safe here**: nothing parks, and the POST is idempotent.
+- **A label added with `GITHUB_TOKEN` starts no run**, so there is no loop; `labeled` is not a
+  trigger.
+- **The lint** (`verifier-label.test.sh`, new, in `guards:test`) is an allowlist in the style of
+  `run-base-verifiers.test.sh`'s: one trigger, the five types, `branches: [main]`, one job with exactly
+  the two permissions, one pinned checkout into `verifiers/` without `ref:` and without credentials,
+  one `run:` of the one script, no `${{` outside the exact lines above, no cache, artifact, setup or
+  installer. Each rule is probed by breaking a copy. The script's cases use a stub `gh` and assert its
+  exact argv: no match, a match, a rename out of a verifier path, a short file list, `PR_NUMBER`
+  non-digits, an API failure.
+- **The label name** is `VERIFIER_LABEL` in `verifier-paths.mjs`, which the hook imports. The shell
+  script cannot import it, so the self-test pins the script's literal to the constant (and
+  `board.json` names it a third time, outside this repo).
 
 ### (ii) `.claude/hooks/guard-verifiers.mjs`
 
-Registered twice in `.claude/settings.json`: on `Bash` beside the three existing guards, and on
-`Edit|Write|MultiEdit|NotebookEdit`. Timeout 20 s (two `gh` reads and the board's answer, each with a
-6 s cap). It exits first under CI, then dynamically imports `lex()` from `guard-main-checkout.mjs`, the
-wrapper walk from `shell-commands.mjs`, and the list reader from `verifier-paths.mjs` (which gains
-named exports and runs `main()` only when executed directly).
+**Registration.** On `Bash` beside the three guards, and on `Edit|Write|MultiEdit|NotebookEdit`,
+each as `[ -n "$CI$GITHUB_ACTIONS" ] || node "<main checkout>/.claude/hooks/guard-verifiers.mjs"`,
+the main checkout found with `git -C "$CLAUDE_PROJECT_DIR" rev-parse --path-format=absolute
+--git-common-dir` (review S2: a worktree session would otherwise run its branch's copy). Timeout 30 s.
 
-**Bash.** Each command from `commands()` is classified. Purely lexical denies (no lookup): `--admin`
-on `gh pr merge`; the `gh api` endpoint/method rules; the GraphQL names; removing `verifier-change`;
-`git push` to `main`. Lookup denies:
+**Order of work.**
 
-- `gh pr merge` and `gh pr review --approve|-a`: resolve the pull request (`gh pr view [<arg>] --json
-number,labels,files` with the same `-R`/`--repo` the command used, the command's `cwd`). It is a
-  verifier pull request if a label is `verifier-change` or a file matches the list. `gh pr view`
-  returns at most 100 files; at 100, it reads `gh api --paginate …/pulls/<n>/files` (filename and
-  previous_filename). Not a verifier pull request → allow. A verifier pull request → `review` is
-  denied outright; `merge` asks the board.
-- **The board's answer**: `python3 -I <board>/tools/board.py pr <n> approved`, where `<board>` is the
-  sibling `<main repo folder>-board/` the `/lane` command already uses. Exit 0 means an in-force
-  `pr/<n>/approved` record sourced from the maintainer exists (the same `maintainer_approval()`
-  shipit-check uses). No board, no such command yet, or any other exit → deny, naming the rule.
-  There is no override: the maintainer merges a verifier change from their own terminal.
-- `gh run cancel|rerun <id>`: `gh run view <id> --json workflowName`; `verifiers` → deny.
+1. Exit under CI. Parse the input; malformed → allow.
+2. Classify. Bash: dynamic imports of `lex`/`invocations`/`unsafeRefDestination` from
+   `guard-main-checkout.mjs` and `commands` from `shell-commands.mjs`; walk every command. Edit
+   tools: resolve the path's repository (its git common dir, walking up to an existing ancestor).
+   Nothing guarded → allow. From here on `committed = true`, and the outer `catch` denies.
+3. Integrity (Acceptance 6): `git hash-object` of the hook and each module it imports against
+   `git rev-parse origin/main:<path>` in the main checkout. A difference denies a guarded Bash
+   action (the Edit notice does not need it).
+4. Lexical denies need no network.
+5. Lookups share one deadline (12 s from start; each call gets what is left, at most 6 s). A test
+   seam may only lower it.
 
-The path list is read from the **main checkout** (`git rev-parse --path-format=absolute
---git-common-dir`'s parent, from the hook's own directory), not the session's worktree, which may be
-the pull request being judged. A missing or empty list counts every pull request as a verifier one
-(merges then need the board's answer).
+**Which repository and which pull request** (review C3, S3). The repository is the command's `-R` /
+`--repo` / URL, else a `GH_REPO` assignment on the segment, else the directory the command runs in,
+taken from `invocations()` (which follows `cd` and `git -C`), else the hook input's `cwd`. A
+directory whose git common dir is not this repository's → not ours, allow. An `unsure` directory
+counts as ours. `invocations()` today records `gh` only for `gh pr checkout`; it gains a record for
+every `gh` call with its arguments, and the main-checkout guard keeps acting only on `checkout`.
+The pull request must be named by number or URL (`gh pr merge`/`review`); a branch or no argument is
+denied with "name the number". Value-taking flags (`-t`, `-b`, `-F`, `-A`, `--subject`, `--body`,
+`--body-file`, `--author-email`, `--match-head-commit`, `-R`) are skipped when finding it (C7).
 
-**Edit tools.** `file_path` / `notebook_path` is matched only when it resolves inside this
-repository (its git common dir, walking up to an existing ancestor for a new file, is the main
-checkout's): any worktree of it counts, the board folder never does. A match gets the decision
-below.
+**The merge.**
+
+- Read `pulls/<n>` (head SHA, labels, `changed_files`) and `gh api --paginate pulls/<n>/files`
+  (`filename`, `previous_filename`), always with `-R <owner/name>` (C10). Fewer files than
+  `changed_files` counts as a verifier pull request.
+- `--match-head-commit` must equal the head just read; otherwise deny, printing the head so the
+  agent can retry. GitHub then refuses the merge if the head moves after the check, which closes
+  `git push && gh pr merge` in one command (C4, S3).
+- Not a verifier pull request → allow. A verifier pull request → the board:
+  `python3 -I <board>/tools/board.py approved <n> --head <sha>`, `<board>` the sibling
+  `<main repo folder>-board/`. Allowed only when its stdout is exactly `approved <n> <sha>` and it
+  exits 0 (NIT: `pr <n> next` also exits 0). No board, no such command, anything else → deny.
+
+**The approve.** `gh pr review --approve|-a` on a verifier pull request → deny (same lookup, no
+board).
+
+**Runs.** `gh run cancel|rerun|delete <id>` → `gh run view <id> --json workflowName`; `--job <id>` →
+`gh api …/actions/jobs/<id>` (`run_id`) first. `verifiers` or `verifier-label` → deny. Any other
+workflow → allow (lanes rerun CI jobs routinely).
+
+**`gh api` methods** (C7). The method is `-X`/`--method` in any spelling and case; without one, a
+field flag (`-f`, `-F`, `--field`, `--raw-field`, `--input`) means POST. `-X GET` with fields is a GET.
+
+**`git push`.** Only from a directory of this repository (`invocations()`'s `dir`). Destination
+checked with `unsafeRefDestination` (one matcher, not two).
+
+**Edit tools.** A path inside this repository that matches the list gets the notice (Needs a
+decision 1): no `permissionDecision` at all (an `allow` would skip the permission prompt and make the
+edit more permissive than today, review C12), only a `systemMessage` naming the path and the label.
+One constant, `EDIT_DECISION`, switches it to `ask`. The board folder and other repositories never
+match. No network, no subprocess but `git`.
 
 **No escape hatch.** The siblings take a leading `MAT_PLAN_ALLOW_…=1`; this one does not, because an
-agent could type it. A person who needs one of these actions runs it in their own terminal.
+agent could type it. A person runs these actions from their own terminal.
 
 ### Tests
 
-`hooks.test.sh` gains a three-way helper (`allow`/`ask`/`deny`; today's `guard()` folds `ask` into
-allow), a stub `gh` and a stub board under the temp repo's sibling `<name>-board/tools/board.py`,
-each answering per case. Cases: every deny spelling beside its allowed twin (`gh pr merge` on an
-unlabelled, non-matching PR; `gh api …/rulesets` GET; `gh pr review --comment`; `git push origin
-feat/x`); labelled-only and files-only verifier PRs; a 100-file PR that pages; each lookup failing
-(stub exits 1, prints junk, sleeps past the cap) → deny; the board missing → deny; an approved
-record → merge allowed; wrappers (`env`, `bash -c`, `xargs`) reach the classifier; the CI exit; an
-Edit in a worktree, in the main checkout, in the board folder and outside every repo.
-`run-base-verifiers.test.sh` gains the `label` job's lint and `verifier-label.sh`'s cases (`TOUCHED`
-unset, `false`, `true`; a non-digit number refused), with `gh` stubbed.
+`hooks.test.sh` gains a four-way helper (`deny`/`ask`/`notice`/`none`, asserting the decision key is
+absent for the last two), a stub `gh` that answers per case and records its argv (so `-R` is
+checked), and a stub board at the temp repo's sibling `<name>-board/tools/board.py`. Cases: every
+deny spelling in Acceptance 3 beside its allowed twin (an ordinary merge with the right head, a GET
+on `…/rulesets` with `-X GET -f`, `gh pr review --comment`, `gh run rerun --job` of a CI job,
+`git push origin feat/x`, `git -C <other repo> push origin main`, a GraphQL read naming
+`RepositoryRuleset`); labelled-only, files-only and rename-out verifier pull requests; a short file
+list; `cd <repo> && gh pr merge N` from the board's directory (the stub sees `-R`); every stub
+sleeping its full cap → deny in under 15 s wall time; a lookup printing junk → deny; a broken
+`verifier-paths.mjs` in the fixture → deny on a merge; the board missing, answering `approved` for
+another head, or exiting 0 with other text → deny; an exact answer → allow; a guard file differing
+from `origin/main` → deny; wrappers (`env`, `bash -c`, `xargs`) reach the classifier; `CI=1` with
+trap `gh`/`git`/`python3` binaries on `PATH` → no output and no marker (S8); an Edit in a worktree,
+the main checkout, the board folder and outside every repo. The registered-hooks test gains this
+hook.
 
 ## File-by-file changes
 
-| File                                         | Change                                                                                                                 |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| `.github/workflows/verifiers.yml`            | `detect` outputs `touched`; new job `label`; header: the one write permission and why                                  |
-| `.github/scripts/verifier-detect.sh`         | writes `touched=`                                                                                                      |
-| `.github/scripts/verifier-label.sh`          | new: the one POST                                                                                                      |
-| `.github/scripts/verifier-paths.mjs`         | named exports (`VERIFIER_LABEL`, `parseList`, `matches`); `main()` only when run directly                              |
-| `.github/scripts/run-base-verifiers.test.sh` | the write-permission allowlist; `label` lint; `verifier-label.sh` cases; the label contract                            |
-| `.claude/hooks/guard-verifiers.mjs`          | new                                                                                                                    |
-| `.claude/hooks/hooks.test.sh`                | the three-way helper, the stubs, the cases above                                                                       |
-| `.claude/settings.json`                      | the two registrations                                                                                                  |
-| `.github/scripts/review-prefetch.sh`         | `SETTINGS_SHA256`; `PINNED_HOOKS` gains `guard-verifiers.mjs` and `verifier-paths.mjs`                                 |
-| `.github/SECURITY.md`                        | Supply chain: the label job's write token; the pinned hooks: this one runs `gh` and `python3` outside CI; its bypasses |
-| `AGENTS.md`                                  | "Hooks always run" bullet: the verifier guard, one line                                                                |
-| `docs/plans/dx-verifier-integrity.md`        | § (c) points here                                                                                                      |
-| `docs/changelog/<fragment>.md`               | the fragment                                                                                                           |
+| File                                         | Change                                                                                                                                                                                                     |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `.github/workflows/verifier-label.yml`       | new                                                                                                                                                                                                        |
+| `.github/scripts/verifier-label.sh`          | new                                                                                                                                                                                                        |
+| `.github/scripts/verifier-label.test.sh`     | new: the lint, its probes, the script's cases                                                                                                                                                              |
+| `.github/scripts/verifier-paths.mjs`         | exports `VERIFIER_LABEL`, `parseList`, `matches`; `--json` input; `main()` only as entry point (realpath compare, as `guard-main-checkout.mjs`)                                                            |
+| `.github/scripts/run-base-verifiers.test.sh` | nothing, unless the entry-point change needs a line                                                                                                                                                        |
+| `.claude/hooks/guard-verifiers.mjs`          | new                                                                                                                                                                                                        |
+| `.claude/hooks/guard-main-checkout.mjs`      | `invocations()` records every `gh` call with its args; its own verdict unchanged                                                                                                                           |
+| `.claude/hooks/hooks.test.sh`                | the four-way helper, the stubs, the cases above                                                                                                                                                            |
+| `.claude/settings.json`                      | the two registrations                                                                                                                                                                                      |
+| `.github/scripts/review-prefetch.sh`         | `SETTINGS_SHA256`; `PINNED_HOOKS` gains `guard-verifiers.mjs` only (S8, C5)                                                                                                                                |
+| `package.json`                               | `guards:test` gains `verifier-label.test.sh`                                                                                                                                                               |
+| `.github/SECURITY.md`                        | Supply chain: `verifier-label.yml`'s write token; the pinned hooks: this one fires in the review model job on Edit and relies on its exits there, runs `gh`, `git` and `python3` outside CI; its residuals |
+| `AGENTS.md`                                  | "Hooks always run": the verifier guard, one line                                                                                                                                                           |
+| `docs/plans/dx-verifier-integrity.md`        | § (c) points here                                                                                                                                                                                          |
+| `docs/changelog/<fragment>.md`               | the fragment                                                                                                                                                                                               |
 
-About 330 changed lines of code and config, tests not counted.
+About 450 changed lines of code and config, tests not counted.
 
 ## Risks / rollback
 
-- **A write token in a `pull_request_target` workflow** is the classic pwn-request ingredient. The
-  `label` job checks out only `main`'s scripts, runs one fixed `gh api` call whose only inputs are a
-  digit-checked number and a literal, holds no secret and no cache, and the lint pins all of it.
-- **A false deny blocks a merge.** Only on a pull request that matches the list or carries the
-  label, or when GitHub or the board cannot be read; the maintainer merges those anyway.
-- **Network in a hook.** Up to three reads on `gh pr merge`/`review`/`run`; every other command
-  costs nothing new.
+- **A write token in a `pull_request_target` workflow.** The job checks out only `main`'s copy, reads
+  the pull request only as API data (file names through main's matcher), runs one fixed POST whose
+  inputs are a digit-checked number and a literal, holds no secret and no cache, and the lint pins
+  all of it.
+- **A false deny blocks a merge.** On a verifier pull request, a missing `--match-head-commit`, or
+  an unreadable GitHub; the deny says what to add. Lanes already merge with `--match-head-commit`.
+- **The main checkout's hook goes stale** after a hook change merges, until someone pulls `main`
+  there: the integrity check then denies guarded actions, naming the pull.
 - Rollback: revert. (a) and (b) are untouched.
 
 ## Out of scope / deferred
 
 - **Bash write targets** (a redirect, `sed -i`, `mv`, `cp`, `git apply` into a verifier path): the
-  sketch had them `ask`. They need a write-target reader the lexer does not have; the label, the
-  wait in (b) and the merge deny already gate the change itself. A tech-debt row.
-- **Denying `docs-skip-*` labels**, in the sketch: lanes add them routinely on ordinary PRs
-  (AGENTS.md documents them), and on a verifier pull request (b) honours a skip only in a run the
-  maintainer approved. Dropped.
-- The board's `pr <n> approved` command is the lab's (owed; until it exists, every agent merge of a
-  verifier pull request is denied, which is today's practice).
+  sketch had them `ask`. They need a write-target reader the lexer does not have; the label, the wait
+  in (b) and the merge deny already gate the change. A tech-debt row.
+- **Denying `docs-skip-*` labels**, in the sketch: lanes add them on ordinary PRs, and on a verifier
+  pull request (b) honours a skip only in a run the maintainer approved. Dropped.
+- **The settings files that switch hooks off** (`.claude/settings.local.json`,
+  `~/.claude/settings*.json`, review S6): agents edit the user settings for permissions, so a deny
+  there is not free. A tech-debt row.
+- **The board's `approved` command** is the lab's (Needs a decision 2). Until it exists, every agent
+  merge of a verifier pull request is denied, which is today's practice.
 - (d), CODEOWNERS and the ruleset: the GitHub App's ops PR.
 
 ## Owed by the maintainer
 
-- Nothing new in GitHub settings. The probe below runs on this PR itself.
-
-**Probe (unverified):** that a `pull_request_target` run on a Dependabot pull request gets a token
-that can add the label (GitHub's docs make Dependabot tokens read-only on some events). Checked on the
-first Dependabot PR after merge: its label, and the `label` job's log.
+- Nothing in GitHub settings. `verifier-label.yml` is a `pull_request_target` workflow, so it runs
+  from `main` and first runs on the first pull request after this merges; that pull request is the
+  probe that `pull-requests: write` may add a label, and the first Dependabot pull request the probe
+  that Dependabot's token may. This PR is labelled by hand.
 
 ## Needs a decision
 
-1. **Edit to a verifier path: `ask` or a notice.** The recorded scope says the hook asks. In a
-   background lane nobody answers, so an `ask` parks the session on the first edit until the
-   maintainer clicks (the 2026-12-09 EnterWorktree stall), and the ops lanes edit these paths on
-   every PR. Recommended: a notice (the hook allows the edit and tells the session and the person
-   that it is a verifier change, which the label, the approval wait and the merge deny gate), with
-   `ask` kept for interactive sessions if the maintainer wants it. Option 2: `ask` everywhere, as
-   recorded.
-2. **The board command.** The hook calls `board.py pr <n> approved`, which the lab adds (a wrapper
-   over `maintainer_approval()`). Until it exists the deny is unconditional.
+1. **Edit to a verifier path: a notice or an `ask`** (board #124, pending the maintainer). Built as
+   the notice behind `EDIT_DECISION`; either answer is a one-line change.
+2. **The board command** `board.py approved <n> --head <sha>`, printing exactly `approved <n> <sha>`
+   when an in-force `pr/<n>/approved` record sourced from the maintainer covers that head. The lab
+   adds it, read-only, outside `pr`'s locked write path; how a record names its head is the lab's.
+3. **The approval record is written by agents** (review S1). The desk records the maintainer's word
+   with `decide --source maintainer`, and nothing stops any agent from doing the same, so the one
+   allow path is one an agent can open. The rule names that record as the control; part (d) is the
+   fix. Stated as a residual here.
 
 ## Review-response log
+
+### Plan round 1 (2026-12-17): correctness-reviewer (Opus) P0 0 · P1 6 · P2 4 (+5 P2, 1 NIT group); security-reviewer (Opus) P0 0 · P1 4 · P2 4 · NIT 2
+
+Full reports: the board's `reviews/1115c-plan-{correctness,security}-a304d83b.md`.
+
+| Id  | Sev | Verdict          | Resolution                                                                                                |
+| --- | --- | ---------------- | --------------------------------------------------------------------------------------------------------- |
+| C1  | P1  | holds            | Label moved to its own workflow and concurrency group, matched from the API                               |
+| C2  | P1  | holds            | One 12 s deadline, 30 s registration, a wall-time test                                                    |
+| C3  | P1  | holds            | Repository from `-R`/URL/`GH_REPO`/`invocations()`'s dir; always `-R` on lookups; number required         |
+| C4  | P1  | holds            | `--match-head-commit` equal to the head read, required; board answer bound to the head; `--auto` denied   |
+| C5  | P1  | holds            | `verifier-paths.mjs` not pinned; imported after the CI exit                                               |
+| C6  | P1  | holds            | REST merge/review-events and the GraphQL mutations denied; GraphQL from a file denied                     |
+| C7  | P2  | folded           | Value flags, `--job`, push only from this repo via `unsafeRefDestination`, explicit `-X GET`              |
+| C8  | P2  | folded           | (a) API match labels conflicting PRs; (b) probe reworded; (c) `contents: read`                            |
+| C9  | P2  | folded           | Moot for `verifiers.yml` (unchanged); the new workflow gets its own block-form lint and probes            |
+| C10 | P2  | folded           | Always the paginated REST list with previous names; short list counts as a match                          |
+| C11 | P2  | folded           | `committed` flag; the catch denies after recognition; broken-matcher test                                 |
+| C12 | P2  | folded           | The notice carries no decision; the helper asserts it                                                     |
+| C13 | P2  | folded           | Label-removal, `gh issue edit`, labels API, `gh label`, workflow disable added                            |
+| NIT | —   | folded           | Exact board stdout; realpath entry point; GraphQL mutations only; a lowering-only test seam               |
+| S1  | P1  | held as residual | The maintainer's rule names the record; Needs a decision 3; (d) is the fix                                |
+| S2  | P1  | holds            | Registration runs the main checkout's copy; blob check against `origin/main`                              |
+| S3  | P1  | holds            | As C3 and C4, plus `--auto` denied                                                                        |
+| S4  | P1  | holds            | As C6                                                                                                     |
+| S5  | P2  | folded           | Run, label, workflow, permissions, refs, alias spellings added; `gh secret`/`variable` named out of scope |
+| S6  | P2  | filed            | Tech-debt row: the settings files that switch hooks off                                                   |
+| S7  | P2  | folded           | As C2 and C11                                                                                             |
+| S8  | P2  | folded           | Pin the hook only; SECURITY.md rewritten for the Edit registration; CI trap-binary test                   |
+| N1  | NIT | folded           | As C9; `--silent` on the POST                                                                             |
+| N2  | NIT | folded           | As C1 and C8                                                                                              |
+
+Outside the diff (S, "found outside"): `review-prefetch.sh:51` checks that the CI-exit literal appears
+in a pinned hook, not that it runs first. A tech-debt row.
