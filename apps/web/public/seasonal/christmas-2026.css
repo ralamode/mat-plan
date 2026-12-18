@@ -121,7 +121,6 @@
   right: -8px;
   background-repeat: repeat;
   pointer-events: none;
-  will-change: transform;
 }
 .xmas-snow::before {
   top: -240px;
