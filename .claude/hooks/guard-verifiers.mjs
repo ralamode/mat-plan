@@ -72,6 +72,8 @@ const GRAPHQL_DENIED = [
   'mergeBranch',
   'updateRef',
   'deleteRef',
+  'createCommitOnBranch',
+  'enqueuePullRequest',
 ];
 // gh flags that take a value (skipped when finding positionals). Ambiguous one-letter booleans
 // (`pr review -a/-c/-r`) are left out on purpose.
@@ -200,9 +202,19 @@ function readGh(args) {
     if (a.startsWith('--') && a.includes('='))
       flags.push([a.slice(0, a.indexOf('=')), a.slice(a.indexOf('=') + 1)]);
     else if (GH_VALUE_FLAGS.has(a)) flags.push([a, args[++k] ?? '']);
-    else if (/^-[A-Za-z]./.test(a) && GH_VALUE_FLAGS.has(a.slice(0, 2)))
-      flags.push([a.slice(0, 2), a.slice(2)]);
-    else if (a.startsWith('-')) flags.push([a, null]);
+    else if (/^-[A-Za-z]./.test(a)) {
+      // Combined short flags, as gh's parser reads them: `-ab x` is `-a -b x`, `-iX PUT` is
+      // `-i -X PUT`, `-Xpost` is `-X post`; a value flag takes the rest of the word or the next one.
+      for (let i = 1; i < a.length; i++) {
+        const f = `-${a[i]}`;
+        if (GH_VALUE_FLAGS.has(f)) {
+          const rest = a.slice(i + 1).replace(/^=/, '');
+          flags.push([f, rest !== '' ? rest : (args[++k] ?? '')]);
+          break;
+        }
+        flags.push([f, null]);
+      }
+    } else if (a.startsWith('-')) flags.push([a, null]);
     else pos.push(a);
   }
   const has = (...names) => flags.some(([f]) => names.includes(f));
@@ -445,13 +457,28 @@ async function checkGh(inv, command) {
   }
 }
 
+/** A `gh api` endpoint as a path: URL-decoded, a full `https://<host>[/api/v3]/` URL reduced to its
+ * path, leading slashes and the query dropped. */
+function apiPath(raw) {
+  let ep = raw;
+  try {
+    ep = decodeURIComponent(ep);
+  } catch {
+    // not valid percent-encoding: matched as written
+  }
+  return ep
+    .replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*(\/api\/v3)?/i, '')
+    .replace(/^\/+/, '')
+    .replace(/\?.*$/, '');
+}
+
 async function checkApi(inv, g, command) {
-  const endpoint = g.pos[1] ?? '';
+  const endpoint = apiPath(g.pos[1] ?? '');
   const fields = [...g.values('-f', '--raw-field'), ...g.values('-F', '--field')];
   const method = (
     g.values('-X', '--method').at(-1) ?? (fields.length || g.has('--input') ? 'POST' : 'GET')
   ).toUpperCase();
-  if (endpoint === 'graphql') {
+  if (endpoint.toLowerCase() === 'graphql') {
     const queries = [...g.values('-f', '--raw-field'), ...g.values('-F', '--field')]
       .filter((v) => v.startsWith('query='))
       .map((v) => v.slice(6));
@@ -473,7 +500,7 @@ async function checkApi(inv, g, command) {
     return;
   }
   if (method === 'GET') return;
-  let ep = endpoint.replace(/^\/+/, '').replace(/\?.*$/, '');
+  let ep = endpoint;
   const repoPart = /^repos\/([^/]+)\/([^/]+)\/(.*)$/.exec(ep);
   if (repoPart) {
     const named = repoPart[1].startsWith('{') ? null : `${repoPart[1]}/${repoPart[2]}`;
@@ -493,6 +520,8 @@ async function checkApi(inv, g, command) {
     [/^actions\/workflows\/[^/]+\/disable$/, 'disabling a workflow'],
     [/^actions\/permissions(\/|$)/, 'changing Actions permissions'],
     [/^git\/refs\/heads\/main$/, 'moving main'],
+    [/^merges$/, 'merging a branch through the API'],
+    [/^contents\//, 'committing through the contents API'],
     [/^issues\/[^/]+\/labels$/, method === 'POST' ? null : 'replacing or clearing labels'],
     [/^issues\/[^/]+\/labels\/verifier-change$/, 'removing the verifier-change label'],
     [/^labels\/verifier-change$/, 'changing the verifier-change label'],
@@ -565,7 +594,8 @@ async function checkPush(inv) {
     const colon = r.lastIndexOf(':');
     let dst = colon >= 0 ? r.slice(colon + 1) : r.replace(/^\+/, '');
     if (colon < 0 && (dst === 'HEAD' || dst === '@')) dst = branch() ?? 'main';
-    if (dst.includes('$') || isMain(dst)) {
+    // A glob (`refs/heads/*`) or the matching refspec (`:`) can update main too.
+    if (dst.includes('$') || dst.includes('*') || r.replace(/^\+/, '') === ':' || isMain(dst)) {
       committed = true;
       deny("git push to main is the maintainer's (through a pull request)");
     }

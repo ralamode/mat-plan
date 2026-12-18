@@ -146,6 +146,8 @@ echo "── review, labels, workflows, runs, aliases"
 pr '["verifier-change"]' 1 '["docs/x.md",null]'
 vg "approve a verifier PR" "$wt" "gh pr review 5 --approve" deny
 vg "approve a verifier PR, -a" "$wt" "gh pr review 5 -a -b ok" deny
+vg "approve a verifier PR, combined -ab" "$wt" "gh pr review 5 -ab ok" deny
+vg "comment on a verifier PR, combined -cb" "$wt" "gh pr review 5 -cb ok" allow
 vg "comment on a verifier PR" "$wt" "gh pr review 5 --comment -b ok" allow
 plain
 vg "approve an ordinary PR" "$wt" "gh pr review 5 --approve" allow
@@ -177,6 +179,14 @@ echo "── gh api"
 vg "PUT pulls/N/merge" "$wt" "gh api -X PUT repos/o/r/pulls/5/merge" deny
 vg "PUT pulls/N/merge, placeholders" "$wt" "gh api --method=put repos/{owner}/{repo}/pulls/5/merge" deny
 vg "GET pulls/N/merge" "$wt" "gh api repos/o/r/pulls/5/merge" allow
+vg "PUT pulls/N/merge, combined -iX" "$wt" "gh api -iX PUT repos/o/r/pulls/5/merge" deny
+vg "PUT pulls/N/merge, -XPUT" "$wt" "gh api -XPUT repos/o/r/pulls/5/merge" deny
+vg "PUT pulls/N/merge, a full URL" "$wt" "gh api -X PUT https://api.github.com/repos/o/r/pulls/5/merge" deny
+vg "PUT pulls/N/merge, URL-encoded" "$wt" "gh api -X PUT repos/o/r/pulls/5%2Fmerge" deny
+vg "GET pulls/N/merge, a full URL" "$wt" "gh api https://api.github.com/repos/o/r/pulls/5/merge" allow
+vg "merge a branch through the API" "$wt" "gh api repos/o/r/merges -f base=main -f head=feat/x" deny
+vg "commit through the contents API" "$wt" "gh api -X PUT repos/o/r/contents/.github/verifier-paths -f message=x -f content=eA==" deny
+vg "read through the contents API" "$wt" "gh api repos/o/r/contents/.github/verifier-paths" allow
 vg "a review POST with APPROVE" "$wt" "gh api repos/o/r/pulls/5/reviews -f event=APPROVE" deny
 vg "a review POST with its event in a file" "$wt" "gh api repos/o/r/pulls/5/reviews --input r.json" deny
 vg "a review POST with no visible event" "$wt" "gh api repos/o/r/pulls/5/reviews -f body=x" deny
@@ -204,6 +214,9 @@ vg "a write to another repository" "$wt" "gh api -X PUT repos/someone/else/pulls
 vg "a write to an endpoint in a variable" "$wt" 'gh api -X PUT "$E"' deny
 vg "an ordinary comment" "$wt" "gh api repos/o/r/issues/5/comments -f body=x" allow
 vg "GraphQL mergePullRequest" "$wt" "gh api graphql -f query='mutation { mergePullRequest(input:{pullRequestId:\"x\"}) { clientMutationId } }'" deny
+vg "GraphQL mergePullRequest, a full URL" "$wt" "gh api https://api.github.com/graphql -f query='mutation { mergePullRequest(input:{pullRequestId:\"x\"}) { clientMutationId } }'" deny
+vg "GraphQL createCommitOnBranch" "$wt" "gh api graphql -f query='mutation { createCommitOnBranch(input:{}) { clientMutationId } }'" deny
+vg "GraphQL enqueuePullRequest" "$wt" "gh api graphql -f query='mutation { enqueuePullRequest(input:{pullRequestId:\"x\"}) { clientMutationId } }'" deny
 vg "GraphQL approveDeployments" "$wt" "gh api graphql -f query='mutation { approveDeployments(input:{}) { clientMutationId } }'" deny
 vg "GraphQL updateRepositoryRuleset" "$wt" "gh api graphql -f query='mutation { updateRepositoryRuleset(input:{}) { clientMutationId } }'" deny
 vg "GraphQL from a file" "$wt" "gh api graphql -F query=@q.graphql" deny
@@ -224,6 +237,9 @@ vg "push +x:Main" "$wt" "git push origin +x:Main" deny
 vg "delete main" "$wt" "git push origin --delete main" deny
 vg "delete main, :main" "$wt" "git push origin :main" deny
 vg "push --all" "$wt" "git push --all origin" deny
+vg "push a glob refspec" "$wt" "git push origin 'refs/heads/*:refs/heads/*'" deny
+vg "push the matching refspec" "$wt" "git push origin :" deny
+vg "push the matching refspec, forced" "$wt" "git push origin +:" deny
 vg "push --mirror" "$wt" "git push --mirror origin" deny
 vg "a bare push from main" "$repo" "git push" deny
 vg "push HEAD from main" "$repo" "git push origin HEAD" deny
@@ -248,10 +264,14 @@ EXTRA_ENV=GUARD_VERIFIERS_TEST_DEADLINE_MS=8000 vg "slow but correct lookups hit
 took=$(($(date +%s) - start))
 [ "$took" -lt 10 ] && ok "the deadline denies in ${took}s" || bad "the deadline took ${took}s"
 rm "$tmp/gh/sleep"
-cp "$repo/.github/scripts/verifier-paths.mjs" "$tmp/vp.bak"
+# A broken matcher that IS origin/main's: integrity passes, the import throws, and the
+# after-recognition exception path is the one that denies.
+base=$(git -C "$repo" rev-parse HEAD)
 echo 'export const VERIFIER_LABEL = ;' >"$repo/.github/scripts/verifier-paths.mjs"
-vg "a broken verifier-paths.mjs denies a merge" "$wt" "gh pr merge 5 --match-head-commit $H" deny
-cp "$tmp/vp.bak" "$repo/.github/scripts/verifier-paths.mjs"
+git -C "$repo" commit -qam broken && git -C "$repo" update-ref refs/remotes/origin/main HEAD
+vg "a broken verifier-paths.mjs on origin/main denies a merge" "$wt" "gh pr merge 5 --match-head-commit $H" deny
+grep -q 'the verifier guard failed' <<<"$out" && ok "denied by the exception path" || bad "not the exception path" "$out"
+git -C "$repo" reset -q --hard "$base" && git -C "$repo" update-ref refs/remotes/origin/main "$base"
 echo '// edited' >>"$hook"
 vg "a hook that differs from origin/main denies" "$wt" "gh pr merge 5 --match-head-commit $H" deny
 git -C "$repo" checkout -q -- .claude/hooks/guard-verifiers.mjs
