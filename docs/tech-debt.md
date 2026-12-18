@@ -15,50 +15,6 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
-### An adult athlete's own erasure tells "the owner", not each owner (added 2026-12-17, the 13+ notice's re-check)
-
-- **What & why it's debt:** `docs/runbooks.md` → "Erase one athlete", Precondition 1, says the owner
-  is told before anything happens, in the singular. A household with two owners leaves the operator
-  to guess whether one or both are written to.
-- **Proposed fix:** the next erasure PR says each owner.
-- **Severity:** low (an adult's own request still cannot be cancelled by an owner).
-
-### An owner's request to erase an adult athlete's profile tells no one else (added 2026-12-17, the 13+ notice's re-check)
-
-- **What & why it's debt:** the day-0 message to the other owners covers a household and an owner's
-  request about an athlete aged 13–17 (#1120 item 4). An owner's request about an 18-or-older
-  athlete's profile tells neither the adult nor the other owners; the maintainer has not been asked.
-- **Proposed fix:** ask the maintainer; the next erasure PR writes the answer into the runbook and
-  the notice.
-- **Severity:** medium (an adult's training record can go on another adult's word alone).
-
-### A cancelled or lapsed erasure request's mail is kept after its ledger entry goes (added 2026-12-17, the 13+ notice's re-check)
-
-- **What & why it's debt:** "Erase one athlete" step 6 and "Delete a household" step 7 delete a
-  request's threads (the other owners' day-0 messages and objections included) only once the
-  deletion is done. A request withdrawn, cancelled after an objection, or lapsed never reaches that
-  step, and its ledger entry is deleted at once, so the mail stays in the maintainer's mailbox for
-  as long as the household is in the beta.
-- **Proposed fix:** ask the maintainer how long a cancelled request's mail is kept, then say so in
-  the ledger's `cancelled` rule and the notice.
-- **Severity:** medium (an objection about a minor's data outlives the request it belonged to).
-
-### An adult athlete's own erasure is confirmed from the address the request came from (added 2026-12-17, the 13+ notice's review)
-
-- **What & why it's debt:** "Erase one athlete" → Precondition 1 has an adult athlete confirm
-  their own erasure "from the address they first wrote from", and their full copy goes there
-  (runbooks.md; notice.md "Ask, and one athlete is erased"). The household rule calls acting on the
-  address a request came from unsafe. An owner confirms only which profile is the adult's, not that
-  the requesting address is theirs. Found by the security lens on the 13+ notice PR; the rule dates
-  from 2026-12-01 (#885, #890).
-- **Impact:** someone who knows the family could have an adult athlete's log erased and their copy,
-  bodyweight included, sent to themselves; the owner cannot cancel it.
-- **Proposed fix:** an adult with an account confirms at their sign-in address, as an owner does;
-  for one without, an owner confirms on their own channel both the profile and the requesting
-  address; the copy goes only to an address confirmed one of those ways. It changes the
-  maintainer's 2026-12-01 decision, so it waits on their answer (the 13+ notice PR, item 3).
-- **Severity:** high (an adult's data and a copy of it, on an unverified address).
-
 ### A reply that confirms a deletion is not checked for a forged sender (added 2026-12-17, the 13+ notice's review)
 
 - **What & why it's debt:** Delete a household → Precondition 1 accepts "a reply to that message
