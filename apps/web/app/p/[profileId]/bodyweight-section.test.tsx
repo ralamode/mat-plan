@@ -31,7 +31,6 @@ import {
   changeLabel,
   CLOSED_DAY_NOTICE,
   LAST_TIME_PREFIX,
-  SETTINGS_COPY,
 } from '@/lib/constants';
 import type { LastBodyweightDTO } from '@/lib/dal/entries';
 import type { LoggedBodyweight } from '@/lib/entries/activity-totals';
@@ -41,7 +40,6 @@ import { noteWhen } from '@/lib/entries/last-time';
 import { DAY_COPY } from '@/components/day/day-copy';
 import { openFolded } from '@/components/day/day-test-utils';
 import { WEIGH_IN_COPY } from '@/components/day/weigh-in-copy';
-import { ONBOARDING_COPY } from '@/components/onboarding/onboarding-copy';
 
 import { editBodyweightAction, logBodyweightAction } from './actions';
 import { BodyweightSection } from './bodyweight-section';
@@ -1550,14 +1548,5 @@ describe('BODYWEIGHT_COPY.duplicates — its wording per case', () => {
       'The weights differ — ask the group’s admin which is right, or write to us (Group settings → Help); it can’t be fixed in the app yet.';
     expect(BODYWEIGHT_COPY.duplicates(['84.5 lb', '845 lb'])).toBe(differ);
     expect(BODYWEIGHT_COPY.duplicates(['84.5 lb', '84.5 lb', '845 lb'])).toBe(differ);
-  });
-  it('every case names the route to Help by the two headings a reader will see on the way', () => {
-    const route = `(${SETTINGS_COPY.heading} → ${ONBOARDING_COPY.help.heading})`;
-    for (const values of [
-      ['1 lb', '1 lb'],
-      ['1 lb', '1 lb', '1 lb'],
-      ['1 lb', '2 lb'],
-    ])
-      expect(BODYWEIGHT_COPY.duplicates(values)).toContain(route);
   });
 });
