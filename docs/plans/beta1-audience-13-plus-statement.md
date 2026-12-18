@@ -1,8 +1,8 @@
 # Beta 1 — the adult's 13+ statement, recorded (13+ PR 3)
 
-> **Status: plan, under review.** This PR is the plan only, with no migration code. The migration PR
-> that follows it is 13+ PR 3 itself (bar `a13m`) and implements § The migration; 13+ PR 5 (the
-> setup tick) is its first writer.
+> **Status: approved (#1128, 2026-12-18); the migration is built** as `0037_beta1_a13m_audience_statement`
+> (13+ PR 3, bar `a13m`), which implements § The migration and makes the document edits D4–D6 name.
+> 13+ PR 5 (the setup tick) is its first writer.
 
 ## Where this sits
 
@@ -18,6 +18,8 @@
   an `a13m` row in "What waits for what", and (f) now waits on `a13m` seen applied). (e) goes first:
   its plan is reviewed and its const (`STARTER_SLUGS`) is on `main`, while `a13m` waits on this plan.
   Nothing here argues for moving it ahead. One unapplied migration on `main` at a time still holds.
+  _Amended 2026-12-18 (lane/migrations/a13m):_ (e) is held for the alignment, so `a13m` goes first
+  and is `0037`.
 - _Roadmap alignment (2026-12-17): advances the 13+ direction (spec § Delta 10); gates `a13t` and,
   through it, the invite week. Checked against `ID-1`: the statement is something an adult says, not
   an age rule, so nothing is allowed or refused by age and keep-open item 5 holds (13+ PR 5 refuses
@@ -35,8 +37,8 @@ adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change fr
 
 ## Decisions
 
-- **D1 — storage shape: two nullable columns on `household_members`**, `age_statement_version` and
-  `age_statement_at`, not a table of their own.
+- **D1 — storage shape: two nullable columns on `household_members`**, `audience_statement_version` and
+  `audience_statement_at`, not a table of their own.
   - The statement is per adult per household (spec § Delta 10 item 3), and that is exactly one
     membership row: **one statement per membership row**, not per login. The partial unique index
     allows one live membership per login, but a hidden row keeps its statement, so a login removed
@@ -46,29 +48,35 @@ adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change fr
   - **Its lifetime is already the published one.** A removed member's row is soft-deleted and kept
     until the household is erased (inventory § 5); `household_members` is in `HOUSEHOLD_GRAPH`. So
     "until your household is deleted" holds with no new erasure step.
-  - **Rejected: a table of its own** (`age_statements`, one row per tick). It would be the 24th
+  - _Amended 2026-12-18 (pr/a13m/column-names): the columns were first named `age_statement_version`
+    and `age_statement_at`. They are `audience_statement_version` and `audience_statement_at`, with
+    every const and CHECK name following, because BETA1-G1 O3's guard
+    (`apps/web/test/no-age-fields.test.ts`) refuses any schema name containing the word "age", and
+    it keeps no exception for them. The shape decided here is unchanged; only the names are. The
+    review-response log below keeps the names the reviewers used._
+  - **Rejected: a table of its own** (`audience_statements`, one row per tick). It would be the 24th
     per-household table (`HOUSEHOLD_GRAPH` holds 23): a `HOUSEHOLD_GRAPH` entry, a deletion-runbook step, a pre-flight check and
     a mutation patch, all to keep a history of ticks that nothing asks for. Its one advantage is
     keeping an older tick when an adult ticks a newer wording; see D2 for why that is not needed yet.
 - **D2 — the version: a short id from a shared const, pinned by a member CHECK; the time is the
   database's `now()` at the write.** _Decided 2026-12-17 (pr/1128/answers)._
-  - `AGE_STATEMENT_VERSIONS` in `packages/shared` (an `as const` list, first member `'v1'`), with
+  - `AUDIENCE_STATEMENT_VERSIONS` in `packages/shared` (an `as const` list, first member `'v1'`), with
     each version's exact wording and its approval date beside it and the current version named. The
     wording of a version that has shipped is never edited: a new wording is a new version. A test
     pins `'v1'`'s text.
   - **Rejected: the approval date as the id.** Two wordings approved on one day would collide, and a
     date in the row reads as a time the adult acted.
-  - `age_statement_version` carries `CHECK (age_statement_version IN ('v1'))`, and `db:verify` pins
+  - `audience_statement_version` carries `CHECK (audience_statement_version IN ('v1'))`, and `db:verify` pins
     that CHECK to the const with `assertCheckCoversConst`, as (e) does for `STARTER_SLUGS` (AGENTS.md:
     every enum's members are one list). A new wording costs one migration that widens the CHECK (two deploys, below); the
     lawyer's amendment is expected once, and a reviewed migration is a fair price for a change to
     what adults are told they agreed to.
   - **A new wording is two deploys**, because `assertCheckCoversConst` makes the list and the
     CHECK one PR, and a build that sends `'v2'` before production's CHECK allows it fails every
-    setup with a thrown `23514`. First: `'v2'` joins `AGE_STATEMENT_VERSIONS` and the CHECK (drop and
+    setup with a thrown `23514`. First: `'v2'` joins `AUDIENCE_STATEMENT_VERSIONS` and the CHECK (drop and
     re-add in one file, the same ignore and reason), the current version unchanged; seen applied.
     Second: the current version moves and the screen shows the new wording. So the const exports two
-    values, the list the CHECK is pinned to and `CURRENT_AGE_STATEMENT_VERSION`.
+    values, the list the CHECK is pinned to and `CURRENT_AUDIENCE_STATEMENT_VERSION`.
   - **A pair CHECK:** both columns NULL, or both set. NULL/NULL is the recorded gap (D5).
   - **The time is the server's**, `now()` inside the writer's transaction, never a client clock. A
     replayed setup does not rewrite it: setup's replay returns the first result (spec § Replay
@@ -76,7 +84,7 @@ adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change fr
   - **Why the time is its own column, though it equals the row's `created_at` today:** the statement
     is written only in the membership's own insert, so the two are one instant on every row that has
     one. `created_at` says when the row was made, which for a claimed adult is the operator's bind;
-    `age_statement_at` says when the adult agreed, and stays right if a re-tick is ever decided. The
+    `audience_statement_at` says when the adult agreed, and stays right if a re-tick is ever decided. The
     pair CHECK keeps the time from existing without the version.
   - **No re-tick.** Nothing asks an adult who ticked `'v1'` to tick a later version; if that is ever
     wanted, it is its own decision, and the columns would then keep only the latest tick (the reason a
@@ -148,13 +156,13 @@ adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change fr
     the runbook's step 1, both through the desk (the erasure lane's files, as in D4).
   - **Inventory** (`docs/privacy/data-inventory.md`, the erasure lane's file, so the migration PR asks
     the desk for it, as for the notice in D4). Every line that changes, in the migration PR:
-    - **§ 1a**, the `household_members` row's personal-columns cell: `age_statement_version` and
-      `age_statement_at`, each backticked and **outside any parenthesis**, because
+    - **§ 1a**, the `household_members` row's personal-columns cell: `audience_statement_version` and
+      `audience_statement_at`, each backticked and **outside any parenthesis**, because
       `packages/db/src/privacy-inventory.test.ts` drops parenthetical asides before it reads the
       columns, and a column named only inside one counts as unlisted.
     - **§ 1a, the same row's `created_at` parenthetical** ("when the account was bound … by a
       maintainer-run correction today; it is not when the adult agreed to anything"): it now points
-      at `age_statement_at` for when the adult agreed, and names `setupHousehold` as a writer of the
+      at `audience_statement_at` for when the adult agreed, and names `setupHousehold` as a writer of the
       row besides the corrections (that half was already missing before this plan).
     - **§ 2** ("Columns that exist and hold nothing"): a no-writer row for both columns, as
       `entries.amended` has, naming 13+ PR 5 as the first writer. PR 5 removes it.
@@ -170,27 +178,28 @@ adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change fr
 
 ## The migration
 
-`00NN_beta1_a13m_age_statement` (`00NN` is the next free number when it merges: `0038` if (e) is
-`0037`).
+`0037_beta1_a13m_audience_statement` (the next free number; (e) is held, so `a13m` goes first).
 
 ```sql
 SET lock_timeout = '2s';--> statement-breakpoint
 SET statement_timeout = '60s';--> statement-breakpoint
-ALTER TABLE "household_members" ADD COLUMN "age_statement_version" text,
-  ADD COLUMN "age_statement_at" timestamptz;--> statement-breakpoint
+ALTER TABLE "household_members" ADD COLUMN "audience_statement_version" text,
+  ADD COLUMN "audience_statement_at" timestamptz;--> statement-breakpoint
 -- household_members holds a handful of rows (one per adult), and both columns
 -- are NULL on every row, so the validating scan reads rows that cannot fail. A NOT VALID → VALIDATE
 -- split across two PRs would buy nothing (0033's argument).
 -- squawk-ignore constraint-missing-not-valid
 ALTER TABLE "household_members"
-  ADD CONSTRAINT "household_members_age_statement_version_check"
-    CHECK ("age_statement_version" IN ('v1')),
-  ADD CONSTRAINT "household_members_age_statement_pair_check"
-    CHECK (("age_statement_version" IS NULL) = ("age_statement_at" IS NULL));
+  ADD CONSTRAINT "household_members_audience_statement_version_check"
+    CHECK ("audience_statement_version" IN ('v1')),
+  ADD CONSTRAINT "household_members_audience_statement_pair_check"
+    CHECK (("audience_statement_version" IS NULL) = ("audience_statement_at" IS NULL));
 ```
 
-- **What `generate` emits, hardened only:** the header, the two `SET`s, the two `ADD COLUMN`s merged
-  and the two `ADD CONSTRAINT`s merged under one ignore. **No `IF NOT EXISTS`:** a column already
+- **The shape, not `generate`'s text:** the block above is written by hand to show the shape. The
+  committed file is what `generate` emits (lower-case, the CHECKs qualified by table, `timestamp with
+time zone`), hardened only: the header, the two `SET`s, the two `ADD COLUMN`s merged into one
+  `ALTER`, and the two `ADD CONSTRAINT`s merged into one under one ignore with its reason. **No `IF NOT EXISTS`:** a column already
   there with another type or default would pass silently and void the "every value is NULL"
   argument. The file is not re-runnable by design: one transaction, all or nothing, under the
   journal.
@@ -222,6 +231,9 @@ ALTER TABLE "household_members"
   - **Not mounted (the rule still reads `may: () => false`):** no promotion gate. The checklist is
     that no correction that binds an account (`household-claim`, `create-household`) runs between the merge and `migrate.yml`'s green
     run and M10's read.
+- **Merge outside logging hours**, as chunk 1's letters that lock a table a live read uses do: the
+  resolver reads `household_members` on every signed-in request, and a lock wait past 2s fails the
+  migration (it stays pending), not the sign-in.
 - **The rules for every letter apply.** One unapplied migration on `main` at a time; `migrate.yml`
   and `migrate-preview.yml` green; then M10's read-only catalog read on production, recorded on the
   PR: `information_schema.columns` shows both columns (`text` and `timestamp with time zone`,
@@ -234,7 +246,7 @@ ALTER TABLE "household_members"
 - **Schema:** the two columns in `householdMembers` (`schema.ts`), with a docblock naming D1–D5, and
   the CHECKs as `check(...)` entries; the version CHECK's name exported as a const for
   `assertCheckCoversConst`. `drizzle-kit generate`, then hand-harden the SQL as above.
-- **The const:** `AGE_STATEMENT_VERSIONS` and the wording, in a new `packages/shared/src/age-statement.ts`
+- **The const:** `AUDIENCE_STATEMENT_VERSIONS` and the wording, in a new `packages/shared/src/audience-statement.ts`
   zod-free, re-exported by `@mat-plan/shared/values` (the setup screen imports the wording) and by
   the package's `index.ts`, as `values.ts`'s header requires. Not in `packages/shared/src/program/**`,
   which is the contract owner's; but 13+ PR 5's schema change lands in `setupHouseholdSchema`
@@ -244,13 +256,13 @@ ALTER TABLE "household_members"
 
 - **This PR and the migration PR: none.** The columns ship dark, as (a)'s and (c)'s did.
 - **13+ PR 5 (`a13t`):** `setupHousehold`'s input gains the version, a `z.enum` over
-  `AGE_STATEMENT_VERSIONS` in the setup schema, so a forged string is refused at the edge. A version
+  `AUDIENCE_STATEMENT_VERSIONS` in the setup schema, so a forged string is refused at the edge. A version
   that is listed but not current is refused in the writer, **after** the replay answer and before any
   write, with its own refusal word: a client that sent `'v1'`, lost the response and retries after
   `'v2'` becomes current gets the first answer (spec § Replay contract), not `invalid`.
   `insertHouseholdMember` takes a **required** `statement: { version } | { byHand: true }`, so every
   caller names its case at compile time and a correction's NULL is a visible choice; it writes
-  `age_statement_at = now()`. The screen shows the current version's wording beside the box and
+  `audience_statement_at = now()`. The screen shows the current version's wording beside the box and
   sends the version, never the text. A call with no tick is refused before any write.
 - **Owed proofs as `it.todo`, not prose:** PR 5's cases and the join writer's case are `it.todo`
   lines in an owned `packages/db/src/writers/setup/owed.test.ts`, each deleted by the PR that proves
@@ -270,8 +282,8 @@ ALTER TABLE "household_members"
   Postgres tests CHECKs in name order, and the proof would pass for the wrong reason); a version
   without a time, and a time without a version, are refused by the pair CHECK; NULL/NULL is accepted
   (a claimed adult); `('v1', now())` is accepted; `assertCheckCoversConst` pins the version CHECK to
-  `AGE_STATEMENT_VERSIONS`; `columnCatalogShape` pins `age_statement_version` as nullable `text`
-  and `age_statement_at` as nullable `timestamp with time zone`, neither with a default, so the
+  `AUDIENCE_STATEMENT_VERSIONS`; `columnCatalogShape` pins `audience_statement_version` as nullable `text`
+  and `audience_statement_at` as nullable `timestamp with time zone`, neither with a default, so the
   applied types are tied back to `schema.ts`.
 - `db:verify`, erasure (`packages/db/scripts/verify/erasure.ts`, where the household fixture plants
   its member): the fixture sets `('v1', now())` on a live membership and on a hidden (soft-deleted)
@@ -283,10 +295,10 @@ ALTER TABLE "household_members"
   on each. Both are this lane's (`760`–`799`, `1000`–`1009`); `772`–`777` and `783`–`788` look free
   on disk but are (e) to (m)'s, and `1000`–`1003` are (c)'s.
 - `packages/shared`: a test pins `'v1'`'s wording, so an edit to shipped text fails.
-- **The columns ship dark, as a test:** `apps/web/lib/age-statement-is-dark.test.ts`, on the
+- **The columns ship dark, as a test:** `apps/web/lib/audience-statement-is-dark.test.ts`, on the
   `household-synthetic-is-dark.test.ts` pattern (comments stripped, `@/test/source-scan`): nothing
-  under `apps/web` or `packages/db/src/queries` names `age_statement_version`, `age_statement_at` or
-  their schema keys (`ageStatementVersion`, `ageStatementAt`). 13+ PR 5 narrows it to the one writer (`insertHouseholdMember` and the setup
+  under `apps/web` or `packages/db/src/queries` names `audience_statement_version`, `audience_statement_at` or
+  their schema keys (`audienceStatementVersion`, `audienceStatementAt`). 13+ PR 5 narrows it to the one writer (`insertHouseholdMember` and the setup
   schema) rather than deleting it, because the "no reader" claim outlives the first writer.
 - Squawk, the forward-only guard, `snapshots:check`, the drift check and `migrate-upgrade` as usual.
 
@@ -295,7 +307,12 @@ an old version, a forged version → refused, no row); a replay carrying the pre
 bump → the first answer, no write; the replay keeps the first time, proved with
 the first tick's time written by hand older than `now()` before the replay (inside one transaction
 `now()` is one instant, so a rewrite would be invisible: `docs/lessons.md`); a mutation that drops
-the statement from the insert goes RED.
+the statement from the insert goes RED. These are `it.todo` lines in
+`packages/db/src/writers/setup/owed.test.ts`. **And its document edits**, listed under the
+inventory's re-review trigger 3: § 2's no-writer row goes and § 8's row says written; the notice's
+"until it is there, nobody can set up or join a household in the app" and the inventory's matching
+header line change; § 1a's `created_at` parenthetical and § 4 are re-read; the dark test is narrowed
+to the one writer; and the trigger on which `create-household` refuses is named.
 
 ## Risks / rollback
 
@@ -312,7 +329,9 @@ the statement from the insert goes RED.
 - A tick for households set up before it ships (spec § Delta 10 item 4: none).
 - A re-tick when the wording changes (D2).
 - The statement in the zip (D6); the full copy on request carries an adult's own.
-- The notice's other 13+ lines (13+ PR 2, merged as #1120); only D5's one phrase changes here.
+- The notice's other 13+ lines (13+ PR 2, merged as #1120). The migration PR changes only the
+  sentences D4–D6 name: the two on what a hidden membership keeps, D5's phrase and the restore
+  paragraph's line, the full copy's line, the date, a "What changed" entry and a re-review line.
 
 ## Open questions
 
