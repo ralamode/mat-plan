@@ -26,6 +26,138 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   re-run the shell tests, and check a cold signed-in page loads no `/seasonal/` file.
 - **Severity:** P0 on 2026-12-28 _(maintainer, 2026-12-17)_; low until then (no runtime effect after the end).
 
+### An adult athlete's own erasure tells "the owner", not each owner (added 2026-12-17, the 13+ notice's re-check)
+
+- **What & why it's debt:** `docs/runbooks.md` → "Erase one athlete", Precondition 1, says the owner
+  is told before anything happens, in the singular. A household with two owners leaves the operator
+  to guess whether one or both are written to.
+- **Proposed fix:** the next erasure PR says each owner.
+- **Severity:** low (an adult's own request still cannot be cancelled by an owner).
+
+### An owner's request to erase an adult athlete's profile tells no one else (added 2026-12-17, the 13+ notice's re-check)
+
+- **What & why it's debt:** the day-0 message to the other owners covers a household and an owner's
+  request about an athlete aged 13–17 (#1120 item 4). An owner's request about an 18-or-older
+  athlete's profile tells neither the adult nor the other owners; the maintainer has not been asked.
+- **Proposed fix:** ask the maintainer; the next erasure PR writes the answer into the runbook and
+  the notice.
+- **Severity:** medium (an adult's training record can go on another adult's word alone).
+
+### A cancelled or lapsed erasure request's mail is kept after its ledger entry goes (added 2026-12-17, the 13+ notice's re-check)
+
+- **What & why it's debt:** "Erase one athlete" step 6 and "Delete a household" step 7 delete a
+  request's threads (the other owners' day-0 messages and objections included) only once the
+  deletion is done. A request withdrawn, cancelled after an objection, or lapsed never reaches that
+  step, and its ledger entry is deleted at once, so the mail stays in the maintainer's mailbox for
+  as long as the household is in the beta.
+- **Proposed fix:** ask the maintainer how long a cancelled request's mail is kept, then say so in
+  the ledger's `cancelled` rule and the notice.
+- **Severity:** medium (an objection about a minor's data outlives the request it belonged to).
+
+### An adult athlete's own erasure is confirmed from the address the request came from (added 2026-12-17, the 13+ notice's review)
+
+- **What & why it's debt:** "Erase one athlete" → Precondition 1 has an adult athlete confirm
+  their own erasure "from the address they first wrote from", and their full copy goes there
+  (runbooks.md; notice.md "Ask, and one athlete is erased"). The household rule calls acting on the
+  address a request came from unsafe. An owner confirms only which profile is the adult's, not that
+  the requesting address is theirs. Found by the security lens on the 13+ notice PR; the rule dates
+  from 2026-12-01 (#885, #890).
+- **Impact:** someone who knows the family could have an adult athlete's log erased and their copy,
+  bodyweight included, sent to themselves; the owner cannot cancel it.
+- **Proposed fix:** an adult with an account confirms at their sign-in address, as an owner does;
+  for one without, an owner confirms on their own channel both the profile and the requesting
+  address; the copy goes only to an address confirmed one of those ways. It changes the
+  maintainer's 2026-12-01 decision, so it waits on their answer (the 13+ notice PR, item 3).
+- **Severity:** high (an adult's data and a copy of it, on an unverified address).
+
+### A reply that confirms a deletion is not checked for a forged sender (added 2026-12-17, the 13+ notice's review)
+
+- **What & why it's debt:** Delete a household → Precondition 1 accepts "a reply to that message
+  from that address" and never says to check the reply's authentication. A sign-in address can be
+  on a domain with weak or no DMARC, so someone who started the request could forge the reply
+  without reading the owner's mailbox. Found by the security lens on the 13+ notice PR; the rule
+  came in with #1118.
+- **Impact:** low. The real owner still gets the request, the date, the last check and the lapse
+  message, and the other owners are told on day 0, so a forgery has to go unnoticed several times.
+- **Proposed fix:** a reply counts only if the mailbox's "Show original" shows DKIM or DMARC pass
+  for the address's domain, on the maintainer's thread; the same for the last check and a restore.
+- **Severity:** low (by hand, several warnings in the way).
+
+### An athlete's 13–17 or 18-or-older choice cannot change when they turn 18 (added 2026-12-17, the 13+ notice's review)
+
+- **What & why it's debt:** the notice now reads `profiles.kind` as an age band, but the app
+  cannot change it once an athlete is added (`apps/web/lib/constants.ts`). An athlete added at 17
+  stays "13–17", so they cannot ask for their own erasure and their copy goes only to an owner.
+- **Impact:** a real adult is treated as a minor until someone changes the row by hand.
+- **Proposed fix:** decide with 13+ PR 4 or `ID-1` how the band changes (an edit, or a correction),
+  and say in the notice how to ask.
+- **Severity:** medium (an adult's own rights).
+
+### A restored household's owner has no 13+ statement on record (added 2026-12-17, the 13+ notice's review)
+
+- **What & why it's debt:** a restore copies no membership, and the owner who asked is bound back
+  by hand (runbooks.md → "The bind"). If the statement lives on the membership, the restored owner
+  has none: a third kind of adult the notice does not list.
+- **Proposed fix:** 13+ PR 3 decides whether the restore carries the statement, or the notice
+  lists the case once restore is built.
+- **Severity:** low (restore is not built).
+
+### The notice does not describe the consent tick Clerk's sign-up shows (added 2026-12-17, the 13+ notice's review)
+
+- **What & why it's debt:** production sign-up shows a Clerk consent tick (#1043). What Clerk
+  records of it is in neither the notice's Clerk row nor the inventory's §7, and the AUTH-1
+  checklist's box for it is still open. An invited adult will tick two boxes; the guide names one.
+- **Proposed fix:** read what Clerk stores in its dashboard, then say it in the Clerk rows.
+- **Severity:** low (Clerk already holds the account).
+
+### The notice says the app asks Clerk for your record each time you open it without a household (added 2026-12-17, the 13+ notice's review)
+
+- **What & why it's debt:** that read is in `apps/web/lib/dal/setup/setup.ts`, reached only from
+  the setup action no route mounts yet (#1103). It overstates, in the safe direction.
+- **Proposed fix:** when chunk 2w mounts the setup route, re-read the sentence against it.
+- **Severity:** low.
+
+### Three of the notice tests' depth probes are not unique, so they cannot fail on the depth they name (added 2026-12-17, the 13+ notice's review)
+
+- **What & why it's debt:** in `apps/web/lib/privacy/notice-content.test.ts`, "The tiles are a
+  convenience, not a lock." is in a `ul` item and an `ol` item; "How long" and "Upstash" occur at
+  several depths. The test's own rule is one probe per depth.
+- **Proposed fix:** pick a sentence that occurs once, at that depth, and assert it is unique.
+- **Severity:** low (test strength).
+
+### Two dated notice sections still say what the form said, with no superseded marker (added 2026-12-17, the 13+ notice's review)
+
+- **What & why it's debt:** "What changed on 1 November 2026" ("does not store a separate consent
+  timestamp") and "7 December 2026" ("as for every child") are left as published, unlike the 10 and
+  11 December sections, which now carry a marker.
+- **Proposed fix:** a one-line italic marker on each.
+- **Severity:** NIT.
+
+### The onboarding copy cites the notice's old "Children" section (added 2026-12-17, the 13+ notice's review)
+
+- **What & why it's debt:** `apps/web/components/onboarding/onboarding-copy.ts`'s privacy lines
+  still say "Child or Adult" and "children included", and a docblock cites "Children", which the
+  notice now calls "Athletes aged 13–17". Not live (the preview harness only).
+- **Proposed fix:** 13+ PR 4 (screen copy), as the inventory's 2026-12-17 entry lists.
+- **Severity:** low.
+
+### "Nobody can set up or join a household in the app" holds only while the tick ships first (added 2026-12-17, the 13+ notice's review)
+
+- **What & why it's debt:** the notice's "Who it is for" says so, and it is true today. The
+  milestone chart lets the setup screen go live (chunk 2w's integration) without waiting for the
+  tick (13+ PR 5).
+- **Proposed fix:** that integration PR ships the tick or re-reads the section first (recorded in
+  the inventory's 2026-12-17 entry); or the chart makes it wait on the tick.
+- **Severity:** medium (a published sentence that a merge order can make false).
+
+### The notice does not say the first outside deletion waits on the restore drill (added 2026-12-17, the 13+ notice's review)
+
+- **What & why it's debt:** both erasure runbooks make `OPS-3`'s drill a precondition of the first
+  outside family's deletion. The notice says a deletion is done on request after the pause. Held
+  as not a defect today: the invite itself waits on the drill.
+- **Proposed fix:** if the drill ever trails an invite, the notice says so.
+- **Severity:** low.
+
 ### The runbook pointer test reads only lower-case, comma-listed step citations (added 2026-12-17)
 
 - **What & why it's debt:** `erasure-gates.test.ts`'s `cited()` finds the step labels an erasure's
