@@ -9,7 +9,7 @@ import { templateBlockIn } from '../writers/ownership';
 import { householdIdsOf, type IdIn } from './graph';
 
 /**
- * The household erasure's pre-flights (a)–(h) (`PRIV-3` PR 2a; `docs/runbooks.md` → "Delete a
+ * The household erasure's pre-flights (a)–(h) and (j) (`PRIV-3` PR 2a; (j) Beta 1 G1 chunk 1 (c); `docs/runbooks.md` → "Delete a
  * household", step 3; `docs/plans/priv-3-guarded-deletion.md` D3).
  *
  * **One join per shape, three views of it.** Each shape below is the join the runbook's pre-flight of
@@ -25,7 +25,8 @@ import { householdIdsOf, type IdIn } from './graph';
  * - the **athlete check**, `athletePreflightRows(exec, athlete)` (`PRIV-3` PR 3-i): the (a), (b),
  *   (c) and (h) shapes narrowed to one profile, read by the core at athlete grain. Not (d)–(g): each
  *   guards the delete of a household-grain row (a movement, a workout, a prescription), which the
- *   athlete grain never deletes.
+ *   athlete grain never deletes; nor (j), which guards the delete of a member, which it never
+ *   deletes either.
  *
  * And the **program check**, `programRefsRows(exec, { blocks }, except)` (`PRIV-3` PR 3b): every row
  * of anyone's that refers to a list of programs, by check (`PROGRAM_PREFLIGHT_CHECKS`), read by the
@@ -39,10 +40,10 @@ import { householdIdsOf, type IdIn } from './graph';
  * a foreign row before an own one, across every check (`PREFLIGHT_HALVES`' order).
  *
  * **Which checks are the only guard.** (a), (b), (c), (d) and (h) find a row the delete would abort
- * on (`23503`) and name it first. **(e), (f) and (g) are the only thing that stops a silent loss**:
- * each guards an `ON DELETE SET NULL` key (`graph.ts` → `NON_ABORTING_EDGES`), so without the check
- * the delete would null another household's pointer and leave the household's typed text on that
- * family's row.
+ * on (`23503`) and name it first. **(e), (f), (g) and (j) are the only thing that stops a silent
+ * loss**: each guards an `ON DELETE SET NULL` key (`graph.ts` → `NON_ABORTING_EDGES`), so without the
+ * check the delete would null another household's pointer: for (e)–(g) leaving the household's typed
+ * text on that family's row, for (j) erasing who recorded that family's move.
  *
  * **No `deleted_at` filter anywhere.** A hidden row still holds its foreign key.
  *
@@ -50,8 +51,8 @@ import { householdIdsOf, type IdIn } from './graph';
  * the household's rows by a different rule than the delete that follows it.
  */
 
-/** The pre-flight letters, in the runbook's order. */
-export const PREFLIGHT_CHECKS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'] as const;
+/** The pre-flight letters, in the runbook's order. `i` is retired and never reused. */
+export const PREFLIGHT_CHECKS = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'j'] as const;
 export type PreflightCheck = (typeof PREFLIGHT_CHECKS)[number];
 
 /** The letters the athlete grain checks: the shapes that can straddle one profile's rows. */
@@ -74,6 +75,7 @@ export const PROGRAM_PREFLIGHT_CHECKS = [
   'sessions',
   'entries',
   'copies',
+  'moves',
 ] as const;
 export type ProgramPreflightCheck = (typeof PROGRAM_PREFLIGHT_CHECKS)[number];
 
@@ -93,6 +95,7 @@ export const WORKOUT_PREFLIGHT_CHECKS = [
   'sessions',
   'entries',
   'copies',
+  'moves',
 ] as const satisfies readonly ProgramPreflightCheck[];
 export type WorkoutPreflightCheck = (typeof WORKOUT_PREFLIGHT_CHECKS)[number];
 
@@ -202,6 +205,17 @@ const entriesOnForeign = (program: IdIn) => sql`
     JOIN program_blocks b ON b.id = pr.block_id
    WHERE p.household_id <> b.household_id AND ${program(sql`b.id`)}`;
 
+/**
+ * (j) A move whose athlete is in another household than the member who recorded it (Beta 1 G1
+ * chunk 1 (c)). `members` gets the member. No writer makes one today (a move's profile and its
+ * recorder share a household), but one can arise once a profile changes household (`ID-1` item 4).
+ */
+const movesRecordedAcross = (members: IdIn) => sql`
+  SELECT m.id FROM workout_moves m
+    JOIN profiles p ON p.id = m.profile_id
+    JOIN household_members hm ON hm.id = m.moved_by
+   WHERE p.household_id <> hm.household_id AND ${members(sql`hm.id`)}`;
+
 // ── The censuses (unscoped; `db:verify` asserts each reads zero on the fixture world) ────────────
 
 /** Workouts copied from a workout in ANOTHER household (A2 §2, §8). Pre-flight (e), unscoped. */
@@ -213,13 +227,18 @@ export const sessionsOnForeignWorkouts = (exec: Reads) => ids(exec, sessionsOnFo
 export const entriesOnForeignPrescriptions = (exec: Reads) => ids(exec, entriesOnForeign(everyRow));
 /** Assignments whose athlete and program are in different households. (h), unscoped. */
 export const assignmentsAcrossHouseholds = (exec: Reads) => ids(exec, assignmentsAcross(everyRow));
+/** Moves recorded by a member of ANOTHER household than the move's athlete. (j), unscoped. */
+export const movesRecordedAcrossHouseholds = (exec: Reads) =>
+  ids(exec, movesRecordedAcross(everyRow));
 
 // ── The household check ──────────────────────────────────────────────────────────────────────────
 
 /**
  * Every pre-flight for one household, as counts. Zero everywhere is the only state the core erases
  * from. (d) counts only the direction that aborts: another household's entry or prescription on H's
- * movement. H's row on another household's movement is deleted with H, and is not refused.
+ * movement. H's row on another household's movement is deleted with H, and is not refused. (j) counts
+ * only the direction that would be nulled: another household's move recorded by H's member. H's move
+ * recorded by another household's member is deleted with H.
  */
 export async function householdPreflights(
   exec: Reads,
@@ -239,6 +258,7 @@ export async function householdPreflights(
     f: await countOf(exec, sessionsOnForeign(blocks)),
     g: await countOf(exec, entriesOnForeign(blocks)),
     h: await countOf(exec, assignmentsAcross(eitherSide)),
+    j: await countOf(exec, movesRecordedAcross(householdIdsOf(schema.householdMembers, scope))),
   };
 }
 
@@ -357,7 +377,9 @@ export type ProgramRefsScope = { readonly blocks: IdIn } | { readonly workout: W
  *   unlinking another athlete's log silently);
  * - `entries`: any entry on a listed program's prescription (`SET NULL`, as above);
  * - `copies`: a copy of a listed program's workout in ANOTHER household (`SET NULL`: another family's
- *   row would change). A copy inside the household is kept, its link cleared: not a refusal.
+ *   row would change). A copy inside the household is kept, its link cleared: not a refusal;
+ * - `moves`: any move of a listed program's workout (`NO ACTION`: names the cause of the `23503`;
+ *   Beta 1 G1 chunk 1 (c), R3b-8).
  *
  * **With `scope.workout`** (`PRIV-3` PR 3c, R3c-1, C7) every arm but `assignments` is narrowed to one
  * workout of one block: each arm hands its condition the block AND the workout column, since
@@ -396,6 +418,11 @@ export async function programRefsRows(
            WHERE ${about(sql`x.block_id`, sql`x.workout_id`)} AND ${counted(sql`e.profile_id`)}`,
     ),
     copies: await ids(exec, workoutCopiesAcross(about)),
+    moves: await ids(
+      exec,
+      sql`SELECT m.id FROM workout_moves m JOIN workouts w ON w.id = m.workout_id
+           WHERE ${about(sql`w.block_id`, sql`w.id`)} AND ${counted(sql`m.profile_id`)}`,
+    ),
   };
   const program: IdIn =
     'blocks' in of ? of.blocks : (block) => sql`${block} = ${of.workout.blockId}`;
@@ -438,6 +465,7 @@ export async function workoutRefsRows(
     sessions: { own: own.sessions, foreign: foreign.sessions },
     entries: { own: own.entries, foreign: foreign.entries },
     copies: { own: [], foreign: foreign.copies },
+    moves: { own: own.moves, foreign: foreign.moves },
   };
 }
 

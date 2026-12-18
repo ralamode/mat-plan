@@ -46,9 +46,10 @@ import {
  *   household's program is taken by the per-profile scope and left by the `AND`. "Erase one
  *   athlete"'s pre-flight 2 refuses such a row before any delete, which is what makes the two agree.
  *
- * **Why two rows use `AND`.** `prescription_targets` and `program_assignments` each point at a
- * profile AND at a program, and the two can belong to different households (no writer makes one, but
- * the schema allows it). The predicate requires both to be the household's. A straddling row is then
+ * **Why three rows use `AND`.** `prescription_targets` and `program_assignments` each point at a
+ * profile AND at a program, and `workout_moves` at a profile AND at an assignment; the two can belong
+ * to different households (no writer makes one, but the schema allows it). The predicate requires
+ * both to be the household's. A straddling row is then
  * matched by neither household and is left behind, so the delete of the parent it points into aborts
  * with `23503`: the erasure fails closed instead of taking another family's row. `OR` would delete it.
  *
@@ -115,6 +116,7 @@ export const ATHLETE_GRAPH = [
   { table: 'sessions', scope: (p: number) => sql`profile_id = ${p}` },
   { table: 'day_readiness', scope: (p: number) => sql`profile_id = ${p}` },
   { table: 'ramp_targets', scope: (p: number) => sql`profile_id = ${p}` },
+  { table: 'workout_moves', scope: (p: number) => sql`profile_id = ${p}` },
   { table: 'prescription_targets', scope: (p: number) => sql`profile_id = ${p}` },
   {
     table: 'program_assignment_weekdays',
@@ -144,10 +146,10 @@ export const blockList = (blocks: readonly number[]) =>
  * template program owns, child before parent, each scope selecting the rows of a list of blocks by
  * their internal ids. A hidden row is still removed, so no `deleted_at` filter anywhere.
  *
- * The program's athlete-grain rows (`prescription_targets`, `program_assignment_weekdays`,
- * `program_assignments`) are NOT walked: after the athlete erasure any row there is another
- * athlete's, so the core refuses it (`programRefsRows`'s `assignments` and `targets`), never deletes
- * it. P2 requires the list to be `HOUSEHOLD_GRAPH`'s order; R3b-8 holds every foreign key into it
+ * The program's athlete-grain rows (`prescription_targets`, `workout_moves`,
+ * `program_assignment_weekdays`, `program_assignments`) are NOT walked: after the athlete erasure
+ * any row there is another athlete's, so the core refuses it (`programRefsRows`'s `assignments`,
+ * `targets` and `moves`), never deletes it. P2 requires the list to be `HOUSEHOLD_GRAPH`'s order; R3b-8 holds every foreign key into it
  * against the walk and `PROGRAM_EDGES`.
  *
  * ⚠️ As `ATHLETE_GRAPH`, the scopes check no household: the core resolves the blocks inside its
@@ -179,7 +181,8 @@ export function isProgramGrain(name: string): boolean {
  * constraint name, with the check that refuses a row of it (`PROGRAM_PREFLIGHT_CHECKS`). The other
  * keys into the program's tables come from a `PROGRAM_GRAPH` table earlier in the walk. R3b-8
  * (`db:verify`) holds the two sets against `pg_constraint`, exactly: a new table pointing at a
- * program's workout (migration (c)'s `workout_moves`) turns it red until it is mapped to a check.
+ * program's rows turns it red until it is mapped to a check (migration (c)'s `workout_moves`, mapped
+ * to `moves`).
  */
 export const PROGRAM_EDGES = {
   program_assignments_block_id_program_blocks_id_fk: 'assignments',
@@ -187,6 +190,7 @@ export const PROGRAM_EDGES = {
   sessions_workout_id_workouts_id_fk: 'sessions',
   entries_prescription_id_prescriptions_id_fk: 'entries',
   workouts_copied_from_workout_id_workouts_id_fk: 'copies',
+  workout_moves_workout_id_workouts_id_fk: 'moves',
 } as const satisfies Record<string, ProgramPreflightCheck>;
 
 // ── The workout grain: one workout of one of the household's template programs (`PRIV-3` PR 3c) ──
@@ -232,14 +236,15 @@ export function isWorkoutGrain(name: string): boolean {
  * constraint name, with the check that refuses a row of it (`WORKOUT_PREFLIGHT_CHECKS`): as
  * `PROGRAM_EDGES` less the assignment key, which points at the block (the workout grain's
  * `assignments` check, foreign only, guards no key: the walk deletes no assignment). `workouts`' own
- * copy key is here because the walk deletes `workouts` last. R3c-8 holds it against `pg_constraint`, exactly:
- * migration (c)'s `workout_moves` turns it red until it is mapped (R3c-7).
+ * copy key is here because the walk deletes `workouts` last. R3c-8 holds it against `pg_constraint`,
+ * exactly: migration (c)'s `workout_moves` is mapped to `moves` (R3c-7).
  */
 export const WORKOUT_EDGES = {
   prescription_targets_prescription_id_prescriptions_id_fk: 'targets',
   sessions_workout_id_workouts_id_fk: 'sessions',
   entries_prescription_id_prescriptions_id_fk: 'entries',
   workouts_copied_from_workout_id_workouts_id_fk: 'copies',
+  workout_moves_workout_id_workouts_id_fk: 'moves',
 } as const satisfies Record<string, WorkoutPreflightCheck>;
 
 // ── The item grain: one of the household's own typed items (`PRIV-3` PR 3c) ─────────────────────
@@ -360,6 +365,15 @@ export const HOUSEHOLD_GRAPH: readonly HouseholdGraphTable[] = [
     householdRows: (s) => sql`${schema.rampTargets.profileId} IN ${profilesOf(s)}`,
   },
   {
+    // Beta 1 G1 chunk 1 (c). AND: a move of H's athlete on another household's assignment (or of
+    // another household's athlete on H's) is matched by neither. No workout conjunct, and nothing ties
+    // the workout to the assignment's block yet (a writer-queue proof): a move on H's assignment of
+    // another household's workout goes with H, and that household's erasure aborts on the FK first.
+    table: schema.workoutMoves,
+    householdRows: (s) =>
+      sql`(${schema.workoutMoves.profileId} IN ${profilesOf(s)} AND ${schema.workoutMoves.assignmentId} IN (SELECT ${schema.programAssignments.id} FROM ${schema.programAssignments} WHERE ${assignmentRows(s)}))`,
+  },
+  {
     // AND: a target of H's athlete on another household's prescription is matched by neither.
     table: schema.prescriptionTargets,
     householdRows: (s) =>
@@ -434,10 +448,12 @@ export const REFERENCE_TABLES: readonly PgTable[] = [
  *
  * - `cascade`: the child is in the graph, below its parent, so the cascade removes only rows the walk
  *   removes anyway;
- * - `e`, `f`, `g`: `SET NULL` keys, each refused first by the runbook pre-flight of that letter
+ * - `e`, `f`, `g`, `j`: `SET NULL` keys, each refused first by the runbook pre-flight of that letter
  *   ("Delete a household", step 3): (e) a workout copied from H's workout into another household,
  *   (f) another household's session of H's workout, (g) another household's entry on H's
- *   prescription.
+ *   prescription, (j) another household's move recorded by a member of H (Beta 1 G1 chunk 1 (c)).
+ *   A removed member is only hidden, so their moves keep naming them; H's erasure deletes H's moves
+ *   before H's members, and never nulls another household's row. (`i` is retired and never reused.)
  */
 export const NON_ABORTING_EDGES = [
   { fk: 'entries_prescription_id_prescriptions_id_fk', guard: 'g' },
@@ -445,7 +461,8 @@ export const NON_ABORTING_EDGES = [
   { fk: 'entry_sets_entry_id_entries_id_fk', guard: 'cascade' },
   { fk: 'sessions_workout_id_workouts_id_fk', guard: 'f' },
   { fk: 'workouts_copied_from_workout_id_workouts_id_fk', guard: 'e' },
+  { fk: 'workout_moves_moved_by_household_members_id_fk', guard: 'j' },
 ] as const satisfies readonly {
   fk: string;
-  guard: 'cascade' | Extract<PreflightCheck, 'e' | 'f' | 'g'>;
+  guard: 'cascade' | Extract<PreflightCheck, 'e' | 'f' | 'g' | 'j'>;
 }[];

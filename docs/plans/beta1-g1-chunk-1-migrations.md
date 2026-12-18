@@ -550,6 +550,37 @@ CREATE INDEX idx_workout_moves_moved_by ON workout_moves (moved_by);
   member-delete proof goes red); `771` puts `workout_moves` after `program_assignments` in
   `HOUSEHOLD_GRAPH` (P2 goes red); `782` drops `uq_workout_moves_change_id`.
 
+- **Amendment (2026-12-16, board `lane/migrations/c-drops-marker-check`, `c-follow-ons`,
+  `c-preflight-letter`, `c-program-edge`, migrations-7):** what (c) ships differs from the text above
+  in five places.
+  1. **No `workout_moves_one_marker_check`.** A move home clears the occurrence's rows that have no
+     `cleared_at` yet, superseded rows included (architecture.md §2j, RG23), so one row may carry both
+     markers. Mutation `769` therefore no longer drops the CHECK: it adds it back, and the proof that
+     a superseded row also takes `cleared_at` (so a move home can clear the whole chain) goes red. A
+     move home's replay rebuilds `fromDay` from the cleared group's one row without `superseded_at`
+     (the writer's, chunk 2w).
+  2. **The pre-flight for `moved_by` is `j`, not `i`.** Retired runbook letters are never reused.
+     Read every `i` in the Erasure and Proofs bullets above as `j`.
+  3. **The program and workout grains check `workout_moves` (R3b-8, R3c-7).** `workout_moves.workout_id`
+     is a new key into a `PROGRAM_GRAPH` and `WORKOUT_GRAPH` table, so each grain's catalog proof goes
+     red until it is mapped: `PROGRAM_EDGES` and `WORKOUT_EDGES` map it to a new check, `moves`. A move
+     of a listed workout refuses: at the program grain, anyone's but the excepted athlete's; at the
+     workout grain, own or foreign. Each has a planted refusal (P6b, P6c). Erasure's privacy lens reads
+     that hunk.
+  4. **More mutation numbers** (board migrations-7, 2026-12-16): `1000`–`1009`, appended to this lane's
+     block, for the arms this plan did not number (item 3, pre-flight `j` and the household
+     predicate's assignment conjunct).
+  5. **`admissions`' row in the household-delete step table** lands here only if the runbook still
+     types that table by hand. `PRIV-3` 2b replaced the hand SQL with the scripted core, which walks
+     `HOUSEHOLD_GRAPH`, and (d) already put `admissions` in the graph.
+  6. **The notice is not changed here.** The table holds nothing until chunk 2w's move writer, so the
+     notice's two sentences that deny recording who did what stay true; that writer changes them
+     (data-inventory.md → re-review trigger 3, which lists what it owes).
+  7. **"Within one household, a removed member's moves keep standing with no actor" (Erasure, above)
+     is wrong.** Removing a member is a soft delete, so `moved_by`'s `SET NULL` never fires within a
+     household: a removed member's moves keep naming them until the household's erasure, which
+     deletes H's moves before H's members (data-inventory.md §1a; #1113's privacy review).
+
 ### (e) `beta1_g1_1e_starter_slug` — `program_blocks.starter_slug`
 
 ```sql
@@ -764,7 +795,7 @@ ALTER TABLE program_assignment_weekdays ADD CONSTRAINT program_assignment_weekda
 - **Mutations:** `776` makes the bounds `'[)'` (a shared last day is accepted, and the proof goes
   red); `777` drops the `deleted_at` predicate (the soft-deleted proof goes red).
 
-**Numbers:** `760`–`798` used, from the board's blocks `760`–`779` and `780`–`799` (2026-12-01; `789`–`792` taken by (a)'s amendments and review, 2026-12-09 and 2026-12-10; `793`–`795` by (d)'s review and `796`–`798` by its decisions 5 and 6, 2026-12-11); `799` spare. Retired numbers are kept.
+**Numbers:** `760`–`798` used, from the board's blocks `760`–`779` and `780`–`799` (2026-12-01; `789`–`792` taken by (a)'s amendments and review, 2026-12-09 and 2026-12-10; `793`–`795` by (d)'s review and `796`–`798` by its decisions 5 and 6, 2026-12-11); `799` spare. `1000`–`1009` appended for (c)'s erasure arms (board migrations-7, 2026-12-16). Retired numbers are kept.
 
 ## Maintainer steps (routed through the board)
 
@@ -884,7 +915,7 @@ re-creating it would fail. Recovery is fix-forward only.
 | F17 | Db-safety                       | M2 misses the preview project, and `rolsuper` is the wrong read                              | **accepted**          | Five environments; `has_database_privilege(…, 'CREATE')`; the branch `CREATE EXTENSION` is the binding test                                                                                                  |
 | F18 | Scope                           | M3 re-run on every letter                                                                    | **accepted**          | Only before (b), (f) and (l)–(m)                                                                                                                                                                             |
 | F19 | Db-safety                       | (f) as `--custom` leaves the drift guard red                                                 | **accepted**          | Generated normally, then hand-ordered                                                                                                                                                                        |
-| F20 | Correctness (`ID-1`)            | `moved_by`'s `SET NULL` has no guard kind                                                    | **accepted**          | Pre-flight `i` beside `e`, `f`, `g` (`graph.ts:236-259`; `h` is taken, `preflight.ts:40`), so erasing a household never nulls another's rows; answered in the `ID-1` table                                   |
+| F20 | Correctness (`ID-1`)            | `moved_by`'s `SET NULL` has no guard kind                                                    | **accepted**          | Pre-flight `j` beside `e`, `f`, `g` (`graph.ts:236-259`; `h` is taken, `preflight.ts:40`), so erasing a household never nulls another's rows; answered in the `ID-1` table                                   |
 | F21 | Scope                           | Open question 2                                                                              | **answered** (ruling) | 1,000 rows and 2 s stand; `starter_slug` gets a member CHECK from `STARTER_SLUGS`, mutation `783`                                                                                                            |
 | A1  | Architecture                    | (d) needn't wait on lane O's runbook PR                                                      | **accepted**          | `admissions`'s runbook row moves to (c). A hand delete without it fails closed (`23503`). Household setup no longer waits for a document                                                                     |
 | A2  | Architecture                    | `PRIV-3` 2b, 3 and 3b edit this queue's files and its guide                                  | **accepted**          | "Waits for" rows: all three before (c), sequenced by the board with lane O                                                                                                                                   |
@@ -961,6 +992,6 @@ re-creating it would fail. Recovery is fix-forward only.
 | 1   | The principal is a login, never a profile            | Holds: `admissions` matches a login's verified email, and ties no profile to a login. `moved_by` is a membership, not a profile                                                                                                                                                                                               |
 | 2   | Every access decision via `getHouseholdScope()`      | Holds: no DAL here. Finding an admission sets no scope (K13); the writer queue's `ALLOWED_UNSCOPED` entry names that                                                                                                                                                                                                          |
 | 3   | Two memberships is a Beta 0 invariant, not the model | Holds: nothing new relies on one household per person. A join admission is left representable (D4)                                                                                                                                                                                                                            |
-| 4   | Nothing pins an athlete to a household               | Holds: `workout_moves` has no `household_id` (D3), and no key is built on `(household_id, profile)`. The starter key is on `program_blocks`. Once a profile can change household, a move in household B may name a member of household A; erasing A then hits pre-flight `i` instead of silently nulling B's `moved_by` (F20) |
+| 4   | Nothing pins an athlete to a household               | Holds: `workout_moves` has no `household_id` (D3), and no key is built on `(household_id, profile)`. The starter key is on `program_blocks`. Once a profile can change household, a move in household B may name a member of household A; erasing A then hits pre-flight `j` instead of silently nulling B's `moved_by` (F20) |
 | 5   | No age-based permission logic                        | Holds: no `kind` or birthdate is read                                                                                                                                                                                                                                                                                         |
 | 6   | Household roles stay a shared const plus a CHECK     | Holds: no role is added                                                                                                                                                                                                                                                                                                       |

@@ -779,6 +779,10 @@ conditional twin of `openCollapsed`, for state that depends on an earlier spec o
 component test opens one with the same `openFolded()`.
 The device's today (`pinDayBeforeWrite`'s check) is `deviceToday()` from `lib/date.ts`, shared
 with the builder's Put-on dialog since FAM-1 15.
+An e2e wait for the page's animations to settle (`settleAnimations` here, and its copies in
+`bodyweight-receipt.spec.ts`, `a11y.spec.ts`, `log-bodyweight.spec.ts`) waits only for animations
+that can finish: it skips any with infinite iterations, because `finished` never resolves for one,
+and the 2026 Christmas snow (a decoration over every shell page) timed every such test out.
 
 A file here that needs only types from `@mat-plan/shared` imports them with `import type`, so its
 import never reaches the barrel at run time (`change-parts.tsx`; Beta 1 chunk 0, PR 1). A value
