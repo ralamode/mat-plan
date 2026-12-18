@@ -14,7 +14,7 @@ both run too late or by hand:
 - **Mermaid that does not parse.** The `pr-mermaid` check (DX-20) reads the description after it is
   posted, and never reads comments.
 
-After this PR, an agent session posts text through one script, `gh-post.mjs`, which runs both checks on
+After the build, an agent session posts text through one script, `gh-post.mjs`, which runs both checks on
 the exact bytes it then hands to `gh`. The local hook refuses the direct `gh` forms and names the script.
 
 Roadmap alignment (2026-12-18): no `docs/plan.md` or `docs/roadmap.md` row owns this
@@ -24,10 +24,17 @@ against the private roadmap; nothing to add here.
 
 ## Order
 
-#1129 must be on `main` first. This plan extends its hook (`guard-verifiers.mjs`), its argument reader
-and its registration, and cites them at `4fc806e7`. **The build's first step is to re-read those
-functions on `main`** and to correct this plan if review changed them. Every file below except the docs
-is a verifier path, so the build PR carries `verifier-change` and the maintainer approves and merges it.
+Two build pull requests, because the review's fixes make one too large:
+
+1. **The script** (§1–§3, §7): `gh-post.mjs`, the scan's `--text` mode, the Mermaid checker's changes, and the
+   skills that use the script. Nothing is refused yet. It changes no
+   code of #1129's; the two meet only in `package.json`, `SECURITY.md` and `lessons.md`, by added lines.
+2. **The refusal** (§4–§6): the hook branch, the session-start line, and `SECURITY.md`'s statement of both.
+
+PR 2 needs #1129 on `main`: it extends that hook (`guard-verifiers.mjs`), its argument reader and its
+registration, cited here at `4fc806e7`. **PR 2's first step is to re-read those functions on `main`** and
+to correct this plan if review changed them. Both PRs change verifier paths, so both carry
+`verifier-change` and the maintainer approves and merges them.
 
 ## Why a script, and not a hook that reads the text
 
@@ -51,21 +58,27 @@ question to answer, "does this command post text to this repository?", and never
 ## Acceptance
 
 1. `gh-post.mjs pr comment 5 --body-file f` with a listed term in `f` posts nothing, exits 1, and
-   prints the term's line number in the list, its class, and the line of the text it is on. It prints
-   neither the term nor the line's text.
+   prints the term's line number in the list, its class, and each line of the text it is on. **No
+   output of the command, from any check or any error, holds the term or the line's text.**
 2. The same for a term in a `--title`, in `--body`, and in text piped to `--body-file -`.
 3. With a Mermaid block that does not parse, or that sets `fill` without a readable `color`, it posts
    nothing and prints the block's line and the parser's message.
 4. With clean text, `gh` receives exactly the bytes that were checked: the file is read once, and a
-   change to it after that changes nothing.
-5. A check that cannot run (an unreadable or world-readable term list, Mermaid's packages missing or
-   another version, a crash) posts nothing. A machine with **no** term list posts, and says on stderr
-   that no term was checked, as the push scan does.
-6. In a session with the hook, the direct forms in "What the hook refuses" are denied for this
-   repository, and the message gives the replacement command. The same forms naming another repository,
-   and calls that post no text (`gh pr edit --add-label`, `gh pr view`), are untouched.
-7. `gh-post.mjs` cannot do anything `guard-verifiers.mjs` refuses: an option or verb off its table is an
-   error, so it has no way to merge, approve, or remove a label.
+   change to it after that changes nothing. Text that is not valid UTF-8, or holds a NUL, is refused.
+5. **The caller's directory does not change the answer.** Run from another repository, from a linked
+   worktree or from a plain folder, the same list is found.
+6. A check that cannot run posts nothing: an unreadable or world-readable term list,
+   `MAT_PLAN_PII_TERMS` naming a file that is not there, Mermaid's packages missing or out of date, a
+   crash. A machine with **no** term list posts, and every such post ends with a line saying the text
+   was **not** checked for private terms, so it cannot be read as a clean scan.
+7. An edit with no body option leaves the description as it was.
+8. In a session with the hook, the direct forms in "What the hook refuses" are denied for this
+   repository, whatever the posted text itself contains, and the message gives the replacement. The same
+   forms naming another repository, calls that post no text (`gh pr edit --add-label`, `gh pr view`)
+   and `--help` are untouched. One exception: a GraphQL call names no repository, so the listed
+   mutations are refused from any directory, as #1129 already does for its own.
+9. `gh-post.mjs` cannot do anything `guard-verifiers.mjs` refuses: an option or verb off its table, or a
+   second positional, is an error, so it has no way to merge, approve, or remove a label.
 
 ## Design
 
@@ -75,79 +88,137 @@ A third mode beside `--push` and the full scan, so the list, its safety checks a
 one place. stdin is JSON, `[{ "where": "title", "text": "…" }, { "where": "body", "text": "…" }]`. It
 calls `loadTerms()` and `termsIn()` unchanged.
 
+- **Where the list is.** `--push` finds the main checkout from the caller's directory, which is right for
+  a hook git starts inside the repository and wrong here: from another repository it finds no list and
+  passes. `--text` starts from **the script's own real path** (`import.meta.url`), with every `GIT_*`
+  variable removed, and takes that repository's common directory, so a worktree's copy finds the main
+  checkout's list too. If `MAT_PLAN_PII_TERMS` is set and the file is missing, **both** modes exit 2:
+  someone who names a list expects it to be read.
 - Every match counts, in both classes. The per-blob `allow=` option and the author exception are about
   git objects and do not apply, so a household name that is also a common word is refused here exactly
   as it already is in a commit message.
-- Each hit prints `[#<list line>] (<class>) · <where> · line <n>`, where `n` is found by running the
-  term's own expression on the same normalized text and counting line breaks before the match.
-  `where` must be one of the two fixed words; anything else is a usage error. Nothing read from stdin
-  is ever printed.
-- Exit codes as today: 0 clean, or no list (with its existing line) · 1 found · 2 could not scan.
+- Each hit prints `[#<list line>] (<class>) · <where> · lines <n, …>`: every line it is on, found by
+  running the term's own expression on the same normalized text and counting line breaks before each
+  match. `where` must be one of the two fixed words; anything else is a usage error.
+- **Nothing read from stdin is ever printed.** In this mode every unexpected error prints one fixed
+  sentence and the error's code, never its message: `JSON.parse` quotes its input.
+- Exit codes: 0 clean · 1 found · 2 could not scan · **4 no list** (new, this mode only), so
+  the caller never mistakes "not checked" for "clean".
 
-### 2. `.github/scripts/gh-post.mjs` (NEW, about 170 lines)
+### 2. `.github/scripts/gh-post.mjs` (NEW, about 220 lines)
 
 `node <main checkout>/.github/scripts/gh-post.mjs <verb> …`, with `gh`'s own argument names:
 
 | Verb                                  | Options allowed (besides `-R/--repo`)                                                                               |
 | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `pr create`                           | `--title --body --body-file --base --head --draft --label --milestone --assignee --reviewer`, and their short forms |
-| `pr edit <n>`, `issue edit <n>`       | `--title --body --body-file --base` (pr) `--add-label --milestone --add-assignee`                                   |
+| `pr edit <n>`, `issue edit <n>`       | `--title --body --body-file --base` (pr) `--add-label --milestone --add-assignee --add-reviewer` (pr)               |
 | `pr comment <n>`, `issue comment <n>` | `--body --body-file --edit-last --create-if-none`                                                                   |
 | `pr review <n>`                       | `--comment` or `--request-changes` (one is required), `--body --body-file`                                          |
 | `issue create`                        | `--title --body --body-file --label --milestone --assignee`                                                         |
 | `comment-edit <comment id>`           | `--body --body-file`; runs `gh api -X PATCH repos/<this repo>/issues/comments/<id> -F body=@-`                      |
+| `check`                               | `--title --body --body-file`; runs both checks and posts nothing                                                    |
 
-1. Parse with `node:util`'s `parseArgs`, `strict: true`, one options table per verb. An unknown option,
-   a missing number, both or neither of `--body` and `--body-file` where a body is needed: exit 2.
-   `--fill`, `--template`, `--editor` and `--web` are unknown on purpose: their text is never seen here.
-2. Read the body once into memory: the argument, the file, or stdin for `-`.
-3. Run `scan-refs.mjs --text` with the title and body on **stdin** (never in an argument, where `ps`
-   would show them). Anything but exit 0 stops, with the scan's own lines.
-4. If the body has a fence that could be Mermaid (an opening fence whose info string holds `mermaid`, a
-   `&` or a backslash, since the checker decodes those), run `.github/mermaid-check/check-mermaid.mjs
---file` on a copy in a fresh private temporary folder, removed in a `finally`. Exit 0 **and** its
-   `0 failing` summary line pass. Before that, compare the installed `mermaid` version with the one
-   `package.json` pins; absent or different stops with the one install command.
-5. Run `gh` with the remaining arguments and `--body-file -`, the checked bytes on its stdin, from the
-   caller's directory, and return its exit code. A title goes as an argument, as `gh` requires.
+1. **Arguments.** One options table per verb, read with `node:util`'s `parseArgs` (`strict: true`) after a
+   small pass that joins each value option to its value (`--body "- item"` becomes `--body=- item`,
+   `-t=x` becomes `--title=x`): `parseArgs` alone refuses a value that starts with `-`. Options `gh`
+   accepts more than once (`--label`, `--add-label`, `--assignee`, `--reviewer`) are kept as lists; any
+   other repeated option is an error, not "the last one wins".
+   - Exactly one positional where the table shows one, none elsewhere, after `--` included: a number
+     (`^[1-9][0-9]*$`) or this repository's `/pull/<n>` or `/issues/<n>` URL, reduced to the number.
+   - `--fill`, `--template`, `--editor` and `--web` are unknown on purpose: their text is never seen here.
+   - Both of `--body` and `--body-file`, neither where a body is needed, or an empty body: exit 2.
+   - A usage error prints fixed text and the verb's allowed options. It never prints what was typed,
+     because a badly quoted title arrives as an "unexpected argument".
+2. **Read the body once** into memory: the argument, the file, or stdin for `-`. Refuse bytes that are not
+   valid UTF-8, or hold a NUL: the checks read text and `gh` sends bytes, and the two must be the same.
+3. **The term scan runs first**, with the title and body on **stdin** (never in an argument, where `ps`
+   would show them). Exit 1 or 2 stops here, with the scan's own lines. The Mermaid check does not run
+   on refused text: its report quotes the source, and its packages have no reason to read it.
+4. **Mermaid.** If any line of the body holds three backticks or three tildes, run `check-mermaid.mjs
+--stdin` (§3). Exit 0 **and** its `0 failing` summary line pass. Before that, the installed lockfile
+   (`node_modules/.pnpm/lock.yaml`) must equal `pnpm-lock.yaml` byte for byte; absent or different
+   stops, with the one install command, main checkout's absolute path included.
+5. **Run `gh`** with an argument list built from the parsed values, never from the leftover input, in the
+   caller's directory, and return its exit code. **`--body-file -`, with the checked bytes on stdin, is added only
+   when a body was given:** on a title-only or label-only edit it would blank the description. A
+   title goes as an argument, as `gh` requires, after it has passed.
+6. **Last line, always, on stderr:** either _"checked for listed terms"_, or, on exit 4 from the scan,
+   _"this machine has no private-term list: this text was NOT checked for private terms"_. It prints on
+   every post, not once.
 
-Both checks always run before the stop, so one refusal names every problem.
+**The Mermaid checker's process is confined.** About 150 packages that until now ran only in a CI job with
+no secrets would run under a person's account, beside `gh`'s stored token, env files and the term list.
+So the script starts it as `node --permission --allow-fs-read=<mermaid-check folder>/*`, with an
+environment of `PATH` alone and a 30-second limit, and the text on stdin. Probed on Node 26: the real checker
+parses good blocks and reports a bad one, while reading outside the folder, writing, child processes,
+workers and network connections are all `ERR_ACCESS_DENIED`. By Node's documentation (not run here), 22.13 to 24 restrict files but not the
+network; a Node without `--permission` fails to start it, which stops the post.
 
-Mermaid's packages are installed once, in the main checkout only:
-`pnpm --dir .github/mermaid-check install --frozen-lockfile` (its own lockfile, no install scripts,
-`node_modules` already ignored). That is why the hook's message names the main checkout's copy.
+The packages are installed once, in the main checkout only:
+`pnpm --dir <main checkout>/.github/mermaid-check install --frozen-lockfile` (its own lockfile, no install
+scripts, `node_modules` already ignored). That is why the hook's message names the main checkout's copy.
 
-### 3. The repo's Mermaid checker gains the contrast rule
+### 3. The repo's Mermaid checker gains the contrast rule and reads stdin
 
 AGENTS.md requires that a `style` or `classDef` that sets `fill` also sets `color` at 4.5:1 or more.
-The only check for it is in a maintainer's script outside the repository. Its `contrastProblems()`
-moves into `check-mermaid.mjs` and runs after a block parses. `pr-mermaid` in CI then enforces it too,
-and nothing needs the outside script any more. DX-20's checker, not that script, is the one reused:
-it is in the repository, has a self-test, pins the packages, and finds fences with a Markdown parser.
+The only check for it is in a maintainer's script outside the repository. That rule moves into
+`check-mermaid.mjs`, corrected on the way, and runs after a block parses:
+
+- it asks whether `fill` and `color` are **present**, whatever their value, so `fill:lightyellow` alone
+  fails and `fill:#fff,color:black` passes; the old function saw only hex and got both wrong;
+- it computes the ratio only when both values are hex;
+- it splits statements on `;` as well as on line breaks.
+
+`pr-mermaid` in CI then enforces it too, and nothing needs the outside script any more. No diagram in a
+tracked file fails it today. DX-20's checker, not that script, is the one reused: it is in the repository,
+has a self-test, pins the packages, and finds fences with a Markdown parser.
+
+`--stdin` is a third source beside `--event` and `--file`, so no copy of the text is written to disk.
 
 ### 4. What the hook refuses
 
-A branch in `guard-verifiers.mjs`'s `checkGh()`, after `ghRepoIsOurs()`, using its existing argument
-reader. For this repository only:
+A new check in `guard-verifiers.mjs`, called from `checkGh()` **before** its `guarded` verb list and from
+`checkApi()` **before** its loop over reasons: both return early for most of these forms today. `--help`
+and `-h` are never refused. For this repository only:
 
-- `gh pr create`, `gh issue create`, `gh pr|issue comment` (except `--delete-last`): always;
+- `gh pr create|new`, `gh issue create|new`, `gh pr|issue comment` (except `--delete-last`): always;
 - `gh pr|issue edit` with `-t`, `--title`, `-b`, `--body`, `-F` or `--body-file`;
 - `gh pr review` with a body option;
-- `gh pr|issue close` with `-c` or `--comment` (comment first, then close);
-- `gh pr merge` with `-t`, `--subject`, `-b`, `--body`, `-F` or `--body-file`: the squash text is then the
-  pull request's title or its one commit, and both were already checked;
-- `gh api` writes to `issues…` or `pulls…` with a `body` or `title` field or `--input`;
+- `gh pr|issue close` and `reopen` with `-c` or `--comment` (comment first, then close or reopen);
+- `gh pr revert` with `-t`, `-b`, `-F` or their long forms (its default text quotes a title already checked);
+- `gh pr merge` with `-t`, `--subject`, `-b`, `--body`, `-F` or `--body-file`. The default squash text is the
+  title, or the single commit's subject, followed by every commit message of the pull request. The
+  title was checked when it was posted, and the push scan read the commit messages;
+- `gh api` writes to `issues…`, `pulls…`, `commits/<sha>/comments` and `comments/<id>` with a field whose last
+  segment is `body` or `title` (so `comments[][body]` too), or with `--input`, except on `labels`,
+  `assignees` and `requested_reviewers`, which carry no text;
 - GraphQL: the mutations that create or update a pull request, an issue, a comment or a review thread
-  join `GRAPHQL_DENIED`.
+  join `GRAPHQL_DENIED`, matched as **whole words**: today's substring match would refuse
+  `updatePullRequestBranch` for `updatePullRequest`.
+
+**Which repository a call targets must not depend on the text it posts.** At `4fc806e7` the guard takes any
+positional holding `github.com/` as the target, does not know that `-c` takes a value on `close`, and finds
+`GH_REPO=` anywhere in the command, heredocs included. So a closing comment that links to another project
+makes the call look like that project's. Three changes, which #1129's own checks gain too:
+
+- value options are read **per verb** (`-c` has a value on `close` and `reopen` and none on `review`; `-m` has a
+  value on `edit` and none on `merge`), in a second pass once the verb is known;
+- a URL names the repository only in the one positional that names the pull request or issue;
+- `GH_REPO` counts only as an assignment on that call or an earlier `export` in the command, which
+  `invocations()` in `guard-main-checkout.mjs` then reports; a value it cannot read counts as ours.
 
 The message: _"post this through the checked script: `node <main>/.github/scripts/gh-post.mjs pr comment
-5 …` (same options)"_. It is #1129's rule for failures too: once one of these forms is recognized, an
+5 …` (same options)"_. A form the script has no verb for (an inline review comment, a reply to one, a
+revert's text) gets _"there is no checked route for this form: post it as a `pr comment`"_ instead of a
+command that does not exist. It is #1129's rule for failures too: once one of these forms is recognized, an
 error denies. There is no escape hatch in the command; a person posts from a terminal, where no hook runs.
 
 **Why in that file and not a new hook:** it already resolves which repository a `gh` call targets, reads
-`gh`'s options, is registered from the main checkout's copy and checks itself against `origin/main`. A
-second file would need those ~110 lines moved to a shared module and one more process on every command.
-Its header gains a second section, and the refusal's closing sentence depends on which rule fired.
+`gh`'s options and is registered from the main checkout's copy. A second file would need those ~110 lines
+moved to a shared module and one more process on every command. Its header gains a second section, and the
+refusal's closing sentence depends on which rule fired. Its comparison with `origin/main` runs only
+before a lookup, and a refusal makes none, so it does not cover this branch, the script or the checkers.
 
 ### 5. What a refusal tells the agent, and what it must not
 
@@ -161,77 +232,115 @@ in the command overrides it.
 
 ### 6. Seeing that the list is missing
 
-A machine without the list passes every scan, by design, for contributors. On the maintainer's machine
-that would be silent. `session-context.mjs` prints one line at session start when the list is absent:
-_"No private term list on this machine: pushes and posts are not checked for listed terms"_.
+A machine without the list passes every scan, by design, for contributors. Where a list is expected, that
+must not be silent. Beside the line on every post (§2, step 6), `session-context.mjs` prints one line at
+session start when the list is absent: _"No private term list on this machine: pushes and posts are not
+checked for listed terms"_. It loads `scan-refs.mjs` with a dynamic import inside a `try`: a failure there
+costs this one line, not the whole briefing.
+
+### 7. `publish-screenshots.ts`
+
+Its one `gh pr comment` goes through `gh-post.mjs`. `--note` is checked with the `check` verb **before** the
+images are uploaded, so a refused note leaves nothing published. The call keeps the script's environment
+without `GH_TOKEN` and `GITHUB_TOKEN`, which it removes on purpose. Its API reads and uploads stay.
 
 ## File-by-file changes
 
-| Path                                                      | Change | What & why                                                                                                                                           |
-| --------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.github/scripts/scan-refs.mjs`                           | EDIT   | `--text` (§1); header and `parseArgs`; `--text` with any other option is an error                                                                    |
-| `.github/scripts/scan-refs.test.sh`                       | EDIT   | cases below                                                                                                                                          |
-| `.github/scripts/gh-post.mjs`, `gh-post.test.sh`          | NEW    | §2, with a stub `gh` that records its arguments and stdin                                                                                            |
-| `.github/mermaid-check/check-mermaid.mjs`, its `.test.sh` | EDIT   | §3                                                                                                                                                   |
-| `.claude/hooks/guard-verifiers.mjs`, its `.test.sh`       | EDIT   | §4                                                                                                                                                   |
-| `.claude/hooks/session-context.mjs`, `hooks.test.sh`      | EDIT   | §6; `TERMS_FILE` and the path rule imported from `scan-refs.mjs`, which exports `termsPath`                                                          |
-| `apps/web/scripts/publish-screenshots.ts`                 | EDIT   | its one `gh pr comment` (`:285`) goes through `gh-post.mjs`, so `--note` is checked; its API reads and uploads stay                                  |
-| `package.json`                                            | EDIT   | `guards:test` gains `gh-post.test.sh`                                                                                                                |
-| `AGENTS.md`                                               | EDIT   | "Outbound writes…" names the post check beside the push scan; "Hooks always run" gains one sentence                                                  |
-| `.github/SECURITY.md`                                     | EDIT   | the gaps below, beside #1129's residuals                                                                                                             |
-| `docs/runbooks.md` → "Scan every ref…"                    | EDIT   | the list also serves posts; any phrase that must not be public goes under `[third-party]`, and comes out when it becomes public; the install command |
-| `ship-pr` (`:155`), `review-pr` (`:274`), the PR template | EDIT   | the commands they give                                                                                                                               |
-| `docs/lessons.md`, a changelog fragment                   | EDIT   | the Mermaid entry says where the check now runs                                                                                                      |
+| PR  | Path                                                      | Change | What & why                                                                                                                                           |
+| --- | --------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `.github/scripts/scan-refs.mjs`, `scan-refs.test.sh`      | EDIT   | `--text` (§1); header and `parseArgs`; `--text` with any other option is an error; a set variable with no file exits 2 in every mode                 |
+| 1   | `.github/scripts/gh-post.mjs`, `gh-post.test.sh`          | NEW    | §2                                                                                                                                                   |
+| 1   | `.github/mermaid-check/check-mermaid.mjs`, its `.test.sh` | EDIT   | §3, and one case that runs the real checker through `gh-post.mjs`                                                                                    |
+| 1   | `.github/mermaid-check/pnpm-workspace.yaml`               | EDIT   | its comment says only the workflow installs these packages; name the main checkout's copy too                                                        |
+| 1   | `apps/web/scripts/publish-screenshots.ts`                 | EDIT   | §7                                                                                                                                                   |
+| 1   | `package.json`                                            | EDIT   | `guards:test` gains `gh-post.test.sh`                                                                                                                |
+| 1   | `.github/SECURITY.md` → Supply chain                      | EDIT   | where Mermaid's packages now run, and what confines them                                                                                             |
+| 1   | `docs/runbooks.md` → "Scan every ref…"                    | EDIT   | the list also serves posts; any phrase that must not be public goes under `[third-party]`, and comes out when it becomes public; the install command |
+| 1   | `ship-pr` (`:155`), `review-pr` (`:274`), the PR template | EDIT   | the commands they give; the template's note that CI does not catch contrast                                                                          |
+| 1   | `docs/lessons.md`, a changelog fragment                   | EDIT   | the Mermaid entry says where the check now runs                                                                                                      |
+| 2   | `.claude/hooks/guard-verifiers.mjs`, its `.test.sh`       | EDIT   | §4                                                                                                                                                   |
+| 2   | `.claude/hooks/guard-main-checkout.mjs`, `hooks.test.sh`  | EDIT   | `invocations()` reports a call's `GH_REPO`                                                                                                           |
+| 2   | `.claude/hooks/session-context.mjs`, `hooks.test.sh`      | EDIT   | §6; `scan-refs.mjs` exports the path rule                                                                                                            |
+| 2   | `AGENTS.md`                                               | EDIT   | "Outbound writes…" names the post check beside the push scan; "Hooks always run" gains one sentence                                                  |
+| 2   | `.github/SECURITY.md`, a changelog fragment               | EDIT   | the gaps below, beside #1129's residuals                                                                                                             |
 
 `review-post.sh`, `open-or-comment-issue.sh` and `ci.yml`'s own `gh` calls run in Actions, where there is
 no term list and the hook is off. They do not change.
 
-About 280 lines of code and 300 of tests.
+PR 1 is about 270 lines of code and 300 of tests; PR 2 about 130 and 180.
 
 ## Test plan
 
-Every case runs with a made-up list (`MAT_PLAN_PII_TERMS`) and a stub `gh` on `PATH`. No case uses a real
-term or the network.
+Every case runs with a made-up list and a stub `gh` on `PATH` that records its arguments and stdin. No case
+uses a real term or the network. **`gh-post.mjs` has no setting that replaces a check**: a test copies the
+script, the scan and a stub checker into a throwaway git repository at their real relative paths, and
+breaks the copy. Every "not posted" case asserts the exit code and the reason, not only that the stub was
+never called, because a script that fails for any reason also never calls it.
 
-- **`--text`:** a hit in each class; a term split across a line break, reported at its first line; a
-  three-letter term inside a longer word does not hit; a hit on line 3 says 3; the output holds neither
-  the term nor any other word of the input; no list passes with its line; a list with mode 0644, bad JSON
-  and an unknown `where` exit 2.
-- **`gh-post`:** for each verb, the stub's recorded arguments and stdin equal the input bytes (a trailing
-  newline, CRLF, non-ASCII and a 60 KB body included); a hit in a title, a body, a file and stdin leaves
-  the stub **uncalled**; both problems are reported in one run; each option off the table, `--approve`,
-  `--remove-label` and `pr merge` exit 2 with the stub uncalled; the scan made to crash, Mermaid's
-  packages missing, and a version mismatch leave it uncalled; the stub's own exit code comes back; the
-  temporary folder is gone after a pass, a failure and SIGINT. _A file replaced after it is read:_ the
-  stub Mermaid checker rewrites the source file, and the stub `gh` must still receive the first bytes.
-- **The check can fail:** with the call to the scan deleted, and with the call to the checker deleted,
-  the suite goes red (both probed once, recorded in the PR).
-- **Mermaid:** `fill` with no `color`, a pair under 4.5:1, a passing pair, and a colour by name (not
-  judged). The suite already runs in `pr-mermaid.yml`. `gh-post.test.sh` uses a stub checker, because
-  `quality` does not install Mermaid's packages.
+- **`--text`:** a hit in each class; a term split across a line break, reported at its first line; a term on
+  lines 3 and 40 names both; a three-letter term inside a longer word does not hit; the output holds
+  neither the term nor any other word of the input, with stdin that is not JSON included; no list exits 4; a list with
+  mode 0644 and an unknown `where` exit 2; the variable naming a missing file exits 2 here and with
+  `--push`.
+- **The caller's directory:** a hit posted from another git repository, from a linked worktree, from a plain
+  folder, and with `GIT_DIR` set to another repository, is refused each time.
+- **`gh-post`, bytes:** for each verb, the stub's arguments and stdin equal the input (a trailing newline,
+  CRLF, non-ASCII and a 60 KB body included); a body that is not UTF-8, holds a NUL or is empty is
+  refused. _A file replaced after it is read:_ the stub checker rewrites the source file, and the stub
+  `gh` must still receive the first bytes.
+- **`gh-post`, arguments:** a title-only, a label-only and a `--base`-only edit pass **no** body option to
+  the stub; `--body "- item"`, `-b "---"`, `-t=x`, and `--label A --label B` arrive as `gh` would read them;
+  `-- --approve`, `-- --remove-label=verifier-change`, two positionals, a comment id holding `/` or `..`, a
+  repeated `--title`, each option off the table and `pr merge` exit 2; a usage error never prints the
+  argument it refused.
+- **`gh-post`, checks:** a hit in a title, a body, a file and stdin; a term inside a diagram that does not
+  parse either (the term is in no output, and the checker was not started); the scan made to crash;
+  Mermaid's packages missing; a different lockfile; a checker that exits 0 without its summary line; a
+  post with no list says "NOT checked" and one with a list does not; the stub's own exit code comes back;
+  `check` never calls `gh`.
+- **The check can fail:** two cases in the suite delete the call to the scan, and the call to the checker, from
+  the copied script, and assert that the bad text is then posted. They keep the other cases honest.
+- **Mermaid:** named `fill` without `color` fails; hex `fill` with a named `color` passes; a pair under
+  4.5:1 fails; a `style` after `;` is read; a fence inside a quote and inside a list is found; `--stdin`
+  with `--file` is an error. The suite runs in `pr-mermaid.yml`, where the packages are installed, so the
+  case that joins `gh-post.mjs` to the real, confined checker is there: one good block and one bad.
 - **Hook:** each refused form, spelled long, short, joined (`-Fbody.md`, `--body=x`) and behind `env` and
-  `bash -c`; each allowed form in Acceptance 6; `-R` naming another repository; a call from another
-  repository's directory; a message holding the words `gh pr comment` inside quotes is not refused.
-- **After the merge, by hand:** one real comment through the script on the build PR, and one refused
-  direct `gh pr comment` in a live session.
+  `bash -c`; each allowed form in Acceptance 8, **paired with a denied twin** that differs only in the
+  part that decides; `-R` naming another repository; a call from another repository's directory; a
+  message holding the words `gh pr comment` inside quotes is not refused. Text that names another
+  repository stays refused: a closing comment with a link to it, `--comment` the same, a `--body` and a
+  heredoc holding `GH_REPO=`. #1129's own cases pass unchanged.
+- **After PR 2 merges, by hand:** one real comment through the script, and one refused direct `gh pr
+comment` in a live session.
 
 ## Risks / rollback
 
-- **Every lane's next post is refused once.** The message is the fix: the same options after a different
-  command. The skills change in the same PR. Text a lane has already drafted is unaffected.
+- **After PR 2, every session's next direct post is refused once.** The message is the fix: the same options
+  after a different command. The skills already give the new command, since PR 1. Text a lane has already drafted is unaffected.
 - **A crash in the script stops all posting.** Intended for a check, and a person can post from a terminal.
-  Rollback is to revert the hook branch alone; the script stays usable.
+  Rollback is to revert PR 2; the script stays usable.
 - **`gh` changes an option.** The table is checked against `gh` 2.96.0. A new option is an error that names
   itself until it is added.
 
 ## Known gaps (written into SECURITY.md)
 
-Best-effort for agents that run this repository's hooks, not a boundary: `curl` or `node -e` with a token,
-a script that calls `gh` itself, a session started outside this project, an agent that edits the copy it
-runs. Text a person types on GitHub. Images. A term spelled with HTML entities, zero-width characters or
-look-alike letters (the ref scan's own limits). A shell command run by a tool other than `Bash`: the guards
-are registered for `Bash` only, and whether `Monitor` reaches them is _unverified_; the build probes it,
-and adds the matcher to all the guards if it does not.
+Best-effort for agents that run this repository's hooks, not a boundary:
+
+- **Other routes out:** `curl` or `node -e` with a token; a script that calls `gh` itself; a tool that reaches
+  GitHub without a shell (a connector, a browser); a wrapper the hook's reader does not know (`lockf`,
+  `gtimeout`, `retry`); a command built from a variable that holds two words (`X="pr comment"; gh $X`); a
+  shell command run by a tool other than `Bash`. The guards are registered for `Bash` only, and whether
+  `Monitor` reaches them is _unverified_; PR 2 probes it, and adds the matcher to all the guards if it does not.
+- **Public text with no checked route:** label names and descriptions, milestones, releases, the repository
+  description, commit comments from `gh` subcommands, discussions, gists. Rare and short; the full
+  `pnpm scan:refs` reads labels, milestones and the description afterwards.
+- **What the scan cannot see:** images and their file names; a term spelled with HTML entities, zero-width
+  characters or look-alike letters, joined by `-`, `_` or `.`, or broken by a quote marker (`>`) at a line
+  start. These are the ref scan's own limits.
+- **No list on the machine:** posts go out unchecked for terms, with the warning.
+- **Whose copy runs:** nothing compares the script or the checkers with `origin/main`, so a worktree's older
+  copy runs if it is the one typed. The message names the main checkout's.
+- A session started outside this project; an agent that edits the copy it runs; text a person types on GitHub.
 
 ## Alternatives rejected
 
@@ -248,19 +357,50 @@ and adds the matcher to all the guards if it does not.
 ## Out of scope
 
 Secrets in posted text (gitleaks covers commits; a row if wanted). Other repositories. Commit messages
-and branch names, which the push scan reads. Creating the term list, which only the maintainer does,
-outside an agent session.
+and branch names, which the push scan reads. The contents of the term list, which only the maintainer
+writes, outside an agent session.
 
 ## Needs a decision
 
 1. **A script plus a refusal, instead of a hook that reads the text.** The row asked for one hook.
-   Recommended: the script, for the count above.
+   Recommended: the script, for the count above. Both lenses call the choice sound.
 2. **The contrast rule joins the CI check** (§3), so a description that breaks it turns `pr-mermaid` red
    (advisory). Recommended: yes; it replaces the copy kept outside the repository.
 3. **`gh pr merge` with its own subject or body is refused to agents** (§4). Recommended: yes; seven of
    about 230 merges used one, and that text is permanent on `main`.
+4. **Should a missing term list block a post?** Recommended: no. Contributors have no list, so blocking would
+   stop everyone but the maintainer from posting through the script. Instead every such post ends with
+   "this text was NOT checked for private terms", and each session starts with the same warning (§6).
 
 ## Review-response log (adversarial panel)
 
-Lenses ([Review by risk](../../AGENTS.md#review-by-risk), "CI, hooks and guards"): correctness, and
-security because the change decides what leaves the machine. No external read is owed. One round.
+Lenses ([Review by risk](../../AGENTS.md#review-by-risk), "CI, hooks and guards"): correctness (C), and
+security (S, B) because the change decides what leaves the machine. Both Opus. No external read is owed.
+Both lenses call the choice of a script over a text-reading hook sound.
+
+### Round 1: P0 3 (C1 and B1 are one finding) · P1 11 · P2 18
+
+Each P0 and P1 was checked against the code before the plan changed. "Ran" means reproduced by the author;
+"read" means confirmed in the code or in `gh` 2.96.0's help.
+
+| Finding                                                                                        | Verdict      | What changed                                                                                          |
+| ---------------------------------------------------------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------- |
+| **C1 = B1, P0.** The list is looked up from the caller's directory, and no list reads as clean | Holds (read) | §1: found from the script's own path; a set variable with no file exits 2; "no list" has its own code |
+| **C2, P0.** `--body-file -` on every edit would blank a description on a title or label edit   | Holds (read) | §2 step 5: added only when a body was given; empty bodies refused                                     |
+| **C3, P1 = S2, P1.** Text inside a comment decides which repository the hook sees              | Holds (read) | §4: options read per verb, the URL from one positional, `GH_REPO` only as an assignment               |
+| **C4, P1 = S3, P1.** Refused forms are missing, unreachable, or have no replacement            | Holds (read) | §4: forms added, called before the early returns, whole-word GraphQL names, `--help` free             |
+| **C5, P1.** `parseArgs` refuses a body starting with `-` and keeps only the last `--label`     | Holds (ran)  | §2 step 1: values joined first, lists kept, other repeats refused                                     |
+| **C6, P1.** The contrast function sees hex only                                                | Holds (read) | §3: presence of any value; the ratio for hex pairs                                                    |
+| **C7, P1 = S1, P1.** The Mermaid report and error messages can print a listed term             | Holds (ran)  | §2 step 3: the scan runs first and stops alone; every error text is fixed                             |
+| **C8, P1.** No stated way to inject faults, and no test joins the script to the real checker   | Holds (read) | Test plan: a copied tree, no override, the reason asserted, one joined case, two self-checks          |
+| **S4, P1.** Words after `--` pass through to `gh`, past the label guard                        | Holds (ran)  | §2 step 1: one checked positional; arguments built from parsed values                                 |
+| **S5, P1.** ~150 packages move from a job with no secrets to a person's account                | Holds (ran)  | §2: started under `node --permission` with `PATH` alone; probed with the real checker                 |
+
+Declined parts: S3 also asked for labels, milestones and releases. They stay out, named under Known gaps:
+they are short and rare, and the full scan reads labels and milestones.
+
+All P2s were taken in the text at plan stage: the checker runs on any fence (C-N1, N7); the dynamic import
+(C-N2); no temporary file (C-N3, N1); the token handling and the early check of `--note` (C-N4); the gaps
+list (C-N5, C-N9, N2); bytes that are not UTF-8 (C-N6, N4); what the comparison with `origin/main` covers
+(C-N7, N3); `-m` on a merge (C-N8); the squash text (C-N10, N8); every line of a hit (N5); the install path
+and the lockfile comparison (N6).
