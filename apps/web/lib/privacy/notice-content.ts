@@ -2391,7 +2391,20 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " and you will be sent a full copy — including anything you have\ncleared or hidden, which the export leaves out, and what Clerk holds about\nyour login: your email address, your name, your profile picture, your Google account identifier, and when\nyou signed in. And "
+        "text": " and you will be sent a full copy — including anything you have\ncleared or hidden, which the export leaves out, and what Clerk holds about\nyour login: your email address, your name, your profile picture, your Google account identifier, and when\nyou signed in. "
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
+            "text": "The full copy of an athlete 18 or older goes only to them."
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " So if an owner asks for\none, it leaves out every other athlete 18 or older, and we say which; an owner can still export what\nthose athletes logged, as above. And "
       },
       {
         "k": "strong",
@@ -3762,6 +3775,26 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             {
               "k": "text",
               "text": " the same day, at the address they sign in with, and can object, which pauses the\ndeletion until the maintainer decides. They can ask for a full copy of their own record before the\ndate. Until now only the other owners were told."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "A full copy an owner asks for leaves out every other athlete 18 or older,"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " and we say which. It\nholds more than an owner can export, so each of those athletes gets their own."
             }
           ]
         }

@@ -134,6 +134,16 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Severity:** low (rare; nothing is erased while it waits; recorded as a row by the 2026-12-17
   round-1 decision).
 
+### A deletion request whose owner never answers our questions has no lapse (added 2026-12-18, #1134's review)
+
+- **What & why it's debt:** `docs/runbooks.md` → "Delete a household" Precondition 1 asks the owner
+  who asked whose each adult profile is and who has turned 18, before any date is set. The 7-day
+  lapse covers only the re-confirmation just before the apply, so with no answer here the ledger
+  entry and the owner's address are kept under no written rule.
+- **Proposed fix:** extend the lapse to these questions: unanswered 7 days after they were sent, the
+  request lapses and the owner is told. Decide it with the row above.
+- **Severity:** low (nothing is erased while it waits).
+
 ### A reply that confirms a deletion is not checked for a forged sender (added 2026-12-17, the 13+ notice's review)
 
 - **What & why it's debt:** Delete a household → Precondition 1 accepts "a reply to that message

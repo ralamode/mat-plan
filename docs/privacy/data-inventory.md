@@ -13,11 +13,12 @@ only way a notice about minors' health data is worth anything.
 > and which athlete shown as 13–17 has turned 18. **The request's mail thread holds that exchange**:
 > profile links, and sign-in addresses or "no sign-in" in answer, no name asked for; it is deleted with
 > the thread (§7's Gmail row). Each adult athlete who is not an owner gets the other owners' message
-> at their sign-in account's address, may object, and may ask for a full copy of their own record. A
+> at their sign-in account's address, may object, and may ask for a full copy of their own record,
+> which goes only to them: the asking owner's copy leaves it out, and the notice says so. A
 > request where someone cannot be told, or it is not clear who must be, stops for the maintainer, so
 > the asking owner's address is kept, with no date limit, until the maintainer decides (§8). ⚠️ Whose
-> profile each is, and who has turned 18, rests on the asking owner's word, as for one athlete's
-> erasure. Also: the settings screen is "Group settings"
+> profile each is rests on the asking owner's word, as for one athlete's erasure, and so does who has
+> turned 18. Also: the settings screen is "Group settings"
 > (§4), an archived athlete still exports while a hidden one (`deleted_at`) does not, and an athlete
 > erasure's household is read from the confirming owner's sign-in (§8).
 > 🔴 **Notice re-read 2026-12-17 for erasing an adult athlete's profile** (`PRIV-3`; maintainer

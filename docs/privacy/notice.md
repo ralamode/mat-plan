@@ -356,7 +356,9 @@ file — an empty zip looks exactly like a download that failed.
 **If you want everything, ask** and you will be sent a full copy — including anything you have
 cleared or hidden, which the export leaves out, and what Clerk holds about
 your login: your email address, your name, your profile picture, your Google account identifier, and when
-you signed in. And **export before you ask for a deletion**: once an athlete is erased there is nothing left to
+you signed in. **The full copy of an athlete 18 or older goes only to them.** So if an owner asks for
+one, it leaves out every other athlete 18 or older, and we say which; an owner can still export what
+those athletes logged, as above. And **export before you ask for a deletion**: once an athlete is erased there is nothing left to
 export.
 
 ## Deleting your data
@@ -590,6 +592,8 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
   told too,** the same day, at the address they sign in with, and can object, which pauses the
   deletion until the maintainer decides. They can ask for a full copy of their own record before the
   date. Until now only the other owners were told.
+- **A full copy an owner asks for leaves out every other athlete 18 or older,** and we say which. It
+  holds more than an owner can export, so each of those athletes gets their own.
 - **If we cannot tell one of them, the request waits on the maintainer** before anything is deleted,
   and the address of the owner who asked is kept while it waits.
 - **"Household settings" is now "Group settings",** the name on the screen.

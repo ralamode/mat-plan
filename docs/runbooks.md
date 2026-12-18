@@ -2083,12 +2083,14 @@ athlete (the entry is kept as Retention says), when:
 
 An owner's own profile needs nothing more: that owner asked, or is told above. Each other adult
 athlete gets their own message at the address their sign-in account uses, on the same terms as the
-other owners: what was asked, the date, that replying objects, and not who asked. It also says that
+other owners: what was asked, the date, that replying objects, and not who asked. It names the
+profile we were told is theirs, by its link; a reply that it is not theirs stops the request for the
+maintainer, and no copy goes out. It also says that
 they may ask, before that date, for a full copy of their own record (step 1). An objection pauses
 the request, as another owner's does. Nothing from the read is recorded in the ledger; the question
 and its answers stay in the request's mail thread, and go with it.
 
-⚠️ This rests on the asking owner's word about who each adult is, and who has turned 18, as Erase one athlete's does:
+⚠️ This rests on the asking owner's word about who each adult is, as Erase one athlete's does, and about who has turned 18:
 nothing in the database links a profile to a person (accepted for Beta 1; `ID-1` owns a stronger
 binding).
 
@@ -2098,7 +2100,8 @@ Then:
   way to cancel.** A cooling-off window only defends against a fraudulent request if the real owner
   hears about it in time to stop it; without the notice it just buys the operator second thoughts.
 - **Wait 7 days.** Then, **immediately before the transaction, re-confirm on the verified channel** —
-  a request rescinded on day 3 must not still be applied on day 7.
+  a request rescinded on day 3 must not still be applied on day 7. The same message asks again whether
+  any athlete shown as 13–17 has turned 18.
 - **Cut a Neon restore branch immediately before applying**, hold it **7 days after the apply** (its
   own window — the cooling-off one has already elapsed by then), then **delete it and record the date
   in the ledger.** Deleting it is a required close-out, not a ledger field: left alone, the default
@@ -2179,7 +2182,9 @@ it is delivered, delete your local copy and record the date in the ledger.
 **Whose copy goes where.** The owner's copy goes through the channel that verified the request in
 step 0. **An adult athlete's full copy goes only to that adult, at the address their sign-in account
 uses**, so the copy sent to the owner who asked leaves out every other adult athlete's record: that
-owner has the in-app export above for it, which holds no hidden row. Never send any copy to whatever address asked. That is the rule:
+owner has the in-app export above for it, which holds no hidden row. **Say so when you offer the
+copy:** tell that owner which athletes it leaves out, by link, and to export those in the app before
+the date. Never send any copy to whatever address asked. That is the rule:
 the prohibition is on sending a person's training history to a recipient it was not verified for,
 not on the operator producing an extract at all. A copy asked for before the date is delivered before step 4.
 
@@ -2243,9 +2248,12 @@ It reads in one read-only snapshot and writes nothing. Then:
 - `NOT FOUND` means no household has that id: a mistyped id, or one already erased. Stop.
 - **On the apply day's run, everyone owed a day-0 message had one.** The household works as usual
   during the pause, so an owner or an adult athlete can be added after day 0. Run Precondition 1's
-  two reads again (the owners' roles, and the adult profiles), ask the owner who asked about any
-  profile listed today that they were not asked about, and compare the result with the mailbox's sent
-  mail. A message that came back undelivered does not count as sent.
+  two reads again (the owners' roles, and the adult profiles), add anyone the re-confirmation's answer
+  says has turned 18, and compare the result with the mailbox's sent
+  mail. A message that came back undelivered does not count as sent. Read the received mail too, and
+  again just before step 4: an objection, or a copy asked for and not delivered, is a stop.
+  - **A profile listed today that the owner who asked was never asked about:** stop ("On any stop",
+    above), ask them, and start the sitting again once they answer.
   - **An owner or an adult athlete who should have been told and was not:** stop. Delete a restore
     branch already cut for today, tell them, and set a new date 7 days on, sent also to everyone told
     on day 0 and to the owner who asked.
