@@ -106,11 +106,29 @@ adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change fr
   statement on record".
 - **D6 — erasure graph, export and inventory.**
   - No graph change (D4). No pre-flight change: the columns point at nothing.
-  - **Not exported**, as no membership column is (inventory § 6). An adult who asks what is held
-    about them is told by the operator; the notice already describes the statement.
-  - **Inventory:** the `household_members` row gains the two columns; § 8's "An adult's 13+ statement"
-    row changes from 🚧 not stored to "columns on `household_members`, migration `00NN`, no writer until
-    13+ PR 5"; § 1a gets a no-writer row, as `entries.amended` has, which PR 5 removes.
+  - **Not exported**, as no membership column is. An adult who asks what is held about them is told
+    by the operator; the notice already describes the statement.
+  - **Inventory** (`docs/privacy/data-inventory.md`, the erasure lane's file, so the migration PR asks
+    the desk for it, as for the notice in D4). Every line that changes, in the migration PR:
+    - **§ 1a**, the `household_members` row's personal-columns cell: `age_statement_version` and
+      `age_statement_at`, each backticked and **outside any parenthesis**, because
+      `packages/db/src/privacy-inventory.test.ts` drops parenthetical asides before it reads the
+      columns, and a column named only inside one counts as unlisted.
+    - **§ 1a, the same row's `created_at` parenthetical** ("when the account was bound … by a
+      maintainer-run correction today; it is not when the adult agreed to anything"): it now points
+      at `age_statement_at` for when the adult agreed, and names `setupHousehold` as a writer of the
+      row besides the corrections (that half was already missing before this plan).
+    - **§ 2** ("Columns that exist and hold nothing"): a no-writer row for both columns, as
+      `entries.amended` has, naming 13+ PR 5 as the first writer. PR 5 removes it.
+    - **§ 5** ("Deleted does not mean deleted"): the removed member's hidden row keeps its statement
+      as well as its `clerk_user_id`, until that household is erased (D4).
+    - **§ 8**, the "An adult's 13+ statement" row: from 🚧 not stored to "two columns on
+      `household_members`, migration `00NN`, no writer until 13+ PR 5", retention until the household
+      is deleted.
+    - **The header lines** that say § 8's row is 🚧 not stored and that "13+ PR 3's shape decides
+      whether the restore carries it": replaced by this plan's answer (D5).
+    - **The in-app notice:** `pnpm privacy:generate` re-renders `apps/web/lib/privacy/notice-content.ts`
+      from `notice.md` after D4's edit, committed in the same PR.
 
 ## The migration
 
