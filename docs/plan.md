@@ -2002,7 +2002,7 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   of them (unauthenticated, wrong owner) over every action, and the other two were written by hand
   for about half. ✅ **PR 1 (test-only):** the bad-body and replay rows over every action, a replay seam
   for setup, and the pinned lists in one file. ✅ **PR 2** ([plan](./plans/dx-21-action-checker.md)):
-  `pnpm server-actions:check` in CI's `quality` (and from `main`'s copy once `verifiers` runs again)
+  `pnpm server-actions:check` in CI's `quality` (and from `main`'s copy in `verifiers`, not yet a required check)
   fails when an action is unlisted, exported in a form the matrix cannot read, or imports something
   nobody pinned; `test/action-wiring.test.ts` proves each module's test really calls the matrix.
 

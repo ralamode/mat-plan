@@ -34,6 +34,11 @@ apps/web/test/server-only-stub.ts
 apps/web/vitest.config.*
 apps/web/tsconfig.json
 apps/web/next.config.*
+apps/web/.babelrc*
+apps/web/babel.config.*
+apps/web/vercel.json
 apps/web/app/p/[profileId]/mutating-actions.ts
 apps/web/app/p/[profileId]/mutating-actions.test.ts
 packages/shared/src/test-support/comments.ts
+packages/shared/tsconfig.json
+packages/db/tsconfig.json

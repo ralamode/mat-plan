@@ -31,7 +31,7 @@ import { keyBySelf, type TRANSPORT_REFUSALS } from '@mat-plan/shared';
  *
  * 🔴 **And one entry in a shared list: `apps/web/test/server-actions.json`.** It names every module,
  * each thing the module imports and, from the data layer, each name. `pnpm server-actions:check`
- * fails on an action that is not in it, and a change to it waits for the maintainer's approval
+ * fails on an action that is not in it, and a change to it is the maintainer's to approve
  * (DX-21). A new import in an existing module is an edit there too. The check reads raw text, so a
  * comment in an action module that spells out an export or an import statement can trip it: reword it.
  *

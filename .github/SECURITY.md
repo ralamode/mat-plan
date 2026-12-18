@@ -526,7 +526,11 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   boundary tests do not look. It reads the **PR's** list (`apps/web/test/server-actions.json`) as data,
   since `main`'s would be red on every PR that adds a module, so the list, the tests it feeds and the
   files they rest on are verifier paths. It stops an omission or a shortcut, not a deliberate disguise
-  (a module name assembled at run time), and it says nothing about actions inside a dependency.
+  (a module name assembled at run time), and it says nothing about actions inside a dependency. A
+  Babel config is red wherever it sits: `next build` would apply it and the tests would not.
+  ⚠️ `verifiers` has been enabled since 2026-12-18 and is **not yet a required check**: a change to one of
+  these paths is held by its waiting run, the `verifier-change` label and the maintainer's own merge,
+  and GitHub itself would let it merge.
 - **The PR diff checkers also run from `main`'s copy** (`verifiers.yml`,
   [plan](../docs/plans/dx-verifier-integrity.md)). The feature-guide, catalog, status and
   hold-the-bar checks in `quality` run as the PR wrote them; `verifiers.yml` runs `main`'s copy of

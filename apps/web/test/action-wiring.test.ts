@@ -217,6 +217,8 @@ function databaseFindings(root: string, texts: Readonly<Record<string, string>> 
 function helperFindings(module: string, spec: string): string[] {
   if (spec.startsWith('node:')) return []; // a Node built-in has nothing to follow
   const root = resolveFrom(spec, join(REPO_DIR, module));
+  // Before the `node_modules` line below: a driver the module imports itself is a package too.
+  if (POOL_SPEC.test(spec) || POOL_FILE.test(root ?? '')) return [`'${spec}' opens a pool`];
   if (root === null) return [`'${spec}' names no file`];
   return root.includes('node_modules/') ? [] : databaseFindings(root);
 }
@@ -487,6 +489,17 @@ describe('what a module imports outside the data layer never reaches the databas
   it('the walk is not broken: a data-layer import does reach both database files', () => {
     const found = helperFindings('apps/web/app/setup-actions.ts', '@/lib/dal/setup/setup').join();
     for (const file of DATABASE) expect(found).toContain(file);
+  });
+
+  it.each([
+    'pg',
+    'pg/lib/client',
+    'drizzle-orm/node-postgres',
+    '../../../packages/db/node_modules/drizzle-orm/node-postgres',
+  ])('refuses a module that imports %s itself', (spec) => {
+    expect(helperFindings('apps/web/app/setup-actions.ts', spec)).toEqual([
+      `'${spec}' opens a pool`,
+    ]);
   });
 
   const HELPER = 'apps/web/lib/fixture-helper.ts';

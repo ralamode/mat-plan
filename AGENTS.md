@@ -403,8 +403,8 @@ movement picker.
   `ci-skip-bundle-base` (only when `main` itself does not build: the bundle-size check's header),
   `docs-skip-feature-map`, `docs-skip-changelog` ([the rule](./docs/changelog/README.md)).
   **`verifiers`** (`verifiers.yml`, [plan](./docs/plans/dx-verifier-integrity.md)) runs `main`'s
-  copy of the feature-guide, catalog, status, hold-the-bar and Server Action checks against the PR's tree; not
-  required until "Protect Main" names it. A PR that touches a path in `.github/verifier-paths`, or
+  copy of the feature-guide, catalog, status, hold-the-bar and Server Action checks against the PR's tree; enabled
+  since 2026-12-18, not required until "Protect Main" names it, so a red or waiting run does not block a merge. A PR that touches a path in `.github/verifier-paths`, or
   carries either `docs-` skip label, waits for the maintainer to approve the `verifier-change`
   environment, and each new run on it (a push, a label, a description edit) waits again. A new run
   (a push, a label, or "Re-run all jobs") reads today's labels; "Re-run failed jobs" keeps the old

@@ -196,6 +196,9 @@ always runs it.
 `tsconfig.json` and `next.config.*` are there because Next follows them and vitest does not: a `paths`
 entry can send `@/app/p/mutation-entry` to another file in production while the tests load the real one.
 `test/program-imports.test.ts` fails such an edit today, but a PR can change both.
+_Added by the build's review: `.babelrc*` and `babel.config.*`, which do the same and are also red in the
+script; `apps/web/vercel.json`, which can set the build command; and the `tsconfig.json` of
+`packages/shared` and `packages/db`, which the helper walk resolves with._
 `verifier-paths.mjs` escapes `[` and `]`, so `[profileId]` is literal; a self-test case pins that. The
 per-module tests and registries stay off the list, since every feature PR edits them.
 
@@ -211,7 +214,8 @@ newly listed that changed in that month: `mutating-actions.test.ts` 5 times, `ne
   paused** (disabled 2026-12-18; GitHub blocks `pull_request_target` on public repositories by default).
   Until it is back, the only run is the PR's own copy in `quality`, and a verifier change is held by its
   `verifier-change` label and the maintainer's merge, both applied by hand. This PR claims no more than
-  that.
+  that. _Update, 2026-12-18 (the build): the workflow is enabled again and is not yet a required check,
+  so a verifier change is held by its waiting run as well as the label and the maintainer's merge._
 - `pnpm server-actions:check`, inside `verify`. The self-test joins `guards:test`.
 
 ## File-by-file changes (the build)

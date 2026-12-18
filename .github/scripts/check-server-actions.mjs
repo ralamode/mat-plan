@@ -30,6 +30,8 @@ const DIRECTIVE = 'use server';
 const SOURCE = /\.[cm]?[jt]sx?$/i;
 /** Where the pinned NAMES matter as well as the specifier: the modules that read and write rows. */
 const DATA_LAYER = /^(?:@\/lib\/dal|@mat-plan\/db)(?:\/|$)/;
+/** The names `next build` looks for, and any other spelling of them. Vitest reads none of these. */
+const BABEL_CONFIG = /(?:^|\/)(?:\.babelrc[^/]*|babel\.config\.[^/]*)$/i;
 
 const findings = [];
 const red = (path, line, reason) =>
@@ -61,6 +63,8 @@ for (const record of records) {
   // "<mode> <object> <stage>\t<path>"; a conflicted path repeats, once per stage.
   const path = record.slice(record.indexOf('\t') + 1);
   const mode = record.slice(0, 6);
+  if (BABEL_CONFIG.test(path))
+    red(path, 0, 'a Babel config: the build would rewrite the code, and the tests would not');
   if (mode === '120000') red(path, 0, 'a symbolic link: the file it names is not the one checked');
   else if (mode === '160000') red(path, 0, 'a submodule: its files are not checked');
   else if (SOURCE.test(path) && !texts.has(path)) {
@@ -117,7 +121,7 @@ if (typeof list === 'string') {
 /** `text` with JavaScript's string escapes decoded, everywhere: a spelling cannot hide a word. */
 const decode = (text) =>
   text.replace(
-    /\\(?:x([0-9a-f]{2})|u([0-9a-f]{4})|u\{([0-9a-f]+)\}|([0-7]{1,3})|(\r\n|[\n\r\u2028\u2029])|([^nrtbfv0-9xu]))/gi,
+    /\\(?:x([\da-fA-F]{2})|u([\da-fA-F]{4})|u\{([\da-fA-F]+)\}|([0-7]{1,3})|(\r\n|[\n\r\u2028\u2029])|([^nrtbfv0-9xu]))/g,
     (all, x, u, brace, octal, newline, plain) => {
       const hex = x ?? u ?? brace;
       if (hex) return parseInt(hex, 16) <= 0x10ffff ? String.fromCodePoint(parseInt(hex, 16)) : all;
@@ -150,7 +154,7 @@ for (const [path, text] of texts) {
       0,
       'spells the directive with a string escape: the compiler reads it, a search does not',
     );
-  if (/data:[^\s,'"`]*script/i.test(decoded))
+  if (/data:[^\s,'"`/]*\/[^\s,'"`]*script/i.test(decoded))
     red(
       path,
       0,

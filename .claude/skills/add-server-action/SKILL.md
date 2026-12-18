@@ -68,8 +68,9 @@ compiler and `apps/web/test/action-wiring.test.ts` say what is missing.
 **Pin what the module imports.** `pnpm server-actions:check` fails on a `'use server'` file that
 `server-actions.json` does not list, and on any value import it does not pin: a data-layer import
 (`@/lib/dal/…`, `@mat-plan/db`) goes under `data` with its names, anything else under `imports`. So a
-new import in an existing module is an edit there too. That file is a verifier path: **the PR waits
-for the maintainer to approve it**, so say so in the description. The check reads raw text: if a
+new import in an existing module is an edit there too. That file is a verifier path: **the PR is the
+maintainer's to approve and merge**, so say so in the description and leave the merge to them; no
+required check enforces it yet. The check reads raw text: if a
 comment trips it, reword the comment.
 
 ⚠️ **A NEW mutation follows AGENTS.md → Server conventions → "Contract" and "Time" (`SCALE-1`).**

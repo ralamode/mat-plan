@@ -74,6 +74,7 @@ export default function Page() {
   return (
     <main>
       <p>It's a page's text, "quoted", with data: a script of sorts.</p>
+      <p>metadata:description</p>
       <br />
     </main>
   );
@@ -153,6 +154,10 @@ ln -s other.ts "$repo/apps/web/lib/link.ts" && git -C "$repo" add -A
 red 'a symbolic link' '"apps/web/lib/link.ts"  a symbolic link'
 git -C "$repo" update-index --add --cacheinfo 160000,1111111111111111111111111111111111111111,vendor/sub
 red 'a submodule' '"vendor/sub"  a submodule'
+for config in apps/web/.babelrc apps/web/.babelrc.json apps/web/babel.config.cjs babel.config.js; do
+  put "$config" '{}'
+  red "a Babel config named $config" "\"$config\"  a Babel config"
+done
 mkdir "$tmp/no-repo"
 out="$(cd "$tmp/no-repo" && GIT_CEILING_DIRECTORIES="$tmp" node "$check" 2>&1)"
 code=$?
@@ -243,7 +248,8 @@ SCHEME='holds a script as a URL of the data scheme'
 for url in \
   'data:text/javascript,%22use%20server%22' 'data:text/javascript;base64,J3VzZSBzZXJ2ZXInOw==' \
   ' data:text/javascript,1' '\ndata:text/javascript,1' '\tdata:text/javascript,1' \
-  $'\xc2\x85data:text/javascript,1' 'DATA:Application/JavaScript,1' 'd\x61ta:text/java\x73cript,1'; do
+  $'\xc2\x85data:text/javascript,1' 'DATA:Application/JavaScript,1' 'd\x61ta:text/java\x73cript,1' \
+  'data:text/javasc\Ript,1'; do
   add "$OTHER" "import { a } from '$url';"
   red "a script import of $(LC_ALL=C tr -cd ' -~' <<<"$url")" "\"$OTHER\"  $SCHEME"
 done
@@ -301,6 +307,9 @@ import_case 1 "$NOT_PLAIN" "  import { z } from './z';"
 # The comment's own string runs on into the import: both must be reported, not the first alone.
 import_case 2 "$NOT_PLAIN" "// taken from \"a\\${NL}import { z } from \"./z\";"
 import_case 1 'a comment between an import and its specifier' "import { z } from /* a */ './z';"
+import_case 1 'a comment between an import and its specifier' "const a = () => import/**/('./z');"
+import_case 1 'a comment between an import and its specifier' "import /* a */ './z';"
+import_case 1 'a comment between an import and its specifier' "const a = require/**/('./z');"
 import_case 1 'an import whose names cannot be read' "import { /* a */ z } from './z';"
 import_case 1 'a star or default import of the data layer' "import * as dal from '@/lib/dal/setup';"
 import_case 1 'a star or default import of the data layer' "import dal from '@/lib/dal/setup';"
