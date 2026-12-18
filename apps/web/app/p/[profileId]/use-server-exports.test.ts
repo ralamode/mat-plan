@@ -52,11 +52,13 @@ function badExportsOf(file: string): string[] {
       .split('\n')
       .map((l) => l.trim())
       .filter((l) => l.startsWith('export '))
-      // Permitted: async functions (the real actions) + type/interface DECLARATIONS (erased, no runtime
-      // binding). Flagged: `export type { … }` specifier re-exports, `export const/{ … }`/class/etc.
+      // Permitted: NAMED async functions (the real actions) + type/interface DECLARATIONS (erased, no
+      // runtime binding). Flagged: `export type { … }` specifier re-exports, `export const/{ … }`/class,
+      // and a default export (DX-21): the matrices drive each action by its name, so an action
+      // without one would be a public endpoint no matrix reaches.
       .filter(
         (l) =>
-          !/^export (default )?async function /.test(l) &&
+          !/^export async function /.test(l) &&
           !/^export type [A-Za-z]/.test(l) &&
           !/^export interface /.test(l),
       )

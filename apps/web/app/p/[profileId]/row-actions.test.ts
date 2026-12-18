@@ -65,7 +65,7 @@ import { refreshAssignment } from '@/lib/dal/program/revalidate';
 import { reorderHouseholdPrograms } from '@/lib/dal/program/writes';
 import { sessionUserOrNull } from '@/lib/dal/session';
 import { checkMutationLimit, ROW_WRITE_RATE_LIMIT } from '@/lib/rate-limit';
-import { describeActionMatrices } from '@/test/action-matrix';
+import { describeActionMatrices, writer } from '@/test/action-matrix';
 
 import {
   amendRowAction,
@@ -74,6 +74,7 @@ import {
   retickRowAction,
   untickRowAction,
 } from './row-actions';
+import * as actions from './row-actions';
 import { ACTION_REGISTRY } from './row-actions.registry';
 
 const PRINCIPAL = E2E_SESSION_BYPASS_USER;
@@ -85,6 +86,8 @@ const TODAY = '2031-03-04';
 // The row's day differs from today, so an action that passed `day` as `today` is caught.
 const YESTERDAY = '2031-03-03';
 const LOGGED = { ok: true, entryPublicId: ENTRY_ID, values: { reps: 5, quantities: [] } } as const;
+// `LOGGED` as a writer's replay answer: the same row, with a mutable `quantities` the writer's type takes.
+const LOGGED_AGAIN = { ...LOGGED, values: { ...LOGGED.values, quantities: [] } };
 
 const writeInput = () => ({
   clientId: '019826b4-0000-7000-8000-0000000000c1',
@@ -115,6 +118,7 @@ const orderInput = () => ({
   programPublicIds: [PROGRAM_B, PROGRAM_A],
 });
 const ORDER_NOT_FOUND = { ok: false, reason: PROGRAM_REFUSAL.not_found } as const;
+const INVALID_ORDER = { ok: false, reason: PROGRAM_REFUSAL.invalid } as const;
 const ROW_NOT_FOUND = { ok: false, reason: ROW_REFUSAL.not_found } as const;
 
 beforeEach(() => vi.clearAllMocks());
@@ -149,35 +153,58 @@ describeActionMatrices({
   registry: ACTION_REGISTRY,
   profileId: PROFILE_ID,
   principal: PRINCIPAL,
+  module: actions,
   bindings: {
     logRowAction: {
       fn: logRowAction,
-      writers: [logDayRow],
+      // A replay of a stored `clientId` answers as the first call did (`log-row.ts`'s `answerHolder`).
+      writers: [writer(logDayRow, LOGGED_AGAIN)],
+      invalid: {
+        key: 'profilePublicId',
+        value: 'x',
+        answer: { ok: false, reason: ROW_REFUSAL.bad_value },
+      },
       limit: ROW_WRITE_RATE_LIMIT,
       scopeMiss: () => vi.mocked(logDayRow).mockResolvedValueOnce(ROW_NOT_FOUND),
     },
     untickRowAction: {
       fn: untickRowAction,
-      writers: [untickDayRow],
+      writers: [writer(untickDayRow, { ...LOGGED_AGAIN, hiddenAt: HIDDEN_AT })],
+      invalid: {
+        key: 'profilePublicId',
+        value: 'x',
+        answer: { ok: false, reason: ROW_REFUSAL.bad_value },
+      },
       limit: ROW_WRITE_RATE_LIMIT,
       scopeMiss: () => vi.mocked(untickDayRow).mockResolvedValueOnce(ROW_NOT_FOUND),
     },
     retickRowAction: {
       fn: retickRowAction,
-      writers: [retickDayRow],
+      writers: [writer(retickDayRow, LOGGED_AGAIN)],
+      invalid: {
+        key: 'profilePublicId',
+        value: 'x',
+        answer: { ok: false, reason: ROW_REFUSAL.bad_value },
+      },
       limit: ROW_WRITE_RATE_LIMIT,
       scopeMiss: () => vi.mocked(retickDayRow).mockResolvedValueOnce(ROW_NOT_FOUND),
     },
     amendRowAction: {
       fn: amendRowAction,
-      writers: [amendDayRow],
+      writers: [writer(amendDayRow, LOGGED_AGAIN)],
+      invalid: {
+        key: 'profilePublicId',
+        value: 'x',
+        answer: { ok: false, reason: ROW_REFUSAL.bad_value },
+      },
       limit: ROW_WRITE_RATE_LIMIT,
       scopeMiss: () => vi.mocked(amendDayRow).mockResolvedValueOnce(ROW_NOT_FOUND),
     },
     // Household-addressed, under the DEFAULT limiter (no `limit`): a reorder is not a row write.
     reorderProgramsAction: {
       fn: reorderProgramsAction,
-      writers: [reorderHouseholdPrograms],
+      writers: [writer(reorderHouseholdPrograms, { ok: true })],
+      invalid: { key: 'profilePublicId', value: 'x', answer: INVALID_ORDER },
       scopeMiss: () => vi.mocked(reorderHouseholdPrograms).mockResolvedValueOnce(ORDER_NOT_FOUND),
     },
   },

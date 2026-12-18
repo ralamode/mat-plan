@@ -1996,6 +1996,15 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   and a 7-day minimum release age. [Plan](./plans/dx-20-pr-mermaid-check.md), five lenses.
   Tracked docs are not checked yet ([tech-debt](./tech-debt.md)).
 
+- <a id="dx-21"></a>**DX-21 — every Server Action is proved to refuse a bad body and to answer a
+  replay the same way.** _(maintainer, 2026-12-17, Ops improvements row 9; split 2026-12-18.)_
+  AGENTS.md makes four boundary tests mandatory for every mutating action; `WP-1`'s matrix ran two
+  of them (unauthenticated, wrong owner) over every action, and the other two were written by hand
+  for about half. **PR 1 (test-only):** the bad-body and replay rows over every action, a replay seam
+  for setup, and the pinned lists in one file. **PR 2:** a CI checker, run from `main`'s copy, that
+  every `'use server'` module still has its registry and matrix test; re-planned around a raw-text
+  scan, under its own review round.
+
 - **PERF-1 — measure Web Vitals from real use, and budget the client bundle.** _(maintainer,
   2026-11-13; [principles](./principles.md) → Fast is a feature.)_ The budget (p75 mobile: LCP < 2.5 s ·
   INP < 200 ms · CLS < 0.1) is written in AGENTS.md and ADR 0001 but nothing measures it. **(a)** Land

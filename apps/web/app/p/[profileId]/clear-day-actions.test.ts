@@ -76,8 +76,9 @@ import { athletePath } from '@/lib/constants';
 import { clearDayEntries, restoreClearedDay } from '@/lib/dal/entries';
 import { householdState } from '@/lib/dal/household';
 import { getProfileByPublicId } from '@/lib/dal/profiles';
-import { describeActionMatrices } from '@/test/action-matrix';
+import { describeActionMatrices, writer } from '@/test/action-matrix';
 
+import * as actions from './clear-day-actions';
 import { clearDayAction, restoreClearAction } from './clear-day-actions';
 import { ACTION_REGISTRY } from './clear-day-actions.registry';
 
@@ -119,9 +120,27 @@ describeActionMatrices({
   registry: ACTION_REGISTRY,
   profileId: PROFILE_ID,
   principal: PRINCIPAL,
+  module: actions,
   bindings: {
-    clearDayAction: { fn: clearDayAction, writers: [clearDayEntries] },
-    restoreClearAction: { fn: restoreClearAction, writers: [restoreClearedDay] },
+    // Neither writer takes a `clientId`, so a second call answers as the first.
+    clearDayAction: {
+      fn: clearDayAction,
+      writers: [writer(clearDayEntries, { count: 3 })],
+      invalid: {
+        key: 'profilePublicId',
+        value: 'x',
+        answer: { ok: false, reason: DAY_CLEAR_REFUSAL.bad_value },
+      },
+    },
+    restoreClearAction: {
+      fn: restoreClearAction,
+      writers: [writer(restoreClearedDay, { restored: 2, keptHidden: 0 })],
+      invalid: {
+        key: 'profilePublicId',
+        value: 'x',
+        answer: { ok: false, reason: DAY_CLEAR_REFUSAL.bad_value },
+      },
+    },
   },
   validBody: { clearDayAction: () => clearInput(), restoreClearAction: () => input() },
 });

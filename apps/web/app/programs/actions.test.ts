@@ -69,7 +69,7 @@ import {
   saveHouseholdWorkout,
   takeOffHouseholdProgram,
 } from '@/lib/dal/program/writes';
-import { describeActionMatrices } from '@/test/action-matrix';
+import { describeActionMatrices, writer } from '@/test/action-matrix';
 
 import {
   copyWorkoutAction,
@@ -81,6 +81,7 @@ import {
   saveWorkoutAction,
   takeOffAction,
 } from './actions';
+import * as actions from './actions';
 import { PROGRAM_ACTIONS } from './actions.contract';
 import { ACTION_REGISTRY } from './actions.registry';
 
@@ -127,6 +128,10 @@ const putOnInput = () => ({
 const takeOffInput = () => ({ programPublicId: PROGRAM_ID, profilePublicId: PROFILE_ID });
 
 const NOT_FOUND = { ok: false, reason: PROGRAM_REFUSAL.not_found } as const;
+/** Every action's answer to a body its schema rejects (`actions.ts`, each `safeParse` branch). */
+const INVALID = { ok: false, reason: PROGRAM_REFUSAL.invalid } as const;
+/** An id no schema here accepts: the bad-body rows break one id of the valid body with it. */
+const MALFORMED_ID = 'not-a-uuid';
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -156,48 +161,59 @@ it('the real ProgramActions holds the six actions, and putOn and takeOff (step 1
  */
 describeActionMatrices({
   testFile: import.meta.url,
+  module: actions,
   registry: ACTION_REGISTRY,
   profileId: PROFILE_ID,
   principal: PRINCIPAL,
   bindings: {
     createProgramAction: {
       fn: createProgramAction,
-      writers: [createHouseholdProgram],
+      // A replay answers the stored program's id (`create-program.ts`, the replay before any check).
+      writers: [writer(createHouseholdProgram, { ok: true, programPublicId: PROGRAM_ID })],
+      invalid: { key: 'clientId', value: MALFORMED_ID, answer: INVALID },
       scopeMiss: () => vi.mocked(createHouseholdProgram).mockResolvedValueOnce(NOT_FOUND),
     },
     renameProgramAction: {
       fn: renameProgramAction,
-      writers: [renameHouseholdProgram],
+      writers: [writer(renameHouseholdProgram, { ok: true })],
+      invalid: { key: 'programPublicId', value: MALFORMED_ID, answer: INVALID },
       scopeMiss: () => vi.mocked(renameHouseholdProgram).mockResolvedValueOnce(NOT_FOUND),
     },
     saveWorkoutAction: {
       fn: saveWorkoutAction,
-      writers: [saveHouseholdWorkout],
+      writers: [writer(saveHouseholdWorkout, { ok: true, workoutPublicId: WORKOUT_ID })],
+      invalid: { key: 'programPublicId', value: MALFORMED_ID, answer: INVALID },
       scopeMiss: () => vi.mocked(saveHouseholdWorkout).mockResolvedValueOnce(NOT_FOUND),
     },
     saveWeekAction: {
       fn: saveWeekAction,
-      writers: [saveHouseholdWeek],
+      writers: [writer(saveHouseholdWeek, { ok: true })],
+      invalid: { key: 'programPublicId', value: MALFORMED_ID, answer: INVALID },
       scopeMiss: () => vi.mocked(saveHouseholdWeek).mockResolvedValueOnce(NOT_FOUND),
     },
     copyWorkoutAction: {
       fn: copyWorkoutAction,
-      writers: [copyHouseholdWorkout],
+      // A replay answers the first copy's workout (`copy-workout.ts`, the replay once the target is found).
+      writers: [writer(copyHouseholdWorkout, { ok: true, workoutPublicId: COPY_ID })],
+      invalid: { key: 'workoutPublicId', value: MALFORMED_ID, answer: INVALID },
       scopeMiss: () => vi.mocked(copyHouseholdWorkout).mockResolvedValueOnce(NOT_FOUND),
     },
     newItemAction: {
       fn: newItemAction,
-      writers: [newHouseholdItem],
+      writers: [writer(newHouseholdItem, { ok: true, ...ITEM })],
+      invalid: { key: 'trackingType', value: 'not-a-tracking-type', answer: INVALID },
       scopeMiss: () => vi.mocked(newHouseholdItem).mockResolvedValueOnce(NOT_FOUND),
     },
     putOnAction: {
       fn: putOnAction,
-      writers: [putOnHouseholdProgram],
+      writers: [writer(putOnHouseholdProgram, { ok: true })],
+      invalid: { key: 'programPublicId', value: MALFORMED_ID, answer: INVALID },
       scopeMiss: () => vi.mocked(putOnHouseholdProgram).mockResolvedValueOnce(NOT_FOUND),
     },
     takeOffAction: {
       fn: takeOffAction,
-      writers: [takeOffHouseholdProgram],
+      writers: [writer(takeOffHouseholdProgram, { ok: true, lastDay: TODAY })],
+      invalid: { key: 'profilePublicId', value: MALFORMED_ID, answer: INVALID },
       scopeMiss: () => vi.mocked(takeOffHouseholdProgram).mockResolvedValueOnce(NOT_FOUND),
     },
   },

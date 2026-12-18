@@ -76,9 +76,10 @@ import {
 } from '@/lib/dal/profiles';
 import { sessionUserOrNull } from '@/lib/dal/session';
 import { checkMutationLimit } from '@/lib/rate-limit';
-import { describeActionMatrices } from '@/test/action-matrix';
+import { describeActionMatrices, writer } from '@/test/action-matrix';
 
 import type { ActionState } from './[profileId]/action-state';
+import * as actions from './profile-actions';
 import {
   addAthleteAction,
   archiveAthleteAction,
@@ -105,6 +106,27 @@ beforeEach(() => vi.clearAllMocks());
 const NEW_CLIENT_ID = '019826b4-0000-7000-8000-0000000000c1';
 
 /**
+ * The bad-body row's answers: each action's zod-refusal branch, to the one key it breaks. A missing
+ * `name` is a FIELD error (rename and add echo what was typed); a malformed `profileId` on archive
+ * or restore is the parse branch's `NO_ATHLETE_SAVE`, byte-identical to not-found by design (ADR
+ * 0006), which the row tells apart by asserting the ownership lookup never ran.
+ */
+const MISSING_NAME = { name: ['Invalid input: expected string, received null'] };
+const INVALID_RENAME: ActionState = {
+  ok: false,
+  error: null,
+  fieldErrors: MISSING_NAME,
+  typed: { name: '', seenName: SEEN },
+};
+const INVALID_STATE: ActionState = { ok: false, error: NO_ATHLETE_SAVE };
+const INVALID_ADD: ActionState = {
+  ok: false,
+  error: null,
+  fieldErrors: MISSING_NAME,
+  typed: { name: '', kind: PROFILE_KIND.kid },
+};
+
+/**
  * 🔴 **The boundary matrices for this module's four actions** (AGENTS.md → Backend / API PR rules):
  * unauth, rate-limited, wrong household for the three that carry a `profileId`, and the household
  * scope miss for `addAthleteAction`, which carries none.
@@ -119,14 +141,30 @@ describeActionMatrices({
   profileId: PROFILE_ID,
   principal: PRINCIPAL,
   bindings: {
-    renameAthleteAction: { fn: renameAthleteAction, writers: [renameAthlete] },
+    // No clientId on these three: each writer's "replay" answer is its normal one.
+    renameAthleteAction: {
+      fn: renameAthleteAction,
+      writers: [writer(renameAthlete, { ok: true, publicId: PROFILE_ID })],
+      invalid: { key: 'name', value: undefined, answer: INVALID_RENAME },
+    },
     // PROF-1 b. The DAL functions, not the `packages/db` writers: `archiveAthlete` owns the refusal
     // ORDER (resolve → narrow → write), which is the thing a wrong-household row must not reach past.
-    archiveAthleteAction: { fn: archiveAthleteAction, writers: [archiveAthlete] },
-    restoreAthleteAction: { fn: restoreAthleteAction, writers: [restoreAthlete] },
+    archiveAthleteAction: {
+      fn: archiveAthleteAction,
+      writers: [writer(archiveAthlete, { ok: true, id: PROFILE_ID })],
+      invalid: { key: 'profileId', value: 'not-a-uuid', answer: INVALID_STATE },
+    },
+    restoreAthleteAction: {
+      fn: restoreAthleteAction,
+      writers: [writer(restoreAthlete, { ok: true, id: PROFILE_ID })],
+      invalid: { key: 'profileId', value: 'not-a-uuid', answer: INVALID_STATE },
+    },
     addAthleteAction: {
       fn: addAthleteAction,
-      writers: [createAthlete],
+      // `createProfile`'s replay (writers/profile.ts: the `profileByClientId` hit) answers the
+      // stored athlete's id, the same `{ ok: true, id }` as the first call.
+      writers: [writer(createAthlete, { ok: true, id: PROFILE_ID })],
+      invalid: { key: 'name', value: undefined, answer: INVALID_ADD },
       // The household equivalent of "make the id foreign": the DAL reports that no household resolved.
       scopeMiss: () =>
         vi.mocked(createAthlete).mockResolvedValueOnce({ ok: false, reason: 'no_scope' }),
@@ -148,6 +186,7 @@ describeActionMatrices({
     addAthleteAction: () =>
       form({ name: 'Added Athlete', kind: PROFILE_KIND.kid, clientId: NEW_CLIENT_ID }),
   },
+  module: actions,
 });
 
 describe('renameAthleteAction — boundary (bad body → zod-reject, nothing written)', () => {
