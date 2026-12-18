@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { cleanup, render } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import {
   CHRISTMAS_LIGHTS_CLASS,
@@ -32,6 +32,25 @@ describe('the season ends on its own', () => {
     expect(christmasLightsOn(Date.parse('2027-06-01T00:00:00Z'))).toBe(false);
     expect(christmasLightsOn(Number.NaN)).toBe(false);
     expect(christmasLightsOn(Number.POSITIVE_INFINITY)).toBe(false);
+    // The one input the finite guard decides: `-Infinity < END` is true.
+    expect(christmasLightsOn(Number.NEGATIVE_INFINITY)).toBe(false);
+  });
+
+  it('reads the real clock when the shell passes nothing: on 1 ms before the end, off at it', () => {
+    // 🔴 This is what switches the lights off in production. Every other test passes a time in.
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(CHRISTMAS_LIGHTS_END - 1);
+      expect(christmasLightsOn()).toBe(true);
+      expect(render(<ChristmasLights besideRail />).container.innerHTML).not.toBe('');
+      cleanup();
+
+      vi.setSystemTime(CHRISTMAS_LIGHTS_END);
+      expect(christmasLightsOn()).toBe(false);
+      expect(render(<ChristmasLights besideRail />).container.innerHTML).toBe('');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

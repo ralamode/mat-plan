@@ -110,8 +110,8 @@ export function AppShell({
         showFrame && 'lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start',
       )}
     >
-      {/* TEMPORARY, off from 2026-12-27 (`christmas-lights.tsx`): positioned against the document,
-          so it takes no grid cell and no space. */}
+      {/* TEMPORARY, off from 2026-12-28 00:00 America/New_York (`CHRISTMAS_LIGHTS_END`): positioned
+          against the document, so it takes no grid cell and no space. */}
       <ChristmasLights besideRail={showFrame} />
 
       {/*

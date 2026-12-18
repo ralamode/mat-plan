@@ -3,8 +3,11 @@
  *
  * 🔴 **It switches itself off.** The server decides on every request (the root layout is
  * `force-dynamic`) and renders nothing at or after {@link CHRISTMAS_LIGHTS_END}, midnight
- * America/New_York at the end of 2026-12-27. So the season ends even if the removal PR is late. A tab left open
- * across midnight loses the lights on its next navigation or reload. There is no client timer, and
+ * America/New_York at the end of 2026-12-27. So the season ends even if the removal PR is late. A page
+ * loaded after that shows nothing. A tab already open across midnight keeps the strip until its next
+ * server render (a navigation to a fresh page, or a reload); back/forward and a prefetched loading
+ * view can show it briefly from the router cache, and React leaves the hoisted `<link>` in `<head>`
+ * until a reload (harmless: it styles only the strip). There is no client timer, and
  * no kill switch beyond that: turning them off early is merging the removal PR, which needs a deploy
  * exactly as an environment flag would.
  *
@@ -13,7 +16,8 @@
  * `<head>` (`precedence`). The element is empty and `aria-hidden`, ignores the pointer, and sits in the
  * page's top padding, so it changes no layout, focus order or tap target.
  *
- * Removal: delete this folder and `public/seasonal/`, and the two lines in `app-shell.tsx`.
+ * Removal: delete this folder and `public/seasonal/`, and in `app-shell.tsx` the import and the
+ * commented `<ChristmasLights>` block.
  */
 
 /** Midnight America/New_York (EST, UTC−5) at the end of 2026-12-27: the first instant the lights are off. */
