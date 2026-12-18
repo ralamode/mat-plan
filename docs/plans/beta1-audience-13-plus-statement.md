@@ -188,4 +188,23 @@ that drops the statement from the insert goes RED.
 
 ## Review-response log (adversarial panel)
 
-_To fill._
+### Round 1 at `60403ec3` (2026-12-17)
+
+Lenses: `db-safety-reviewer` and `privacy-reviewer` on Fable, `correctness-reviewer` on Opus, and one
+Codex read on the plan text (the plan's migration writes production). P0 0. P1: 10 raised, 6
+distinct after merging duplicates, and all 6 hold. One more is held at P2. P2: 19. NIT: 6. Verdicts
+are in the PR's "Verdicts — round 1" comment. The fixes land in the next commit, then a re-check of
+the fix only.
+
+| Finding                                            | Verdict              | Response (fix lands next commit)                                                                                      |
+| -------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| DB-1 = Codex P1-1 = C1 (setup may be live)         | holds at P1          | Merge-time check: if a route mounts `setupHousehold`, the promotion gate applies; otherwise the no-binding checklist  |
+| DB-2 = Codex P1-2 = C2 (queue omits `a13m`)        | holds at P1          | Chunk 1's order line, an `a13m` row, (f) waits on `a13m`; `a13m` follows the rules for every letter (M10, preview)    |
+| PRIV-3 = Codex P1-3 = C6 (`create-household`)      | holds at P1          | D3 records it; the maintainer decides between refusing the correction after the tick and widening the notice          |
+| Codex P1-5 = C5 = DB-7 (erasure proof)             | holds at P1          | Plant `('v1', now())` on a live and a hidden membership, assert before, by-id proof after, another household survives |
+| PRIV-1 (removal keeps the statement)               | holds at P1          | The notice's removal sentence and its runbook line name the statement                                                 |
+| PRIV-2 = Codex P2-8 = C8 (inventory lines)         | holds at P1          | D6 names § 1a's cell, § 2's no-writer row, § 5, § 8, the header lines and the `created_at` parenthetical              |
+| Codex P1-4 (generated notice)                      | held at P2           | Folded: `pnpm privacy:generate` and `notice-content.ts` in the migration PR's file list                               |
+| DB-3 to DB-6, C3, C4, C7, PRIV-6, P2-9, P2-10      | P2, folded           | One line of plan text each                                                                                            |
+| PRIV-4, PRIV-5, PRIV-7                             | P2, decided in fix   | To the maintainer (PRIV-5 belongs with D5) or to the tech-debt sheet                                                  |
+| DB-8 = PRIV-8 (`age_statement_at` vs `created_at`) | NIT, answered in fix | Say why the time is its own column, or drop it                                                                        |
