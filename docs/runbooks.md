@@ -3979,8 +3979,9 @@ It is the `admit` correction; every run below takes its prerequisites first.
 - **The direct string for the target,** `$PROD_DB` as elsewhere in this file, as
   `DATABASE_URL_UNPOOLED`. Every run, the dry run included, reads that variable and nothing else:
   unset refuses before any read, so a dry run never lists a leftover `DATABASE_URL`'s database
-  while `--apply` acts on this one. On `--apply`, a pooled (`-pooler`) host refuses too, before any
-  call, so the run and its lock never go through PgBouncer.
+  while `--apply` acts on this one. On `--apply` with production's key, a pooled (`-pooler`) spelling
+  of production's host refuses too, before any call, so a production run and its lock never go
+  through PgBouncer.
 - **The Clerk secret key paired with that database,** read into the environment, never typed on a
   command line: `read -rs CLERK_SECRET_KEY && export CLERK_SECRET_KEY`. Production's `sk_live_` key
   runs only against production's exact direct host; an `sk_test_` key never against production, in

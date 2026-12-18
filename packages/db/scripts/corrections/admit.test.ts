@@ -403,6 +403,14 @@ describe('a dry run reads the direct string only, as --apply does', () => {
     expect(message).toBe(TARGET_UNSET);
     expect(printed).toEqual([]);
   });
+
+  it('--apply names the missing target before the missing key, address or PURGE_AS_OF', async () => {
+    for (const flags of [[], [ADMIT_FLAG.purge]]) {
+      const message = await refusal(deps({ flags, port: throwingPort, env: {} }));
+      expect(message).toBe(TARGET_UNSET);
+    }
+    expect(await rows()).toHaveLength(0);
+  });
 });
 
 describe('the key must match the target', () => {

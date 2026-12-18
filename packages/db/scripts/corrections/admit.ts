@@ -37,8 +37,8 @@ import { note, summaryLine, type CorrectionLine } from './summary';
  *
  * ```
  * read -rs ADMIT_EMAIL; export ADMIT_EMAIL    (the address, never typed on a command line)
- * pnpm --filter @mat-plan/db db:correct admit              (dry run: reads the database only)
- * pnpm --filter @mat-plan/db db:correct admit --apply      (asks Clerk, then writes)
+ * DATABASE_URL_UNPOOLED=… pnpm --filter @mat-plan/db db:correct admit           (dry run: reads only)
+ * DATABASE_URL_UNPOOLED=… pnpm --filter @mat-plan/db db:correct admit --apply   (asks Clerk, then writes)
  * unset ADMIT_EMAIL
  * ```
  *
@@ -147,6 +147,7 @@ export function clerkKeyIssue(
   targetUrl: string | undefined,
 ): string | null {
   if (!key) return `${CLERK_SECRET_KEY_ENV} is not set; nothing done`;
+  // Defence in depth: `runAdmit` refuses an unset target first (TARGET_UNSET); kept for a direct caller.
   if (!targetUrl) {
     return `${TARGET_URL_ENV} is not set: --apply connects through the direct string only; nothing done`;
   }

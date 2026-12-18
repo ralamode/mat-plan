@@ -2246,7 +2246,7 @@ const admitEntry: Correction = {
       env: {
         email: process.env[ADMIT_EMAIL_ENV],
         clerkKey: process.env[CLERK_SECRET_KEY_ENV],
-        // V1: the direct string only, as an erasure reads it; unset refuses `--apply`.
+        // V1: the direct string only, as an erasure reads it; unset refuses every run (TARGET_UNSET).
         targetUrl: correctionTargetUrl({ kind: 'erasure' }),
         ci: process.env.CI,
         purgeAsOf: process.env[PURGE_AS_OF_ENV],
