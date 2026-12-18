@@ -1,4 +1,4 @@
-import { hasStarted, PROFILE_KIND_LABELS } from '@mat-plan/shared';
+import { hasStarted, PROFILE_KIND_STANDALONE_LABELS } from '@mat-plan/shared';
 import Link from 'next/link';
 
 import { PROGRAM_COPY } from '@/components/day/day-copy';
@@ -88,11 +88,12 @@ export function ProfileTile({
         <span id={ids.name} className={`text-lg font-medium ${NAME_WRAP_CLASS}`}>
           {profile.name}
         </span>
-        {/* 🔴 `PROFILE_KIND_LABELS`, not `capitalize` over the raw column. `capitalize {profile.kind}`
-            rendered "Kid" — the schema's word shown to a parent — and criterion 9 asks for
-            the person’s words (13–17 / 18 or older) from one display map beside `PROFILE_KINDS`. */}
+        {/* 🔴 `PROFILE_KIND_STANDALONE_LABELS`, not `capitalize` over the raw column.
+            `capitalize {profile.kind}` rendered "Kid" — the schema's word shown to a parent — and
+            criterion 9 asks for the person’s words (Age 13–17 / Age 18 or older) from one display
+            map beside `PROFILE_KINDS`. The stand-alone map: nothing on the tile says "age". */}
         <span id={ids.kind} className="text-muted-foreground text-sm">
-          {PROFILE_KIND_LABELS[profile.kind]}
+          {PROFILE_KIND_STANDALONE_LABELS[profile.kind]}
         </span>
         {/* Never truncated: the wrap rule lets a 60-character program name with no spaces break
             anywhere, so the line wraps inside the column rather than widening the tile. */}

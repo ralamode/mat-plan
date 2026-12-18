@@ -31,6 +31,7 @@ import {
   changeLabel,
   CLOSED_DAY_NOTICE,
   LAST_TIME_PREFIX,
+  SETTINGS_COPY,
 } from '@/lib/constants';
 import type { LastBodyweightDTO } from '@/lib/dal/entries';
 import type { LoggedBodyweight } from '@/lib/entries/activity-totals';
@@ -40,6 +41,7 @@ import { noteWhen } from '@/lib/entries/last-time';
 import { DAY_COPY } from '@/components/day/day-copy';
 import { openFolded } from '@/components/day/day-test-utils';
 import { WEIGH_IN_COPY } from '@/components/day/weigh-in-copy';
+import { ONBOARDING_COPY } from '@/components/onboarding/onboarding-copy';
 
 import { editBodyweightAction, logBodyweightAction } from './actions';
 import { BodyweightSection } from './bodyweight-section';
@@ -1537,16 +1539,25 @@ describe('BodyweightSection — one weight folds to one line (FAM-1 12c-iii)', (
 describe('BODYWEIGHT_COPY.duplicates — its wording per case', () => {
   it('the same value repeated: "twice"/"N times", the extra(s) can’t be removed in the app yet', () => {
     expect(BODYWEIGHT_COPY.duplicates(['84.5 lb', '84.5 lb'])).toBe(
-      'Logged twice — the extra can’t be removed in the app yet; ask the group’s admin.',
+      'Logged twice — the extra can’t be removed in the app yet; ask the group’s admin, or write to us (Group settings → Help).',
     );
     expect(BODYWEIGHT_COPY.duplicates(['84.5 lb', '84.5 lb', '84.5 lb'])).toBe(
-      'Logged 3 times — the extras can’t be removed in the app yet; ask the group’s admin.',
+      'Logged 3 times — the extras can’t be removed in the app yet; ask the group’s admin, or write to us (Group settings → Help).',
     );
   });
   it('different values: asks which is right, never "remove the extra"', () => {
     const differ =
-      'The weights differ — ask the group’s admin which is right; it can’t be fixed in the app yet.';
+      'The weights differ — ask the group’s admin which is right, or write to us (Group settings → Help); it can’t be fixed in the app yet.';
     expect(BODYWEIGHT_COPY.duplicates(['84.5 lb', '845 lb'])).toBe(differ);
     expect(BODYWEIGHT_COPY.duplicates(['84.5 lb', '84.5 lb', '845 lb'])).toBe(differ);
+  });
+  it('every case names the route to Help by the two headings a reader will see on the way', () => {
+    const route = `(${SETTINGS_COPY.heading} → ${ONBOARDING_COPY.help.heading})`;
+    for (const values of [
+      ['1 lb', '1 lb'],
+      ['1 lb', '1 lb', '1 lb'],
+      ['1 lb', '2 lb'],
+    ])
+      expect(BODYWEIGHT_COPY.duplicates(values)).toContain(route);
   });
 });

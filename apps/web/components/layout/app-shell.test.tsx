@@ -19,7 +19,7 @@ vi.mock('./nav-rail-memory', async (importOriginal) => {
   return { ...actual, RememberRail: vi.fn(actual.RememberRail) };
 });
 
-import { PROFILE_KIND, PROFILE_KIND_LABELS } from '@mat-plan/shared';
+import { PROFILE_KIND, PROFILE_KIND_STANDALONE_LABELS } from '@mat-plan/shared';
 
 import { MAIN_CONTENT_ID, NAV_RAIL_COPY, SETTINGS_COPY, athletePath } from '@/lib/constants';
 import type { ProfileDTO } from '@/lib/dal/profiles';
@@ -119,7 +119,7 @@ describe('AppShell — when the rail appears', () => {
         'the rail invents no destination — every item is a link /p already renders',
       ).toBe(athletePath(athlete.id));
       expect(link.textContent, 'the kind is what tells two same-named athletes apart').toContain(
-        PROFILE_KIND_LABELS[athlete.kind],
+        PROFILE_KIND_STANDALONE_LABELS[athlete.kind],
       );
     }
   });

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { PROFILE_KIND, PROFILE_KIND_LABELS, PROFILE_KINDS } from './enums';
+import {
+  PROFILE_KIND,
+  PROFILE_KIND_LABELS,
+  PROFILE_KIND_STANDALONE_LABELS,
+  PROFILE_KINDS,
+} from './enums';
 import {
   addAthleteSchema,
   athleteNameSchema,
@@ -141,6 +146,13 @@ describe('PROFILE_KIND_LABELS', () => {
     for (const kind of PROFILE_KINDS) expect(PROFILE_KIND_LABELS[kind]).toBeTruthy();
     expect(PROFILE_KIND_LABELS.kid).toBe('13–17');
     expect(PROFILE_KIND_LABELS.adult).toBe('18 or older');
+  });
+  /** Where a label stands alone (tile, edit page, settings list, nav rail): it names what it counts. */
+  it('the stand-alone pair says "Age", over the same two words', () => {
+    expect(PROFILE_KIND_STANDALONE_LABELS.kid).toBe('Age 13–17');
+    expect(PROFILE_KIND_STANDALONE_LABELS.adult).toBe('Age 18 or older');
+    for (const kind of PROFILE_KINDS)
+      expect(PROFILE_KIND_STANDALONE_LABELS[kind]).toContain(PROFILE_KIND_LABELS[kind]);
   });
 
   /** No extra keys: a label for a kind that cannot be stored is a surface nothing reaches. */

@@ -1,6 +1,6 @@
 'use client';
 
-import { PROFILE_KIND_LABELS } from '@mat-plan/shared/values';
+import { PROFILE_KIND_STANDALONE_LABELS } from '@mat-plan/shared/values';
 import Link from 'next/link';
 import { useActionState, useEffect, useState } from 'react';
 
@@ -126,7 +126,7 @@ function AthleteRow({
       <p className={NAME_WRAP_CLASS}>
         <span className="font-medium">{athlete.name}</span>{' '}
         <span className="text-muted-foreground text-sm whitespace-nowrap">
-          · {PROFILE_KIND_LABELS[athlete.kind]}
+          · {PROFILE_KIND_STANDALONE_LABELS[athlete.kind]}
         </span>
       </p>
       <div className="flex flex-wrap gap-2">{controls}</div>

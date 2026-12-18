@@ -29,3 +29,16 @@ export const PROFILE_KIND_LABELS = {
   kid: '13–17',
   adult: '18 or older',
 } as const satisfies Record<ProfileKind, string>;
+
+/**
+ * The same labels where one stands ALONE, with no question or legend above it to say what "13–17"
+ * counts: the picker tile, the edit page, the settings list and the nav rail (maintainer,
+ * 2026-12-17). A bare "13–17" under a name reads as a range of anything. The add-athlete
+ * radio keeps `PROFILE_KIND_LABELS` because its "Athlete's age" legend already says it, and so do the
+ * duplicate warnings, whose sentence ("saved as age 13–17", "Ada (13–17)") carries it.
+ * Built from `PROFILE_KIND_LABELS`, so the two maps cannot drift apart.
+ */
+export const PROFILE_KIND_STANDALONE_LABELS = {
+  kid: `Age ${PROFILE_KIND_LABELS.kid}`,
+  adult: `Age ${PROFILE_KIND_LABELS.adult}`,
+} as const satisfies Record<ProfileKind, string>;

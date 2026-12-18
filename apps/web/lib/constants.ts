@@ -844,15 +844,21 @@ export const BODYWEIGHT_COPY = {
    *   "remove the extra" would invite a guess that corrupts the trend.
    * Both say it **can’t be fixed in the app yet**, so a parent doesn't hunt for a delete control that
    * doesn't exist; the fix is `db:correct`.
+   *
+   * Both also say where else to ask (maintainer, 2026-12-17): the person reading
+   * may BE the group's admin, and only a correction can remove the row. "Help" is
+   * `ONBOARDING_COPY.help.heading`, which this module cannot import (onboarding-copy imports it);
+   * `bodyweight-section.test.tsx` pins the route against both headings. `SETTINGS_HEADING` is
+   * declared below, read only when the function runs.
    */
   duplicates: (values: readonly string[]) => {
     const n = values.length;
     if (new Set(values).size === 1) {
       return n === 2
-        ? 'Logged twice — the extra can’t be removed in the app yet; ask the group’s admin.'
-        : `Logged ${n} times — the extras can’t be removed in the app yet; ask the group’s admin.`;
+        ? `Logged twice — the extra can’t be removed in the app yet; ask the group’s admin, or write to us (${SETTINGS_HEADING} → Help).`
+        : `Logged ${n} times — the extras can’t be removed in the app yet; ask the group’s admin, or write to us (${SETTINGS_HEADING} → Help).`;
     }
-    return 'The weights differ — ask the group’s admin which is right; it can’t be fixed in the app yet.';
+    return `The weights differ — ask the group’s admin which is right, or write to us (${SETTINGS_HEADING} → Help); it can’t be fixed in the app yet.`;
   },
   /** A read-only day with nothing logged (v12, and Life's) — otherwise the section is a bare heading. */
   noneOnClosedDay: NOTHING_LOGGED,

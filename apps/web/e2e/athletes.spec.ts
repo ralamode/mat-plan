@@ -3,6 +3,7 @@ import {
   CHOOSE_KIND_MESSAGE,
   PROFILE_KIND,
   PROFILE_KIND_LABELS,
+  PROFILE_KIND_STANDALONE_LABELS,
   PROFILE_NAME_MAX,
   SEED_PROFILE_2_NAME,
   SEED_PROFILE_3_NAME,
@@ -136,7 +137,7 @@ test('the day page links to Rename, which renames the athlete and returns', asyn
   // project runs at 1280, where `UI-5`'s nav rail also prints each athlete's kind, so an unscoped
   // `getByText` is a strict-mode violation the moment a household has more than one athlete.
   await expect(
-    page.getByRole('main').getByText(PROFILE_KIND_LABELS.kid, { exact: true }),
+    page.getByRole('main').getByText(PROFILE_KIND_STANDALONE_LABELS.kid, { exact: true }),
   ).toBeVisible();
   // …and offers no way to CHANGE it (D7). Neither a radio nor a disabled one.
   await expect(page.getByRole('radio')).toHaveCount(0);
