@@ -20,8 +20,8 @@ import {
   CTA_CLASS,
   INLINE_LINK_CLASS,
   NOTICE_CLASS,
+  PRIVACY_LINK_LABEL,
   PRIVACY_PATH,
-  SIGN_IN_COPY,
 } from '@/lib/constants';
 
 import { fullLoad } from './full-load';
@@ -167,7 +167,7 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
         ))}
         <p>
           <Link href={PRIVACY_PATH} className={INLINE_LINK_CLASS}>
-            {SIGN_IN_COPY.privacyLink}
+            {PRIVACY_LINK_LABEL}
           </Link>
         </p>
       </section>
