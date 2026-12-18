@@ -1119,6 +1119,11 @@ export async function assertReplayAnswersAlike(ctx: BodyRowContext): Promise<voi
   vi.clearAllMocks();
   const first = await settle(ctx.action, body);
   const firstRedirects = [...vi.mocked(redirect).mock.calls];
+  // A replay of a refusal proves nothing: the first call must succeed (an `ok` answer or a redirect).
+  expect(
+    first.result?.ok === true || vi.mocked(redirect).mock.calls.length > 0,
+    `${ctx.name}: the first call succeeds`,
+  ).toBe(true);
   expectClientIdsFromBody(ctx, bodyIds, 'first call');
 
   vi.clearAllMocks();
@@ -1153,6 +1158,15 @@ export async function assertReplayAnswersAlike(ctx: BodyRowContext): Promise<voi
     }
   } else {
     expectClientIdsFromBody(ctx, bodyIds, 'replay');
+    // Only a writer the binding declares was handed its replay answer; any other pinned writer that
+    // ran answered its first-call value again, so a binding listing a decoy would pass unseen.
+    const declared = new Set<Writer>(writerFns(ctx.binding.writers));
+    for (const fn of ctx.writers.pinned.filter(ran)) {
+      expect(
+        declared.has(fn),
+        `${ctx.name}: a writer ran on the replay with no declared replay answer`,
+      ).toBe(true);
+    }
   }
 }
 
