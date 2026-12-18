@@ -324,6 +324,9 @@ describe('the other answers', () => {
 });
 
 describe('an answer that arrives late, after another move', () => {
+  // Naming the workout before the write has no case: the sheet is in the card, so losing it changes
+  // nothing on screen (the card leaves and no line shows, or it stays and the re-read names it).
+
   // Conditioning left its first due day before (so it has Move back at once); Heavy B is due today.
   const plan = () => fixture('moved-onto-a-due-day');
   const later = (p: DayPlan) => addDays(p.today, 2);
@@ -391,7 +394,11 @@ describe('an answer that arrives late, after another move', () => {
     expect(group(movedText(p, 'Heavy B'))).toBeTruthy();
   });
 
-  /** Conditioning moved, its Move back in flight, then Heavy B moved: the line is Heavy B's. */
+  /**
+   * Conditioning moved, its Move back in flight, then Heavy B moved: the line is Heavy B's. Actions
+   * are sent one at a time, but closing a sheet is a history move, which lets the next write go
+   * before this one answers (Heavy B's sheet opened, cancelled, then opened again).
+   */
   async function replaceTheLine(p: DayPlan) {
     const held = showHeld(p);
     await tap('Move Conditioning');
