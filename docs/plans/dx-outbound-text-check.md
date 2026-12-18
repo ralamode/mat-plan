@@ -102,6 +102,7 @@ calls `loadTerms()` and `termsIn()` unchanged.
   match. `where` must be one of the two fixed words; anything else is a usage error.
 - **Nothing read from stdin is ever printed.** In this mode every unexpected error prints one fixed
   sentence and the error's code, never its message: `JSON.parse` quotes its input.
+- "No list" means the file does not exist (`lstat` gives `ENOENT`) and nothing else: a folder that cannot be read, or a dangling link, exits 2.
 - Exit codes: 0 clean · 1 found · 2 could not scan · **4 no list** (new, this mode only), so
   the caller never mistakes "not checked" for "clean".
 
@@ -125,15 +126,15 @@ calls `loadTerms()` and `termsIn()` unchanged.
    accepts more than once (`--label`, `--add-label`, `--assignee`, `--reviewer`) are kept as lists; any
    other repeated option is an error, not "the last one wins".
    - Exactly one positional where the table shows one, none elsewhere, after `--` included: a number
-     (`^[1-9][0-9]*$`) or this repository's `/pull/<n>` or `/issues/<n>` URL, reduced to the number.
+     (`^[1-9][0-9]*$`) or this repository's `/pull/<n>` or `/issues/<n>` URL. A URL becomes the number **plus `-R <this repository>`**, so the caller's directory cannot redirect it; with a URL, a `-R` that names another repository is an error.
    - `--fill`, `--template`, `--editor` and `--web` are unknown on purpose: their text is never seen here.
    - Both of `--body` and `--body-file`, neither where a body is needed, or an empty body: exit 2.
    - A usage error prints fixed text and the verb's allowed options. It never prints what was typed,
-     because a badly quoted title arrives as an "unexpected argument".
+     because a badly quoted title arrives as an "unexpected argument". A body file that cannot be read gives fixed text and the error's code.
 2. **Read the body once** into memory: the argument, the file, or stdin for `-`. Refuse bytes that are not
    valid UTF-8, or hold a NUL: the checks read text and `gh` sends bytes, and the two must be the same.
 3. **The term scan runs first**, with the title and body on **stdin** (never in an argument, where `ps`
-   would show them). Exit 1 or 2 stops here, with the scan's own lines. The Mermaid check does not run
+   would show them). Only two results continue: exit 0 **with the scan's own clean line**, and exit 4. Everything else stops, with the scan's lines if it printed any: another exit code, a signal, a failed start, or a silent 0. The Mermaid check does not run
    on refused text: its report quotes the source, and its packages have no reason to read it.
 4. **Mermaid.** If any line of the body holds three backticks or three tildes, run `check-mermaid.mjs
 --stdin` (§3). Exit 0 **and** its `0 failing` summary line pass. Before that, the installed lockfile
@@ -153,7 +154,7 @@ So the script starts it as `node --permission --allow-fs-read=<mermaid-check fol
 environment of `PATH` alone and a 30-second limit, and the text on stdin. Probed on Node 26: the real checker
 parses good blocks and reports a bad one, while reading outside the folder, writing, child processes,
 workers and network connections are all `ERR_ACCESS_DENIED`. By Node's documentation (not run here), 22.13 to 24 restrict files but not the
-network; a Node without `--permission` fails to start it, which stops the post.
+network; a Node without `--permission` fails to start it, which stops the post. CI's `pr-mermaid` job pins Node 22, so **PR 1's first commit is the case that runs the confined checker there**; if it fails, the confinement is redesigned before anything else is built.
 
 The packages are installed once, in the main checkout only:
 `pnpm --dir <main checkout>/.github/mermaid-check install --frozen-lockfile` (its own lockfile, no install
@@ -191,11 +192,9 @@ and `-h` are never refused. For this repository only:
   title, or the single commit's subject, followed by every commit message of the pull request. The
   title was checked when it was posted, and the push scan read the commit messages;
 - `gh api` writes to `issues…`, `pulls…`, `commits/<sha>/comments` and `comments/<id>` with a field whose last
-  segment is `body` or `title` (so `comments[][body]` too), or with `--input`, except on `labels`,
+  segment is `body` or `title` (so `comments[][body]` too), a review dismissal's `message`, or with `--input`, except on `labels`,
   `assignees` and `requested_reviewers`, which carry no text;
-- GraphQL: the mutations that create or update a pull request, an issue, a comment or a review thread
-  join `GRAPHQL_DENIED`, matched as **whole words**: today's substring match would refuse
-  `updatePullRequestBranch` for `updatePullRequest`.
+- GraphQL: the mutations that create, update or dismiss a pull request, an issue, a comment, a review (`dismissPullRequestReview`) or a review thread go in a **second list, matched as whole words**, so that `updatePullRequest` does not refuse `updatePullRequestBranch`. `GRAPHQL_DENIED` keeps its substring match: `RepositoryRuleset` and `BranchProtectionRule` are fragments that need it.
 
 **Which repository a call targets must not depend on the text it posts.** At `4fc806e7` the guard takes any
 positional holding `github.com/` as the target, does not know that `-c` takes a value on `close`, and finds
@@ -279,22 +278,20 @@ never called, because a script that fails for any reason also never calls it.
 
 - **`--text`:** a hit in each class; a term split across a line break, reported at its first line; a term on
   lines 3 and 40 names both; a three-letter term inside a longer word does not hit; the output holds
-  neither the term nor any other word of the input, with stdin that is not JSON included; no list exits 4; a list with
+  neither the term nor any other word of the input, with stdin that is not JSON included; no list exits 4; a list in a locked folder and a dangling link exit 2; a list with
   mode 0644 and an unknown `where` exit 2; the variable naming a missing file exits 2 here and with
   `--push`.
 - **The caller's directory:** a hit posted from another git repository, from a linked worktree, from a plain
-  folder, and with `GIT_DIR` set to another repository, is refused each time.
+  folder, and with `GIT_DIR` set to another repository, is refused each time. A clean post by URL from another repository reaches the stub with `-R` naming this one.
 - **`gh-post`, bytes:** for each verb, the stub's arguments and stdin equal the input (a trailing newline,
   CRLF, non-ASCII and a 60 KB body included); a body that is not UTF-8, holds a NUL or is empty is
-  refused. _A file replaced after it is read:_ the stub checker rewrites the source file, and the stub
-  `gh` must still receive the first bytes.
+  refused. _A file replaced after it is read:_ the copied **scan** rewrites the source file (the checker cannot: its process may not write), the case asserts that the file did change, and the stub `gh` must still receive the first bytes.
 - **`gh-post`, arguments:** a title-only, a label-only and a `--base`-only edit pass **no** body option to
   the stub; `--body "- item"`, `-b "---"`, `-t=x`, and `--label A --label B` arrive as `gh` would read them;
-  `-- --approve`, `-- --remove-label=verifier-change`, two positionals, a comment id holding `/` or `..`, a
-  repeated `--title`, each option off the table and `pr merge` exit 2; a usage error never prints the
+  `-- --approve`, `-- --remove-label=verifier-change`, two positionals, a comment id holding `/` or `..`, a repeated `--title`, a URL with a `-R` naming another repository, each option off the table and `pr merge` exit 2; a usage error never prints the
   argument it refused.
 - **`gh-post`, checks:** a hit in a title, a body, a file and stdin; a term inside a diagram that does not
-  parse either (the term is in no output, and the checker was not started); the scan made to crash;
+  parse either (the term is in no output, and the checker was not started); the scan made to crash, killed by a signal, and exiting 0 in silence;
   Mermaid's packages missing; a different lockfile; a checker that exits 0 without its summary line; a
   post with no list says "NOT checked" and one with a list does not; the stub's own exit code comes back;
   `check` never calls `gh`.
@@ -309,7 +306,7 @@ never called, because a script that fails for any reason also never calls it.
   part that decides; `-R` naming another repository; a call from another repository's directory; a
   message holding the words `gh pr comment` inside quotes is not refused. Text that names another
   repository stays refused: a closing comment with a link to it, `--comment` the same, a `--body` and a
-  heredoc holding `GH_REPO=`. #1129's own cases pass unchanged.
+  heredoc holding `GH_REPO=`. #1129's own cases pass unchanged, plus one for `updateBranchProtectionRule`, which a whole-word match would let through, and one allowed `updatePullRequestBranch`.
 - **After PR 2 merges, by hand:** one real comment through the script, and one refused direct `gh pr
 comment` in a live session.
 
@@ -319,8 +316,7 @@ comment` in a live session.
   after a different command. The skills already give the new command, since PR 1. Text a lane has already drafted is unaffected.
 - **A crash in the script stops all posting.** Intended for a check, and a person can post from a terminal.
   Rollback is to revert PR 2; the script stays usable.
-- **`gh` changes an option.** The table is checked against `gh` 2.96.0. A new option is an error that names
-  itself until it is added.
+- **`gh` changes an option.** The table is checked against `gh` 2.96.0. A new option is a usage error, which lists the allowed ones, until it is added.
 
 ## Known gaps (written into SECURITY.md)
 
@@ -404,3 +400,18 @@ All P2s were taken in the text at plan stage: the checker runs on any fence (C-N
 list (C-N5, C-N9, N2); bytes that are not UTF-8 (C-N6, N4); what the comparison with `origin/main` covers
 (C-N7, N3); `-m` on a merge (C-N8); the squash text (C-N10, N8); every line of a hit (N5); the install path
 and the lockfile comparison (N6).
+
+### Re-check of the fixes: P0 0 · P1 3 · P2 5
+
+Both lenses read only the fixes at `a5e77b65`. Every round 1 finding is closed. The fixes brought in three P1s, all
+found by the correctness lens (F); security rated F1 a P2. Their fixes below have **not** been re-checked.
+
+| Finding                                                                                              | Verdict      | What changed                                                                           |
+| ---------------------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------- |
+| **F1, P1** (security 4, P2). A URL reduced to its number posts to whatever repository `gh` is run in | Holds (read) | §2 step 1: a URL also passes `-R`; a conflicting `-R` is an error                      |
+| **F2, P1.** The replaced-file test has the confined checker write a file, which it cannot do         | Holds (ran)  | Test plan: the copied scan rewrites it, and the case asserts the change                |
+| **F3, P1.** Whole-word matching over #1129's GraphQL list drops refusals it has today                | Holds (read) | §4: that list keeps its match; the new names go in a second list; one more denied case |
+
+The P2s are taken in the text: only a file that does not exist is "no list" (security 1); only a clean line or exit
+4 continues (security 2); no error prints what was typed (security 3); a dismissal's `message` (security 5); the
+confined checker is proven on CI's Node first (F4).
