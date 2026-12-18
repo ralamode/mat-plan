@@ -1357,7 +1357,17 @@ async function expectSheetFits(
 /** Every running animation settled: a cancelled one rejects `finished`, and has settled all the same. */
 async function settleAnimations(page: Page): Promise<void> {
   await page.evaluate(() =>
-    Promise.all(document.getAnimations().map((a) => a.finished.catch(() => undefined))),
+    Promise.all(
+      document
+        .getAnimations()
+        // An infinite animation (decoration, e.g. falling snow) never finishes; wait for the rest.
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) =>
+          a.finished.catch(() => {
+            /* A cancelled animation rejects with AbortError, and has settled all the same. */
+          }),
+        ),
+    ),
   );
 }
 

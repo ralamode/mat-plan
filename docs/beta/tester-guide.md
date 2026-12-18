@@ -11,9 +11,10 @@ each day, and their weigh-ins. Each athlete logs their own day, usually on a pho
 
 ## Before you start
 
-- **The consent form comes back first.** The maintainer sends you a form to sign. One form covers
-  the whole household. No child is added until it is back.
-- **Your age, or your child's, is never asked.**
+- **mat-plan is for people 13 and older, and only adults (18 or older) sign in.** When you set up
+  your household you tick one statement: "I'm 18 or older, and everyone I add will be 13 or older."
+- **Nobody's age or date of birth is asked.** Each athlete is 13–17 or 18 or older, and that is all.
+  Do not add an athlete under 13: we do not check ages.
 
 ## Signing in
 
@@ -27,11 +28,11 @@ The first time you sign in, the app shows a short privacy summary and asks for a
 
 ## What is kept, and who sees it
 
-- What you enter: names, Child or Adult, programs, what was logged, weigh-ins, and the reasons given
-  for moving a workout.
+- What you enter: names, Child or Adult (13–17 or 18 or older), programs, what was logged and
+  weigh-ins.
 - Clerk, which runs sign-in, keeps the email you sign in with.
-- Anyone using a phone signed in to your household, children included, can see every athlete's
-  history, each other's weigh-ins too.
+- Anyone using a phone signed in to your household, every athlete included, can see every
+  athlete's history, each other's weigh-ins too.
 - The person who runs mat-plan can also see everything in the database.
 
 The [privacy notice](../privacy/notice.md) has the rest: who else data passes through, how long it is
@@ -40,8 +41,9 @@ kept, and how to get it out.
 ## Logging a day
 
 Open the athlete, tick each item as it is done, and type the numbers. **Today and yesterday stay
-open:** on those days a wrong tick can be un-ticked, a wrong number changed, and a day logged by
-mistake cleared. A cleared day can be restored while it is still open (the app says until when).
+open:** on those days a wrong tick can be un-ticked and a wrong number changed. Today's log can be
+cleared if it was logged by mistake, and restored until the end of tomorrow (the app says until
+when).
 Anything older than yesterday is fixed by writing to the address below.
 
 ## Something looks wrong, or you have feedback
@@ -51,11 +53,13 @@ Anything older than yesterday is fixed by writing to the address below.
 invitation email: replies to it are not known to reach anyone. Please do not post about your family
 in the project's public issues.
 
-## Leaving, or taking a child out
+## Leaving, or taking an athlete out
 
-Write to the same address: that is where a request arrives. **It is then confirmed with you on the
-email thread your consent form was exchanged on**, never on whatever message arrived. You can take
-the whole household out, or one child. Nothing is removed for 7 days after that confirmation, and
-you can cancel in that time; you can take a full copy of your data first. Just before anything is
-removed, you are asked to confirm once more on the same thread. If one child leaves and the others
-stay, the consent form is signed again without them.
+Write to the same address: that is where a request arrives. **It is then confirmed with you at the
+address you sign in with**, never on whatever message arrived. (An adult athlete asking about their
+own record, rather than an owner, confirms as the privacy notice says.) You can take the whole
+household out, or one athlete. When an owner asks for the whole household, or for one athlete aged
+13–17, any other owner of it is told and can object. For an adult athlete's own request, the owner is
+told, but nobody can object: only that adult can cancel it. Nothing is removed for 7 days after that confirmation, and you can cancel in that
+time; you can take a full copy of your data first. Just before anything is removed, you are asked to
+confirm once more at the same address; if you don't answer within 7 days, nothing is removed.

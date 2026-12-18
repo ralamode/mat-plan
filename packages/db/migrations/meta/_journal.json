@@ -253,6 +253,13 @@
       "when": 1797079990923,
       "tag": "0035_beta1_g1_1b_weekday_dates",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797461579548,
+      "tag": "0036_beta1_g1_1c_workout_moves",
+      "breakpoints": true
     }
   ]
 }

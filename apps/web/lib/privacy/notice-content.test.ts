@@ -188,7 +188,8 @@ describe('the zero-placeholder gate', () => {
 describe('the flattener reaches every nesting depth', () => {
   /** One probe per depth the real document HAS, quoted from `notice.md`. */
   it.each([
-    ['a paragraph', 'Children do not have accounts.'],
+    // Repointed at the 13+ notice (2026-12-17), to the same sentence at the same depth.
+    ['a paragraph', 'Athletes under 18 do not have accounts.'],
     ['a `ul` item', 'The tiles are a convenience, not a lock.'],
     // ⚠️ Repointed at AUTH-1 1d, to surviving text at the SAME DEPTH. Was "Guard the code the way
     // you would guard a password." — the code is deleted. Repointed rather than dropped: these are
