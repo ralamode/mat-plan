@@ -2765,12 +2765,17 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
   deleted after the sitting. A restore and its bind finish inside the branch's
   window; a restored household not yet bound when it ends is erased again, or the maintainer
   decides. **A request whose re-confirmation goes unanswered lapses** 7 days after it was sent:
-  nothing is deleted, the entry and its address go, and the requester is told _(maintainer, 2026-12-17, erasure-40)_. A request paused by another owner's objection keeps its entry and
-  address, with no date limit, until the maintainer decides: it resumes, or is cancelled and both go.
+  nothing is deleted, the entry and its address go, and the requester is told _(maintainer, 2026-12-17, erasure-40)_. A request paused by another owner's or the adult athlete's
+  objection keeps its entry and address, with no date limit, until the maintainer decides: it
+  resumes, or is cancelled and both go. So does a request **stopped for the maintainer** before day 0
+  (Erase one athlete → Precondition 1: an adult with no sign-in account, or one whose account is not
+  `here: live` in the household).
   **A request that never reaches the apply (cancelled, objected to and then withdrawn, or lapsed)
-  has its email threads deleted at once** (received, sent and trash, day-0 messages and objections
-  included): with its entry, or, for one `cancelled after the (d) repoint`, at the cancel, as its
-  address is; nothing else of the request is kept _(maintainer, 2026-12-17)_. No branch of production outlives 7 days from the point
+  has its mail deleted at once**: its email threads (received, sent and trash, day-0 messages and
+  objections included), the emailed full copy, which is a separate message, never on a thread, and
+  any copy of it on the operator's machine, as Leaving step 1 deletes them on an apply day. That happens at the cancel, the withdrawal or the lapse, whether or
+  not the entry goes then: one `cancelled after the (d) repoint` keeps its entry for its branch, as
+  above, and loses only its address at the cancel _(maintainer, 2026-12-17)_. No branch of production outlives 7 days from the point
   its data was taken from (§ "Cut a Neon RESTORE branch"), and a branch can be cut from a point at
   most 6 hours back (Neon's point-in-time window), so after that no copy can bring the target back
   and the entry protects against nothing. A `pending` entry is kept as its grain's procedure says,
@@ -2836,11 +2841,14 @@ section used before 3b): tell that household the removal is now built, and run s
      objects, and an objection pauses the request and goes to the maintainer.
      **When the profile is `kind = 'adult'` (18 or older), the adult is told on day 0 too**, at the
      address their sign-in account uses, in their own message, on the same terms: what was asked, the
-     date, that replying objects, and not who asked. Read the kind from the `kind:` line of the dry run
-     run at the start of the pause (step 1), never from the request. Which account is the adult's
+     date, that replying objects, and not who asked. **Read the kind from the `kind:` line of the
+     first dry run (step 1), never from the request, and before any day-0 message, scheduled date or
+     full copy:** the kind decides who is told and where a copy may go. Which account is the adult's
      comes from the asking owner, picked from the same household dry run's `here: live` accounts, and
-     is looked up in the Clerk dashboard (Users). **An adult with no sign-in account** has no address
-     we may write to: stop before day 0 and take it to the maintainer;
+     is looked up in the Clerk dashboard (Users). **An adult with no sign-in account, or whose
+     account is not `here: live` in this household,** has no address we may write to: stop before
+     day 0 and take it to the maintainer (the entry is kept as Retention says for a request stopped
+     for the maintainer);
    - **an adult athlete, about their own profile.** Nothing in the database links a profile to a
      person, so **an owner confirms, on the verified channel, which profile is theirs**, and the
      profile must be `kind = 'adult'` (step 2). **The adult then confirms twice,** with the request
@@ -2849,7 +2857,8 @@ section used before 3b): tell that household the removal is now built, and run s
      - **an adult with a sign-in account**, at the address that account signs in with, written to
        and answered as Delete a household → Precondition 1's owner arm (Clerk dashboard → Users). Which
        account is theirs, the owner says when confirming the profile, from the household dry run's
-       `here: live` accounts;
+       `here: live` accounts. An account that is not `here: live` in this household is not this
+       arm and not the next: stop, and take it to the maintainer;
      - **an adult with none**: the owner confirms, on the owner's own verified channel, both the
        profile and the address the request came from as that adult's. The adult confirms at that
        address.
@@ -2857,8 +2866,21 @@ section used before 3b): tell that household the removal is now built, and run s
      Never on whatever address asked otherwise. **The adult's full copy (step 1) goes only to an
      address confirmed one of these two ways.** **Each owner is told before anything happens, and
      none can cancel**: only the adult can _(maintainer, 2026-11-16; each owner, not one,
-     2026-12-17)_. Nor can the household's answer about a program hold it up _(maintainer,
-     2026-12-07)_.
+     2026-12-17)_. Find the owners and write to each as the first arm's "Other owners are told on day
+     0" does, their message saying what was asked, the date, and that only the adult can cancel it.
+     Nor can the household's answer about a program hold it up _(maintainer, 2026-12-07)_.
+
+   **An owner asking to erase their own adult profile** is an `adult` request, this second arm: they
+   confirm at their own sign-in address, are sent no day-0 "replying objects" message, and no other
+   owner can object _(lane recommendation 2026-12-17, put to the maintainer)_.
+
+   ⚠️ **Both arms rest on an owner's word about who the adult is** _(maintainer, 2026-12-17: accepted
+   for Beta 1; `ID-1` owns a stronger binding)_. Nothing in the database links a profile to a person,
+   so an owner picks the adult's sign-in account (both arms) or vouches for the address of an adult
+   with none (the second). A wrong pick tells, or confirms with, the wrong person. On an owner's
+   request the other owners' and the adult's day-0 messages are a partial check; **on an adult's own
+   request there is none**: nobody can object, and an owner who vouches for an address they control
+   receives the full copy there.
 
    Either way: the notice of a date and a way to cancel, the 7-day wait, the re-confirmation, and a
    Neon restore branch held 7 days, as the household delete. `OPS-3`'s rehearsal is a precondition of
@@ -2922,9 +2944,11 @@ half of the household delete's step 6 (the dashboard, then the read-back; it has
 check), and record its id at the ledger first; their `household_members` row is hidden by removing
 the membership and keeps its `clerk_user_id` until the household goes.
 
-**1. The export, and the household's answer for each program.** Offer the athlete's export first, in
-the app (`/p/<profileId>/export`, which only the household's owner can download), and the full copy on
-request, **including hidden rows**, delivered on the verified channel: the owner's for a 13–17
+**1. The export, and the household's answer for each program.** **Run the first dry run (below)
+before anything goes out:** its `kind:` line decides who is told on day 0 and where a full copy may
+go (Precondition 1), so no day-0 message, scheduled date or copy is sent before it is read. Then
+offer the athlete's export, in the app (`/p/<profileId>/export`, which only the household's owner can
+download), and the full copy on request, **including hidden rows**, delivered on the verified channel: the owner's for a 13–17
 athlete; for an adult athlete, **only an address Precondition 1 confirmed as the adult's** (their
 sign-in account's, or one an owner confirmed). **A hidden (archived) athlete has no in-app export**, so for one
 offer the full copy outright, and record it delivered or declined before step 4. Afterwards there is
@@ -3012,7 +3036,10 @@ ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" ERASE_ATHLETE_PUBLIC_ID="
   for the tail again at a hidden prompt. **On the apply day's run:** under `requester: owner`,
   whatever the kind, the mailbox's sent mail holds no day-0 message for an owner that the household
   dry run and role query list today (Precondition 1), or, for `kind: adult`, none to the adult at
-  their sign-in account's address: stop, and take it to the maintainer.
+  their sign-in account's address: stop, and take it to the maintainer. Under `requester: adult`,
+  the same for each owner listed today (their day-0 message, which no reply turns into an
+  objection), and the adult's two confirmations come from the address Precondition 1 fixed: any
+  missing, stop, and take it to the maintainer.
 - **A kind refusal goes to the maintainer.** Under `ERASE_REQUESTER=adult`, a profile that is not an
   adult's refuses:
   `ERASE_REQUESTER is adult but this profile is not an adult's: stop and take it to the maintainer; never re-run it as owner; nothing erased`.
@@ -3306,8 +3333,8 @@ them runs more than 4 days after step 4 (an adult's erasure whose household answ
 its own branch first, with no compute, and holds it 3 days after the removal.
 
 **6. Close out.** When every store reads back, record completion in the ledger and tell the
-household it is done (for an adult athlete, whoever asked, the adult too, at the address
-Precondition 1 confirmed), pointing them at [notice.md](./privacy/notice.md) → "Deleting your data",
+household it is done (for an adult athlete, whoever asked, the adult too: on an owner's request at
+their sign-in account's address, on their own at the address Precondition 1 confirmed), pointing them at [notice.md](./privacy/notice.md) → "Deleting your data",
 which holds the **single** list of what remains. Do not restate it here. Once its 7-day window has
 passed, delete the held restore branch, then the request's email threads (received, sent and
 trash): for an adult's own request, the adult's and each owner's; for an owner's request, each other
@@ -3362,9 +3389,10 @@ tail the dry run prints under `COMPARE WITH THE REQUEST — record nowhere`, and
 `removable` marks. Retention as for a household entry; an item entry that follows it, a program
 removal's included, is kept as the item ledger says, and deleted with it on a withdrawal unless the
 household says that removal still stands. A request withdrawn at any point before step 4 is `cancelled`: its entry is deleted then, as
-an item entry's is when nothing is removed. **Its email threads go at the same time** (received,
-sent and trash, day-0 messages and objections included), whether it was cancelled, objected to and
-then withdrawn, or lapsed _(maintainer, 2026-12-17)_; nothing else of it is kept.
+an item entry's is when nothing is removed. **Its mail goes at the same time**, whether it was
+cancelled, objected to and then withdrawn, or lapsed: its email threads (received, sent and trash,
+day-0 messages and objections included), an emailed full copy and any copy of it on the operator's
+machine (Retention above) _(maintainer, 2026-12-17)_; nothing else of it is kept.
 
 ---
 
@@ -3466,7 +3494,9 @@ pick the alternative or withdraw, nothing is removed, and **the ledger entry is 
 stop or a script's check that refuses is kept instead, as the ledger below says: `refused: asked
 again` for the household's own rows (30 days at most), `held: maintainer` for another household's (asked
 again after 7 days, then bounded as the ledger below says). The one exception is a typed name replaced on its logs (Q12, below), whose entry is kept. An **adult** athlete
-among those affected is told first, on their own channel, and cannot cancel it (Q9). **Before the apply
+among those affected is told first, at an address confirmed one of Erase one athlete →
+Precondition 1's two ways (their sign-in account's, or one an owner confirms as theirs), and cannot
+cancel it (Q9). **Before the apply
 they are sent their own full copy**: their assignment rows and their targets on it, which the in-app
 export does not hold. **The apply waits until they confirm they have it, and at most 3 days after it was
 sent** (Q11; for a removal: a Q12 rename sends no copy, below); record the date sent and the date confirmed (or "not confirmed, 3 days") in the ledger. There is no in-app archive for a program, a workout or an item yet; when one is
@@ -3506,8 +3536,8 @@ UNION ALL SELECT 'session', s.id FROM sessions s
 -- changing these athletes' data with it known.
 -- (1) Who is on it, or was: every assignment row, open, closed or hidden. Removing the program takes
 --     each athlete off it and removes the record of when they were on it (NO ACTION, so these rows are
---     deleted, never left). An ADULT athlete in this list is told on their own channel before the
---     removal, because that record is theirs (notice.md, "What gets logged"); they cannot cancel it.
+--     deleted, never left). An ADULT athlete in this list is told before the removal, at an address
+--     confirmed as Erase one athlete's Precondition 1 says, because that record is theirs (notice.md, "What gets logged"); they cannot cancel it.
 SELECT a.profile_id, p.kind, a.active_from, a.active_to, a.deleted_at
   FROM program_assignments a JOIN profiles p ON p.id = a.profile_id
  WHERE a.block_id = :B AND p.household_id = :H;
@@ -3660,8 +3690,8 @@ name.** Read:
   copies are report (3)'s: ask the household for each, keep or remove (as the program case does; a
   "clear that name" answer for a workout's copy waits for `PRIV-3` 3c-iii, so it is not asked yet).
   The athletes are the ones who lose this workout from their week: tell the household who they are
-  (report (1) of the program case, read as "who is on the program it leaves"), and each adult on
-  their own channel.
+  (report (1) of the program case, read as "who is on the program it leaves"), and each adult at an
+  address confirmed as Erase one athlete → Precondition 1 says.
 - **Every count is 0:** read the id under `WORKOUT TO REMOVE — read it back against the ledger's
 remove answer` back against the ledger, and the copies under it against report (3)'s `public_id`s. Keep the
   `total` and the `removal digest:` for the apply.
@@ -3804,7 +3834,8 @@ matches it by slug, which ignores case and spacing (`writers/movement-catalog.ts
 one spelling:
 
 - **Consent first:** step 3's list says whose logs change (STOP 2's athletes, live and hidden), and the
-  requester accepts. An adult athlete among them is told on their own channel (Q9). No copy is sent and
+  requester accepts. An adult athlete among them is told at an address confirmed as Erase one
+  athlete → Precondition 1 says (Q9). No copy is sent and
   nothing waits for one: nothing of theirs is deleted, and a copy would carry the very text being
   removed.
 - **The new name** is neutral, chosen by the requester, and never a person's name. Before the apply, run
@@ -4179,21 +4210,21 @@ entry: there is nothing in the database to restore.
 A checklist, not a second "what remains" list: that list is [notice.md](./privacy/notice.md) →
 "Deleting your data". Each row cites the inventory, which owns retention.
 
-| Store                                                           | Whole household                                                                                                        | One athlete                                                                                                     |
-| --------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
-| The database, hidden rows included (inventory §1a, §5)          | Delete a household, step 4                                                                                             | Erase one athlete; its report and confirmations still apply to household-owned programs and typed movements     |
-| A used admission (spec K13)                                     | Step 4 (migration (d) put admissions in the erasure graph)                                                             | Stays: it belongs to the household                                                                              |
-| An unused admission and a Clerk invitation, any status          | Delete a household step 5b, for each address the adult was admitted at (`admit --remove`)                              | Not touched                                                                                                     |
-| Clerk accounts and their sessions                               | Delete a household steps 0b, 5b and 6; an account kept by step 6's rule stays (deleting a user ends its sessions)      | Not touched                                                                                                     |
-| Clerk's own sign-in logs                                        | Not reached: Clerk's retention after a user is deleted is a console read still owed (inventory §8)                     | Not touched                                                                                                     |
-| A Clerk waitlist entry                                          | Delete a household step 5b                                                                                             | Not touched                                                                                                     |
-| The maintainer's mailbox                                        | Leaving step 1; the confirmation thread at the close-out, or with its ledger entry if it never reaches the apply       | Leaving step 1; its threads at Erase one athlete step 6, or with its ledger entry if it never reaches the apply |
-| Neon point-in-time history and the held restore branch          | Their own windows (inventory §8); the branch at close-out                                                              | The same                                                                                                        |
-| The deletion ledger entry                                       | Created at step 0; deleted on the ledger's own rule                                                                    | The same                                                                                                        |
-| Sentry, Vercel logs                                             | Their own windows (inventory §7, §8). Sentry is not "no id": a scope-miss event carries a refused resource's public id | The same                                                                                                        |
-| Upstash keys                                                    | The app's keys expire in minutes; Upstash's own retention is a console read still owed (inventory §8)                  | The same                                                                                                        |
-| A Clerk user id in the scope-capture set (`reportedUnresolved`) | Held in the server process's memory until it restarts (inventory §8)                                                   | The same                                                                                                        |
-| Exports the family downloaded, and their browsers               | Theirs (inventory §8)                                                                                                  | The same                                                                                                        |
+| Store                                                           | Whole household                                                                                                                                                                                         | One athlete                                                                                                                |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
+| The database, hidden rows included (inventory §1a, §5)          | Delete a household, step 4                                                                                                                                                                              | Erase one athlete; its report and confirmations still apply to household-owned programs and typed movements                |
+| A used admission (spec K13)                                     | Step 4 (migration (d) put admissions in the erasure graph)                                                                                                                                              | Stays: it belongs to the household                                                                                         |
+| An unused admission and a Clerk invitation, any status          | Delete a household step 5b, for each address the adult was admitted at (`admit --remove`)                                                                                                               | Not touched                                                                                                                |
+| Clerk accounts and their sessions                               | Delete a household steps 0b, 5b and 6; an account kept by step 6's rule stays (deleting a user ends its sessions)                                                                                       | Not touched                                                                                                                |
+| Clerk's own sign-in logs                                        | Not reached: Clerk's retention after a user is deleted is a console read still owed (inventory §8)                                                                                                      | Not touched                                                                                                                |
+| A Clerk waitlist entry                                          | Delete a household step 5b                                                                                                                                                                              | Not touched                                                                                                                |
+| The maintainer's mailbox                                        | Leaving step 1; the confirmation thread at the close-out. A request that never reaches the apply: its threads and any emailed copy at the cancel, withdrawal or lapse (The deletion ledger → Retention) | Leaving step 1; its threads at Erase one athlete step 6. A request that never reaches the apply: the same as a household's |
+| Neon point-in-time history and the held restore branch          | Their own windows (inventory §8); the branch at close-out                                                                                                                                               | The same                                                                                                                   |
+| The deletion ledger entry                                       | Created at step 0; deleted on the ledger's own rule                                                                                                                                                     | The same                                                                                                                   |
+| Sentry, Vercel logs                                             | Their own windows (inventory §7, §8). Sentry is not "no id": a scope-miss event carries a refused resource's public id                                                                                  | The same                                                                                                                   |
+| Upstash keys                                                    | The app's keys expire in minutes; Upstash's own retention is a console read still owed (inventory §8)                                                                                                   | The same                                                                                                                   |
+| A Clerk user id in the scope-capture set (`reportedUnresolved`) | Held in the server process's memory until it restarts (inventory §8)                                                                                                                                    | The same                                                                                                                   |
+| Exports the family downloaded, and their browsers               | Theirs (inventory §8)                                                                                                                                                                                   | The same                                                                                                                   |
 
 ### What the household is told
 
@@ -4209,8 +4240,7 @@ On the verified channel, with no athlete's name and no logged value in any messa
    request each owner is told, but nobody can object: only that adult can cancel it.
 3. **Immediately before the apply:** the re-confirmation Precondition 1 requires. No answer is not a
    yes: wait. Unanswered 7 days after it was sent, the request lapses: nothing is deleted, the
-   requester is told, and its email threads go with its ledger entry (The deletion ledger →
-   Retention).
+   requester is told, and its mail is deleted at once (The deletion ledger → Retention).
 4. **After every store reads back:** it is done; the date the held restore copy will be deleted; and
    notice.md → "Deleting your data" for what remains.
 
