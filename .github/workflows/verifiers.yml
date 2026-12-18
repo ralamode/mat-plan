@@ -1,0 +1,116 @@
+# The pull request's diff checkers, run from MAIN's copy (docs/plans/dx-verifier-integrity.md).
+#
+# ci.yml's `quality` job runs the PR's own copy of every checker, so a PR that edits a checker grades
+# itself. This workflow is `pull_request_target`: GitHub takes the workflow file from main, and so does
+# every script it runs (verifiers/, the default checkout). The PR's tree is fetched into its own
+# repository, pr/, and only READ, by git and by main's checkers (run-base-verifiers.sh says how).
+#
+#   detect     does the PR touch a path in .github/verifier-paths, or carry a skip label?
+#   verifiers  the one required check. It waits on the `verifier-change` environment (the
+#              maintainer approves) unless detect succeeded and answered an explicit `false`; then
+#              it re-reads the PR (verifier-reread.sh) and runs the checkers. A run detect marked
+#              `unbuildable` (no merge ref for its head: it moved, or the PR conflicts) skips the wait
+#              and fails at the re-read, so it neither passes nor parks on an approval.
+#
+# Threat model: the PR is untrusted, a fork's included. `pull_request_target` runs with main's token,
+# so this workflow must NEVER gain, and the self-test's lint (run-base-verifiers.test.sh) fails it if
+# it does:
+#   - a checkout of the PR (`ref:` on actions/checkout), an install, `pnpm`/`npm`/`npx`, setup-node,
+#     or any step that executes a file from pr/;
+#   - a cache or an artifact (this event runs in main's Actions cache scope, and migrate.yml restores
+#     a pnpm cache in the job that holds the production credential);
+#   - a secret, a write permission, or a `${{ }}` expression in a `run:` line (every value arrives
+#     through `env:`, and every `run:` is one script from verifiers/);
+#   - an event-type `if:` (a skipped required job reports success), or `cancel-in-progress: true`
+#     (GitHub still runs an `always()` job in a cancelled run, which would park it on approval);
+#   - labels read from the event payload (a re-run replays the old one; detect reads them live).
+# What it does not stop: every agent acts as the maintainer's account, which can approve the
+# environment and holds the ruleset's admin bypass. .github/SECURITY.md → Supply chain names it.
+#
+# Not required until "Protect Main" names `verifiers` (AGENTS.md → CI checks); until the maintainer
+# creates the `verifier-change` environment with a required reviewer, GitHub creates it on first use
+# with no protection rule, and the wait in (b) does nothing.
+
+name: verifiers
+
+on:
+  pull_request_target:
+    # A stacked PR gets no run; retargeting it to main (`edited`) runs it against main.
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+permissions: {}
+
+# One run at a time per PR, and a newer run never cancels an older one: it queues, and GitHub drops
+# only an older PENDING run, before any of its jobs exist. A run waiting for approval holds the group.
+concurrency:
+  group: verifiers-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  detect:
+    name: detect
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      changed: ${{ steps.detect.outputs.changed }}
+      skip_feature_map: ${{ steps.detect.outputs.skip_feature_map }}
+      skip_changelog: ${{ steps.detect.outputs.skip_changelog }}
+      unbuildable: ${{ steps.detect.outputs.unbuildable }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: verifiers
+          persist-credentials: false
+
+      - name: Detect a verifier-path change or a skip label
+        id: detect
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: bash verifiers/.github/scripts/verifier-detect.sh
+
+  verifiers:
+    name: verifiers
+    needs: detect
+    # always(), never !cancelled(): a job skipped by its `if:` reports success on a required check.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    # Anything but a successful detect that wrote an explicit 'false', or marked the run unbuildable
+    # (which the re-read then fails), waits for the maintainer.
+    environment: ${{ (needs.detect.result == 'success' && (needs.detect.outputs.changed == 'false' || needs.detect.outputs.unbuildable == 'true')) && 'verifier-none' || 'verifier-change' }}
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: verifiers
+          persist-credentials: false
+
+      # First after main's copy, before anything reads the PR: an unbuildable run fails here, the head
+      # must not have moved, and a skip survives only if detect passed it on (approved runs only)
+      # and its label is still there.
+      - name: Re-read the PR's head and labels
+        id: reread
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          DETECT_SKIP_FEATURE_MAP: ${{ needs.detect.outputs.changed == 'true' && needs.detect.outputs.skip_feature_map || 'false' }}
+          DETECT_SKIP_CHANGELOG: ${{ needs.detect.outputs.changed == 'true' && needs.detect.outputs.skip_changelog || 'false' }}
+          DETECT_UNBUILDABLE: ${{ needs.detect.outputs.unbuildable }}
+        run: bash verifiers/.github/scripts/verifier-reread.sh
+
+      - name: Run main's checkers on the PR's tree
+        env:
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          # The branch name is attacker-controlled on a fork PR: env only, read as data.
+          STATUS_BRANCH: ${{ github.head_ref }}
+          SKIP_FEATURE_MAP: ${{ steps.reread.outputs.skip_feature_map }}
+          SKIP_CHANGELOG: ${{ steps.reread.outputs.skip_changelog }}
+        run: bash verifiers/.github/scripts/run-base-verifiers.sh
