@@ -2991,7 +2991,7 @@ confirmed. **A hidden (archived) athlete has no in-app export**, so for one
 offer the full copy outright, and record it delivered or declined before step 4. Afterwards there is
 nothing to export.
 
-**At the start of the pause, run steps 2 and 3 once to get the list, and go no further.** That first
+**Before day 0, run steps 2 and 3 once to get the list, and go no further.** That first
 dry run writes nothing; the merge freeze is for the apply day's sitting, so check only that no
 `migrate.yml` run is in progress, and close the shell once the questions below are read (step 2's
 "on any stop"). Under
@@ -3074,7 +3074,7 @@ ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" ERASE_ATHLETE_PUBLIC_ID="
   whatever the kind, the mailbox's sent mail holds no day-0 message for an owner that the household
   dry run and role query list today (Precondition 1), or, for `kind: adult`, none to the adult at
   their sign-in account's address: stop, and take it to the maintainer. Under `requester: adult`,
-  the same for each owner listed today (their day-0 message, which no reply turns into an
+  the same for each other owner listed today (their day-0 message, which no reply turns into an
   objection), and the adult's two confirmations come from their sign-in account's address: any
   missing, stop, and take it to the maintainer.
 - **A kind refusal goes to the maintainer.** Under `ERASE_REQUESTER=adult`, a profile that is not an

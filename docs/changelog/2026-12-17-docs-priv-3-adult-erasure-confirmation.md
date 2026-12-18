@@ -24,5 +24,5 @@
 - **Test:** the in-app notice is regenerated from `notice.md`.
 - **Privacy:** nothing new is stored. The data inventory records this re-read, the athlete
   ledger's "how it was confirmed" values and the mailbox's shorter keep for a request that never
-  reaches the apply. Four tech-debt rows close and five are filed.
+  reaches the apply. Four tech-debt rows close and six are filed.
 - **Roadmap:** nothing moves; this is a `PRIV-3` follow-up to the 13+ notice.

@@ -1605,7 +1605,7 @@ declined; and no Clerk ids unless the adult athlete
 also asked for their sign-in account to go. Never the athlete's name or the id tail the dry run
 prints to compare with the request, and never the requester's Clerk id, which is read at a hidden
 prompt to check the household and not kept, and never the dry run's `removable` marks. **A withdrawn request** (`cancelled`, at
-any point before the apply) has its entry deleted then, and all its mail at once, the emailed full copy included, as does a lapsed one. **An item entry** ("Remove one program, workout or typed item on request") holds the removed
+any point before the apply) has its entry deleted then, and all its mail at once, the emailed full copy included, as does a lapsed one. An entry paused by another owner's or the adult athlete's objection, or stopped for the maintainer before day 0, is kept with no date limit until the maintainer decides. **An item entry** ("Remove one program, workout or typed item on request") holds the removed
 program's, workout's or item's `public_id`, the household's keep-or-remove answers by the `public_id` of
 each copy or item they were asked about, whether the alternative was offered and the removal accepted,
 a count of adult athletes told, the dates a copy was sent and confirmed, how the request was confirmed

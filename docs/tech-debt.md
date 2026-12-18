@@ -50,7 +50,7 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 ### The inventory says an athlete erasure's household comes from the requester's sign-in (added 2026-12-17, #1123's review)
 
 - **What & why it's debt:** `docs/privacy/data-inventory.md` (the athlete entry in §8's ledger
-  paragraph, and the 2026-12-17 note near the top) says the household id is read "from the
+  paragraph, and the 2026-12-07 `PRIV-3` 3-ii note) says the household id is read "from the
   requester's own sign-in membership". For an adult's own request it is read from the confirming
   owner's membership, and an adult with no account has none.
 - **Proposed fix:** name the confirming owner as the source in both places, and the runbook's
@@ -75,6 +75,18 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   adult who is not an owner to the maintainer, so the gap is wording.
 - **Proposed fix:** say "the address their sign-in account uses", as "Erase one athlete" does.
 - **Severity:** low (wording; the routing is safe).
+
+### A request stopped for the maintainer has no time bound and no stated outcomes (added 2026-12-17, #1123's review)
+
+- **What & why it's debt:** `docs/runbooks.md` → "Erase one athlete" Precondition 1 and the ledger's
+  retention lines stop a request about an adult with no sign-in account, or one not `here: live` in
+  the household, for the maintainer to decide case by case. Nothing says how long it may wait or
+  what the decision can be, so its ledger entry and the requester's address are kept with no date
+  limit, and the requester is told nothing about the wait.
+- **Proposed fix:** name the outcomes (erase under a stated check, or cancel and delete the entry
+  and its mail) and a time bound after which an undecided request lapses and the requester is told.
+- **Severity:** low (rare; nothing is erased while it waits; recorded as a row by the 2026-12-17
+  round-1 decision).
 
 ### A reply that confirms a deletion is not checked for a forged sender (added 2026-12-17, the 13+ notice's review)
 
