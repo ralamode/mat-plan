@@ -1877,6 +1877,18 @@ characters matches on word boundaries only. `allow=` sets aside the blobs a term
 blob first); the report counts what it set aside. `author-ok` is Q1's "the maintainer's commit author
 and email": no other household term is accepted in an author line. Errors name a term by its line.
 
+`.github/scripts/gh-post.mjs` needs this list too. It checks a pull request's or an issue's title,
+description or comment before it is posted, and **with no list it posts nothing**. A listed term counts
+there in both classes, `allow=` and `author-ok` included. To keep any other phrase out of public text
+(the name of unannounced work, say), put it under `[third-party]`, and take it out when it becomes
+public: until then the full scan fails on it too. For text that holds a diagram, the script also needs
+the Mermaid checker's packages, installed once in the main checkout and again after their lockfile
+changes:
+
+```bash
+pnpm --dir <main checkout>/.github/mermaid-check install --frozen-lockfile
+```
+
 ### 2. Run it
 
 ```bash
@@ -1897,7 +1909,8 @@ tips of deleted branches**, which are on no ref but still served by id, fetches 
 them as their own class.
 
 **Exit 0** both classes hold · **1** a term matched where it may not · **2** could not scan ·
-**3** clean but incomplete (`--no-api`, or a text or replaced head it could not read). **Only 0 is a
+**3** clean but incomplete (`--no-api`, or a text or replaced head it could not read) · **4** no term
+list (`--text` only, the mode `gh-post.mjs` runs). **Only 0 is a
 pass.** It also lists the third-party terms that matched nowhere: check their spelling and form.
 
 **It cannot see** numbers (ages, bodyweights), images and other binary files (it counts them by

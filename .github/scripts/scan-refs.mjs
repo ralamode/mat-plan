@@ -6,6 +6,7 @@
  *   pnpm scan:refs                 every branch, pull-request ref, tag, replaced head and public text
  *   pnpm scan:refs --sign-off      record today's refs and household terms as accepted (once)
  *   node scan-refs.mjs --push ...  the pre-push hook: only the objects the remote does not have yet
+ *   node scan-refs.mjs --text      text about to be posted, as JSON on stdin (gh-post.mjs runs this)
  *
  * It runs on the machine that holds the term list, never in CI: Actions logs on this repo are public.
  *
@@ -15,7 +16,8 @@
  *       [household]            may match only where the signed acceptance allows
  *       <term> | allow=<blob id>,<blob id>   blobs this term may match (a name that is a common word)
  *       <term> | author-ok                   a household term accepted as a commit author (Q1)
- *   A file git tracks, or would track, is refused. With no file, `--push` passes with one line.
+ *   A file git tracks, or would track, is refused. With no file, `--push` passes with one line and
+ *   `--text` exits 4. `MAT_PLAN_PII_TERMS` naming a file that is not there is an error in every mode.
  * - **What it reads:** every object a walk reaches, once, through one `cat-file --batch` stream: each
  *   blob's text, each tree's entry NAMES (a blob or tree can sit under many names; `rev-list` reports
  *   one), each commit's message and people lines, each annotated tag. The walks are the refs, one per
@@ -36,13 +38,19 @@
  *   pull-request text and activity-log branch names dated before it; author lines for signed
  *   `author-ok` terms. A match still present after the 2026-10-08 rename is listed on its own line.
  *   A third-party match is never accepted.
+ * - **`--text`** reads `[{ "where": "title" | "body", "text": "…" }]`, finds the list from this file's
+ *   own place (never the caller's directory or `GIT_DIR`), counts every match in both classes, and
+ *   prints each term's list line, class and the text lines it is on. It never prints what it read, in
+ *   an error included.
  * - Exit: 0 both classes hold · 1 a term matched where it may not · 2 could not scan · 3 clean but
- *   incomplete (`--no-api`, a text or replaced head it could not read). Only 0 is a pass.
+ *   incomplete (`--no-api`, a text or replaced head it could not read) · 4 `--text` found no term
+ *   list. Only 0 is a pass.
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   existsSync,
+  lstatSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
@@ -67,7 +75,13 @@ const ZERO = /^0+$/;
 const OID_RUN = /([0-9a-f]{40}(?:[0-9a-f]{24})?)/;
 const TEMP_PREFIX = 'scan-refs-';
 const NO_REF = 'commits on no ref';
-export const EXIT = { clean: 0, found: 1, error: 2, incomplete: 3 };
+export const EXIT = { clean: 0, found: 1, error: 2, incomplete: 3, noList: 4 };
+/** What `--text` prints on a pass: gh-post.mjs posts only when it sees this line and exit 0. */
+export const TEXT_CLEAN = 'scan:refs: the text carries no listed term';
+/** Its first line when it found one. */
+export const TEXT_FOUND = 'scan:refs: the text carries a listed term';
+/** The only names `--text` takes for a text, so a caller cannot make it print one. */
+const TEXT_PLACES = ['title', 'body'];
 const API_TIMEOUT_MS = 60_000;
 
 /** A refusal or failure. `message` is fixed text; `detail` is untrusted and printed redacted. */
@@ -233,7 +247,7 @@ const isPeopleOk = (m) =>
 const cleanEnv = () =>
   Object.fromEntries(Object.entries(process.env).filter(([k]) => !k.startsWith('GIT_')));
 
-function git(args, { cwd, input, env = cleanEnv(), allowFail = false } = {}) {
+export function git(args, { cwd, input, env = cleanEnv(), allowFail = false } = {}) {
   const r = spawnSync('git', args, { cwd, input, env, maxBuffer: 1 << 30 });
   if (r.error) throw new ScanError('git could not start', r.error.message);
   if (r.status !== 0 && !allowFail) {
@@ -281,7 +295,7 @@ export function assertUntracked(file) {
   }
 }
 
-function mainCheckout(cwd, env) {
+export function mainCheckout(cwd, env) {
   return dirname(
     git(['rev-parse', '--path-format=absolute', '--git-common-dir'], { cwd, env }).out.trim(),
   );
@@ -924,6 +938,9 @@ function loadTerms(path) {
 const termsPath = (main) =>
   process.env.MAT_PLAN_PII_TERMS ? resolve(process.env.MAT_PLAN_PII_TERMS) : join(main, TERMS_FILE);
 
+/** Whoever names a list expects it to be read, so its absence is never "no list here". */
+const NAMED_LIST_MISSING = 'MAT_PLAN_PII_TERMS names a file that is not there';
+
 /** Writes a record file under `.local-secrets/`: refused if tracked, never overwritten, mode 0600. */
 function writeRecord(path, value) {
   assertUntracked(path);
@@ -960,6 +977,7 @@ async function pushMode(remote, url) {
   const main = mainCheckout(process.cwd(), process.env);
   const file = termsPath(main);
   if (!existsSync(file)) {
+    if (process.env.MAT_PLAN_PII_TERMS) throw new ScanError(NAMED_LIST_MISSING);
     say`scan:refs: no term list here`;
     return EXIT.clean;
   }
@@ -1004,6 +1022,67 @@ async function pushMode(remote, url) {
     warn`  [#${m.term.line}] (${T(m.term.cls)}) · ${T(m.where)} · ${T(m.kind)} ${T(m.id)}`;
   return EXIT.found;
 }
+
+/** True only when nothing is at `path`: a locked folder throws, and a dangling link is something. */
+function nothingAt(path) {
+  try {
+    lstatSync(path);
+    return false;
+  } catch (e) {
+    if (e?.code === 'ENOENT') return true;
+    throw e;
+  }
+}
+
+/** Each line of `text` a term is on (a term that wraps counts at its first line), from 1. */
+function linesOf(term, text) {
+  const n = norm(text); // NFKC and lower-casing neither add nor remove a line feed
+  const lines = new Set();
+  let at = 0;
+  let lineNo = 1;
+  for (const m of n.matchAll(termRe(term, 'gu'))) {
+    for (; at < m.index; at += 1) if (n[at] === '\n') lineNo += 1;
+    lines.add(lineNo);
+  }
+  return [...lines];
+}
+
+/**
+ * Text about to be posted. The caller's directory must not decide which list is read: from another
+ * repository it would find none. So the main checkout is found from this file, with no GIT_* (the
+ * default of `mainCheckout`). Per-blob `allow=` and `author-ok` are about git objects and do not apply.
+ */
+function textMode(argv) {
+  if (argv.length !== 1) throw new ScanError('--text takes no other argument');
+  const file = termsPath(mainCheckout(dirname(realpathSync(fileURLToPath(import.meta.url)))));
+  if (nothingAt(file)) {
+    if (process.env.MAT_PLAN_PII_TERMS) throw new ScanError(NAMED_LIST_MISSING);
+    warn`scan:refs: no term list here`;
+    return EXIT.noList;
+  }
+  loadTerms(file);
+  const texts = JSON.parse(readFileSync(0, 'utf8'));
+  const usable = (t) => TEXT_PLACES.includes(t?.where) && typeof t.text === 'string';
+  if (!Array.isArray(texts) || !texts.length || !texts.every(usable))
+    throw new ScanError('stdin is not a list of { where: title or body, text }');
+  const hits = texts.flatMap(({ where, text }) =>
+    termsIn(text).map((term) => ({ where, term, lines: linesOf(term, text) })),
+  );
+  if (!hits.length) {
+    say`${T(TEXT_CLEAN)}`;
+    return EXIT.clean;
+  }
+  warn`${T(TEXT_FOUND)}`;
+  for (const { where, term, lines } of hits)
+    warn`  [#${T(term.line)}] (${T(term.cls)}) · ${T(where)} · lines ${T(lines.join(', '))}`;
+  return EXIT.found;
+}
+
+/** `--text`'s failures: a refusal's fixed text, or a code. Never a message: JSON.parse quotes its input. */
+const textFailure = (e) =>
+  process.stderr.write(
+    `scan:refs: could not scan the text: ${e instanceof ScanError ? e.message : `unexpected error (${/^[A-Z][A-Z0-9_]*$/.test(e?.code) ? e.code : 'no code'})`}\n`,
+  );
 
 function parseArgs(argv) {
   const opts = {
@@ -1304,17 +1383,22 @@ async function main() {
   process.stdout.on('error', () => {
     quietPipe = true; // a closed pipe (`| head`): keep scanning, keep the exit code honest
   });
+  const argv = process.argv.slice(2);
+  const isText = argv.includes('--text');
   const fatal = (e) => {
-    warn`scan:refs: could not scan: ${e?.message ?? e}`;
+    if (isText) textFailure(e);
+    else warn`scan:refs: could not scan: ${e?.message ?? e}`;
     die(EXIT.error);
   };
   process.on('uncaughtException', fatal);
   process.on('unhandledRejection', fatal);
   try {
-    const opts = parseArgs(process.argv.slice(2));
+    if (isText) return textMode(argv);
+    const opts = parseArgs(argv);
     return opts.push ? await pushMode(opts.rest[0], opts.rest[1]) : await fullScan(opts);
   } catch (e) {
-    if (e instanceof ScanError)
+    if (isText) textFailure(e);
+    else if (e instanceof ScanError)
       process.stderr.write(
         `scan:refs: could not scan: ${e.message}${e.detail ? `: ${redact(e.detail)}` : ''}\n`,
       );

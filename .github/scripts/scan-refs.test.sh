@@ -10,6 +10,7 @@
 # double-spaced. Each must be found and no output or record may hold the term. It also proves the refusals (tracked, force-added, world-readable or malformed term lists),
 # the private temporary folder's removal (success, failure, SIGHUP, a stale one), the household
 # class's acceptance rules around a sign-off, and real `git push`es from a worktree through the hook.
+# Last, `--text` (docs/plans/dx-outbound-text-check.md): text about to be posted, read from stdin.
 #
 # docs/lessons.md (pre-push hook exports GIT_DIR): every git here runs with no inherited GIT_*, writes
 # name their scratch GIT_DIR/GIT_WORK_TREE, and this repository is checked unchanged at the end.
@@ -442,6 +443,58 @@ mv "$W/.local-secrets/pii-terms.txt" "$T/away.txt"
 printf 'more\n' >>"$T/wt/push.txt" && wtg commit -qam "no list"
 wtg push origin from-worktree >"$T/out" 2>&1; code=$?
 check "with no term list, the push passes with one line" '[ "$code" -eq 0 ] && grep -q "no term list here" "$T/out"'
+
+# --text: text about to be posted, as JSON on stdin. It finds the list from the script's own place, so
+# every case runs a copy inside the scratch clone, never this repository's script.
+mkdir -p "$W/.github/scripts" "$T/wt/.github/scripts" "$T/plain"
+cp "$SCAN" "$W/.github/scripts/scan-refs.mjs"
+cp "$SCAN" "$T/wt/.github/scripts/scan-refs.mjs"
+TEXT_SCAN="$W/.github/scripts/scan-refs.mjs"
+text() { node "$TEXT_SCAN" --text >"$T/out" 2>&1 <<<"$1"; code=$?; } # <stdin>
+silent() { ! grep -qiE "$THIRD|$HOME_TERM|Bexley|Marlow|SENTINEL" "$T/out"; } # neither a term nor the text
+text '[{"where":"body","text":"clean"}]'
+check "--text with no list exits 4, not a pass" '[ "$code" -eq 4 ] && grep -q "no term list here" "$T/out"'
+(cd "$W" && MAT_PLAN_PII_TERMS="$T/not-there.txt" node "$TEXT_SCAN" --text >"$T/out" 2>&1 <<<'[{"where":"body","text":"clean"}]'); code=$?
+check "--text: MAT_PLAN_PII_TERMS naming a missing file exits 2" '[ "$code" -eq 2 ] && grep -q "names a file that is not there" "$T/out"'
+(cd "$W" && MAT_PLAN_PII_TERMS="$T/not-there.txt" node "$SCAN" --push origin "$RURL" >"$T/out" 2>&1 </dev/null); code=$?
+check "--push: MAT_PLAN_PII_TERMS naming a missing file exits 2" '[ "$code" -eq 2 ] && grep -q "names a file that is not there" "$T/out"'
+terms '[third-party]\n%s\nBexley Marlow\nQzx\n[household]\n%s | author-ok\n' "$THIRD" "$HOME_TERM"
+text '[{"where":"title","text":"SENTINEL"},{"where":"body","text":"a clean SENTINEL\nwith Qzxy inside a word"}]'
+check "--text passes clean text with its one line, a short term inside a word included" '[ "$code" -eq 0 ] && [ "$(cat "$T/out")" = "scan:refs: the text carries no listed term" ]'
+text "[{\"where\":\"title\",\"text\":\"SENTINEL $THIRD\"},{\"where\":\"body\",\"text\":\"SENTINEL\nby $HOME_TERM\"}]"
+check "--text finds both classes, an author-ok term too, and names the line and the place" '[ "$code" -eq 1 ] && grep -qF "[#2] (third-party) · title · lines 1" "$T/out" && grep -qF "[#6] (household) · body · lines 2" "$T/out"'
+check "--text prints neither the term nor the text" silent
+text "$(node -e 'const l=Array(40).fill("SENTINEL");l[2]="the bexley";l[3]="marlow house";l[39]="BEXLEY  Marlow";console.log(JSON.stringify([{where:"body",text:l.join("\r\n")}]))')"
+check "--text names every line, a wrapped term at its first" '[ "$code" -eq 1 ] && grep -qF "[#3] (third-party) · body · lines 3, 40" "$T/out" && silent'
+text "$(node -e 'const w=process.argv[1].replace(/[A-Za-z]/g,(c)=>String.fromCharCode(c.charCodeAt(0)+0xfee0));console.log(JSON.stringify([{where:"body",text:"SENTINEL\n"+w}]))' "$THIRD")"
+check "--text gives the line of a full-width term" '[ "$code" -eq 1 ] && grep -qF "[#2] (third-party) · body · lines 2" "$T/out" && silent'
+text "$THIRD SENTINEL is not JSON"
+check "--text never quotes stdin that is not JSON" '[ "$code" -eq 2 ] && grep -q "unexpected error" "$T/out" && silent'
+text "[{\"where\":\"$THIRD\",\"text\":\"SENTINEL\"}]"
+check "--text refuses an unknown where, without printing it" '[ "$code" -eq 2 ] && grep -q "stdin is not a list" "$T/out" && silent'
+text '[]'
+check "--text refuses an empty list: nothing scanned is not a pass" '[ "$code" -eq 2 ] && grep -q "stdin is not a list" "$T/out"'
+node "$TEXT_SCAN" --text --no-api >"$T/out" 2>&1 <<<'[{"where":"body","text":"clean"}]'; code=$?
+check "--text with another option exits 2" '[ "$code" -eq 2 ] && grep -q "takes no other argument" "$T/out"'
+# The caller's directory and git variables do not choose the list.
+HIT="[{\"where\":\"body\",\"text\":\"$THIRD\"}]"
+git init -q "$T/other"
+for from in "$T/plain" "$T/other" "$T/wt"; do
+  (cd "$from" && node "$TEXT_SCAN" --text >"$T/out" 2>&1 <<<"$HIT"); code=$?
+  check "--text finds the same list from ${from##*/}" '[ "$code" -eq 1 ]'
+done
+(cd "$T/plain" && GIT_DIR="$T/other/.git" node "$TEXT_SCAN" --text >"$T/out" 2>&1 <<<"$HIT"); code=$?
+check "--text ignores an inherited GIT_DIR" '[ "$code" -eq 1 ]'
+(cd "$T/plain" && node "$T/wt/.github/scripts/scan-refs.mjs" --text >"$T/out" 2>&1 <<<"$HIT"); code=$?
+check "a worktree's copy finds the main checkout's list" '[ "$code" -eq 1 ]'
+# Only a file that does not exist is "no list".
+chmod 644 "$W/.local-secrets/pii-terms.txt" && text "$HIT"
+check "--text refuses a world-readable list" '[ "$code" -eq 2 ] && grep -q "chmod 600" "$T/out"'
+chmod 600 "$W/.local-secrets/pii-terms.txt" && chmod 000 "$W/.local-secrets" && text "$HIT"
+check "--text: a list in a locked folder exits 2, not 4" '[ "$code" -eq 2 ] && grep -q "EACCES" "$T/out"'
+chmod 700 "$W/.local-secrets" && rm "$W/.local-secrets/pii-terms.txt" && ln -s "$T/nowhere" "$W/.local-secrets/pii-terms.txt" && text "$HIT"
+check "--text: a dangling link exits 2, not 4" '[ "$code" -eq 2 ] && grep -q "ENOENT" "$T/out"'
+rm "$W/.local-secrets/pii-terms.txt"
 
 # This repository was never touched.
 check "this repository's core.bare and HEAD are unchanged" \
