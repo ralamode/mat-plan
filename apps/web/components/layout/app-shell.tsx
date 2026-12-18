@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 
 import { SiteFooter } from '@/components/layout/site-footer';
-import { ChristmasLights } from '@/components/seasonal/christmas-lights';
 import { NavRail, toNavRailAthletes, type NavRailCurrent } from '@/components/layout/nav-rail';
 import { RememberedRail, RememberRail } from '@/components/layout/nav-rail-memory';
 import type { ProfileDTO } from '@/lib/dal/profiles';
@@ -110,10 +109,6 @@ export function AppShell({
         showFrame && 'lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:items-start',
       )}
     >
-      {/* TEMPORARY, off from 2026-12-28 00:00 America/New_York (`CHRISTMAS_LIGHTS_END`): positioned
-          against the document, so it takes no grid cell and no space. */}
-      <ChristmasLights besideRail={showFrame} />
-
       {/*
         The app has never had a skip link, and axe will never ask for one — `bypass` is satisfied by
         landmarks alone. With a rail first in the DOM a keyboard user tabs navigation before content
