@@ -136,11 +136,33 @@ vg "a URL of another repository" "$wt" "gh pr merge https://github.com/someone/e
 vg "GH_REPO naming another repository" "$wt" "GH_REPO=someone/else gh pr merge 5" allow
 vg "GH_REPO naming this one" "$wt" "GH_REPO=o/r gh pr merge 5" deny
 vg "an exported GH_REPO naming this one, from another repository" "$other" "export GH_REPO=O/R; gh pr merge 5" deny
+# Only an assignment that sets GH_REPO for that gh call can name another repository; text that
+# mentions one, or an assignment that does not reach the call, leaves the merge guarded.
+vg "a heredoc naming another repository" "$wt" "gh pr merge 5 --squash --body-file - <<'X'
+GH_REPO=someone/else
+X" deny
+vg "a --body naming another repository" "$wt" "gh pr merge 5 --body 'GH_REPO=someone/else'" deny
+vg "an echo naming another repository" "$wt" "echo GH_REPO=someone/else; gh pr merge 5" deny
+vg "a comment naming another repository" "$wt" "gh pr merge 5 # GH_REPO=someone/else" deny
+vg "GH_REPO on another command" "$wt" "GH_REPO=someone/else gh pr view 5; gh pr merge 5" deny
+vg "GH_REPO exported in a subshell" "$wt" "(export GH_REPO=someone/else); gh pr merge 5" deny
+vg "GH_REPO exported, then unset" "$wt" "export GH_REPO=someone/else; unset GH_REPO; gh pr merge 5" deny
+vg "GH_REPO dropped by env -u" "$wt" "GH_REPO=someone/else env -u GH_REPO gh pr merge 5" deny
+vg "GH_REPO dropped by env -i, another variable set" "$wt" "GH_REPO=someone/else env -i FOO=1 gh pr merge 5" deny
+vg "GH_REPO dropped by sudo, another variable set" "$wt" "GH_REPO=someone/else sudo FOO=1 gh pr merge 5" deny
+vg "GH_REPO dropped by exec -c" "$wt" "GH_REPO=someone/else exec -c gh pr merge 5" deny
+vg "GH_REPO as exec's name for the process" "$wt" "exec -a GH_REPO=someone/else gh pr merge 5" deny
+vg "the last GH_REPO wins" "$wt" "GH_REPO=someone/else GH_REPO=o/r gh pr merge 5" deny
+vg "GH_REPO beside another assignment" "$wt" "GH_REPO=someone/else FOO=1 gh pr merge 5" allow
+vg "GH_REPO set through env" "$wt" "env GH_REPO=someone/else gh pr merge 5" allow
+vg "GH_REPO for a shell naming this one, from another repository" "$other" "GH_REPO=o/r bash -c 'gh pr merge 5'" deny
 vg "from another repository's directory" "$other" "gh pr merge 5" allow
 vg "cd into this repository first, from another" "$other" "cd $wt && gh pr merge 5" deny
 vg "git -C another repository push origin main" "$wt" "git -C $other push origin main" allow
 out="$(input Bash "$other" "gh pr merge 5" | env -u CI -u GITHUB_ACTIONS GH_REPO=o/r STUB="$tmp/gh" PATH="$tmp/bin:$PATH" node "$hook")"
 grep -q '"deny"' <<<"$out" && ok "GH_REPO in the hook's own environment counts" || bad "GH_REPO in the environment ignored" "$out"
+out="$(input Bash "$wt" "env -u GH_REPO gh pr merge 5" | env -u CI -u GITHUB_ACTIONS GH_REPO=someone/else STUB="$tmp/gh" PATH="$tmp/bin:$PATH" node "$hook")"
+grep -q '"deny"' <<<"$out" && ok "GH_REPO in the hook's own environment never exempts" || bad "GH_REPO in the environment exempted a merge" "$out"
 
 echo "── review, labels, workflows, runs, aliases"
 pr '["verifier-change"]' 1 '["docs/x.md",null]'

@@ -177,8 +177,10 @@ the main checkout found with `git -C "$CLAUDE_PROJECT_DIR" rev-parse --path-form
    seam may only lower it.
 
 **Which repository and which pull request** (review C3, S3). The repository is the command's `-R` /
-`--repo` / URL, else `GH_REPO` (an assignment on the segment, an earlier `export GH_REPO=` in the
-command, or the hook's own environment; a value that is not a literal counts as ours), else the directory the command runs in,
+`--repo` / URL, else a `GH_REPO=` assignment directly on the call (a value that is not a literal counts
+as ours), else the directory the command runs in. `GH_REPO=` anywhere else (an earlier `export`, the
+hook's own environment, a heredoc or a `--body`) can only make the answer "ours", never "another
+repository": it may not reach the call. The directory is
 taken from `invocations()` (which follows `cd` and `git -C`), else the hook input's `cwd`. A
 directory whose git common dir is not this repository's → not ours, allow. An `unsure` directory
 counts as ours. Owner/name pairs are compared case-insensitively, after dropping a host and a

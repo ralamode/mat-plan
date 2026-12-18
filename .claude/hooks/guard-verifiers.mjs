@@ -17,8 +17,8 @@
  * the hook all get past it. The boundary is the agents' own GitHub identity (part (d), the
  * maintainer's call); .github/SECURITY.md → Supply chain names the residuals.
  *
- * Denied, for a pull request in THIS repository (a `-R`/URL/`GH_REPO` naming another repository,
- * or a command run in another repository's directory, is left alone):
+ * Denied, for a pull request in THIS repository (a `-R`, a URL or a `GH_REPO=` directly on the call
+ * that names another repository, or a command run in another repository's directory, is left alone):
  *   - `gh pr merge` without a number or URL, or without `--match-head-commit` equal to the head read
  *     here; `--auto` and `--admin` always; a verifier pull request (labelled, a changed file on
  *     origin/main's list, or a file list GitHub returned short) unless `board.py pr <n> approved`
@@ -224,7 +224,11 @@ function readGh(args) {
   return { pos, flags, has, values };
 }
 
-/** Which repository a gh call acts on: ours (true) or another (false). */
+/**
+ * Which repository a gh call acts on: ours (true) or another (false). Only a `GH_REPO=` assignment
+ * directly on the call can name another one. An export, or the hook's own environment, may not reach
+ * the call, and text (a heredoc, a --body) never does: those can only make the answer "ours".
+ */
 function ghRepoIsOurs(inv, g, command) {
   const r = g.values('-R', '--repo');
   if (r.length) return r.some(namedRepoIsOurs);
@@ -233,10 +237,10 @@ function ghRepoIsOurs(inv, g, command) {
     const m = /github\.com\/([^/]+)\/([^/]+)/i.exec(url);
     return m ? namedRepoIsOurs(`${m[1]}/${m[2]}`) : true;
   }
+  if (inv.ghRepo) return namedRepoIsOurs(inv.ghRepo);
   const env = [...command.matchAll(/\bGH_REPO=(["']?)([^\s;&|)"']*)\1/g)].map((m) => m[2]);
   if (process.env.GH_REPO) env.push(process.env.GH_REPO);
-  if (env.length) return env.some(namedRepoIsOurs);
-  return dirIsOurs(inv.dir, inv.unsure);
+  return env.some(namedRepoIsOurs) || dirIsOurs(inv.dir, inv.unsure);
 }
 
 /** The pull request number from a positional (digits or a /pull/<n> URL), or deny. */
