@@ -169,13 +169,19 @@ reason beside it, so an opt-out is an edit a person reads, never a silent skip.
 The body is built **once** (`validBody[name]()`) and the same value is sent twice: a body thunk that
 mints a fresh id per call would otherwise make every replay a first call.
 
-A writer's replay answer is not always its first answer. Real writers answer `replay` or
-`created: false` on a conflict, so a binding's writer may declare `replayAnswer`: the mock answers
-the success value on call 1 and `replayAnswer` on call 2. `writers` changes from a tuple of bare
-functions to a non-empty tuple of entries, `{ fn: W } | { fn: W; replayAnswer: Awaited<ReturnType<W>> }`;
-a conditional type makes `replayAnswer` required when `Awaited<ReturnType<W>>` has a `created` key or
-a `status` union that includes `'replay'`, which is what the `@ts-expect-error` pin in
-`action-matrix.test.ts` exercises. Every loop over `writers` and `ALL_WRITERS` reads `.fn`. An
+A writer's replay answer is not always its first answer. Real writers mark a replay in fields of
+their own: `existed: true` (`SetupAnswer`, `lib/dal/setup/setup.ts:52`; `NewItemResult`,
+`packages/db/src/writers/program/new-item.ts:36`), `outcome: 'replay'`
+(`packages/db/src/writers/checkin.ts:79`), or `created: false` on each element of
+`logCheckinEntries`' array (`lib/dal/entries.ts:322-356`). So a binding's writer declares
+`replayAnswer`, and the mock answers the success value on call 1 and `replayAnswer` on call 2.
+`writers` changes from a tuple of bare functions to a non-empty tuple of entries,
+`{ fn: W } | { fn: W; replayAnswer: Awaited<ReturnType<W>> }`. The rule does not key on field
+names, which drift: a conditional type makes `replayAnswer` required for **every writer whose
+answer is not `void`**, which is what the `@ts-expect-error` pin in `action-matrix.test.ts`
+exercises. A writer that only non-replayed actions use still declares one; it costs a line, and
+keeps the rule one type with no field names in it. When a writer's replay answer equals its first,
+`replayAnswer` says so by repeating it. Every loop over `writers` and `ALL_WRITERS` reads `.fn`. An
 action that answers a replay before reaching its writer by design (setup, which finds the household
 already set up) declares `replay: 'before-writer'` and its expected second answer.
 
@@ -337,7 +343,7 @@ for the maintainer. Neither PR here claims more than that.
 | `apps/web/test/action-matrix.ts`                                | EDIT       | `invalid` and the writers' `replayAnswer` on the binding; rows (d) and (e) as exported assertion functions; `fn` identity against the module namespace.                                                                                              |
 | `apps/web/test/action-pins.ts`                                  | NEW        | The sorted pin lists: excluded, principal, household, row-write limit, replayed; the writer functions and the imports per module.                                                                                                                    |
 | `apps/web/test/action-matrix.contract.test.ts`                  | EDIT       | Four fixtures that must make the rows throw: no zod, a writer before zod, a re-minted `clientId`, a differing second answer; one that must pass: a read in a pinned writer's module that runs with no `clientId`. The derived replay set vs the pin. |
-| `apps/web/test/action-matrix.test.ts`                           | EDIT       | `@ts-expect-error` pins: a binding without `invalid`, a form `invalid` on a contract action and the reverse, a discriminated writer without `replayAnswer`.                                                                                          |
+| `apps/web/test/action-matrix.test.ts`                           | EDIT       | `@ts-expect-error` pins: a binding without `invalid`, a form `invalid` on a contract action and the reverse, a writer with a non-`void` answer and no `replayAnswer`.                                                                                |
 | six `*.test.ts` beside the action modules                       | EDIT       | An `invalid` per action (25), `replayAnswer` where owed, the module namespace passed in. Hand-written bad-body and replay tests stay.                                                                                                                |
 | `app/p/[profileId]/mutating-actions.test.ts`, `actions.test.ts` | EDIT       | Their pins import from `action-pins.ts` instead of repeating the literals.                                                                                                                                                                           |
 | `app/p/[profileId]/use-server-exports.test.ts`                  | EDIT       | Drops `export default async function` from the allowed forms (the matrix cannot see it).                                                                                                                                                             |
