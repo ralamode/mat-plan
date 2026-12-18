@@ -138,7 +138,7 @@ describe('AppShell — when the rail appears', () => {
     expect(linkFor(ATHLETES[0]).getAttribute('aria-current')).toBeNull();
   });
 
-  it('labels the settings row "Settings", never "Household settings"', () => {
+  it('labels the settings row "Settings", never "Group settings"', () => {
     render(
       <AppShell athletes={ATHLETES} current="settings">
         body
@@ -152,7 +152,7 @@ describe('AppShell — when the rail appears', () => {
     expect(
       screen.getByRole('link', { name: NAV_RAIL_COPY.settings }).getAttribute('aria-current'),
     ).toBe('page');
-    // ⚠️ `SETTINGS_COPY.heading`, not a re-typed 'Household settings'. This asserts the ABSENCE of
+    // ⚠️ `SETTINGS_COPY.heading`, not a re-typed 'Group settings'. This asserts the ABSENCE of
     // another constant's value, so a literal here would quietly stop proving anything the day that
     // wording changes — the opposite of the contract-test exception, which pins a const's OWN value.
     expect(screen.queryByRole('link', { name: SETTINGS_COPY.heading })).toBeNull();

@@ -147,7 +147,7 @@ describe('ProfileTile: the programs line (FAM-1 15 PR 3)', () => {
     tile([program(1), program(2)]);
     expect(
       screen.getByRole('link', {
-        name: 'Athlete One Child',
+        name: 'Athlete One 13–17',
         description: 'Programs: Program 1, Program 2',
       }),
     ).toBeTruthy();

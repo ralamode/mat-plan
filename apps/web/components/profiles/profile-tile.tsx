@@ -90,7 +90,7 @@ export function ProfileTile({
         </span>
         {/* 🔴 `PROFILE_KIND_LABELS`, not `capitalize` over the raw column. `capitalize {profile.kind}`
             rendered "Kid" — the schema's word shown to a parent — and criterion 9 asks for
-            Child / Adult from one display map beside `PROFILE_KINDS`. */}
+            the person’s words (13–17 / 18 or older) from one display map beside `PROFILE_KINDS`. */}
         <span id={ids.kind} className="text-muted-foreground text-sm">
           {PROFILE_KIND_LABELS[profile.kind]}
         </span>

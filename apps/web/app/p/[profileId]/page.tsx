@@ -308,7 +308,7 @@ export default async function TodayPage({ params, searchParams }: DayPageProps) 
           program line (a recorded difference from v12, which puts its read-only notice after it).
 
           PROF-1 b, the archived notice. ⚠️ **ONE copy for every member, with no "ask the owner"
-          branch** — restore is any-member (decision M1). 🔴 **"Household settings" is a LINK**: two
+          branch** — restore is any-member (decision M1). 🔴 **"Group settings" is a LINK**: two
           taps from here instead of three, and `a11y.spec.ts` excludes <a> from its tap scan.
           "Nothing new can be logged" covers every day, a future one included, so it stands alone.
 

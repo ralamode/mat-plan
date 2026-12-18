@@ -170,7 +170,7 @@ export type AthleteActionInput = z.infer<typeof athleteActionSchema>;
  * Probed on the pinned zod (4.6.7), `profileKindSchema` with no `message` emits
  * `Invalid option: expected one of "kid"|"adult"` — the raw enum VALUES. ⚠️ **`kid` is exactly the
  * word that must never reach a screen** _(maintainer, 2026-11-09)_: the column stores `kid` and every
- * surface renders it as **"Child"** through `PROFILE_KIND_LABELS`. #349 already removed a `Kind`
+ * surface renders it as **"13–17"** through `PROFILE_KIND_LABELS`. #349 already removed a `Kind`
  * label from the rename screen on the same ground.
  *
  * So the message says what a person chooses between, in their words, and `profiles.test.ts` pins the

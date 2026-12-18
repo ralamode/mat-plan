@@ -78,12 +78,12 @@ describe('Home’s tiles name each athlete’s programs (FAM-1 15 PR 3)', () => 
     const list = within(screen.getByRole('list', { name: SETTINGS_COPY.athletes }));
     expect(
       list.getByRole('link', {
-        name: 'Athlete One Child',
+        name: 'Athlete One 13–17',
         description: PROGRAM_COPY.line([PROGRAM.name]),
       }),
     ).toBeTruthy();
     expect(
-      list.getByRole('link', { name: 'Athlete Two Child', description: NO_PROGRAM_YET_LINE }),
+      list.getByRole('link', { name: 'Athlete Two 13–17', description: NO_PROGRAM_YET_LINE }),
     ).toBeTruthy();
   });
 

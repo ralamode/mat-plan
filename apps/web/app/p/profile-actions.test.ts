@@ -1,4 +1,5 @@
 import {
+  CHOOSE_KIND_MESSAGE,
   E2E_SESSION_BYPASS_USER,
   PROFILE_KIND,
   PROFILE_KINDS,
@@ -640,11 +641,11 @@ describe('addAthleteAction (PROF-1 a-1w)', () => {
     expect(createAthlete).not.toHaveBeenCalled();
   });
 
-  /** The refusal copy must never print the stored value — a parent reads "Child", never `kid`. */
+  /** The refusal copy must never print the stored value — a parent reads "13–17", never `kid`. */
   it('the kind refusal is in the person’s words, not the column’s', async () => {
     const res = await addAthleteAction(initial, body({ kind: 'grown-up' }));
     const message = res.fieldErrors?.kind?.[0] ?? '';
-    expect(message).toBe('Choose Child or Adult.');
+    expect(message).toBe(CHOOSE_KIND_MESSAGE);
     for (const stored of PROFILE_KINDS) expect(message).not.toContain(stored);
   });
 });

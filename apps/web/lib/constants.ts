@@ -234,7 +234,7 @@ export const LANDING_COPY = {
  * The sign-in screen's copy (AUTH-1 1a, narrowed at 1d).
  *
  * `heading` names the MECHANISM rather than the product, and must not be a bare "Sign in":
- * `LANDING_COPY.signInCta` calls this "Household sign-in", so a screen saying "sign-in isn't
+ * `LANDING_COPY.signInCta` calls this "Sign in", so a screen saying "sign-in isn't
  * switched on" would contradict the button the reader tapped one screen earlier. Naming Google
  * separates them. ⚠️ It is the `<h1>` of the DARK state ONLY — when Clerk is configured the card
  * renders its own `<h1>` and this page deliberately yields rather than hiding the vendor's
@@ -1204,7 +1204,7 @@ export const ATHLETE_FORM_COPY = {
   /**
    * The add form's fieldset legend (PROF-1 a-1u).
    *
-   * ⚠️ **"Child or adult?", not "Who is this?"** — a UX lens's finding, and it is about what a screen
+   * ⚠️ **A legend that names the question ("Athlete’s age"; "Child or adult?" before 13+), not "Who is this?"** — a UX lens's finding, and it is about what a screen
    * reader says: the legend is announced with EVERY radio, so a user heard "Who is this? Child…", and
    * the answer to "who is this" is a **name**, which is the next field and outside this fieldset. The
    * legend has to name the question the radios actually answer.
@@ -1482,7 +1482,7 @@ export const ATHLETE_SWITCHER_LABEL = 'Switch athlete';
 /**
  * The app shell's nav rail (`UI-5`).
  *
- * 🔴 **`settings` is "Settings", deliberately NOT `SETTINGS_COPY.heading` ("Household settings").**
+ * 🔴 **`settings` is "Settings", deliberately NOT `SETTINGS_COPY.heading` ("Group settings").**
  * The archived day page, `/p/new` and `/edit` each render that phrase as a prose link, and two
  * visible links with the same accessible name on one page is the Playwright strict-mode collision
  * #333 already shipped once. ⚠️ This is the one place that reasoning lives — `nav-rail.tsx` and the

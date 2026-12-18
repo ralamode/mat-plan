@@ -288,7 +288,7 @@ function DayPreview({ selection }: { selection: PreviewSelection }) {
           why an archived athlete's day needs no line of its own from the day screen, and no
           `archived` field on the plan (maintainer, 2026-11-17: "One merged notice"). Shown here from
           the fixture's world, in the page's own words, so the state reads as it will. On the real
-          page "Household settings" is a link; the preview names it and links nowhere. */}
+          page "Group settings" is a link; the preview names it and links nowhere. */}
       {athlete.archived ? (
         <p className={`${NOTICE_CLASS} ${NAME_WRAP_CLASS}`}>
           {SETTINGS_COPY.archivedNotice(athlete.name)} {SETTINGS_COPY.heading}.

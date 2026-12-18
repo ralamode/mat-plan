@@ -312,7 +312,7 @@ test('a 40-character name does not overflow at 360px, on any surface that render
     // PROF-1 b. ⚠️ **Added because the first version of that chunk's own 360px test used the
     // 11-character seed name**, so the two new name renderers it introduced — the settings row and
     // the Undo result line — were measured against a name that could not overflow anything.
-    ['Household settings', SETTINGS_PATH],
+    ['Group settings', SETTINGS_PATH],
   ] as const) {
     await page.goto(path, { waitUntil: 'networkidle' });
     // The shared helper (`contexts.ts`) — this check existed inline here, privately in
@@ -357,7 +357,7 @@ test('a 40-character name does not overflow at 360px, on any surface that render
  * allowlist — it did not. The allowlist fails CLOSED, so there was no open redirect; what there was
  * is a parent sent silently to the wrong screen, from the one list they were working in.
  */
-test('Edit from Household settings returns to Household settings', async ({ page }) => {
+test('Edit from Group settings returns to Group settings', async ({ page }) => {
   await page.goto(SETTINGS_PATH, { waitUntil: 'networkidle' });
   await page.getByRole('link', { name: SETTINGS_COPY.editFor(SEED_PROFILE_2_NAME) }).click();
   await expect(page).toHaveURL(new RegExp(`${SEED_TWO}/edit\\?from=`));
@@ -505,14 +505,14 @@ test('an archived athlete’s day page links straight to the recovery', async ({
  * measures height. So the assertion has to be an explicit overflow check at the narrow width, with
  * the long name actually rendered, in both sections at once.
  */
-test('Household settings does not overflow at 360px, in both sections', async ({ page }) => {
+test('Group settings does not overflow at 360px, in both sections', async ({ page }) => {
   await page.setViewportSize(NARROW_VIEWPORT);
   await page.goto(SETTINGS_PATH, { waitUntil: 'networkidle' });
 
   // Archive one so both sections are populated for the same measurement.
   await archiveAthleteNamed(page, SEED_PROFILE_3_NAME);
 
-  await expectNoHorizontalOverflow(page, 'Household settings, both sections populated');
+  await expectNoHorizontalOverflow(page, 'Group settings, both sections populated');
 
   // Every control on the page still clears the tap bar at this width.
   // ⚠️ **No `if (count > 0)` guard, deliberately.** The first version skipped the measurement when a
@@ -960,7 +960,7 @@ test('the callout fits 360px with a 40-character name, and its choices clear the
  * Household settings has a way back on a phone, where there is no rail (maintainer, 2026-11-19).
  * `a11y.spec.ts`'s tap-target scan skips `<a>`, so this measures the link's height itself.
  */
-test('household settings has a ← Home link that reaches the picker at 360px', async ({ page }) => {
+test('group settings has a ← Home link that reaches the picker at 360px', async ({ page }) => {
   await page.setViewportSize(NARROW_VIEWPORT);
   await page.goto(SETTINGS_PATH, { waitUntil: 'networkidle' });
   const home = page.getByRole('link', { name: HOME_LINK, exact: true });
