@@ -13,9 +13,10 @@
 - **Gates:** `a13m` gates `a13c` (screen copy), `a13t` (the setup tick) and `m1b` (chunk 1's (f) to
   (k)); through `a13t` it gates the invite week.
 - **Queue:** chunk 1's order is (a), (d), (b), (c), (e), then `a13m`, then (f) to (k)
-  ([chunk 1 plan](./beta1-g1-chunk-1-migrations.md) § The queue). (e) goes first: its plan is
-  reviewed and its const (`STARTER_SLUGS`) is on `main`, while `a13m` waits on this plan. Nothing here
-  argues for moving it ahead. One unapplied migration on `main` at a time still holds.
+  ([chunk 1 plan](./beta1-g1-chunk-1-migrations.md) § The queue, amended by this PR: the order line,
+  an `a13m` row in "What waits for what", and (f) now waits on `a13m` seen applied). (e) goes first:
+  its plan is reviewed and its const (`STARTER_SLUGS`) is on `main`, while `a13m` waits on this plan.
+  Nothing here argues for moving it ahead. One unapplied migration on `main` at a time still holds.
 - _Roadmap alignment (2026-12-17): advances the 13+ direction (spec § Delta 10); gates `a13t` and,
   through it, the invite week. Checked against `ID-1`: the statement is something an adult says, not
   an age rule, so nothing is allowed or refused by it and keep-open item 5 holds. It sits on the
@@ -135,6 +136,14 @@ ALTER TABLE "household_members"
   - **Not mounted (no hit):** no promotion gate. The checklist is that no correction that binds an
     account (`household-claim`, `create-household`) runs between the merge and `migrate.yml`'s green
     run and M10's read.
+- **The rules for every letter apply.** One unapplied migration on `main` at a time; `migrate.yml`
+  and `migrate-preview.yml` green; then M10's read-only catalog read on production, recorded on the
+  PR: `information_schema.columns` shows both columns (`text` and `timestamp with time zone`,
+  nullable, no default), and `pg_constraint` shows both CHECKs with the definitions above. (f) waits
+  until that read matches.
+- **A failed apply is an incident, not a retry.** `migrate.yml` is re-dispatched by hand once the
+  cause is known ([runbooks](../runbooks.md) → "A pending migration wedges prod and the seed with it"); a fault in the shape itself is fixed
+  forward by a new migration, never by editing this one.
 - **Schema:** the two columns in `householdMembers` (`schema.ts`), with a docblock naming D1–D5, and
   the CHECKs as `check(...)` entries; the version CHECK's name exported as a const for
   `assertCheckCoversConst`. `drizzle-kit generate`, then hand-harden the SQL as above.
@@ -161,8 +170,9 @@ ALTER TABLE "household_members"
   a version, are refused; NULL/NULL is accepted (a claimed adult); `('v1', now())` is accepted;
   `assertCheckCoversConst` pins the version CHECK to `AGE_STATEMENT_VERSIONS`; the household erasure
   proof still leaves zero `household_members` rows with a statement set.
-- **Mutations** (numbers from the lane's block): one drops the pair CHECK, one drops the version
-  CHECK; `db:verify` goes RED on each.
+- **Mutations:** `799` drops the pair CHECK and `1004` drops the version CHECK; `db:verify` goes RED
+  on each. Both are this lane's (`760`–`799`, `1000`–`1009`); `772`–`777` and `783`–`788` look free
+  on disk but are (e) to (m)'s, and `1000`–`1003` are (c)'s.
 - `packages/shared`: a test pins `'v1'`'s wording, so an edit to shipped text fails.
 - Squawk, the forward-only guard, `snapshots:check`, the drift check and `migrate-upgrade` as usual.
 
