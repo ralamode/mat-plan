@@ -30,8 +30,8 @@
 ## Goal
 
 When an adult sets up a household, or joins one, the database keeps which version of the statement
-"I'm 18 or older, and everyone I add will be 13 or older" they ticked, and when. This PR's migration
-The migration PR adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change from this migration.
+"I'm 18 or older, and everyone I add will be 13 or older" they ticked, and when. The migration PR
+adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change from this migration.
 
 ## Decisions
 
@@ -215,20 +215,22 @@ ALTER TABLE "household_members"
   `household-claim` and `create-household`. Today `setupHouseholdAction` (`app/setup-actions.ts`) is
   imported by no page or route, so no request can reach the insert; chunk 2's integration mounts it,
   and that may merge before this migration does. So the migration PR's merge checklist is chosen at
-  merge time, by one check: `git grep -ln "setupHouseholdAction" origin/main -- apps/web/app` outside
-  `setup-actions*.ts` and tests.
-  - **Mounted (any hit):** the promotion gate, as (a), (b) and (e) carry it ([chunk 1
-    plan](./beta1-g1-chunk-1-migrations.md) § The queue, decided 2026-12-01): auto-promotion off
+  merge time, by one check: the import-pins guard's `SETUP_ACTIONS` rule
+  (`apps/web/test/program-imports.test.ts`, CI-enforced) on `origin/main`, which walks every import
+  form, where a text search would miss a namespace import or a sibling file.
+  - **Mounted (the rule names any importer):** the promotion gate, as (a), (b) and (e) carry it
+    ([chunk 1 plan](./beta1-g1-chunk-1-migrations.md) § The queue, decided 2026-12-01): auto-promotion off
     before the merge, promoted after `migrate.yml` and `migrate-preview.yml` are green and M10's
     catalog read matches, then auto-promotion back on.
-  - **Not mounted (no hit):** no promotion gate. The checklist is that no correction that binds an
-    account (`household-claim`, `create-household`) runs between the merge and `migrate.yml`'s green
+  - **Not mounted (the rule still reads `may: () => false`):** no promotion gate. The checklist is
+    that no correction that binds an account (`household-claim`, `create-household`) runs between the merge and `migrate.yml`'s green
     run and M10's read.
 - **The rules for every letter apply.** One unapplied migration on `main` at a time; `migrate.yml`
   and `migrate-preview.yml` green; then M10's read-only catalog read on production, recorded on the
   PR: `information_schema.columns` shows both columns (`text` and `timestamp with time zone`,
-  nullable, no default), and `pg_constraint` shows both CHECKs with the definitions above. (f) waits
-  until that read matches.
+  nullable, no default), and `pg_constraint` shows both CHECKs by name, `contype = 'c'` and
+  `convalidated` (Postgres reprints a CHECK's text, so the text is not matched). (f) waits until
+  that read matches.
 - **A failed apply is an incident, not a retry.** `migrate.yml` is re-dispatched by hand once the
   cause is known ([runbooks](../runbooks.md) → "A pending migration wedges prod and the seed with it"); a fault in the shape itself is fixed
   forward by a new migration, never by editing this one.
@@ -379,3 +381,26 @@ The remaining P2s and NITs not folded here go to the Beta 1 tech-debt tracker, n
    a setup with no statement, which is not an age.
 6. **Roles stay a shared const plus a CHECK.** Holds, and the version follows the same pattern: a
    shared const pinned by a CHECK.
+
+### Round 2 at `21cdcba6` (2026-12-17): the fixes only
+
+`db-safety-reviewer` and `privacy-reviewer` on Fable re-checked their own P1s; `correctness-reviewer`
+on Opus, which wrote none of the fixes, re-checked Codex's. P0 0 · P1 0: all six round-1 P1s are
+closed. New: P2 10 (one raised by two lenses, so 9 distinct), NIT 3 (one raised by two lenses).
+
+| Finding                                                         | Verdict     | Response                                                                    |
+| --------------------------------------------------------------- | ----------- | --------------------------------------------------------------------------- |
+| db N-1 = correctness N1 (the mount check is a text search)      | P2, folded  | The check is now the import-pins guard's `SETUP_ACTIONS` rule, CI-enforced  |
+| db N-3 (M10 matches a CHECK's text, which Postgres reprints)    | P2, folded  | M10 matches name, `contype` and `convalidated`                              |
+| correctness N3 (the Goal sentence kept half of its old text)    | P2, folded  | The stray words are gone                                                    |
+| db N-5 = correctness N4 (`a13m`'s row waits on its own M10)     | NIT, folded | Dropped from the row; (f)'s "seen applied" carries it                       |
+| correctness N2 (a no-tick setup retried across PR 5)            | P2, filed   | Tech-debt: "A setup sent with no tick and retried across 13+ PR 5's deploy" |
+| privacy N1 (two more notice lines) + round-1 also-found         | P2, filed   | Tech-debt: "The 13+ statement plan's notice edits leave out a sentence"     |
+| privacy N3 (re-review trigger 3) + round-1 also-found           | P2, filed   | Tech-debt: "13+ PR 5's document debts are not recorded"                     |
+| privacy N2 (`DEL-1` and a leaving adult's statement)            | P2, filed   | Tech-debt: "Keeping an adult's 13+ statement after they leave"              |
+| privacy N4 (D3's alternative and the refusal's trigger)         | P2, filed   | Tech-debt: "The 13+ statement plan understates the create-household…"       |
+| db N-2 (chunk 1's `2s` and deploy-window lists)                 | P2, filed   | Tech-debt: "Chunk 1's two-second and deploy-window lists"                   |
+| db N-4 (SQL label) + round-1 C7 (`:active`) + the `plan.md` row | NIT, filed  | Tech-debt: "Three small leftovers in the 13+ statement plan"                |
+
+The four folded points are one line of plan text each and need no re-check. The full reports are kept
+on the board.

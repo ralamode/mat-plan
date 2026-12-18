@@ -15,6 +15,88 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### A setup sent with no tick and retried across 13+ PR 5's deploy answers "invalid" instead of its first result (added 2026-12-17, the 13+ statement plan's re-check)
+
+- **What & why it's debt:** the 13+ statement plan (`docs/plans/beta1-audience-13-plus-statement.md`,
+  § The writers and readers) has 13+ PR 5 refuse a setup with no tick "before any write", which puts
+  the refusal at the zod edge, ahead of the replay check. If setup's screen is mounted before PR 5
+  (the milestone chart allows it), a setup sent with no tick whose response is lost, then retried
+  after PR 5 deploys, is refused as invalid rather than given its first answer.
+- **Impact:** breaks Backend rule 6 and the spec's replay contract for that one retry, the same way
+  the round-1 finding about a version bump did. Nobody can reach it until setup is mounted.
+- **Proposed fix:** in PR 5, refuse a missing version in the writer after the replay answer, or
+  record that setup is never mounted before the tick ships; add the case to PR 5's owed tests
+  either way.
+- **Severity:** medium (a contract break on a narrow retry path; owed by PR 5).
+
+### The 13+ statement plan's notice edits leave out a sentence, the retention row and the notice's companions (added 2026-12-17, the 13+ statement plan's review)
+
+- **What & why it's debt:** D4 names the notice's sentence on a removed member's hidden record
+  (`notice.md:191-193`), but not the next one, on an adult whose own sign-in is deleted
+  (`notice.md:194-195`, "the hidden record keeps its identifier"), nor the retention row
+  (`notice.md:276`, "Until your household is deleted"), and § Out of scope still says only D5's
+  phrase changes. D5's notice edit does not name its companions (the "Last updated" date and a
+  "What changed" entry), and the restore paragraph (`notice.md:476-481`) could say the statement is
+  not put back.
+- **Impact:** the migration PR could ship a notice that lists one of the things a hidden
+  membership keeps in one sentence and not in the next.
+- **Proposed fix:** the migration PR's notice edit covers all three sentences, the date and the
+  "What changed" entry, and the restore paragraph's line; § Out of scope is corrected.
+- **Severity:** low (plan text; the migration PR's privacy review reads the notice diff).
+
+### 13+ PR 5's document debts are not recorded in the inventory's re-review trigger 3 (added 2026-12-17, the 13+ statement plan's review)
+
+- **What & why it's debt:** every dark column since `0033` has an entry under the inventory's
+  re-review trigger 3 (`data-inventory.md:766-797`) naming what its first writer owes. The 13+
+  statement plan adds none, so PR 5's document debts are recorded nowhere: `notice.md:25-26` ("until
+  it is there, nobody can set up or join"), `data-inventory.md:33-35`, removing § 2's no-writer row
+  and a § 4 re-read. The plan's "Owed by 13+ PR 5" line lists tests only.
+- **Impact:** PR 5 can ship with the notice and inventory still saying no statement is written.
+- **Proposed fix:** the migration PR adds the trigger-3 entry, and the plan's owed list names the
+  document edits beside the tests.
+- **Severity:** low.
+
+### Keeping an adult's 13+ statement after they leave is not weighed against "another adult can delete their own data" (added 2026-12-17, the 13+ statement plan's re-check)
+
+- **What & why it's debt:** D4 keeps the statement on a removed adult's hidden membership until the
+  household is erased. `DEL-1` (`docs/plan.md`) decided "Another adult can delete their own data";
+  the statement is that adult's own, and the plan neither sets the two against each other nor
+  records it for the future removal writer.
+- **Impact:** an adult who leaves has no request that removes their statement.
+- **Proposed fix:** record the question for `DEL-1`'s removal writer, or ask the maintainer with
+  the plan's other open questions.
+- **Severity:** low (no writer exists yet).
+
+### The 13+ statement plan understates the create-household alternative and does not say what its refusal reads (added 2026-12-17, the 13+ statement plan's re-check)
+
+- **What & why it's debt:** D3's alternative is stated as "widens the notice", but it would also
+  change spec § Delta 10 item 4 and `SECURITY.md`'s 13+ bullet, and reverse the one-statement-per-adult
+  line. The recommended refusal "once the tick ships" does not say what the correction reads to know
+  that (for example, that a create admission has been used).
+- **Impact:** the maintainer's choice is made on a smaller picture than the real one.
+- **Proposed fix:** when the maintainer answers D3, the answer's commit states the full alternative
+  and the refusal's trigger.
+- **Severity:** low.
+
+### Chunk 1's two-second and deploy-window lists leave out the 13+ statement migration (added 2026-12-17, the 13+ statement plan's re-check)
+
+- **What & why it's debt:** chunk 1's plan (`beta1-g1-chunk-1-migrations.md`, the lock-timeout
+  list and the deploy-window list) still omits `a13m`, so "the rules for every letter apply" reads
+  as `5s` against the 13+ plan's `2s`; the 13+ plan also dropped its logging-window sentence.
+- **Impact:** two documents disagree on the migration's lock timeout and when it may merge.
+- **Proposed fix:** add `a13m` to both lists, and restore the logging-window line.
+- **Severity:** low.
+
+### Three small leftovers in the 13+ statement plan (added 2026-12-17, the 13+ statement plan's review)
+
+- **What & why it's debt:** the hand SQL block is labelled "what `generate` emits, hardened only"
+  but shows `timestamptz` and an unqualified upper-case CHECK; no `docs/plan.md` row links the plan
+  (it is linked from the milestone only); and the milestone chart's `a13m` bar was not decided as
+  `:active` now that its plan PR is open.
+- **Impact:** a reader of the plan or the chart is told something slightly off.
+- **Proposed fix:** relabel the SQL, add the backlog link, and set the bar in the migration PR.
+- **Severity:** nit.
+
 ### The temporary Christmas lights are still in the tree after the season (added 2026-12-17)
 
 - **What & why it's debt:** the 2026 Christmas lights (`components/seasonal/`,
