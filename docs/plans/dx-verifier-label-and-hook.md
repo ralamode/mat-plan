@@ -27,7 +27,7 @@ This PR makes both deterministic:
   merging a verifier pull request without the maintainer's recorded approval for its current head,
   approving one, approving the `verifier-change` environment, and the calls that would dismantle (b)
   or the label (the ruleset, branch protection, environments, the workflow, the label itself). An
-  edit to a verifier path is surfaced before it happens (Needs a decision 1).
+  edit to a verifier path is surfaced before it happens (a notice; decision 1).
 
 **What this does not close.** The hook is a guard on agents that run this repo's hooks, not a
 security boundary: a script run by name, `curl` with `gh auth token`, `node -e`, an existing `gh`
@@ -191,9 +191,12 @@ denied with "name the number". Value-taking flags (`-t`, `-b`, `-F`, `-A`, `--su
   agent can retry. GitHub then refuses the merge if the head moves after the check, which closes
   `git push && gh pr merge` in one command (C4, S3).
 - Not a verifier pull request → allow. A verifier pull request → the board:
-  `python3 -I <board>/tools/board.py approved <n> --head <sha>`, `<board>` the sibling
-  `<main repo folder>-board/`. Allowed only when its stdout is exactly `approved <n> <sha>` and it
-  exits 0 (NIT: `pr <n> next` also exits 0). No board, no such command, anything else → deny.
+  `python3 -I <board>/tools/board.py pr <n> approved`, `<board>` the sibling
+  `<main repo folder>-board/`. Allowed only when it exits 0 (an in-force `pr/<n>/approved` record
+  sourced from the maintainer, decision 2). No board, no such command (argparse exits 2), a timeout,
+  any other exit → deny. The record names no head: `--match-head-commit` binds the merge to the head
+  read here, but an approval given at an older head still counts after a push (residual, filed with
+  N2).
 
 **The approve.** `gh pr review --approve|-a` on a verifier pull request → deny (same lookup, no
 board).
@@ -210,8 +213,8 @@ checked with `unsafeRefDestination` (one matcher, not two).
 
 **Edit tools.** A path inside this repository that matches the list gets the notice (Needs a
 decision 1): no `permissionDecision` at all (an `allow` would skip the permission prompt and make the
-edit more permissive than today, review C12), only a `systemMessage` naming the path and the label.
-One constant, `EDIT_DECISION`, switches it to `ask`. The board folder and other repositories never
+edit more permissive than today, review C12), only a `systemMessage` naming the path and the label,
+in every session (decision 1). The board folder and other repositories never
 match. No network, no subprocess but `git`.
 
 **No escape hatch.** The siblings take a leading `MAT_PLAN_ALLOW_…=1`; this one does not, because an
@@ -293,11 +296,12 @@ About 450 changed lines of code and config, tests not counted.
 
 ## Needs a decision
 
-1. **Edit to a verifier path: a notice or an `ask`** (board #124, pending the maintainer). Built as
-   the notice behind `EDIT_DECISION`; either answer is a one-line change.
-2. **The board command** `board.py approved <n> --head <sha>`, printing exactly `approved <n> <sha>`
-   when an in-force `pr/<n>/approved` record sourced from the maintainer covers that head. The lab
-   adds it, read-only, outside `pr`'s locked write path; how a record names its head is the lab's.
+1. **Edit to a verifier path: a notice or an `ask`.** Answered _(maintainer, 2026-12-18, board
+   #124)_: a notice, in every session. The label, the environment's wait and the merge deny gate
+   the change before `main`. Built that way; the `ask` switch is gone.
+2. **The board command.** Answered _(maintainer, 2026-12-18)_: the lab adds `board.py pr <n>
+approved`, exit 0 when an in-force `pr/<n>/approved` record sourced from the maintainer exists,
+   otherwise 1. Until it ships, the hook denies every agent merge of a verifier pull request.
 3. **The approval record is written by agents** (review S1). The desk records the maintainer's word
    with `decide --source maintainer`, and nothing stops any agent from doing the same, so the one
    allow path is one an agent can open. The rule names that record as the control; part (d) is the

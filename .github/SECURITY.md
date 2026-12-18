@@ -562,7 +562,7 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
     digit-checked number and a literal; no secret, cache, artifact, install or setup step.
     `verifier-label.test.sh` lints it as an allowlist, and both files are verifier paths.
   - `.claude/hooks/guard-verifiers.mjs` denies an agent session's merge of a verifier PR without the
-    maintainer's recorded approval for its current head, its review approval, the `verifier-change`
+    maintainer's recorded approval (and unless it is pinned to the head the hook reads), its review approval, the `verifier-change`
     environment's approval, and the calls that would undo the gate (the ruleset, branch protection,
     environments, the two workflows and their runs, the label, a push to `main`).
   - **Accepted residuals.** The hook is best-effort, not a boundary: a script run by name, `curl`
@@ -570,7 +570,8 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
     gets past it. Its integrity check against `origin/main` catches a stale copy, not tampering: an
     agent can edit the main checkout's hook or move its local `origin/main` (plan review R1). A branch's own
     `.claude/settings.json`, or a local or user settings file, can drop the hook (plan review R2, S6; a tech-debt
-    row). The one allow path reads the board's approval record, which any agent can write (plan review S1). The
+    row). The one allow path is the board's approval record (`board.py pr <n> approved`), which any
+    agent can write (plan review S1) and which names no head, so an approval outlives a later push. The
     boundary for all of them is the agents' own GitHub identity _(the maintainer's call, not built)_.
 - **Committed Claude Code settings** (`.claude/settings.json`): stricter than "only hooks that no-op
   under CI". The file is **hash-pinned**, so ANY change, even a CI-no-op hook, fails the review

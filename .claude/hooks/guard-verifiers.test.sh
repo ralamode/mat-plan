@@ -61,9 +61,8 @@ cat >"$board" <<'EOF'
 import os, sys
 stub = os.environ["STUB"]
 open(os.path.join(stub, "board.argv"), "w").write(" ".join(sys.argv[1:]))
-out = open(os.path.join(stub, "board.out")).read() if os.path.exists(os.path.join(stub, "board.out")) else ""
-sys.stdout.write(out)
-sys.exit(int(open(os.path.join(stub, "board.rc")).read()) if os.path.exists(os.path.join(stub, "board.rc")) else 0)
+# Exit 1 (no approval) unless board.rc says otherwise.
+sys.exit(int(open(os.path.join(stub, "board.rc")).read()) if os.path.exists(os.path.join(stub, "board.rc")) else 1)
 EOF
 
 # A pull request: <labels json> <changed_files> [file rows…]
@@ -111,7 +110,7 @@ vg "merge --admin" "$wt" "gh pr merge 5 --admin --match-head-commit $H" deny
 vg "merge by URL" "$wt" "gh pr merge https://github.com/o/r/pull/5 --match-head-commit $H" allow
 vg "a value flag is not the number" "$wt" "gh pr merge -t 5 --match-head-commit $H" deny
 pr '["verifier-change"]' 1 '["docs/x.md",null]'
-vg "merge a labelled verifier PR, no board answer" "$wt" "gh pr merge 5 --match-head-commit $H" deny
+vg "merge a labelled verifier PR the board does not approve" "$wt" "gh pr merge 5 --match-head-commit $H" deny
 pr '[]' 1 '[".github/scripts/x.sh",null]'
 vg "merge an unlabelled PR that changes a verifier" "$wt" "gh pr merge 5 --match-head-commit $H" deny
 pr '[]' 1 '["tmp/x.mjs",".claude/hooks/x.mjs"]'
@@ -119,16 +118,11 @@ vg "merge a PR that renames a file out of a verifier path" "$wt" "gh pr merge 5 
 pr '[]' 3001 '["docs/x.md",null]'
 vg "merge a PR whose file list came back short" "$wt" "gh pr merge 5 --match-head-commit $H" deny
 pr '["verifier-change"]' 1 '["docs/x.md",null]'
-printf 'approved 5 %s\n' "$H" >"$tmp/gh/board.out"
-vg "merge a verifier PR the board approves for this head" "$wt" "gh pr merge 5 --match-head-commit $H" allow
-[ "$(cat "$tmp/gh/board.argv")" = "-I $board approved 5 --head $H" ] 2>/dev/null ||
-  grep -qx "approved 5 --head $H" "$tmp/gh/board.argv" && ok "the board is asked for this PR and head" || bad "board argv" "$(cat "$tmp/gh/board.argv")"
-printf 'approved 5 1111111111111111111111111111111111111111\n' >"$tmp/gh/board.out"
-vg "the board approves another head" "$wt" "gh pr merge 5 --match-head-commit $H" deny
-printf 'pr 5 next: merge\n' >"$tmp/gh/board.out"
-vg "the board exits 0 with other text" "$wt" "gh pr merge 5 --match-head-commit $H" deny
-printf 'approved 5 %s\n' "$H" >"$tmp/gh/board.out" && echo 1 >"$tmp/gh/board.rc"
-vg "the board prints the answer but exits 1" "$wt" "gh pr merge 5 --match-head-commit $H" deny
+rm -f "$tmp/gh/board.argv" && echo 0 >"$tmp/gh/board.rc"
+vg "merge a verifier PR the board approves (exit 0)" "$wt" "gh pr merge 5 --match-head-commit $H" allow
+grep -qx "pr 5 approved" "$tmp/gh/board.argv" && ok "the board is asked \`pr 5 approved\`" || bad "board argv" "$(cat "$tmp/gh/board.argv")"
+echo 2 >"$tmp/gh/board.rc"
+vg "the board refuses the command (exit 2, not yet shipped)" "$wt" "gh pr merge 5 --match-head-commit $H" deny
 mv "$board" "$board.off"
 rm -f "$tmp/gh/board.rc"
 vg "no board" "$wt" "gh pr merge 5 --match-head-commit $H" deny
@@ -280,10 +274,6 @@ vg "edit an ordinary file" "$wt" "$wt/docs/x.md" allow Edit
 vg "edit in the board folder" "$wt" "$tmp/repo-board/tools/board.py" allow Edit
 vg "edit outside every repository" "$wt" "$tmp/x/package.json" allow Write
 vg "edit another repository's workflow" "$wt" "$other/.github/workflows/x.yml" allow Edit
-sed 's/^const EDIT_DECISION = null;/const EDIT_DECISION = '"'ask'"';/' "$hook" >"$tmp/ask.mjs"
-cp "$tmp/ask.mjs" "$hook"
-vg "EDIT_DECISION = 'ask' asks" "$wt" "$wt/.github/scripts/x.sh" ask Edit
-git -C "$repo" checkout -q -- .claude/hooks/guard-verifiers.mjs
 
 scratch_git_unchanged || fails=$((fails + 1))
 echo "guard-verifiers: $pass passed, $fails failed"

@@ -247,7 +247,7 @@ Deletion: [runbooks.md](./docs/runbooks.md) → "Delete a household and everyone
     docs-only rule skips waiting for CI, never the hooks.
   - **Verifier changes are the maintainer's to merge:** on a PR that changes a verifier (CI labels
     it `verifier-change`), `.claude/hooks/guard-verifiers.mjs` denies an agent's review approval, and
-    its merge unless the maintainer's approval is recorded for that head; best-effort, not a boundary
+    its merge unless the maintainer's approval is recorded on the board; best-effort, not a boundary
     (SECURITY.md → Supply chain).
 - **Before running two tracks at once, run the rubric** in
   [docs/parallel-work.md](./docs/parallel-work.md). Gate 1 — disjoint file globs, **feature guides

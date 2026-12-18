@@ -19,8 +19,9 @@
  * or a command run in another repository's directory, is left alone):
  *   - `gh pr merge` without a number or URL, or without `--match-head-commit` equal to the head read
  *     here; `--auto` and `--admin` always; a verifier pull request (labelled, a changed file on
- *     origin/main's list, or a file list GitHub returned short) unless the board answers exactly
- *     `approved <n> <sha>` to `board.py approved <n> --head <sha>`;
+ *     origin/main's list, or a file list GitHub returned short) unless `board.py pr <n> approved`
+ *     exits 0 (an in-force approval record sourced from the maintainer; board decision
+ *     pr/ops-checks-4/answers). Until the board has that command, every such merge is denied;
  *   - `gh pr review --approve` on a verifier pull request;
  *   - `gh api` writes to the merge, review, deployment, environment, ruleset, branch-protection,
  *     workflow-disable, Actions-permission and refs/heads/main endpoints; to a `verifiers` or
@@ -30,8 +31,8 @@
  *     two workflows, cancelling, re-running or deleting their runs, `gh alias set|import`;
  *   - `git push` from this repository to `main` (any refspec form, `--all`, `--mirror`, a bare push
  *     from `main`).
- * An Edit/Write to a verifier path in this repository gets a notice (no decision), or `ask` when
- * EDIT_DECISION says so.
+ * An Edit/Write to a verifier path in this repository gets a notice (a system message, no
+ * decision), in every session (maintainer, 2026-12-18).
  *
  * Failure: malformed input, or an error before anything guarded is recognized, allows (as the
  * sibling guards do). Once a command is recognized as guarded, every failure denies: a lookup that
@@ -47,9 +48,6 @@
 const live = !process.env.CI && !process.env.GITHUB_ACTIONS;
 if (!live) process.exit(0);
 
-/** null: an Edit to a verifier path gets a notice and no decision. 'ask': a permission prompt.
- * Pending the maintainer (board question ops-checks-4). */
-const EDIT_DECISION = null;
 const DEADLINE_MS = 12_000;
 const CALL_CAP_MS = 6_000;
 const VERIFIER_WORKFLOWS = ['verifiers', 'verifier-label'];
@@ -326,13 +324,12 @@ const verifierPaths = () =>
     mods.url.pathToFileURL(mods.path.join(us().main, '.github/scripts/verifier-paths.mjs')).href
   );
 
-async function boardApproves(n, head) {
+/** Exit 0 from `board.py pr <n> approved` is the approval; any other exit, a timeout or no board
+ * denies. The record is not bound to a head: --match-head-commit binds the merge to the head read here. */
+async function boardApproves(n) {
   const tool = mods.path.join(us().board, 'tools', 'board.py');
   if (!mods.fs.existsSync(tool)) return false;
-  const out = await run('python3', ['-I', tool, 'approved', n, '--head', head], {
-    allowFail: true,
-  });
-  return out !== null && out.replace(/\n$/, '') === `approved ${n} ${head}`;
+  return (await run('python3', ['-I', tool, 'pr', n, 'approved'], { allowFail: true })) !== null;
 }
 
 async function runIsVerifiers(runId) {
@@ -401,7 +398,7 @@ async function checkGh(inv, command) {
     if (!want) deny('add --match-head-commit <the head sha> to gh pr merge');
     const { head, verifier } = await prState(n);
     if (want !== head) deny(`--match-head-commit is not #${n}'s head (${head})`);
-    if (verifier && !(await boardApproves(n, head)))
+    if (verifier && !(await boardApproves(n)))
       deny(
         `#${n} changes a verifier: only the maintainer merges it (no approval in force for ${head})`,
       );
@@ -627,19 +624,7 @@ async function main() {
     const list = gitSync(us().main, 'show', 'origin/main:.github/verifier-paths') ?? '';
     if (!vp.matches(vp.parseList(list), [hit.rel]).length) return;
     const msg = `${hit.rel} is a verifier path: a pull request that changes it is labelled ${vp.VERIFIER_LABEL} and waits on the maintainer's approval; only the maintainer merges it.`;
-    process.stdout.write(
-      JSON.stringify(
-        EDIT_DECISION === 'ask'
-          ? {
-              hookSpecificOutput: {
-                hookEventName: 'PreToolUse',
-                permissionDecision: 'ask',
-                permissionDecisionReason: msg,
-              },
-            }
-          : { systemMessage: msg },
-      ),
-    );
+    process.stdout.write(JSON.stringify({ systemMessage: msg }));
     return;
   }
   if (typeof ti.command !== 'string') return;
