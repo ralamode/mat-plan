@@ -120,49 +120,12 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   reads the link instead of asking.
 - **Severity:** medium (another household member, never outside the household).
 
-### A household deletion does not tell its adult athletes (added 2026-12-17, #1123's review)
-
-- **What & why it's debt:** "Delete a household" tells the other owners on day 0, never an adult
-  athlete who is not an owner, though the deletion erases their training record. An owner's request
-  about one adult's profile now tells that adult (#1123); the household case was not asked.
-- **Proposed fix:** ask the maintainer; the next erasure PR writes the answer into the runbook and
-  the notice.
-- **Severity:** medium (an adult's record can go on another adult's word, with no notice to them).
-
-### The inventory says an athlete erasure's household comes from the requester's sign-in (added 2026-12-17, #1123's review)
-
-- **What & why it's debt:** `docs/privacy/data-inventory.md` (the athlete entry in §8's ledger
-  paragraph, and the 2026-12-07 `PRIV-3` 3-ii note) says the household id is read "from the
-  requester's own sign-in membership". For an adult's own request it is read from the confirming
-  owner's membership, and an adult with no account has none.
-- **Proposed fix:** name the confirming owner as the source in both places, and the runbook's
-  matching lines in "Erase one athlete".
-- **Severity:** low (the operator follows the runbook's step, which reads the owner's).
-
-### An archived athlete's export: the notice says it works, the runbook says it does not (added 2026-12-17, #1123's review)
-
-- **What & why it's debt:** `docs/privacy/notice.md` → "What the export does not yet include" says
-  "An archived athlete still exports" and, a paragraph later, "a hidden profile can no longer be
-  exported". `docs/runbooks.md` → "Erase one athlete" step 1 says "A hidden (archived) athlete has
-  no in-app export". Archived and hidden read as one state in two places and two in the third.
-- **Proposed fix:** read the export route for which state still exports, then make the notice and
-  the runbook say the same thing.
-- **Severity:** low (the runbook offers the full copy either way).
-
-### "Their own verified channel" is undefined in "Delete a household" step 1 (added 2026-12-17, #1123's review)
-
-- **What & why it's debt:** `docs/runbooks.md` → "Delete a household" step 1 sends an adult non-owner's full
-  copy "on their own verified channel", a phrase "Erase one athlete" no longer defines since its
-  adult arm moved to the sign-in address. The household section's preconditions already route an
-  adult who is not an owner to the maintainer, so the gap is wording.
-- **Proposed fix:** say "the address their sign-in account uses", as "Erase one athlete" does.
-- **Severity:** low (wording; the routing is safe).
-
 ### A request stopped for the maintainer has no time bound and no stated outcomes (added 2026-12-17, #1123's review)
 
 - **What & why it's debt:** `docs/runbooks.md` → "Erase one athlete" Precondition 1 and the ledger's
   retention lines stop a request about an adult with no sign-in account, or one not `here: live` in
-  the household, for the maintainer to decide case by case. Nothing says how long it may wait or
+  the household, for the maintainer to decide case by case. Since 2026-12-18 "Delete a household"
+  does the same for a whole household with such an adult athlete. Nothing says how long it may wait or
   what the decision can be, so its ledger entry and the requester's address are kept with no date
   limit, and the requester is told nothing about the wait.
 - **Proposed fix:** name the outcomes (erase under a stated check, or cancel and delete the entry

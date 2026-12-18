@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-17. This is a beta."
+            "text": "Last updated: 2026-12-18. This is a beta."
           }
         ]
       }
@@ -1824,7 +1824,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "About 14 days: from the request until the restore point is deleted (the 7-day pause, then 7 days). Sooner if you cancel. Up to 7 days longer while our last check before the deletion waits for an answer; with none, the request lapses and the address goes. Longer while something on our side holds the deletion up, and, with no fixed limit, while another owner's objection waits on the maintainer."
+            "text": "About 14 days: from the request until the restore point is deleted (the 7-day pause, then 7 days). Sooner if you cancel. Up to 7 days longer while our last check before the deletion waits for an answer; with none, the request lapses and the address goes. Longer while something on our side holds the deletion up, and, with no fixed limit, while another owner's or an adult athlete's objection, or an athlete 18 or older with no sign-in, waits on the maintainer."
           }
         ]
       },
@@ -2367,7 +2367,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Household settings"
+            "text": "Group settings"
           }
         ]
       },
@@ -2398,13 +2398,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "export before you delete anything"
+            "text": "export before you ask for a deletion"
           }
         ]
       },
       {
         "k": "text",
-        "text": ": a hidden profile can no longer be exported\neven though it is still in the database, and once an athlete is erased there is nothing left to export."
+        "text": ": once an athlete is erased there is nothing left to\nexport."
       }
     ]
   },
@@ -2444,7 +2444,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " who has the link or who looks in Household settings, and the owner can still export them. "
+        "text": " who has the link or who looks in Group settings, and the owner can still export them. "
       },
       {
         "k": "strong",
@@ -2820,7 +2820,20 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " at the address they sign in with:\nwhat was asked, the date, and that replying objects. We do not tell them who asked. An objection\npauses the deletion and goes to the maintainer, who decides whether it goes ahead, with a new\ndate, or is cancelled."
+              "text": " at the address they sign in with:\nwhat was asked, the date, and that replying objects. We do not tell them who asked. "
+            },
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Each athlete\n18 or older who is not an owner is told the same way."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " An objection from any of them pauses the\ndeletion and goes to the maintainer, who decides whether it goes ahead, with a new date, or is\ncancelled. If one of those athletes has no sign-in to the household, we cannot tell them this way,\nso the request waits on the maintainer, who decides before anything happens."
             }
           ]
         }
@@ -2931,7 +2944,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " deleting, so\nthat a deletion obtained with an owner's email could be put right for that owner; then it is\ndeleted too. For a household's deletion, or an owner's request about any one athlete, every other owner's protection, and, when an owner asks about one athlete 18 or older, that athlete's, is the message they get on the day\nit is asked: object before the date. ⚠️ "
+              "text": " deleting, so\nthat a deletion obtained with an owner's email could be put right for that owner; then it is\ndeleted too. For a household's deletion, or an owner's request about any one athlete, the protection of every other owner, and of each athlete 18 or older it would erase, is the message they get on the day\nit is asked: object before the date. ⚠️ "
             },
             {
               "k": "strong",
@@ -3653,6 +3666,19 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
+            "text": "2026-12-18:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " re-reviewed against deleting a whole household that has adult athletes: each athlete 18 or older who is not an owner is now told the same day, as the other owners are, and can object; one with no sign-in to the household makes the request wait on the maintainer, and the asking owner's address is kept while it waits. Nothing new is stored. The settings screen is named as the app now names it, and the line on exporting says what an export before a deletion is for.\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
             "text": "Previously re-reviewed 2026-11-03"
           }
         ]
@@ -3706,6 +3732,100 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "k": "text",
         "text": "."
       }
+    ]
+  },
+  {
+    "k": "h2",
+    "children": [
+      {
+        "k": "text",
+        "text": "What changed on 18 December 2026"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "When an owner asks to delete the whole household, each athlete 18 or older who is not an owner is\ntold too,"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " the same day, at the address they sign in with, and can object, which pauses the\ndeletion until the maintainer decides. Until now only the other owners were told."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "If one of those athletes has no sign-in to the household, the request waits on the maintainer"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": "\nbefore anything happens, and the address of the owner who asked is kept while it waits."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "\"Household settings\" is now \"Group settings\","
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " the name on the screen."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "An archived athlete can still be exported."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " A line that could be read as saying otherwise is\ngone."
+            }
+          ]
+        }
+      ]
     ]
   },
   {
