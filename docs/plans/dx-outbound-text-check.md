@@ -247,38 +247,40 @@ post, and pushes are not checked for listed terms (docs/runbooks.md → "Scan ev
 1)"_. It loads `scan-refs.mjs` with a dynamic import inside a `try`: a failure there
 costs this one line, not the whole briefing.
 
-**What this means for a contributor.** An agent that runs this repository's hooks on a machine with no list
-cannot post to this repository at all. The person posts from their own terminal, where no hook runs, or writes a
+**What this means for a contributor.** In a clone whose `origin` is this repository, an agent that runs its
+hooks on a machine with no list cannot post to it at all. The person posts from their own terminal, where no hook runs, or writes a
 list of their own. It needs at least one real term: the scan treats a list with none as an error. The runbook
 says both.
 
 ### 7. `publish-screenshots.ts`
 
-Its one `gh pr comment` goes through `gh-post.mjs`. With `--comment`, `--note` is checked with the `check` verb
-**before** the images are uploaded, so a refused note, or a machine with no list, leaves nothing published. Without
+Its one `gh pr comment` goes through `gh-post.mjs`. With `--comment`, the `check` verb
+runs on the whole comment text (heading, note if there is one, file names; the image addresses do not exist yet)
+**before** the script's first write, so a refused text, or a machine with no list, leaves nothing published. Without
 `--comment` it prints the text for a person to post, as today. The call keeps the script's environment
 without `GH_TOKEN` and `GITHUB_TOKEN`, which it removes on purpose. Its API reads and uploads stay.
 
 ## File-by-file changes
 
-| PR  | Path                                                      | Change | What & why                                                                                                                                                                                                    |
-| --- | --------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `.github/scripts/scan-refs.mjs`, `scan-refs.test.sh`      | EDIT   | `--text` (§1); header and `parseArgs`; `--text` with any other option is an error; a set variable with no file exits 2 in every mode                                                                          |
-| 1   | `.github/scripts/gh-post.mjs`, `gh-post.test.sh`          | NEW    | §2                                                                                                                                                                                                            |
-| 1   | `.github/mermaid-check/check-mermaid.mjs`, its `.test.sh` | EDIT   | §3, and one case that runs the real checker through `gh-post.mjs`                                                                                                                                             |
-| 1   | `.github/mermaid-check/pnpm-workspace.yaml`               | EDIT   | its comment says only the workflow installs these packages; name the main checkout's copy too                                                                                                                 |
-| 1   | `package.json`                                            | EDIT   | `guards:test` gains `gh-post.test.sh`                                                                                                                                                                         |
-| 1   | `.github/SECURITY.md` → Supply chain                      | EDIT   | where Mermaid's packages now run, and what confines them                                                                                                                                                      |
-| 1   | `docs/runbooks.md` → "Scan every ref…"                    | EDIT   | the list also serves posts, which need it; what a contributor without one does (§6); any phrase that must not be public goes under `[third-party]`, and comes out when it becomes public; the install command |
-| 1   | `.github/PULL_REQUEST_TEMPLATE.md`                        | EDIT   | its note that CI does not catch contrast, which §3 makes false                                                                                                                                                |
-| 1   | `docs/lessons.md`, a changelog fragment                   | EDIT   | the Mermaid entry says where the check now runs                                                                                                                                                               |
-| 2   | `.claude/hooks/guard-verifiers.mjs`, its `.test.sh`       | EDIT   | §4                                                                                                                                                                                                            |
-| 2   | `.claude/hooks/guard-main-checkout.mjs`, `hooks.test.sh`  | EDIT   | `invocations()` reports a call's `GH_REPO`                                                                                                                                                                    |
-| 2   | `.claude/hooks/session-context.mjs`, `hooks.test.sh`      | EDIT   | §6; `scan-refs.mjs` exports the path rule                                                                                                                                                                     |
-| 2   | `ship-pr` (`:155`), `review-pr` (`:274`), the PR template | EDIT   | the posting commands they give                                                                                                                                                                                |
-| 2   | `apps/web/scripts/publish-screenshots.ts`                 | EDIT   | §7                                                                                                                                                                                                            |
-| 2   | `AGENTS.md`                                               | EDIT   | "Outbound writes…" names the post check beside the push scan, and that a missing list stops a post but not a push; "Hooks always run" gains one sentence                                                      |
-| 2   | `.github/SECURITY.md`, a changelog fragment               | EDIT   | the gaps below, beside #1129's residuals                                                                                                                                                                      |
+| PR  | Path                                                                              | Change | What & why                                                                                                                                                 |
+| --- | --------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `.github/scripts/scan-refs.mjs`, `scan-refs.test.sh`                              | EDIT   | `--text` (§1); header and `parseArgs`; `--text` with any other option is an error; a set variable with no file exits 2 in every mode                       |
+| 1   | `.github/scripts/gh-post.mjs`, `gh-post.test.sh`                                  | NEW    | §2                                                                                                                                                         |
+| 1   | `.github/mermaid-check/check-mermaid.mjs`, its `.test.sh`                         | EDIT   | §3, and one case that runs the real checker through `gh-post.mjs`                                                                                          |
+| 1   | `.github/mermaid-check/pnpm-workspace.yaml`                                       | EDIT   | its comment says only the workflow installs these packages; name the main checkout's copy too                                                              |
+| 1   | `package.json`                                                                    | EDIT   | `guards:test` gains `gh-post.test.sh`                                                                                                                      |
+| 1   | `.github/SECURITY.md` → Supply chain                                              | EDIT   | where Mermaid's packages now run, and what confines them                                                                                                   |
+| 1   | `docs/runbooks.md` → "Scan every ref…"                                            | EDIT   | `gh-post.mjs` needs the list too; any phrase that must not be public goes under `[third-party]`, and comes out when it becomes public; the install command |
+| 1   | `.github/PULL_REQUEST_TEMPLATE.md`, `ship-pr` (`:167`), `pr-mermaid.yml`'s header | EDIT   | each sentence that says the check misses contrast, or only parses, which §3 makes false; no posting command changes here                                   |
+| 1   | `docs/lessons.md` (`:243`), a changelog fragment                                  | EDIT   | the Mermaid entry says where the check now runs, and that it catches contrast                                                                              |
+| 2   | `.claude/hooks/guard-verifiers.mjs`, its `.test.sh`                               | EDIT   | §4                                                                                                                                                         |
+| 2   | `.claude/hooks/guard-main-checkout.mjs`, `hooks.test.sh`                          | EDIT   | `invocations()` reports a call's `GH_REPO`                                                                                                                 |
+| 2   | `.claude/hooks/session-context.mjs`, `hooks.test.sh`                              | EDIT   | §6; `scan-refs.mjs` exports the path rule                                                                                                                  |
+| 2   | `ship-pr` (`:155`), `review-pr` (`:274`), the PR template                         | EDIT   | the posting commands they give                                                                                                                             |
+| 2   | `apps/web/scripts/publish-screenshots.ts`                                         | EDIT   | §7                                                                                                                                                         |
+| 2   | `docs/runbooks.md` → "Scan every ref…"                                            | EDIT   | what a contributor with no list does (§6)                                                                                                                  |
+| 2   | `AGENTS.md`                                                                       | EDIT   | "Outbound writes…" names the post check beside the push scan, and that a missing list stops a post but not a push; "Hooks always run" gains one sentence   |
+| 2   | `.github/SECURITY.md`, a changelog fragment                                       | EDIT   | the gaps below, beside #1129's residuals                                                                                                                   |
 
 `review-post.sh`, `open-or-comment-issue.sh` and `ci.yml`'s own `gh` calls run in Actions, where there is
 no term list and the hook is off. They do not change.
@@ -323,9 +325,11 @@ never called, because a script that fails for any reason also never calls it.
 - **Hook:** each refused form, spelled long, short, joined (`-Fbody.md`, `--body=x`) and behind `env` and
   `bash -c`; each allowed form in Acceptance 8, **paired with a denied twin** that differs only in the
   part that decides; `-R` naming another repository; a call from another repository's directory; a
-  message holding the words `gh pr comment` inside quotes is not refused, and neither is `gh pr merge --subject`. Text that names another
+  message holding the words `gh pr comment` inside quotes is not refused, and neither is `gh pr merge 5 --squash --match-head-commit <head> --subject … --body …` on an ordinary pull request (its denied twin drops `--match-head-commit`, #1129's rule). Text that names another
   repository stays refused: a closing comment with a link to it, `--comment` the same, a `--body` and a
   heredoc holding `GH_REPO=`. #1129's own cases pass unchanged, plus one for `updateBranchProtectionRule`, which a whole-word match would let through, and one allowed `updatePullRequestBranch`.
+- **`publish-screenshots.ts`:** with `--comment`, no list and no note, and with a listed term in a file name, the stub
+  `gh` sees no upload and no comment.
 - **After PR 2 merges, by hand:** one real comment through the script, and one refused direct `gh pr
 comment` in a live session.
 
@@ -354,9 +358,11 @@ Best-effort for agents that run this repository's hooks, not a boundary:
 - **What the scan cannot see:** images and their file names; a term spelled with HTML entities, zero-width
   characters or look-alike letters, joined by `-`, `_` or `.`, or broken by a quote marker (`>`) at a line
   start. These are the ref scan's own limits.
-- **The subject and body given to `gh pr merge`**, by any route. They are allowed and not checked, and they are
+- **The subject and body given to `gh pr merge`**. They are allowed and not checked, and they are
   permanent on `main`. Without them the squash text is the title, or the single commit's subject, followed by the
   commit messages; the title was checked when it was posted, and the push scan read the messages.
+- **A clone of a fork.** The hook reads "this repository" from `origin`, so there a direct post to this one counts as
+  another repository's and is not refused.
 - **A list that is short, old or filler** counts as a list: the scan cannot tell. And with no list, a push is
   still not checked; only posts stop.
 - **Whose copy runs:** nothing compares the script or the checkers with `origin/main`, so a worktree's older
@@ -444,3 +450,11 @@ confined checker is proven on CI's Node first (F4).
 Answers 1 and 2 confirm the plan. Answer 3 takes `gh pr merge` out of §4 and into Known gaps. Answer 4 changes
 Acceptance 6, §1, §2, §6, §7 and the no-list tests, and moves every step that sends an agent to the script from PR 1
 to PR 2, with the list's presence as PR 2's condition to merge. The rows above stay as they were written.
+
+### Last re-check: P0 0 · P1 0 · P2 6
+
+The correctness lens read F1 to F3's fixes and the answers' edits as one round (`a5e77b65..9e2ab745`). F1, F2 and F3
+are closed. The six P2s hold and are taken in the text: the whole comment is checked before an upload, with two
+cases (R1); PR 1 corrects every sentence that says CI misses contrast (R2); the contributor paragraph reaches the
+runbook in PR 2 (R3); a fork's clone is named as a gap (R4); the allowed merge case is one #1129 allows (R5); "by any
+route" is gone, because #1129 refuses a merge through the API (R6).
