@@ -388,6 +388,7 @@ function main(argv) {
     input: bytes ?? undefined,
     stdio: [bytes ? 'pipe' : 'ignore', 'inherit', 'inherit'],
   });
+  if (r.error?.code === 'ENOENT') throw new Stop(STOPPED, 'gh is not on PATH; nothing was posted');
   if (r.status === null)
     throw new Stop(
       STOPPED,

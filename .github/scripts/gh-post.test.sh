@@ -230,7 +230,7 @@ printf "console.log('fine');\n" >"$M/check-mermaid.mjs"
 run pr comment 5 -F "$T/diagram.md"; refused 'a checker that exits 0 without its summary line' 2 'the Mermaid check could not run'
 printf "console.log('1 mermaid block(s), 0 failing');\nprocess.exitCode = 3;\n" >"$M/check-mermaid.mjs"
 run pr comment 5 -F "$T/diagram.md"; refused 'a checker that prints 0 failing and fails' 2 'the Mermaid check could not run'
-# With a limit of 3 s. If SIGTERM were sent, this checker would end by itself at 8 s and pass.
+# With a limit of 3 s. If SIGTERM were sent, this checker would run to 8 s and be reported as ETIMEDOUT.
 printf "process.on('SIGTERM', () => {});\nsetTimeout(() => console.log('1 mermaid block(s), 0 failing'), 8000);\n" >"$M/check-mermaid.mjs"
 broken "$S/gh-post.mjs" 'const CHECK_TIMEOUT_MS = 30_000;' 'const CHECK_TIMEOUT_MS = 3_000;'
 run pr comment 5 -F "$T/diagram.md"; refused 'a checker that ignores SIGTERM is stopped at the limit' 2 'the Mermaid check could not run (SIGKILL'; mended
@@ -252,6 +252,12 @@ export GH_STUB_KILL=1
 run pr comment 5 "${C[@]}"
 if [ "$code" = 2 ] && [ -e "$GH.args" ] && printf '%s' "$OUT" | grep -qF 'gh did not finish (SIGKILL); check whether it posted'; then ok 'a gh that is killed says the text may be posted'; else no 'a gh that is killed says the text may be posted'; fi
 unset GH_STUB_KILL
+# A PATH with node and git only: the scan needs git, and CI's gh sits in /usr/bin beside it.
+mkdir "$T/no-gh"
+for tool in node git; do printf '#!/bin/sh\nexec "%s" "$@"\n' "$(command -v "$tool")" >"$T/no-gh/$tool"; chmod +x "$T/no-gh/$tool"; done
+rm -f "$GH.args"
+OUT="$(cd "$FROM" && PATH="$T/no-gh" node "$SCRIPT" pr comment 5 "${C[@]}" 2>&1)"; code=$?
+refused 'no gh on PATH' 2 'gh is not on PATH; nothing was posted'
 run check --title T -F "$T/diagram.md"
 if [ "$code" = 0 ] && [ ! -e "$GH.args" ] && [ "$OUT" = 'gh-post: the checks pass; nothing was posted' ]; then ok 'check passes and posts nothing'; else no 'check passes and posts nothing'; fi
 
