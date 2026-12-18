@@ -22,9 +22,18 @@ import { sessionUserOrNull } from '@/lib/dal/session';
 import {
   checkMutationLimit,
   MUTATION_RATE_LIMIT,
+  ROW_WRITE_RATE_LIMIT,
   type MutationLimitPolicy,
 } from '@/lib/rate-limit';
 
+import {
+  EXCLUDED_ACTIONS,
+  HOUSEHOLD_ACTIONS,
+  PRINCIPAL_ACTIONS as PINNED_PRINCIPAL_ACTIONS,
+  REPLAYED_ACTIONS,
+  ROW_WRITE_LIMIT_ACTIONS,
+  WRITER_FNS,
+} from './action-pins';
 import { loadActionRegistry, registryFileFor } from './action-registry';
 import { code, exportedActionNames, USE_SERVER_RE, WEB_DIR } from './source-scan';
 
@@ -322,32 +331,117 @@ type MatrixOptions<R extends ActionRegistry> = {
  * @param opts.profileId the profile id the valid bodies carry; the wrong-household row asserts the
  *   ownership lookup was made with it.
  * @param opts.principal the user id the calling file's session mock answers with.
+ * @param opts.module the module under test as `import * as actions`, so each binding's `fn` can be
+ *   checked to be the module's own export of that name (DX-21).
  */
 export function describeActionMatrices<R extends ActionRegistry>(
-  opts: MatrixOptions<R> & { readonly testFile: string },
+  opts: MatrixOptions<R> & {
+    readonly testFile: string;
+    readonly module: Readonly<Record<string, unknown>>;
+  },
 ): void {
   const { registry } = opts;
   const moduleFile = fileURLToPath(opts.testFile).replace(/\.test\.tsx?$/, '.ts');
   const moduleRel = relative(WEB_DIR, moduleFile);
+  const pins = WRITER_FNS[moduleRel] ?? [];
 
-  describeMatrixRows(opts, moduleRel, () => {
-    it('runs beside a real Server Action module', () => {
-      expect(USE_SERVER_RE.test(code(moduleFile)), `${moduleRel} carries 'use server'`).toBe(true);
-    });
+  /**
+   * The module's pinned writers, resolved through the calling file's `vi.mock`s, and every mocked
+   * export of the modules they live in. `await import` inside a row returns the mocked module.
+   */
+  const writersSource: WritersSource = async () => {
+    const specs = [...new Set(pins.map(([spec]) => spec))];
+    const namespaces = new Map<string, Readonly<Record<string, unknown>>>();
+    for (const spec of specs) namespaces.set(spec, await import(/* @vite-ignore */ spec));
+    const pinned = pins.map(([spec, name]) => namespaces.get(spec)![name] as Writer);
+    const moduleMocks = [...namespaces.values()].flatMap((ns) =>
+      Object.values(ns).filter((v): v is Writer => vi.isMockFunction(v)),
+    );
+    return { pinned, moduleMocks };
+  };
 
-    it('drives the registry that sits beside the module, not a copy of it', async () => {
-      expect(await loadActionRegistry(registryFileFor(moduleFile))).toBe(registry);
-    });
+  describeMatrixRows(
+    opts,
+    moduleRel,
+    () => {
+      /**
+       * DX-21: each binding's `fn` is the module's own export of that name, so a binding cannot drive
+       * a look-alike while the real action goes untested.
+       */
+      it('every binding drives the module’s own export of its name', () => {
+        for (const [name, binding] of Object.entries(opts.bindings as Record<string, AnyBinding>)) {
+          expect(binding.fn, name).toBe(opts.module[name]);
+        }
+      });
 
-    /**
-     * The per-module half of "the registry matches the actions on disk". An action exported here
-     * and missing from this registry is red in the module's own test, by name; the merged form
-     * of the same equality is in `actions.test.ts`.
-     */
-    it('the registry names exactly the actions the module exports', () => {
-      expect(Object.keys(registry).sort()).toEqual(exportedActionNames(moduleFile).sort());
-    });
-  });
+      /**
+       * DX-21: the registry and every pinned list in `action-pins.ts` agree, both ways, for this
+       * module's names. A per-module check cannot see a pin naming an action that no longer exists;
+       * `mutating-actions.test.ts` keeps that merged half.
+       */
+      it('the registry agrees with every pinned list, both ways', () => {
+        const names = Object.keys(registry);
+        const bindings = opts.bindings as Readonly<Record<string, AnyBinding>>;
+        const validBody = opts.validBody as Readonly<Record<string, () => FormData | object>>;
+        const pinned = (list: readonly string[]) => list.filter((n) => names.includes(n)).sort();
+        const where = (test: (name: string) => boolean) => names.filter(test).sort();
+        const entry = (n: string) => registry[n] as { scope?: ActionScope; excluded?: unknown };
+        expect(
+          where((n) => entry(n).excluded !== undefined),
+          'excluded',
+        ).toEqual(pinned(EXCLUDED_ACTIONS));
+        expect(
+          where((n) => entry(n).scope === ACTION_SCOPE.household),
+          'household',
+        ).toEqual(pinned(HOUSEHOLD_ACTIONS));
+        expect(
+          where((n) => entry(n).scope === ACTION_SCOPE.principal),
+          'principal',
+        ).toEqual(pinned(PINNED_PRINCIPAL_ACTIONS));
+        const bound = Object.keys(bindings);
+        expect(
+          bound.filter((n) => bindings[n]!.limit === ROW_WRITE_RATE_LIMIT).sort(),
+          'the row-write limit',
+        ).toEqual(pinned(ROW_WRITE_LIMIT_ACTIONS));
+        expect(
+          bound.filter((n) => carriesClientId(validBody[n]!())).sort(),
+          'carries a clientId, so is replayed',
+        ).toEqual(pinned(REPLAYED_ACTIONS));
+      });
+
+      /** DX-21: the module's writers are pinned, and each pin resolves to one of this file's mocks. */
+      it('the module’s pinned writers resolve to the calling file’s mocks', async () => {
+        expect(
+          pins.length,
+          `action-pins.ts → WRITER_FNS has an entry for ${moduleRel}`,
+        ).toBeGreaterThan(0);
+        const { pinned } = await writersSource();
+        pins.forEach(([spec, name], i) => {
+          expect(vi.isMockFunction(pinned[i]), `${spec} → ${name} is vi.mock'd`).toBe(true);
+        });
+      });
+
+      it('runs beside a real Server Action module', () => {
+        expect(USE_SERVER_RE.test(code(moduleFile)), `${moduleRel} carries 'use server'`).toBe(
+          true,
+        );
+      });
+
+      it('drives the registry that sits beside the module, not a copy of it', async () => {
+        expect(await loadActionRegistry(registryFileFor(moduleFile))).toBe(registry);
+      });
+
+      /**
+       * The per-module half of "the registry matches the actions on disk". An action exported here
+       * and missing from this registry is red in the module's own test, by name; the merged form
+       * of the same equality is in `actions.test.ts`.
+       */
+      it('the registry names exactly the actions the module exports', () => {
+        expect(Object.keys(registry).sort()).toEqual(exportedActionNames(moduleFile).sort());
+      });
+    },
+    writersSource,
+  );
 }
 
 /**
@@ -363,11 +457,13 @@ export function describeActionMatrices<R extends ActionRegistry>(
  *
  * @param label what the outer describe is named after: the module's path.
  * @param moduleChecks registers the `it`s that need the module file.
+ * @param writersSource the writers the DX-21 rows watch: the module's pinned writers, or a fixture's.
  */
 export function describeMatrixRows<R extends ActionRegistry>(
   opts: MatrixOptions<R>,
   label: string,
   moduleChecks: () => void,
+  writersSource: WritersSource,
 ): void {
   const { registry, profileId, principal } = opts;
 
@@ -843,5 +939,216 @@ export function describeMatrixRows<R extends ActionRegistry>(
         }
       });
     });
+
+    /** What the two DX-21 rows are handed for one action. */
+    const bodyRowContext = async (name: string): Promise<BodyRowContext> => ({
+      name,
+      action: callerOf(name),
+      binding: bindings[name]!,
+      validBody: validBody[name]!,
+      scope: entryOf(name).scope,
+      writers: await writersSource(),
+    });
+
+    describe('every Server Action — a bad body → zod refuses it before anything else (DX-21)', () => {
+      it.each(ALL_ACTIONS)('%s refuses its binding’s bad body', async (name) => {
+        await assertRefusesInvalidBody(await bodyRowContext(name));
+      });
+    });
+
+    describe('every Server Action whose body carries a clientId — a replay answers alike (DX-21)', () => {
+      /**
+       * One `it` over the list rather than `it.each`, so a module with no replayed action still
+       * registers a test here, and the list is read from the bodies rather than written down.
+       */
+      it('each one answers its replay like its first call, with the body’s clientId', async () => {
+        const replayed = MATRIX_NAMES.filter((n) => carriesClientId(validBody[n]!()));
+        for (const name of replayed) await assertReplayAnswersAlike(await bodyRowContext(name));
+      });
+    });
   });
 }
+
+/**
+ * The writers a module's rows watch (DX-21). `pinned` are the module's writers as `action-pins.ts`
+ * lists them, resolved to the calling file's mocks; `moduleMocks` are every mocked export of the
+ * modules those writers live in, reads included, for the bad-body row: nothing of theirs may run
+ * before zod has read the body.
+ */
+export type WriterSet = {
+  readonly pinned: readonly Writer[];
+  readonly moduleMocks: readonly Writer[];
+};
+
+/** Where a module's rows get their {@link WriterSet}: resolved once per row, after the mocks exist. */
+export type WritersSource = () => Promise<WriterSet>;
+
+/** What the two DX-21 rows are handed for one action. */
+export type BodyRowContext = {
+  readonly name: string;
+  readonly action: (body: unknown) => Promise<AnyResult>;
+  readonly binding: AnyBinding;
+  readonly validBody: () => FormData | object;
+  readonly scope: ActionScope;
+  readonly writers: WriterSet;
+};
+
+/** The `clientId` key, wherever a body or a writer's arguments carry it. */
+const CLIENT_ID_KEY = 'clientId';
+
+/**
+ * Every `clientId` value in a body: a form action's `FormData` entries named `clientId`, or a
+ * contract action's object keys of that name at any depth.
+ */
+function clientIdsOf(value: unknown): unknown[] {
+  if (value instanceof FormData) return value.getAll(CLIENT_ID_KEY);
+  const found: unknown[] = [];
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) v.forEach(walk);
+    else if (v !== null && typeof v === 'object') {
+      for (const [k, inner] of Object.entries(v)) {
+        if (k === CLIENT_ID_KEY) found.push(inner);
+        else walk(inner);
+      }
+    }
+  };
+  walk(value);
+  return found;
+}
+
+/** The valid body with the binding's one key broken: set, or deleted when the value is `undefined`. */
+function brokenBody(valid: FormData | object, invalid: AnyBinding['invalid']): FormData | object {
+  if (valid instanceof FormData) {
+    const fd = new FormData();
+    for (const [k, v] of valid.entries()) if (k !== invalid.key) fd.append(k, v);
+    if (invalid.value !== undefined) fd.append(invalid.key, String(invalid.value));
+    return fd;
+  }
+  const copy: Record<string, unknown> = structuredClone({ ...valid });
+  if (invalid.value === undefined) delete copy[invalid.key];
+  else copy[invalid.key] = invalid.value;
+  return copy;
+}
+
+/** Call an action and keep a throw (a `redirect`) as a value, so a row can compare it. */
+async function settle(
+  action: BodyRowContext['action'],
+  body: unknown,
+): Promise<{ readonly result?: AnyResult; readonly thrown?: unknown }> {
+  try {
+    return { result: await action(body) };
+  } catch (thrown) {
+    return { thrown };
+  }
+}
+
+const ran = (fn: Writer): boolean => vi.mocked(fn).mock.calls.length > 0;
+
+/**
+ * Each pinned writer that ran was handed a `clientId` key, and every one it was handed is one the
+ * body carries: an action that re-mints its id on each call never replays.
+ */
+function expectClientIdsFromBody(ctx: BodyRowContext, bodyIds: unknown[], call: string): void {
+  const writersRan = ctx.writers.pinned.filter(ran);
+  expect(
+    writersRan.length,
+    `${ctx.name} (${call}): at least one pinned writer runs`,
+  ).toBeGreaterThan(0);
+  for (const fn of writersRan) {
+    const handed = clientIdsOf(vi.mocked(fn).mock.calls);
+    expect(
+      handed.length,
+      `${ctx.name} (${call}): a writer that ran was handed a clientId`,
+    ).toBeGreaterThan(0);
+    for (const id of handed) {
+      expect(bodyIds, `${ctx.name} (${call}): the writer's clientId is the body's`).toContainEqual(
+        id,
+      );
+    }
+  }
+}
+
+/**
+ * 🔴 **Row (d), DX-21: a bad body is refused by zod, before anything else runs.** The binding names
+ * one key of the valid body to break and the action's whole answer to it. Nothing that needs a
+ * valid body may run first: no ownership lookup, no export of a writer's module (reads included),
+ * no redirect, revalidation or refresh. A throw fails the row: a bad body is an answer, never an
+ * error page.
+ */
+export async function assertRefusesInvalidBody(ctx: BodyRowContext): Promise<void> {
+  const { invalid } = ctx.binding;
+  const body = brokenBody(ctx.validBody(), invalid);
+  vi.clearAllMocks();
+  const { result, thrown } = await settle(ctx.action, body);
+  expect(thrown, `${ctx.name}: a bad body is answered, not thrown`).toBeUndefined();
+  expect(getProfileByPublicId).not.toHaveBeenCalled();
+  for (const fn of ctx.writers.moduleMocks) {
+    expect(fn, `${ctx.name}: nothing in a writer's module runs before zod`).not.toHaveBeenCalled();
+  }
+  expect(redirect).not.toHaveBeenCalled();
+  expect(revalidatePath).not.toHaveBeenCalled();
+  expect(refresh).not.toHaveBeenCalled();
+  expect(result).toEqual(invalid.answer);
+}
+
+/**
+ * 🔴 **Row (e), DX-21: a replay answers like the first call.** One body, sent twice. The first call
+ * runs a pinned writer and hands it the body's `clientId`. The second call is answered by each
+ * binding writer's declared replay answer (what the real writer returns when the id already exists)
+ * and must produce the same envelope, through the same session, limiter and ownership checks once
+ * each. A binding marked `replay: 'before-writer'` answers the replay before any writer runs.
+ *
+ * ⚠️ The replay answers are swapped in with `mockImplementation` and the previous implementation is
+ * put back in `finally`. Never `mockResolvedValueOnce`: vitest 5.1's `mockClear` keeps a once-queue,
+ * so an unused one would leak into the next row.
+ */
+export async function assertReplayAnswersAlike(ctx: BodyRowContext): Promise<void> {
+  const body = ctx.validBody();
+  const bodyIds = clientIdsOf(body);
+  expect(
+    bodyIds.length,
+    `${ctx.name}: a replayed action's body carries a clientId`,
+  ).toBeGreaterThan(0);
+
+  vi.clearAllMocks();
+  const first = await settle(ctx.action, body);
+  const firstRedirects = [...vi.mocked(redirect).mock.calls];
+  expectClientIdsFromBody(ctx, bodyIds, 'first call');
+
+  vi.clearAllMocks();
+  const swapped = ctx.binding.writers
+    .filter((w) => w.replay.length > 0)
+    .map((w) => {
+      const fn = vi.mocked(w.fn as (...a: unknown[]) => unknown);
+      const previous = fn.getMockImplementation();
+      fn.mockImplementation(async () => w.replay[0]);
+      return () => (previous ? fn.mockImplementation(previous) : fn.mockReset());
+    });
+  let second: Awaited<ReturnType<typeof settle>>;
+  try {
+    second = await settle(ctx.action, body);
+  } finally {
+    for (const restore of swapped) restore();
+  }
+
+  expect(sessionUserOrNull).toHaveBeenCalledTimes(1);
+  expect(checkMutationLimit).toHaveBeenCalledTimes(1);
+  if (ctx.scope === ACTION_SCOPE.profile) expect(getProfileByPublicId).toHaveBeenCalledTimes(1);
+  expect(second.thrown, `${ctx.name}: the replay throws what the first call threw`).toEqual(
+    first.thrown,
+  );
+  expect(vi.mocked(redirect).mock.calls).toEqual(firstRedirects);
+  expect(second.result, `${ctx.name}: the replay answers like the first call`).toEqual(
+    first.result,
+  );
+  if (ctx.binding.replay === 'before-writer') {
+    for (const fn of ctx.writers.pinned) {
+      expect(fn, `${ctx.name}: answers its replay before any writer`).not.toHaveBeenCalled();
+    }
+  } else {
+    expectClientIdsFromBody(ctx, bodyIds, 'replay');
+  }
+}
+
+/** True when an action's valid body carries a `clientId`: the actions the replay row drives. */
+export const carriesClientId = (body: FormData | object): boolean => clientIdsOf(body).length > 0;
