@@ -1,0 +1,20 @@
+# Verifier paths: a pull request that touches one waits for the maintainer's approval before
+# verifiers.yml runs (the `verifier-change` environment). One glob per line; `**` crosses `/`,
+# `*` does not; `#` starts a comment. Read from main's copy by verifier-paths.mjs, never the PR's.
+# Plan: docs/plans/dx-verifier-integrity.md (b).
+.github/workflows/**
+.github/scripts/**
+.github/verifier-paths
+.github/audit-exceptions.json
+.github/dependabot.yml
+.github/mermaid-check/**
+.claude/hooks/**
+.claude/settings.json
+.husky/**
+.squawk.toml
+.gitleaks.toml
+**/.gitattributes
+pnpm-workspace.yaml
+package.json
+apps/*/package.json
+packages/*/package.json

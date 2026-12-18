@@ -2890,7 +2890,7 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
        it gets its own plan and the security lens.
     4. Who is told that a deletion is pending, and by what channel, and whether another member or a
        second owner sees it or can cancel it.
-  - **Kept as they are:** an adult athlete's own erasure, which the owner is told about and cannot
+  - **Kept as they are:** an adult athlete's own erasure, which each owner is told about and none can
     cancel (the notice's rule); deletion stays web-only for a native client
     ([ADR 0010](./decisions/0010-api-transports.md), household admin); the owner check goes through
     `getHouseholdScope()`, and "unlink from the household" is built so as not to foreclose `ID-1`'s

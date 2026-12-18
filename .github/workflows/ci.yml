@@ -318,7 +318,9 @@ jobs:
       # run before `Setup pnpm` (action pins, feature guides, catalog records, the snapshot
       # chain) call `node` directly; that is the only exception. These are integrity checks
       # for honest authors, not a security boundary: a PR runs its own copy of every script
-      # here.
+      # here. verifiers.yml runs main's copy of the four diff checkers (feature guides, catalog
+      # records, status, hold the bar) against the PR's tree, so an edit to one cannot grade
+      # itself there (docs/plans/dx-verifier-integrity.md).
       - name: Skills guard
         run: pnpm skills:check
 
