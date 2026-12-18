@@ -10,14 +10,15 @@ AGENTS.md → "Backend / API PR rules" makes four boundary tests MANDATORY for e
 zod-reject, and replay → one effect and the same result. WP-1's matrix (`apps/web/test/action-matrix.ts`)
 already runs the first two (plus the rate limit) over **every** registered action automatically, and
 a type error or an on-disk cross-check stops an action from escaping it. **The other two are not in
-the matrix.** They are written by hand in each module's test, and on main today 13 of 21 actions have
-no bad-body test and 15 have no replay test (inventory below). So the rule holds for half its cases
-because a person remembered.
+the matrix.** On main today all 25 actions do have a hand-written bad-body test, and two of the seven
+whose body carries a `clientId` have a hand-written replay test (inventory below). The gap is not
+today's actions: **nothing forces the next action to have either test.** The rule holds because each
+author so far remembered, which is the property "verified by tests, not review" was written to remove.
 
 This plan makes the two missing cases matrix rows, with the same "forgetting is a type error"
 property the others have. It then makes it harder for a pull request to remove the proof: the
-matrix's own machinery becomes a verifier path, and a small checker, run from main's copy, confirms
-that every Server Action module is still wired into the matrix.
+matrix's machinery and its pins become verifier paths, and a small checker, run from main's copy,
+confirms that every Server Action module is still wired into the matrix.
 
 ## Where this sits
 
@@ -35,40 +36,31 @@ Discovery is already deterministic: `test/source-scan.ts` finds every `'use serv
 (`app/pages-need-a-session.test.ts`), the registry-beside-the-module check and the
 "test beside it runs the matrices" check (`app/p/[profileId]/actions.test.ts`) make a seventh module
 red until it has a registry and a test that calls `describeActionMatrices`. No action is excluded
-(`excludedActionNames` pinned `[]`).
+(`excludedActionNames` pinned `[]`, in `mutating-actions.test.ts:91` and `actions.test.ts:886`).
 
-| Boundary case                                       | On main                                                     | After DX-21                                                  |
-| --------------------------------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------ |
-| Unauthenticated → refused                           | matrix row, every action                                    | unchanged                                                    |
-| Rate-limited → refused                              | matrix row, every action                                    | unchanged                                                    |
-| Wrong household / scope miss                        | matrix rows by scope (`profile`, `household`, `principal`)  | unchanged                                                    |
-| Bad body → zod refusal                              | hand-written; 8 of 21 actions                               | **matrix row, every action**                                 |
-| Replay → same answer, same `clientId` to the writer | hand-written; 6 of 21 (some of those assert something else) | **matrix row, every action whose body carries a `clientId`** |
+| Boundary case                                       | On main                                                    | After DX-21                                                  |
+| --------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------ |
+| Unauthenticated → refused                           | matrix row, every action                                   | unchanged                                                    |
+| Rate-limited → refused                              | matrix row, every action                                   | unchanged                                                    |
+| Wrong household / scope miss                        | matrix rows by scope (`profile`, `household`, `principal`) | unchanged                                                    |
+| Bad body → zod refusal                              | hand-written, 25 of 25 actions                             | **matrix row, every action**                                 |
+| Replay → same answer, same `clientId` to the writer | hand-written, 2 of the 7 actions whose body carries one    | **matrix row, every action whose body carries a `clientId`** |
 
-Per action (from the fact sheet at the plan's head; "none" = not found by name):
+The 25 actions, by module (all under `apps/web/app/`):
 
-| Module · action                                          | Bad-body test      | Replay test                               | Body carries `clientId` |
-| -------------------------------------------------------- | ------------------ | ----------------------------------------- | ----------------------- |
-| `p/[profileId]/actions.ts` · logBodyweight               | yes                | none                                      | yes                     |
-| · logLifeActivities                                      | yes                | yes                                       | yes                     |
-| · editBodyweight                                         | yes                | yes                                       | no                      |
-| · editPractice                                           | yes                | yes                                       | no                      |
-| · editRoutine                                            | yes                | none                                      | no                      |
-| `p/profile-actions.ts` · renameAthlete                   | yes                | none                                      | no                      |
-| · archiveAthlete                                         | none               | none                                      | no                      |
-| · restoreAthlete                                         | none               | yes (writer called twice)                 | no                      |
-| · addAthlete                                             | yes                | none (a spent-id refusal is not a replay) | yes                     |
-| `setup-actions.ts` · setupHousehold                      | none               | yes                                       | yes                     |
-| `programs/actions.ts` · createProgram, copyWorkout       | none               | none (`db:verify` named as the proof)     | yes                     |
-| · putOn                                                  | yes (one field)    | none                                      | no                      |
-| · renameProgram, saveWorkout, saveWeek, newItem, takeOff | none               | none                                      | no                      |
-| `p/[profileId]/clear-day-actions.ts` · clearDay          | none               | none                                      | yes                     |
-| · restoreClear                                           | none               | wording only                              | no                      |
-| `p/[profileId]/row-actions.ts` · logRow                  | typed refusal only | none                                      | yes                     |
-| · untick, retick, amend, reorderPrograms                 | none               | none                                      | no                      |
+| Module                               | Actions                                                                                      | Body carries a top-level `clientId` |
+| ------------------------------------ | -------------------------------------------------------------------------------------------- | ----------------------------------- |
+| `p/[profileId]/actions.ts`           | logBodyweight, logLifeActivities, editBodyweight, editPractice, editRoutine                  | logBodyweight, logLifeActivities    |
+| `p/profile-actions.ts`               | renameAthlete, archiveAthlete, restoreAthlete, addAthlete                                    | addAthlete                          |
+| `setup-actions.ts`                   | setupHousehold                                                                               | setupHousehold                      |
+| `programs/actions.ts`                | createProgram, renameProgram, saveWorkout, saveWeek, copyWorkout, newItem, putOn, takeOff    | createProgram, copyWorkout          |
+| `p/[profileId]/clear-day-actions.ts` | clearDay, restoreClear                                                                       | none                                |
+| `p/[profileId]/row-actions.ts`       | logRow, untick, retick, amend, reorderPrograms (all `household` scope, `TRANSPORT_REFUSALS`) | logRow                              |
 
-Step 1 of PR 1 re-derives this table from the bindings (the matrix prints it), so a miscount here
-fails loudly rather than silently.
+The two hand-written replay tests are logLifeActivities's and setupHousehold's. The other five
+(logBodyweight, addAthlete, createProgram, copyWorkout, logRow) rely on the writer's `db:verify`
+block alone. The hand-written tests stay: they assert more than a matrix row does (the field-level
+refusal copy).
 
 ## Acceptance
 
