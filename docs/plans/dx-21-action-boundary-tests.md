@@ -66,7 +66,7 @@ refusal copy).
 
 - Every action in every registry has a bad-body row. It sends the action's valid body with exactly
   one key changed, asserts the action's exact refusal, and asserts that nothing past zod ran: no
-  ownership lookup, no writer of the module (`ALL_WRITERS`), no `redirect`, `revalidatePath` or
+  ownership lookup, no writer of the module's pinned writer modules, no `redirect`, `revalidatePath` or
   `refresh`. Omitting the binding's `invalid` is a type error, pinned by `@ts-expect-error` in
   `test/action-matrix.test.ts`.
 - Every action whose valid body carries a top-level `clientId` has a replay row: two calls with one
@@ -109,24 +109,36 @@ object mutation and a `ContractResult`:
  * The one key to break in the valid body, and the action's whole answer to it. Required: a
  * missing one is a type error (pinned in `test/action-matrix.test.ts`).
  */
-readonly invalid: { readonly key: string; readonly value: unknown; readonly answer: Result };
+// a form action: the FormData entry to set, or `undefined` to delete it
+readonly invalid: { readonly key: string; readonly value: string | undefined; readonly answer: ActionState };
+// a contract action: the object key to set, or `undefined` to delete it
+readonly invalid: { readonly key: string; readonly value: unknown; readonly answer: ContractResult };
 ```
+
+The form arm's `value` is `string | undefined` (what a `FormData` entry can hold), so a contract
+action's `invalid` bound to a form entry, or the reverse, fails on `value` as well as on `answer`.
 
 The row builds the invalid body from the valid one: it calls `validBody[name]()` once and replaces
 (or, for `value: undefined`, deletes) exactly the one `key`. A binding never builds a bad body from
 scratch, so the only difference the action can see is the one the schema reads.
 
 With the session as the module's principal and the limiter allowing, the row calls the action and
-asserts, mechanically:
+asserts, mechanically, side effects first so a probe fails on the check that names the cause:
 
-1. the answer is `toEqual(invalid.answer)`: the exact envelope, not `ok: false`;
-2. the ownership lookup the scope rows use was **not called**;
-3. **no** writer in `ALL_WRITERS` (every module writer, not the binding's own list) was called;
-4. `redirect`, `revalidatePath` and `refresh` were not called.
+1. the scope's ownership lookup was **not called**. The lookup is per scope: `profile` actions read
+   `getProfileByPublicId`; a `household` action's lookup is its writer (which is why each
+   household `scopeMiss` mocks the writer), so check 2 covers it; a `principal` action has none;
+2. **no** writer of the module was called. The set is the module's **pinned writer modules**
+   (`WRITER_MODULES` in `action-pins.ts`, below): every function export of each, all mocked by the
+   module's test. It is not the union of the bindings' own `writers` lists (`ALL_WRITERS`,
+   `test/action-matrix.ts:377`), which a PR can thin by binding decoys;
+3. `redirect`, `revalidatePath` and `refresh` were not called;
+4. the answer is `toEqual(invalid.answer)`: the exact envelope, not `ok: false`.
 
 So the refusal is proved to come before the action's first database read, not inferred from its
 wording. Several zod refusals share copy with the not-found answer by design; checks 2 to 4 tell
-them apart, and a body refused by the ownership lookup instead of zod is red on check 2.
+them apart, and a body refused by the ownership lookup instead of zod is red on check 1 (profile)
+or 2 (household).
 
 The answers are not one shape. A form action's is its `ActionState` refusal copy; a contract
 action's is `{ ok: false, reason: 'invalid' }` (`INVALID` in `programs/actions.ts`), except where the
@@ -154,21 +166,29 @@ mints a fresh id per call would otherwise make every replay a first call.
 
 A writer's replay answer is not always its first answer. Real writers answer `replay` or
 `created: false` on a conflict, so a binding's writer may declare `replayAnswer`: the mock answers
-the success value on call 1 and `replayAnswer` on call 2. Where the writer's result has a
-discriminant that a replay changes, `replayAnswer` is required (the type says so per writer). An
+the success value on call 1 and `replayAnswer` on call 2. `writers` changes from a tuple of bare
+functions to a non-empty tuple of entries, `{ fn: W } | { fn: W; replayAnswer: Awaited<ReturnType<W>> }`;
+a conditional type makes `replayAnswer` required when `Awaited<ReturnType<W>>` has a `created` key or
+a `status` union that includes `'replay'`, which is what the `@ts-expect-error` pin in
+`action-matrix.test.ts` exercises. Every loop over `writers` and `ALL_WRITERS` reads `.fn`. An
 action that answers a replay before reaching its writer by design (setup, which finds the household
 already set up) declares `replay: 'before-writer'` and its expected second answer.
 
 On call 2 the row asserts:
 
-1. the session check (`sessionUserOrNull`), the limiter (`checkMutationLimit`) and the ownership
-   lookup ran again, each exactly once: a replay is a new request, re-authenticated and
-   re-authorized, never answered from memory of the first;
+1. the session check (`sessionUserOrNull`) and the limiter (`checkMutationLimit`) ran again, each
+   exactly once, and, for a `profile` action, `getProfileByPublicId` too: a replay is a new request,
+   re-authenticated and re-authorized, never answered from memory of the first. A `household`
+   action is re-authorized by its writer, which check 3 requires to run; a `principal` action
+   (setup) has no lookup;
 2. the answer equals call 1's, or the binding's declared second answer;
 3. every writer that ran on either call received the body's `clientId` unchanged: the search looks
    for a `clientId` **key** holding the body's value in the writer's arguments, not for the value
-   anywhere, so an id passed through under another name, or a re-minted one, is red. Writers that
-   did not run are not asserted (an action may choose between alternative writers).
+   anywhere, so an id passed through under another name, or a re-minted one, is red. **At least one
+   writer from the module's pinned writer modules must have run on each call**, unless the binding
+   declares `replay: 'before-writer'` (then call 2 must run none). Writers that did not run are not
+   asserted (an action may choose between alternative writers), but "none ran" is red, so decoy
+   bindings cannot turn the check into a no-op.
 
 An action whose success is a `redirect` (addAthlete) reuses the household row's throw handling: the
 redirect's target is the answer compared across the two calls.
@@ -188,16 +208,24 @@ Five things a PR could loosen today without touching the matrix's machinery, eac
 feature PR edits: mark an action `excluded`, move it to a looser scope, bind a stub `fn` with the
 right name, list a decoy writer, or shorten `REPLAYED_ACTIONS`. PR 1 closes them:
 
-- **`apps/web/test/action-pins.ts`** (new) holds the sorted literal lists the tests compare with:
+- **`apps/web/test/action-pins.ts`** (new) holds the sorted literal lists:
   `EXCLUDED_ACTIONS` (`[]`), `PRINCIPAL_ACTIONS`, `HOUSEHOLD_ACTIONS`, `ROW_WRITE_LIMIT_ACTIONS` and
-  `REPLAYED_ACTIONS`. The existing pins in `mutating-actions.test.ts` and `actions.test.ts:886` import
-  from it instead of repeating the literals. Adding a household, principal or `clientId` action
+  `REPLAYED_ACTIONS`. Adding a household, principal or `clientId` action
   then edits this file, which PR 2 puts behind the maintainer's approval: the "Needs a decision" item.
 - **Identity, not name.** `describeActionMatrices` takes the module's namespace
   (`import * as actions from './actions'`) and asserts `bindings[n].fn === module[n]` for every name; today it checks
   only `fn.name === n`, which a stub named to match passes.
-- **Decoy writers stop mattering** for the two new rows: row (d) asserts over `ALL_WRITERS`, and row
-  (e) over the writers that actually ran.
+- **`WRITER_MODULES`**, in the same file: per action module, the sorted specifiers of the DAL and
+  writer modules it imports (`@/lib/dal/...`, `@mat-plan/db/...`). The matrix imports each as a
+  namespace and treats every function export as a writer, so rows (d) and (e) do not depend on what
+  the bindings list. PR 2's checker confirms the list against the module's own imports.
+- **The comparisons move with the lists.** A guarded list is worth nothing if the line that compares
+  against it sits in a file every PR edits. So `describeActionMatrices` itself (in
+  `action-matrix.ts`, a PR 2 verifier path) asserts, for the registry it is given: no `excluded`
+  entry, each entry's scope and limit policy equal to the pins, the derived replayed set equal to
+  `REPLAYED_ACTIONS` for that module, and the module's writer namespaces equal to `WRITER_MODULES`.
+  The literal pins in `mutating-actions.test.ts:91,116,143,199` and `actions.test.ts:886` are
+  deleted, not re-pointed; the per-module tests only call the matrix.
 
 ### The integrity half (PR 2, after #1119)
 
@@ -214,17 +242,23 @@ right name, list a decoy writer, or shorten `REPLAYED_ACTIONS`. PR 1 closes them
    cannot silently drop it.
 2. **`.github/scripts/check-action-tests.mjs`** (plain Node, no dependencies, runner-Node APIs only,
    spawns only `git`, so `run-base-verifiers.sh` can run main's copy against the PR's tree as data).
-   It takes the base as `argv[2]`, like the other checkers, and lists files with
+   It accepts a base as `argv[2]`, because `run-base-verifiers.sh` always passes one, and ignores
+   it: it checks the whole tree, not a diff, and never calls `defaultBase()` (which exits 2 on an
+   empty base under `GITHUB_ACTIONS`), so the `quality` step needs no `env:`. It lists files with
    `git ls-files -z --full-name --literal-pathspecs` through `execFileSync` (no shell). It has its
-   **own tokenizer**, which blanks comments **and** string and template literals before any match;
-   it cannot reuse `stripComments` (that loads `typescript`, and main's copy must not load the PR's
-   dependencies). It **fails closed**:
+   **own tokenizer**, which emits typed tokens (comment, string, template, code); it cannot reuse
+   `stripComments` (that loads `typescript`, and main's copy must not load the PR's dependencies).
+   The directive and import specifiers are matched as **whole string tokens**; code patterns
+   (`describeActionMatrices({`, `vi.mock(`) are matched in code tokens only, so text inside a
+   comment, string or template never counts. It **fails closed**:
    - any tracked file, anywhere in the repo, with a line that is only a `'use server'` or
      `"use server"` directive (after tokenizing) is a module; a module outside the registered set,
      or with the directive anywhere in its prologue rather than first, or inline in a function, is
-     red, not skipped;
-   - a module's `<name>.registry.ts` and `<name>.test.ts` exist beside it, and are regular files
-     (`lstat`; a symlink is red);
+     red, not skipped. A floor guards the vacuous pass: every `*.registry.ts` beside a source file
+     must have found its module, so a tokenizer that finds no directives is red, not green;
+   - a module's `<name>.registry.ts` and `<name>.test.ts` exist beside it, and none of the three is
+     a symlink, read from the index (`git ls-files -s -z`, mode `120000`), not `lstat`: the runner
+     checks out with `core.symlinks=false`, where a symlink is a regular file;
    - the module exports nothing but `export async function <name>`, `export type` and
      `export interface`; any other form (`export default`, `export const`, a re-export) is red,
      because the matrix's scan would miss it. PR 1 removes `default` from the forms
@@ -233,8 +267,12 @@ right name, list a decoy writer, or shorten `REPLAYED_ACTIONS`. PR 1 closes them
      `excluded` key;
    - the test has, at top level (column 0, outside any block), one `describeActionMatrices({` call
      naming `testFile: import.meta.url`, `registry: ACTION_REGISTRY` and the module namespace,
-     imports `ACTION_REGISTRY` from `./<name>.registry`, and has no `vi.mock` or `vi.doMock` of the
-     matrix, the registry or the module.
+     imports `ACTION_REGISTRY` from `./<name>.registry`, and has no `vi.mock`, `vi.doMock` or
+     `vi.importMock` whose target is the module, its registry or anything under `apps/web/test/`.
+     A specifier is resolved before it is compared: relative to the test's directory, the `@/`
+     alias to `apps/web/` (as `vitest.config.ts` sets it), with or without an extension or
+     `/index`;
+   - the module's imports from `@/lib/dal/` and `@mat-plan/db` equal its `WRITER_MODULES` entry.
      It prints each failure as `JSON.stringify(path)` and a reason, never a raw path (a file name
      cannot inject a `::error::` annotation), and exits 1. It does not prove the rows run at
      runtime; the vitest JSON-reporter proof that they did is filed as a tech-debt row.
@@ -287,8 +325,9 @@ PR 1: `pnpm --filter web test -- action-matrix actions profile-actions setup-act
 clear-day-actions` locally (one package, filtered); CI's `quality` runs all of it. The contract
 test proves each row throws on its fixture. Before pushing, the probe-by-deletion rule, in a
 scratch copy: replace one module's `schema.safeParse(x)` with `{ success: true, data: x }` and watch
-row (d) fail **by name** on check 3 (a writer ran), not on a type error or an unrelated crash; and
-make one writer mock receive a fresh id and watch row (e) fail on check 3.
+row (d) fail **by name** on check 1 (a profile action's lookup ran) or check 2 (a household
+action's writer ran), not on a type error or an unrelated crash; and, in the action, pass
+`randomUUID()` in place of `parsed.data.clientId` and watch row (e) fail on check 3.
 
 PR 2: `bash .github/scripts/check-action-tests.test.sh`; then
 `node .github/scripts/check-action-tests.mjs origin/main` on main's tree prints nothing and exits 0;
@@ -355,6 +394,22 @@ revised for every one on 2026-12-17/18, one section per commit; the fix-only re-
 | S6   | SHOULD   | Row (e) must require auth, limiter and ownership to run again on the replay; "first answer" holds only within the caller's scope.                                                                                     | **Holds.** Name `sessionUserOrNull`, `checkMutationLimit`, the ownership lookup as called on call 2; reword; PR 1 lists a cross-scope `db:verify` replay per writer, a missing one is a finding.                                                                                         |
 | S7   | SHOULD   | "Waits for the maintainer" cites an unwired gate (check not required, environment has no reviewer); brackets in a verifier path unpinned.                                                                             | **Holds.** State the preconditions; name the board's shipit HOLD as today's control; bracket-path cases in `run-base-verifiers.test.sh` and `test_board.py`.                                                                                                                             |
 | NITs | NIT      | Commit count (5, wider importers); invalid answers vary (`bad_value`, setup's, `LIMIT_REACHED`); cite `lib/dal/*.test.ts` beside `db:verify`; ci.yml step: no event `if:`, no `env:`/`${{ }}`, runner-Node APIs only. | Fold in the revision.                                                                                                                                                                                                                                                                    |
+
+### Round 2 (2026-12-18) — fix-only re-reads (effort medium)
+
+Correctness: C1, C2, C4, C5, C6, C8 resolved; C3, C7 partly. Security: S2, S3, S4, S6, S7 resolved;
+S1, S5 partly. New findings, each checked against the code by the author; all **hold** and are fixed
+in the plan text:
+
+| #           | Sev      | Finding                                                                                                      | Fix                                                                                                            |
+| ----------- | -------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
+| S-N1        | BLOCKING | `ALL_WRITERS` is the bindings' union (`action-matrix.ts:377`): decoys thin row (d) and make row (e) a no-op. | `WRITER_MODULES` pin; row (e) red when no writer ran (unless `before-writer`); checker matches it to imports.  |
+| S1          | SHOULD   | The comparisons against the pins stay in unguarded test files.                                               | `describeActionMatrices` (a verifier path) does every comparison; the test-file pins are deleted.              |
+| C-N1        | SHOULD   | "The ownership lookup" has no target for household and principal actions.                                    | Defined per scope in rows (d) and (e).                                                                         |
+| C-N2 / S-N2 | SHOULD   | Blanking strings erases the directive and import specifiers: a vacuous pass.                                 | Typed tokens; specifiers as whole string tokens; a floor from the registries.                                  |
+| S-N3        | SHOULD   | `vi.mock` specifier forms (`@/`, relative, extension) not resolved.                                          | Resolve before compare; any target under `apps/web/test/` refused.                                             |
+| S-N4        | SHOULD   | `lstat` is blind under the runner's `core.symlinks=false`.                                                   | Mode `120000` from `git ls-files -s -z`.                                                                       |
+| NITs        | NIT      | Probe names the wrong check; form `value` type; `writers` entry shape; argv base vs no `env:`.               | Side effects asserted first and the probe renamed; `string \| undefined`; entry type named; accept and ignore. |
 
 To file as tech-debt rows (outside the diff or deferred): `editRoutineAction` checks `profileId` with
 `typeof`, not zod (C, `app/p/[profileId]/actions.ts:460-465`); the `quality` checkout lacks
