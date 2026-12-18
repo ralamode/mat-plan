@@ -86,6 +86,15 @@ adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change fr
   member does not clear their statement: it is the record of a promise about athletes they added,
   which outlives their membership. Erasure needs no change: the household's erasure hard-deletes the
   membership row, columns and all.
+  - **Two published sentences say what a removed member's row keeps, and must name the statement.**
+    The notice's removal sentence (`docs/privacy/notice.md`, "Removing someone hides their membership
+    record rather than erasing it, so it keeps their account identifier until the whole household is
+    deleted") becomes "…so it keeps their account identifier and their 13+ statement until the whole
+    household is deleted", and the runbook's matching line (`docs/runbooks.md`, an adult athlete's
+    account deletion: "their `household_members` row … keeps its `clerk_user_id` until the household
+    goes") names the statement too. Both change in the same PR as the migration, because that is
+    when the row starts to hold it. `docs/privacy/` is the erasure lane's: the migration PR asks the
+    desk for the notice edit, or erasure makes it in a PR that merges with it.
 - **D5 — the restore: carries no statement; the notice's wording is widened so the restored owner is
   covered.** A restore copies no membership (`RESTORE_PLAN`), and its owner is bound back by hand with
   `household-claim` (runbooks → "The bind"), so after a restore they have none on record. Copying the
