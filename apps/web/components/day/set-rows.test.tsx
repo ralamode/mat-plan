@@ -512,7 +512,7 @@ describe('L7: "Remove set n" on an added set never logged (chunk 3a L1-5)', () =
     expect(shown?.logged?.values.reps).toBe(12);
 
     // The fresh data after the other phone's un-tick: a writable day lists only the extra sets
-    // logged. Nothing on this phone or in the data says the set was stored; only the row remembers.
+    // logged. Nothing else "Remove set" reads says the set was stored; only `wasStored` does.
     const fresh = structuredClone(control.plan);
     const pushUpsRows = item(fresh, 'Morning habits', PUSH_UPS);
     pushUpsRows.rows = pushUpsRows.rows.filter((r) => r.set !== added);
