@@ -176,10 +176,18 @@ ALTER TABLE "household_members"
 
 **The migration PR:**
 
-- `db:verify`: a version outside the const is refused; a version without a time, and a time without
-  a version, are refused; NULL/NULL is accepted (a claimed adult); `('v1', now())` is accepted;
-  `assertCheckCoversConst` pins the version CHECK to `AGE_STATEMENT_VERSIONS`; the household erasure
-  proof still leaves zero `household_members` rows with a statement set.
+- `db:verify`, the CHECKs: a version outside the const **with a time** (`('v2', now())`) is refused
+  by the version CHECK, by name (a row with no time would be refused by the pair CHECK first, since
+  Postgres tests CHECKs in name order, and the proof would pass for the wrong reason); a version
+  without a time, and a time without a version, are refused by the pair CHECK; NULL/NULL is accepted
+  (a claimed adult); `('v1', now())` is accepted; `assertCheckCoversConst` pins the version CHECK to
+  `AGE_STATEMENT_VERSIONS`.
+- `db:verify`, erasure (`packages/db/scripts/verify/erasure.ts`, where the household fixture plants
+  its member): the fixture sets `('v1', now())` on a live membership and on a hidden (soft-deleted)
+  one, and asserts both are set before the erasure runs, so the columns ride through the real delete.
+  The existing by-id proof that every planted row is gone covers their removal; a second household's
+  member, with its own statement, is asserted untouched after. The file is the erasure lane's
+  proof: the migration PR asks the desk before editing it.
 - **Mutations:** `799` drops the pair CHECK and `1004` drops the version CHECK; `db:verify` goes RED
   on each. Both are this lane's (`760`–`799`, `1000`–`1009`); `772`–`777` and `783`–`788` look free
   on disk but are (e) to (m)'s, and `1000`–`1003` are (c)'s.
@@ -187,8 +195,10 @@ ALTER TABLE "household_members"
 - Squawk, the forward-only guard, `snapshots:check`, the drift check and `migrate-upgrade` as usual.
 
 **Owed by 13+ PR 5, recorded here so it is not lost:** the setup action's boundary tests (no tick,
-an old version, a forged version → refused, no row); the replay keeps the first time; a mutation
-that drops the statement from the insert goes RED.
+an old version, a forged version → refused, no row); the replay keeps the first time, proved with
+the first tick's time written by hand older than `now()` before the replay (inside one transaction
+`now()` is one instant, so a rewrite would be invisible: `docs/lessons.md`); a mutation that drops
+the statement from the insert goes RED.
 
 ## Risks / rollback
 
