@@ -73,11 +73,11 @@ describe('SetupScreen', () => {
     expect(link.getAttribute('href')).toBe(PRIVACY_PATH);
   });
 
-  it('the privacy lines say weigh-ins and children, and never that only the household can see', () => {
+  it('the privacy lines say weigh-ins and everyone on a signed-in phone, and never that only the group can see', () => {
     const lines = COPY.privacy.join(' ').toLowerCase();
     expect(lines).toContain('weigh-ins');
-    expect(lines).toContain('children');
-    expect(lines).not.toMatch(/only (your|the) household/);
+    expect(lines).toContain('everyone using a phone signed in to this group');
+    expect(lines).not.toMatch(/only (your|the) (household|group)/);
   });
 
   it('the Clerk line names what the notice says Google gives Clerk, and nothing the app does not store', () => {

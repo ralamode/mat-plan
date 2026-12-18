@@ -17,7 +17,12 @@
 
 export { ACTIVITY_TYPE_KEYS } from './catalog-seed';
 export type { ActivityTypeKey } from './catalog-seed';
-export { PROFILE_KIND, PROFILE_KIND_LABELS, PROFILE_KINDS } from './profile-kinds';
+export {
+  PROFILE_KIND,
+  PROFILE_KIND_LABELS,
+  PROFILE_KIND_STANDALONE_LABELS,
+  PROFILE_KINDS,
+} from './profile-kinds';
 export type { ProfileKind } from './profile-kinds';
 // Household setup (Beta 1 chunk 0 PR 3): the name field's limit, and the words the setup screen
 // routes a result by.

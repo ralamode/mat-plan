@@ -30,7 +30,7 @@ afterEach(cleanup);
 describe('Home’s Household nav (FAM-1 7b-i)', () => {
   it('is a list: Programs first, then Settings, each a full-width row', async () => {
     render(await ProfilePickerPage());
-    const nav = screen.getByRole('navigation', { name: 'Household' });
+    const nav = screen.getByRole('navigation', { name: 'Programs and settings' });
     const rows = within(within(nav).getByRole('list')).getAllByRole('listitem');
     expect(rows.map((li) => within(li).getByRole('link').getAttribute('href'))).toEqual([
       PROGRAMS_PATH,

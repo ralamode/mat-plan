@@ -215,7 +215,7 @@ export function SurfacesCell({ setId }: { setId?: string }) {
       {/* Harness-only separator. Both blocks are heading-light prose, so without a label they render
           as one continuous run and a reviewer cannot tell where `PickerEmptyState` ends. Never add
           this to the shipped screen — `p/page.tsx`'s `<h1>` is that block's label there. */}
-      <p className="text-muted-foreground text-xs uppercase">No household</p>
+      <p className="text-muted-foreground text-xs uppercase">No group</p>
       <NoHouseholdState />
       {/* PROF-1 a-1d. 🔴 **Here because NO ROUTE renders a callout in its warning state**: the add
           screen only shows one after a submit that found a duplicate, and `e2e/a11y.spec.ts` scans

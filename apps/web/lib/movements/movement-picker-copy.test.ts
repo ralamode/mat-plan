@@ -64,7 +64,7 @@ describe('the permanence warning', () => {
   it('names the movement, says who sees it, and says it cannot be deleted', () => {
     const hint = COPY.asTypedHint('pullups');
     expect(hint).toContain('"pullups"');
-    expect(hint).toContain('everyone in your household');
+    expect(hint).toContain('everyone in your group');
     expect(hint).toContain("can't be deleted");
   });
 

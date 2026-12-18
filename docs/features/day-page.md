@@ -266,7 +266,7 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     its own `__NA` state, so passing `window.history.state` would leave the revalidated render on the
     old URL. `e2e/day-page.spec.ts`'s PROBE test pins this, and fails if it breaks.
 20. 🔴 **The page shows one state notice, never a stack** (12c; maintainer, 2026-11-17): the
-    archived notice ("… Nothing new can be logged. Restore them in Household settings."), else
+    archived notice ("… Nothing new can be logged. Restore them in Group settings."), else
     "Coming up" on a future day, else the closed-day sentence, above the program line (D36). The screen
     adds none of its own except its `closed_day` callout, which says only what happened ("Not
     saved. This day is locked now."; "locked", like the closed-day notice, maintainer 2026-11-21),

@@ -671,7 +671,7 @@ The shapes those lanes agree on, the fakes and the preview route are
     it entirely, and an archived athlete still resolves, still renames, still exports and still
     accepts a write from an offline queue that was already in flight. What changes is which **lists**
     include them: `listProfiles` (the picker) drops them in the DAL; `listHouseholdAthletes`
-    (Household settings) keeps them. **Both come from one query** — the tenancy predicate those two
+    (Group settings) keeps them. **Both come from one query** — the tenancy predicate those two
     share is defined exactly once, in `queries/household-profiles.ts`.
     ⚠️ **Folding archive into `isLiveProfile` would be the plausible "tidy-up" that breaks the
     feature**: a typo in an archived athlete's name would become unfixable without restoring them

@@ -512,7 +512,7 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
     - **The plan carries no `archived` field.** The page has the fact from the profile and says
       it once, in its own notice (maintainer, 2026-11-17: "One merged notice"; a field was
       proposed as C19 and dropped, #509). The preview harness shows that notice from the
-      fixture's world, in the page's words (C20), with "Household settings" as plain text: a
+      fixture's world, in the page's words (C20), with "Group settings" as plain text: a
       link there would leave the preview route (invariant 7). A future day is the same for an archived
       athlete as for anyone: `fixtures.test.ts` holds that.
     - `DayPlan.athletes` is the switcher's list: the household's athletes who are not archived,
