@@ -2891,19 +2891,18 @@ section used before 3b): tell that household the removal is now built, and run s
    - **an adult athlete, about their own profile.** Nothing in the database links a profile to a
      person, so **an owner confirms, on the verified channel, which profile is theirs**, and the
      profile must be `kind = 'adult'` (step 2). **The adult then confirms twice,** with the request
-     and again at the pre-apply re-confirmation, on a channel fixed one of two ways _(maintainer,
-     2026-12-17, #1120 answer 3; it replaces the 2026-12-01 "address they first wrote from" rule)_:
-     - **an adult with a sign-in account**, at the address that account signs in with, written to
-       and answered as Delete a household → Precondition 1's owner arm (Clerk dashboard → Users). Which
-       account is theirs, the owner says when confirming the profile, from the household dry run's
-       `here: live` accounts. An account that is not `here: live` in this household is not this
-       arm and not the next: stop, and take it to the maintainer;
-     - **an adult with none**: the owner confirms, on the owner's own verified channel, both the
-       profile and the address the request came from as that adult's. The adult confirms at that
-       address.
+     and again at the pre-apply re-confirmation, **at the address their sign-in account signs in
+     with**, written to and answered as Delete a household → Precondition 1's owner arm (Clerk
+     dashboard → Users) _(maintainer, 2026-12-17, #1120 answer 3; it replaces the 2026-12-01 "address
+     they first wrote from" rule)_. Which account is theirs, the owner says when confirming the
+     profile, from the household dry run's `here: live` accounts. **An adult with no sign-in account,
+     or whose account is not `here: live` in this household, is not handled here: stop before day 0
+     and take it to the maintainer**, who decides case by case, as for an owner's request about such
+     an adult _(maintainer, 2026-12-17, #1123 round 1: one rule for both, no account means the
+     maintainer decides; it replaces #1120 answer 3's owner-vouched address)_.
 
-     Never on whatever address asked otherwise. **The adult's full copy (step 1) goes only to an
-     address confirmed one of these two ways.** **Each owner is told before anything happens, and
+     Never on whatever address asked. **The adult's full copy (step 1) goes only to that sign-in
+     address.** **Each owner is told before anything happens, and
      none can cancel**: only the adult can _(maintainer, 2026-11-16; each owner, not one,
      2026-12-17)_. Find the owners and write to each as the first arm's "Other owners are told on day
      0" does, their message saying what was asked, the date, and that only the adult can cancel it.
@@ -2911,15 +2910,14 @@ section used before 3b): tell that household the removal is now built, and run s
 
    **An owner asking to erase their own adult profile** is an `adult` request, this second arm: they
    confirm at their own sign-in address, are sent no day-0 "replying objects" message, and no other
-   owner can object _(lane recommendation 2026-12-17, put to the maintainer)_.
+   owner can object _(maintainer, 2026-12-17, #1123 round 1)_.
 
    ⚠️ **Both arms rest on an owner's word about who the adult is** _(maintainer, 2026-12-17: accepted
    for Beta 1; `ID-1` owns a stronger binding)_. Nothing in the database links a profile to a person,
-   so an owner picks the adult's sign-in account (both arms) or vouches for the address of an adult
-   with none (the second). A wrong pick tells, or confirms with, the wrong person. On an owner's
-   request the other owners' and the adult's day-0 messages are a partial check; **on an adult's own
-   request there is none**: nobody can object, and an owner who vouches for an address they control
-   receives the full copy there.
+   so an owner picks the adult's sign-in account from the household's `here: live` accounts. A wrong
+   pick tells, or confirms with, the wrong person. On an owner's request the other owners' and the
+   adult's day-0 messages are a partial check; **on an adult's own request there is none**: nobody can
+   object, and an owner who names another account they control receives the full copy there.
 
    Either way: the notice of a date and a way to cancel, the 7-day wait, the re-confirmation, and a
    Neon restore branch held 7 days, as the household delete. `OPS-3`'s rehearsal is a precondition of
@@ -3077,7 +3075,7 @@ ERASE_HOUSEHOLD_PUBLIC_ID="$ERASE_HOUSEHOLD_PUBLIC_ID" ERASE_ATHLETE_PUBLIC_ID="
   dry run and role query list today (Precondition 1), or, for `kind: adult`, none to the adult at
   their sign-in account's address: stop, and take it to the maintainer. Under `requester: adult`,
   the same for each owner listed today (their day-0 message, which no reply turns into an
-  objection), and the adult's two confirmations come from the address Precondition 1 fixed: any
+  objection), and the adult's two confirmations come from their sign-in account's address: any
   missing, stop, and take it to the maintainer.
 - **A kind refusal goes to the maintainer.** Under `ERASE_REQUESTER=adult`, a profile that is not an
   adult's refuses:
@@ -3372,8 +3370,8 @@ them runs more than 4 days after step 4 (an adult's erasure whose household answ
 its own branch first, with no compute, and holds it 3 days after the removal.
 
 **6. Close out.** When every store reads back, record completion in the ledger and tell the
-household it is done (for an adult athlete, whoever asked, the adult too: on an owner's request at
-their sign-in account's address, on their own at the address Precondition 1 confirmed), pointing them at [notice.md](./privacy/notice.md) → "Deleting your data",
+household it is done (for an adult athlete, whoever asked, the adult too, at their sign-in
+account's address), pointing them at [notice.md](./privacy/notice.md) → "Deleting your data",
 which holds the **single** list of what remains. Do not restate it here. Once its 7-day window has
 passed, delete the held restore branch, then the request's email threads (received, sent and
 trash): for an adult's own request, the adult's and each owner's; for an owner's request, each other
@@ -3406,7 +3404,7 @@ One ledger with the household delete, kept the same way and as long. An athlete 
 | Profile `public_id`                | The target, never a name: `OPS-3`'s replay erases it again after a restore                                                                                                     |
 | Requesting household's `public_id` | From the requester's sign-in (step 0), never read off the profile row: a replay after the athlete moved household refuses ("athlete not in this household") and erases nothing |
 | Requester (step 0)                 | `owner` or `adult` (Precondition 1); the apply's `requester:` line, which must agree                                                                                           |
-| How it was confirmed               | `owner's sign-in address`, `the adult's sign-in address` or `an address an owner confirmed as the adult's`; never the address itself                                           |
+| How it was confirmed               | `owner's sign-in address` or `the adult's sign-in address`; never the address itself                                                                                           |
 | Grain                              | `athlete`                                                                                                                                                                      |
 | Programs and answers (step 1)      | The dry run's programs, each with its keep-or-remove answer: `public_id`s and answers only, never a name or an internal id; never a copy's or an item's answer                 |
 | Apply date                         | What `OPS-3` replays against                                                                                                                                                   |
@@ -3533,9 +3531,9 @@ pick the alternative or withdraw, nothing is removed, and **the ledger entry is 
 stop or a script's check that refuses is kept instead, as the ledger below says: `refused: asked
 again` for the household's own rows (30 days at most), `held: maintainer` for another household's (asked
 again after 7 days, then bounded as the ledger below says). The one exception is a typed name replaced on its logs (Q12, below), whose entry is kept. An **adult** athlete
-among those affected is told first, at an address confirmed one of Erase one athlete →
-Precondition 1's two ways (their sign-in account's, or one an owner confirms as theirs), and cannot
-cancel it (Q9). **Before the apply
+among those affected is told first, at their sign-in address as Erase one athlete → Precondition 1
+says (with no sign-in account `here: live` in the household, stop and take it to the maintainer), and
+cannot cancel it (Q9). **Before the apply
 they are sent their own full copy**: their assignment rows, their targets on it and their moves of its workouts, which the in-app
 export does not hold. **The apply waits until they confirm they have it, and at most 3 days after it was
 sent** (Q11; for a removal: a Q12 rename sends no copy, below); record the date sent and the date confirmed (or "not confirmed, 3 days") in the ledger. There is no in-app archive for a program, a workout or an item yet; when one is

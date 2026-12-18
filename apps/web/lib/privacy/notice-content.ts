@@ -747,7 +747,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ", the messages telling the other owners\nand any reply included. If you never set up your household, the maintainer's invitation\nemails to you and your replies to them are deleted at the weekly clean-up that deletes the address\nyou were invited at, unless you set up a household from another address we invited."
+              "text": ", any full copy we emailed, the messages\ntelling the other owners and any reply included. If you never set up your household, the maintainer's invitation\nemails to you and your replies to them are deleted at the weekly clean-up that deletes the address\nyou were invited at, unless you set up a household from another address we invited."
             }
           ]
         }
@@ -1875,7 +1875,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "While you are in the beta. Deleted when it ends or you leave, except the emails about a deletion, kept until its restore point is deleted, or deleted at once if the request is cancelled, withdrawn or lapses. If you never set up, the invitation emails and your replies go at the weekly clean-up."
+            "text": "While you are in the beta. Deleted when it ends or you leave, except the emails about a deletion, kept until its restore point is deleted, or deleted at once, any full copy we emailed included, if the request is cancelled, withdrawn or lapses. If you never set up, the invitation emails and your replies go at the weekly clean-up."
           }
         ]
       },
@@ -2514,7 +2514,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ", at the address they sign in with, and can object the same way.\nThe same confirmation, 7-day pause and restore point as a household deletion apply, and \"What\nremains afterwards\" below applies too. When an adult asks about their own profile, an owner\nconfirms, the same way as for a household, which profile is theirs, and the adult confirms twice,\nonce with the request and again just before the deletion: "
+        "text": ", at the address they sign in with, and can object the same way.\nThe same confirmation, 7-day pause and restore point as a household deletion apply, and \"What\nremains afterwards\" below applies too. When an adult asks about their own profile, an owner\nconfirms, the same way as for a household, which profile is theirs, and the adult confirms twice,\nonce with the request and again just before the deletion, "
       },
       {
         "k": "strong",
@@ -2527,7 +2527,20 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ", or,\nif they have no sign-in, at an address an owner confirms, on the owner's own channel, as theirs. Their\nfull copy goes only to an address confirmed one of those two ways. What stays is the household's: the programs you built, any name typed into a program, workout or\nmovement, including copies of that text kept on other athletes' logs, and every sign-in account; an\nadult athlete can ask for their own account to be deleted as well. Any athlete can be erased on\nrequest: every athlete in the app was added by someone using the app."
+        "text": ".\nTheir full copy goes only to that address. An owner asking to erase their own adult profile is\nasking as that adult. "
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
+            "text": "An adult with no sign-in to the household, whoever asks, cannot be told or\nconfirm this way, so the request waits on the maintainer"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": ", who decides case by case before anything\nhappens. What stays is the household's: the programs you built, any name typed into a program, workout or\nmovement, including copies of that text kept on other athletes' logs, and every sign-in account; an\nadult athlete can ask for their own account to be deleted as well. Any athlete can be erased on\nrequest: every athlete in the app was added by someone using the app."
       }
     ]
   },
@@ -2636,7 +2649,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ": the athlete's internal identifier, the\ninternal identifier of the household the request came from, whether the owner or the adult athlete\nasked, how we confirmed the request, the dates, whether a full copy was taken, whether the erasure has\nbeen done, and the internal identifier of each program we asked you about with your answer (keep or\nremove; never its name), and no login ids unless their account went too. If you withdraw the\nrequest, or it is cancelled or lapses, it is deleted then, together with the request's emails; while another owner's objection waits on the\nmaintainer, it is kept; otherwise it is deleted 7 days and 6 hours after the erasure. Removing\na program keeps a record of its own: the internal identifier of the household and of each program\nremoved, and of each copied workout we kept with your answer, and whether it was removed. It is\ndeleted 7 days and 6 hours after the removal. If we had to ask you again, the record is kept until\nyou answer or the 30 days are up: if the program is then kept, the record is deleted straight away;\nif it is removed, 7 days and 6 hours after that. If you chose to wait, the record is kept for the\n30 days of the wait. If it still cannot be removed and we ask you once more, the record is kept until you answer; if you don't reply within 30 more days, the program is kept and the record is deleted. If you asked us to clear the name of the program a\nkept copy came from, the record is kept until we have cleared it, and deleted 7 days and 6 hours\nafter that. We cannot clear it yet, so for now that record has no end date. If the copy is removed,\nor you take the answer back, it is deleted then, or 7 days and 6 hours after the program's removal\nif that is later; if your whole household is deleted, it is deleted with your household's own\nrecord."
+        "text": ": the athlete's internal identifier, the\ninternal identifier of the household the request came from, whether the owner or the adult athlete\nasked, how we confirmed the request, the dates, whether a full copy was taken, whether the erasure has\nbeen done, and the internal identifier of each program we asked you about with your answer (keep or\nremove; never its name), and no login ids unless their account went too. If you withdraw the\nrequest, or it is cancelled or lapses, it is deleted then, and the request's emails, any full copy\nwe emailed included, at once; while an objection (another owner's, or the adult athlete's) waits on\nthe maintainer, or a request waits on the maintainer before anything happens, it is kept; otherwise it is deleted 7 days and 6 hours after the erasure. Removing\na program keeps a record of its own: the internal identifier of the household and of each program\nremoved, and of each copied workout we kept with your answer, and whether it was removed. It is\ndeleted 7 days and 6 hours after the removal. If we had to ask you again, the record is kept until\nyou answer or the 30 days are up: if the program is then kept, the record is deleted straight away;\nif it is removed, 7 days and 6 hours after that. If you chose to wait, the record is kept for the\n30 days of the wait. If it still cannot be removed and we ask you once more, the record is kept until you answer; if you don't reply within 30 more days, the program is kept and the record is deleted. If you asked us to clear the name of the program a\nkept copy came from, the record is kept until we have cleared it, and deleted 7 days and 6 hours\nafter that. We cannot clear it yet, so for now that record has no end date. If the copy is removed,\nor you take the answer back, it is deleted then, or 7 days and 6 hours after the program's removal\nif that is later; if your whole household is deleted, it is deleted with your household's own\nrecord."
       }
     ]
   },
@@ -2918,7 +2931,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " deleting, so\nthat a deletion obtained with an owner's email could be put right for that owner; then it is\ndeleted too. For a household's deletion, or an owner's request about any one athlete, every other owner's protection, and an athlete 18 or older's, is the message they get on the day\nit is asked: object before the date. ⚠️ "
+              "text": " deleting, so\nthat a deletion obtained with an owner's email could be put right for that owner; then it is\ndeleted too. For a household's deletion, or an owner's request about any one athlete, every other owner's protection, and, when an owner asks about one athlete 18 or older, that athlete's, is the message they get on the day\nit is asked: object before the date. ⚠️ "
             },
             {
               "k": "strong",
@@ -3633,7 +3646,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " re-reviewed against erasing an adult athlete's profile: an owner's request is now told to the adult as well, at the address they sign in with, and they can object; an adult's own request is confirmed at their sign-in address, or at one an owner confirms as theirs, no longer at \"the address they first wrote from\"; and a cancelled, withdrawn or lapsed request's emails are deleted at once. Nothing new is kept.\n"
+        "text": " re-reviewed against erasing an adult athlete's profile: an owner's request is now told to the adult as well, at the address they sign in with, and they can object; an adult's own request is confirmed at their sign-in address, no longer at \"the address they first wrote from\", and an adult with no sign-in, whoever asks, waits on the maintainer; and a cancelled, withdrawn or lapsed request's emails, any full copy we emailed included, are deleted at once. Nothing new is kept.\n"
       },
       {
         "k": "strong",
@@ -3782,7 +3795,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " not on a consent form's email thread. Every other owner is told the same day and can\nobject, which pauses the deletion until the maintainer decides; the same holds when an owner asks\nto erase any one athlete, and an athlete 18 or older is told too and can object (below). For an\nadult athlete's own request each owner is told, but nobody can object: only that adult can cancel it. If our last check before a\ndeletion goes unanswered for 7 days, the request lapses and nothing is deleted. Only the owner who\nasked can have a deleted household put back."
+              "text": " not on a consent form's email thread. Every other owner is told the same day and can\nobject, which pauses the deletion until the maintainer decides; the same holds when an owner asks\nto erase any one athlete, and, when that athlete is 18 or older, they are told too and can object (below). For an\nadult athlete's own request each owner is told, but nobody can object: only that adult can cancel it. If our last check before a\ndeletion goes unanswered for 7 days, the request lapses and nothing is deleted. Only the owner who\nasked can have a deleted household put back."
             }
           ]
         }
@@ -3862,7 +3875,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " or, with\nno sign-in, at an address an owner confirms as theirs, not at \"the address they first wrote\nfrom\". Their full copy goes only to an address confirmed one of those ways."
+              "text": " not at\n\"the address they first wrote from\", and their full copy goes only there. An owner asking to erase\ntheir own adult profile is asking as that adult. An adult with no sign-in to the household, whoever\nasks, waits on the maintainer, who decides case by case."
             }
           ]
         }
@@ -3882,7 +3895,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " with its record."
+              "text": " any full copy we emailed included."
             }
           ]
         }
