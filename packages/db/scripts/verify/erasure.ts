@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import {
-  CURRENT_AGE_STATEMENT_VERSION,
+  CURRENT_AUDIENCE_STATEMENT_VERSION,
   EQUIPMENT,
   GATE_COLORS,
   HOUSEHOLD_ROLE,
@@ -1206,20 +1206,23 @@ async function verifyCoreErases(): Promise<void> {
     const statementAt = new Date();
     await tx
       .update(schema.householdMembers)
-      .set({ ageStatementVersion: CURRENT_AGE_STATEMENT_VERSION, ageStatementAt: statementAt })
+      .set({
+        audienceStatementVersion: CURRENT_AUDIENCE_STATEMENT_VERSION,
+        audienceStatementAt: statementAt,
+      })
       .where(inArray(schema.householdMembers.id, statementMembers));
     const statementsOf = (ids: number[]) =>
       tx
         .select({
           id: schema.householdMembers.id,
-          version: schema.householdMembers.ageStatementVersion,
-          at: schema.householdMembers.ageStatementAt,
+          version: schema.householdMembers.audienceStatementVersion,
+          at: schema.householdMembers.audienceStatementAt,
           hidden: sql<boolean>`${schema.householdMembers.deletedAt} is not null`,
         })
         .from(schema.householdMembers)
         .where(inArray(schema.householdMembers.id, ids))
         .orderBy(schema.householdMembers.id);
-    const statement = { version: CURRENT_AGE_STATEMENT_VERSION, at: statementAt };
+    const statement = { version: CURRENT_AUDIENCE_STATEMENT_VERSION, at: statementAt };
     assert.deepEqual(
       await statementsOf([hLiveMember, hHiddenMember]),
       [

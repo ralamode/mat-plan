@@ -8,7 +8,7 @@ import { code } from '@/test/source-scan';
 
 /**
  * 13+ PR 3's claim (`a13m`, migration 0037), as a test rather than a sentence: the adult's 13+
- * statement (`household_members.age_statement_version` and `age_statement_at`) ships **dark**. No
+ * statement (`household_members.audience_statement_version` and `audience_statement_at`) ships **dark**. No
  * writer until 13+ PR 5's setup tick, and **no reader at all**: the statement is evidence for the
  * operator, read by `psql` if ever asked. No DTO, page or export carries it, so a household member
  * cannot read another adult's statement without the notice's "Who can see it" saying so (plan:
@@ -33,7 +33,8 @@ function dirnameOf(url: string): string {
   return fileURLToPath(new URL('.', url));
 }
 
-const NAMES = /\b(?:age_statement_version|age_statement_at|ageStatementVersion|ageStatementAt)\b/;
+const NAMES =
+  /\b(?:audience_statement_version|audience_statement_at|audienceStatementVersion|audienceStatementAt)\b/;
 
 /**
  * The files ALLOWED to name the columns: the schema that declares them, and the two `db:verify`
@@ -51,7 +52,7 @@ const sources = [
   ...globSync('packages/*/scripts/**/*.ts', { cwd: REPO }),
 ]
   .filter((f) => !f.includes('node_modules'))
-  .filter((f) => !f.endsWith('age-statement-is-dark.test.ts'));
+  .filter((f) => !f.endsWith('audience-statement-is-dark.test.ts'));
 
 describe("the adult's 13+ statement ships dark (13+ PR 3, a13m)", () => {
   it('finds the sources (an empty glob would pass everything below)', () => {

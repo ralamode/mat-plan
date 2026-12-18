@@ -26,11 +26,11 @@ export type { SetupPublicRefusal } from './setup-shapes';
 // The adult's 13+ statement (13+ PR 3, `a13m`): the setup and join screens show the current
 // version's wording beside the box and send the version.
 export {
-  AGE_STATEMENT_VERSIONS,
-  AGE_STATEMENT_WORDING,
-  CURRENT_AGE_STATEMENT_VERSION,
-} from './age-statement';
-export type { AgeStatementVersion } from './age-statement';
+  AUDIENCE_STATEMENT_VERSIONS,
+  AUDIENCE_STATEMENT_WORDING,
+  CURRENT_AUDIENCE_STATEMENT_VERSION,
+} from './audience-statement';
+export type { AudienceStatementVersion } from './audience-statement';
 // A move's limits and reasons (Beta 1 chunk 0 PR 5): the day page's look-ahead, which
 // `apps/web/lib/constants.ts` re-exports, what the move sheet offers, and each reason's label.
 export {

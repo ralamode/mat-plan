@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 
 import {
-  AGE_STATEMENT_VERSIONS,
-  type AgeStatementVersion,
+  AUDIENCE_STATEMENT_VERSIONS,
+  type AudienceStatementVersion,
   DEFAULT_TRACKING_TYPE,
   GATE_COLORS,
   HOUSEHOLD_ROLE,
@@ -78,8 +78,8 @@ import {
   ASSIGNMENT_ORDER_UNIQUE_INDEX,
   ASSIGNMENT_START_UNIQUE_INDEX,
   ENTRY_PRESCRIPTION_SET_UNIQUE_INDEX,
-  HOUSEHOLD_MEMBER_AGE_STATEMENT_PAIR_CHECK,
-  HOUSEHOLD_MEMBER_AGE_STATEMENT_VERSION_CHECK,
+  HOUSEHOLD_MEMBER_AUDIENCE_STATEMENT_PAIR_CHECK,
+  HOUSEHOLD_MEMBER_AUDIENCE_STATEMENT_VERSION_CHECK,
   PRESCRIPTION_QUANTITY_SLOT_UNIQUE_INDEX,
   PRESCRIPTION_WORKOUT_CLIENT_ID_UNIQUE_INDEX,
   PRESCRIPTION_WORKOUT_SLOT_UNIQUE_INDEX,
@@ -3869,14 +3869,14 @@ async function verifyChunk1c({ A_SCOPE }: VerifyContext): Promise<void> {
 
 /** The two new columns, with catalog type and nullability. Neither has a default. */
 const A13M_COLUMNS = [
-  ['age_statement_version', 'text', 'YES'],
-  ['age_statement_at', 'timestamp with time zone', 'YES'],
+  ['audience_statement_version', 'text', 'YES'],
+  ['audience_statement_at', 'timestamp with time zone', 'YES'],
 ] as const;
 
 /**
  * Migration `a13m` (`docs/plans/beta1-audience-13-plus-statement.md` § The migration and § Test plan).
  * The columns' applied types, tied back to `schema.ts`; the version CHECK pinned to
- * `AGE_STATEMENT_VERSIONS` both ways; then each CHECK refuses one bad row by name. The unknown version
+ * `AUDIENCE_STATEMENT_VERSIONS` both ways; then each CHECK refuses one bad row by name. The unknown version
  * carries a time, so only the version CHECK can refuse it: with no time the pair CHECK would fail too,
  * and the proof could pass for the wrong reason. NULL/NULL (an adult bound by hand) and `('v1', now)`
  * are storable. The erasure side (a statement on a live and a hidden membership is erased with its
@@ -3893,8 +3893,8 @@ async function verifyA13m(): Promise<void> {
     );
   }
   await assertCheckCoversConst(
-    HOUSEHOLD_MEMBER_AGE_STATEMENT_VERSION_CHECK,
-    AGE_STATEMENT_VERSIONS,
+    HOUSEHOLD_MEMBER_AUDIENCE_STATEMENT_VERSION_CHECK,
+    AUDIENCE_STATEMENT_VERSIONS,
   );
 
   await rolledBack(async (tx) => {
@@ -3917,31 +3917,35 @@ async function verifyA13m(): Promise<void> {
         })
         .returning({ id: schema.householdMembers.id });
     const at = new Date();
-    const [v1] = AGE_STATEMENT_VERSIONS;
+    const [v1] = AUDIENCE_STATEMENT_VERSIONS;
 
     await expectRejectedBy(
-      HOUSEHOLD_MEMBER_AGE_STATEMENT_VERSION_CHECK,
-      () => add({ ageStatementVersion: 'v2' as AgeStatementVersion, ageStatementAt: at }),
+      HOUSEHOLD_MEMBER_AUDIENCE_STATEMENT_VERSION_CHECK,
+      () =>
+        add({
+          audienceStatementVersion: 'v2' as AudienceStatementVersion,
+          audienceStatementAt: at,
+        }),
       tx,
     );
     await expectRejectedBy(
-      HOUSEHOLD_MEMBER_AGE_STATEMENT_PAIR_CHECK,
-      () => add({ ageStatementVersion: v1, ageStatementAt: null }),
+      HOUSEHOLD_MEMBER_AUDIENCE_STATEMENT_PAIR_CHECK,
+      () => add({ audienceStatementVersion: v1, audienceStatementAt: null }),
       tx,
     );
     await expectRejectedBy(
-      HOUSEHOLD_MEMBER_AGE_STATEMENT_PAIR_CHECK,
-      () => add({ ageStatementVersion: null, ageStatementAt: at }),
+      HOUSEHOLD_MEMBER_AUDIENCE_STATEMENT_PAIR_CHECK,
+      () => add({ audienceStatementVersion: null, audienceStatementAt: at }),
       tx,
     );
 
     const [byHand] = await add({});
-    const [ticked] = await add({ ageStatementVersion: v1, ageStatementAt: at });
+    const [ticked] = await add({ audienceStatementVersion: v1, audienceStatementAt: at });
     const stored = await tx
       .select({
         id: schema.householdMembers.id,
-        version: schema.householdMembers.ageStatementVersion,
-        at: schema.householdMembers.ageStatementAt,
+        version: schema.householdMembers.audienceStatementVersion,
+        at: schema.householdMembers.audienceStatementAt,
       })
       .from(schema.householdMembers)
       .where(inArray(schema.householdMembers.id, [byHand.id, ticked.id]))
@@ -3957,6 +3961,6 @@ async function verifyA13m(): Promise<void> {
   });
 
   console.log(
-    '✓ a13m: household_members.age_statement_version is a nullable text and age_statement_at a nullable timestamptz, neither with a default; the version CHECK is AGE_STATEMENT_VERSIONS both ways; an unknown version with a time is refused by the version CHECK, and a version without a time or a time without a version by the pair CHECK; a membership with no statement and one with v1 and its time are storable',
+    '✓ a13m: household_members.audience_statement_version is a nullable text and audience_statement_at a nullable timestamptz, neither with a default; the version CHECK is AUDIENCE_STATEMENT_VERSIONS both ways; an unknown version with a time is refused by the version CHECK, and a version without a time or a time without a version by the pair CHECK; a membership with no statement and one with v1 and its time are storable',
   );
 }

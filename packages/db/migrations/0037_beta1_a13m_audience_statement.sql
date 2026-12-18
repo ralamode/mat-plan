@@ -2,10 +2,10 @@
 -- Plan: docs/plans/beta1-audience-13-plus-statement.md § The migration, decisions D1–D6.
 --
 -- WHAT THIS ADDS (expand only; no writer or reader until 13+ PR 5's setup tick)
---   household_members.age_statement_version: which wording the adult ticked, a short id from
---   AGE_STATEMENT_VERSIONS (@mat-plan/shared); its CHECK accepts exactly that list, and db:verify pins
+--   household_members.audience_statement_version: which wording the adult ticked, a short id from
+--   AUDIENCE_STATEMENT_VERSIONS (@mat-plan/shared); its CHECK accepts exactly that list, and db:verify pins
 --   the two with assertCheckCoversConst. A new wording is a new id and a migration that widens it.
---   household_members.age_statement_at: when, the database's now() in the writer's transaction.
+--   household_members.audience_statement_at: when, the database's now() in the writer's transaction.
 --   A pair CHECK: both set or both NULL. NULL/NULL is the recorded gap (a household set up before the
 --   tick, or an adult bound by hand); no rule forces a statement on a new row (D3).
 --   Nullable, no default: a catalog-only ADD COLUMN, no rewrite. No index: nothing reads by it.
@@ -31,9 +31,9 @@
 -- by a new migration, never by editing this one.
 SET lock_timeout = '2s';--> statement-breakpoint
 SET statement_timeout = '60s';--> statement-breakpoint
-ALTER TABLE "household_members" ADD COLUMN "age_statement_version" text, ADD COLUMN "age_statement_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "household_members" ADD COLUMN "audience_statement_version" text, ADD COLUMN "audience_statement_at" timestamp with time zone;--> statement-breakpoint
 -- Both columns are NULL on every existing row (added just above, no default), and the table holds one
 -- row per adult, so the validating scan reads a handful of rows that cannot fail. A NOT VALID →
 -- VALIDATE split across two PRs would buy nothing (0033's argument).
 -- squawk-ignore constraint-missing-not-valid
-ALTER TABLE "household_members" ADD CONSTRAINT "household_members_age_statement_version_check" CHECK ("household_members"."age_statement_version" in ('v1')), ADD CONSTRAINT "household_members_age_statement_pair_check" CHECK (("household_members"."age_statement_version" is null) = ("household_members"."age_statement_at" is null));
+ALTER TABLE "household_members" ADD CONSTRAINT "household_members_audience_statement_version_check" CHECK ("household_members"."audience_statement_version" in ('v1')), ADD CONSTRAINT "household_members_audience_statement_pair_check" CHECK (("household_members"."audience_statement_version" is null) = ("household_members"."audience_statement_at" is null));
