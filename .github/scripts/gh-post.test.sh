@@ -43,8 +43,7 @@ printf '/.local-secrets/*\nnode_modules\n' >"$R/.gitignore"
 cat >"$T/bin/gh" <<EOF
 #!/bin/sh
 printf '[%s]' "\$@" >"$GH.args"
-cat >"$GH.stdin"
-exit "\${GH_STUB_EXIT:-0}"
+cat >"$GH.stdin"; exit "\${GH_STUB_EXIT:-0}"
 EOF
 chmod +x "$T/bin/gh"
 list() { printf '[third-party]\n%s\n' "$TERM_A" >"$LIST" && chmod 600 "$LIST"; }
