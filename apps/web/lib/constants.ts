@@ -848,8 +848,8 @@ export const BODYWEIGHT_COPY = {
    * Both also say where else to ask (maintainer, 2026-12-17): the person reading
    * may BE the group's admin, and only a correction can remove the row. "Help" is
    * `ONBOARDING_COPY.help.heading`, which this module cannot import (onboarding-copy imports it);
-   * `components/onboarding/onboarding-copy.test.ts` pins the route against both headings. `SETTINGS_HEADING` is
-   * declared below, read only when the function runs.
+   * `components/onboarding/onboarding-copy.test.ts` pins the route against both headings.
+   * `SETTINGS_HEADING` is declared below, read only when the function runs.
    */
   duplicates: (values: readonly string[]) => {
     const n = values.length;
