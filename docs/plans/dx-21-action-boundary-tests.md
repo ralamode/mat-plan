@@ -293,7 +293,12 @@ right name, list a decoy writer, or shorten `REPLAYED_ACTIONS`. PR 1 closes them
      `vi.importMock` whose target is the module, its registry or anything under `apps/web/test/`.
      A specifier is resolved before it is compared: relative to the test's directory, the `@/`
      alias to `apps/web/` (as `vitest.config.ts` sets it), with or without an extension or
-     `/index`;
+     `/index`. Only one form of mock is read, and anything else fails closed: `vi` imported
+     from `vitest` under that name (no `import { vi as v }`, no `const v = vi`), used only as
+     `vi.<name>(` (no `vi['mock']`, no `vi` passed as a value), and a `vi.mock` or `vi.doMock`
+     whose first argument is one plain string token. vitest 5.1.2 also takes a module promise
+     (`vi.mock(import('./actions'), …)`, `vitest/dist/index.d.ts:646,667`); that form is red rather
+     than resolved, since no test here uses it;
    - the module's `@/`, relative and `@mat-plan/db` imports (type-only aside) equal its
      `ACTION_IMPORTS` entry, both ways; a `helper`'s import closure, followed through `@/` and
      relative specifiers, reaches neither `@/lib/dal/db` nor `@mat-plan/db` (it cannot hold the
