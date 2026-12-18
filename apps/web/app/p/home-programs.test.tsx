@@ -23,7 +23,7 @@ vi.mock('@/components/layout/nav-rail-memory', async (importOriginal) => {
   return { ...actual, RememberRail: vi.fn(actual.RememberRail) };
 });
 
-import { PROFILE_KIND } from '@mat-plan/shared';
+import { PROFILE_KIND, PROFILE_KIND_STANDALONE_LABELS } from '@mat-plan/shared';
 
 import { PROGRAM_COPY } from '@/components/day/day-copy';
 import { forgetRail, RememberRail } from '@/components/layout/nav-rail-memory';
@@ -78,12 +78,15 @@ describe('Home’s tiles name each athlete’s programs (FAM-1 15 PR 3)', () => 
     const list = within(screen.getByRole('list', { name: SETTINGS_COPY.athletes }));
     expect(
       list.getByRole('link', {
-        name: 'Athlete One Child',
+        name: `Athlete One ${PROFILE_KIND_STANDALONE_LABELS.kid}`,
         description: PROGRAM_COPY.line([PROGRAM.name]),
       }),
     ).toBeTruthy();
     expect(
-      list.getByRole('link', { name: 'Athlete Two Child', description: NO_PROGRAM_YET_LINE }),
+      list.getByRole('link', {
+        name: `Athlete Two ${PROFILE_KIND_STANDALONE_LABELS.kid}`,
+        description: NO_PROGRAM_YET_LINE,
+      }),
     ).toBeTruthy();
   });
 

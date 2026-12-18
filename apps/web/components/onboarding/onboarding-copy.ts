@@ -17,7 +17,7 @@ export const ONBOARDING_COPY = {
   aiLine: 'Drafted with AI help; every rep checked by a person.',
   noFailure: 'No set ever goes to failure.',
   noLoads:
-    'A starter carries no weights. Any target weight is typed by someone in your household, on your own copy, never by AI.',
+    'A starter carries no weights. Any target weight is typed by someone in your group, on your own copy, never by AI.',
   /** O2: the starter's action, and what it says once the household has a copy (a link to it). */
   makeCopy: 'Make an editable copy',
   alreadyHave: 'You already have a copy',
@@ -53,7 +53,7 @@ export const ONBOARDING_COPY = {
      * `limit_reached`. Which cap `copyStarter` checks is chunk 2w's to name (`owed.test.ts`), so
      * the words name the household's programs without a number; re-read when 2w names it.
      */
-    full: 'The household can’t take another program, so nothing was copied.',
+    full: 'The group can’t take another program, so nothing was copied.',
     copying: 'Copying…',
     /** Every other refusal, a lost response and an unknown word. */
     failed: 'Couldn’t copy it. Try again.',
@@ -66,8 +66,8 @@ export const ONBOARDING_COPY = {
    * that matter most (weigh-ins and children) and that none says only the household can see.
    */
   setup: {
-    heading: 'Set up your household',
-    next: 'Needed: a household name, then one athlete. Everything after that is optional.',
+    heading: 'Set up your group',
+    next: 'Needed: a group name, then one athlete. Everything after that is optional.',
     privacyHeading: 'Privacy notice',
     privacy: [
       /**
@@ -81,18 +81,21 @@ export const ONBOARDING_COPY = {
        * (notice → "If you were invited"); nothing writes it yet. Chunk 2w's admit correction
        * re-reads this line.
        */
-      'The app keeps what your household enters: names, Child or Adult, programs, what was logged and weigh-ins. Clerk, which runs sign-in, keeps your email address, name and profile picture from your Google account.',
-      /** "Children": "the thing to know before you hand over the phone"; "Who can see it". */
-      'Anyone using a phone signed in to this household, children included, can see every athlete’s history, each other’s weigh-ins too.',
+      'The app keeps what your group enters: names, whether each athlete is 13–17 or 18 or older, programs, what was logged and weigh-ins. Clerk, which runs sign-in, keeps your email address, name and profile picture from your Google account.',
+      /**
+       * "Athletes aged 13–17": "a teen tapping a tile is a teen using the app"; "Who can see it".
+       * "Everyone using it" is the decided wording (13+ item 5).
+       */
+      'Everyone using a phone signed in to this group can see every athlete’s history, each other’s weigh-ins too.',
       /** "Who can see it" → "The maintainer" (never a person's name: the repo is public). */
       `The person who runs ${APP_NAME} can also see everything in the database.`,
     ],
-    nameLabel: 'Household name',
+    nameLabel: 'Group name',
     /** No screen shows the name yet, so the hint promises nothing about who sees it. */
-    nameHint: 'A label for your household, such as Home.',
-    create: 'Create household',
+    nameHint: 'A label for your group, such as Home.',
+    create: 'Create group',
     creating: 'Creating…',
-    nameInvalid: 'Give the household a name.',
+    nameInvalid: 'Give the group a name.',
     /** The day page's words for a write that did not land (`day-copy.ts`), with the way forward. */
     retry: 'Couldn’t save. Try again.',
   },
@@ -145,8 +148,8 @@ export const NO_HOUSEHOLD_COPY = {
    * case — that account is never linked, however long the reader waits.
    */
   subhead: 'Nothing is linked to this account.',
-  heading: 'No household for this account',
-  what: `A household is the group ${APP_NAME} keeps one family’s athletes and their logs in. This account isn’t in one, so this screen has nothing to show. That is about the account, not about anyone’s training history.`,
+  heading: 'No group for this account',
+  what: `A group is where ${APP_NAME} keeps a set of athletes and their logs. This account isn’t in one, so this screen has nothing to show. That is about the account, not about anyone’s training history.`,
   /**
    * The only cause the reader can fix alone.
    * ⚠️ **Predicated on the ACT, not on owning accounts.** "If you have more than one Google account"

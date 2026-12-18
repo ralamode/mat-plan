@@ -19,7 +19,7 @@ each day, and their weigh-ins. Each athlete logs their own day, usually on a pho
 ## Signing in
 
 Sign in with the **Google account your invitation was sent to**. If you sign in with another
-account, you will see "No household for this account": sign out, and sign in with the invited one.
+account, you will see "No group for this account": sign out, and sign in with the invited one.
 
 ## Setting up
 
@@ -28,7 +28,7 @@ The first time you sign in, the app shows a short privacy summary and asks for a
 
 ## What is kept, and who sees it
 
-- What you enter: names, Child or Adult (13–17 or 18 or older), programs, what was logged and
+- What you enter: names, whether each athlete is 13–17 or 18 or older, programs, what was logged and
   weigh-ins.
 - Clerk, which runs sign-in, keeps the email you sign in with.
 - Anyone using a phone signed in to your household, every athlete included, can see every

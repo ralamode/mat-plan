@@ -4,7 +4,7 @@ import { formatList, plural, quote } from '@/lib/i18n/plural';
 
 /** See `asTypedHint` below for why every word of it is load-bearing. */
 const asTypedHintText = (name: string) =>
-  `Adds ${quote(name)} to the list for everyone in your household. It can't be deleted, so check the spelling.`;
+  `Adds ${quote(name)} to the list for everyone in your group. It can't be deleted, so check the spelling.`;
 
 const statusNoMatches = 'No matches.';
 /**
@@ -282,7 +282,7 @@ export const MOVEMENT_PICKER_COPY = {
   /** The Movement field's button when no movement is chosen yet. */
   cardEmpty: 'Choose a movement',
   /** Survives on the card until Save, for a movement this session is about to create. */
-  cardCreatedHint: "New movement — saved for your household when you log. It can't be deleted.",
+  cardCreatedHint: "New movement — saved for your group when you log. It can't be deleted.",
   /**
    * Joins the Save summary when any card carries a created movement (UX3 3). Named quantities and
    * the quoted names, because "1 new movement" without the name is not a spelling check.
