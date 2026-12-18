@@ -2821,22 +2821,40 @@ section used before 3b): tell that household the removal is now built, and run s
 1. **Who may ask** _(maintainer, 2026-11-16)_:
    - **the household owner**, confirmed on the verified channel, exactly as the household delete's
      precondition 1; the owner who asked may cancel during the pause (outcome `cancelled`, in the
-     ledger below). **When the profile is `kind = 'kid'` (13–17), every other owner is told on day
-     0** _(maintainer, 2026-12-17, #1120 item 4)_. Read the kind from the `kind:` line of the dry run
-     run at the start of the pause (step 1), never from the request. Find the other owners as that
+     ledger below). **Every other owner is told on day 0, whatever the athlete's age** _(maintainer,
+     2026-12-17: #1120 item 4 for 13–17; `process/adult-profile-erasure-notice` for 18 or older)_.
+     Find the other owners as that
      section's "Other owners are told on day 0" says, its dry run being `erase-household`'s for the
      requesting household (Delete a household step 3, read-only): only `here: live` accounts whose
      step-0 role is `owner`, and nothing from either read is written to this entry. Then write to
      each as that paragraph says, with the athlete as their profile link
      (`/p/<public_id>`, which a member opens in the app to see who it is), never a name. Replying
-     objects, and an objection pauses the request and goes to the maintainer;
+     objects, and an objection pauses the request and goes to the maintainer.
+     **When the profile is `kind = 'adult'` (18 or older), the adult is told on day 0 too**, at the
+     address their sign-in account uses, in their own message, on the same terms: what was asked, the
+     date, that replying objects, and not who asked. Read the kind from the `kind:` line of the dry run
+     run at the start of the pause (step 1), never from the request. Which account is the adult's
+     comes from the asking owner, picked from the same household dry run's `here: live` accounts, and
+     is looked up in the Clerk dashboard (Users). **An adult with no sign-in account** has no address
+     we may write to: stop before day 0 and take it to the maintainer;
    - **an adult athlete, about their own profile.** Nothing in the database links a profile to a
      person, so **an owner confirms, on the verified channel, which profile is theirs**, and the
-     profile must be `kind = 'adult'` (step 2). **The adult confirms from the address they first wrote
-     from, twice:** with the request, and again at the pre-apply re-confirmation _(maintainer,
-     2026-12-01)_. Never on whatever address asked. **The owner is told before anything happens, and cannot cancel**:
-     only the adult can _(maintainer, 2026-11-16)_. Nor can the household's answer about a program
-     hold it up _(maintainer, 2026-12-07)_.
+     profile must be `kind = 'adult'` (step 2). **The adult then confirms twice,** with the request
+     and again at the pre-apply re-confirmation, on a channel fixed one of two ways _(maintainer,
+     2026-12-17, #1120 answer 3; it replaces the 2026-12-01 "address they first wrote from" rule)_:
+     - **an adult with a sign-in account**, at the address that account signs in with, written to
+       and answered as Delete a household → Precondition 1's owner arm (Clerk dashboard → Users). Which
+       account is theirs, the owner says when confirming the profile, from the household dry run's
+       `here: live` accounts;
+     - **an adult with none**: the owner confirms, on the owner's own verified channel, both the
+       profile and the address the request came from as that adult's. The adult confirms at that
+       address.
+
+     Never on whatever address asked otherwise. **The adult's full copy (step 1) goes only to an
+     address confirmed one of these two ways.** **Each owner is told before anything happens, and
+     none can cancel**: only the adult can _(maintainer, 2026-11-16; each owner, not one,
+     2026-12-17)_. Nor can the household's answer about a program hold it up _(maintainer,
+     2026-12-07)_.
 
    Either way: the notice of a date and a way to cancel, the 7-day wait, the re-confirmation, and a
    Neon restore branch held 7 days, as the household delete. `OPS-3`'s rehearsal is a precondition of
