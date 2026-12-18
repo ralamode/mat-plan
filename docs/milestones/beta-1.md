@@ -693,7 +693,6 @@ gantt
   Chunk 1 - migration (d), admissions                  :done,   md, after ma, 1d
   Chunk 1 - migration (b)                              :done,   mb, after md, 1d
   Chunk 1 - migration (c)                              :active, mc, after mb o5m priv3, 1d
-  Chunk 1 - migration (e)                              :        me, after a13m c03, 1d
   Chunk 2 - the thin slice (slice 1)                   :active, ts, after ma, 2d
   Chunk 2w - household setup writer (slice 2)          :crit,   w2h, after ts md, 1d
   PURGE-1 plan - the scheduled purge                   :done,   pg1p, 2026-12-11, 1d
@@ -710,6 +709,7 @@ gantt
   13+ - deletion and restore confirmed without a form  :        a13e, after a13d, 1d
   13+ - notice and data inventory                      :        a13n, after a13e, 1d
   13+ - migration, the tick's version and time         :active, a13m, after a13d mc, 1d
+  Chunk 1 - migration (e)                              :        me, after a13m c03, 1d
   13+ - screen copy, Group and Admin                   :        a13c, after a13n a13m, 1d
   13+ - the setup tick, with the setup screen          :        a13t, after a13n a13m o5, 1d
   Chunk 1 - migrations (f) to (k), behind the writers  :        m1b, after w2d w2x me a13m, 3d
@@ -928,7 +928,7 @@ first entry.
   ([parallel-work](../parallel-work.md) → "Start the hidden gates early"). `PURGE-1` was one from
   2026-12-11 until 2026-12-16, when it left the invite's path ([row](../plan.md#purge-1)).
 
-**The migration queue's order is (a), (d), (b), (c), (e), then (f) to (k).** The letters keep the
+**The migration queue's order is (a), (d), (b), (c), `a13m`, (e), then (f) to (k).** The letters keep the
 names the spec gives them; only the queue's order changes. **(d) can take any slot after (a):** it
 is a new table that no other letter reads or alters, with no backfill and no deploy window, and the
 spec's chunk 1 row ties it to O1 alone. (a) stays first because the thin slice waits for it, and
