@@ -333,11 +333,16 @@ type MatrixOptions<R extends ActionRegistry> = {
  * @param opts.principal the user id the calling file's session mock answers with.
  * @param opts.module the module under test as `import * as actions`, so each binding's `fn` can be
  *   checked to be the module's own export of that name (DX-21).
+ * @param opts.writerModules the mocked modules the action's writers live in, as the calling file
+ *   imports them (`import * as entries from '@/lib/dal/entries'`; for `@mat-plan/db`, whose star
+ *   import the import pins refuse, an object of its named imports). Handed in rather than imported
+ *   here: a computed `import()` is refused by the import pins (`test/program-imports.test.ts`).
  */
 export function describeActionMatrices<R extends ActionRegistry>(
   opts: MatrixOptions<R> & {
     readonly testFile: string;
     readonly module: Readonly<Record<string, unknown>>;
+    readonly writerModules: readonly Readonly<Record<string, unknown>>[];
   },
 ): void {
   const { registry } = opts;
@@ -350,14 +355,11 @@ export function describeActionMatrices<R extends ActionRegistry>(
    * export of the modules they live in. `await import` inside a row returns the mocked module.
    */
   const writersSource: WritersSource = async () => {
-    const specs = [...new Set(pins.map(([spec]) => spec))];
-    const namespaces = new Map<string, Readonly<Record<string, unknown>>>();
-    for (const spec of specs) namespaces.set(spec, await import(/* @vite-ignore */ spec));
-    const pinned = pins.map(([spec, name]) => namespaces.get(spec)![name] as Writer);
-    const moduleMocks = [...namespaces.values()].flatMap((ns) =>
-      Object.values(ns).filter((v): v is Writer => vi.isMockFunction(v)),
-    );
-    return { pinned, moduleMocks };
+    const mocksOf = (ns: Readonly<Record<string, unknown>>) =>
+      Object.entries(ns).filter((e): e is [string, Writer] => vi.isMockFunction(e[1]));
+    const byName = new Map(opts.writerModules.flatMap(mocksOf));
+    const pinned = pins.map(([, name]) => byName.get(name)).filter((fn) => fn !== undefined);
+    return { pinned, moduleMocks: [...new Set(byName.values())] };
   };
 
   describeMatrixRows(
@@ -415,10 +417,14 @@ export function describeActionMatrices<R extends ActionRegistry>(
           pins.length,
           `action-pins.ts → WRITER_FNS has an entry for ${moduleRel}`,
         ).toBeGreaterThan(0);
-        const { pinned } = await writersSource();
-        pins.forEach(([spec, name], i) => {
-          expect(vi.isMockFunction(pinned[i]), `${spec} → ${name} is vi.mock'd`).toBe(true);
-        });
+        const mocked = new Set(
+          opts.writerModules.flatMap((ns) =>
+            Object.keys(ns).filter((k) => vi.isMockFunction(ns[k])),
+          ),
+        );
+        for (const [spec, name] of pins) {
+          expect(mocked.has(name), `${spec} → ${name} is vi.mock'd and handed in`).toBe(true);
+        }
       });
 
       it('runs beside a real Server Action module', () => {

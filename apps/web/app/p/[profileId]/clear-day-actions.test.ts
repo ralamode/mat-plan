@@ -78,6 +78,7 @@ import { householdState } from '@/lib/dal/household';
 import { getProfileByPublicId } from '@/lib/dal/profiles';
 import { describeActionMatrices, writer } from '@/test/action-matrix';
 
+import * as entriesModule from '@/lib/dal/entries';
 import * as actions from './clear-day-actions';
 import { clearDayAction, restoreClearAction } from './clear-day-actions';
 import { ACTION_REGISTRY } from './clear-day-actions.registry';
@@ -121,6 +122,8 @@ describeActionMatrices({
   profileId: PROFILE_ID,
   principal: PRINCIPAL,
   module: actions,
+  // The mocked modules this module's writers live in (DX-21: `action-pins.ts` → WRITER_FNS).
+  writerModules: [entriesModule],
   bindings: {
     // Neither writer takes a `clientId`, so a second call answers as the first.
     clearDayAction: {

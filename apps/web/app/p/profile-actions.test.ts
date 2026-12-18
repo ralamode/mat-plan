@@ -79,6 +79,7 @@ import { checkMutationLimit } from '@/lib/rate-limit';
 import { describeActionMatrices, writer } from '@/test/action-matrix';
 
 import type { ActionState } from './[profileId]/action-state';
+import * as profilesModule from '@/lib/dal/profiles';
 import * as actions from './profile-actions';
 import {
   addAthleteAction,
@@ -187,6 +188,8 @@ describeActionMatrices({
       form({ name: 'Added Athlete', kind: PROFILE_KIND.kid, clientId: NEW_CLIENT_ID }),
   },
   module: actions,
+  // The mocked modules this module's writers live in (DX-21: `action-pins.ts` → WRITER_FNS).
+  writerModules: [profilesModule],
 });
 
 describe('renameAthleteAction — boundary (bad body → zod-reject, nothing written)', () => {

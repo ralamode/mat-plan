@@ -131,6 +131,8 @@ import {
   logBodyweightAction,
   logLifeActivitiesAction,
 } from './actions';
+import * as entriesModule from '@/lib/dal/entries';
+import * as profilesModule from '@/lib/dal/profiles';
 import * as actions from './actions';
 // ⚠️ `app/p/profile-actions.ts`'s four actions were imported here from PROF-1 a-r until FAM-1 step
 // 0b, because this file's matrices ran over every module. Each module's own test runs them now, so
@@ -198,6 +200,8 @@ describeActionMatrices({
   profileId: PROFILE_ID,
   principal: PRINCIPAL,
   module: actions,
+  // The mocked modules this module's writers live in (DX-21: `action-pins.ts` → WRITER_FNS).
+  writerModules: [entriesModule, profilesModule],
   // Replay answers are what each REAL writer returns for a clientId it already holds: a weigh-in's
   // replay is `{ id }` of the row this submit wrote (`insertBodyweightEntry`), a check-in item's is
   // `created: false, outcome: 'replay'` (`writeCheckinEntries` → `logCheckinEntries`). The amend,

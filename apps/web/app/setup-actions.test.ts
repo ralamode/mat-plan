@@ -270,6 +270,8 @@ describeActionMatrices({
   },
   validBody: { setupHouseholdAction: body },
   module: actions,
+  // The mocked modules this module's writers live in (DX-21: `action-pins.ts` → WRITER_FNS).
+  writerModules: [{ setupAnswerWithoutClerk, setupHousehold }],
 });
 
 describe('setupHouseholdAction — the input', () => {

@@ -81,6 +81,7 @@ import {
   saveWorkoutAction,
   takeOffAction,
 } from './actions';
+import * as programWritesModule from '@/lib/dal/program/writes';
 import * as actions from './actions';
 import { PROGRAM_ACTIONS } from './actions.contract';
 import { ACTION_REGISTRY } from './actions.registry';
@@ -162,6 +163,8 @@ it('the real ProgramActions holds the six actions, and putOn and takeOff (step 1
 describeActionMatrices({
   testFile: import.meta.url,
   module: actions,
+  // The mocked modules this module's writers live in (DX-21: `action-pins.ts` → WRITER_FNS).
+  writerModules: [programWritesModule],
   registry: ACTION_REGISTRY,
   profileId: PROFILE_ID,
   principal: PRINCIPAL,

@@ -74,6 +74,8 @@ import {
   retickRowAction,
   untickRowAction,
 } from './row-actions';
+import * as dayModule from '@/lib/dal/day/day';
+import * as programWritesModule from '@/lib/dal/program/writes';
 import * as actions from './row-actions';
 import { ACTION_REGISTRY } from './row-actions.registry';
 
@@ -154,6 +156,8 @@ describeActionMatrices({
   profileId: PROFILE_ID,
   principal: PRINCIPAL,
   module: actions,
+  // The mocked modules this module's writers live in (DX-21: `action-pins.ts` → WRITER_FNS).
+  writerModules: [dayModule, programWritesModule],
   bindings: {
     logRowAction: {
       fn: logRowAction,
