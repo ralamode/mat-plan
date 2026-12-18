@@ -67,8 +67,18 @@ adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change fr
     transaction, and refuses a request whose version is not the current one (zod, a literal).
   - The join writer, when it is built, does the same for the joining adult.
   - **The corrections write NULL:** `household-claim` and `create-household` bind an adult by hand and
-    record no statement. That is the gap spec § Delta 10 item 4 records, and the notice already
-    lists.
+    record no statement. The two are not the same gap:
+    - `household-claim` binds an adult to an **existing** household. That is the gap spec § Delta 10
+      item 4 records, and the notice's second kind of adult ("an adult we add to an existing
+      household by hand") already covers it.
+    - `create-household` (`packages/db/scripts/corrections/registry.ts`, `CREATE_HOUSEHOLD_NAME`)
+      makes a **new** household and binds its owners. Neither kind the notice lists covers them: the
+      first is only the maintainer's own household, the second only an existing one. **Open, for the
+      maintainer** (§ Open questions): recommended, `create-household` is run for no household but
+      the maintainer's own (a runbook line in the migration PR), and refuses once the setup tick
+      ships (13+ PR 5 adds the refusal, so a new household has exactly one way in: setup, with a
+      tick). The alternative widens the notice's second kind to "an adult we add by hand", which
+      leaves a by-hand path to a new household with no statement, for good.
   - **No database rule forces a statement on a new row.** The database cannot tell setup from a claim,
     and a claimed adult is allowed none. The rule is the writer's, proved by PR 5's tests and a
     mutation patch.
@@ -199,6 +209,10 @@ that drops the statement from the insert goes RED.
 
 ## Open questions
 
+- **For the maintainer, D3 (`create-household`):** a household made by the `create-household`
+  correction has owners with no statement, and the notice does not cover them. Recommended: run it
+  for no household but the maintainer's own, and have it refuse once the setup tick ships. The
+  alternative widens the notice instead.
 - **For the maintainer, D5:** the restored owner gets no statement, and the notice's wording is
   widened to say so, rather than copying the old statement onto the new account. Recommended; it
   changes no recorded decision.
