@@ -36,6 +36,13 @@ runner needs no "skip when absent" case.
 
 ## Acceptance
 
+_**Not met today (2026-12-18): `verifiers` is paused and protects nothing.** GitHub blocks
+`pull_request_target` on public repositories by default since 2026-12-02, so every run since this
+merged failed before its first job, and the maintainer disabled the workflow. Criteria 1–4 hold only
+after an Actions policy allows the trigger for `verifiers.yml`, the maintainer enables the workflow,
+and the five probes below pass; only then does `verifiers` join "Protect Main". Until then the PR's
+own-copy checkers in `quality` are the only diff gate. Criteria 5–7 are proved by the self-test._
+
 1. A PR that edits `.github/scripts/check-feature-guides.mjs` to always pass, and touches a
    guide-owned file without its guide, gets a red `verifiers`: `main`'s copy ran.
 2. Because that PR touches a verifier path, its `verifiers` waits for approval before running. It
@@ -190,6 +197,9 @@ author is the maintainer's account. Each new run waits again, so an approval bin
 
 ### (c) `.claude/hooks/guard-verifiers.mjs` (next PR)
 
+_Superseded by [dx-verifier-label-and-hook.md](./dx-verifier-label-and-hook.md), which built (c) and
+added the CI label; the sketch below is kept as it was reviewed._
+
 A best-effort tripwire, not a boundary (header and SECURITY.md say so, and name its bypasses:
 scripts, `curl` with `gh auth token`, `node -e`). Registered for `Edit|Write|MultiEdit|NotebookEdit`
 and `Bash`; exits first under CI (`review-prefetch.sh`'s pin covers it: `SETTINGS_SHA256`,
@@ -254,6 +264,9 @@ About 300 changed lines of code and config, tests not counted.
 
 ## Owed by the maintainer
 
+0. _(Added 2026-12-18.)_ Create the Actions policy (Settings → Actions → Policies) that allows
+   `pull_request_target` for `verifiers.yml`, after a security read of it, then
+   `gh workflow enable verifiers.yml`. Nothing below can run before that.
 1. Create two environments: `verifier-change` (required reviewer: the maintainer; "Prevent
    self-review" off; no secrets) and `verifier-none` (no rules).
 2. After the probes, add `verifiers` to "Protect Main"'s required checks.

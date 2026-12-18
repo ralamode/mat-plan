@@ -245,6 +245,10 @@ Deletion: [runbooks.md](./docs/runbooks.md) → "Delete a household and everyone
   - **Hooks always run:** `.claude/hooks/guard-hook-skip.mjs` refuses `--no-verify`, `git commit -n`,
     `HUSKY=0` and any `core.hooksPath` change, in every directory (maintainer, 2026-11-21). The
     docs-only rule skips waiting for CI, never the hooks.
+  - **Verifier changes are the maintainer's to merge:** on a PR that changes a path in
+    `.github/verifier-paths`, `.claude/hooks/guard-verifiers.mjs` denies an agent's review approval, and
+    its merge unless the maintainer's approval is recorded on the board; best-effort, not a boundary
+    (SECURITY.md → Supply chain).
 - **Before running two tracks at once, run the rubric** in
   [docs/parallel-work.md](./docs/parallel-work.md). Gate 1 — disjoint file globs, **feature guides
   included** — is the one that actually fails. When a gate fails, pick an order and write the reason
@@ -402,6 +406,8 @@ movement picker.
   replays the old event** ([lessons](./docs/lessons.md) → GitHub / PRs). The labels: `ci-skip-e2e`,
   `ci-skip-bundle-base` (only when `main` itself does not build: the bundle-size check's header),
   `docs-skip-feature-map`, `docs-skip-changelog` ([the rule](./docs/changelog/README.md)).
+  ⚠️ **`verifiers` is paused and protects nothing** until an Actions policy allows its trigger
+  ([SECURITY.md](./.github/SECURITY.md) → Supply chain); never cite it. Once enabled,
   **`verifiers`** (`verifiers.yml`, [plan](./docs/plans/dx-verifier-integrity.md)) runs `main`'s
   copy of the feature-guide, catalog, status and hold-the-bar checks against the PR's tree; not
   required until "Protect Main" names it. A PR that touches a path in `.github/verifier-paths`, or

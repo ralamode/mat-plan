@@ -11,8 +11,20 @@
 // one starting with `#` is skipped. An empty list, an unreadable list or a path list that does not
 // end in NUL (a truncated read) exits 2: the caller treats any non-zero exit as "changed".
 //
-// Plan: docs/plans/dx-verifier-integrity.md (b). Self-test: run-base-verifiers.test.sh.
-import { readFileSync } from 'node:fs';
+// `--json` after the list file reads instead one JSON string per line (the API's `filename` and
+// `previous_filename`, as verifier-label.sh asks for them); the input must end in a newline, and a
+// line that is not one JSON string exits 2.
+//
+// Imported (not run) by .claude/hooks/guard-verifiers.mjs for VERIFIER_LABEL, parseList and
+// matches; main() runs only when this file is the entry point.
+//
+// Plan: docs/plans/dx-verifier-integrity.md (b), docs/plans/dx-verifier-label-and-hook.md.
+// Self-tests: run-base-verifiers.test.sh, verifier-label.test.sh.
+import { readFileSync, realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+/** The label CI puts on a verifier pull request. verifier-label.sh's literal is pinned to it. */
+export const VERIFIER_LABEL = 'verifier-change';
 
 /** One glob → an anchored RegExp. */
 function globToRegExp(glob) {
@@ -39,7 +51,7 @@ function globToRegExp(glob) {
 }
 
 /** The glob list file's text → RegExps. */
-function parseList(text) {
+export function parseList(text) {
   return text
     .split('\n')
     .map((l) => l.trim())
@@ -54,10 +66,34 @@ function splitPaths(raw) {
   return raw.slice(0, -1).split('\0');
 }
 
+/** Newline-terminated JSON strings → the strings, or null when the input is malformed or cut. */
+function splitJsonLines(raw) {
+  if (raw === '') return [];
+  if (!raw.endsWith('\n')) return null;
+  const out = [];
+  for (const line of raw.slice(0, -1).split('\n')) {
+    let v;
+    try {
+      v = JSON.parse(line);
+    } catch {
+      return null;
+    }
+    if (typeof v !== 'string') return null;
+    out.push(v);
+  }
+  return out;
+}
+
+/** The paths that match any glob. */
+export function matches(globs, paths) {
+  return paths.filter((p) => globs.some((g) => g.test(p)));
+}
+
 function main() {
   const listFile = process.argv[2];
-  if (!listFile) {
-    console.error('usage: node verifier-paths.mjs <glob-list-file> < paths (NUL-separated)');
+  const json = process.argv[3] === '--json';
+  if (!listFile || (process.argv.length > 3 && !json) || process.argv.length > 4) {
+    console.error('usage: node verifier-paths.mjs <glob-list-file> [--json] < paths');
     process.exit(2);
   }
   let globs;
@@ -71,14 +107,27 @@ function main() {
     console.error(`verifier-paths: ${listFile} lists no globs`);
     process.exit(2);
   }
-  const paths = splitPaths(readFileSync(0, 'utf8'));
+  const raw = readFileSync(0, 'utf8');
+  const paths = json ? splitJsonLines(raw) : splitPaths(raw);
   if (paths === null) {
-    console.error('verifier-paths: the path list does not end in NUL (expected git diff -z)');
+    console.error(
+      json
+        ? 'verifier-paths: expected one JSON string per line, ending in a newline'
+        : 'verifier-paths: the path list does not end in NUL (expected git diff -z)',
+    );
     process.exit(2);
   }
-  const matched = paths.filter((p) => globs.some((g) => g.test(p)));
+  const matched = matches(globs, paths);
   for (const p of matched) console.error(`verifier path: ${JSON.stringify(p)}`);
   process.stdout.write(matched.length > 0 ? 'true' : 'false');
 }
 
-main();
+function isEntryPoint() {
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
+  } catch {
+    return false; // imported, or argv[1] unreadable
+  }
+}
+
+if (isEntryPoint()) main();
