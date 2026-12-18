@@ -1220,7 +1220,7 @@ export const ATHLETE_FORM_COPY = {
    * ⚠️ It must not read as a warning — nothing has gone wrong, and a parent adding their first child
    * should not meet an alarm.
    */
-  kindPermanence: 'Set once — the app can’t change it, even after they turn 18.',
+  kindPermanence: 'Set once — the app can’t change it, even if a 13–17 athlete turns 18.',
   /**
    * The recovery, moved OFF the permanence sentence and role-branched (UX lens, 2026-11-09).
    *

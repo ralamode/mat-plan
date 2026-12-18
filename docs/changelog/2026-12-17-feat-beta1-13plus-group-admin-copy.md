@@ -6,7 +6,7 @@
   weigh-in says to **ask the group's admin** instead of "ask a parent"; and the add-athlete choice
   reads **13–17** or **18 or older** under the legend "Athlete's age", instead of Child or Adult.
 - The add screen says once, under its heading, that mat-plan is for people 13 and older. The
-  permanence line says the age can't change "even after they turn 18", so the label's limit is
+  permanence line says the age can't change "even if a 13–17 athlete turns 18", so the label's limit is
   stated where the choice is made (UX panel P1-1).
 - The landing page's button reads "Sign in"; its lead and the site description name athletes 13
   and up instead of a parent coaching their kids. The home page's links are a landmark named
