@@ -1474,7 +1474,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
           },
           {
             "k": "text",
-            "text": ", the maintainer's invitation emails, the emails about a deletion or a restore (confirming it with you, telling the household's other owners, and telling an adult athlete whose profile an owner asked to erase), and any full copy of your data we email you. Only the maintainer reads it."
+            "text": ", the maintainer's invitation emails, the emails about a deletion or a restore (confirming it with you, telling the household's other owners, and telling each adult athlete whose profile an owner's request would erase), and any full copy of your data we email you. Only the maintainer reads it."
           }
         ]
       },
@@ -1824,7 +1824,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "About 14 days: from the request until the restore point is deleted (the 7-day pause, then 7 days). Sooner if you cancel. Up to 7 days longer while our last check before the deletion waits for an answer; with none, the request lapses and the address goes. Longer while something on our side holds the deletion up, and, with no fixed limit, while another owner's or an adult athlete's objection, or an athlete 18 or older with no sign-in, waits on the maintainer."
+            "text": "About 14 days: from the request until the restore point is deleted (the 7-day pause, then 7 days). Sooner if you cancel. Up to 7 days longer while our last check before the deletion waits for an answer; with none, the request lapses and the address goes. Longer while something on our side holds the deletion up, and, with no fixed limit, while an objection, or a question about who must be told, waits on the maintainer."
           }
         ]
       },
@@ -2827,13 +2827,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "Each athlete\n18 or older who is not an owner is told the same way."
+                  "text": "Each athlete\n18 or older who is not an owner is told the same way:"
                 }
               ]
             },
             {
               "k": "text",
-              "text": " An objection from any of them pauses the\ndeletion and goes to the maintainer, who decides whether it goes ahead, with a new date, or is\ncancelled. If one of those athletes has no sign-in to the household, we cannot tell them this way,\nso the request waits on the maintainer, who decides before anything happens."
+              "text": " anyone listed as 18 or older, and anyone\nthe owner who asked tells us has turned 18. An objection from any of them pauses the deletion and\ngoes to the maintainer, who decides whether it goes ahead, with a new date, or is cancelled. Each\nof those athletes can also ask, before the date, for a full copy of their own record, sent only to\nthe address they sign in with. If we cannot tell someone (an athlete 18 or older with no sign-in to\nthe household, for example), the request waits on the maintainer, who decides before anything is\ndeleted."
             }
           ]
         }
@@ -3761,7 +3761,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " the same day, at the address they sign in with, and can object, which pauses the\ndeletion until the maintainer decides. Until now only the other owners were told."
+              "text": " the same day, at the address they sign in with, and can object, which pauses the\ndeletion until the maintainer decides. They can ask for a full copy of their own record before the\ndate. Until now only the other owners were told."
             }
           ]
         }
@@ -3775,13 +3775,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "If one of those athletes has no sign-in to the household, the request waits on the maintainer"
+                  "text": "If we cannot tell one of them, the request waits on the maintainer"
                 }
               ]
             },
             {
               "k": "text",
-              "text": "\nbefore anything happens, and the address of the owner who asked is kept while it waits."
+              "text": " before anything is deleted,\nand the address of the owner who asked is kept while it waits."
             }
           ]
         }
