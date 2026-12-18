@@ -9,4 +9,9 @@
   request without the maintainer's recorded approval, its review or environment approval, and the calls that would switch the gate off; an edit to a verifier path gets a notice.
   It is best-effort, not a boundary: `.github/SECURITY.md` names what gets past it. Plan:
   `docs/plans/dx-verifier-label-and-hook.md`.
+- **Not running yet:** GitHub blocks the trigger that `verifier-label.yml` and the earlier `verifiers.yml`
+  use (`pull_request_target`) on public repositories by default. `verifiers` has failed on every pull
+  request since it merged and is now disabled, so it has protected nothing; `quality`'s checks, which
+  run the pull request's own copy, are the only ones. Both workflows need an Actions policy first. The
+  hook works without them.
 - **Roadmap:** nothing moves; ops work from the maintainer's list.

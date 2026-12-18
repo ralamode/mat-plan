@@ -524,7 +524,14 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   runs on its own pushes, with no new
   permission or secret. Whether the build runs is not the PR's to decide: `run_build` comes from the
   base's copy of `changed-scopes.mjs`.
-- **The PR diff checkers also run from `main`'s copy** (`verifiers.yml`,
+- **Paused: `verifiers.yml` protects nothing today** (2026-12-18). GitHub blocks `pull_request_target`
+  on public repositories by default since 2026-12-02, so every run since the workflow merged failed
+  before its first job, and the maintainer disabled it. Until an Actions policy allows the trigger for
+  this file and the maintainer enables it, the only diff gate is `quality`, which runs the PR's own
+  copy of each checker, and nothing waits on the `verifier-change` environment. `verifier-label.yml`
+  uses the same trigger and is blocked the same way until a policy names it too. The next two bullets
+  say what each does once allowed.
+- **The PR diff checkers also run from `main`'s copy, once allowed** (`verifiers.yml`,
   [plan](../docs/plans/dx-verifier-integrity.md)). The feature-guide, catalog, status and
   hold-the-bar checks in `quality` run as the PR wrote them; `verifiers.yml` runs `main`'s copy of
   each against the PR's tree, read as data, so a PR that edits a checker no longer grades itself. A PR
@@ -554,8 +561,9 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
     (`checks: write`, `statuses: write`) satisfies the required check. Concurrency group names
     cannot be reserved, so any workflow can join `verifiers-<n>` and cancel its run: a denial of
     service, never a pass, if probe 3 holds.
-- **A verifier change is labelled by CI, and a local hook keeps agents from merging or approving it**
-  ([plan](../docs/plans/dx-verifier-label-and-hook.md)).
+- **A verifier change is labelled by CI (once allowed), and a local hook keeps agents from merging or
+  approving it** ([plan](../docs/plans/dx-verifier-label-and-hook.md)). The hook does not need either
+  workflow: it reads the PR's changed files itself, so an unlabelled verifier PR is still refused.
   - `verifier-label.yml` is the second `pull_request_target` workflow, and the one with a **write
     token** (`pull-requests: write`): it adds `verifier-change` to a PR whose changed files match
     `main`'s path list. It checks out only `main`, reads the PR only through the API (file names, as

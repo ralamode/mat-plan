@@ -7,6 +7,8 @@
  * touches a path in `.github/verifier-paths` waits on the maintainer's approval; verifier-label.yml
  * labels it `verifier-change`. Every agent acts through the maintainer's GitHub account, so GitHub
  * cannot tell an agent's merge or approval from theirs. This hook refuses the agent's side.
+ * Both workflows need an Actions policy before GitHub runs them (SECURITY.md → Supply chain); this hook
+ * needs neither: it reads the pull request's files itself.
  * Plan: docs/plans/dx-verifier-label-and-hook.md (ii). Self-test: guard-verifiers.test.sh.
  *
  * BEST-EFFORT, NOT A SECURITY BOUNDARY. A script run by name, `curl` with `gh auth token`,
@@ -653,7 +655,7 @@ async function main() {
     const vp = await verifierPaths();
     const list = gitSync(us().main, 'show', 'origin/main:.github/verifier-paths') ?? '';
     if (!vp.matches(vp.parseList(list), [hit.rel]).length) return;
-    const msg = `${hit.rel} is a verifier path: a pull request that changes it is labelled ${vp.VERIFIER_LABEL} and waits on the maintainer's approval; only the maintainer merges it.`;
+    const msg = `${hit.rel} is a verifier path: a pull request that changes it needs the ${vp.VERIFIER_LABEL} label and the maintainer's approval; only the maintainer merges it.`;
     process.stdout.write(JSON.stringify({ systemMessage: msg }));
     return;
   }
