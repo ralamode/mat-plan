@@ -1,0 +1,10 @@
+diff --git a/packages/db/migrations/0037_beta1_a13m_age_statement.sql b/packages/db/migrations/0037_beta1_a13m_age_statement.sql
+index b4d4fe80..26d16428 100644
+--- a/packages/db/migrations/0037_beta1_a13m_age_statement.sql
++++ b/packages/db/migrations/0037_beta1_a13m_age_statement.sql
+@@ -36,4 +36,4 @@ ALTER TABLE "household_members" ADD COLUMN "age_statement_version" text, ADD COL
+ -- row per adult, so the validating scan reads a handful of rows that cannot fail. A NOT VALID →
+ -- VALIDATE split across two PRs would buy nothing (0033's argument).
+ -- squawk-ignore constraint-missing-not-valid
+-ALTER TABLE "household_members" ADD CONSTRAINT "household_members_age_statement_version_check" CHECK ("household_members"."age_statement_version" in ('v1')), ADD CONSTRAINT "household_members_age_statement_pair_check" CHECK (("household_members"."age_statement_version" is null) = ("household_members"."age_statement_at" is null));
++ALTER TABLE "household_members" ADD CONSTRAINT "household_members_age_statement_version_check" CHECK ("household_members"."age_statement_version" in ('v1'));
