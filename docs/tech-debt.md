@@ -26,49 +26,67 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   re-run the shell tests, and check a cold signed-in page loads no `/seasonal/` file.
 - **Severity:** P0 on 2026-12-28 _(maintainer, 2026-12-17)_; low until then (no runtime effect after the end).
 
-### An adult athlete's own erasure tells "the owner", not each owner (added 2026-12-17, the 13+ notice's re-check)
+### Which sign-in account is an adult athlete's rests on one owner's word (added 2026-12-17, #1123's review)
 
-- **What & why it's debt:** `docs/runbooks.md` → "Erase one athlete", Precondition 1, says the owner
-  is told before anything happens, in the singular. A household with two owners leaves the operator
-  to guess whether one or both are written to.
-- **Proposed fix:** the next erasure PR says each owner.
-- **Severity:** low (an adult's own request still cannot be cancelled by an owner).
+- **What & why it's debt:** `docs/runbooks.md` → "Erase one athlete", Precondition 1: nothing in the
+  database links a profile to a person, so for both arms an owner says which `here: live` account is
+  the adult's. On an adult's own request nothing else checks it, and no owner can object. The
+  runbook's ⚠️ states the weakness, accepted by the maintainer (2026-12-17, #1123 round 1).
+- **Impact:** an owner who names the wrong account sends the adult's confirmation, and their full
+  copy, to another member of the household.
+- **Proposed fix:** `ID-1` links a profile to the account that is that person; the precondition then
+  reads the link instead of asking.
+- **Severity:** medium (another household member, never outside the household).
 
-### An owner's request to erase an adult athlete's profile tells no one else (added 2026-12-17, the 13+ notice's re-check)
+### A household deletion does not tell its adult athletes (added 2026-12-17, #1123's review)
 
-- **What & why it's debt:** the day-0 message to the other owners covers a household and an owner's
-  request about an athlete aged 13–17 (#1120 item 4). An owner's request about an 18-or-older
-  athlete's profile tells neither the adult nor the other owners; the maintainer has not been asked.
+- **What & why it's debt:** "Delete a household" tells the other owners on day 0, never an adult
+  athlete who is not an owner, though the deletion erases their training record. An owner's request
+  about one adult's profile now tells that adult (#1123); the household case was not asked.
 - **Proposed fix:** ask the maintainer; the next erasure PR writes the answer into the runbook and
   the notice.
-- **Severity:** medium (an adult's training record can go on another adult's word alone).
+- **Severity:** medium (an adult's record can go on another adult's word, with no notice to them).
 
-### A cancelled or lapsed erasure request's mail is kept after its ledger entry goes (added 2026-12-17, the 13+ notice's re-check)
+### The inventory says an athlete erasure's household comes from the requester's sign-in (added 2026-12-17, #1123's review)
 
-- **What & why it's debt:** "Erase one athlete" step 6 and "Delete a household" step 7 delete a
-  request's threads (the other owners' day-0 messages and objections included) only once the
-  deletion is done. A request withdrawn, cancelled after an objection, or lapsed never reaches that
-  step, and its ledger entry is deleted at once, so the mail stays in the maintainer's mailbox for
-  as long as the household is in the beta.
-- **Proposed fix:** ask the maintainer how long a cancelled request's mail is kept, then say so in
-  the ledger's `cancelled` rule and the notice.
-- **Severity:** medium (an objection about a minor's data outlives the request it belonged to).
+- **What & why it's debt:** `docs/privacy/data-inventory.md` (the athlete entry in §8's ledger
+  paragraph, and the 2026-12-07 `PRIV-3` 3-ii note) says the household id is read "from the
+  requester's own sign-in membership". For an adult's own request it is read from the confirming
+  owner's membership, and an adult with no account has none.
+- **Proposed fix:** name the confirming owner as the source in both places, and the runbook's
+  matching lines in "Erase one athlete".
+- **Severity:** low (the operator follows the runbook's step, which reads the owner's).
 
-### An adult athlete's own erasure is confirmed from the address the request came from (added 2026-12-17, the 13+ notice's review)
+### An archived athlete's export: the notice says it works, the runbook says it does not (added 2026-12-17, #1123's review)
 
-- **What & why it's debt:** "Erase one athlete" → Precondition 1 has an adult athlete confirm
-  their own erasure "from the address they first wrote from", and their full copy goes there
-  (runbooks.md; notice.md "Ask, and one athlete is erased"). The household rule calls acting on the
-  address a request came from unsafe. An owner confirms only which profile is the adult's, not that
-  the requesting address is theirs. Found by the security lens on the 13+ notice PR; the rule dates
-  from 2026-12-01 (#885, #890).
-- **Impact:** someone who knows the family could have an adult athlete's log erased and their copy,
-  bodyweight included, sent to themselves; the owner cannot cancel it.
-- **Proposed fix:** an adult with an account confirms at their sign-in address, as an owner does;
-  for one without, an owner confirms on their own channel both the profile and the requesting
-  address; the copy goes only to an address confirmed one of those ways. It changes the
-  maintainer's 2026-12-01 decision, so it waits on their answer (the 13+ notice PR, item 3).
-- **Severity:** high (an adult's data and a copy of it, on an unverified address).
+- **What & why it's debt:** `docs/privacy/notice.md` → "What the export does not yet include" says
+  "An archived athlete still exports" and, a paragraph later, "a hidden profile can no longer be
+  exported". `docs/runbooks.md` → "Erase one athlete" step 1 says "A hidden (archived) athlete has
+  no in-app export". Archived and hidden read as one state in two places and two in the third.
+- **Proposed fix:** read the export route for which state still exports, then make the notice and
+  the runbook say the same thing.
+- **Severity:** low (the runbook offers the full copy either way).
+
+### "Their own verified channel" is undefined in "Delete a household" step 1 (added 2026-12-17, #1123's review)
+
+- **What & why it's debt:** `docs/runbooks.md` → "Delete a household" step 1 sends an adult non-owner's full
+  copy "on their own verified channel", a phrase "Erase one athlete" no longer defines since its
+  adult arm moved to the sign-in address. The household section's preconditions already route an
+  adult who is not an owner to the maintainer, so the gap is wording.
+- **Proposed fix:** say "the address their sign-in account uses", as "Erase one athlete" does.
+- **Severity:** low (wording; the routing is safe).
+
+### A request stopped for the maintainer has no time bound and no stated outcomes (added 2026-12-17, #1123's review)
+
+- **What & why it's debt:** `docs/runbooks.md` → "Erase one athlete" Precondition 1 and the ledger's
+  retention lines stop a request about an adult with no sign-in account, or one not `here: live` in
+  the household, for the maintainer to decide case by case. Nothing says how long it may wait or
+  what the decision can be, so its ledger entry and the requester's address are kept with no date
+  limit, and the requester is told nothing about the wait.
+- **Proposed fix:** name the outcomes (erase under a stated check, or cancel and delete the entry
+  and its mail) and a time bound after which an undecided request lapses and the requester is told.
+- **Severity:** low (rare; nothing is erased while it waits; recorded as a row by the 2026-12-17
+  round-1 decision).
 
 ### A reply that confirms a deletion is not checked for a forged sender (added 2026-12-17, the 13+ notice's review)
 
