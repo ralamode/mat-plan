@@ -251,66 +251,80 @@ for the maintainer. Neither PR here claims more than that.
 
 ## File-by-file changes
 
-**PR 1 — the rows** (`test/` and the six module tests; no CI change):
+**PR 1 — the rows and the pins** (`test/` and the six module tests; no CI change):
 
-| Path                                           | Change     | What & why                                                                                                                                                             |
-| ---------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web/test/action-matrix.ts`               | EDIT       | `invalid` on `BindingBase`; rows (d) and (e) in `describeMatrixRows`; the derived replay set exported for the pin.                                                     |
-| `apps/web/test/action-matrix.contract.test.ts` | EDIT       | Three red fixtures (no zod, re-minted `clientId`, differing answers) and the `REPLAYED_ACTIONS` pin.                                                                   |
-| six `*.test.ts` beside the action modules      | EDIT       | An `invalid` binding per action (21). Hand-written bad-body and replay tests the rows now cover are kept: they assert more than the row (the field-level copy).        |
-| `docs/features/write-path.md`                  | EDIT       | Invariant 1 names rows (d) and (e). Corrects "a new module adds three files and edits none": the pinned module list and the principal/rate-limit pins are hand-edited. |
-| `docs/plan.md`, changelog fragment             | EDIT / NEW | DX-21's row ✅ for PR 1.                                                                                                                                               |
+| Path                                                            | Change     | What & why                                                                                                                                                      |
+| --------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/test/action-matrix.ts`                                | EDIT       | `invalid` and the writers' `replayAnswer` on the binding; rows (d) and (e) as exported assertion functions; `fn` identity against the module namespace.         |
+| `apps/web/test/action-pins.ts`                                  | NEW        | The sorted pin lists: excluded, principal, household, row-write limit, replayed.                                                                                |
+| `apps/web/test/action-matrix.contract.test.ts`                  | EDIT       | Four fixtures that must make the rows throw: no zod, a writer before zod, a re-minted `clientId`, a differing second answer. The derived replay set vs the pin. |
+| `apps/web/test/action-matrix.test.ts`                           | EDIT       | `@ts-expect-error` pins: a binding without `invalid`, a form `invalid` on a contract action and the reverse, a discriminated writer without `replayAnswer`.     |
+| six `*.test.ts` beside the action modules                       | EDIT       | An `invalid` per action (25), `replayAnswer` where owed, the module namespace passed in. Hand-written bad-body and replay tests stay.                           |
+| `app/p/[profileId]/mutating-actions.test.ts`, `actions.test.ts` | EDIT       | Their pins import from `action-pins.ts` instead of repeating the literals.                                                                                      |
+| `app/p/[profileId]/use-server-exports.test.ts`                  | EDIT       | Drops `export default async function` from the allowed forms (the matrix cannot see it).                                                                        |
+| `docs/features/write-path.md`                                   | EDIT       | Invariant 1 names rows (d) and (e) and the pins file. Corrects "a new module adds three files and edits none": the pinned lists are hand-edited.                |
+| `docs/plan.md`, changelog fragment                              | EDIT / NEW | DX-21's row ✅ for PR 1.                                                                                                                                        |
 
 **PR 2 — the integrity checker** (after #1119 is on main; carries `verifier-change`):
 
-| Path                                         | Change | What & why                                                                                                                                                                             |
-| -------------------------------------------- | ------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `.github/scripts/check-action-tests.mjs`     | NEW    | The checker above.                                                                                                                                                                     |
-| `.github/scripts/check-action-tests.test.sh` | NEW    | Fixture trees in a scratch repo: a module with no registry, a test with no matrix call, a call in a comment, a call with another registry, an unregistered export, and the clean case. |
-| `.github/scripts/run-base-verifiers.sh`      | EDIT   | One line in the checker list.                                                                                                                                                          |
-| `.github/workflows/ci.yml`                   | EDIT   | One `quality` step after "Hold the bar". No new permission, secret or action.                                                                                                          |
-| `.github/verifier-paths`                     | EDIT   | The five machinery files.                                                                                                                                                              |
-| `package.json`                               | EDIT   | `guards:test` runs the new self-test.                                                                                                                                                  |
-| `AGENTS.md`                                  | EDIT   | "Local hooks vs CI merge-gates" and "CI checks" name the new step.                                                                                                                     |
+| Path                                         | Change | What & why                                                                                                                                                                                                                                                                                                                                                                                                         |
+| -------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `.github/scripts/check-action-tests.mjs`     | NEW    | The checker above.                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `.github/scripts/check-action-tests.test.sh` | NEW    | Fixture trees in a scratch repo, one per refusal: no registry, no matrix call, the call in a comment, in a string (`'/*'` too), inside a block, another registry, `vi.mock` of the matrix, an unregistered export, `export default`, `export const`, a late or inline directive, an `excluded` key, a module outside `apps/web`, a symlinked test, a path with `[`, a newline and `::error::`; and the clean case. |
+| `.github/scripts/run-base-verifiers.sh`      | EDIT   | One line in the `checkers` list.                                                                                                                                                                                                                                                                                                                                                                                   |
+| `.github/scripts/run-base-verifiers.test.sh` | EDIT   | The new checker in its `CHECKERS` list; a verifier-path case with `[profileId]`.                                                                                                                                                                                                                                                                                                                                   |
+| `.github/workflows/ci.yml`                   | EDIT   | One `quality` step after "Hold the bar". No new permission, secret, action, `env:` or expression.                                                                                                                                                                                                                                                                                                                  |
+| `.github/verifier-paths`                     | EDIT   | The nine paths above.                                                                                                                                                                                                                                                                                                                                                                                              |
+| `.github/SECURITY.md`                        | EDIT   | The verifier list grows from four checkers to five.                                                                                                                                                                                                                                                                                                                                                                |
+| `package.json`                               | EDIT   | `guards:test` runs the new self-test.                                                                                                                                                                                                                                                                                                                                                                              |
+| `AGENTS.md`                                  | EDIT   | "Local hooks vs CI merge-gates" and "CI checks" name the new step.                                                                                                                                                                                                                                                                                                                                                 |
+
+The board's `test_board.py` gains the bracket-path case in the board's own repository, outside both PRs.
 
 ## Test plan
 
 PR 1: `pnpm --filter web test -- action-matrix actions profile-actions setup-actions row-actions
 clear-day-actions` locally (one package, filtered); CI's `quality` runs all of it. The contract
-test proves each row goes red. Before pushing, delete one module's zod `safeParse` line in a scratch
-copy and watch row (d) fail by name (the probe-by-deletion rule).
+test proves each row throws on its fixture. Before pushing, the probe-by-deletion rule, in a
+scratch copy: replace one module's `schema.safeParse(x)` with `{ success: true, data: x }` and watch
+row (d) fail **by name** on check 3 (a writer ran), not on a type error or an unrelated crash; and
+make one writer mock receive a fresh id and watch row (e) fail on check 3.
 
-PR 2: `bash .github/scripts/check-action-tests.test.sh`; then `node .github/scripts/check-action-tests.mjs`
-on main's tree prints nothing and exits 0.
+PR 2: `bash .github/scripts/check-action-tests.test.sh`; then
+`node .github/scripts/check-action-tests.mjs origin/main` on main's tree prints nothing and exits 0;
+then `bash .github/scripts/run-base-verifiers.test.sh`.
 
 ## Risks / rollback
 
 - **A bad body that never reaches zod** (refused by the ownership lookup first) would make row (d)
-  prove the wrong thing. Mitigation: the row's mocks answer ownership as for the valid body, and the
-  answer is asserted exactly, so a not-found answer is red.
-- **Row (e) assumes a writer answers the same on a replay.** That is the writer's contract; a writer
-  whose replay answer differs (`applied: false` after an amend, P79) is a writer-level case the
-  `db:verify` block proves. The row mocks the plain replay only, and says so.
-- **The checker's text parse is regex-based.** It reads comment-stripped source with the same
-  regexes `test/source-scan.ts` uses (copied, not imported: main's copy must not load PR files, and
-  `source-scan.ts` is TypeScript). A drift between the two is caught because both run on every PR and
-  must agree on the six modules.
+  prove the wrong thing. Checks 2 to 4 make that red mechanically: the lookup must not have run.
+- **Row (e) trusts the mocks' replay answers.** A writer whose real replay answer differs from its
+  `replayAnswer` passes here and fails in its `db:verify` or `lib/dal/*.test.ts` block, which PR 1
+  lists per writer. The row proves the action's half only, and says so.
+- **The checker's parse is a tokenizer plus anchored matches, not a TypeScript parser.** It is
+  deliberately narrower than the language: what it does not recognise is red, so a new export form
+  or directive placement costs an edit to the checker (a maintainer-approved verifier change), never
+  a silent pass.
+- **The pins file puts some feature PRs behind the maintainer.** Adding a household, principal or
+  `clientId` action edits `action-pins.ts`. That is a few PRs a month at today's rate, and is the
+  "Needs a decision" item.
 - Rollback: revert either PR; neither touches runtime code.
 
 ## Out-of-scope / deferred
 
 - A foreign id inside a household-addressed body (invariant 13's per-module row) stays per module;
-  the fact sheet could not confirm every module has it, so PR 1 lists which do and files a row for
-  any that do not.
+  PR 1 lists which modules have it and files a row for any that do not.
 - Proving a schema rejects every bad shape (that is `packages/shared`'s own tests).
-- Detecting a matrix call that never runs (`describe.skip`, an early return): hold-the-bar already
-  fails an unexplained skip.
+- Proving at runtime that the matrix rows ran (the vitest JSON reporter): filed as a tech-debt row.
+  Hold-the-bar already fails an unexplained skip.
+- A mutating Route Handler: none exists today; the checker reads only `'use server'` modules. Filed.
 
 ## Open questions
 
-- None that block PR 1. PR 2's verifier-path additions put every edit to the matrix machinery behind
-  the maintainer's approval; the maintainer may prefer a narrower list. Asked in the PR's
-  "Needs a decision".
+- None that block PR 1. **Needs a decision** (maintainer): PR 2's verifier paths, `action-pins.ts`
+  above all, make adding a household, principal or `clientId` action an edit the maintainer approves.
+  The alternative is to leave `action-pins.ts` off the list and accept that a PR can loosen a pin and
+  grade itself. Asked in the PR's "Needs a decision".
 
 ## Review-response log (adversarial panel)
 
@@ -318,10 +332,10 @@ on main's tree prints nothing and exits 0.
 > Models: high-stakes no · correctness-reviewer: Opus · security-reviewer: Opus (the workflow step
 > and verifier paths).
 
-### Round 1 (2026-12-17) — verdicts; the plan text is NOT yet revised
+### Round 1 (2026-12-17) — verdicts, and the revision
 
-Every finding below was checked against the code by the author. All hold; the revision is owed
-(next session). C = correctness-reviewer, S = security-reviewer.
+Every finding below was checked against the code by the author. All hold. The plan text was
+revised for every one on 2026-12-17/18, one section per commit; the fix-only re-reads follow below. C = correctness-reviewer, S = security-reviewer.
 
 | #    | Sev      | Finding                                                                                                                                                                                                               | Verdict and fix owed                                                                                                                                                                                                                                                                     |
 | ---- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
