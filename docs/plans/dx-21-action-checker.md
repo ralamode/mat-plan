@@ -102,8 +102,10 @@ Over every source file:
   continuation, and a backslash before an ordinary character) and count `use server` again. A count
   that differs from the raw one is red, with no list to excuse it. This is a real route: Next 16.5.1's
   compiler registers both `'use\x20server'` and `'u\se server'` as actions.
-- **`data:` scripts.** In the decoded text, a quote, optional spaces, then `data:` and a script MIME
-  type (``['"`]\s*data:[^\s,'"`]*script``, any case) is red, with no list to excuse it. Turbopack compiles
+- **`data:` scripts.** In the decoded text, `data:` and a script MIME type
+  (``data:[^\s,'"`]*script``, any case) is red wherever it stands, with no list to excuse it. The rule asks
+  for no quote before it, because Turbopack trims what comes between (`'\ndata:'`, `'\tdata:'` and U+0085
+  all build). Turbopack compiles
   `import { a } from 'data:text/javascript,%22use%20server%22…'` and registers the action, and the percent
   or base64 encoding hides the directive from every other rule. Today's tree has no match.
 - **Bundler back doors.** In the decoded text, `turbopackLoader`, `private-next-rsc-` and
@@ -131,7 +133,9 @@ function x(`) is a live action that scan cannot see. `export async function` fol
   prose, as two docblocks have it. The compiler does register `export const a = async () => …` and
   `export { a as b }` as actions, and the matrix's name scan sees neither.
 - **Imports.** The value imports, read from `^import … from '…';`, equal the module's pins both ways.
-  Every raw `\bfrom\s*(['"])[^'"\n]*\1` must belong to one of those statements. Red outright:
+  Every raw `from` followed by a whole string literal
+  (`\bfrom\s*(?:'(?:[^'\\\n]|\\[\s\S])*'|"(?:[^"\\\n]|\\[\s\S])*")`, so a line continuation or the other
+  quote inside it still counts) must belong to one of those statements. Red outright:
   `import(`, `import '…'`, a comment between `import` or `from` and its specifier, a call to `require`,
   and a star or default import of a `data` specifier. Type-only means a statement that opens `import
 type {`, `import type *` or `import type <Name> from`, or an inline `type <Name>` where `<Name>` is
@@ -170,7 +174,8 @@ module" means each key of `modules`.
 - **Helpers stay clear of the database.** For each specifier in a module's `imports`, the runtime
   closure from `test/import-graph.ts` (resolved files; `import()`, `require` and `export … from`
   included) reaches neither `apps/web/lib/dal/db.ts` nor `packages/db/src/index.ts`, and no first-party
-  file in it imports `pg`. A blind spot is red; a Node built-in is skipped. There is no exception:
+  file in it has a runtime import of `pg`, `pg/*` or `drizzle-orm/node-postgres`, whose `drizzle(<url>)`
+  opens a pool by itself. A blind spot is red; a Node built-in is skipped. There is no exception:
   `@/app/p/mutation-entry` reaches neither file. The two files are enough: `@mat-plan/db` exports only its
   index, and the pool is built only behind them. The test also asserts that `@/lib/dal/setup/setup` does
   reach them, so a broken walk cannot pass. A package resolves to its type declarations, so this says
@@ -232,11 +237,13 @@ newly listed that changed in that month: `mutating-actions.test.ts` 5 times, `ne
   - **Discovery and directive:** an inline action in a `.tsx`; an unlisted `.mjs`; a directive after a
     comment, after `'use strict'` and after `{`; a module with two, or with one not at byte 0; a mention
     file that gains one; a stale mention.
-  - **Disguises:** each escape form; a `data:` import, percent-encoded, base64 and with a leading space;
+  - **Disguises:** each escape form; a `data:` import, percent-encoded, base64, and after a space, an
+    escaped newline, an escaped tab and U+0085;
     each back-door word; a `.ts` and `.tsx` twin.
   - **Exports:** an export after a same-line comment; `export const`; `export { a as b }`; `export default`;
     `export async function*`; `export * from` on one line and on two.
-  - **Imports:** `import()`; `require(`; `import '…'`; `export … from`; a double-quoted import; a comment
+  - **Imports:** `import()`; `require(`; `import '…'`; `export … from`; a double-quoted import; a specifier
+    with a line continuation, and one holding the other quote; a comment
     before a specifier; a star and a default import of a `data` specifier; a relative path to a pinned file;
     an unpinned specifier and an unpinned name; a pinned specifier and a pinned name no longer imported;
     `import type from`; `{ type as x }`.
@@ -249,14 +256,18 @@ newly listed that changed in that month: `mutating-actions.test.ts` 5 times, `ne
     from another path; a wrong `testFile`, `registry` or `module`.
   - **The mocks:** the module, its registry, the mutation entry and a matrix file; `doMock` and
     `importMock`; a first argument that is not a string; a mock call in a file that is not a test.
-  - **The closure:** a helper that reaches each database file, one that imports `pg`, one with a blind spot.
+  - **The closure:** a helper that reaches each database file, one that imports `pg`, one that imports
+    `drizzle-orm/node-postgres`, one with a blind spot.
 - One probe per rule on the real tree, in a scratch copy, before the build's PR opens.
 
 **Already run, as a prototype against #1130's tree (d6ddc18f):** 857 source files in about 0.15 s; 6
 modules, 15 mentions; no mention in directive position; no escaped spelling; every static import parsed;
 the only `export` alarms were six lines of docblock prose, which rule (c) above accepts (round 1 found
 one of them still red as first written; the star form above fixes it). The round 1 fixes were then run as
-rules on the same tree: no finding, with 25 actions and 48 `from` clauses read. Only `'` and `"` count as
+rules on the same tree: no finding, with 25 actions and 48 `from` clauses read, and again with round 2's
+wider `data:` and `from` rules. Round 2 ran the wiring rules there too: six modules and six registries agree,
+all 25 names match, each test has one top-level call, and none of 46 mock calls is forbidden. Not run: the pin
+comparison, which needs the list this build writes. Only `'` and `"` count as
 quotes in the import rules, because a backtick cannot delimit a static import and docblocks use it in prose. **Also run there:** the closure
 of all eleven distinct `imports` specifiers, with `runtimeClosure`. None reaches either database file or
 a first-party import of `pg`, none has a blind spot, and the control (`@/lib/dal/setup/setup`) reaches
@@ -317,17 +328,29 @@ Mutating Route Handlers (none exists today), and what each schema rejects (`pack
 Models: high-stakes no · correctness-reviewer: claude-opus-5-5, security-reviewer: claude-opus-5-5 ·
 external: not run (a plan owes none) · second pass: the same lenses, on the fixes only.
 
-| Finding                                                            | Verdict                                 | Answer                                                                                                |
-| ------------------------------------------------------------------ | --------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| C1, S1 (P0) an export after a same-line comment escapes everything | Holds, P0; reproduced                   | Exports must start the line, and the wiring test compares the syntax tree's names with the registry.  |
-| C2 (P1) the script is red on today's tree                          | Holds, P1                               | `*` is red only as a star export.                                                                     |
-| C3 (P1), S5 (P2) nothing ties `modules` to the scanned modules     | Holds, P1                               | "One list" in section 3.                                                                              |
-| C4 (P1) the cross-check block cannot move unchanged                | Holds, P1                               | Two of its checks are replaced, the rest move.                                                        |
-| C5 (P1) rules with no red case                                     | Holds, P1                               | The test plan lists one per rule; wiring rules are functions of (path, text).                         |
-| S2 (P1) a `.tsx` twin wins in production only                      | Holds, P1; reproduced                   | The "Twins" rule.                                                                                     |
-| S3 (P1) three more static routes                                   | Holds, P1; the leading space reproduced | The `data:` rule allows spaces; "Bundler back doors".                                                 |
-| S4 (P1) `tsconfig.json` and `next.config.*` can redirect an import | Holds, P1; reproduced                   | Both are verifier paths.                                                                              |
-| C6, C7, C8, C9, C11 (P2)                                           | Hold, P2                                | Folded in. For C9 the list moves to `apps/web/test/`.                                                 |
-| C10, S11 (P2) proof files missing from section 4                   | Hold, P2                                | Both test files added; "a file of the matrix" is section 4's list.                                    |
-| S6, S8, S9, S10, S12 (P2)                                          | Hold, P2                                | Folded in.                                                                                            |
-| S7 (P2) a module's test may mock the entry check                   | Holds, P2                               | Only `@/app/p/mutation-entry` joins the rule: two tests mock `@/lib/active-timezone` for good reason. |
+| Finding                                                            | Verdict                                 | Answer                                                                                                  |
+| ------------------------------------------------------------------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| C1, S1 (P0) an export after a same-line comment escapes everything | Holds, P0; reproduced                   | Exports must start the line, and the wiring test compares the syntax tree's names with the registry.    |
+| C2 (P1) the script is red on today's tree                          | Holds, P1                               | `*` is red only as a star export.                                                                       |
+| C3 (P1), S5 (P2) nothing ties `modules` to the scanned modules     | Holds, P1                               | "One list" in section 3.                                                                                |
+| C4 (P1) the cross-check block cannot move unchanged                | Holds, P1                               | Two of its checks are replaced, the rest move.                                                          |
+| C5 (P1) rules with no red case                                     | Holds, P1                               | The test plan lists one per rule; wiring rules are functions of (path, text).                           |
+| S2 (P1) a `.tsx` twin wins in production only                      | Holds, P1; reproduced                   | The "Twins" rule.                                                                                       |
+| S3 (P1) three more static routes                                   | Holds, P1; the leading space reproduced | The `data:` rule allows spaces; "Bundler back doors".                                                   |
+| S4 (P1) `tsconfig.json` and `next.config.*` can redirect an import | Holds, P1; reproduced                   | Both are verifier paths.                                                                                |
+| C6, C7, C8, C9, C11 (P2)                                           | Hold, P2                                | Folded in. For C9 the list moves to `apps/web/test/`.                                                   |
+| C10, S11 (P2) proof files missing from section 4                   | Hold, P2                                | Both test files added; "a file of the matrix" is section 4's list.                                      |
+| S6, S8, S9, S10, S12 (P2)                                          | Hold, P2                                | Folded in.                                                                                              |
+| S7 (P2) a module's test may mock the entry check                   | Holds, P2                               | Only `@/app/p/mutation-entry` joins the rule: three tests mock `@/lib/active-timezone` for good reason. |
+
+### Round 2 (fixes only, 1655ba5e..e0cc57d8)
+
+Models: the same two lenses, claude-opus-5-5. Correctness P0 0 · P1 0 · P2 2; security P0 0 · P1 1 · P2 2. Every
+other round 1 finding is closed.
+
+| Finding                                                     | Verdict                                                             | Answer                                                  |
+| ----------------------------------------------------------- | ------------------------------------------------------------------- | ------------------------------------------------------- |
+| R2-S1 (P1) three `data:` spellings still register an action | Holds, P1; the rule's gap reproduced, the builds are the reviewer's | The rule no longer asks for a quote before `data:`.     |
+| R2-S2, R2-C1 (P2) an import spelled past the `from` rule    | Holds, P2; reproduced                                               | The rule matches a whole string literal.                |
+| R2-S3 (P2) a pool opened without importing `pg`             | Holds, P2                                                           | `pg/*` and `drizzle-orm/node-postgres` are refused too. |
+| R2-C2 (P2) three tests mock the time zone, not two          | Holds, P2                                                           | Corrected in round 1's table.                           |
