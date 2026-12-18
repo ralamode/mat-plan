@@ -1996,6 +1996,16 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   and a 7-day minimum release age. [Plan](./plans/dx-20-pr-mermaid-check.md), five lenses.
   Tracked docs are not checked yet ([tech-debt](./tech-debt.md)).
 
+- <a id="dx-21"></a>**DX-21 — every Server Action is proved to refuse a bad body and to answer a
+  replay the same way.** _(maintainer, 2026-12-17, Ops improvements row 9.)_ AGENTS.md makes four
+  boundary tests mandatory for every mutating action; `WP-1`'s matrix runs two of them (unauthenticated,
+  wrong owner) over every action, and the other two (bad body, replay) are written by hand for about
+  half the actions. **PR 1:** two matrix rows, bad body (a required `invalid` binding per action) and
+  replay (every action whose body carries a `clientId`, pinned). **PR 2**, after the base-copy verifier
+  runner is on `main`: the matrix machinery joins the verifier paths, and a checker run from `main`'s
+  copy confirms each `'use server'` module still has its registry and matrix test.
+  [Plan](./plans/dx-21-action-boundary-tests.md).
+
 - **PERF-1 — measure Web Vitals from real use, and budget the client bundle.** _(maintainer,
   2026-11-13; [principles](./principles.md) → Fast is a feature.)_ The budget (p75 mobile: LCP < 2.5 s ·
   INP < 200 ms · CLS < 0.1) is written in AGENTS.md and ADR 0001 but nothing measures it. **(a)** Land
