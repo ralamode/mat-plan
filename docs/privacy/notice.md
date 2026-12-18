@@ -26,8 +26,8 @@ says so rather than leaving you to find out.
   setup; until it is there, nobody can set up or join a household in the app.
 - **Two kinds of adult have no statement on record.** An adult in a household set up before the
   statement existed: today that is only the maintainer's own. And an adult we add to an existing
-  household by hand, which includes the owner of a deleted household we put back: they are not
-  asked.
+  household by hand: they are not asked. That will include the owner of a deleted household, once
+  we can put one back ("What remains afterwards").
 - **If we learn an athlete is under 13,** we erase that athlete without waiting for anyone to ask,
   and tell the household's owners.
 

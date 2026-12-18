@@ -425,7 +425,8 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   under 13. The rule since 2026-12-16 is that only adults hold accounts and every athlete is 13 or
   older. Whether that rule is enough is for a legal read, which is pending; this file does not
   claim compliance.
-- **The 13+ statement: decided 2026-12-16; stored since 2026-12-18, not asked yet** (Beta 1 gate 1;
+- **The 13+ statement: decided 2026-12-16; its columns exist since 2026-12-18 (migration `0037`),
+  empty; not asked or written yet** (Beta 1 gate 1;
   the spec's D18 and Delta 10, which replaced the signed consent form). Each adult, at setup or when
   they join a household, will tick "I'm 18 or older, and everyone I add will be 13 or older". Its
   version and time have a place on the adult's membership (`household_members.audience_statement_version`

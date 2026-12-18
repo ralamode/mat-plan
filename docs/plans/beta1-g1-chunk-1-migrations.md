@@ -86,8 +86,8 @@ it doesn't make "one starter per household" the model (K11).
 
 ## The queue
 
-**Order** (the board, 2026-12-01): (a), (d), (b), (c), (e), then `a13m` (the 13+ statement,
-[its plan](./beta1-audience-13-plus-statement.md); added 2026-12-17), then (f)–(k) behind the writers, then
+**Order** (the board, 2026-12-01): (a), (d), (b), (c), then `a13m` (the 13+ statement,
+[its plan](./beta1-audience-13-plus-statement.md); added 2026-12-17), then (e), then (f)–(k) behind the writers, then
 (l)–(m) if adopted (D1), then chunk 7. **(h)–(i) is one PR, and so is (l)–(m)** (the panel; the
 sequencing thread amends the spec's letter list). **Chunk 1 is 10 PRs, or 11 with the EXCLUDE**
 (the spec's § Chunks said 11–13). **The merged grouping holds only once the spec agrees:** the
@@ -177,6 +177,9 @@ one-letter-per-migration list governs, and those two would ship as four PRs.
   `used_client_id` with admissions. Each non-personal column goes in O4's named list, with its
   reason.
 
+_Amended 2026-12-18 (13+ PR 3's review): (e) is held for the alignment, so `a13m` (`0037`) goes
+before it; (e) now waits for `a13m` seen applied, and (f) for (e)._
+
 **What waits for what:**
 
 | Letter  | Waits for                                                                                                                                                                                                                                                                                                                                                              |
@@ -185,9 +188,9 @@ one-letter-per-migration list governs, and those two would ship as four PRs.
 | (d)     | (a) seen applied. **Nothing of lane O's:** (d) no longer edits `docs/runbooks.md` (architecture lens, P1-1), so household setup waits for no document                                                                                                                                                                                                                  |
 | (b)     | (d) seen applied; M1 cut; M3 re-run; M8's rehearsal under 2 s                                                                                                                                                                                                                                                                                                          |
 | (c)     | (b) seen applied; chunk 0's `MOVE_REASONS` on `main` (PR 5); and, on `docs/runbooks.md` and `erasure.md`, lane O's O-3 and `PRIV-3` 2b, 3 and 3b, all before (c), which the board sequences with lane O                                                                                                                                                                |
-| (e)     | (c) seen applied; `STARTER_SLUGS` on `main` (the contract owner's)                                                                                                                                                                                                                                                                                                     |
-| `a13m`  | (e) seen applied; the 13+ statement plan merged                                                                                                                                                                                                                                                                                                                        |
-| (f)     | `a13m` seen applied; M4's positive cutover; M1 cut; M3 re-run; M8 repeated for (f)                                                                                                                                                                                                                                                                                     |
+| (e)     | `a13m` seen applied; `STARTER_SLUGS` on `main` (the contract owner's); held for the alignment until the board releases it                                                                                                                                                                                                                                              |
+| `a13m`  | (c) seen applied; the 13+ statement plan merged                                                                                                                                                                                                                                                                                                                        |
+| (f)     | (e) seen applied (and through it `a13m`); M4's positive cutover; M1 cut; M3 re-run; M8 repeated for (f)                                                                                                                                                                                                                                                                |
 | (g)     | (f) seen applied; M5 is zero                                                                                                                                                                                                                                                                                                                                           |
 | (h)–(i) | (g) seen applied; the old key's grep gates                                                                                                                                                                                                                                                                                                                             |
 | (j)     | (h)–(i) seen applied; every G1a writer that stores a value live in production, which fixes the cutoff; every set-insert site stamped with an origin (§ (j)); M6 is zero                                                                                                                                                                                                |

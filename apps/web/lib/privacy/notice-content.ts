@@ -151,7 +151,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " An adult in a household set up before the\nstatement existed: today that is only the maintainer's own. And an adult we add to an existing\nhousehold by hand, which includes the owner of a deleted household we put back: they are not\nasked."
+              "text": " An adult in a household set up before the\nstatement existed: today that is only the maintainer's own. And an adult we add to an existing\nhousehold by hand: they are not asked. That will include the owner of a deleted household, once\nwe can put one back (\"What remains afterwards\")."
             }
           ]
         }

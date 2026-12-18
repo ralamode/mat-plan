@@ -13,7 +13,7 @@
 --   "every value is NULL" argument below. One transaction, all or nothing, under the journal.
 --
 -- LOCKS: ACCESS EXCLUSIVE on household_members for both ALTERs, held to the commit of drizzle's one
--- transaction. The table holds one row per adult (M3's production and preview counts are on the PR).
+-- transaction. The table holds one row per adult (M3's production and preview counts are owed on the PR before merge).
 -- The membership resolver reads it on every signed-in request, so lock_timeout is 2s, not chunk 1's
 -- 5s: a blocked apply fails with 55P03 and stays pending rather than queue every sign-in behind it.
 -- Merge outside the household's logging hours (after the evening's logging, as chunk 1's letters).
