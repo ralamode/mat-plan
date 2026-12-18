@@ -182,30 +182,72 @@ household's row); a writer without one is a finding in that PR.
 The row's body is an exported function, `assertReplayAnswersAlike(binding, ctx)`, called by the
 contract test on fixtures the same way as row (d)'s.
 
+### The pins and the binding's identity (PR 1)
+
+Five things a PR could loosen today without touching the matrix's machinery, each in a file every
+feature PR edits: mark an action `excluded`, move it to a looser scope, bind a stub `fn` with the
+right name, list a decoy writer, or shorten `REPLAYED_ACTIONS`. PR 1 closes them:
+
+- **`apps/web/test/action-pins.ts`** (new) holds the sorted literal lists the tests compare with:
+  `EXCLUDED_ACTIONS` (`[]`), `PRINCIPAL_ACTIONS`, `HOUSEHOLD_ACTIONS`, `ROW_WRITE_LIMIT_ACTIONS` and
+  `REPLAYED_ACTIONS`. The existing pins in `mutating-actions.test.ts` and `actions.test.ts:886` import
+  from it instead of repeating the literals. Adding a household, principal or `clientId` action
+  then edits this file, which PR 2 puts behind the maintainer's approval: the "Needs a decision" item.
+- **Identity, not name.** `describeActionMatrices` takes the module's namespace
+  (`import * as actions from './actions'`) and asserts `bindings[n].fn === module[n]` for every name; today it checks
+  only `fn.name === n`, which a stub named to match passes.
+- **Decoy writers stop mattering** for the two new rows: row (d) asserts over `ALL_WRITERS`, and row
+  (e) over the writers that actually ran.
+
 ### The integrity half (PR 2, after #1119)
 
-1. **`.github/verifier-paths` gains the matrix machinery**: `apps/web/test/action-matrix.ts`,
-   `apps/web/test/action-registry.ts`, `apps/web/test/source-scan.ts`,
-   `apps/web/test/action-boundaries.ts`, `apps/web/app/p/[profileId]/mutating-actions.ts`. Their
-   churn is low (seven commits across the five in the last month), so the maintainer's approval
-   costs little, and a PR can no longer thin a row and grade itself green. The per-module
-   `*.test.ts` and `*.registry.ts` files are **not** listed: every feature PR that adds an action
-   edits them, and listing them would put every such PR behind the maintainer.
-2. **`.github/scripts/check-action-tests.mjs`** (plain Node, no dependencies, spawns only `git`, so
-   `run-base-verifiers.sh` can run main's copy against the PR's tree as data). For every file under
-   `apps/web` (from `git ls-files`) whose first statement is `'use server'`:
-   - its `<name>.registry.ts` and `<name>.test.ts` exist beside it;
-   - the test's comment-stripped source contains one `describeActionMatrices({` call whose options
-     include `testFile: import.meta.url` and `registry: ACTION_REGISTRY`, and imports
-     `ACTION_REGISTRY` from `./<name>.registry`;
-   - every `export async function <name>` in the module appears as a key in the registry file.
-     It exits 1 naming each module and what is missing. It does not try to prove the rows run (no
-     `describe.skip` detection beyond what hold-the-bar already fails). That stays the matrix's job.
-     The vitest cross-checks stay; the script is their main's-copy twin for the three facts a PR could
-     otherwise quietly delete.
-3. **Where it runs:** CI's `quality` job, beside "Hold the bar" (before setup, plain `node`), and in
-   `run-base-verifiers.sh`'s checker list. Its self-test, `check-action-tests.test.sh`, joins
-   `guards:test`.
+1. **`.github/verifier-paths` gains the matrix machinery and what can switch it off**:
+   `apps/web/test/action-matrix.ts`, `apps/web/test/action-registry.ts`,
+   `apps/web/test/source-scan.ts`, `apps/web/test/action-boundaries.ts`,
+   `apps/web/test/action-pins.ts`, `apps/web/app/p/[profileId]/mutating-actions.ts`,
+   `apps/web/vitest.config.*`, `apps/web/test/server-only-stub.ts` and
+   `packages/shared/src/test-support/comments.ts`. Their churn is low (five commits across the
+   machinery in the last month, though more files import it), so the approval costs little. The
+   per-module `*.test.ts` and `*.registry.ts` files are **not** listed: every feature PR that adds an
+   action edits them. The bracketed path (`[profileId]`) is a literal in that file; PR 2 adds a case
+   for it to `run-base-verifiers.test.sh` and the board's `test_board.py`, so a glob reading of `[`
+   cannot silently drop it.
+2. **`.github/scripts/check-action-tests.mjs`** (plain Node, no dependencies, runner-Node APIs only,
+   spawns only `git`, so `run-base-verifiers.sh` can run main's copy against the PR's tree as data).
+   It takes the base as `argv[2]`, like the other checkers, and lists files with
+   `git ls-files -z --full-name --literal-pathspecs` through `execFileSync` (no shell). It has its
+   **own tokenizer**, which blanks comments **and** string and template literals before any match;
+   it cannot reuse `stripComments` (that loads `typescript`, and main's copy must not load the PR's
+   dependencies). It **fails closed**:
+   - any tracked file, anywhere in the repo, with a line that is only a `'use server'` or
+     `"use server"` directive (after tokenizing) is a module; a module outside the registered set,
+     or with the directive anywhere in its prologue rather than first, or inline in a function, is
+     red, not skipped;
+   - a module's `<name>.registry.ts` and `<name>.test.ts` exist beside it, and are regular files
+     (`lstat`; a symlink is red);
+   - the module exports nothing but `export async function <name>`, `export type` and
+     `export interface`; any other form (`export default`, `export const`, a re-export) is red,
+     because the matrix's scan would miss it. PR 1 removes `default` from the forms
+     `use-server-exports.test.ts` allows today;
+   - every exported function's name is a key in the registry, and no registry entry has an
+     `excluded` key;
+   - the test has, at top level (column 0, outside any block), one `describeActionMatrices({` call
+     naming `testFile: import.meta.url`, `registry: ACTION_REGISTRY` and the module namespace,
+     imports `ACTION_REGISTRY` from `./<name>.registry`, and has no `vi.mock` or `vi.doMock` of the
+     matrix, the registry or the module.
+     It prints each failure as `JSON.stringify(path)` and a reason, never a raw path (a file name
+     cannot inject a `::error::` annotation), and exits 1. It does not prove the rows run at
+     runtime; the vitest JSON-reporter proof that they did is filed as a tech-debt row.
+3. **Where it runs:** CI's `quality` job, beside "Hold the bar" (before setup, plain `node`, no
+   event `if:`, no `env:` and no `${{ }}` in the step), so the PR that adds it is checked by its own
+   copy; and in `run-base-verifiers.sh`'s checker list, so every later PR is checked by main's.
+   Its self-test, `check-action-tests.test.sh`, joins `guards:test`.
+
+**What this is not yet.** A verifier path "waits for the maintainer" only once `verifiers.yml` is a
+required check and its `verifier-change` environment has a required reviewer. Neither is set today
+(the check is not required, the environment names no reviewer). Until they are, today's control is
+the board's: a PR touching a verifier path carries `verifier-change`, and the shipit check holds it
+for the maintainer. Neither PR here claims more than that.
 
 ## File-by-file changes
 
