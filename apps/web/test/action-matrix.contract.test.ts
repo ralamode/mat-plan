@@ -6,6 +6,7 @@ import {
   type RowResult,
 } from '@mat-plan/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { z } from 'zod';
 
 // The three boundaries every action test repeats, from one module (Beta 1 chunk 0, PR 6).
 const boundaries = await vi.hoisted(() => import('@/test/action-boundaries'));
@@ -29,7 +30,14 @@ import { getProfileByPublicId } from '@/lib/dal/profiles';
 import { sessionUserOrNull } from '@/lib/dal/session';
 import { checkMutationLimit, ROW_WRITE_RATE_LIMIT } from '@/lib/rate-limit';
 
-import { describeMatrixRows } from './action-matrix';
+import {
+  assertRefusesInvalidBody,
+  assertReplayAnswersAlike,
+  describeMatrixRows,
+  writer,
+  type BodyRowContext,
+  type WriterSet,
+} from './action-matrix';
 
 /**
  * 🔴 **The matrices drive an action that speaks the FAM-1 contract** (contract change C7).
@@ -123,13 +131,31 @@ describeMatrixRows(
     profileId: PROFILE_ID,
     principal: PRINCIPAL,
     bindings: {
-      logRowAction: { fn: logRowAction, writers: [writeRow], limit: ROW_WRITE_RATE_LIMIT },
+      logRowAction: {
+        fn: logRowAction,
+        writers: [writer(writeRow, ENTRY_ID)],
+        invalid: {
+          key: 'value',
+          value: Number.NaN,
+          answer: { ok: false, reason: ROW_REFUSAL.bad_value },
+        },
+        limit: ROW_WRITE_RATE_LIMIT,
+      },
       renameProgramAction: {
         fn: renameProgramAction,
-        writers: [renameProgram],
+        writers: [writer(renameProgram, true)],
+        invalid: {
+          key: 'name',
+          value: ' ',
+          answer: { ok: false, reason: PROGRAM_REFUSAL.invalid },
+        },
         scopeMiss: () => renameProgram.mockResolvedValueOnce(false),
       },
-      saveNoteAction: { fn: saveNoteAction, writers: [saveNote] },
+      saveNoteAction: {
+        fn: saveNoteAction,
+        writers: [writer(saveNote)],
+        invalid: { key: 'note', value: undefined, answer: { ok: false, error: 'Write a note.' } },
+      },
     },
     validBody: {
       logRowAction: rowInput,
@@ -139,7 +165,132 @@ describeMatrixRows(
   },
   'actions that speak the FAM-1 contract (defined in this test)',
   () => {},
+  // No fixture body carries a clientId, so every writer is pinned and none is replayed here; the
+  // replay row's own fixtures are below.
+  async () => ({
+    pinned: [writeRow, renameProgram, saveNote],
+    moduleMocks: [writeRow, renameProgram, saveNote],
+  }),
 );
+
+/**
+ * 🔴 **The two DX-21 rows can fail** (the bad body, and the replay). Each fixture below breaks ONE
+ * thing a real action could get wrong, and the row is run on it directly and must throw. The last
+ * one is the shape a real module has, and must pass: its writer's module also holds a read, which
+ * runs after zod and with no `clientId`.
+ *
+ * The stand-in writer module: `logSet` is its pinned writer, `readLastSet` a read beside it.
+ */
+const logSet = vi.fn(
+  async (_input: { profilePublicId: string; clientId: string; reps: number }) => ({
+    entryPublicId: ENTRY_ID,
+    existed: false,
+  }),
+);
+const readLastSet = vi.fn(async (_profilePublicId: string) => 5);
+const SET_WRITERS: WriterSet = { pinned: [logSet], moduleMocks: [logSet, readLastSet] };
+
+const setInputSchema = z.object({
+  profilePublicId: z.string().min(1),
+  clientId: z.string().min(1),
+  reps: z.number().int().positive(),
+});
+const CLIENT_ID = '019826b4-0000-7000-8000-0000000000c1';
+const setInput = () => ({ profilePublicId: PROFILE_ID, clientId: CLIENT_ID, reps: 5 });
+const BAD_VALUE: RowResult = { ok: false, reason: ROW_REFUSAL.bad_value };
+
+/**
+ * Enter, parse, resolve the profile, then the writer: the order the rows require. `mint` re-mints the
+ * clientId; `refuseReplay` turns the writer's `existed: true` into a different answer.
+ */
+async function parseThenWrite(
+  input: unknown,
+  broken: { mint?: true; refuseReplay?: true } = {},
+): Promise<RowResult> {
+  const entry = await enterMutation(TRANSPORT_REFUSALS);
+  if (!entry.ok) return entry;
+  const parsed = setInputSchema.safeParse(input);
+  if (!parsed.success) return BAD_VALUE;
+  if (!(await getProfileByPublicId(parsed.data.profilePublicId))) {
+    return { ok: false, reason: ROW_REFUSAL.not_found };
+  }
+  await readLastSet(parsed.data.profilePublicId);
+  const clientId = broken.mint ? crypto.randomUUID() : parsed.data.clientId;
+  const written = await logSet({ ...parsed.data, clientId });
+  if (broken.refuseReplay && written.existed) return { ok: false, reason: ROW_REFUSAL.slot_taken };
+  return { ok: true, entryPublicId: written.entryPublicId, values: { quantities: [] } };
+}
+
+/** Household-addressed, so the bad-body row's first failure is the writer module's, not the lookup. */
+async function noParseAction(input: unknown): Promise<RowResult> {
+  const entry = await enterMutation(TRANSPORT_REFUSALS);
+  if (!entry.ok) return entry;
+  const written = await logSet(input as z.infer<typeof setInputSchema>);
+  return { ok: true, entryPublicId: written.entryPublicId, values: { quantities: [] } };
+}
+
+async function readBeforeParseAction(input: unknown): Promise<RowResult> {
+  const entry = await enterMutation(TRANSPORT_REFUSALS);
+  if (!entry.ok) return entry;
+  await readLastSet(PROFILE_ID);
+  const parsed = setInputSchema.safeParse(input);
+  if (!parsed.success) return BAD_VALUE;
+  const written = await logSet(parsed.data);
+  return { ok: true, entryPublicId: written.entryPublicId, values: { quantities: [] } };
+}
+
+/** The context the two rows are handed for one fixture, with `reps` as the key zod refuses. */
+const fixture = (
+  action: (input: unknown) => Promise<RowResult>,
+  scope: BodyRowContext['scope'] = ACTION_SCOPE.profile,
+): BodyRowContext => ({
+  name: action.name,
+  action: (body) => action(body),
+  binding: {
+    fn: action,
+    writers: [writer(logSet, { entryPublicId: ENTRY_ID, existed: true })],
+    invalid: { key: 'reps', value: 'many', answer: BAD_VALUE },
+  },
+  validBody: setInput,
+  scope,
+  writers: SET_WRITERS,
+});
+
+describe('the bad-body and replay rows fail an action that gets either wrong (DX-21)', () => {
+  it('a bad body that reaches a writer, because nothing parsed it', async () => {
+    await expect(
+      assertRefusesInvalidBody(fixture(noParseAction, ACTION_SCOPE.household)),
+    ).rejects.toThrow(/nothing in a writer's module runs before zod/);
+    expect(logSet).toHaveBeenCalled();
+  });
+
+  it('a writer module read before the parse, even though the parse then refuses', async () => {
+    await expect(
+      assertRefusesInvalidBody(fixture(readBeforeParseAction, ACTION_SCOPE.household)),
+    ).rejects.toThrow(/nothing in a writer's module runs before zod/);
+    expect(logSet).not.toHaveBeenCalled();
+  });
+
+  it('a clientId minted afresh instead of the body’s', async () => {
+    await expect(
+      assertReplayAnswersAlike(fixture((input) => parseThenWrite(input, { mint: true }))),
+    ).rejects.toThrow(/the writer's clientId is the body's/);
+  });
+
+  it('a replay answered differently from the first call', async () => {
+    await expect(
+      assertReplayAnswersAlike(fixture((input) => parseThenWrite(input, { refuseReplay: true }))),
+    ).rejects.toThrow(/the replay answers like the first call/);
+  });
+
+  it('passes an action that parses first, and reads its writer’s module after, without a clientId', async () => {
+    const ok = fixture((input) => parseThenWrite(input));
+    await assertRefusesInvalidBody(ok);
+    await assertReplayAnswersAlike(ok);
+    expect(readLastSet).toHaveBeenCalledTimes(1);
+    expect(readLastSet).toHaveBeenCalledWith(PROFILE_ID);
+  });
+});
 
 /**
  * The rows above assert through the registry. These say the same three answers in literals, once,
