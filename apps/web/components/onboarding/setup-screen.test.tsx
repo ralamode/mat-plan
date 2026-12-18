@@ -14,7 +14,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
 const fullLoad = vi.fn();
 vi.mock('./full-load', () => ({ fullLoad: (path: string) => fullLoad(path) }));
 
-import { ADD_ATHLETE_PATH, APP_HOME_PATH, PRIVACY_PATH, SIGN_IN_COPY } from '@/lib/constants';
+import { ADD_ATHLETE_PATH, APP_HOME_PATH, PRIVACY_LINK_LABEL, PRIVACY_PATH } from '@/lib/constants';
 
 import { ONBOARDING_COPY } from './onboarding-copy';
 import { SetupScreen, setupOutcome } from './setup-screen';
@@ -69,7 +69,7 @@ describe('SetupScreen', () => {
     );
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    const link = screen.getByRole('link', { name: SIGN_IN_COPY.privacyLink });
+    const link = screen.getByRole('link', { name: PRIVACY_LINK_LABEL });
     expect(link.getAttribute('href')).toBe(PRIVACY_PATH);
   });
 

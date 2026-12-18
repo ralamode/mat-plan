@@ -231,6 +231,24 @@ export const LANDING_COPY = {
 } as const;
 
 /**
+ * The privacy notice's link on the two screens that ask a person to decide something: sign-in
+ * (`SIGN_IN_COPY.privacyLink`) and the setup screen. The footer's link has its own words
+ * (`FOOTER_COPY.privacy`).
+ *
+ * Short on purpose _(maintainer, 2026-11-05)_. It read "What this app stores, and how to get it
+ * back or delete it" — accurate, and a full line of underlined text under a self-contained card,
+ * which read as a paragraph rather than a link. The page it reaches still covers export and
+ * deletion; the label only has to be worth tapping.
+ * ⚠️ Keep it a statement of what the reader GETS, not a category name. "Data Policy" or "Privacy"
+ * would be shorter still and tell them less — the register here is the `SIGN_IN_COPY.notYet`
+ * family, plain language over labels.
+ *
+ * Its own constant because the setup screen is a client component: this file is in the chunk every
+ * route loads, and a client read of `SIGN_IN_COPY` puts that whole object in it.
+ */
+export const PRIVACY_LINK_LABEL = 'What this app stores';
+
+/**
  * The sign-in screen's copy (AUTH-1 1a, narrowed at 1d).
  *
  * `heading` names the MECHANISM rather than the product, and must not be a bare "Sign in":
@@ -256,6 +274,9 @@ export const LANDING_COPY = {
  * appears only AFTER the tap and is skipped for a returning account, and Clerk's "Secured by Clerk"
  * badge is a vendor's branding, not our disclosure. The link is labelled by what it ANSWERS rather
  * than by the document's title, which is also what keeps it distinct from the footer's.
+ *
+ * ⚠️ Read it from server components only: one read in a client component loads every line here on
+ * every route (`PRIVACY_LINK_LABEL`, above).
  */
 export const SIGN_IN_COPY = {
   heading: 'Sign in with Google',
@@ -326,16 +347,7 @@ export const SIGN_IN_COPY = {
    */
   processor:
     'This screen is run by Clerk. Signing in tells Clerk your email address, your name and your profile picture — that is Google’s minimum and cannot be narrowed. This app stores only which account signed in, and nothing about your athletes is ever sent to Google.',
-  /**
-   * Short on purpose _(maintainer, 2026-11-05)_. It read "What this app stores, and how to get it
-   * back or delete it" — accurate, and a full line of underlined text under a self-contained card,
-   * which read as a paragraph rather than a link. The page it reaches still covers export and
-   * deletion; the label only has to be worth tapping.
-   * ⚠️ Keep it a statement of what the reader GETS, not a category name. "Data Policy" or "Privacy"
-   * would be shorter still and tell them less — the register here is the `notYet` /
-   * `PICKER_EMPTY_COPY` family, plain language over labels.
-   */
-  privacyLink: 'What this app stores',
+  privacyLink: PRIVACY_LINK_LABEL,
 } as const;
 
 /**
