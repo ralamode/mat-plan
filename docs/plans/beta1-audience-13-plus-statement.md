@@ -46,10 +46,14 @@ adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change fr
     a mutation patch, all to keep a history of ticks that nothing asks for. Its one advantage is
     keeping an older tick when an adult ticks a newer wording; see D2 for why that is not needed yet.
 - **D2 — the version: a short id from a shared const, pinned by a member CHECK; the time is the
-  database's `now()` at the write.**
+  database's `now()` at the write.** _Pending the maintainer (§ Open questions); the plan is built
+  to this recommendation until they answer._
   - `AGE_STATEMENT_VERSIONS` in `packages/shared` (an `as const` list, first member `'v1'`), with
-    each version's exact wording beside it and the current version named. The wording of a version
-    that has shipped is never edited: a new wording is a new version. A test pins `'v1'`'s text.
+    each version's exact wording and its approval date beside it and the current version named. The
+    wording of a version that has shipped is never edited: a new wording is a new version. A test
+    pins `'v1'`'s text.
+  - **Rejected: the approval date as the id.** Two wordings approved on one day would collide, and a
+    date in the row reads as a time the adult acted.
   - `age_statement_version` carries `CHECK (age_statement_version IN ('v1'))`, and `db:verify` pins
     that CHECK to the const with `assertCheckCoversConst`, as (e) does for `STARTER_SLUGS` (AGENTS.md:
     every enum's members are one list). A new wording costs one migration that widens the CHECK; the
@@ -59,6 +63,11 @@ adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change fr
   - **The time is the server's**, `now()` inside the writer's transaction, never a client clock. A
     replayed setup does not rewrite it: setup's replay returns the first result (spec § Replay
     contract), so the time is the first tick's.
+  - **Why the time is its own column, though it equals the row's `created_at` today:** the statement
+    is written only in the membership's own insert, so the two are one instant on every row that has
+    one. `created_at` says when the row was made, which for a claimed adult is the operator's bind;
+    `age_statement_at` says when the adult agreed, and stays right if a re-tick is ever decided. The
+    pair CHECK keeps the time from existing without the version.
   - **No re-tick.** Nothing asks an adult who ticked `'v1'` to tick a later version; if that is ever
     wanted, it is its own decision, and the columns would then keep only the latest tick (the reason a
     table might return).
@@ -73,12 +82,14 @@ adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change fr
       household by hand") already covers it.
     - `create-household` (`packages/db/scripts/corrections/registry.ts`, `CREATE_HOUSEHOLD_NAME`)
       makes a **new** household and binds its owners. Neither kind the notice lists covers them: the
-      first is only the maintainer's own household, the second only an existing one. **Open, for the
-      maintainer** (§ Open questions): recommended, `create-household` is run for no household but
-      the maintainer's own (a runbook line in the migration PR), and refuses once the setup tick
-      ships (13+ PR 5 adds the refusal, so a new household has exactly one way in: setup, with a
-      tick). The alternative widens the notice's second kind to "an adult we add by hand", which
-      leaves a by-hand path to a new household with no statement, for good.
+      first is only the maintainer's own household, the second only an existing one.
+      **Decided here, pending the maintainer** (§ Open questions): `create-household` is run for no
+      household but the maintainer's own, and refuses once the setup tick ships, so a new household
+      has exactly one way in: setup, with a tick. The migration PR adds that line to the
+      correction's runbook entry; 13+ PR 5 adds the refusal and its test. **Rejected for now:**
+      widening the notice's second kind to "an adult we add by hand", which would leave a by-hand
+      path to a new household with no statement, for good. If the maintainer picks it, this bullet
+      and the notice edit in D5 change; nothing in the migration does.
   - **No database rule forces a statement on a new row.** The database cannot tell setup from a claim,
     and a claimed adult is allowed none. The rule is the writer's, proved by PR 5's tests and a
     mutation patch.
@@ -103,11 +114,29 @@ adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change fr
   add to an existing household by hand, before the app can do that itself"; a restore's bind stays by
   hand for good, so the migration PR drops "before the app can do that itself" and the inventory row
   names the restore case. This closes the tech-debt row "A restored household's owner has no 13+
-  statement on record".
+  statement on record". _Pending the maintainer (§ Open questions); the plan is built to this
+  recommendation until they answer._
+  - **The other by-hand binds.** The runbooks bind three more adults with `household-claim`
+    ([runbooks](../runbooks.md) → "A tester can't get in", steps 4–6): a second adult in the same
+    family, a removed member who is re-added, and an adult who lost their Google account. Once the
+    join screen ships, all three come in through a join admission and tick there, so **the restore's
+    bind is the only by-hand bind left**, and the only one the notice's widened wording has to cover
+    for good.
+  - **Two standing documents say the by-hand gap closes with the join screen**, and the migration PR
+    amends both to match: spec § Delta 10 item 4 (`docs/specs/beta-1-g1-first-invited-family.md`,
+    "That gap closes when the join screen ships") gains a dated note that it closes for every
+    by-hand bind but the restore's; `.github/SECURITY.md`'s 13+ bullet (its "decided 2026-12-16, not
+    built yet" line, whose "that gap closes with the join screen" has the same exception) says the
+    columns exist, have no writer until 13+ PR 5, and names the restore.
 - **D6 — erasure graph, export and inventory.**
   - No graph change (D4). No pre-flight change: the columns point at nothing.
-  - **Not exported**, as no membership column is. An adult who asks what is held about them is told
-    by the operator; the notice already describes the statement.
+  - **Not in the zip.** The zip is an athlete's training log, and no membership column is in it.
+  - **In the full copy, the adult's own only.** The notice promises a full copy on request, made by
+    hand ([runbooks](../runbooks.md) → "Delete a household", step 1). The copy sent to an adult
+    includes **their own** statement: the version id, that version's wording from the const, and the
+    time. An owner's household copy carries no other adult's statement; each adult asks for their
+    own. The migration PR adds that line to inventory § 6 ("Getting data out") and one sentence to
+    the runbook's step 1, both through the desk (the erasure lane's files, as in D4).
   - **Inventory** (`docs/privacy/data-inventory.md`, the erasure lane's file, so the migration PR asks
     the desk for it, as for the notice in D4). Every line that changes, in the migration PR:
     - **§ 1a**, the `household_members` row's personal-columns cell: `age_statement_version` and
@@ -197,7 +226,9 @@ ALTER TABLE "household_members"
   text. A call with no tick, or an old version, is refused before any write.
 - **The join writer**, when built: the same input and the same insert.
 - **Readers:** none planned. The statement is evidence for the operator, read by `psql` if ever
-  asked; no DTO, page or export carries it.
+  asked; no DTO, page or export carries it. That claim is a test, not a sentence (below): a later
+  `select()` from `householdMembers` or a membership DTO that grows a field would otherwise make the
+  statement readable by a household member without the notice's "Who can see it" saying so.
 
 ## Test plan
 
@@ -219,6 +250,11 @@ ALTER TABLE "household_members"
   on each. Both are this lane's (`760`–`799`, `1000`–`1009`); `772`–`777` and `783`–`788` look free
   on disk but are (e) to (m)'s, and `1000`–`1003` are (c)'s.
 - `packages/shared`: a test pins `'v1'`'s wording, so an edit to shipped text fails.
+- **The columns ship dark, as a test:** `apps/web/lib/age-statement-is-dark.test.ts`, on the
+  `household-synthetic-is-dark.test.ts` pattern (comments stripped, `@/test/source-scan`): nothing
+  under `apps/web` or `packages/db/src/queries` names `age_statement_version`, `age_statement_at` or
+  their schema keys (`ageStatementVersion`, `ageStatementAt`). 13+ PR 5 narrows it to the one writer (`insertHouseholdMember` and the setup
+  schema) rather than deleting it, because the "no reader" claim outlives the first writer.
 - Squawk, the forward-only guard, `snapshots:check`, the drift check and `migrate-upgrade` as usual.
 
 **Owed by 13+ PR 5, recorded here so it is not lost:** the setup action's boundary tests (no tick,
@@ -241,10 +277,13 @@ the statement from the insert goes RED.
 - The setup tick and the join screen (13+ PR 5 and the join chunk).
 - A tick for households set up before it ships (decided item 12: none).
 - A re-tick when the wording changes (D2).
-- Exporting the statement (D6).
+- The statement in the zip (D6); the full copy on request carries an adult's own.
 - The notice's other 13+ lines (13+ PR 2, merged as #1120); only D5's one phrase changes here.
 
 ## Open questions
+
+Each is asked in the PR's "Needs a decision" comment. The plan is built to every recommendation,
+marked _pending the maintainer_ where it stands, so it is complete either way.
 
 - **For the maintainer, D3 (`create-household`):** a household made by the `create-household`
   correction has owners with no statement, and the notice does not cover them. Recommended: run it
@@ -253,6 +292,11 @@ the statement from the insert goes RED.
 - **For the maintainer, D5:** the restored owner gets no statement, and the notice's wording is
   widened to say so, rather than copying the old statement onto the new account. Recommended; it
   changes no recorded decision.
+- **For the maintainer, D5 with PRIV-5 (the other by-hand binds):** once the join screen ships, a
+  second adult, a re-added member and a recovered account come in through a join admission and
+  tick, so the restore's bind is the only by-hand bind left; the migration PR amends spec § Delta 10
+  item 4 and `SECURITY.md`'s 13+ bullet to say so. Recommended. If instead those three stay by hand,
+  the notice's wording must cover all four.
 - **For the maintainer, D2:** a version id (`'v1'`) rather than a date. The wording's approval date sits
   beside it in the const.
 
