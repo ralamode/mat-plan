@@ -520,6 +520,36 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   runs on its own pushes, with no new
   permission or secret. Whether the build runs is not the PR's to decide: `run_build` comes from the
   base's copy of `changed-scopes.mjs`.
+- **The PR diff checkers also run from `main`'s copy** (`verifiers.yml`,
+  [plan](../docs/plans/dx-verifier-integrity.md)). The feature-guide, catalog, status and
+  hold-the-bar checks in `quality` run as the PR wrote them; `verifiers.yml` runs `main`'s copy of
+  each against the PR's tree, read as data, so a PR that edits a checker no longer grades itself. A PR
+  that touches a path in `.github/verifier-paths` (every workflow, guard, hook and manifest,
+  Dependabot's included), or carries a skip label, waits on the `verifier-change` environment for the
+  maintainer's approval; the run re-reads the head and labels after it, and fails on a moved head.
+  - **Why its `pull_request_target` is safe, and what it must never gain:** it runs no file from the
+    PR (no checkout of the PR, no install, no `pnpm`/`npx`, no setup-node), holds no secret and only
+    read permissions, writes no cache or artifact, puts no `${{ }}` in a `run:` line, and prints
+    every line from the PR (git's own messages about its paths included) inside a random
+    stop-commands window. Git reads the PR's tree with no system or user config, symlinks checked
+    out as text, and attributes from the base, set before the checkout (`verifier-lib.sh`).
+    `run-base-verifiers.test.sh` holds the workflow to an allowlist of keys and expression lines,
+    checks that main's four checkers (and what they import) start only `git` and load only Node
+    built-ins and their own files, and that the scripts run only main's copy. The workflow, the
+    scripts and the checkers are all verifier paths.
+  - **Accepted residuals.** It is an integrity check for an agent acting in good faith, not a
+    boundary against the account it acts as: every agent acts through the maintainer's GitHub
+    account, which can approve `verifier-change` and holds "Protect Main"'s admin bypass
+    (`bypass_mode: always`), kept until the agents move to their own GitHub identity
+    _(maintainer, 2026-12-17)_. Unverified until the probes in the plan run: whether a
+    same-named `verifiers` job from a PR's own new workflow satisfies the required check, and that a
+    cancelled run leaves `verifiers` waiting rather than skipped. `pull_request_target` runs in
+    `main`'s Actions cache scope, a further entrant to the `migrate.yml` cache chain above; this
+    workflow saves and restores no cache, and the lint keeps it that way. Also unverified: whether a
+    `verifiers` check run or commit status a PR's own workflow creates through the API
+    (`checks: write`, `statuses: write`) satisfies the required check. Concurrency group names
+    cannot be reserved, so any workflow can join `verifiers-<n>` and cancel its run: a denial of
+    service, never a pass, if probe 3 holds.
 - **Committed Claude Code settings** (`.claude/settings.json`): stricter than "only hooks that no-op
   under CI". The file is **hash-pinned**, so ANY change, even a CI-no-op hook, fails the review
   workflow until the pin is re-read and updated. See "CI / Actions secrets" above; it is the one
