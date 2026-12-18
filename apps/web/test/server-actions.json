@@ -121,7 +121,6 @@
     "apps/web/components/movements/movement-picker.test.tsx",
     "apps/web/test/action-matrix.contract.test.ts",
     "apps/web/test/action-matrix.ts",
-    "apps/web/test/action-wiring.test.ts",
     "apps/web/test/client-routes-are-zod-free.test.ts",
     "apps/web/test/import-graph.ts",
     "apps/web/test/source-scan.ts",

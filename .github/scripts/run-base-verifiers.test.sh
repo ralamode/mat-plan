@@ -6,7 +6,7 @@
 #   bash .github/scripts/run-base-verifiers.test.sh
 #
 # A throwaway "remote" repository stands in for GitHub: main, and refs/pull/7/merge rebuilt per case.
-# A copy of the scripts stands in for main's verifiers/ checkout, with four fake checkers that print
+# A copy of the scripts stands in for main's verifiers/ checkout, with five fake checkers that print
 # what they saw, so a case can tell main's copy from the PR's. `gh` is a stub that prints a JSON file.
 set -uo pipefail
 source "$(cd "$(dirname "$0")" && pwd)/scratch-git.sh" || exit 1
@@ -30,7 +30,8 @@ cp "$here/../verifier-paths" "$tmp/verifiers/.github/verifier-paths"
 
 # Fake checkers: each prints MAIN and what it saw. Feature guides fails when the tree has
 # needs-guide; status fails when it has fail-status; catalog prints data.txt and any token it can
-# see; hold-the-bar prints its args, secret.txt's diff and a line that looks like a workflow command.
+# see; hold-the-bar prints its args, secret.txt's diff and a line that looks like a workflow command;
+# server-actions prints its args.
 cat >"$V/check-feature-guides.mjs" <<'EOF'
 import { existsSync } from 'node:fs';
 console.log(`MAIN feature-guides base=${process.argv[2]}`);
@@ -55,6 +56,9 @@ import { execFileSync } from 'node:child_process';
 console.log(`MAIN hold-the-bar args=${process.argv.slice(2).join(' ')}`);
 console.log(execFileSync('git', ['diff', process.argv[2], 'HEAD', '--', 'secret.txt'], { encoding: 'utf8' }));
 console.log('::error::injected by the PR');
+EOF
+cat >"$V/check-server-actions.mjs" <<'EOF'
+console.log(`MAIN server-actions args=${process.argv.slice(2).join(' ')}`);
 EOF
 main_copy="$(cd "$tmp/verifiers" && find . -type f -exec cksum {} + | sort)"
 
@@ -287,7 +291,7 @@ runner
 check "a PR that edits a checker to pass is failed by main's copy" \
   "$([ "$code" -ne 0 ] && grep -qF 'MAIN feature-guides: a guide is missing' <<<"$out" && ! grep -qF 'PR COPY' <<<"$out" && echo 0 || echo 1)" "$out"
 check "every checker runs after one fails" \
-  "$([ "$(grep -cE '^MAIN (feature-guides base|catalog token|status skip|hold-the-bar args)' <<<"$out")" -eq 4 ] && echo 0 || echo 1)" "$out"
+  "$([ "$(grep -cE '^MAIN (feature-guides base|catalog token|status skip|hold-the-bar args|server-actions args)' <<<"$out")" -eq 5 ] && echo 0 || echo 1)" "$out"
 
 # A clean PR passes, with the merge ref's first parent as the base, and hold-the-bar's --committed.
 mkpr e_src
@@ -574,7 +578,7 @@ probe_yml "a quoted value" 's/^      contents: read$/      contents: "read"/'
 # start only `git` (default-base.mjs's run() also `gh`, under a guard GITHUB_ACTIONS closes), and
 # may not load code any other way. The shell scripts may start node, bash or source only from main's
 # copy ("$here/…"), and never an installer. static_check <scripts-dir> prints one line per breach.
-CHECKERS='check-feature-guides.mjs check-catalog-append-only.mjs check-status-touched.mjs hold-the-bar.mjs'
+CHECKERS='check-feature-guides.mjs check-catalog-append-only.mjs check-status-touched.mjs hold-the-bar.mjs check-server-actions.mjs'
 static_check() {
   local d="$1" queue="$CHECKERS" seen=' ' f imp sh
   while [ -n "${queue// /}" ]; do
