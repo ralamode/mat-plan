@@ -134,8 +134,9 @@ function x(`) is a live action that scan cannot see. `export async function` fol
   `export { a as b }` as actions, and the matrix's name scan sees neither.
 - **Imports.** The value imports, read from `^import … from '…';`, equal the module's pins both ways.
   Every raw `from` followed by a whole string literal
-  (`\bfrom\s*(?:'(?:[^'\\\n]|\\[\s\S])*'|"(?:[^"\\\n]|\\[\s\S])*")`, so a line continuation or the other
-  quote inside it still counts) must belong to one of those statements. Red outright:
+  (`\bfrom(?=\s*(?:'(?:[^'\\\n]|\\[\s\S])*'|"(?:[^"\\\n]|\\[\s\S])*"))`, so a line continuation or the other
+  quote inside it still counts, and the lookahead keeps a match that starts in a comment from swallowing the
+  next import) must belong to one of those statements. Red outright:
   `import(`, `import '…'`, a comment between `import` or `from` and its specifier, a call to `require`,
   and a star or default import of a `data` specifier. Type-only means a statement that opens `import
 type {`, `import type *` or `import type <Name> from`, or an inline `type <Name>` where `<Name>` is
@@ -243,7 +244,8 @@ newly listed that changed in that month: `mutating-actions.test.ts` 5 times, `ne
   - **Exports:** an export after a same-line comment; `export const`; `export { a as b }`; `export default`;
     `export async function*`; `export * from` on one line and on two.
   - **Imports:** `import()`; `require(`; `import '…'`; `export … from`; a double-quoted import; a specifier
-    with a line continuation, and one holding the other quote; a comment
+    with a line continuation, and one holding the other quote; an import after a comment whose own `from` ends in
+    a backslash; a comment
     before a specifier; a star and a default import of a `data` specifier; a relative path to a pinned file;
     an unpinned specifier and an unpinned name; a pinned specifier and a pinned name no longer imported;
     `import type from`; `{ type as x }`.
@@ -257,7 +259,7 @@ newly listed that changed in that month: `mutating-actions.test.ts` 5 times, `ne
   - **The mocks:** the module, its registry, the mutation entry and a matrix file; `doMock` and
     `importMock`; a first argument that is not a string; a mock call in a file that is not a test.
   - **The closure:** a helper that reaches each database file, one that imports `pg`, one that imports
-    `drizzle-orm/node-postgres`, one with a blind spot.
+    `pg/lib/client`, one that imports `drizzle-orm/node-postgres`, one with a blind spot.
 - One probe per rule on the real tree, in a scratch copy, before the build's PR opens.
 
 **Already run, as a prototype against #1130's tree (d6ddc18f):** 857 source files in about 0.15 s; 6
@@ -300,11 +302,11 @@ Mutating Route Handlers (none exists today), and what each schema rejects (`pack
 
 ## Open questions
 
-- **Needs a decision (maintainer), carried from #1127:** may `apps/web/test/action-pins.ts` and
-  `apps/web/test/server-actions.json` be verifier paths, so a PR that adds an action waits for approval?
-  Recommended: yes; otherwise a PR can loosen a pin and grade itself. The cost is measured in section 4.
-  **Pending.** Sections 1 and 4 are written to the recommendation; on a no, both files leave section 4's
-  list and the plan says that a pin edit is then caught only by review.
+None. One was carried from #1127 and is settled: `apps/web/test/action-pins.ts` and
+`apps/web/test/server-actions.json` are verifier paths, so a PR that edits either waits for approval
+_(maintainer, decided 2026-12-18)_. Otherwise a PR could loosen a pin and grade itself. The cost is measured
+in section 4. The entries come with the build; until then a change to `action-pins.ts` does not wait for
+approval.
 
 ## Review-response log
 
@@ -354,3 +356,12 @@ other round 1 finding is closed.
 | R2-S2, R2-C1 (P2) an import spelled past the `from` rule    | Holds, P2; reproduced                                               | The rule matches a whole string literal.                |
 | R2-S3 (P2) a pool opened without importing `pg`             | Holds, P2                                                           | `pg/*` and `drizzle-orm/node-postgres` are refused too. |
 | R2-C2 (P2) three tests mock the time zone, not two          | Holds, P2                                                           | Corrected in round 1's table.                           |
+
+### Round 3 (round 2's fixes only, e0cc57d8..7334030f)
+
+Models: security-reviewer, claude-opus-5-5. P0 0 · P1 0 · P2 2. R2-S1, R2-S2 and R2-S3 are closed.
+
+| Finding                                                               | Verdict               | Answer                              |
+| --------------------------------------------------------------------- | --------------------- | ----------------------------------- |
+| R3-S1 (P2) a comment can make the `from` rule swallow the next import | Holds, P2; reproduced | The literal moves into a lookahead. |
+| R3-S2 (P2) `pg/*` has no red case                                     | Holds, P2             | One added.                          |
