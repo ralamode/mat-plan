@@ -32,7 +32,10 @@ This PR makes both deterministic:
 **What this does not close.** The hook is a guard on agents that run this repo's hooks, not a
 security boundary: a script run by name, `curl` with `gh auth token`, `node -e`, an existing `gh`
 alias, or a session started outside this project all get past it; so does any agent that writes
-the board's approval record itself (S1 below). The maintainer's account still holds the "Protect
+the board's approval record itself, or edits the `board.py` the hook asks (S1 below). Its integrity
+check (Acceptance 6) catches a stale copy, not tampering: an agent can edit the main checkout's
+hook or move its local `origin/main`, and a branch's own `.claude/settings.json` can drop the hook
+for sessions in that worktree (plan re-check R1, R2). The maintainer's account still holds the "Protect
 Main" admin bypass. The boundary is part (d), the agents' own GitHub identity (the maintainer's, not
 built here). The hook's header and SECURITY.md say so.
 
@@ -58,8 +61,9 @@ no `docs/plan.md` row: ops work from the maintainer's prioritized list (`tech-de
      `origin/main`'s list), unless the board answers that the maintainer's approval is in force for
      that head;
    - `gh pr review --approve`/`-a` on a verifier pull request;
-   - `gh api` with any method but GET on `…/pulls/<n>/merge`, `…/pulls/<n>/reviews` (event
-     `APPROVE`) and `…/reviews/<id>/events`, `…/pending_deployments`, `…/environments…`,
+   - `gh api` with any method but GET on `…/pulls/<n>/merge`, `…/pulls/<n>/reviews` (unless a
+     visible `event` field is `COMMENT` or `REQUEST_CHANGES`: an event in a file, `--input` or
+     stdin denies) and `…/reviews/<id>/events`, `…/pending_deployments`, `…/environments…`,
      `…/rulesets…`, `…/branches/<b>/protection…`, `…/actions/workflows/<id>/disable`,
      `…/actions/permissions…`, `…/actions/runs/<id>/…` and `…/actions/jobs/<id>/rerun` of a
      `verifiers` or `verifier-label` run, `…/git/refs/heads/main`, `…/issues/<n>/labels` (PUT, or a
@@ -67,7 +71,8 @@ no `docs/plan.md` row: ops work from the maintainer's prioritized list (`tech-de
    - `gh api graphql` whose query names `mergePullRequest`, `enablePullRequestAutoMerge`,
      `addPullRequestReview`, `submitPullRequestReview`, `approveDeployments`, `reviewDeployments`,
      a ruleset or branch-protection mutation, or a label removal, deletion or update; and any
-     `gh api graphql` that reads its query from a file or stdin;
+     `gh api graphql` that reads its query from a file or stdin, or whose query word is not a
+     literal (a `$`, a backtick or a command substitution in it);
    - `gh pr edit` / `gh issue edit` removing `verifier-change` (any spelling, comma lists
      included); `gh label delete|edit verifier-change`;
    - `gh workflow disable` of `verifiers` or `verifier-label`; `gh run cancel|rerun|delete` of one of
@@ -166,10 +171,12 @@ the main checkout found with `git -C "$CLAUDE_PROJECT_DIR" rev-parse --path-form
    seam may only lower it.
 
 **Which repository and which pull request** (review C3, S3). The repository is the command's `-R` /
-`--repo` / URL, else a `GH_REPO` assignment on the segment, else the directory the command runs in,
+`--repo` / URL, else `GH_REPO` (an assignment on the segment, an earlier `export GH_REPO=` in the
+command, or the hook's own environment; a value that is not a literal counts as ours), else the directory the command runs in,
 taken from `invocations()` (which follows `cd` and `git -C`), else the hook input's `cwd`. A
 directory whose git common dir is not this repository's → not ours, allow. An `unsure` directory
-counts as ours. `invocations()` today records `gh` only for `gh pr checkout`; it gains a record for
+counts as ours. Owner/name pairs are compared case-insensitively, after dropping a host and a
+`.git` suffix. `invocations()` today records `gh` only for `gh pr checkout`; it gains a record for
 every `gh` call with its arguments, and the main-checkout guard keeps acting only on `checkout`.
 The pull request must be named by number or URL (`gh pr merge`/`review`); a branch or no argument is
 denied with "name the number". Value-taking flags (`-t`, `-b`, `-F`, `-A`, `--subject`, `--body`,
@@ -219,8 +226,9 @@ deny spelling in Acceptance 3 beside its allowed twin (an ordinary merge with th
 on `…/rulesets` with `-X GET -f`, `gh pr review --comment`, `gh run rerun --job` of a CI job,
 `git push origin feat/x`, `git -C <other repo> push origin main`, a GraphQL read naming
 `RepositoryRuleset`); labelled-only, files-only and rename-out verifier pull requests; a short file
-list; `cd <repo> && gh pr merge N` from the board's directory (the stub sees `-R`); every stub
-sleeping its full cap → deny in under 15 s wall time; a lookup printing junk → deny; a broken
+list; `cd <repo> && gh pr merge N` from the board's directory (the stub sees `-R`); stubs that each
+answer correctly after about 5 s → deny in under 13 s wall time (the 12 s deadline, not one call's
+6 s cap, does the denying); a lookup printing junk → deny; a broken
 `verifier-paths.mjs` in the fixture → deny on a merge; the board missing, answering `approved` for
 another head, or exiting 0 with other text → deny; an exact answer → allow; a guard file differing
 from `origin/main` → deny; wrappers (`env`, `bash -c`, `xargs`) reach the classifier; `CI=1` with
@@ -330,3 +338,20 @@ Full reports: the board's `reviews/1115c-plan-{correctness,security}-a304d83b.md
 
 Outside the diff (S, "found outside"): `review-prefetch.sh:51` checks that the CI-exit literal appears
 in a pinned hook, not that it runs first. A tech-debt row.
+
+### Plan re-check (2026-12-18, f7fce973, fix diff only, effort medium): correctness P0 0 · P1 0 · P2 4; security P0 0 · P1 0 · P2 3 · NIT 2
+
+C1–C5 closed; C6 partly (an approve event read from a file is now N3, P2). S2–S4 closed; S1's residual
+stated accurately. Full reports: the board's `reviews/1115c-plan-{correctness,security}-recheck-f7fce973.md`.
+
+| Id  | Sev | Verdict | Resolution                                                                                           |
+| --- | --- | ------- | ---------------------------------------------------------------------------------------------------- |
+| N1  | P2  | folded  | The wall-time test's stubs answer correctly after ~5 s each, so only the 12 s deadline can deny      |
+| N2  | P2  | folded  | `GH_REPO` from an earlier `export` or the hook's environment; owner/name compared case-insensitively |
+| N3  | P2  | folded  | A `/reviews` POST denies unless a visible `event` is `COMMENT` or `REQUEST_CHANGES` (also R3)        |
+| N4  | P2  | folded  | A GraphQL query word that is not a literal denies, as a query from a file does                       |
+| R1  | P2  | folded  | "What this does not close": the integrity check catches a stale copy, not tampering                  |
+| R2  | P2  | filed   | Stated in "What this does not close"; the tech-debt row with S6 (settings files that drop hooks)     |
+| R3  | P2  | folded  | As N3                                                                                                |
+| N1s | NIT | folded  | "What this does not close" names `board.py` itself as editable by an agent                           |
+| N2s | NIT | filed   | An approval given before a verifier change is pushed stays; moot while no approval is required       |
