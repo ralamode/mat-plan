@@ -26,7 +26,7 @@ Ops improvements, row 9 (a deterministic check that every Server Action has its 
 Pillar: CI and guards. No product milestone; standalone in the Beta 1 release. What comes next: PR 1
 (the two rows and every action's bindings), then PR 2 (the integrity checker), which needed
 #1119's main's-copy verifier runner on main because both edit `ci.yml` and `.github/scripts/`;
-#1119 merged on 2026-12-17, so PR 2 waits only on PR 1.
+#1119 merged on 2026-12-18 (UTC), so PR 2 waits only on PR 1.
 _Roadmap alignment (2026-12-17): checked against the private roadmap; nothing to add here. The owning
 public row is new (DX-21); WP-1 built the matrix this extends and is done._
 
@@ -472,3 +472,20 @@ To file as tech-debt rows (outside the diff or deferred): `editRoutineAction` ch
 `typeof`, not zod (C, `app/p/[profileId]/actions.ts:460-465`); the `quality` checkout lacks
 `persist-credentials: false` (S); a mutating Route Handler escapes the checker (S; none exists today);
 the vitest JSON-reporter runtime proof (S2's stronger option).
+
+### Round 3 (2026-12-18) — fix-only re-reads of round 2 (effort medium), and the raised cap
+
+Correctness: S-N1's decoy gap and the `WRITER_MODULES` text partly resolved; the rest of round 2
+resolved. Security: S1, S-N4 resolved; S-N1, S-N2, S-N3 partly. This was the third round with a
+P0 open, the cap for a plan PR; the maintainer raised it once (2026-12-17) for these fixes and one
+fix-only re-check. Each finding was checked against the code by the author; all **hold** and are
+fixed in the plan text, one commit each:
+
+| #    | Sev      | Finding                                                                                                                                                                          | Fix                                                                                                                                                                                      |
+| ---- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R3-1 | BLOCKING | "Every export of a pinned module is a writer" sweeps in `getProfileByPublicId` and the revalidate helpers: row (e) is red on correct code, and the lookup alone meets the floor. | `WRITER_FNS` pins `[specifier, exportName]` pairs; rows (d) and (e) range over those; row (d) still asserts no mocked export of their modules ran; a passing fixture with a pinned read. |
+| R3-2 | BLOCKING | Setup's writer is in `@mat-plan/db`, behind a DAL file its test keeps real; a writer behind a new wrapper module escapes the import rule.                                        | The pin names the layer the test mocks, asserted `vi.isMockFunction` and a `vi.mock` target; `ACTION_IMPORTS` tags every import, and a `helper` may not reach the database.              |
+| R3-3 | SHOULD   | `vi.mock`'s promise form, an aliased `vi` and `vi['mock']` get past the refusal.                                                                                                 | Only `vi` imported by name, called as `vi.<name>(`, with one plain string first argument; any other form is red.                                                                         |
+| R3-4 | SHOULD   | No regex token (`use-server-exports.test.ts:87` desyncs a quote tokenizer); a one-line inline directive is missed.                                                               | Regex and nested template tokens; an unfinished file is red; a directive is a `use server` string standing as a statement, wherever it sits.                                             |
+| R3-5 | SHOULD   | `replayAnswer` is keyed on `created`/`status`, which no writer returns (they use `existed`, `outcome`, an element's `created`).                                                  | `replayAnswer` required for every writer whose answer is not `void`.                                                                                                                     |
+| NITs | NIT      | Pins compared one way only; the factory-keys gap; a symlinked directory hides files.                                                                                             | Both ways; the gap written beside `vi.isMockFunction`; any `120000` entry under `apps/web/` is red; self-test fixtures for each new refusal.                                             |
