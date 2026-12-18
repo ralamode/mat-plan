@@ -190,6 +190,9 @@ author is the maintainer's account. Each new run waits again, so an approval bin
 
 ### (c) `.claude/hooks/guard-verifiers.mjs` (next PR)
 
+_Superseded by [dx-verifier-label-and-hook.md](./dx-verifier-label-and-hook.md), which built (c) and
+added the CI label; the sketch below is kept as it was reviewed._
+
 A best-effort tripwire, not a boundary (header and SECURITY.md say so, and name its bypasses:
 scripts, `curl` with `gh auth token`, `node -e`). Registered for `Edit|Write|MultiEdit|NotebookEdit`
 and `Bash`; exits first under CI (`review-prefetch.sh`'s pin covers it: `SETTINGS_SHA256`,

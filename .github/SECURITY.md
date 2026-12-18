@@ -317,13 +317,16 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   them. The action re-fetches that config from `main` mid-run, so the job also withholds the review if
   what the CLI loaded differs from what was guarded, including a config file that is new on `main`.
 - **The pinned hooks** (`PINNED_HOOKS`): `guard-main-checkout.mjs`, `guard-process-kill.mjs` (DX-18 1b),
-  `guard-hook-skip.mjs` (2026-11-21) and `session-context.mjs`. Each must exit under
+  `guard-hook-skip.mjs` (2026-11-21), `guard-verifiers.mjs` (2026-12-18) and `session-context.mjs`. Each must exit under
   `CI`/`GITHUB_ACTIONS` before doing anything; the kill and hook-skip guards load the lexer (from
   `guard-main-checkout.mjs`) and the shared wrapper walk (`shell-commands.mjs`) only after that exit,
   by a dynamic `import()`, so no imported code runs in the job. The guards are `PreToolUse` **Bash** hooks, and the
   model job has no shell, so they would not fire there even without the exit. The worst a broken
   kill guard could do outside CI is deny or allow a local `kill`; it reads stdin and writes one JSON
-  decision, with no network, file write or subprocess.
+  decision, with no network, file write or subprocess. `guard-verifiers.mjs` is the exception on
+  both counts: it is also registered for the edit tools, so it does fire in the model job, and it
+  exits there on its first statement, before any import. Outside CI it starts `gh`, `git` and
+  `python3` (the board's `board.py`), each with an argument array and no shell.
 - **Accepted residual:** the pinned action installs the Claude CLI with `curl … | bash` inside the
   step that holds the token, verified only against a checksum from the same host. The action SHA does
   not pin that download. It is the vendor that issued the token, so it is accepted, not mitigated.
@@ -550,6 +553,25 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
     (`checks: write`, `statuses: write`) satisfies the required check. Concurrency group names
     cannot be reserved, so any workflow can join `verifiers-<n>` and cancel its run: a denial of
     service, never a pass, if probe 3 holds.
+- **A verifier change is labelled by CI, and a local hook keeps agents from merging or approving it**
+  ([plan](../docs/plans/dx-verifier-label-and-hook.md)).
+  - `verifier-label.yml` is the second `pull_request_target` workflow, and the one with a **write
+    token** (`pull-requests: write`): it adds `verifier-change` to a PR whose changed files match
+    `main`'s path list. It checks out only `main`, reads the PR only through the API (file names, as
+    data, matched by `main`'s `verifier-paths.mjs`), and runs one fixed POST whose inputs are a
+    digit-checked number and a literal; no secret, cache, artifact, install or setup step.
+    `verifier-label.test.sh` lints it as an allowlist, and both files are verifier paths.
+  - `.claude/hooks/guard-verifiers.mjs` denies an agent session's merge of a verifier PR without the
+    maintainer's recorded approval for its current head, its review approval, the `verifier-change`
+    environment's approval, and the calls that would undo the gate (the ruleset, branch protection,
+    environments, the two workflows and their runs, the label, a push to `main`).
+  - **Accepted residuals.** The hook is best-effort, not a boundary: a script run by name, `curl`
+    with `gh auth token`, `node -e`, an existing `gh` alias or a session started outside this project
+    gets past it. Its integrity check against `origin/main` catches a stale copy, not tampering: an
+    agent can edit the main checkout's hook or move its local `origin/main` (plan review R1). A branch's own
+    `.claude/settings.json`, or a local or user settings file, can drop the hook (plan review R2, S6; a tech-debt
+    row). The one allow path reads the board's approval record, which any agent can write (plan review S1). The
+    boundary for all of them is the agents' own GitHub identity _(the maintainer's call, not built)_.
 - **Committed Claude Code settings** (`.claude/settings.json`): stricter than "only hooks that no-op
   under CI". The file is **hash-pinned**, so ANY change, even a CI-no-op hook, fails the review
   workflow until the pin is re-read and updated. See "CI / Actions secrets" above; it is the one
