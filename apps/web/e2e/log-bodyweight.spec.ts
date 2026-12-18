@@ -162,7 +162,15 @@ test('picks a profile then logs a bodyweight in its scoped Today', async ({ page
     life.getByRole('button', { name: PRACTICE_COPY.clearLabel, exact: true }),
   ).toBeVisible();
   // Scan it settled, not mid-transition (`transition-all`), as the bodyweight scan does.
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        // An infinite animation (decoration, e.g. falling snow) never finishes; wait for the rest.
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished),
+    ),
+  );
   await expectNoAxeViolations(page, 'the practice editor with Clear armed');
   await life.getByRole('button', { name: PRACTICE_COPY.cancelLabel, exact: true }).click();
 

@@ -11,4 +11,7 @@
   ruled out bringing it back this way for more people _(maintainer, 2026-12-17)_.
 - **Test:** the stylesheet's test now pins that it styles only the lights and the snow, that only
   the snow animates and only by `transform`, and that reduced motion turns it off.
+- **e2e:** four specs waited for every animation on the page to finish before measuring or
+  scanning it, and an infinite one never does, so the snow timed them out. They now wait only for
+  animations that can finish (`iterations !== Infinity`), the rule the day page guide records.
 - **Roadmap:** nothing moves. The lights' removal PR deletes this too.
