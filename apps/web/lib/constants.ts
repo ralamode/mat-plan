@@ -221,13 +221,13 @@ export const GITHUB_REPO_URL = `https://github.com/${GITHUB_REPO}`;
  * (no counts, dates, "currently", "next", "until", roadmap) and no security adjective.
  */
 export const LANDING_COPY = {
-  lead: 'Strength-and-conditioning logging for a parent coaching their own kids.',
+  lead: 'Strength-and-conditioning logging for athletes 13 and up, and the adults who coach them.',
   origin: 'I built it to replace the trainer I was paying to write my kids’ programming.',
   sourceCta: 'See how it’s built on GitHub',
   /** The README's tour of one write through the code, so a phone reader skips GitHub's file tree. */
   sourceAnchor: '#how-a-write-travels',
   /** Points at `SIGN_IN_PATH`. Was `gateCta` and pointed at `/gate` until AUTH-1 1d. */
-  signInCta: 'Household sign-in',
+  signInCta: 'Sign in',
 } as const;
 
 /**
@@ -540,9 +540,15 @@ export const MIN_TAP_TARGET_PX = 44;
  */
 export const ADD_ATHLETE_COPY = {
   heading: 'Add athlete',
-  subhead: 'A child, or yourself',
+  subhead: 'Someone you train, or yourself',
   /** The `<h1>` of `/p/new`, and its static `metadata.title` (D8). */
   pageHeading: 'Add an athlete',
+  /**
+   * The line under the `<h1>` of `/p/new` (13+ decided item 3, verbatim: the lawyer reviews these
+   * words). Under the heading, NOT in the age fieldset's `aria-describedby`: it is said once on
+   * arrival rather than with every radio (UX panel, 2026-12-17).
+   */
+  audience: `${APP_NAME} is for people 13 and older.`,
 } as const;
 
 /**
@@ -843,10 +849,10 @@ export const BODYWEIGHT_COPY = {
     const n = values.length;
     if (new Set(values).size === 1) {
       return n === 2
-        ? 'Logged twice — the extra can’t be removed in the app yet; ask a parent.'
-        : `Logged ${n} times — the extras can’t be removed in the app yet; ask a parent.`;
+        ? 'Logged twice — the extra can’t be removed in the app yet; ask the group’s admin.'
+        : `Logged ${n} times — the extras can’t be removed in the app yet; ask the group’s admin.`;
     }
-    return 'The weights differ — ask a parent which is right; it can’t be fixed in the app yet.';
+    return 'The weights differ — ask the group’s admin which is right; it can’t be fixed in the app yet.';
   },
   /** A read-only day with nothing logged (v12, and Life's) — otherwise the section is a bare heading. */
   noneOnClosedDay: NOTHING_LOGGED,
@@ -1063,7 +1069,7 @@ export const SIGN_OUT_COPY = {
    */
   loading: 'Sign out',
   consequence:
-    'Signing out ends this session on this device. Getting back in needs the Google account linked to this household.',
+    'Signing out ends this session on this device. Getting back in needs the Google account linked to this group.',
 } as const;
 
 /**
@@ -1128,7 +1134,7 @@ export const NO_ATHLETE_SAVE = 'No athlete found to save.';
  * why the DAL also emits a signal when it fires (`reportAuthorityRefusal`).
  */
 export const OWNER_ONLY_ATHLETE =
-  'Only the person who set up this household can archive an athlete.';
+  'Only the group’s admin, the person who set it up, can archive an athlete.';
 
 /**
  * The add refusal (PROF-1 a-1w).
@@ -1154,7 +1160,7 @@ export const NO_ATHLETE_ADD = 'Couldn’t add this athlete.';
  * contradicting the invariant asserted three files away, in the same PR. There is no in-app way to
  * free a slot today, so the honest instruction is the ask channel the notice already names.
  */
-export const HOUSEHOLD_FULL = `A household can hold ${MAX_HOUSEHOLD_ATHLETES} athletes. Write to us if you need more.`;
+export const HOUSEHOLD_FULL = `A group can hold ${MAX_HOUSEHOLD_ATHLETES} athletes. Write to us if you need more.`;
 
 /**
  * The household athlete cap **while the test session bypass is armed**, in place of
@@ -1173,7 +1179,7 @@ export const E2E_HOUSEHOLD_ATHLETES = 100;
  * Household settings' name. Import it as `SETTINGS_COPY.heading`; this binding exists only because
  * `ATHLETE_FORM_COPY`, declared before `SETTINGS_COPY`, names the screen in a sentence too.
  */
-const SETTINGS_HEADING = 'Household settings';
+const SETTINGS_HEADING = 'Group settings';
 
 /**
  * The athlete form's copy (PROF-1 a-r; a-1's add form reuses it).
@@ -1203,7 +1209,7 @@ export const ATHLETE_FORM_COPY = {
    * the answer to "who is this" is a **name**, which is the next field and outside this fieldset. The
    * legend has to name the question the radios actually answer.
    */
-  legend: 'Child or adult?',
+  legend: 'Athlete’s age',
   /**
    * The permanence, stated as a FACT with the recovery beside it (UX lens 3, trust).
    *
@@ -1214,7 +1220,7 @@ export const ATHLETE_FORM_COPY = {
    * ⚠️ It must not read as a warning — nothing has gone wrong, and a parent adding their first child
    * should not meet an alarm.
    */
-  kindPermanence: 'Set once — the app can’t change it afterwards.',
+  kindPermanence: 'Set once — the app can’t change it, even after they turn 18.',
   /**
    * The recovery, moved OFF the permanence sentence and role-branched (UX lens, 2026-11-09).
    *
@@ -1225,14 +1231,14 @@ export const ATHLETE_FORM_COPY = {
    * history, so adding again splits one person's record across two athletes. Saying so is the
    * difference between a recovery and a reassurance.
    */
-  kindRecoveryOwnerBefore: 'Added the wrong kind? Archive them in',
+  kindRecoveryOwnerBefore: 'Picked the wrong age? Archive them in',
   /**
    * The member's lead-in, composed with `OWNER_ONLY_ATHLETE` (the shared const the edit screen also
    * shows). ⚠️ **A lead-in, not a second copy of the refusal** — without it the member branch rendered
    * a bare "Only the person who set up this household can archive an athlete." under an add form,
    * which reads as orphaned: true, but not visibly an answer to anything on the screen.
    */
-  kindRecoveryMemberBefore: 'Added the wrong kind?',
+  kindRecoveryMemberBefore: 'Picked the wrong age?',
   kindRecoveryOwnerAfter: 'and add them again — what they logged stays with the archived athlete.',
   /**
    * What a new athlete starts with (FAM-1 15, v12's line): no program. One line under the kind
@@ -1279,7 +1285,7 @@ export const ATHLETE_FORM_COPY = {
    * and give neither option primacy.
    */
   duplicateArchivedOtherKind: (stored: string, storedKind: string, chosenKind: string) =>
-    `${stored} is saved as ${storedKind}, and that can’t be changed. You chose ${chosenKind}.`,
+    `${stored} is saved as age ${storedKind}, and that can’t be changed. You chose ${chosenKind}.`,
   /** Tiles show name + kind only, so two "Sam" Child tiles are indistinguishable. */
   /**
    * ⚠️ **Only true when the two names are spelled IDENTICALLY.** The fold is lossy, so a match can be
@@ -1537,7 +1543,7 @@ export const CLEAR_DAY_COPY = {
    * wrong athlete. `parts` are the summary's pieces, already phrased.
    */
   body: (name: string, parts: readonly string[], deadline: string) =>
-    `This hides the entries logged for ${name} today, for everyone in your household: ${formatList(
+    `This hides the entries logged for ${name} today, for everyone in your group: ${formatList(
       parts,
     )}. You can put them back with Restore all until ${deadline}, unless something new is logged ` +
     `in their place first.`,

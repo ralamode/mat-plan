@@ -99,6 +99,7 @@ export default async function AddAthletePage() {
           {ALL_ATHLETES_LINK}
         </Link>
         <h1 className="text-3xl font-semibold tracking-tight">{ADD_ATHLETE_COPY.pageHeading}</h1>
+        <p className="text-muted-foreground text-sm">{ADD_ATHLETE_COPY.audience}</p>
       </header>
 
       <AddAthleteForm clientId={newId()} />

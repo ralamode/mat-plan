@@ -176,7 +176,7 @@ export default async function ProfilePickerPage() {
           because it is navigation rather than a setting, and a full-width row so the whole thing is
           the target (NAV_LINK_CLASS's `w-fit` is for a one-word arrow link, not a row). */}
       {noHousehold ? null : (
-        <nav aria-label="Household">
+        <nav aria-label="Programs and settings">
           {/* `NAV_ROW_CLASS`: this row's classes and the rail's are the same row, and were the
               same string written twice until `UI-5` named it. FAM-1 7b-i: Programs first, the
               page a parent opens most; stacked, as the tiles are. */}

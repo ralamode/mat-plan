@@ -125,7 +125,9 @@ function AthleteRow({
     >
       <p className={NAME_WRAP_CLASS}>
         <span className="font-medium">{athlete.name}</span>{' '}
-        <span className="text-muted-foreground text-sm">· {PROFILE_KIND_LABELS[athlete.kind]}</span>
+        <span className="text-muted-foreground text-sm whitespace-nowrap">
+          · {PROFILE_KIND_LABELS[athlete.kind]}
+        </span>
       </p>
       <div className="flex flex-wrap gap-2">{controls}</div>
     </li>

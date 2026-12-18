@@ -58,7 +58,7 @@ export const BUILDER_COPY = {
   /** The app's one Cancel word (`AMEND_COPY.cancel`), also `SheetFormFooter`'s default. */
   cancel: AMEND_COPY.cancel,
   programName: 'Program name',
-  programNamePlaceholder: 'e.g. Family program',
+  programNamePlaceholder: 'e.g. Morning program',
   /**
    * Said before Create, where the permanence starts (7b plan, §Caps). True since H7 (a): the app
    * cannot delete a program, and the notice says how to ask for one to be removed (runbook "Remove
@@ -412,7 +412,7 @@ export function undoneText(linked: boolean): string {
 }
 
 /** The item picker's words (FAM-1 step 9; the prototype's `vPicker2`). */
-const HOUSEHOLD_FULL = `Your household has the most custom items it can keep (${MAX_HOUSEHOLD_ITEMS})`;
+const HOUSEHOLD_FULL = `Your group has the most custom items it can keep (${MAX_HOUSEHOLD_ITEMS})`;
 export const ITEM_PICKER_COPY = {
   title: 'Add items',
   open: '+ Add items',
@@ -506,7 +506,7 @@ export const TRACKING_TYPE_EXAMPLES: Record<TrackingType, string> = {
  * is the household's, it cannot be deleted or renamed, and its type is set once (plan D25).
  */
 export const newItemWarning = (name: string) =>
-  `Adds ${name ? quote(name) : 'this item'} for everyone in your household. It can’t be deleted or renamed, and what it tracks can’t be changed. Check both.`;
+  `Adds ${name ? quote(name) : 'this item'} for everyone in your group. It can’t be deleted or renamed, and what it tracks can’t be changed. Check both.`;
 
 /** The form's Create, when the name is already an item: it selects that one instead. */
 export const selectExistingText = (name: string) => `Select ${name}`;
@@ -641,7 +641,7 @@ export const hasItLabel = (day: number) => `${weekdayName(day)}, ${WEEK_COPY.has
 /** The Put-on dialog's words (FAM-1 step 10b; the prototype's `openStart`). */
 export const PUT_ON_COPY = {
   open: 'Put someone on this program…',
-  everyoneOn: 'Everyone in the household is on it.',
+  everyoneOn: 'Everyone in the group is on it.',
   who: 'Who',
   intro: 'This adds a program; their other programs stay.',
   starting: 'Starting',

@@ -177,7 +177,7 @@ export type AthleteActionInput = z.infer<typeof athleteActionSchema>;
  * string — the same way `athleteNameSchema`'s messages are authored at the schema rather than at the
  * use site.
  */
-export const CHOOSE_KIND_MESSAGE = 'Choose Child or Adult.';
+export const CHOOSE_KIND_MESSAGE = 'Choose their age: 13–17, or 18 or older.';
 
 /**
  * How many athletes one household may hold: defined, with the reasoning behind the number, in the

@@ -26,6 +26,6 @@ export const PROFILE_KIND = keyBySelf(PROFILE_KINDS);
  * owns the one behavioural question the kind answers. A label is not a predicate.
  */
 export const PROFILE_KIND_LABELS = {
-  kid: 'Child',
-  adult: 'Adult',
+  kid: '13–17',
+  adult: '18 or older',
 } as const satisfies Record<ProfileKind, string>;
