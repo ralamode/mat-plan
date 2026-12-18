@@ -94,27 +94,97 @@ adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change fr
 
 ## The migration
 
-_To fill._
+`00NN_beta1_a13m_age_statement` (`00NN` is the next free number when it merges: `0038` if (e) is
+`0037`).
+
+```sql
+SET lock_timeout = '2s';--> statement-breakpoint
+SET statement_timeout = '60s';--> statement-breakpoint
+ALTER TABLE "household_members" ADD COLUMN IF NOT EXISTS "age_statement_version" text,
+  ADD COLUMN IF NOT EXISTS "age_statement_at" timestamptz;--> statement-breakpoint
+-- household_members holds a handful of rows (one per adult), and both columns
+-- are NULL on every row, so the validating scan reads rows that cannot fail. A NOT VALID → VALIDATE
+-- split across two PRs would buy nothing (0033's argument).
+-- squawk-ignore constraint-missing-not-valid
+ALTER TABLE "household_members"
+  ADD CONSTRAINT "household_members_age_statement_version_check"
+    CHECK ("age_statement_version" IN ('v1')),
+  ADD CONSTRAINT "household_members_age_statement_pair_check"
+    CHECK (("age_statement_version" IS NULL) = ("age_statement_at" IS NULL));
+```
+
+- **Nullable, no default:** a catalog-only `ADD COLUMN`, no rewrite. Every existing row stays
+  NULL/NULL, which is decided item 12's gap, recorded and not filled.
+- **No index:** nothing reads by the statement.
+- **Locks:** `ACCESS EXCLUSIVE` on `household_members` for the two `ALTER`s, on a handful of rows.
+  The membership resolver reads that table on every signed-in request, so a 2s `lock_timeout` makes a
+  blocked migration fail and retry rather than queue every sign-in behind it.
+- **The `42703` window is narrow here.** Drizzle names every column in an `INSERT`, so a deploy that
+  reaches Vercel before `migrate.yml` applies makes a membership insert fail. Every membership **read**
+  names its columns (`queries/household-membership.ts`; setup's checks select `1`), so sign-in is untouched. The
+  inserts are `setupHousehold` (not mounted by any route until chunk 2w's integration) and the
+  operator's `household-claim` and `create-household`. **Merge checklist:** no correction that binds
+  an account runs between the merge and `migrate.yml`'s green run. No promotion gate and no logging
+  window are needed, unlike (a), (b) and (e).
+- **Schema:** the two columns in `householdMembers` (`schema.ts`), with a docblock naming D1–D5, and
+  the CHECKs as `check(...)` entries; the version CHECK's name exported as a const for
+  `assertCheckCoversConst`. `drizzle-kit generate`, then hand-harden the SQL as above.
+- **The const:** `AGE_STATEMENT_VERSIONS` and the wording, in a new `packages/shared/src/age-statement.ts`
+  exported through `@mat-plan/shared/values` (the setup screen imports the wording). Not in
+  `packages/shared/src/program/**`, which is the contract owner's.
 
 ## The writers and readers
 
-_To fill._
+- **This PR and the migration PR: none.** The columns ship dark, as (a)'s and (c)'s did.
+- **13+ PR 5 (`a13t`):** `setupHousehold`'s input gains the version (`z.literal(CURRENT_AGE_STATEMENT_VERSION)`,
+  in the setup schema), and `insertHouseholdMember` takes it and writes `age_statement_at = now()`.
+  The screen shows the current version's wording beside the box and sends the version, never the
+  text. A call with no tick, or an old version, is refused before any write.
+- **The join writer**, when built: the same input and the same insert.
+- **Readers:** none planned. The statement is evidence for the operator, read by `psql` if ever
+  asked; no DTO, page or export carries it.
 
 ## Test plan
 
-_To fill._
+**The migration PR:**
+
+- `db:verify`: a version outside the const is refused; a version without a time, and a time without
+  a version, are refused; NULL/NULL is accepted (a claimed adult); `('v1', now())` is accepted;
+  `assertCheckCoversConst` pins the version CHECK to `AGE_STATEMENT_VERSIONS`; the household erasure
+  proof still leaves zero `household_members` rows with a statement set.
+- **Mutations** (numbers from the lane's block): one drops the pair CHECK, one drops the version
+  CHECK; `db:verify` goes RED on each.
+- `packages/shared`: a test pins `'v1'`'s wording, so an edit to shipped text fails.
+- Squawk, the forward-only guard, `snapshots:check`, the drift check and `migrate-upgrade` as usual.
+
+**Owed by 13+ PR 5, recorded here so it is not lost:** the setup action's boundary tests (no tick,
+an old version, a forged version → refused, no row); the replay keeps the first time; a mutation
+that drops the statement from the insert goes RED.
 
 ## Risks / rollback
 
-_To fill._
+- **Fix-forward.** The columns are nullable and unread: if the shape is wrong, the next migration
+  adds the right one and a later contract drops these (expand→contract).
+- **The window:** above. A failed membership insert in it is refused and retried by the operator; no
+  row is half-written (one transaction).
+- **Wording drift:** the screen could show text that is not `'v1'`'s. The screen reads the wording from
+  the same const it sends the version from, and the shared test pins the text.
 
 ## Out of scope
 
-_To fill._
+- The setup tick and the join screen (13+ PR 5 and the join chunk).
+- A tick for households set up before it ships (decided item 12: none).
+- A re-tick when the wording changes (D2).
+- Exporting the statement (D6).
+- The notice's other 13+ lines (13+ PR 2, merged as #1120); only D5's one phrase changes here.
 
 ## Open questions
 
-_To fill._
+- **For the maintainer, D5:** the restored owner gets no statement, and the notice's wording is
+  widened to say so, rather than copying the old statement onto the new account. Recommended; it
+  changes no recorded decision.
+- **For the maintainer, D2:** a version id (`'v1'`) rather than a date. The wording's approval date sits
+  beside it in the const.
 
 ## Review-response log (adversarial panel)
 

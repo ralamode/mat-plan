@@ -753,7 +753,7 @@ gantt
   names a bar above it. Chunk 0's are its plan's table (§ The PRs), edge for edge.
 - **The migration queue is one serial queue, drawn as eight bars and then chunk 7,** because its
   letters wait on different things. Its order is (a), (d), (b), (c), (e), then the 13+ tick's
-  migration (`a13m`, 2026-12-16), then (f) to (k): (d) moved up so that
+  migration (`a13m`, 2026-12-16, [plan](../plans/beta1-audience-13-plus-statement.md)), then (f) to (k): (d) moved up so that
   household setup can be slice 2. (a) waits for O4's test, which every later migration PR edits.
   (c) waits for lane O's runbook entries, because it edits the same file. The thin slice waits for
   (a) alone, and each writer bar for its own letters. Letters (f) to (k) wait for the writers.
