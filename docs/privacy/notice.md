@@ -593,7 +593,8 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
   deletion until the maintainer decides. They can ask for a full copy of their own record before the
   date. Until now only the other owners were told.
 - **A full copy an owner asks for leaves out every other athlete 18 or older,** and we say which. It
-  holds more than an owner can export, so each of those athletes gets their own.
+  holds more than an owner can export, so each of those athletes can ask for their own, at the
+  address they sign in with.
 - **If we cannot tell one of them, the request waits on the maintainer** before anything is deleted,
   and the address of the owner who asked is kept while it waits.
 - **"Household settings" is now "Group settings",** the name on the screen.

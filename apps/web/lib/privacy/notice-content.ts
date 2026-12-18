@@ -3794,7 +3794,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " and we say which. It\nholds more than an owner can export, so each of those athletes gets their own."
+              "text": " and we say which. It\nholds more than an owner can export, so each of those athletes can ask for their own, at the\naddress they sign in with."
             }
           ]
         }

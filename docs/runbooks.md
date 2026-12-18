@@ -2179,7 +2179,7 @@ hidden rows** (`deleted_at IS NOT NULL`: a cleared weigh-in is one, and it is in
 over a partial copy immediately before irreversible destruction is not keeping that promise. Once
 it is delivered, delete your local copy and record the date in the ledger.
 
-**Whose copy goes where.** The owner's copy goes through the channel that verified the request in
+**Whose copy goes where, for every full copy, asked for before a deletion or on its own.** The owner's copy goes through the channel that verified the request in
 step 0. **An adult athlete's full copy goes only to that adult, at the address their sign-in account
 uses**, so the copy sent to the owner who asked leaves out every other adult athlete's record: that
 owner has the in-app export above for it, which holds no hidden row. **Say so when you offer the
@@ -4355,7 +4355,7 @@ On the verified channel, with no athlete's name and no logged value in any messa
    any one athlete, every other live owner gets their own message, where a reply objects rather than
    cancels (each section's Precondition 1). So does each athlete 18 or older it would erase who is
    not an owner, at their sign-in account's address; they may object the same way. For a household,
-   that message also says they may ask, before the date, for a full copy of their own record. For an adult athlete's own
+   that message also names the profile taken to be theirs, by its link, and says they may ask, before the date, for a full copy of their own record. For an adult athlete's own
    request each owner is told, but nobody can object: only that adult can cancel it.
 3. **Immediately before the apply:** the re-confirmation Precondition 1 requires. No answer is not a
    yes: wait. Unanswered 7 days after it was sent, the request lapses: nothing is deleted, the
