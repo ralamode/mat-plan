@@ -186,7 +186,7 @@ if [ "$(printf '%s\n' "$starts" | grep -c .)" != 1 ] || [ -z "$token" ]; then
 else
   start_n="${starts%%:*}"
   end_n="$(printf '%s\n' "$OUT" | grep -nxF "::$token::" | cut -d: -f1)"
-  ann_n="$(printf '%s\n' "$OUT" | grep -nE '^::error::[0-9]+ of [0-9]+ Mermaid block\(s\) do not parse; the log above names each one$' | cut -d: -f1)"
+  ann_n="$(printf '%s\n' "$OUT" | grep -nE '^::error::[0-9]+ of [0-9]+ Mermaid block\(s\) fail; the log above names each one$' | cut -d: -f1)"
   if [ -n "$end_n" ] && [ "$(printf '%s\n' "$end_n" | grep -c .)" = 1 ] && [ "$end_n" -gt "$start_n" ] &&
     [ -n "$ann_n" ] && [ "$ann_n" -gt "$end_n" ]; then
     ok 'injection: one window, closed, then the annotation'
@@ -195,7 +195,7 @@ else
   fi
   outside="$(printf '%s\n' "$OUT" | awk -v s="$start_n" -v e="${end_n:-999999}" 'NR < s || NR > e')"
   stray="$(printf '%s\n' "$outside" | sed 's/^[[:space:]]*//' | grep -E '^::' |
-    grep -vE '^::error::[0-9]+ of [0-9]+ Mermaid block\(s\) do not parse; the log above names each one$')"
+    grep -vE '^::error::[0-9]+ of [0-9]+ Mermaid block\(s\) fail; the log above names each one$')"
   if [ -z "$stray" ]; then ok 'injection: no workflow command outside the window but our own'; else bad "injection: stray command outside the window: $stray"; fi
   if printf '%s\n' "$outside" | grep -qF '##['; then bad 'injection: ##[ outside the window'; else ok 'injection: no ##[ outside the window'; fi
 fi
@@ -218,6 +218,69 @@ run 'a missing payload file is a usage error' 2 '' -- --event "$TMP/nope.json"
 OUT="$(GITHUB_RUN_ATTEMPT=2 node check-mermaid.mjs --event "$TMP/null-body.json" 2>&1)"
 if [ $? = 2 ] && printf '%s' "$OUT" | grep -qF 'edit the description or push to re-check'; then ok 'a re-run attempt is refused'; else bad "a re-run attempt is not refused: $OUT"; fi
 run 'no arguments is a usage error' 2 '' --
+
+# 8b. Contrast: a fill needs a readable color, read per statement, after the block parses.
+contrast() { # <name> <exit> <style lines…>: a flowchart with those lines
+  local name="$1" code="$2" failing
+  shift 2
+  failing="$code" # one block, so the exit code is also the number of failing blocks
+  { printf '%smermaid\nflowchart TD\n  A --> B\n' "$F"; printf '  %s\n' "$@"; printf '%s\n' "$F"; } > "$TMP/contrast.md"
+  run "$name" "$code" "1 mermaid block(s), $failing failing" -- --file "$TMP/contrast.md"
+}
+contrast 'a named fill with no color fails' 1 'style A fill:lightyellow'
+has 'the fill with no color is named' '"style A fill:lightyellow" sets fill but no color'
+contrast 'a classDef fill with no color fails' 1 'classDef hot fill:#fde68a,stroke:#b45309'
+contrast 'a hex fill with a named color passes' 0 'style A fill:#fff,color:black'
+contrast 'the progress chart highlight passes' 0 'style A fill:#fde68a,stroke:#b45309,color:#111827'
+contrast 'a hex pair just under 4.5:1 fails' 1 'style A fill:#fff,color:#777777'
+has 'the ratio is given' '4.48:1, below 4.5:1'
+contrast 'a hex pair just over 4.5:1 passes' 0 'style A fill:#fff,color:#767676'
+contrast 'a style after a ; is read' 1 'style A fill:#fff,color:#000;style B fill:#eee'
+contrast 'fill-opacity is not fill' 0 'style A stroke:#333,fill-opacity:0.5'
+contrast 'a commented-out style is not read' 0 '%% style A fill:#fff; style B fill:#eee'
+contrast 'two bad styles are one failing block' 1 'style A fill:#fff' 'style B fill:#eee'
+has 'the second bad style is named too' '"style B fill:#eee" sets fill but no color'
+cat > "$TMP/contrast-containers.md" <<EOF
+> ${F}mermaid
+> flowchart TD
+>   A --> B
+>   style A fill:#fff
+> ${F}
+
+- a list item
+
+  ${F}mermaid
+  flowchart TD
+    A --> B
+    style A fill:#fff
+  ${F}
+EOF
+run 'a fill in a block quote and in a list item is found' 1 '2 mermaid block(s), 2 failing' -- --file "$TMP/contrast-containers.md"
+
+# 8c. --stdin, alone and the way gh-post.mjs runs it: under node --permission, able to read this
+#     folder and nothing else, with PATH as its whole environment. On CI's Node this is the proof that
+#     the confined checker works there (docs/plans/dx-outbound-text-check.md, 2).
+last() { printf '%s\n' "$OUT" | tail -n 1; }
+OUT="$(node check-mermaid.mjs --stdin < "$TMP/traps.md" 2>&1)"
+if [ $? = 1 ] && [ "$(last)" = '4 mermaid block(s), 4 failing' ]; then ok '--stdin reads the text piped in'; else bad "--stdin: $OUT"; fi
+run '--stdin with --file is a usage error' 2 '' -- --stdin --file "$TMP/valid.md"
+run '--stdin with --event is a usage error' 2 '' -- --stdin --event "$TMP/null-body.json"
+NODE="$(node -p process.execPath)"
+HERE="$(pwd -P)"
+confined() { env -i PATH="$PATH" "$NODE" --permission --allow-fs-read="$HERE/*" "$@"; }
+OUT="$(confined "$HERE/check-mermaid.mjs" --stdin < "$TMP/valid.md" 2>&1)"
+if [ $? = 0 ] && [ "$(last)" = '4 mermaid block(s), 0 failing' ]; then ok 'confined: good blocks pass'; else bad "confined, good blocks: $OUT"; fi
+OUT="$(confined "$HERE/check-mermaid.mjs" --stdin < "$TMP/traps.md" 2>&1)"
+if [ $? = 1 ] && [ "$(last)" = '4 mermaid block(s), 4 failing' ]; then ok 'confined: bad blocks fail'; else bad "confined, bad blocks: $OUT"; fi
+OUT="$(confined "$HERE/check-mermaid.mjs" --file "$TMP/valid.md" 2>&1)"
+if [ $? = 2 ] && printf '%s' "$OUT" | grep -qF ERR_ACCESS_DENIED; then ok 'confined: a file outside the folder cannot be read'; else bad "confined, a read outside: $OUT"; fi
+denied() { # <name> <code to run>
+  OUT="$(confined -e "$2" 2>&1)"
+  if [ $? != 0 ] && printf '%s' "$OUT" | grep -qF ERR_ACCESS_DENIED; then ok "confined: $1 is denied"; else bad "confined, $1 is not denied: $OUT"; fi
+}
+denied 'writing a file' "require('fs').writeFileSync('$TMP/probe', 'x')"
+denied 'starting a process' "require('child_process').execFileSync('true')"
+denied 'starting a worker' "new (require('worker_threads').Worker)('1', { eval: true })"
 
 # 9. Through `pnpm … check`, a relative --file is read from the caller's directory (INIT_CWD), not the
 #    package's. Simulated with the variables pnpm sets, so no install runs here.
