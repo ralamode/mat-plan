@@ -315,7 +315,15 @@ test('the weigh-in is accessible as an empty form AND as a receipt, at 360px (V1
   await editorField.fill('');
   const clear = section.getByRole('button', { name: BODYWEIGHT_COPY.clearLabel, exact: true });
   await expect(clear).toBeVisible();
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        // An infinite animation (decoration, e.g. falling snow) never finishes; wait for the rest.
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) => a.finished),
+    ),
+  );
   await expectNoAxeViolations(page, 'weigh-in (editing, the ✓ named Clear)');
   // …and with a field error under it: the error text is the pair the done tint must never carry
   // (`app/done-tokens.test.ts`), which is why the row drops its tint while the editor is open.

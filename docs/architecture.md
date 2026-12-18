@@ -581,8 +581,8 @@ fixtures with ids mapped exactly.
 ## 2j. The fold: where a moved workout is due (BETA1-G1)
 
 **Decided, not built.** The rule is [ADR 0007](./decisions/0007-scheduling-model.md) Amendment 6,
-point 3, and the two must agree. The `workout_moves` table arrives with BETA1-G1 chunk 1 and its
-writers with chunk 2w ([spec](./specs/beta-1-g1-first-invited-family.md#workout-occurrences-k14)).
+point 3, and the two must agree. The `workout_moves` table exists since migration `0036` (BETA1-G1
+chunk 1 (c)) and its writers arrive with chunk 2w ([spec](./specs/beta-1-g1-first-invited-family.md#workout-occurrences-k14)).
 
 A workout occurrence is `(profile, assignment, workout, first_due_day)`, and **home** is that first
 due day. Each move of the occurrence is a row, and the rows are a chain. The fold reads the chain
@@ -828,6 +828,10 @@ erDiagram
   program_blocks ||--o{ program_assignments : "block_id (5); template blocks only, writer-enforced"
   profiles ||--o{ program_assignments : "profile_id (5); same household, writer-enforced"
   program_assignments ||--o{ program_assignment_weekdays : "assignment_id (5)"
+  profiles ||--o{ workout_moves : "profile_id (0036)"
+  program_assignments ||--o{ workout_moves : "assignment_id (0036)"
+  workouts ||--o{ workout_moves : "workout_id (0036)"
+  household_members |o--o{ workout_moves : "moved_by, SET NULL (0036)"
 
   program_blocks {
     bigint id PK
@@ -897,6 +901,20 @@ erDiagram
     date effective_to "inclusive last day; NULL while open (0035)"
     uuid opened_by_change_id "the Change days clientId that opened it (0035)"
     uuid closed_by_change_id "the Change days clientId that closed it (0035)"
+  }
+  workout_moves {
+    bigint id PK
+    uuid change_id UK "the move's clientId (0036)"
+    bigint profile_id FK
+    bigint assignment_id FK
+    bigint workout_id FK
+    date first_due_day "home: the occurrence key with the three FKs"
+    date from_day "where it sat before this move"
+    date to_day "where it sits now; differs from from_day"
+    text reason "MOVE_REASONS or NULL"
+    bigint moved_by FK "the member who moved it; SET NULL"
+    timestamptz superseded_at "a later move; with superseded_by_change_id"
+    timestamptz cleared_at "a move home; with cleared_by_client_id"
   }
 ```
 
@@ -1061,10 +1079,10 @@ counts only, and an apply that restates the total and a digest read under the co
 
 ```mermaid
 flowchart TD
-  G["HOUSEHOLD_GRAPH<br/>22 tables, child before parent<br/>11 of them athlete grain, 5 program grain"]
+  G["HOUSEHOLD_GRAPH<br/>23 tables, child before parent<br/>12 of them athlete grain, 5 program grain"]
   P["db:verify P1 P2 P7 P8<br/>the catalog and a household in every table"]
   C["delete core (PRIV-3 2a, athlete grain 3-i, program grain 3b-i,<br/>workout and item grains 3c-i)<br/>lock the grain's parent rows<br/>re-run pre-flights: a to h, a b c h for one athlete,<br/>or named checks for programs, a workout or an item<br/>delete in graph order"]
-  EH["erase-household (PRIV-3 2b)<br/>household grain: all 22"]
+  EH["erase-household (PRIV-3 2b)<br/>household grain: all 23"]
   EA["erase-athlete (PRIV-3 3-ii)<br/>athlete grain: the 11"]
   RM["remove-programs, remove-workout, remove-item<br/>(PRIV-3 3b-ii, 3c-ii)<br/>refused while anyone's data refers to the target"]
   L["deletion ledger<br/>grain and public id"]

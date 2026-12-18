@@ -105,7 +105,8 @@ const holdsUuid = (text: string) =>
 
 /**
  * A graph text split into the copied tables and the `skip` tables (`RESTORE_PLAN`): the household's
- * memberships and, since Beta 1 G1 chunk 1 (d), its admissions. Neither is restored by copy.
+ * memberships, since Beta 1 G1 chunk 1 (d) its admissions, and since (c) its workout moves. None is
+ * restored by copy.
  */
 function splitBySkip(
   text: Record<string, string>,
@@ -127,7 +128,7 @@ function assertSkippedNotRestored(
   for (const t of skips) {
     assert.ok(
       Number(before[t]!.split(':')[0]) > 0 && after[t] === '0:',
-      `${label}: no ${t} row is restored (access is bound after verification)`,
+      `${label}: no ${t} row is restored (${t === 'workout_moves' ? 'moves wait on their writer' : 'access is bound after verification'})`,
     );
   }
 }
@@ -207,13 +208,15 @@ async function verifyClassification(): Promise<void> {
       [],
       'OPS-3 3: no copied table has a clerk_user_id column',
     );
-    // The access tables are pinned by name, not read back from RESTORE_PLAN: every other skip proof
+    // The skipped tables are pinned by name, not read back from RESTORE_PLAN: every other skip proof
     // derives its list from the plan, so turning a skip into 'copy' would move the table into the
-    // round trip and stay green. A new skip, or a skip turned copy, is a decision (Beta 1 G1 (d)).
+    // round trip and stay green. A new skip, or a skip turned copy, is a decision: the access tables
+    // (Beta 1 G1 (d)), and `workout_moves` (Beta 1 G1 (c)) until the move writer's PR decides whether
+    // moves are restored (its `moved_by` names a membership, which is never restored).
     assert.deepEqual(
       sorted(Object.keys(RESTORE_PLAN).filter((t) => !COPIED_TABLES.has(t))),
-      ['admissions', 'household_members'],
-      'OPS-3 3: RESTORE_PLAN skips exactly the access tables, admissions and household_members',
+      ['admissions', 'household_members', 'workout_moves'],
+      'OPS-3 3: RESTORE_PLAN skips exactly the access tables, admissions and household_members, plus workout_moves until its writer decides',
     );
     // …and their structural twin: no copied column holds an invited address or a setup call's id.
     assert.deepEqual(
