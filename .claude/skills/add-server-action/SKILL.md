@@ -56,14 +56,21 @@ replays, §6 the refusal), and amend the ADR in the same PR if the two disagree.
 
 ## 3. The action (`apps/web/app/p/[profileId]/actions.ts`)
 
-**A new Server Action MODULE is three files side by side, and edits no shared table** (FAM-1 step
-0b): the `'use server'` module, its `<module>.registry.ts` (`ACTION_REGISTRY`, one
+**A new Server Action MODULE is three files side by side, plus one entry in
+`apps/web/test/server-actions.json`** (FAM-1 step 0b; `DX-21`): the `'use server'` module, its `<module>.registry.ts` (`ACTION_REGISTRY`, one
 `{ refusal, scope }` entry per exported action) and its `<module>.test.ts`, which calls
 `describeActionMatrices` from `apps/web/test/action-matrix.ts` over that registry. The rule is in the
 docblock of `apps/web/app/p/[profileId]/mutating-actions.ts`; `apps/web/app/p/profile-actions.ts` and
 the two files beside it are the shortest example. An action added to an EXISTING module gets an entry
 in that module's registry and a binding and a valid body in that module's test. Either way the
-compiler and `actions.test.ts` say what is missing.
+compiler and `apps/web/test/action-wiring.test.ts` say what is missing.
+
+**Pin what the module imports.** `pnpm server-actions:check` fails on a `'use server'` file that
+`server-actions.json` does not list, and on any value import it does not pin: a data-layer import
+(`@/lib/dal/…`, `@mat-plan/db`) goes under `data` with its names, anything else under `imports`. So a
+new import in an existing module is an edit there too. That file is a verifier path: **the PR waits
+for the maintainer to approve it**, so say so in the description. The check reads raw text: if a
+comment trips it, reword the comment.
 
 ⚠️ **A NEW mutation follows AGENTS.md → Server conventions → "Contract" and "Time" (`SCALE-1`).**
 Steps 1, 3, 4, 5, 6 and 8 below, §4 (`useActionState`) and the Done-when `ActionState` item describe
@@ -158,6 +165,7 @@ verified**, never "instrumented".
 - [ ] The action re-checks the session and ownership itself, is wrapped in `withServerActionInstrumentation`, and returns the `ActionState` envelope (legacy forms) or the contract's typed result (a new mutation, §3's ⚠️).
 - [ ] Every write carries the client's `client_id`; a replay returns success with one effect.
 - [ ] The action is in its module's registry, with a binding and a valid body in that module's `describeActionMatrices` call.
+- [ ] `pnpm server-actions:check` passes; if `server-actions.json` changed, the PR says it waits for the maintainer.
 - [ ] The module's test covers bad body, unknown profile, wrong owner or stale id, replay, and the happy path with `toMatchObject`.
 - [ ] Sentry was checked with one forced, uncommitted error, or the PR says "Sentry: not verified".
 

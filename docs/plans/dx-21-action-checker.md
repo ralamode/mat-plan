@@ -83,7 +83,7 @@ mistake is safe:
   imported **names**, so a new writer taken from an already-imported module is an edit too. Type-only
   imports are left out. There are no `writes`/`helper` tags: nothing could check them.
 - An unknown key, a repeated key or a data-layer specifier outside `data` is red.
-- Today: 6 modules and 15 mentions. The script and the wiring test add themselves to `mentions`.
+- Today: 6 modules and 15 mentions; the script adds itself (16). The wiring test does not name the directive.
 
 ### 2. The script: `.github/scripts/check-server-actions.mjs` (new)
 

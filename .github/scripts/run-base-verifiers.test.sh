@@ -156,6 +156,9 @@ e_root_attr() { echo '* -diff' >.gitattributes; }
 e_workflow() { mkdir -p .github/workflows && echo 'on: push' >.github/workflows/fake.yml; }
 e_manifest() { echo '{}' >package.json; }
 e_docs() { echo more >>docs/a.md; }
+# The list names `[profileId]`: brackets are literal there, not a character class that `p` matches.
+e_bracket() { mkdir -p 'apps/web/app/p/[profileId]' && echo a >'apps/web/app/p/[profileId]/mutating-actions.ts'; }
+e_bracket_class() { mkdir -p apps/web/app/p/p && echo a >apps/web/app/p/p/mutating-actions.ts; }
 
 expect_changed "a source file only" e_src false
 expect_changed "a docs file only" e_docs false
@@ -171,6 +174,8 @@ expect_changed "a nested .gitattributes" e_nested_attr true
 expect_changed "a root .gitattributes" e_root_attr true
 expect_changed "a new workflow" e_workflow true
 expect_changed "the root package.json" e_manifest true
+expect_changed "a verifier path with brackets in its folder" e_bracket true
+expect_changed "a path the brackets would match as a character class" e_bracket_class false
 
 # changed is the LAST line written, after the skip outputs.
 mkpr e_src

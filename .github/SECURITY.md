@@ -520,6 +520,13 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   runs on its own pushes, with no new
   permission or secret. Whether the build runs is not the PR's to decide: `run_build` comes from the
   base's copy of `changed-scopes.mjs`.
+- **The Server Action check** (`check-server-actions.mjs`,
+  [plan](../docs/plans/dx-21-action-checker.md)) is the fifth checker `verifiers.yml` runs, and the only
+  one that reads the whole tree rather than the diff. It fails when an action could exist where the
+  boundary tests do not look. It reads the **PR's** list (`apps/web/test/server-actions.json`) as data,
+  since `main`'s would be red on every PR that adds a module, so the list, the tests it feeds and the
+  files they rest on are verifier paths. It stops an omission or a shortcut, not a deliberate disguise
+  (a module name assembled at run time), and it says nothing about actions inside a dependency.
 - **The PR diff checkers also run from `main`'s copy** (`verifiers.yml`,
   [plan](../docs/plans/dx-verifier-integrity.md)). The feature-guide, catalog, status and
   hold-the-bar checks in `quality` run as the PR wrote them; `verifiers.yml` runs `main`'s copy of
@@ -534,7 +541,7 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
     stop-commands window. Git reads the PR's tree with no system or user config, symlinks checked
     out as text, and attributes from the base, set before the checkout (`verifier-lib.sh`).
     `run-base-verifiers.test.sh` holds the workflow to an allowlist of keys and expression lines,
-    checks that main's four checkers (and what they import) start only `git` and load only Node
+    checks that main's five checkers (and what they import) start only `git` and load only Node
     built-ins and their own files, and that the scripts run only main's copy. The workflow, the
     scripts and the checkers are all verifier paths.
   - **Accepted residuals.** It is an integrity check for an agent acting in good faith, not a

@@ -10,8 +10,10 @@
  *
  * The comparisons live with the lists, not in the per-module tests: `describeActionMatrices`
  * (`test/action-matrix.ts`) checks the registry it is given against these, both ways, and the
- * merged checks in `app/p/[profileId]/mutating-actions.test.ts` and `actions.test.ts` read the same
- * lists. A later PR puts this file behind the maintainer's approval (the plan's PR 2).
+ * merged checks in `app/p/[profileId]/mutating-actions.test.ts` and `action-wiring.test.ts` read the
+ * same lists. This file is a verifier path (`.github/verifier-paths`): a change to it is the
+ * maintainer's to approve. What each module may import is pinned beside it, in
+ * `server-actions.json`.
  *
  * ⚠️ **One entry per line, SORTED, each with a trailing comment.** Two PRs that add one each then
  * insert on different lines, and the comment keeps the formatter from folding the array onto one.

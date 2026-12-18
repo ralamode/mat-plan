@@ -29,13 +29,20 @@ import { keyBySelf, type TRANSPORT_REFUSALS } from '@mat-plan/shared';
  *    every refusal matrix over this module's registry. The per-action behaviour goes in the same
  *    file.
  *
- * Nothing shared composes these by hand. `@/test/action-registry` finds each module's registry by
- * its name and merges them into `MUTATING_ACTIONS`, and three guards make a missing piece red:
+ * 🔴 **And one entry in a shared list: `apps/web/test/server-actions.json`.** It names every module,
+ * each thing the module imports and, from the data layer, each name. `pnpm server-actions:check`
+ * fails on an action that is not in it, and a change to it waits for the maintainer's approval
+ * (DX-21). A new import in an existing module is an edit there too. The check reads raw text, so a
+ * comment in an action module that spells out an export or an import statement can trip it: reword it.
+ *
+ * Nothing shared composes the three files by hand. `@/test/action-registry` finds each module's
+ * registry by its name and merges them into `MUTATING_ACTIONS`, and three guards make a missing piece
+ * red:
  *
  * - a module with no registry beside it, or no test beside it that calls `describeActionMatrices`,
- *   fails `actions.test.ts` → "the registry matches every Server Action module on disk";
+ *   fails `test/action-wiring.test.ts`;
  * - an exported action missing from its module's registry fails that module's own matrix, and the
- *   same describe;
+ *   same test;
  * - a registry entry without a binding or a valid body is a **type** error at the
  *   `describeActionMatrices` call (`ActionBindings`, pinned in `test/action-matrix.test.ts`).
  *
@@ -133,7 +140,7 @@ export const speaksContract = (
  * parallel `OUTSIDE_THE_MATRIX` map. It also keeps one identity per action (the bare export name),
  * so the on-disk cross-check stays plain equality with nothing to subtract.
  *
- * ⚠️ **Empty, and pinned empty by `actions.test.ts`** — the `ALLOWLIST` idiom
+ * ⚠️ **Empty, and pinned empty by `test/action-wiring.test.ts`** — the `ALLOWLIST` idiom
  * (`pages-need-a-session.test.ts`). Its only ever candidate was the access gate's own action, which
  * `AUTH-1` 1d deleted. Every future entry is therefore an edit to a pinned assertion, read by a
  * human, rather than a line that slips in.
