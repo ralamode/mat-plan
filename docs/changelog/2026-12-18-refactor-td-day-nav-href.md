@@ -8,4 +8,5 @@
   and Today link. The day nav now calls `dayHref`, so the rule (today is the bare path, any other day
   is `?d=`) is written once.
 - **Tests:** `dayHref` has its own test for both cases, and the day nav's test now checks where the
-  arrows and the week strip go. Before, only the browser tests did.
+  arrows and the week strip go. Before, only the browser tests checked the arrows, and nothing
+  checked the strip.
