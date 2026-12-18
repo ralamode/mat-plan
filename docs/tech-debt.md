@@ -67,15 +67,15 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   the plan's other open questions.
 - **Severity:** low (no writer exists yet).
 
-### The 13+ statement plan understates the create-household alternative and does not say what its refusal reads (added 2026-12-17, the 13+ statement plan's re-check)
+### The create-household correction's refusal does not say what it reads to know the tick has shipped (added 2026-12-17, the 13+ statement plan's re-check)
 
-- **What & why it's debt:** D3's alternative is stated as "widens the notice", but it would also
-  change spec § Delta 10 item 4 and `SECURITY.md`'s 13+ bullet, and reverse the one-statement-per-adult
-  line. The recommended refusal "once the tick ships" does not say what the correction reads to know
-  that (for example, that a create admission has been used).
-- **Impact:** the maintainer's choice is made on a smaller picture than the real one.
-- **Proposed fix:** when the maintainer answers D3, the answer's commit states the full alternative
-  and the refusal's trigger.
+- **What & why it's debt:** D3, decided 2026-12-17 as recommended, has `create-household` refuse
+  once the setup tick ships (13+ PR 5), but the plan does not say what the correction reads to know
+  that (for example, that a create admission has been used). The plan's text of the rejected
+  alternative also named only the notice, not spec § Delta 10 item 4 or `SECURITY.md`; moot now
+  that it is rejected.
+- **Impact:** PR 5 picks the trigger without a recorded reason.
+- **Proposed fix:** PR 5 names the trigger in its plan and tests the refusal on it.
 - **Severity:** low.
 
 ### Chunk 1's two-second and deploy-window lists leave out the 13+ statement migration (added 2026-12-17, the 13+ statement plan's re-check)

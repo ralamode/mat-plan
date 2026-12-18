@@ -51,8 +51,7 @@ adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change fr
     a mutation patch, all to keep a history of ticks that nothing asks for. Its one advantage is
     keeping an older tick when an adult ticks a newer wording; see D2 for why that is not needed yet.
 - **D2 — the version: a short id from a shared const, pinned by a member CHECK; the time is the
-  database's `now()` at the write.** _Pending the maintainer (§ Open questions); the plan is built
-  to this recommendation until they answer._
+  database's `now()` at the write.** _Decided 2026-12-17 (pr/1128/answers)._
   - `AGE_STATEMENT_VERSIONS` in `packages/shared` (an `as const` list, first member `'v1'`), with
     each version's exact wording and its approval date beside it and the current version named. The
     wording of a version that has shipped is never edited: a new wording is a new version. A test
@@ -95,13 +94,12 @@ adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change fr
     - `create-household` (`packages/db/scripts/corrections/registry.ts`, `CREATE_HOUSEHOLD_NAME`)
       makes a **new** household and binds its owners. Neither kind the notice lists covers them: the
       first is only the maintainer's own household, the second only an existing one.
-      **Decided here, pending the maintainer** (§ Open questions): `create-household` is run for no
+      **Decided 2026-12-17 (pr/1128/answers):** `create-household` is run for no
       household but the maintainer's own, and refuses once the setup tick ships, so a new household
       has exactly one way in: setup, with a tick. The migration PR adds that line to the
       correction's runbook entry; 13+ PR 5 adds the refusal and its test. **Rejected for now:**
       widening the notice's second kind to "an adult we add by hand", which would leave a by-hand
-      path to a new household with no statement, for good. If the maintainer picks it, this bullet
-      and the notice edit in D5 change; nothing in the migration does.
+      path to a new household with no statement, for good.
   - **No database rule forces a statement on a new row.** The database cannot tell setup from a claim,
     and a claimed adult is allowed none. The rule is the writer's, proved by PR 5's tests and a
     mutation patch.
@@ -126,8 +124,7 @@ adds the place for it; nothing writes it until 13+ PR 5. Nobody sees a change fr
   add to an existing household by hand, before the app can do that itself"; a restore's bind stays by
   hand for good, so the migration PR drops "before the app can do that itself" and the inventory row
   names the restore case. This closes the tech-debt row "A restored household's owner has no 13+
-  statement on record". _Pending the maintainer (§ Open questions); the plan is built to this
-  recommendation until they answer._
+  statement on record". _Decided 2026-12-17 (pr/1128/answers), with the other by-hand binds below._
   - **The other by-hand binds.** The runbooks bind three more adults with `household-claim`
     ([runbooks](../runbooks.md) → "A tester can't get in", steps 4–6): a second adult in the same
     family, a removed member who is re-added, and an adult who lost their Google account. Once the
@@ -319,23 +316,8 @@ the statement from the insert goes RED.
 
 ## Open questions
 
-Each is asked in the PR's "Needs a decision" comment. The plan is built to every recommendation,
-marked _pending the maintainer_ where it stands, so it is complete either way.
-
-- **For the maintainer, D3 (`create-household`):** a household made by the `create-household`
-  correction has owners with no statement, and the notice does not cover them. Recommended: run it
-  for no household but the maintainer's own, and have it refuse once the setup tick ships. The
-  alternative widens the notice instead.
-- **For the maintainer, D5:** the restored owner gets no statement, and the notice's wording is
-  widened to say so, rather than copying the old statement onto the new account. Recommended; it
-  changes no recorded decision.
-- **For the maintainer, D5 with PRIV-5 (the other by-hand binds):** once the join screen ships, a
-  second adult, a re-added member and a recovered account come in through a join admission and
-  tick, so the restore's bind is the only by-hand bind left; the migration PR amends spec § Delta 10
-  item 4 and `SECURITY.md`'s 13+ bullet to say so. Recommended. If instead those three stay by hand,
-  the notice's wording must cover all four.
-- **For the maintainer, D2:** a version id (`'v1'`) rather than a date. The wording's approval date sits
-  beside it in the const.
+None. The four asked in the PR's "Needs a decision" comment (D2, D3, D5, and D5 with PRIV-5) were
+each answered as recommended _(maintainer, 2026-12-17; pr/1128/answers)_.
 
 ## Review-response log (adversarial panel)
 
@@ -351,14 +333,14 @@ folded into the plan follow, then a re-check of the fixes only.
 | -------------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------------------- |
 | DB-1 = Codex P1-1 = C1 (setup may be live)         | holds at P1          | `45c364c6`: the merge checklist is chosen at merge time by grepping for a route that mounts setup  |
 | DB-2 = Codex P1-2 = C2 (queue omits `a13m`)        | holds at P1          | `ea41caee`: chunk 1's order line, an `a13m` row, (f) waits on `a13m`; the rules for every letter   |
-| PRIV-3 = Codex P1-3 = C6 (`create-household`)      | holds at P1          | `d2a541ac`, then `88f852a7`: D3 built to the recommendation, pending the maintainer                |
+| PRIV-3 = Codex P1-3 = C6 (`create-household`)      | holds at P1          | `d2a541ac`, then `88f852a7`: D3 built to the recommendation, decided 2026-12-17                    |
 | Codex P1-5 = C5 = DB-7 (erasure proof)             | holds at P1          | `2053ed9c`: a statement on a live and a hidden membership, by-id proof, another household survives |
 | PRIV-1 (removal keeps the statement)               | holds at P1          | `3bb08896`: the notice's removal sentence and its runbook line name the statement                  |
 | PRIV-2 = Codex P2-8 = C8 (inventory lines)         | holds at P1          | `aef2a0dd`: D6 lists every inventory line                                                          |
 | Codex P1-4 (generated notice)                      | held at P2           | Folded in `aef2a0dd`: `pnpm privacy:generate` and `notice-content.ts` in the migration PR          |
 | DB-4 (mutation numbers)                            | P2, folded           | Folded in `ea41caee`: `799` and `1004`, and the numbers that only look free                        |
 | PRIV-4 (full copy), PRIV-7 (dark-column test)      | P2, folded           | `88f852a7`: D6's full-copy line; the source-scan test in the migration PR                          |
-| PRIV-5 (the other by-hand binds)                   | P2, folded           | `88f852a7`: D5 names them; the spec and `SECURITY.md` are amended; asked of the maintainer         |
+| PRIV-5 (the other by-hand binds)                   | P2, folded           | `88f852a7`: D5 names them; the spec and `SECURITY.md` are amended; decided 2026-12-17              |
 | DB-3, DB-5, DB-6, C3, C4, C7, C8, P2-9, P2-10      | P2 or NIT, folded    | The folded-P2 commit after `88f852a7`, one plan line each                                          |
 | PRIV-6 (`ID-1`'s six items)                        | P2, folded           | The folded-P2 commit: "refused by age", and the six answered below                                 |
 | DB-8 = PRIV-8 (`age_statement_at` vs `created_at`) | NIT, answered in fix | `88f852a7`: D2 says why the time is its own column                                                 |
@@ -398,7 +380,7 @@ closed. New: P2 10 (one raised by two lenses, so 9 distinct), NIT 3 (one raised 
 | privacy N1 (two more notice lines) + round-1 also-found         | P2, filed   | Tech-debt: "The 13+ statement plan's notice edits leave out a sentence"     |
 | privacy N3 (re-review trigger 3) + round-1 also-found           | P2, filed   | Tech-debt: "13+ PR 5's document debts are not recorded"                     |
 | privacy N2 (`DEL-1` and a leaving adult's statement)            | P2, filed   | Tech-debt: "Keeping an adult's 13+ statement after they leave"              |
-| privacy N4 (D3's alternative and the refusal's trigger)         | P2, filed   | Tech-debt: "The 13+ statement plan understates the create-household…"       |
+| privacy N4 (D3's alternative and the refusal's trigger)         | P2, filed   | Tech-debt: "The create-household correction's refusal does not say…"        |
 | db N-2 (chunk 1's `2s` and deploy-window lists)                 | P2, filed   | Tech-debt: "Chunk 1's two-second and deploy-window lists"                   |
 | db N-4 (SQL label) + round-1 C7 (`:active`) + the `plan.md` row | NIT, filed  | Tech-debt: "Three small leftovers in the 13+ statement plan"                |
 
