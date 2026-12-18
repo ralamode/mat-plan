@@ -2036,6 +2036,34 @@ it is paused nothing is applied, and the request resumes, with a new date, or is
 maintainer decides. Nothing new is recorded: their addresses stay in Clerk _(maintainer,
 2026-12-17, erasure-40)_.
 
+**Each adult athlete who is not an owner is told on day 0 too** _(maintainer, 2026-12-17,
+`process/household-erasure-tells-adults`)_. Before any day-0 message or date goes out, list the
+household's adult profiles, archived and hidden ones included: open the read session the pre-flight
+letters use (step 3, below), its three opening lines first, and run:
+
+```sql
+SELECT p.public_id, p.archived_at IS NOT NULL AS archived, p.deleted_at IS NOT NULL AS hidden
+  FROM profiles p JOIN households h ON h.id = p.household_id
+ WHERE h.public_id = :'household_public_id' AND p.kind = 'adult'
+ ORDER BY p.id;
+```
+
+No row: there is no adult athlete to tell. For each row, ask the owner who asked, on the verified
+channel, whose profile it is, naming it by its link (`/p/<public_id>`), never by a name; pick that
+person's account from the dry run's `here: live` accounts, and look it up in the Clerk dashboard. A
+hidden profile's link opens for nobody, so for one go to the maintainer before day 0.
+An owner's own profile needs nothing more: that owner asked, or is told above. Anyone else gets
+their own message at the address their sign-in account uses, on the same terms as the other owners:
+what was asked, the date, that replying objects, and not who asked. An objection pauses the request,
+as another owner's does. **An adult with no sign-in account, or whose account is not `here: live`
+in this household, stops the request before day 0**: take it to the maintainer, who decides case by
+case, as in Erase one athlete (the entry is kept as Retention says). Nothing from the read is
+recorded in the ledger.
+
+⚠️ This rests on the asking owner's word about who each adult is, as Erase one athlete's does:
+nothing in the database links a profile to a person (accepted for Beta 1; `ID-1` owns a stronger
+binding).
+
 **Settle the scope with them; never infer it.** The whole household is this section; one athlete is
 ["Erase one athlete"](#erase-one-athlete-fam-1-step-5); no household set up yet is
 ["Leaving" → Before setup](#before-setup-no-household-yet). What they are told, and when, is
@@ -2115,7 +2143,7 @@ one list** for 5b and 6, its order and its marks both.
 **1. The household exports its own data, in the app, while it still has access.**
 `/p/<profileId>/export` per athlete, **downloaded by the household's owner** (only an owner login gets
 an export, since 2026-11-19). An adult who is not an owner may ask for the full copy of **their own**
-data, on their own verified channel; an under-18 athlete's copy goes only to an owner's channel.
+data, at the address their sign-in account uses; an under-18 athlete's copy goes only to an owner's channel.
 
 ⚠️ **That export is a partial copy** — no readiness colours, no "how it felt" notes (check-ins are in
 it since FAM-1 14b), no per-athlete prescribed targets
@@ -2187,6 +2215,12 @@ It reads in one read-only snapshot and writes nothing. Then:
   account (no `PERSONAL` block, its count line `0`) has nothing to check against: whether to go on is
   decided with the maintainer and recorded in the ledger, and 5b's "no accounts" applies.
 - `NOT FOUND` means no household has that id: a mistyped id, or one already erased. Stop.
+- **On the apply day's run, everyone owed a day-0 message had one.** The household works as usual
+  during the pause, so an owner or an adult athlete can be added after day 0. Run Precondition 1's
+  two reads again (the owners' roles, and the adult profiles). Stop, and take it to the maintainer,
+  if the mailbox's sent mail holds no day-0 message to an owner listed today other than the one who
+  asked, if an adult profile listed today is not one the asking owner was asked about, or if an adult
+  athlete who is not an owner has no day-0 message at their sign-in account's address.
 - **Any `pre-flight (x)` line stops the procedure.** Locate its rows with the letters table below,
   remedy them, and dry run again. Keep the `total` for step 4, where it is typed back; it is a count
   of the family's rows, so it is never written to the ledger.
@@ -2195,7 +2229,7 @@ It reads in one read-only snapshot and writes nothing. Then:
 hand read, against the same three CTEs:
 
 Open the read session in the same shell. It needs `psql` 15 or later (`\getenv`; on a Mac,
-`brew install libpq`), which only a pre-flight stop needs, so check `psql --version` at step 2. The
+`brew install libpq`), which Precondition 1's reads need too, so check `psql --version` before day 0. The
 connection string never goes on a command line, where `ps` shows it: the host, database and role go
 there (none is secret; take them from the Neon console, the host equal to the recorded `target:`),
 and the password is read by its own hidden prompt and passed inline, as every other value here is.
@@ -2804,11 +2838,11 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
   deleted after the sitting. A restore and its bind finish inside the branch's
   window; a restored household not yet bound when it ends is erased again, or the maintainer
   decides. **A request whose re-confirmation goes unanswered lapses** 7 days after it was sent:
-  nothing is deleted, the entry and its address go, and the requester is told _(maintainer, 2026-12-17, erasure-40)_. A request paused by another owner's or the adult athlete's
+  nothing is deleted, the entry and its address go, and the requester is told _(maintainer, 2026-12-17, erasure-40)_. A request paused by another owner's or an adult athlete's
   objection keeps its entry and address, with no date limit, until the maintainer decides: it
   resumes, or is cancelled and both go. So does a request **stopped for the maintainer** before day 0
-  (Erase one athlete → Precondition 1: an adult with no sign-in account, or one whose account is not
-  `here: live` in the household).
+  (Precondition 1 of Delete a household and of Erase one athlete: an adult with no sign-in account, or
+  one whose account is not `here: live` in the household).
   **A request that never reaches the apply (cancelled, objected to and then withdrawn, or lapsed)
   has its mail deleted at once**: its email threads (received, sent and trash, day-0 messages and
   objections included), the emailed full copy, which is a separate message, never on a thread, and
@@ -2946,11 +2980,11 @@ heading go to the household and the ledger as ids only, never a name (correction
 
 **0. Record the request** in the ledger (below): the athlete's profile `public_id`; who asked,
 `owner` or `adult` (Precondition 1); and the requesting household's `public_id`, **taken from the
-requester's own sign-in**, never read off the profile row or the profile link the request names (a
+sign-in of the owner who confirmed the request** (for an adult's own request, the owner who confirmed
+which profile is theirs), never read off the profile row or the profile link the request names (a
 mistyped or forwarded link is another family's athlete, and every check after this one would accept
 its household). Find the sign-in account of the owner who confirmed the request (Clerk dashboard →
-Users, by the sign-in address it was confirmed from; for an adult's own request, the owner who
-confirmed which profile is theirs), and read its live membership in a read-only session, the account's id by
+Users, by the sign-in address they confirmed from), and read its live membership in a read-only session, the account's id by
 hidden prompt (`psql` 15 or later; the host, database and role from the Neon console's production
 project, as the read session below):
 
@@ -2987,9 +3021,9 @@ go (Precondition 1), so no day-0 message, scheduled date or copy is sent before 
 offer the athlete's export, in the app (`/p/<profileId>/export`, which only the household's owner can
 download), and the full copy on request, **including hidden rows**, delivered on the verified channel: the owner's for a 13–17
 athlete; for an adult athlete, **only the address their sign-in account uses**, the one Precondition 1
-confirmed. **A hidden (archived) athlete has no in-app export**, so for one
-offer the full copy outright, and record it delivered or declined before step 4. Afterwards there is
-nothing to export.
+confirmed. **A hidden athlete (`deleted_at` set) has no in-app export** (an archived one still does),
+so for one offer the full copy outright, and record it delivered or declined before step 4.
+Afterwards there is nothing to export.
 
 **Before day 0, run steps 2 and 3 once to get the list, and go no further.** That first
 dry run writes nothing; the merge freeze is for the apply day's sitting, so check only that no
@@ -3398,24 +3432,24 @@ every table, hidden rows included, beside a sibling whose rows must come through
 
 One ledger with the household delete, kept the same way and as long. An athlete entry records:
 
-| Field                              | Why                                                                                                                                                                            |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Request date                       | The clock for the 7-day window                                                                                                                                                 |
-| Profile `public_id`                | The target, never a name: `OPS-3`'s replay erases it again after a restore                                                                                                     |
-| Requesting household's `public_id` | From the requester's sign-in (step 0), never read off the profile row: a replay after the athlete moved household refuses ("athlete not in this household") and erases nothing |
-| Requester (step 0)                 | `owner` or `adult` (Precondition 1); the apply's `requester:` line, which must agree                                                                                           |
-| How it was confirmed               | `owner's sign-in address` or `the adult's sign-in address`; never the address itself                                                                                           |
-| Grain                              | `athlete`                                                                                                                                                                      |
-| Programs and answers (step 1)      | The dry run's programs, each with its keep-or-remove answer: `public_id`s and answers only, never a name or an internal id; never a copy's or an item's answer                 |
-| Apply date                         | What `OPS-3` replays against                                                                                                                                                   |
-| Outcome (step 4)                   | `committed`; `unknown`, then 4b; or `cancelled`, the request withdrawn                                                                                                         |
-| Restore point (step 4)             | The apply's `restore point:` line: where `OPS-3` restores to                                                                                                                   |
-| Target host (step 3)               | The production endpoint the runs printed; never the string                                                                                                                     |
-| Production pin (step 4)            | The apply's `production pin: yes` line, and the checkout's commit                                                                                                              |
-| Full copy (step 1)                 | Delivered on a date, or declined                                                                                                                                               |
-| Restore-branch-deleted date        | Proof the held copy is gone                                                                                                                                                    |
-| Sign-in account (step 0)           | Only when the adult athlete also asked for their account to go: its Clerk id and the date deleted                                                                              |
-| **Target line**                    | `target: athlete <profile public_id> <state>` (§ "How an entry is written"): `pending` until the apply commits, then `removed`. The household's id is a field, never a target  |
+| Field                              | Why                                                                                                                                                                              |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Request date                       | The clock for the 7-day window                                                                                                                                                   |
+| Profile `public_id`                | The target, never a name: `OPS-3`'s replay erases it again after a restore                                                                                                       |
+| Requesting household's `public_id` | From the confirming owner's sign-in (step 0), never off the profile row: a replay after the athlete moved household refuses ("athlete not in this household") and erases nothing |
+| Requester (step 0)                 | `owner` or `adult` (Precondition 1); the apply's `requester:` line, which must agree                                                                                             |
+| How it was confirmed               | `owner's sign-in address` or `the adult's sign-in address`; never the address itself                                                                                             |
+| Grain                              | `athlete`                                                                                                                                                                        |
+| Programs and answers (step 1)      | The dry run's programs, each with its keep-or-remove answer: `public_id`s and answers only, never a name or an internal id; never a copy's or an item's answer                   |
+| Apply date                         | What `OPS-3` replays against                                                                                                                                                     |
+| Outcome (step 4)                   | `committed`; `unknown`, then 4b; or `cancelled`, the request withdrawn                                                                                                           |
+| Restore point (step 4)             | The apply's `restore point:` line: where `OPS-3` restores to                                                                                                                     |
+| Target host (step 3)               | The production endpoint the runs printed; never the string                                                                                                                       |
+| Production pin (step 4)            | The apply's `production pin: yes` line, and the checkout's commit                                                                                                                |
+| Full copy (step 1)                 | Delivered on a date, or declined                                                                                                                                                 |
+| Restore-branch-deleted date        | Proof the held copy is gone                                                                                                                                                      |
+| Sign-in account (step 0)           | Only when the adult athlete also asked for their account to go: its Clerk id and the date deleted                                                                                |
+| **Target line**                    | `target: athlete <profile public_id> <state>` (§ "How an entry is written"): `pending` until the apply commits, then `removed`. The household's id is a field, never a target    |
 
 Each program's answer is written `<program public_id> keep` or `<program public_id> remove`, never
 `removed`: an id followed by a state word reads as a second target line. A program removed at step
@@ -4280,8 +4314,8 @@ On the verified channel, with no athlete's name and no logged value in any messa
    it (for an adult athlete's own request, only that adult's reply); that nothing changes until
    then; the export offer (Delete a household step 1). For a household, or an owner's request about
    any one athlete, every other live owner gets their own message, where a reply objects rather than
-   cancels (each section's Precondition 1); when that athlete is 18 or older, the adult gets one too,
-   at their sign-in account's address, and may object the same way. For an adult athlete's own
+   cancels (each section's Precondition 1). So does each athlete 18 or older it would erase who is
+   not an owner, at their sign-in account's address, and they may object the same way. For an adult athlete's own
    request each owner is told, but nobody can object: only that adult can cancel it.
 3. **Immediately before the apply:** the re-confirmation Precondition 1 requires. No answer is not a
    yes: wait. Unanswered 7 days after it was sent, the request lapses: nothing is deleted, the
