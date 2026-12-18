@@ -683,7 +683,9 @@ and no ✓ refused for a reason other than one that says nothing was stored, `NO
 `retry` and `own_hidden` may have stored it, `slot_taken` says another phone did; UX and
 correctness reviews of L1-5, P1-1),
 "Remove set n" takes "+ Add set"'s place, a separate element so focus moves to "+ Add set" after
-it; a set ticked and then un-ticked was stored, so it gets neither (its ✓ re-ticks it). ⋯ More
+it; a set ticked and then un-ticked was stored, so it gets neither (its ✓ re-ticks it). An un-tick on
+another phone counts too: the fresh data lists no such set, so only the row's own memory (`wasStored`,
+`use-row.ts`) keeps "Remove set n" away. ⋯ More
 stays hidden in G1a (plan Q5); a look-ahead workout says its size ("6 items"), as v12.
 For 13b-ii: Change edits a logged number in place, with select-all on focus, Escape to revert and a
 visible "Changed 30 → 35 · Undo"; a changeable logged number is a green-edged field (v12's has no

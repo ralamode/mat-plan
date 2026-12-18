@@ -501,6 +501,27 @@ describe('L7: "Remove set n" on an added set never logged (chunk 3a L1-5)', () =
     expect(addSet()).toBeNull();
   });
 
+  it('is not offered after another phone un-ticks the set, once the page has shown it logged', async () => {
+    const control = mount(todayTwoPrograms);
+    await addOne();
+    fireEvent.change(setField(pushUps(), PUSH_UPS, added, SPOKEN.reps), {
+      target: { value: '12' },
+    });
+    await press(setTick(pushUps(), PUSH_UPS, added));
+    const shown = item(control.plan, 'Morning habits', PUSH_UPS).rows.find((r) => r.set === added);
+    expect(shown?.logged?.values.reps).toBe(12);
+
+    // The fresh data after the other phone's un-tick: a writable day lists only the extra sets
+    // logged. Nothing else "Remove set" reads says the set was stored; only `wasStored` does.
+    const fresh = structuredClone(control.plan);
+    const pushUpsRows = item(fresh, 'Morning habits', PUSH_UPS);
+    pushUpsRows.rows = pushUpsRows.rows.filter((r) => r.set !== added);
+    await act(async () => control.setPlan(fresh));
+    expect(setTick(pushUps(), PUSH_UPS, added).getAttribute('aria-pressed')).toBe('false');
+    expect(control.actions.untickRow).not.toHaveBeenCalled();
+    expect(removeSet()).toBeNull();
+  });
+
   it('is not offered while its ✓ is saving', async () => {
     const { hold } = mountHeld(todayTwoPrograms);
     await addOne();
