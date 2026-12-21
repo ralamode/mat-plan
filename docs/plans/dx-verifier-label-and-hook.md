@@ -44,11 +44,12 @@ no `docs/plan.md` row: ops work from the maintainer's prioritized list (`tech-de
 
 ## Acceptance
 
-_**Criterion 1 is not met on merge (2026-12-18).** GitHub blocks `pull_request_target` on public
-repositories by default since 2026-12-02. `verifier-label.yml` labels nothing until an Actions policy
-allows the trigger for it, and `verifiers.yml` is paused for the same reason. Criteria 3–6 (the hook)
-need neither workflow: the hook reads the pull request's files itself. Until then, whoever opens a
-verifier pull request adds the label by hand._
+_**Criterion 1 is proved only after the merge.** GitHub blocks `pull_request_target` on public
+repositories by default since 2026-12-02. Since 2026-12-18 an Actions policy allows it for exactly
+`verifiers.yml` and `verifier-label.yml`, and `verifiers` is enabled (not yet a required check).
+`verifier-label.yml` runs from `main`, so it first labels the first pull request after this merges.
+Criteria 3–6 (the hook) need neither workflow: the hook reads the pull request's files itself. Until
+that first run, whoever opens a verifier pull request adds the label by hand._
 
 1. A pull request into `main` whose changed files (both names of a rename) match a verifier path
    gets `verifier-change` from `verifier-label.yml` on `opened`, `synchronize`, `reopened`, `edited`
@@ -299,7 +300,8 @@ About 450 changed lines of code and config, tests not counted.
 
 - **An Actions policy** (Settings → Actions → Policies) that allows `pull_request_target` for
   `verifier-label.yml`, beside `verifiers.yml`'s, after one security read covering both files. This
-  corrects the plan's first version, which said nothing was owed in GitHub settings.
+  corrects the plan's first version, which said nothing was owed in GitHub settings. _Done
+  2026-12-18: the policy targets exactly those two files._
 - `verifier-label.yml` runs from `main`, so it first runs on the first pull request after this merges
   and the policy is active; that pull request is the
   probe that `pull-requests: write` may add a label, and the first Dependabot pull request the probe
@@ -309,7 +311,7 @@ About 450 changed lines of code and config, tests not counted.
 
 1. **Edit to a verifier path: a notice or an `ask`.** Answered _(maintainer, 2026-12-18, board
    #124)_: a notice, in every session. The label, the environment's wait and the merge deny gate
-   the change before `main` (only the merge deny does while both workflows are blocked). Built that way; the `ask` switch is gone.
+   the change before `main` (only the merge deny did while both workflows were blocked, before the 2026-12-18 policy). Built that way; the `ask` switch is gone.
 2. **The board command.** Answered _(maintainer, 2026-12-18)_: the lab adds `board.py pr <n>
 approved`, exit 0 when an in-force `pr/<n>/approved` record sourced from the maintainer exists,
    otherwise 1. Until it ships, the hook denies every agent merge of a verifier pull request.

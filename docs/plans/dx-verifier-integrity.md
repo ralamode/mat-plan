@@ -36,12 +36,12 @@ runner needs no "skip when absent" case.
 
 ## Acceptance
 
-_**Not met today (2026-12-18): `verifiers` is paused and protects nothing.** GitHub blocks
-`pull_request_target` on public repositories by default since 2026-12-02, so every run since this
-merged failed before its first job, and the maintainer disabled the workflow. Criteria 1–4 hold only
-after an Actions policy allows the trigger for `verifiers.yml`, the maintainer enables the workflow,
-and the five probes below pass; only then does `verifiers` join "Protect Main". Until then the PR's
-own-copy checkers in `quality` are the only diff gate. Criteria 5–7 are proved by the self-test._
+_**Not yet proved (2026-12-18).** GitHub blocks `pull_request_target` on public repositories by
+default since 2026-12-02, so every run from this merge until 2026-12-18 failed before its first job.
+Since then an Actions policy allows the trigger for `verifiers.yml` and the workflow is enabled; it is
+not yet a required check. Criteria 1–4 are proved only when the five probes below pass; only then
+does `verifiers` join "Protect Main". Until then the PR's own-copy checkers in `quality` are the only
+required diff gate. Criteria 5–7 are proved by the self-test._
 
 1. A PR that edits `.github/scripts/check-feature-guides.mjs` to always pass, and touches a
    guide-owned file without its guide, gets a red `verifiers`: `main`'s copy ran.
@@ -264,9 +264,9 @@ About 300 changed lines of code and config, tests not counted.
 
 ## Owed by the maintainer
 
-0. _(Added 2026-12-18.)_ Create the Actions policy (Settings → Actions → Policies) that allows
-   `pull_request_target` for `verifiers.yml`, after a security read of it, then
-   `gh workflow enable verifiers.yml`. Nothing below can run before that.
+0. _(Added and done 2026-12-18.)_ Create the Actions policy (Settings → Actions → Policies) that
+   allows `pull_request_target` for `verifiers.yml`, after a security read of it, then
+   `gh workflow enable verifiers.yml`. The policy names `verifier-label.yml` too.
 1. Create two environments: `verifier-change` (required reviewer: the maintainer; "Prevent
    self-review" off; no secrets) and `verifier-none` (no rules).
 2. After the probes, add `verifiers` to "Protect Main"'s required checks.

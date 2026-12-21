@@ -406,8 +406,9 @@ movement picker.
   replays the old event** ([lessons](./docs/lessons.md) → GitHub / PRs). The labels: `ci-skip-e2e`,
   `ci-skip-bundle-base` (only when `main` itself does not build: the bundle-size check's header),
   `docs-skip-feature-map`, `docs-skip-changelog` ([the rule](./docs/changelog/README.md)).
-  ⚠️ **`verifiers` is paused and protects nothing** until an Actions policy allows its trigger
-  ([SECURITY.md](./.github/SECURITY.md) → Supply chain); never cite it. Once enabled,
+  ⚠️ **`verifiers` is enabled under an Actions policy since 2026-12-18 but not yet required**: its
+  five probes are still to run ([SECURITY.md](./.github/SECURITY.md) → Supply chain), so never cite
+  it as a safety argument yet.
   **`verifiers`** (`verifiers.yml`, [plan](./docs/plans/dx-verifier-integrity.md)) runs `main`'s
   copy of the feature-guide, catalog, status and hold-the-bar checks against the PR's tree; not
   required until "Protect Main" names it. A PR that touches a path in `.github/verifier-paths`, or
