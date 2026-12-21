@@ -68,8 +68,13 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   database links a profile to a person, so for both arms an owner says which `here: live` account is
   the adult's. On an adult's own request nothing else checks it, and no owner can object. The
   runbook's ⚠️ states the weakness, accepted by the maintainer (2026-12-17, #1123 round 1).
+  ⚠️ **Weaker still for a full copy asked for outside a deletion** (#1134's round-4 re-check, T1):
+  "Delete a household" step 1's "Whose copy goes where" covers every full copy, but the adult-profile
+  read and the owner's two questions run only inside a deletion, so a stand-alone request has no
+  written step asking an owner which profile is the asker's, nor which adults to leave out of an
+  owner's copy. Until it does, run Precondition 1's read and questions first.
 - **Impact:** an owner who names the wrong account sends the adult's confirmation, and their full
-  copy, to another member of the household.
+  copy, to another member of the household; on a stand-alone copy, the asker's word alone would.
 - **Proposed fix:** `ID-1` links a profile to the account that is that person; the precondition then
   reads the link instead of asking.
 - **Severity:** medium (another household member, never outside the household).
