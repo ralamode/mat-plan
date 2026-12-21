@@ -60,8 +60,8 @@ address you sign in with**, never on whatever message arrived. (An adult athlete
 own record, rather than an owner, confirms the same way, at the address they sign in with; for an
 adult with no sign-in, the maintainer decides.) You can take the whole household out, or one
 athlete. When an owner asks for the whole household, or for any one athlete, any other owner of it
-is told and can object; when an owner asks for one athlete 18 or older, that athlete is told too, at
-the address they sign in with, and can object. For an adult athlete's own request, each owner is told, but nobody
+is told and can object; so is each athlete 18 or older the request would erase, at the address they
+sign in with (if one of them has no sign-in, the maintainer decides before anything happens). For an adult athlete's own request, each owner is told, but nobody
 can object: only that adult can cancel it. Nothing is removed for 7 days after that confirmation, and you can cancel in that
 time; you can take a full copy of your data first. Just before anything is removed, you are asked to
 confirm once more at the same address; if you don't answer within 7 days, nothing is removed.
