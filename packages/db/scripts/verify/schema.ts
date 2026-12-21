@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 
 import {
+  AUDIENCE_STATEMENT_VERSIONS,
+  type AudienceStatementVersion,
   DEFAULT_TRACKING_TYPE,
   GATE_COLORS,
   HOUSEHOLD_ROLE,
@@ -76,6 +78,8 @@ import {
   ASSIGNMENT_ORDER_UNIQUE_INDEX,
   ASSIGNMENT_START_UNIQUE_INDEX,
   ENTRY_PRESCRIPTION_SET_UNIQUE_INDEX,
+  HOUSEHOLD_MEMBER_AUDIENCE_STATEMENT_PAIR_CHECK,
+  HOUSEHOLD_MEMBER_AUDIENCE_STATEMENT_VERSION_CHECK,
   PRESCRIPTION_QUANTITY_SLOT_UNIQUE_INDEX,
   PRESCRIPTION_WORKOUT_CLIENT_ID_UNIQUE_INDEX,
   PRESCRIPTION_WORKOUT_SLOT_UNIQUE_INDEX,
@@ -152,6 +156,7 @@ export async function verifySchema(ctx: VerifyContext): Promise<void> {
   await verifyChunk1d();
   await verifyChunk1b(ctx);
   await verifyChunk1c(ctx);
+  await verifyA13m();
 }
 
 // The marker the migration puts on the line above its typing statement.
@@ -3857,5 +3862,105 @@ async function verifyChunk1c({ A_SCOPE }: VerifyContext): Promise<void> {
 
   console.log(
     '✓ chunk 1 (c): workout_moves has its thirteen columns as specified; the reason CHECK is MOVE_REASONS both ways; each CHECK refuses one bad row per arm by name (an unknown reason; a move to the same day; each mark half-set, both ways; a cleared row with a reason or a mover); a superseded move and an active one with no reason are storable; a second active row of an occurrence is refused, while a superseded and a cleared row each stand beside it; a superseded row can also be cleared; one change_id is refused twice; deleting a member keeps their move with moved_by NULL',
+  );
+}
+
+// ── Beta 1 13+ PR 3 (a13m): the adult's 13+ statement on household_members ─────────────────────
+
+/** The two new columns, with catalog type and nullability. Neither has a default. */
+const A13M_COLUMNS = [
+  ['audience_statement_version', 'text', 'YES'],
+  ['audience_statement_at', 'timestamp with time zone', 'YES'],
+] as const;
+
+/**
+ * Migration `a13m` (`docs/plans/beta1-audience-13-plus-statement.md` § The migration and § Test plan).
+ * The columns' applied types, tied back to `schema.ts`; the version CHECK pinned to
+ * `AUDIENCE_STATEMENT_VERSIONS` both ways; then each CHECK refuses one bad row by name. The unknown version
+ * carries a time, so only the version CHECK can refuse it: with no time the pair CHECK would fail too,
+ * and the proof could pass for the wrong reason. NULL/NULL (an adult bound by hand) and `('v1', now)`
+ * are storable. The erasure side (a statement on a live and a hidden membership is erased with its
+ * household; another household's is untouched) is `verify/erasure.ts`'s.
+ *
+ * No writer exists yet (13+ PR 5's), so the probes insert directly, inside {@link rolledBack}.
+ */
+async function verifyA13m(): Promise<void> {
+  for (const [column, type, nullable] of A13M_COLUMNS) {
+    assert.deepEqual(
+      await columnCatalogShape('household_members', column),
+      { data_type: type, is_nullable: nullable, column_default: null },
+      `a13m: household_members.${column} is a nullable ${type} with no default`,
+    );
+  }
+  await assertCheckCoversConst(
+    HOUSEHOLD_MEMBER_AUDIENCE_STATEMENT_VERSION_CHECK,
+    AUDIENCE_STATEMENT_VERSIONS,
+  );
+
+  await rolledBack(async (tx) => {
+    const [household] = await tx
+      .select({ id: schema.households.id })
+      .from(schema.households)
+      .orderBy(schema.households.id)
+      .limit(1);
+    assert.ok(household, 'a13m: a household exists to probe');
+    let n = 0;
+    const add = (v: Partial<typeof schema.householdMembers.$inferInsert>) =>
+      tx
+        .insert(schema.householdMembers)
+        .values({
+          publicId: newId(),
+          householdId: household.id,
+          clerkUserId: `user_a13m_probe_${++n}`,
+          role: HOUSEHOLD_ROLE.member,
+          ...v,
+        })
+        .returning({ id: schema.householdMembers.id });
+    const at = new Date();
+    const [v1] = AUDIENCE_STATEMENT_VERSIONS;
+
+    await expectRejectedBy(
+      HOUSEHOLD_MEMBER_AUDIENCE_STATEMENT_VERSION_CHECK,
+      () =>
+        add({
+          audienceStatementVersion: 'v2' as AudienceStatementVersion,
+          audienceStatementAt: at,
+        }),
+      tx,
+    );
+    await expectRejectedBy(
+      HOUSEHOLD_MEMBER_AUDIENCE_STATEMENT_PAIR_CHECK,
+      () => add({ audienceStatementVersion: v1, audienceStatementAt: null }),
+      tx,
+    );
+    await expectRejectedBy(
+      HOUSEHOLD_MEMBER_AUDIENCE_STATEMENT_PAIR_CHECK,
+      () => add({ audienceStatementVersion: null, audienceStatementAt: at }),
+      tx,
+    );
+
+    const [byHand] = await add({});
+    const [ticked] = await add({ audienceStatementVersion: v1, audienceStatementAt: at });
+    const stored = await tx
+      .select({
+        id: schema.householdMembers.id,
+        version: schema.householdMembers.audienceStatementVersion,
+        at: schema.householdMembers.audienceStatementAt,
+      })
+      .from(schema.householdMembers)
+      .where(inArray(schema.householdMembers.id, [byHand.id, ticked.id]))
+      .orderBy(schema.householdMembers.id);
+    assert.deepEqual(
+      stored,
+      [
+        { id: byHand.id, version: null, at: null },
+        { id: ticked.id, version: v1, at },
+      ],
+      'a13m: a membership with no statement and one with v1 and its time are both storable',
+    );
+  });
+
+  console.log(
+    '✓ a13m: household_members.audience_statement_version is a nullable text and audience_statement_at a nullable timestamptz, neither with a default; the version CHECK is AUDIENCE_STATEMENT_VERSIONS both ways; an unknown version with a time is refused by the version CHECK, and a version without a time or a time without a version by the pair CHECK; a membership with no statement and one with v1 and its time are storable',
   );
 }

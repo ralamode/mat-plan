@@ -131,13 +131,17 @@ import {
   logBodyweightAction,
   logLifeActivitiesAction,
 } from './actions';
+import * as entriesModule from '@/lib/dal/entries';
+import * as profilesModule from '@/lib/dal/profiles';
+import * as actions from './actions';
 // ⚠️ `app/p/profile-actions.ts`'s four actions were imported here from PROF-1 a-r until FAM-1 step
 // 0b, because this file's matrices ran over every module. Each module's own test runs them now, so
 // this file imports only the module it sits beside. The cross-module checks at the end read the
 // merged registry and the source on disk, never another module's functions.
 import { ACTION_REGISTRY } from './actions.registry';
 import { excludedActionNames } from './mutating-actions';
-import { describeActionMatrices } from '@/test/action-matrix';
+import { describeActionMatrices, writer } from '@/test/action-matrix';
+import { EXCLUDED_ACTIONS } from '@/test/action-pins';
 import { MUTATING_ACTIONS, REGISTRY_SHARDS, registryFilesOnDisk } from '@/test/action-registry';
 import {
   code,
@@ -153,6 +157,9 @@ const PROFILE_ID = '019826b4-0000-7000-8000-000000000001';
 
 /** The principal the session mock answers with; the limiter row asserts the check is keyed on it. */
 const PRINCIPAL = E2E_SESSION_BYPASS_USER;
+
+/** The item id in `logCheckinEntries`' replay answer; the action reads only the outcome. */
+const REPLAYED_CLIENT_ID = '019826b4-0000-7000-8000-0000000000ad';
 
 /** A real call of the shared matrices, as a module's sibling test must make. */
 const MATRIX_CALL = /\bdescribeActionMatrices\s*\(\s*\{/;
@@ -192,15 +199,83 @@ describeActionMatrices({
   registry: ACTION_REGISTRY,
   profileId: PROFILE_ID,
   principal: PRINCIPAL,
+  module: actions,
+  // The mocked modules this module's writers live in (DX-21: `action-pins.ts` → WRITER_FNS).
+  writerModules: [entriesModule, profilesModule],
+  // Replay answers are what each REAL writer returns for a clientId it already holds: a weigh-in's
+  // replay is `{ id }` of the row this submit wrote (`insertBodyweightEntry`), a check-in item's is
+  // `created: false, outcome: 'replay'` (`writeCheckinEntries` → `logCheckinEntries`). The amend,
+  // clear and routine writers take no clientId, so their replay answer is their normal one.
   bindings: {
-    logBodyweightAction: { fn: logBodyweightAction, writers: [logBodyweight] },
-    logLifeActivitiesAction: { fn: logLifeActivitiesAction, writers: [logCheckinEntries] },
+    logBodyweightAction: {
+      fn: logBodyweightAction,
+      writers: [writer(logBodyweight, { id: 'entry-pub-id' })],
+      invalid: {
+        key: 'value',
+        value: 'abc',
+        answer: {
+          ok: false,
+          error: 'Please fix the errors below.',
+          fieldErrors: {
+            value: ['That doesn’t look like a bodyweight — check the decimal point.'],
+          },
+        },
+      },
+    },
+    logLifeActivitiesAction: {
+      fn: logLifeActivitiesAction,
+      writers: [
+        writer(logCheckinEntries, [
+          { clientId: REPLAYED_CLIENT_ID, id: 'checkin-pub-id', created: false, outcome: 'replay' },
+        ]),
+      ],
+      invalid: {
+        key: 'minutes',
+        value: 'abc',
+        answer: {
+          ok: false,
+          error: 'Enter whole minutes, 10 to 300.',
+          fieldErrors: { minutes: ['Enter whole minutes, 10 to 300.'] },
+        },
+      },
+    },
     editBodyweightAction: {
       fn: editBodyweightAction,
-      writers: [editBodyweight, clearBodyweightEntry],
+      writers: [
+        writer(editBodyweight, { entryId: 'bw-pub-id' }),
+        writer(clearBodyweightEntry, { cleared: true }),
+      ],
+      invalid: {
+        key: 'entryId',
+        value: 'not-a-uuid',
+        answer: {
+          ok: false,
+          error: 'Please fix the errors below.',
+          fieldErrors: { entryId: ['Invalid UUID'] },
+        },
+      },
     },
-    editPracticeAction: { fn: editPracticeAction, writers: [editPractice, clearPracticeEntry] },
-    editRoutineAction: { fn: editRoutineAction, writers: [updateProfileRoutine] },
+    editPracticeAction: {
+      fn: editPracticeAction,
+      writers: [
+        writer(editPractice, { entryId: 'pr-pub-id' }),
+        writer(clearPracticeEntry, { cleared: true }),
+      ],
+      invalid: {
+        key: 'entryId',
+        value: 'not-a-uuid',
+        answer: { ok: false, reason: PRACTICE_AMEND_REFUSAL.bad_value },
+      },
+    },
+    editRoutineAction: {
+      fn: editRoutineAction,
+      writers: [writer(updateProfileRoutine, { id: PROFILE_ID })],
+      invalid: {
+        key: 'routine',
+        value: '{"version":1}',
+        answer: { ok: false, error: 'Pick at least one activity, with no duplicates, then save.' },
+      },
+    },
   },
   // ⚠️ Thunks, so each may use a form helper declared further down this file.
   validBody: {
@@ -883,7 +958,7 @@ describe('the registry matches every Server Action module on disk (WP-1)', () =>
    * an edit to this line, read by a human.
    */
   it('no action is excluded from the matrices', () => {
-    expect(excludedActionNames(MUTATING_ACTIONS)).toEqual([]);
+    expect(excludedActionNames(MUTATING_ACTIONS)).toEqual(EXCLUDED_ACTIONS);
   });
 
   /**

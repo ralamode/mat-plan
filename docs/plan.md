@@ -157,7 +157,7 @@ tournament is a JSON dropped into `apps/web/lib/duals/events/`, not new code.
 
 | ID      | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Acceptance                                                                                        | Theme                                       |
 | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| DUALS-1 | **Day sheet + weight-by-weight matchups** ([plan](./plans/duals-1-public-day-sheet.md)) — _(Ray, 2026-09-25.)_ `/duals/[event]` and `/duals/[event]/[team]`: a team's pool, its round-by-round opponent order and mat, each round expanding to the weight-by-weight roster pairing. Ships the **2026 Tyrant Columbus Day Duals** (9 Assassins + Wrestling Chix squads, 55 teams, 836 wrestlers). Static JSON, no DB, no DAL, **no migration** — tournament data is public and household-less, so it must not enter the household-scoped schema (D1). Stays **behind the existing access gate** (D4 option 2): a club share for Assassins families, not a publication — the data-rights question for a public launch is deferred and recorded. Teams join on **source UUID, never display name** (the bracket truncates "All I See Is Gold Academy Stripes ES6" to a name shared with another team). | A parent opens a link, sees their squad's round order and mats, and taps a round for the matchups | Parent-facing surface / reusable event data |
+| DUALS-1 | **Day sheet + weight-by-weight matchups** ([plan](./plans/duals-1-public-day-sheet.md)) — _(Ray, 2026-09-25.)_ `/duals/[event]` and `/duals/[event]/[team]`: a team's pool, its round-by-round opponent order and mat, each round expanding to the weight-by-weight roster pairing. Ships the **2026 Tyrant Columbus Day Duals** (9 home-club + Wrestling Chix squads, 55 teams, 836 wrestlers). Static JSON, no DB, no DAL, **no migration** — tournament data is public and household-less, so it must not enter the household-scoped schema (D1). Stays **behind the existing access gate** (D4 option 2): a share for the club's own families, not a publication — the data-rights question for a public launch is deferred and recorded. Teams join on **source UUID, never display name** (the bracket truncates "All I See Is Gold Academy Stripes ES6" to a name shared with another team). | A parent opens a link, sees their squad's round order and mats, and taps a round for the matchups | Parent-facing surface / reusable event data |
 | DUALS-2 | _(Next.)_ Live results during the event; a public route (reopens D4); a second event JSON to prove the drop-in contract against a differently-shaped tournament.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |                                                                                                   |                                             |
 
 <a id="crud-1-prog-1"></a>
@@ -547,7 +547,7 @@ what is actually committed**, and on the narrow question of bodyweight _values_ 
 holds. On the broader question it does not.
 
 The one real (and modest) consideration: the repo will be linked from a resume and LinkedIn under
-Ray's real name, so publishing creates a permanent, searchable association of the form _"Ray Baker's
+the maintainer's real name, so publishing creates a permanent, searchable association of the form _"<the maintainer>'s
 kids are named <these two>, and this is their training program."_ That is a mild disclosure, but
 unlike mentioning it at a meet it does not decay. Whether that matters is a judgment call, not a
 security finding.
@@ -1996,6 +1996,15 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   and a 7-day minimum release age. [Plan](./plans/dx-20-pr-mermaid-check.md), five lenses.
   Tracked docs are not checked yet ([tech-debt](./tech-debt.md)).
 
+- <a id="dx-21"></a>**DX-21 — every Server Action is proved to refuse a bad body and to answer a
+  replay the same way.** _(maintainer, 2026-12-17, Ops improvements row 9; split 2026-12-18.)_
+  AGENTS.md makes four boundary tests mandatory for every mutating action; `WP-1`'s matrix ran two
+  of them (unauthenticated, wrong owner) over every action, and the other two were written by hand
+  for about half. **PR 1 (test-only):** the bad-body and replay rows over every action, a replay seam
+  for setup, and the pinned lists in one file. **PR 2:** a CI checker, run from `main`'s copy, that
+  every `'use server'` module still has its registry and matrix test; re-planned around a raw-text
+  scan, under its own review round.
+
 - **PERF-1 — measure Web Vitals from real use, and budget the client bundle.** _(maintainer,
   2026-11-13; [principles](./principles.md) → Fast is a feature.)_ The budget (p75 mobile: LCP < 2.5 s ·
   INP < 200 ms · CLS < 0.1) is written in AGENTS.md and ADR 0001 but nothing measures it. **(a)** Land
@@ -2829,7 +2838,9 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   - **Consent and its withdrawal are retired as a process** _(maintainer, 2026-12-16;
     [G1 spec § Delta 10](./specs/beta-1-g1-first-invited-family.md))_. Every athlete is 13 or older
     and only adults hold accounts, so no signed form exists. Each adult will tick a 13+ statement in
-    the app instead, its version and time stored (decided, not built). Withdrawing is a deletion request (`DEL-1`).
+    the app instead, its version and time stored (decided; stored as two columns on the adult's
+    membership by migration `0037`, [plan](./plans/beta1-audience-13-plus-statement.md), with no writer
+    until the setup tick, 13+ PR 5). Withdrawing is a deletion request (`DEL-1`).
 
 <a id="del-1"></a>
 
@@ -3832,8 +3843,8 @@ logged.`) and **duplicates** — have unit coverage (`bodyweight-section.test.ts
 
   ### ⚠️ "A household may even be a club for all we know"
 
-  Ray's aside, and it is the most consequential thing on this row. If the tenant can be **Mat
-  Assassins** rather than _the Baker family_, then several things already shipped are sized for the
+  Ray's aside, and it is the most consequential thing on this row. If the tenant can be **the
+  athletes' club** rather than _the maintainer's family_, then several things already shipped are sized for the
   wrong population:
 
   - **`households` is misnamed** for that case. Renaming a table is expand→contract, and it gets more
@@ -4069,7 +4080,7 @@ logged.`) and **duplicates** — have unit coverage (`bodyweight-section.test.ts
     **Decision (Ray): Stance in Motion is a MOVEMENT, and the worn loads get a typed child table**
     `entry_set_loads(entry_set_id, slot, value_num, unit)` — parent is the SET, because a vest comes off
     after set 1. Chosen over a cheaper single `weight_num` + `load_slot` column despite all four sample
-    sessions using at most one slot at a time, because: the population is a **club** (Mat Assassins), not
+    sessions using at most one slot at a time, because: the population is the athletes' **club**, not
     two kids, so a four-session family sample never described it; slots vary within a session; and the
     data-loss window is open only until logging starts. See
     [GAP-3 §7.2a](./plans/gap3-typed-measurements.md). Original framing:

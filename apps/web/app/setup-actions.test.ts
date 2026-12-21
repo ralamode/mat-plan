@@ -95,7 +95,14 @@ vi.mock('@mat-plan/db', async (importOriginal) => ({
           ? { ok: false, reason: 'not_found' }
           : { ok: false, reason: 'no_admission' };
       }
-      if (standing === 'create') return { ok: true, existed: false };
+      if (standing === 'create') {
+        // Stateful, as the real writer's commit is: the household now exists under this
+        // `clientId`, so the same body sent again is answered by `setupAnswerWithoutClerk`
+        // (`existed: false`, the replay) before any writer runs. `beforeEach` resets both.
+        world.ownClientId = args.clientId;
+        world.member = true;
+        return { ok: true, existed: false };
+      }
       if (standing === 'expired') return { ok: false, reason: 'admission_expired' };
       if (standing === 'used') return { ok: false, reason: 'admission_used' };
       return { ok: false, reason: 'no_admission' };
@@ -137,9 +144,10 @@ import { revalidatePath } from 'next/cache';
 
 import { setupAnswerWithoutClerk, setupHousehold } from '@mat-plan/db';
 
-import { describeActionMatrices } from '@/test/action-matrix';
+import { describeActionMatrices, writer } from '@/test/action-matrix';
 import { appSources, code, WEB_DIR } from '@/test/source-scan';
 
+import * as actions from './setup-actions';
 import { setupHouseholdAction } from './setup-actions';
 import { ACTION_REGISTRY } from './setup-actions.registry';
 
@@ -195,7 +203,16 @@ describeActionMatrices({
   bindings: {
     setupHouseholdAction: {
       fn: setupHouseholdAction,
-      writers: [setupHousehold],
+      // The real writer's replay (`setup-household.ts`: `setupAnswerWithoutClerk` inside its
+      // transaction) answers the identical first result.
+      writers: [writer(setupHousehold, { ok: true, existed: false })],
+      invalid: {
+        key: 'clientId',
+        value: 'abc',
+        answer: { ok: false, reason: SETUP_PUBLIC_REFUSAL.invalid },
+      },
+      // The fake above records the first setup, so the action's own pre-writer read answers the replay.
+      replay: 'before-writer',
       principalRows: [
         {
           state: "another email's admission",
@@ -252,6 +269,9 @@ describeActionMatrices({
     },
   },
   validBody: { setupHouseholdAction: body },
+  module: actions,
+  // The mocked modules this module's writers live in (DX-21: `action-pins.ts` → WRITER_FNS).
+  writerModules: [{ setupAnswerWithoutClerk, setupHousehold }],
 });
 
 describe('setupHouseholdAction — the input', () => {

@@ -16,7 +16,9 @@ import type {
   ContractActionFn,
   ValidBodies,
   Writer,
+  WriterEntry,
   describeActionMatrices,
+  writer as realWriter,
 } from './action-matrix';
 
 /**
@@ -50,8 +52,24 @@ const REGISTRY = {
 type Bindings = ActionBindings<typeof REGISTRY>;
 type Bodies = ValidBodies<typeof REGISTRY>;
 
+/**
+ * `writer()` is a runtime function, but this file may not load the suite (above), so its SIGNATURE is
+ * taken from the real one and a stand-in carries it at runtime. Every pin below is on that signature.
+ */
+const writer = ((fn: Writer, ...replay: unknown[]) => ({
+  fn,
+  replay,
+})) as unknown as typeof realWriter;
+
 const fn: ActionFn = async (state) => state;
-const write: Writer = () => undefined;
+/** A writer that answers nothing, so it takes no replay answer. */
+const voidWrite = (): void => undefined;
+/** A writer with an answer of its own, so its replay answer is required and typed as that answer. */
+const created = async (_input: { clientId: string }) => ({ entryPublicId: 'e', existed: false });
+const write: WriterEntry = writer(voidWrite);
+/** The bad bodies, one per envelope: a form action's is a FormData entry and an `ActionState`. */
+const formInvalid = { invalid: { key: 'k', value: undefined, answer: { ok: false, error: 'e' } } };
+const contractInvalid = { invalid: { key: 'k', value: 0, answer: { ok: false, reason: 'retry' } } };
 const scopeMiss = { scopeMiss: () => undefined };
 const body = () => new FormData();
 
@@ -65,11 +83,20 @@ const principalRows = {
 
 /** The shapes that MUST be accepted — so the pins below cannot pass by rejecting everything. */
 const accepted: Bindings = {
-  profileAction: { fn, writers: [write] },
-  householdAction: { fn, writers: [write], ...scopeMiss },
-  contractProfileAction: { fn: rowFn, writers: [write] },
-  contractHouseholdAction: { fn: programFn, writers: [write], ...scopeMiss },
-  contractPrincipalAction: { fn: programFn, writers: [write], ...principalRows },
+  profileAction: { fn, writers: [write], ...formInvalid },
+  householdAction: { fn, writers: [write], ...formInvalid, ...scopeMiss },
+  contractProfileAction: {
+    fn: rowFn,
+    writers: [writer(created, { entryPublicId: 'e', existed: true })],
+    ...contractInvalid,
+  },
+  contractHouseholdAction: { fn: programFn, writers: [write], ...contractInvalid, ...scopeMiss },
+  contractPrincipalAction: {
+    fn: programFn,
+    writers: [write],
+    ...contractInvalid,
+    ...principalRows,
+  },
 };
 const acceptedBodies: Bodies = {
   profileAction: body,
@@ -84,18 +111,27 @@ const _rowIsContract: ContractActionFn = rowFn;
 const _programIsContract: ContractActionFn = programFn;
 void [_rowIsContract, _programIsContract];
 
-// @ts-expect-error — an entry that speaks the contract cannot be bound to a form action
-const _contractBoundToForm: Bindings['contractProfileAction'] = { fn, writers: [write] };
+const _contractBoundToForm: Bindings['contractProfileAction'] = {
+  // @ts-expect-error — an entry that speaks the contract cannot be bound to a form action
+  fn,
+  writers: [write],
+  ...contractInvalid,
+};
 void _contractBoundToForm;
 
-// @ts-expect-error — and a form entry cannot be bound to an action that speaks the contract
-const _formBoundToContract: Bindings['profileAction'] = { fn: rowFn, writers: [write] };
+const _formBoundToContract: Bindings['profileAction'] = {
+  // @ts-expect-error — and a form entry cannot be bound to an action that speaks the contract
+  fn: rowFn,
+  writers: [write],
+  ...formInvalid,
+};
 void _formBoundToContract;
 
 // @ts-expect-error — the scope rule holds for a contract action too: household needs `scopeMiss`
 const _contractHouseholdWithoutMiss: Bindings['contractHouseholdAction'] = {
   fn: programFn,
   writers: [write],
+  ...contractInvalid,
 };
 void _contractHouseholdWithoutMiss;
 
@@ -114,23 +150,30 @@ const _missingBinding: Bindings = { profileAction: accepted.profileAction };
 void _missingBinding;
 
 // @ts-expect-error — a household-addressed action must say how its scope is made to miss
-const _householdWithoutMiss: Bindings['householdAction'] = { fn, writers: [write] };
+const _householdWithoutMiss: Bindings['householdAction'] = { fn, writers: [write], ...formInvalid };
 void _householdWithoutMiss;
 
 // @ts-expect-error — and a profile-addressed one may not carry a `scopeMiss` it would never use
-const _profileWithMiss: Bindings['profileAction'] = { fn, writers: [write], ...scopeMiss };
+const _profileWithMiss: Bindings['profileAction'] = {
+  fn,
+  writers: [write],
+  ...formInvalid,
+  ...scopeMiss,
+};
 void _profileWithMiss;
 
 // @ts-expect-error — a principal-addressed action must carry the rows that drive it (chunk 2w 2w1)
 const _principalWithoutRows: Bindings['contractPrincipalAction'] = {
   fn: programFn,
   writers: [write],
+  ...contractInvalid,
 };
 void _principalWithoutRows;
 
 const _principalWithEmptyRows: Bindings['contractPrincipalAction'] = {
   fn: programFn,
   writers: [write],
+  ...contractInvalid,
   // @ts-expect-error — and at least one: an empty list would drive nothing
   principalRows: [],
 };
@@ -140,6 +183,7 @@ void _principalWithEmptyRows;
 const _principalWithMiss: Bindings['contractPrincipalAction'] = {
   fn: programFn,
   writers: [write],
+  ...contractInvalid,
   ...principalRows,
   ...scopeMiss,
 };
@@ -149,14 +193,51 @@ void _principalWithMiss;
 const _householdWithRows: Bindings['householdAction'] = {
   fn,
   writers: [write],
+  ...formInvalid,
   ...scopeMiss,
   ...principalRows,
 };
 void _householdWithRows;
 
 // @ts-expect-error — `writers` is a non-empty tuple: a binding cannot claim an action writes nothing
-const _noWriters: Bindings['profileAction'] = { fn, writers: [] };
+const _noWriters: Bindings['profileAction'] = { fn, writers: [], ...formInvalid };
 void _noWriters;
+
+// @ts-expect-error — a binding without its bad body (DX-21): the zod row has nothing to send
+const _noInvalid: Bindings['profileAction'] = { fn, writers: [write] };
+void _noInvalid;
+
+const _formInvalidOnContract: Bindings['contractProfileAction'] = {
+  fn: rowFn,
+  writers: [write],
+  // @ts-expect-error — a contract action's bad body is answered in the contract, not an `ActionState`
+  invalid: { key: 'k', value: 'x', answer: { ok: false, error: 'e' } },
+};
+void _formInvalidOnContract;
+
+const _contractAnswerOnForm: Bindings['profileAction'] = {
+  fn,
+  writers: [write],
+  // @ts-expect-error — and a form action's is answered in an `ActionState`, not the contract
+  invalid: { key: 'k', value: 'x', answer: { ok: false, reason: 'retry' } },
+};
+void _contractAnswerOnForm;
+
+const _objectValueOnForm: Bindings['profileAction'] = {
+  fn,
+  writers: [write],
+  // @ts-expect-error — a form action's broken key is a FormData entry: a string, or `undefined`
+  invalid: { key: 'k', value: 30, answer: { ok: false, error: 'e' } },
+};
+void _objectValueOnForm;
+
+// @ts-expect-error — a writer that answers something must say what it answers on a replay
+const _noReplayAnswer = writer(created);
+void _noReplayAnswer;
+
+// @ts-expect-error — and that answer is the writer's own shape
+const _wrongReplayAnswer = writer(created, { existed: 'yes' });
+void _wrongReplayAnswer;
 
 // @ts-expect-error — a matrix action with no valid body (`householdAction` is missing)
 const _missingBody: Bodies = { profileAction: body };

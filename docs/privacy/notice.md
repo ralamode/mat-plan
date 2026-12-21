@@ -26,7 +26,8 @@ says so rather than leaving you to find out.
   setup; until it is there, nobody can set up or join a household in the app.
 - **Two kinds of adult have no statement on record.** An adult in a household set up before the
   statement existed: today that is only the maintainer's own. And an adult we add to an existing
-  household by hand, before the app can do that itself: they are not asked.
+  household by hand: they are not asked. That will include the owner of a deleted household, once
+  we can put one back ("What remains afterwards").
 - **If we learn an athlete is under 13,** we erase that athlete without waiting for anyone to ask,
   and tell the household's owners.
 
@@ -191,10 +192,10 @@ else still works.
    everyone had to learn a new one. **Signing in with your own Google account is now the only way in**,
    so access is per-person for the first time. **Removing someone from the household stops them**: the
    app works out whose data you get from who you are. Ask, and we remove them. ⚠️ **Removing someone
-   hides their membership record rather than erasing it, so it keeps their account identifier until
-   the whole household is deleted.** Their sign-in account at Clerk is theirs: **only they can ask for
+   hides their membership record rather than erasing it, so it keeps their account identifier and
+   their 13+ statement until the whole household is deleted.** Their sign-in account at Clerk is theirs: **only they can ask for
    it to be deleted**, not the household on their behalf. Deleting it removes the account at Clerk;
-   the hidden record keeps its identifier until that household is deleted. And signing in still does not mean the app records
+   the hidden record keeps its identifier and their 13+ statement until that household is deleted. And signing in still does not mean the app records
    **who** did what. See the limitation below.
 2. **Separating one family's data from another's is done in the parts that read your log** (new in
    this version): who you are signed in as decides which household's data the app will show you, and
@@ -356,10 +357,11 @@ file — an empty zip looks exactly like a download that failed.
 **If you want everything, ask** and you will be sent a full copy — including anything you have
 cleared or hidden, which the export leaves out, and what Clerk holds about
 your login: your email address, your name, your profile picture, your Google account identifier, and when
-you signed in. **The full copy of an athlete 18 or older goes only to them.** So if an owner asks for
-one, it leaves out every other athlete 18 or older, and we say which; an owner can still export what
-those athletes logged, as above. And **export before you ask for a deletion**: once an athlete is erased there is nothing left to
-export.
+you signed in. An adult's copy includes their own 13+ statement (which version, its wording, and when
+they ticked it), never another adult's. **The full copy of an athlete 18 or older goes only to them.**
+So if an owner asks for one, it leaves out every other athlete 18 or older, and we say which; an owner
+can still export what those athletes logged, as above. And **export before you ask for a deletion**:
+once an athlete is erased there is nothing left to export.
 
 ## Deleting your data
 
@@ -494,7 +496,8 @@ the steps below stay in place:
   invite them again, and once they have signed in we confirm with them once more before access comes
   back. Only that owner's sign-in gets access back; anyone else gets access
   again only if that owner invites them. An adult athlete's own erasure stays erased if the household
-  is put back. What is being built puts back a whole household, not one athlete.
+  is put back. **The 13+ statement is not put back:** the owner is added back to the household by
+  hand, and has no statement on record from then on. What is being built puts back a whole household, not one athlete.
 - **A copy made before a change to the database.** Before some changes to the database's
   structure, or to the data already in it, we save a copy of the whole database, kept at most 7 days,
   and sometimes a second copy to try the change on first, deleted when that work is finished and
@@ -575,6 +578,7 @@ the fresh start, covering every re-review above.
 **2026-12-17:** re-reviewed against the script that sends invitations and writes the invited address: if you never set up your household, your invitation at Clerk is now deleted with that address, at the weekly clean-up or at once if you ask, where before this notice did not say how long Clerk kept it; and a sign-in account made from an invitation you never used is now said to stay at Clerk until you ask.
 **2026-12-17:** re-reviewed against mat-plan being for people 13 and older, with accounts for adults only, and against confirming a deletion or a restore with the owner who asked, at the address they sign in with. The signed consent form, its email thread and its Google Drive row are gone: none was ever stored. Every other owner is told of a deletion the same day and can object; a deletion whose last check goes unanswered lapses; the asking owner's address is kept about 14 days; and each adult's 13+ statement is listed, with the two kinds of adult who have none on record.
 **2026-12-17:** re-reviewed against erasing an adult athlete's profile: an owner's request is now told to the adult as well, at the address they sign in with, and they can object; an adult's own request is confirmed at their sign-in address, no longer at "the address they first wrote from", and an adult with no sign-in, whoever asks, waits on the maintainer; and a cancelled, withdrawn or lapsed request's emails, any full copy we emailed included, are deleted at once. Nothing new is kept.
+**2026-12-18:** re-reviewed against where the 13+ statement is kept: two fields on each adult's membership of a household. Nothing in the app writes them until the setup screen asks, and nothing reads them. A removed member's hidden record keeps the statement until the household is deleted; a household put back after a deletion does not get it back; a full copy carries only your own.
 **2026-12-18:** re-reviewed against deleting a whole household that has adult athletes: each athlete 18 or older who is not an owner is now told the same day, as the other owners are, and can object; one with no sign-in to the household makes the request wait on the maintainer, and the asking owner's address is kept while it waits. Nothing new is stored. The settings screen is named as the app now names it, and the line on exporting says what an export before a deletion is for.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
@@ -588,6 +592,14 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
 
 ## What changed on 18 December 2026
 
+- **Where the 13+ statement is kept now exists:** two fields on each adult's membership of a
+  household. Nothing fills them until the setup screen asks, and nothing in the app shows them.
+- **Removing someone keeps their 13+ statement** with their hidden membership record, until the
+  whole household is deleted, as it already kept their account identifier.
+- **A household put back after a deletion does not get its owner's 13+ statement back.** The owner
+  is added back by hand, so they are now named among the adults with no statement on record, and
+  "before the app can do that itself" is gone: a put-back owner is always added by hand.
+- **A full copy on request includes your own 13+ statement**, and never another adult's.
 - **When an owner asks to delete the whole household, each athlete 18 or older who is not an owner is
   told too,** the same day, at the address they sign in with, and can object, which pauses the
   deletion until the maintainer decides. They can ask for a full copy of their own record before the

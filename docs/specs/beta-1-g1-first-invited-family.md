@@ -88,6 +88,13 @@ allowed or refused by age, so `ID-1` item 5 holds. No birthday or age is stored,
    adult attached to a household by the `household-claim` correction before the in-app join ships
    ticks nothing. They are not asked to tick at their first sign-in, and the claim is not refused.
    That gap closes when the join screen ships, because joiners tick there.
+   _Amended 2026-12-18 (13+ PR 3, `a13m`; [plan](../plans/beta1-audience-13-plus-statement.md) D1
+   and D5, decided 2026-12-17):_ it closes for every by-hand bind but one. Once the join screen
+   ships, a second adult, a re-added member and an adult with a new Google account come in by a join
+   admission and tick there. A restored household's owner is still bound by hand and has none on
+   record, for good: the restore copies no membership, and no statement is copied from an old
+   account. The notice names that case. The statement is stored as two nullable columns on
+   `household_members` (migration `0037`), with no writer until 13+ PR 5.
 5. **Who confirms a deletion or a restore** _(maintainer, 2026-12-17)_. Any admin may ask for the
    household's deletion, and confirms their own request. An adult's deletion of their own profile
    is confirmed by that adult. A restore goes only to the admin who asked, by email to an address
