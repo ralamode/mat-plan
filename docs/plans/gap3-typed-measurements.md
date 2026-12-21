@@ -240,7 +240,7 @@ table's real cost is **read-path scope**: every reader of a set decides whether 
 **Why it was taken over the cheaper `weight_num` + `load_slot` single column** _(which this plan
 recommended, on the evidence that all four sample sessions use at most one slot at a time)_:
 
-1. **The population is a club, not two kids.** This is intended for the athletes at Mat Assassins. A
+1. **The population is a club, not two kids.** This is intended for the athletes at their club. A
    four-session sample from one family does not describe that population, and the sample was the whole
    basis of the one-slot-at-a-time argument.
 2. **Slots vary within a session** — "they take the weighted vest off after the first set." The parent is
