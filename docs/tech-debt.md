@@ -29,33 +29,6 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   either way.
 - **Severity:** medium (a contract break on a narrow retry path; owed by PR 5).
 
-### The 13+ statement plan's notice edits leave out a sentence, the retention row and the notice's companions (added 2026-12-17, the 13+ statement plan's review)
-
-- **What & why it's debt:** D4 names the notice's sentence on a removed member's hidden record
-  (`notice.md:191-193`), but not the next one, on an adult whose own sign-in is deleted
-  (`notice.md:194-195`, "the hidden record keeps its identifier"), nor the retention row
-  (`notice.md:276`, "Until your household is deleted"), and § Out of scope still says only D5's
-  phrase changes. D5's notice edit does not name its companions (the "Last updated" date and a
-  "What changed" entry), and the restore paragraph (`notice.md:476-481`) could say the statement is
-  not put back.
-- **Impact:** the migration PR could ship a notice that lists one of the things a hidden
-  membership keeps in one sentence and not in the next.
-- **Proposed fix:** the migration PR's notice edit covers all three sentences, the date and the
-  "What changed" entry, and the restore paragraph's line; § Out of scope is corrected.
-- **Severity:** low (plan text; the migration PR's privacy review reads the notice diff).
-
-### 13+ PR 5's document debts are not recorded in the inventory's re-review trigger 3 (added 2026-12-17, the 13+ statement plan's review)
-
-- **What & why it's debt:** every dark column since `0033` has an entry under the inventory's
-  re-review trigger 3 (`data-inventory.md:766-797`) naming what its first writer owes. The 13+
-  statement plan adds none, so PR 5's document debts are recorded nowhere: `notice.md:25-26` ("until
-  it is there, nobody can set up or join"), `data-inventory.md:33-35`, removing § 2's no-writer row
-  and a § 4 re-read. The plan's "Owed by 13+ PR 5" line lists tests only.
-- **Impact:** PR 5 can ship with the notice and inventory still saying no statement is written.
-- **Proposed fix:** the migration PR adds the trigger-3 entry, and the plan's owed list names the
-  document edits beside the tests.
-- **Severity:** low.
-
 ### Keeping an adult's 13+ statement after they leave is not weighed against "another adult can delete their own data" (added 2026-12-17, the 13+ statement plan's re-check)
 
 - **What & why it's debt:** D4 keeps the statement on a removed adult's hidden membership until the
@@ -77,25 +50,6 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Impact:** PR 5 picks the trigger without a recorded reason.
 - **Proposed fix:** PR 5 names the trigger in its plan and tests the refusal on it.
 - **Severity:** low.
-
-### Chunk 1's two-second and deploy-window lists leave out the 13+ statement migration (added 2026-12-17, the 13+ statement plan's re-check)
-
-- **What & why it's debt:** chunk 1's plan (`beta1-g1-chunk-1-migrations.md`, the lock-timeout
-  list and the deploy-window list) still omits `a13m`, so "the rules for every letter apply" reads
-  as `5s` against the 13+ plan's `2s`; the 13+ plan also dropped its logging-window sentence.
-- **Impact:** two documents disagree on the migration's lock timeout and when it may merge.
-- **Proposed fix:** add `a13m` to both lists, and restore the logging-window line.
-- **Severity:** low.
-
-### Three small leftovers in the 13+ statement plan (added 2026-12-17, the 13+ statement plan's review)
-
-- **What & why it's debt:** the hand SQL block is labelled "what `generate` emits, hardened only"
-  but shows `timestamptz` and an unqualified upper-case CHECK; no `docs/plan.md` row links the plan
-  (it is linked from the milestone only); and the milestone chart's `a13m` bar was not decided as
-  `:active` now that its plan PR is open.
-- **Impact:** a reader of the plan or the chart is told something slightly off.
-- **Proposed fix:** relabel the SQL, add the backlog link, and set the bar in the migration PR.
-- **Severity:** nit.
 
 ### The temporary Christmas lights are still in the tree after the season (added 2026-12-17)
 
@@ -192,15 +146,6 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Proposed fix:** decide with 13+ PR 4 or `ID-1` how the band changes (an edit, or a correction),
   and say in the notice how to ask.
 - **Severity:** medium (an adult's own rights).
-
-### A restored household's owner has no 13+ statement on record (added 2026-12-17, the 13+ notice's review)
-
-- **What & why it's debt:** a restore copies no membership, and the owner who asked is bound back
-  by hand (runbooks.md → "The bind"). If the statement lives on the membership, the restored owner
-  has none: a third kind of adult the notice does not list.
-- **Proposed fix:** 13+ PR 3 decides whether the restore carries the statement, or the notice
-  lists the case once restore is built.
-- **Severity:** low (restore is not built).
 
 ### The notice does not describe the consent tick Clerk's sign-up shows (added 2026-12-17, the 13+ notice's review)
 

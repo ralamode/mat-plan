@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 
 import {
+  CURRENT_AUDIENCE_STATEMENT_VERSION,
   EQUIPMENT,
   GATE_COLORS,
   HOUSEHOLD_ROLE,
@@ -24,7 +25,7 @@ import {
   WEEKDAYS,
 } from '@mat-plan/shared';
 import { CATALOG_SLUGS } from '@mat-plan/shared/catalog/data';
-import { eq, notInArray, sql, type SQL } from 'drizzle-orm';
+import { eq, inArray, notInArray, sql, type SQL } from 'drizzle-orm';
 import { PgDialect } from 'drizzle-orm/pg-core';
 
 import { stripComments } from '../../../shared/src/test-support/comments';
@@ -1195,7 +1196,41 @@ async function verifyCoreErases(): Promise<void> {
     // The second set hidden: block, workout, assignment, profile, entry, membership and the rest. The
     // household row stays live here; P5 erases a hidden one.
     const hiddenTables = await hidePlanted(tx, hiddenSet.planted, ['households']);
-    await populateEveryGraphTable(tx, K_SCOPE, 'priv-3-2a-k');
+    const kSet = await populateEveryGraphTable(tx, K_SCOPE, 'priv-3-2a-k');
+    // 13+ PR 3 (a13m): a 13+ statement on H's live membership, on its hidden one, and on K's, so the
+    // two columns ride through the real delete. No writer yet (13+ PR 5's), so set directly.
+    const statementMembers = [live, hiddenSet, kSet].map(
+      (s) => s.planted.get('household_members')![0],
+    );
+    const [hLiveMember, hHiddenMember, kStatementMember] = statementMembers;
+    const statementAt = new Date();
+    await tx
+      .update(schema.householdMembers)
+      .set({
+        audienceStatementVersion: CURRENT_AUDIENCE_STATEMENT_VERSION,
+        audienceStatementAt: statementAt,
+      })
+      .where(inArray(schema.householdMembers.id, statementMembers));
+    const statementsOf = (ids: number[]) =>
+      tx
+        .select({
+          id: schema.householdMembers.id,
+          version: schema.householdMembers.audienceStatementVersion,
+          at: schema.householdMembers.audienceStatementAt,
+          hidden: sql<boolean>`${schema.householdMembers.deletedAt} is not null`,
+        })
+        .from(schema.householdMembers)
+        .where(inArray(schema.householdMembers.id, ids))
+        .orderBy(schema.householdMembers.id);
+    const statement = { version: CURRENT_AUDIENCE_STATEMENT_VERSION, at: statementAt };
+    assert.deepEqual(
+      await statementsOf([hLiveMember, hHiddenMember]),
+      [
+        { id: hLiveMember, ...statement, hidden: false },
+        { id: hHiddenMember, ...statement, hidden: true },
+      ],
+      "a13m: H's live and hidden memberships each hold a 13+ statement before the erasure",
+    );
     // One sign-in, hidden in H and live in K (the "freed slot"): the report must mark it.
     const shared = `verify_priv_3_2a_shared_${newId()}`;
     await tx.insert(schema.householdMembers).values([
@@ -1354,6 +1389,11 @@ async function verifyCoreErases(): Promise<void> {
       "PRIV-3 2a: P3 household K's id sets are unchanged, table by table",
     );
     assert.deepEqual(
+      await statementsOf([hLiveMember, hHiddenMember, kStatementMember]),
+      [{ id: kStatementMember, ...statement, hidden: false }],
+      "a13m: H's two statements are gone with their memberships, and K's member keeps its own",
+    );
+    assert.deepEqual(
       await sharedRows(tx),
       sharedBefore,
       'PRIV-3 2a: P3 the reference tables and the global movements are unchanged',
@@ -1369,7 +1409,7 @@ async function verifyCoreErases(): Promise<void> {
       'PRIV-3 2a: P3 a dry run of an erased household finds nothing',
     );
     console.log(
-      `✓ PRIV-3 2a: P3 the core erases ${dry.total} rows of H across all ${GRAPH_NAMES.length} graph tables (hidden rows in ${hiddenTables.length} tables), leaves K, the reference tables and the global movements unchanged, rolls back with a caller that throws, and marks the sign-in live elsewhere`,
+      `✓ PRIV-3 2a: P3 the core erases ${dry.total} rows of H across all ${GRAPH_NAMES.length} graph tables (hidden rows in ${hiddenTables.length} tables), leaves K, the reference tables and the global movements unchanged (K's 13+ statement too, while H's live and hidden ones go), rolls back with a caller that throws, and marks the sign-in live elsewhere`,
     );
   });
 }

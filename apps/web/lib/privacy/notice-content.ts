@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-17. This is a beta."
+            "text": "Last updated: 2026-12-18. This is a beta."
           }
         ]
       }
@@ -151,7 +151,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " An adult in a household set up before the\nstatement existed: today that is only the maintainer's own. And an adult we add to an existing\nhousehold by hand, before the app can do that itself: they are not asked."
+              "text": " An adult in a household set up before the\nstatement existed: today that is only the maintainer's own. And an adult we add to an existing\nhousehold by hand: they are not asked. That will include the owner of a deleted household, once\nwe can put one back (\"What remains afterwards\")."
             }
           ]
         }
@@ -1038,7 +1038,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "Removing someone\nhides their membership record rather than erasing it, so it keeps their account identifier until\nthe whole household is deleted."
+                  "text": "Removing someone\nhides their membership record rather than erasing it, so it keeps their account identifier and\ntheir 13+ statement until the whole household is deleted."
                 }
               ]
             },
@@ -1057,7 +1057,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ", not the household on their behalf. Deleting it removes the account at Clerk;\nthe hidden record keeps its identifier until that household is deleted. And signing in still does not mean the app records\n"
+              "text": ", not the household on their behalf. Deleting it removes the account at Clerk;\nthe hidden record keeps its identifier and their 13+ statement until that household is deleted. And signing in still does not mean the app records\n"
             },
             {
               "k": "strong",
@@ -2391,7 +2391,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " and you will be sent a full copy — including anything you have\ncleared or hidden, which the export leaves out, and what Clerk holds about\nyour login: your email address, your name, your profile picture, your Google account identifier, and when\nyou signed in. And "
+        "text": " and you will be sent a full copy — including anything you have\ncleared or hidden, which the export leaves out, and what Clerk holds about\nyour login: your email address, your name, your profile picture, your Google account identifier, and when\nyou signed in. An adult's copy includes their own 13+ statement (which version, its wording, and when\nthey ticked it), never another adult's. And "
       },
       {
         "k": "strong",
@@ -2957,7 +2957,20 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ": we confirm it at the address the deletion was confirmed at, exactly\nas for a deletion, and nobody else can ask. If that owner's sign-in was deleted with the household, we\ninvite them again, and once they have signed in we confirm with them once more before access comes\nback. Only that owner's sign-in gets access back; anyone else gets access\nagain only if that owner invites them. An adult athlete's own erasure stays erased if the household\nis put back. What is being built puts back a whole household, not one athlete."
+              "text": ": we confirm it at the address the deletion was confirmed at, exactly\nas for a deletion, and nobody else can ask. If that owner's sign-in was deleted with the household, we\ninvite them again, and once they have signed in we confirm with them once more before access comes\nback. Only that owner's sign-in gets access back; anyone else gets access\nagain only if that owner invites them. An adult athlete's own erasure stays erased if the household\nis put back. "
+            },
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "The 13+ statement is not put back:"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " the owner is added back to the household by\nhand, and has no statement on record from then on. What is being built puts back a whole household, not one athlete."
             }
           ]
         }
@@ -3653,6 +3666,19 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
+            "text": "2026-12-18:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " re-reviewed against where the 13+ statement is kept: two fields on each adult's membership of a household. Nothing in the app writes them until the setup screen asks, and nothing reads them. A removed member's hidden record keeps the statement until the household is deleted; a household put back after a deletion does not get it back; a full copy carries only your own.\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
             "text": "Previously re-reviewed 2026-11-03"
           }
         ]
@@ -3706,6 +3732,100 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "k": "text",
         "text": "."
       }
+    ]
+  },
+  {
+    "k": "h2",
+    "children": [
+      {
+        "k": "text",
+        "text": "What changed on 18 December 2026"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Where the 13+ statement is kept now exists:"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " two fields on each adult's membership of a\nhousehold. Nothing fills them until the setup screen asks, and nothing in the app shows them."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Removing someone keeps their 13+ statement"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " with their hidden membership record, until the\nwhole household is deleted, as it already kept their account identifier."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "A household put back after a deletion does not get its owner's 13+ statement back."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " The owner\nis added back by hand, so they are now named among the adults with no statement on record, and\n\"before the app can do that itself\" is gone: a put-back owner is always added by hand."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "A full copy on request includes your own 13+ statement"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": ", and never another adult's."
+            }
+          ]
+        }
+      ]
     ]
   },
   {
