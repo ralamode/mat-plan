@@ -12,7 +12,7 @@
 - **Running since 2026-12-18:** GitHub blocks the trigger that `verifier-label.yml` and the earlier
   `verifiers.yml` use (`pull_request_target`) on public repositories by default, so `verifiers` failed
   on every pull request from its merge until the maintainer's Actions policy allowed the trigger for
-  both workflows on 2026-12-18. It now runs and waits for the maintainer's approval, but is not yet a
+  both workflows on 2026-12-18. It now runs, and on a verifier change waits for the maintainer's approval, but is not yet a
   required check: its five probes are still to run. `verifier-label.yml` first runs on the first pull
   request after this merges. The hook works without either.
 - **Roadmap:** nothing moves; ops work from the maintainer's list.

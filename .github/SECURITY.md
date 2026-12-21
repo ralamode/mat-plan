@@ -531,8 +531,8 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
 - **Enabled under an Actions policy since 2026-12-18; not yet a required check.** GitHub blocks
   `pull_request_target` on public repositories by default since 2026-12-02, so every `verifiers` run
   from its merge until then failed before its first job. The maintainer's Actions policy now allows the
-  trigger for exactly `verifiers.yml` and `verifier-label.yml`, and `verifiers` runs and waits on the
-  `verifier-change` environment. It joins "Protect Main" only after its five probes have run; until
+  trigger for exactly `verifiers.yml` and `verifier-label.yml`, and `verifiers` runs; on a verifier change it
+  waits on the `verifier-change` environment. It joins "Protect Main" only after its five probes have run; until
   then the only required diff gate is `quality`, which runs the PR's own copy of each checker. The
   next two bullets say what each does.
 - **The PR diff checkers also run from `main`'s copy** (`verifiers.yml`,
