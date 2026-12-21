@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-12-18. This is a beta.**
+**Last updated: 2026-12-21. This is a beta.**
 
 mat-plan is a training log for athletes 13 and older. It records what an athlete did in a session:
 the movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. Some
@@ -16,20 +16,23 @@ says so rather than leaving you to find out.
 
 ## Who it is for
 
+- **A group is the athletes and adults who share one log.** Its admins are the adults who can
+  export it, archive an athlete and ask for it to be deleted; today every adult with a sign-in to a
+  group is one. This notice called them "household" and "owner" until 21 December 2026.
 - **mat-plan is for people 13 or older.** We do not check ages: each adult states it (below), and
   an athlete we know to be under 13 is never added.
 - **Only adults (18 or older) have accounts.** An adult signs in and can add other athletes, every
   one of them 13 or older. Athletes under 18 never sign in.
-- **Each adult ticks one statement when they set up a household or join one:** "I'm 18 or older,
+- **Each adult ticks one statement when they set up a group or join one:** "I'm 18 or older,
   and everyone I add will be 13 or older." We store which version of that statement you ticked, and
   when. We do not ask for anyone's age or date of birth. The screen that asks is being added to
-  setup; until it is there, nobody can set up or join a household in the app.
-- **Two kinds of adult have no statement on record.** An adult in a household set up before the
+  setup; until it is there, nobody can set up or join a group in the app.
+- **Two kinds of adult have no statement on record.** An adult in a group set up before the
   statement existed: today that is only the maintainer's own. And an adult we add to an existing
-  household by hand: they are not asked. That will include the owner of a deleted household, once
+  group by hand: they are not asked. That will include the admin of a deleted group, once
   we can put one back ("What remains afterwards").
 - **If we learn an athlete is under 13,** we erase that athlete without waiting for anyone to ask,
-  and tell the household's owners.
+  and tell the group's admins.
 
 ## What we store
 
@@ -37,10 +40,10 @@ Everything here is entered by you or by your athlete, except what is recorded au
 each number in a program's set was entered (below), the technical bits and the sign-in details
 below. Nothing is bought, imported or inferred.
 
-### About the people in your household
+### About the people in your group
 
 - A **name** for each athlete. Whatever you type — a first name, a nickname, "Athlete 1". It is up to you
-  how identifying that is. The household itself is named "Home" for now; you will be able to name it
+  how identifying that is. The group itself is named "Home" for now; you will be able to name it
   once the setup screen asks for it.
 - Whether each athlete is **13–17 or 18 or older**. That is all; there is no age and no date of
   birth.
@@ -61,34 +64,34 @@ below. Nothing is bought, imported or inferred.
   no longer records new ones.
 - **How a session felt** — a note typed in a free-text box. Notes typed before November 2026 are
   still stored; the app no longer asks for one.
-- **A daily readiness colour** (green, yellow, red), and the program your household is following,
+- **A daily readiness colour** (green, yellow, red), and the program your group is following,
   including any prescribed loads written for a specific athlete.
 - **Programs you build yourself** (the **Programs** screen, opened from the home screen): anyone
-  signed in to your household can create and rename a program, write and change its workouts, add
+  signed in to your group can create and rename a program, write and change its workouts, add
   a movement of your own, set its week and copy a workout, put an athlete on a program or take
   them off it, and, from an athlete's page, change the order their programs show in. What is
   stored: a program's name, its
   workouts' names and descriptions, the label you give a workout on a day of the week, and, when you
   copy a workout from another of your programs, that program's name as it was when you copied it.
-  For each exercise in a workout: its instructions and rest note, the name you give a group of
-  exercises done together, and the targets you set (sets, reps, and a weight, time, distance or
-  count). These belong to the household, so removing one athlete does not
-  remove them; deleting the household does. A movement name someone in your household types with "+ New item" is added to the list that anyone signed in to your household picks from, and it
+  For each exercise in a workout: its instructions and rest note, the name you give a superset
+  (exercises done together), and the targets you set (sets, reps, and a weight, time, distance or
+  count). These belong to the group, so removing one athlete does not
+  remove them; deleting the group does. A movement name someone in your group types with "+ New item" is added to the list that anyone signed in to your group picks from, and it
   stays in that list whether or not any program still uses it. It can't be renamed or removed in the
   app. Please type only the name of an exercise, never a person's name or anything personal.
   In the builder, a workout taken off a day of the week or moved to another day (with its label) is hidden, not erased, and so is an exercise you remove from a workout or swap for another, a target you clear and a workout you save with nothing in it. These pile up: nothing in the app can show,
-  restore, export or erase them, and they stay until the program or the household is removed.
+  restore, export or erase them, and they stay until the program or the group is removed.
   **Who is on which program**: which athlete is on it, from which day and through which day, and on
   which days of the week. That belongs to the athlete, and goes with them if they are removed. Taking
   an athlete off a program keeps the record that they were on it. If they had not started yet, or the
   program only started that day and nothing was logged in it, the record is hidden rather than kept on the athlete's list; it is
-  still held until the athlete or the household is erased.
-  When an athlete logs a workout, its name as it was that day, and the name you gave a group of
-  exercises done together, are kept with the session, so renaming or deleting the workout later
+  still held until the athlete or the group is erased.
+  When an athlete logs a workout, its name as it was that day, and the name you gave a superset
+  (exercises done together), are kept with the session, so renaming or deleting the workout later
   does not change what was logged.
 
 **The text boxes have no filter.** An **athlete's name**; and, in the program builder, a program's name, a workout's name and
-description, each exercise's instructions and rest note, the name of a group of exercises, the label
+description, each exercise's instructions and rest note, the name of a superset, the label
 of a workout on a day (in the week and when copying), and the name of a movement you add with
 "+ New item". Whatever goes in is stored exactly as typed — and a name is now typed when an athlete is **created**, not only when one is renamed, so it
 is the first thing the app asks for. A first name or a nickname is enough; the app never needs a legal
@@ -113,14 +116,14 @@ is honest about it, because the shorter version would not be:
 - **Google tells Clerk your email address, your name and your profile picture** — that set comes with
   Google's basic sign-in and **cannot be narrowed**; it is the minimum Google issues to sign someone
   in, not a choice this app made.
-- **This app reads which account signed in, and, while you have no household, your account record
-  at Clerk.** Each time you open the app without a household, it asks Clerk for that record. It takes
+- **This app reads which account signed in, and, while you have no group, your account record
+  at Clerk.** Each time you open the app without a group, it asks Clerk for that record. It takes
   one thing from it: the email address you sign in with, and only when Clerk marks it verified, to
   compare with the address you were invited at. Clerk's answer also holds your name, your picture's
   address and any other email address on the account. The app uses none of those, and stores and logs
   nothing from the answer. Your name and picture are **never used and never stored** by this app, no
   athlete's record contains them, and nothing here can display a photo. What the database keeps is an opaque account identifier and nothing else (and,
-  until you set up your household, the address you were invited at: see "If you were invited").
+  until you set up your group, the address you were invited at: see "If you were invited").
 - **An athlete under 18 is never asked to sign in**, and never asked for an email address. Sign-in
   is for adults.
 
@@ -128,28 +131,28 @@ See "What changed on 1 November 2026".
 
 ### If you were invited
 
-- **The email address you were invited at, so that you can set up your household.** When the
+- **The email address you were invited at, so that you can set up your group.** When the
   maintainer invites you, that address is stored in the database with the date the invitation
   expires, so that signing in with it for the first time takes you to setup. Setting up your
-  household removes the address in the same step; what stays is when the invitation was made, when it
-  expired and when it was used, which household it set up, and the random-looking code your device made for that step. If you never set up, the address is deleted at a clean-up we run by
+  group removes the address in the same step; what stays is when the invitation was made, when it
+  expired and when it was used, which group it set up, and the random-looking code your device made for that step. If you never set up, the address is deleted at a clean-up we run by
   hand each week, once 30 days have passed since the invitation expired. It is never in an export,
   and it is only ever an invited adult's.
 - **Clerk holds it too, from the invitation.** The invitation is made at Clerk, which runs the
   sign-in, so Clerk has your address before you have an account, whether or not you ever sign in.
-  If you never set up your household, the invitation is deleted at Clerk with the address here, at
+  If you never set up your group, the invitation is deleted at Clerk with the address here, at
   the same weekly clean-up, or at once if you ask. A sign-in account made from an invitation you never
   used stays at Clerk until you ask us to delete it.
 - **What you write to the address under "Asking for anything"** stays in the maintainer's mailbox,
   a Gmail account, while you are in the beta, and is deleted when the beta ends or you leave. When
-  a household or an athlete is deleted, any full copy we emailed and any message naming an erased
-  athlete or carrying their numbers are deleted on the day of the deletion (for a household, the
+  a group or an athlete is deleted, any full copy we emailed and any message naming an erased
+  athlete or carrying their numbers are deleted on the day of the deletion (for a group, the
   rest of its mail too), and the emails that confirmed the request once the restore point is
   deleted ("Deleting your data"). **If a deletion request is cancelled, withdrawn after an
   objection, or lapses, its emails are deleted at once**, any full copy we emailed, the messages
-  telling the other owners and any reply included. If you never set up your household, the maintainer's invitation
+  telling the other admins and any reply included. If you never set up your group, the maintainer's invitation
   emails to you and your replies to them are deleted at the weekly clean-up that deletes the address
-  you were invited at, unless you set up a household from another address we invited.
+  you were invited at, unless you set up a group from another address we invited.
 
 ## Athletes aged 13–17
 
@@ -159,13 +162,13 @@ the app are how you switch between athletes.
 **But a teen tapping a tile is a teen using this app**, and in practice the athlete is usually the
 one doing the logging; that is what it was built for. So:
 
-- A household owner can export the data or have it deleted. Today every adult given a sign-in to
-  the household is an owner, so a household can have more than one.
+- A group admin can export the data or have it deleted. Today every adult given a sign-in to
+  the group is an admin, so a group can have more than one.
 - The athlete types into the free-text boxes. Nothing filters what they write.
 - **Please tell your athletes what is being recorded.** Their weight and their training are being
   kept, and they should know that.
 - **The tiles are a convenience, not a lock.** An athlete who taps another athlete's tile can read
-  that athlete's log, including their weigh-ins. If that matters in your household, it is the thing
+  that athlete's log, including their weigh-ins. If that matters in your group, it is the thing
   to know before you hand over the phone.
 
 If you would rather an athlete's weight were not recorded at all, simply don't log it; everything
@@ -173,14 +176,14 @@ else still works.
 
 ## Who can see it
 
-- **Your household**: anyone signed in to it, each with their own sign-in, sees every athlete's
-  history in the app, weigh-ins included. Only a household owner can download an athlete's export.
+- **Your group**: anyone signed in to it, each with their own sign-in, sees every athlete's
+  history in the app, weigh-ins included. Only a group admin can download an athlete's export.
 - **The maintainer.** The person who runs the app has direct access to the database and can see
   everything in it. There is no technical barrier to that, and pretending otherwise would be false.
-- **Everyone signed in to your household sees every program**: who is on each one, from which day
+- **Everyone signed in to your group sees every program**: who is on each one, from which day
   and through which day, and, for each athlete, which programs they are on. That includes an adult
-  athlete's own programs. It is the same group of people who can already open every athlete's page.
-- **Nobody else** — no page shows your data to anyone outside your household, there is no advertising,
+  athlete's own programs. These are the same people who can already open every athlete's page.
+- **Nobody else** — no page shows your data to anyone outside your group, there is no advertising,
   no analytics about you, and your data is never sold or shared for anyone else's purposes. Three
   pages can be opened without signing in — the landing page, this notice, and the sign-in screen — and
   none of the three reads your data.
@@ -188,31 +191,31 @@ else still works.
 **Honest limitations during the beta:**
 
 1. ✅ **The shared access code is gone** (new in this version). Until now getting in took a code that
-   everyone in the household typed, with no way to withdraw it from one person — rotating it meant
+   everyone in the group typed, with no way to withdraw it from one person — rotating it meant
    everyone had to learn a new one. **Signing in with your own Google account is now the only way in**,
-   so access is per-person for the first time. **Removing someone from the household stops them**: the
+   so access is per-person for the first time. **Removing someone from the group stops them**: the
    app works out whose data you get from who you are. Ask, and we remove them. ⚠️ **Removing someone
    hides their membership record rather than erasing it, so it keeps their account identifier and
-   their 13+ statement until the whole household is deleted.** Their sign-in account at Clerk is theirs: **only they can ask for
-   it to be deleted**, not the household on their behalf. Deleting it removes the account at Clerk;
-   the hidden record keeps its identifier and their 13+ statement until that household is deleted. And signing in still does not mean the app records
+   their 13+ statement until the whole group is deleted.** Their sign-in account at Clerk is theirs: **only they can ask for
+   it to be deleted**, not the group on their behalf. Deleting it removes the account at Clerk;
+   the hidden record keeps its identifier and their 13+ statement until that group is deleted. And signing in still does not mean the app records
    **who** did what. See the limitation below.
-2. **Separating one family's data from another's is done in the parts that read your log** (new in
-   this version): who you are signed in as decides which household's data the app will show you, and
+2. **Separating one group's data from another's is done in the parts that read your log** (new in
+   this version): who you are signed in as decides which group's data the app will show you, and
    that is checked on every read and every write. ✅ **The list of exercise names is separated too**:
    every name the app supplies is written by the project, and the other names in your list were typed
-   in your household, which no other household sees, except in the one case "Movement names" below
-   describes, where a name can pass from one household's list to another's. **The
+   in your group, which no other group sees, except in the one case "Movement names" below
+   describes, where a name can pass from one group's list to another's. **The
    beta still starts with a single invited family.**
-3. **Anyone signed in to your household can see any athlete's full history in the app** — including
-   an athlete tapping another athlete's tile — **and only a household owner can download it.** Today every
-   adult given a sign-in to a household is its owner, so anyone signed in can still download; the
+3. **Anyone signed in to your group can see any athlete's full history in the app** — including
+   an athlete tapping another athlete's tile — **and only a group admin can download it.** Today every
+   adult given a sign-in to a group is its admin, so anyone signed in can still download; the
    limit applies once people can be invited as members. The tiles are a convenience, not a lock. What is new in this
-   version is that getting in takes **your own sign-in and a membership in your household**, and
+   version is that getting in takes **your own sign-in and a membership in your group**, and
    nothing else opens the app.
    ⚠️ **Why that is still a limitation:** a membership is held by a PERSON, not by an athlete, so one
-   membership opens every athlete in the household — and the app does not record who did what.
-   Removing someone from the household is what closes it for them (limitation 1). Guard your Google
+   membership opens every athlete in the group — and the app does not record who did what.
+   Removing someone from the group is what closes it for them (limitation 1). Guard your Google
    account the way you would guard a password.
 
 ## Who else it passes through
@@ -228,7 +231,7 @@ Running the app means other companies handle some of your data. Each one, and wh
 | **Upstash**    | **The identifier of whoever is signed in**, briefly, to stop the app being hammered. A counter that expires in minutes. ✅ **It no longer receives your IP address at all** (new in this version): the IP was only ever used to stop someone guessing the shared access code, and there is no code to guess. No name, no email, and never any training or weigh-in data.                                                                                                                                                     |
 | **Clerk**      | Runs the sign-in screen, and **sign-in is switched on**. Clerk holds your email address, your name, your profile picture, your Google account identifier and your sign-in sessions, and sees your IP address and browser on the sign-in screen and on every page once you are signed in (new in this version: no longer on the home page or this one, below). ⚠️ **And, if you joined the waitlist before it closed, your email address — no account attached to it**, on Clerk's page. Never any training or weigh-in data. |
 | **Google**     | Provides the sign-in, and **it is the only sign-in method offered — so everyone who signs in goes through Google**. Google is told that you signed in to this app, and gives Clerk your email address, your name, your profile picture and your account identifier. Nothing about your athletes is sent to Google by the app or by signing in; the Gmail row below is a Google service too, and holds what that row says.                                                                                                    |
-| **Gmail**      | The mailbox at the address under "Asking for anything": **what you write to it**, the maintainer's invitation emails, the emails about a deletion or a restore (confirming it with you, telling the household's other owners, and telling each adult athlete whose profile an owner's request would erase), and any full copy of your data we email you. Only the maintainer reads it.                                                                                                                                       |
+| **Gmail**      | The mailbox at the address under "Asking for anything": **what you write to it**, the maintainer's invitation emails, the emails about a deletion or a restore (confirming it with you, telling the group's other admins, and telling each adult athlete whose profile an admin's request would erase), and any full copy of your data we email you. Only the maintainer reads it.                                                                                                                                           |
 | **Anthropic**  | Only source code, and only when a code review is explicitly requested on a change. Never the database.                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 **Clerk also holds an invited adult's email address from the moment the invitation is made**, before any
@@ -241,9 +244,9 @@ recording anywhere. The honest version is **"designed and tested to carry none o
 
 One thing is sent on purpose: when a signed-in request asks for an athlete, a program, a workout or
 a workout item that the app will not show it, the app sends Sentry a security event with that item's
-id and whether it belongs to another household. The id is a random-looking code that also shows when
+id and whether it belongs to another group. The id is a random-looking code that also shows when
 the item was created. The event carries no name and nothing that was logged. This is how an attempt
-to reach another family's data gets noticed.
+to reach another group's data gets noticed.
 
 **No tracking.** No advertising network, no analytics product, no social buttons, no third-party
 fonts. ✅ **New in this version: opened directly, before you sign in, the home page and this page
@@ -267,35 +270,35 @@ Clerk's own usage reporting is switched off in this app's code rather than left 
 
 ## How long we keep it
 
-| What                                                                          | How long                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Your training data                                                            | While you are using the app. Deleted when you ask, and we will ask you once when the beta ends.                                                                                                                                                                                                                                                                                                                                       |
-| **Something you "delete" in the app**                                         | ⚠️ **Hidden, not erased.** See below.                                                                                                                                                                                                                                                                                                                                                                                                 |
-| The timezone cookie                                                           | One year. ⚠️ The access-code cookie listed here previously no longer exists; a browser still holding one is cleared on its next visit.                                                                                                                                                                                                                                                                                                |
-| **Your sign-in session** (a cookie, and the record at Clerk)                  | Held by Clerk, not by this app. Its exact length is Clerk's setting and this notice does not yet state it — ask and you will be told. Signing out ends it immediately.                                                                                                                                                                                                                                                                |
-| **A waitlist entry** (your email address, no account)                         | Held by Clerk. The sign-in screen no longer offers to join. One made before goes when your invitation does, or at a clean-up we run by hand every 30 days. Ask and it is removed sooner.                                                                                                                                                                                                                                              |
-| **The email address you were invited at**                                     | Until you set up your household, when it is removed. If you never do, at a weekly clean-up by hand once 30 days have passed since the invitation expired.                                                                                                                                                                                                                                                                             |
-| **The address of the owner who asked for a household's deletion**             | About 14 days: from the request until the restore point is deleted (the 7-day pause, then 7 days). Sooner if you cancel. Up to 7 days longer while our last check before the deletion waits for an answer; with none, the request lapses and the address goes. Longer while something on our side holds the deletion up, and, with no fixed limit, while an objection, or a question about who must be told, waits on the maintainer. |
-| **Your 13+ statement** (which version you ticked, and when)                   | Until your household is deleted.                                                                                                                                                                                                                                                                                                                                                                                                      |
-| Your invitation at Clerk                                                      | Held by Clerk. If you never set up your household, deleted with the address you were invited at; ask and it is deleted at once. Once you have set up, Clerk's own setting decides — ask and you will be told.                                                                                                                                                                                                                         |
-| What you write to us (the maintainer's mailbox)                               | While you are in the beta. Deleted when it ends or you leave, except the emails about a deletion, kept until its restore point is deleted, or deleted at once, any full copy we emailed included, if the request is cancelled, withdrawn or lapses. If you never set up, the invitation emails and your replies go at the weekly clean-up.                                                                                            |
-| Your theme choice                                                             | In your browser, until you clear it                                                                                                                                                                                                                                                                                                                                                                                                   |
-| The signed-in account identifier, used for rate limiting                      | Minutes. ⚠️ No IP address is used for this any more.                                                                                                                                                                                                                                                                                                                                                                                  |
-| Server error reports                                                          | 30 days                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| Server request logs                                                           | 24 hours                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| Database backups                                                              | Point-in-time recovery: 6 hours. A copy made before deleting data, or before changing the database's structure or the data in it, is kept at most 7 days (see below).                                                                                                                                                                                                                                                                 |
-| A record of a deletion or removal you asked for                               | 7 days and 6 hours after it is carried out. No one's name, though a household's record holds an email address for about 14 days (above). Longer only in the cases under "Deleting your data".                                                                                                                                                                                                                                         |
-| An export you have downloaded                                                 | Yours — we cannot keep or delete it                                                                                                                                                                                                                                                                                                                                                                                                   |
-| The public source code                                                        | Permanently, including its history                                                                                                                                                                                                                                                                                                                                                                                                    |
-| A sign-in account kept after your household is deleted ("Deleting your data") | Held by Clerk until its holder asks for it to be deleted, or, for one that joined another household, until that household is deleted. Nothing else removes it.                                                                                                                                                                                                                                                                        |
+| What                                                                      | How long                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Your training data                                                        | While you are using the app. Deleted when you ask, and we will ask you once when the beta ends.                                                                                                                                                                                                                                                                                                                                       |
+| **Something you "delete" in the app**                                     | ⚠️ **Hidden, not erased.** See below.                                                                                                                                                                                                                                                                                                                                                                                                 |
+| The timezone cookie                                                       | One year. ⚠️ The access-code cookie listed here previously no longer exists; a browser still holding one is cleared on its next visit.                                                                                                                                                                                                                                                                                                |
+| **Your sign-in session** (a cookie, and the record at Clerk)              | Held by Clerk, not by this app. Its exact length is Clerk's setting and this notice does not yet state it — ask and you will be told. Signing out ends it immediately.                                                                                                                                                                                                                                                                |
+| **A waitlist entry** (your email address, no account)                     | Held by Clerk. The sign-in screen no longer offers to join. One made before goes when your invitation does, or at a clean-up we run by hand every 30 days. Ask and it is removed sooner.                                                                                                                                                                                                                                              |
+| **The email address you were invited at**                                 | Until you set up your group, when it is removed. If you never do, at a weekly clean-up by hand once 30 days have passed since the invitation expired.                                                                                                                                                                                                                                                                                 |
+| **The address of the admin who asked for a group's deletion**             | About 14 days: from the request until the restore point is deleted (the 7-day pause, then 7 days). Sooner if you cancel. Up to 7 days longer while our last check before the deletion waits for an answer; with none, the request lapses and the address goes. Longer while something on our side holds the deletion up, and, with no fixed limit, while an objection, or a question about who must be told, waits on the maintainer. |
+| **Your 13+ statement** (which version you ticked, and when)               | Until your group is deleted.                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Your invitation at Clerk                                                  | Held by Clerk. If you never set up your group, deleted with the address you were invited at; ask and it is deleted at once. Once you have set up, Clerk's own setting decides — ask and you will be told.                                                                                                                                                                                                                             |
+| What you write to us (the maintainer's mailbox)                           | While you are in the beta. Deleted when it ends or you leave, except the emails about a deletion, kept until its restore point is deleted, or deleted at once, any full copy we emailed included, if the request is cancelled, withdrawn or lapses. If you never set up, the invitation emails and your replies go at the weekly clean-up.                                                                                            |
+| Your theme choice                                                         | In your browser, until you clear it                                                                                                                                                                                                                                                                                                                                                                                                   |
+| The signed-in account identifier, used for rate limiting                  | Minutes. ⚠️ No IP address is used for this any more.                                                                                                                                                                                                                                                                                                                                                                                  |
+| Server error reports                                                      | 30 days                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| Server request logs                                                       | 24 hours                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Database backups                                                          | Point-in-time recovery: 6 hours. A copy made before deleting data, or before changing the database's structure or the data in it, is kept at most 7 days (see below).                                                                                                                                                                                                                                                                 |
+| A record of a deletion or removal you asked for                           | 7 days and 6 hours after it is carried out. No one's name, though a group's record holds an email address for about 14 days (above). Longer only in the cases under "Deleting your data".                                                                                                                                                                                                                                             |
+| An export you have downloaded                                             | Yours — we cannot keep or delete it                                                                                                                                                                                                                                                                                                                                                                                                   |
+| The public source code                                                    | Permanently, including its history                                                                                                                                                                                                                                                                                                                                                                                                    |
+| A sign-in account kept after your group is deleted ("Deleting your data") | Held by Clerk until its holder asks for it to be deleted, or, for one that joined another group, until that group is deleted. Nothing else removes it.                                                                                                                                                                                                                                                                                |
 
 ⚠️ **Right now, "delete" means "hidden".** The app has no Delete button yet. You can **clear a
 weigh-in or a wrestling practice** on today or yesterday (tap Change, empty the field, tap its Clear button): that
 hides it, and the app **does not offer to put a cleared one back**, so re-enter the right number
-instead. Anyone signed in to your household can clear any athlete's weigh-in or practice, and the app
+instead. Anyone signed in to your group can clear any athlete's weigh-in or practice, and the app
 does not record who did. A cleared one is not removed from the database, and it is **not in the
 export** (ask for a full copy, below, and it is included). The only ways anything comes out of the database today are deleting a whole athlete
-or household, and asking for one program, workout or typed item to be removed. **Nothing automatically removes a hidden row.** You should know that before you log
+or group, and asking for one program, workout or typed item to be removed. **Nothing automatically removes a hidden row.** You should know that before you log
 something you might regret.
 
 **Clear this day.** On **today's** page, **Clear this day** hides every entry logged for that
@@ -303,36 +306,36 @@ athlete on that day, at once, after you type a word to confirm. Nothing is erase
 weigh-in or practice, a cleared day can be **put back**: a banner offers **Restore all** while that
 day is today or yesterday, so a day cleared today can be put back until the end of tomorrow. After
 that the entries stay hidden and out of the export; a full copy on request includes them, and
-nothing short of deleting the athlete or the household removes them (though a cleared workout row
+nothing short of deleting the athlete or the group removes them (though a cleared workout row
 ticked again is written over, below). The offer survives a reload,
 because nothing about it is held on your phone. Things worth saying plainly:
 
-- **It hides from everyone in your household, not just from the person who cleared it.** Anyone
-  signed in to your household can clear any athlete's day, and restore it, unless that athlete is
+- **It hides from everyone in your group, not just from the person who cleared it.** Anyone
+  signed in to your group can clear any athlete's day, and restore it, unless that athlete is
   archived. The app does not record who did either. ⚠️ Per-person sign-in is now the only way in,
   but the app records no author on an entry, so sign-in alone did not fix this.
 - **A restore sometimes cannot bring an entry back**, when something has since been logged in its
   place; the app says so rather than failing quietly. And ticking a cleared workout row again writes
   the new numbers over the cleared ones.
 - **Workout names, and any notes written with them, stay.** Clearing hides the day's entries, an
-  entry's own note included. The workout's name, its group names and any "how it felt" note stay
-  with the day until the athlete or household is deleted.
+  entry's own note included. The workout's name, its superset names and any "how it felt" note stay
+  with the day until the athlete or group is deleted.
 - **Nothing is erased yet.** A cleared entry stays in the database, out of sight and out of the
   export, until a removal that runs a set number of days later is built.
 
 There is still **no way to permanently remove one single logged item on demand**: the finest grain for
 removing logs is an athlete. Ask, and that is done. (One program, workout or typed item can be removed
 on request.) If a person's name was typed as a movement and your logs hold it, ask, and it can
-be replaced with a neutral name on that movement and on your household's logs; the logs themselves stay.
+be replaced with a neutral name on that movement and on your group's logs; the logs themselves stay.
 It is not done, and we tell you why, if the same words were also typed into a note or label on those
 logs, or if the new name is already in use.
 
 ## Getting your data out
 
-Open an athlete's page and use the export. **Only a household owner can download an export.** Today
-every adult given a sign-in to a household is an owner, so this changes nothing for anyone yet; it
-applies once people can be invited as members. Then an adult who is not an owner can ask for a copy of
-**their own** data (below); a copy of an athlete under 18 goes only to an owner. Anyone signed in to the household
+Open an athlete's page and use the export. **Only a group admin can download an export.** Today
+every adult given a sign-in to a group is an admin, so this changes nothing for anyone yet; it
+applies once people can be invited as members. Then an adult who is not an admin can ask for a copy of
+**their own** data (below); a copy of an athlete under 18 goes only to an admin. Anyone signed in to the group
 still sees weigh-ins and every other entry in the app. You get a zip of spreadsheet files, one per month: the
 strength log, the bodyweight log and the check-ins: each practice's minutes, and the older check-ins
 (habits, counts and any wake-up time, written as a time of day). A workout an
@@ -350,7 +353,7 @@ an exercise an athlete logged, in the "prescribed" column, go out), and whether 
 typed or filled in. The export covers your logged training; it is not yet a complete copy.
 
 **An archived athlete still exports.** Archiving hides an athlete from the picker; it does not hide
-or delete anything they logged. A household owner finds their export on the **Group settings**
+or delete anything they logged. A group admin finds their export on the **Group settings**
 screen, beside their name. ⚠️ If an athlete has logged nothing at all, the app says so rather than handing you an empty
 file — an empty zip looks exactly like a download that failed.
 
@@ -359,7 +362,7 @@ cleared or hidden, which the export leaves out, and what Clerk holds about
 your login: your email address, your name, your profile picture, your Google account identifier, and when
 you signed in. An adult's copy includes their own 13+ statement (which version, its wording, and when
 they ticked it), never another adult's. **The full copy of an athlete 18 or older goes only to them.**
-So if an owner asks for one, it leaves out every other athlete 18 or older, and we say which; an owner
+So if an admin asks for one, it leaves out every other athlete 18 or older, and we say which; an admin
 can still export what those athletes logged, as above. And **export before you ask for a deletion**:
 once an athlete is erased there is nothing left to export.
 
@@ -367,25 +370,25 @@ once an athlete is erased there is nothing left to export.
 
 **Archiving an athlete is not deleting them.** It takes them off the picker so nobody taps their name
 by mistake, and that is all it does: everything they logged is kept, their page still opens for anyone
-**in your household** who has the link or who looks in Group settings, and the owner can still export them. **The household
-owner archives an athlete; any member of the household can rename and restore one.** An archived
+**in your group** who has the link or who looks in Group settings, and an admin can still export them. **A group
+admin archives an athlete; any member of the group can rename and restore one.** An archived
 athlete is kept in full until you restore them, or until you ask us to delete them.
 
 **Ask, and one athlete is erased.** Their profile, every session and set they logged, their weigh-ins,
 readiness, the targets set for them, and which programs they were on and when are **permanently removed
-from the database**. An owner of the household asks; or an adult athlete may ask about their own
-profile, in which case each owner is told first but **none can cancel it**: only the adult can,
-because it is their data. When an owner asks, whatever the athlete's age, every other owner of the
-household is told the same day and can object, as for a household deletion; **when the athlete is
+from the database**. An admin of the group asks; or an adult athlete may ask about their own
+profile, in which case each admin is told first but **none can cancel it**: only the adult can,
+because it is their data. When an admin asks, whatever the athlete's age, every other admin of the
+group is told the same day and can object, as for a group deletion; **when the athlete is
 18 or older, they are told too**, at the address they sign in with, and can object the same way.
-The same confirmation, 7-day pause and restore point as a household deletion apply, and "What
-remains afterwards" below applies too. When an adult asks about their own profile, an owner
-confirms, the same way as for a household, which profile is theirs, and the adult confirms twice,
+The same confirmation, 7-day pause and restore point as a group deletion apply, and "What
+remains afterwards" below applies too. When an adult asks about their own profile, an admin
+confirms, the same way as for a group, which profile is theirs, and the adult confirms twice,
 once with the request and again just before the deletion, **at the address they sign in with**.
-Their full copy goes only to that address. An owner asking to erase their own adult profile is
-asking as that adult. **An adult with no sign-in to the household, whoever asks, cannot be told or
+Their full copy goes only to that address. An admin asking to erase their own adult profile is
+asking as that adult. **An adult with no sign-in to the group, whoever asks, cannot be told or
 confirm this way, so the request waits on the maintainer**, who decides case by case before anything
-happens. What stays is the household's: the programs you built, any name typed into a program, workout or
+happens. What stays is the group's: the programs you built, any name typed into a program, workout or
 movement, including copies of that text kept on other athletes' logs, and every sign-in account; an
 adult athlete can ask for their own account to be deleted as well. Any athlete can be erased on
 request: every athlete in the app was added by someone using the app.
@@ -397,7 +400,7 @@ request: every athlete in the app was added by someone using the app.
   the instructions and targets and the name of the program it came from, so you can keep it, ask us
   to clear that name (we cannot do that yet: until we can, the name stays on the copy), or have the
   program it was copied into removed too;
-- a movement your household typed that only that athlete's log, or a program you chose to remove,
+- a movement your group typed that only that athlete's log, or a program you chose to remove,
   used.
 
 A program another athlete has trained on is not removed, and we will tell you. **Nothing you answer
@@ -410,14 +413,14 @@ you once more. A copied
 workout or a movement you ask to have removed is removed afterwards too, as its own request (below).
 
 **The record we keep of the erasure.** It holds **no names**: the athlete's internal identifier, the
-internal identifier of the household the request came from, whether the owner or the adult athlete
+internal identifier of the group the request came from, whether the admin or the adult athlete
 asked, how we confirmed the request, the dates, whether a full copy was taken, whether the erasure has
 been done, and the internal identifier of each program we asked you about with your answer (keep or
 remove; never its name), and no login ids unless their account went too. If you withdraw the
 request, or it is cancelled or lapses, it is deleted then, and the request's emails, any full copy
-we emailed included, at once; while an objection (another owner's, or the adult athlete's) waits on
+we emailed included, at once; while an objection (another admin's, or the adult athlete's) waits on
 the maintainer, or a request waits on the maintainer before anything happens, it is kept; otherwise it is deleted 7 days and 6 hours after the erasure. Removing
-a program keeps a record of its own: the internal identifier of the household and of each program
+a program keeps a record of its own: the internal identifier of the group and of each program
 removed, and of each copied workout we kept with your answer, and whether it was removed. It is
 deleted 7 days and 6 hours after the removal. If we had to ask you again, the record is kept until
 you answer or the 30 days are up: if the program is then kept, the record is deleted straight away;
@@ -426,57 +429,57 @@ if it is removed, 7 days and 6 hours after that. If you chose to wait, the recor
 kept copy came from, the record is kept until we have cleared it, and deleted 7 days and 6 hours
 after that. We cannot clear it yet, so for now that record has no end date. If the copy is removed,
 or you take the answer back, it is deleted then, or 7 days and 6 hours after the program's removal
-if that is later; if your whole household is deleted, it is deleted with your household's own
+if that is later; if your whole group is deleted, it is deleted with your group's own
 record.
 
-**A program, a workout or a movement you typed can't be deleted in the app, but the household owner
+**A program, a workout or a movement you typed can't be deleted in the app, but any admin of the group
 can ask and it is removed.** First we tell you which athletes it affects, and offer a change that
 touches nobody's data instead: a rename where one is possible; for a program, taking everyone off it; for a workout, taking
 it off the week. If an adult athlete is affected, they are told first, can't cancel it, and are sent their own copy of their record of being on it and their targets; the removal waits until they confirm they have it, for at most 3 days. Otherwise it is removed with no waiting period. A copy of the whole database is saved just before the
-removal and deleted 3 days later. It holds every family's data, so it is not a way to bring back what
+removal and deleted 3 days later. It holds every group's data, so it is not a way to bring back what
 you asked us to remove: **a removal cannot be undone.** That is one more reason we offer a change
 that touches nobody's data first. When the removal is part of an athlete's erasure and comes within 4
 days of it, no new copy is made: the one saved before the erasure already holds what is removed, and it is deleted 7 days
 after the erasure.
 
-The removal keeps a short record: the internal identifier of your household and of what was removed, and of each copy of it we kept, with your answer (and, for a rename, the new name), how we confirmed the request, your answers, whether the removal was carried out and on which database, how many adult athletes were told and when, and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than that copy is kept, so that it outlasts every backup copy we keep that could still hold what was removed. If a workout or a movement is not removed because the data of an athlete in your household still refers to it, or one of your workouts still uses it, we tell you and ask you again; the record is kept until you answer, and if you don't reply within 30 days of that question, the workout or movement is kept and the record is deleted. If something on our side holds a removal up, the record is kept until that has cleared, which we may not be able to make happen ourselves; if it takes more than a week we ask you again whether to keep it or wait, and if you don't reply within 30 days of that question, it is kept and the record is deleted. If you choose to wait, we wait 30 days more; if it still cannot be removed then, we ask you once more, and if you don't reply within 30 days of that question, it is kept and the record is deleted. If you asked us to clear the name a kept copy of a removed program carries, the record is kept as the erasure section above describes.
+The removal keeps a short record: the internal identifier of your group and of what was removed, and of each copy of it we kept, with your answer (and, for a rename, the new name), how we confirmed the request, your answers, whether the removal was carried out and on which database, how many adult athletes were told and when, and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than that copy is kept, so that it outlasts every backup copy we keep that could still hold what was removed. If a workout or a movement is not removed because the data of an athlete in your group still refers to it, or one of your workouts still uses it, we tell you and ask you again; the record is kept until you answer, and if you don't reply within 30 days of that question, the workout or movement is kept and the record is deleted. If something on our side holds a removal up, the record is kept until that has cleared, which we may not be able to make happen ourselves; if it takes more than a week we ask you again whether to keep it or wait, and if you don't reply within 30 days of that question, it is kept and the record is deleted. If you choose to wait, we wait 30 days more; if it still cannot be removed then, we ask you once more, and if you don't reply within 30 days of that question, it is kept and the record is deleted. If you asked us to clear the name a kept copy of a removed program carries, the record is kept as the erasure section above describes.
 
 What athletes logged keeps its names: a workout's name as it was on the day, the movement
-names, the targets as they were prescribed and the name of a group of exercises stay on their logs,
+names, the targets as they were prescribed and the name of a superset stay on their logs,
 so a movement something logged still uses is not removed. The athletes' record of being on a removed
 program, and the targets set for them on it, are deleted with it, and their logs no longer count toward that program or workout in a per-program report. How it is done is in the public
 runbook, "Remove one program, workout or typed item on request".
 
-Ask, and your household is deleted: every profile, every logged session, every set, every weigh-in,
+Ask, and your group is deleted: every profile, every logged session, every set, every weigh-in,
 every readiness note and your program — **permanently removed from the database**, not hidden. Your
 sign-in accounts are deleted too, except in two cases. Such an account stays at Clerk as a sign-in
-only (the details listed under "Who else it passes through") and holds none of your household's data:
+only (the details listed under "Who else it passes through") and holds none of your group's data:
 
-- an account that has joined another household by the time we delete it, because that household
+- an account that has joined another group by the time we delete it, because that group
   signs in with it;
-- the account of someone removed from your household before it is deleted, because they are not part
+- the account of someone removed from your group before it is deleted, because they are not part
   of your request. They can ask us to delete it, at the address under "Asking for anything".
 
 **Today, a deletion cannot be undone** ("What remains afterwards" says what is being built). So
 the steps below stay in place:
 
-- **Any owner of the household can ask, and we confirm it with the owner who asked, at the address
+- **Any admin of the group can ask, and we confirm it with the admin who asked, at the address
   they sign in with.** We write to that address and wait for a reply from it: not a reply to
   whatever message arrives, even one sent to the address below. This is to stop someone else having
-  your household's data deleted. ⚠️ **Until you can ask in the app itself, that email is the whole
-  check:** anyone who can read that owner's email could pass it, so guard it the way you would guard
+  your group's data deleted. ⚠️ **Until you can ask in the app itself, that email is the whole
+  check:** anyone who can read that admin's email could pass it, so guard it the way you would guard
   a password.
-- **Every other owner of the household is told the same day,** at the address they sign in with:
+- **Every other admin of the group is told the same day,** at the address they sign in with:
   what was asked, the date, and that replying objects. We do not tell them who asked. **Each athlete
-  18 or older who is not an owner is told the same way:** anyone listed as 18 or older, and anyone
-  the owner who asked tells us has turned 18. An objection from any of them pauses the deletion and
+  18 or older who is not an admin is told the same way:** anyone listed as 18 or older, and anyone
+  the admin who asked tells us has turned 18. An objection from any of them pauses the deletion and
   goes to the maintainer, who decides whether it goes ahead, with a new date, or is cancelled. Each
   of those athletes can also ask, before the date, for a full copy of their own record, sent only to
   the address they sign in with. If we cannot tell someone (an athlete 18 or older with no sign-in to
-  the household, for example), the request waits on the maintainer, who decides before anything is
+  the group, for example), the request waits on the maintainer, who decides before anything is
   deleted.
 - **There is a 7-day pause** between confirming and deleting, so you can cancel. Nothing is removed
-  during that window. **Just before the deletion we check with the owner who asked once more.** No
+  during that window. **Just before the deletion we check with the admin who asked once more.** No
   answer is not a yes: if 7 days pass after that message without one, the request lapses, nothing is
   deleted, and we tell you. A restore point is cut immediately **before** the deletion and held for
   **7 days after** it — see "What remains afterwards".
@@ -485,48 +488,48 @@ the steps below stay in place:
 
 - **Database backups.** A point-in-time copy made before the deletion still contains the data until
   that window expires. We also deliberately hold a restore point for **7 days after** deleting, so
-  that a deletion obtained with an owner's email could be put right for that owner; then it is
-  deleted too. For a household's deletion, or an owner's request about any one athlete, the protection of every other owner, and of each athlete 18 or older it would erase, is the message they get on the day
+  that a deletion obtained with an admin's email could be put right for that admin; then it is
+  deleted too. For a group's deletion, or an admin's request about any one athlete, the protection of every other admin, and of each athlete 18 or older it would erase, is the message they get on the day
   it is asked: object before the date. ⚠️ **Today we cannot
-  use it to put a household back:** it is a copy of every family's data, so restoring it would also
-  undo every other family's changes since it was made. Until a way to put back one household on its
-  own is built and tested, the confirmation and the 7-day pause above are the protection. Once that is built, **a deleted household is put back within those 7 days only if the owner who
+  use it to put a group back:** it is a copy of every group's data, so restoring it would also
+  undo every other group's changes since it was made. Until a way to put back one group on its
+  own is built and tested, the confirmation and the 7-day pause above are the protection. Once that is built, **a deleted group is put back within those 7 days only if the admin who
   asked for the deletion asks**: we confirm it at the address the deletion was confirmed at, exactly
-  as for a deletion, and nobody else can ask. If that owner's sign-in was deleted with the household, we
+  as for a deletion, and nobody else can ask. If that admin's sign-in was deleted with the group, we
   invite them again, and once they have signed in we confirm with them once more before access comes
-  back. Only that owner's sign-in gets access back; anyone else gets access
-  again only if that owner invites them. An adult athlete's own erasure stays erased if the household
-  is put back. **The 13+ statement is not put back:** the owner is added back to the household by
-  hand, and has no statement on record from then on. What is being built puts back a whole household, not one athlete.
+  back. Only that admin's sign-in gets access back; anyone else gets access
+  again only if that admin invites them. An adult athlete's own erasure stays erased if the group
+  is put back. **The 13+ statement is not put back:** the admin is added back to the group by
+  hand, and has no statement on record from then on. What is being built puts back a whole group, not one athlete.
 - **A copy made before a change to the database.** Before some changes to the database's
   structure, or to the data already in it, we save a copy of the whole database, kept at most 7 days,
   and sometimes a second copy to try the change on first, deleted when that work is finished and
-  never kept more than 7 days. Anything deleted or removed while such a copy exists (a household,
+  never kept more than 7 days. Anything deleted or removed while such a copy exists (a group,
   one athlete, a program) is still in it until that copy is deleted.
 - **A short record of the deletion itself.** So that if a backup ever has to be restored, your
   deletion is applied again rather than quietly undone. It holds an internal identifier for your
-  household, your login ids, which of them asked for the deletion and whether each was deleted or
-  kept, whether an owner or the maintainer asked, how we confirmed the request, the dates, whether
+  group, your login ids, which of them asked for the deletion and whether each was deleted or
+  kept, whether an admin or the maintainer asked, how we confirmed the request, the dates, whether
   you took a full copy, and whether the deletion has been done — **no names**. It also holds **the
-  email address of the owner who asked** (which may contain a name), because a restore is confirmed
+  email address of the admin who asked** (which may contain a name), because a restore is confirmed
   there; it is removed from the record when the restore point is deleted, about 14 days after the
-  request, or longer in the cases "How long we keep it" lists. If your household is ever put back, the record also holds when
+  request, or longer in the cases "How long we keep it" lists. If your group is ever put back, the record also holds when
   and how that was asked and confirmed, and which backup it was restored from. It is kept outside
   the source code and the database. It is deleted **7 days and 6 hours** after the deletion (or
-  after your household was put back): by then we have deleted the restore point, and the database
+  after your group was put back): by then we have deleted the restore point, and the database
   provider's own point-in-time history reaches back only 6 hours. If you cancel before we have changed anything, the record is deleted then; if you cancel after that, it is kept until the backup made for the deletion is deleted, plus 6 hours. Either way, and when a request lapses, the request's emails are deleted at once.
 - **Server logs** at Vercel, and **error reports** at Sentry, for their retention periods. Neither
   should contain your data, but logs record that requests happened, and Vercel's request logs keep the
   address of an athlete's page (it carries their internal identifier, not a name) for 24 hours.
 - **Movement names.** Every name the app supplies is written by the project. The other names in your
-  list were typed in your household (with the one exception below): a name that is not already in
-  the list is stored as your household's own, and it is deleted with your household. No other
-  household sees it, with one exception: if, through a fault in the app, another household's records
-  use one of those names, that household may keep the name, so its records still read. We tell you
-  before we start deleting your household; the name may stay even if you then cancel. Nothing else you wrote goes with it. Please type only the name of an exercise there, **never a person's name or
+  list were typed in your group (with the one exception below): a name that is not already in
+  the list is stored as your group's own, and it is deleted with your group. No other
+  group sees it, with one exception: if, through a fault in the app, another group's records
+  use one of those names, that group may keep the name, so its records still read. We tell you
+  before we start deleting your group; the name may stay even if you then cancel. Nothing else you wrote goes with it. Please type only the name of an exercise there, **never a person's name or
   anything personal.**
 - **A sign-in account kept for one of the two reasons above** — a sign-in only, at Clerk, with none
-  of your household's data. It stays until its holder asks for it to be deleted.
+  of your group's data. It stays until its holder asks for it to be deleted.
 - **Any export you downloaded.** That copy is yours and outside our reach.
 - **The public source code.** The project is open source. Some early test data — including two
   children's first names — was committed to it before this review, and **removing a name from the current code does not remove it from the history**. A data correction
@@ -535,14 +538,14 @@ the steps below stay in place:
 
 ## Asking for anything
 
-To get a full copy of your data, delete your household, correct something, or ask a question:
-**write to matplandev@gmail.com.** Any address you write from reaches us. An owner's request to
-delete a household or one athlete, or to put a household back, is confirmed at the address that owner signs in with,
+To get a full copy of your data, delete your group, correct something, or ask a question:
+**write to matplandev@gmail.com.** Any address you write from reaches us. An admin's request to
+delete a group or one athlete, or to put a group back, is confirmed at the address that admin signs in with,
 so writing from that one is quickest; an adult athlete asking about their own record confirms as
 "Ask, and one athlete is erased" says. Please
 **do not**
 post a request publicly — not in a GitHub issue or anywhere else on the open internet — because it
-would put your household's details on a permanently archived, searchable page.
+would put your group's details on a permanently archived, searchable page.
 
 ## About this notice
 
@@ -580,6 +583,7 @@ the fresh start, covering every re-review above.
 **2026-12-17:** re-reviewed against erasing an adult athlete's profile: an owner's request is now told to the adult as well, at the address they sign in with, and they can object; an adult's own request is confirmed at their sign-in address, no longer at "the address they first wrote from", and an adult with no sign-in, whoever asks, waits on the maintainer; and a cancelled, withdrawn or lapsed request's emails, any full copy we emailed included, are deleted at once. Nothing new is kept.
 **2026-12-18:** re-reviewed against where the 13+ statement is kept: two fields on each adult's membership of a household. Nothing in the app writes them until the setup screen asks, and nothing reads them. A removed member's hidden record keeps the statement until the household is deleted; a household put back after a deletion does not get it back; a full copy carries only your own.
 **2026-12-18:** re-reviewed against deleting a whole household that has adult athletes: each athlete 18 or older who is not an owner is now told the same day, as the other owners are, and can object; one with no sign-in to the household makes the request wait on the maintainer, and the asking owner's address is kept while it waits. Nothing new is stored. The settings screen is named as the app now names it, and the line on exporting says what an export before a deletion is for.
+**2026-12-21:** the notice now says "group" and "admin" where it said "household" and "owner", as the app's screens do. Nothing about what is stored, who can see it, how long it is kept or who may ask changed. The other dated lines in this section and the change history below keep the words they were written in.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
@@ -589,6 +593,16 @@ direction of understating what the app protects.
 **This notice must be reviewed again when** a new company starts receiving data, a retention period
 changes, a new kind of information starts being stored, sign-in goes live, or anything is made
 publicly visible. The engineering triggers are in [data-inventory.md](./data-inventory.md).
+
+## What changed on 21 December 2026
+
+- **"Household" is now "group", and "owner" is now "admin",** the words the app's screens use.
+  The meaning is the same: who can see what, who can export, who may ask for a deletion and who is
+  told have not changed. The dated entries below keep the old words, and so do the engineering
+  documents this notice links to and the database.
+- **A set of exercises done together is now called a superset,** as the day page calls it, so that
+  "group" means only the people who share a log.
+- **"Family" is now "group"** where it meant the people who share a log.
 
 ## What changed on 18 December 2026
 
