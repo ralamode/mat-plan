@@ -1,6 +1,6 @@
 import Link from 'next/link';
 
-import { PROFILE_KIND_LABELS } from '@mat-plan/shared/values';
+import { PROFILE_KIND_STANDALONE_LABELS } from '@mat-plan/shared/values';
 
 import { PROGRAMS_PATH } from '@/lib/program-routes';
 import type { ProfileDTO } from '@/lib/dal/profiles';
@@ -167,7 +167,7 @@ export function NavRail({
                     `token-sets.test.ts` pins muted text on every ground. Un-muting on hover stays as
                     a choice: the hovered row reads a step stronger. */}
                 <span className="text-muted-foreground group-hover:text-foreground text-xs">
-                  {PROFILE_KIND_LABELS[athlete.kind]}
+                  {PROFILE_KIND_STANDALONE_LABELS[athlete.kind]}
                 </span>
               </Link>
             </li>

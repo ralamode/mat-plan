@@ -15,6 +15,42 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### A setup sent with no tick and retried across 13+ PR 5's deploy answers "invalid" instead of its first result (added 2026-12-17, the 13+ statement plan's re-check)
+
+- **What & why it's debt:** the 13+ statement plan (`docs/plans/beta1-audience-13-plus-statement.md`,
+  § The writers and readers) has 13+ PR 5 refuse a setup with no tick "before any write", which puts
+  the refusal at the zod edge, ahead of the replay check. If setup's screen is mounted before PR 5
+  (the milestone chart allows it), a setup sent with no tick whose response is lost, then retried
+  after PR 5 deploys, is refused as invalid rather than given its first answer.
+- **Impact:** breaks Backend rule 6 and the spec's replay contract for that one retry, the same way
+  the round-1 finding about a version bump did. Nobody can reach it until setup is mounted.
+- **Proposed fix:** in PR 5, refuse a missing version in the writer after the replay answer, or
+  record that setup is never mounted before the tick ships; add the case to PR 5's owed tests
+  either way.
+- **Severity:** medium (a contract break on a narrow retry path; owed by PR 5).
+
+### Keeping an adult's 13+ statement after they leave is not weighed against "another adult can delete their own data" (added 2026-12-17, the 13+ statement plan's re-check)
+
+- **What & why it's debt:** D4 keeps the statement on a removed adult's hidden membership until the
+  household is erased. `DEL-1` (`docs/plan.md`) decided "Another adult can delete their own data";
+  the statement is that adult's own, and the plan neither sets the two against each other nor
+  records it for the future removal writer.
+- **Impact:** an adult who leaves has no request that removes their statement.
+- **Proposed fix:** record the question for `DEL-1`'s removal writer, or ask the maintainer with
+  the plan's other open questions.
+- **Severity:** low (no writer exists yet).
+
+### The create-household correction's refusal does not say what it reads to know the tick has shipped (added 2026-12-17, the 13+ statement plan's re-check)
+
+- **What & why it's debt:** D3, decided 2026-12-17 as recommended, has `create-household` refuse
+  once the setup tick ships (13+ PR 5), but the plan does not say what the correction reads to know
+  that (for example, that a create admission has been used). The plan's text of the rejected
+  alternative also named only the notice, not spec § Delta 10 item 4 or `SECURITY.md`; moot now
+  that it is rejected.
+- **Impact:** PR 5 picks the trigger without a recorded reason.
+- **Proposed fix:** PR 5 names the trigger in its plan and tests the refusal on it.
+- **Severity:** low.
+
 ### The temporary Christmas lights are still in the tree after the season (added 2026-12-17)
 
 - **What & why it's debt:** the 2026 Christmas lights (`components/seasonal/`,
@@ -110,15 +146,6 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Proposed fix:** decide with 13+ PR 4 or `ID-1` how the band changes (an edit, or a correction),
   and say in the notice how to ask.
 - **Severity:** medium (an adult's own rights).
-
-### A restored household's owner has no 13+ statement on record (added 2026-12-17, the 13+ notice's review)
-
-- **What & why it's debt:** a restore copies no membership, and the owner who asked is bound back
-  by hand (runbooks.md → "The bind"). If the statement lives on the membership, the restored owner
-  has none: a third kind of adult the notice does not list.
-- **Proposed fix:** 13+ PR 3 decides whether the restore carries the statement, or the notice
-  lists the case once restore is built.
-- **Severity:** low (restore is not built).
 
 ### The notice does not describe the consent tick Clerk's sign-up shows (added 2026-12-17, the 13+ notice's review)
 

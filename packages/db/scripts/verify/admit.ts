@@ -5,7 +5,7 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 
 import { schema } from '../../src/client';
 import { rowsOf, type Executor } from '../../src/writers/executor';
-import { ADMIT_FLAG, runAdmit, type AdmitDeps } from '../corrections/admit';
+import { ADMIT_FLAG, runAdmit, TARGET_UNSET, type AdmitDeps } from '../corrections/admit';
 import { clerkInvitationsPort, INVITATION_STATUSES } from '../corrections/clerk-invitations';
 import { REHEARSAL_DB_HOST } from '../corrections/erasure-gates';
 import { CANARY_EMAIL, CANARY_ID, FakeClerk } from '../corrections/fake-clerk';
@@ -431,8 +431,42 @@ export async function verifyAdmitCorrection(_ctx: VerifyContext): Promise<void> 
         '2w2 admit: the purge deletes only what was due as of PURGE_AS_OF',
       );
     }
+
+    // 17. A dry run reads the direct string only, as --apply does: the runner falls back to
+    // DATABASE_URL when DATABASE_URL_UNPOOLED is unset, so a dry run that read through it could
+    // list another database's due set for an --apply that then acts on production's.
+    {
+      await admission(exec, 'admit-dry-target@example.test', -40);
+      const clerk = new FakeClerk();
+      let read = false;
+      const reads = new Proxy(exec, {
+        get(target, prop, receiver) {
+          read = true;
+          return Reflect.get(target, prop, receiver) as unknown;
+        },
+      });
+      const printed: string[] = [];
+      const out = await attempt(
+        depsOn(exec, clerk, {
+          apply: false,
+          flags: [ADMIT_FLAG.purge, ADMIT_FLAG.showDueAddresses],
+          env: { clerkKey: ENV.clerkKey },
+          reads,
+          isTTY: true,
+          print: (l) => printed.push(l),
+        }),
+      );
+      assert.ok(
+        out.error !== null &&
+          out.error.message === TARGET_UNSET &&
+          !read &&
+          printed.length === 0 &&
+          clerk.calls.length === 0,
+        '2w2 admit: a dry run with DATABASE_URL_UNPOOLED unset refuses before reading anything',
+      );
+    }
   });
   console.log(
-    '✓ 2w2: the admit correction sends before it writes, never uses a revoked invitation, calls nothing on a dry run, deletes only its address, fails closed without leaking, matches key to target, recovers only a verified primary, finishes an expired row, purges as of its dry run',
+    '✓ 2w2: the admit correction sends before it writes, never uses a revoked invitation, calls nothing on a dry run, deletes only its address, fails closed without leaking, matches key to target, recovers only a verified primary, finishes an expired row, purges as of its dry run, and reads only the direct string on a dry run',
   );
 }

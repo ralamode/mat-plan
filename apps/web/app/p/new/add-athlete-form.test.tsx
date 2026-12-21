@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  CHOOSE_KIND_MESSAGE,
   foldName,
   PROFILE_KIND,
   PROFILE_KIND_LABELS,
@@ -119,8 +120,8 @@ describe('AddAthleteForm (PROF-1 a-1u)', () => {
     renderForm();
     // `kid` is the schema's word. It must not reach a screen — the maintainer's instruction on aD3.
     const labels = radios().map((r) => r.closest('label')!.textContent ?? '');
-    expect(labels[0]).toContain('Child');
-    expect(labels[1]).toContain('Adult');
+    expect(labels[0]).toContain(PROFILE_KIND_LABELS.kid);
+    expect(labels[1]).toContain(PROFILE_KIND_LABELS.adult);
     expect(labels.join(' ')).not.toMatch(/\bkid\b/);
     // …while the SUBMITTED values are the stored ones, from the shared const.
     expect(radios().map((r) => r.value)).toEqual([PROFILE_KIND.kid, PROFILE_KIND.adult]);
@@ -193,13 +194,13 @@ describe('AddAthleteForm (PROF-1 a-1u)', () => {
   it('…and the typed name survives a KIND-only refusal', async () => {
     renderForm();
     fireEvent.change(nameField(), { target: { value: 'Ada' } });
-    await submitExpecting({ fieldErrors: { kind: ['Choose Child or Adult.'] } });
+    await submitExpecting({ fieldErrors: { kind: [CHOOSE_KIND_MESSAGE] } });
     expect(nameField().value).toBe('Ada');
   });
 
   it('a kind refusal marks the GROUP invalid, and choosing a kind clears it', async () => {
     renderForm();
-    await submitExpecting({ fieldErrors: { kind: ['Choose Child or Adult.'] } });
+    await submitExpecting({ fieldErrors: { kind: [CHOOSE_KIND_MESSAGE] } });
 
     const group = screen.getByRole('radiogroup');
     expect(group.getAttribute('aria-invalid')).toBe('true');
@@ -214,7 +215,7 @@ describe('AddAthleteForm (PROF-1 a-1u)', () => {
   it('each field gets its OWN alert — one shared region cross-wired aria-describedby', async () => {
     renderForm();
     await submitExpecting({
-      fieldErrors: { kind: ['Choose Child or Adult.'], name: ['Enter a name.'] },
+      fieldErrors: { kind: [CHOOSE_KIND_MESSAGE], name: ['Enter a name.'] },
     });
 
     // The action returns BOTH when both are invalid (`profile-actions.ts`), which is why the first
@@ -223,7 +224,7 @@ describe('AddAthleteForm (PROF-1 a-1u)', () => {
     const alerts = screen.getAllByRole('alert');
     expect(alerts).toHaveLength(2);
     const nameDescribedBy = nameField().getAttribute('aria-describedby') ?? '';
-    const kindMessageId = alerts.find((a) => a.textContent?.includes('Child or Adult'))!.id;
+    const kindMessageId = alerts.find((a) => a.textContent?.includes(CHOOSE_KIND_MESSAGE))!.id;
     const nameMessageId = alerts.find((a) => a.textContent?.includes('Enter a name'))!.id;
     // BOTH directions. Asserting only that the name is not wired to the kind's message would pass
     // with the name's own `aria-describedby` entry deleted — which is the louder defect of the two.
@@ -247,7 +248,7 @@ describe('AddAthleteForm (PROF-1 a-1u)', () => {
     cleanup();
     renderForm();
     await submitExpecting({
-      fieldErrors: { kind: ['Choose Child or Adult.'], name: ['Enter a name.'] },
+      fieldErrors: { kind: [CHOOSE_KIND_MESSAGE], name: ['Enter a name.'] },
     });
     // The field above, and the one a parent is likelier to have skipped.
     expect(document.activeElement).toBe(radios()[0]);
@@ -256,7 +257,7 @@ describe('AddAthleteForm (PROF-1 a-1u)', () => {
   it('choosing a kind does NOT steal focus away from the radio group', async () => {
     renderForm();
     await submitExpecting({
-      fieldErrors: { kind: ['Choose Child or Adult.'], name: ['Enter a name.'] },
+      fieldErrors: { kind: [CHOOSE_KIND_MESSAGE], name: ['Enter a name.'] },
     });
     expect(document.activeElement).toBe(radios()[0]);
 
@@ -368,8 +369,8 @@ describe('AddAthleteForm (PROF-1 a-1u)', () => {
     expect(screen.getByText(/can’t be changed/)).toBeTruthy();
     // 🔴 The half that names the parent's OWN choice — without it, swapping the two kind arguments
     // in the copy call would still pass, and that swap is the whole point of the sentence.
-    expect(screen.getByText(/You chose Child/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Add a new Ada \(Child\) instead/ })).toBeTruthy();
+    expect(screen.getByText(/You chose 13–17/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Add a new Ada \(13–17\) instead/ })).toBeTruthy();
   });
 
   /**
@@ -734,7 +735,7 @@ describe('AddAthleteForm — an answer that arrives before hydration (td-unhydra
 
   const answer = (over: Partial<ActionState>): ActionState => ({ ok: false, error: null, ...over });
   const kindError = answer({
-    fieldErrors: { kind: ['Choose Child or Adult.'] },
+    fieldErrors: { kind: [CHOOSE_KIND_MESSAGE] },
     typed: { name: TYPED },
   });
   const duplicateAnswer = answer({

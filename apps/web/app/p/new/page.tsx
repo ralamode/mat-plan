@@ -99,12 +99,13 @@ export default async function AddAthletePage() {
           {ALL_ATHLETES_LINK}
         </Link>
         <h1 className="text-3xl font-semibold tracking-tight">{ADD_ATHLETE_COPY.pageHeading}</h1>
+        <p className="text-muted-foreground text-sm">{ADD_ATHLETE_COPY.audience}</p>
       </header>
 
       <AddAthleteForm clientId={newId()} />
 
       {/* 🔴 **The RECOVERY lives here, role-branched — it is not part of the permanence sentence.**
-          The form says "Set once — the app can't change it afterwards."; what to do about a wrong
+          The form says "Set once — the app can’t change it, even if a 13–17 athlete turns 18."; what to do about a wrong
           choice depends on who is reading. An owner gets the real procedure INCLUDING its cost (the
           archived athlete keeps its history, so adding again splits one person's record in two). A
           member gets `ownerOnly`, because the first version told every member to "archive them in

@@ -14,7 +14,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
 const fullLoad = vi.fn();
 vi.mock('./full-load', () => ({ fullLoad: (path: string) => fullLoad(path) }));
 
-import { ADD_ATHLETE_PATH, APP_HOME_PATH, PRIVACY_PATH, SIGN_IN_COPY } from '@/lib/constants';
+import { ADD_ATHLETE_PATH, APP_HOME_PATH, PRIVACY_LINK_LABEL, PRIVACY_PATH } from '@/lib/constants';
 
 import { ONBOARDING_COPY } from './onboarding-copy';
 import { SetupScreen, setupOutcome } from './setup-screen';
@@ -69,15 +69,15 @@ describe('SetupScreen', () => {
     );
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    const link = screen.getByRole('link', { name: SIGN_IN_COPY.privacyLink });
+    const link = screen.getByRole('link', { name: PRIVACY_LINK_LABEL });
     expect(link.getAttribute('href')).toBe(PRIVACY_PATH);
   });
 
-  it('the privacy lines say weigh-ins and children, and never that only the household can see', () => {
+  it('the privacy lines say weigh-ins and everyone on a signed-in phone, and never that only the group can see', () => {
     const lines = COPY.privacy.join(' ').toLowerCase();
     expect(lines).toContain('weigh-ins');
-    expect(lines).toContain('children');
-    expect(lines).not.toMatch(/only (your|the) household/);
+    expect(lines).toContain('everyone using a phone signed in to this group');
+    expect(lines).not.toMatch(/only (your|the) (household|group)/);
   });
 
   it('the Clerk line names what the notice says Google gives Clerk, and nothing the app does not store', () => {

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -233,6 +233,22 @@ describe('focus stays on the arrow pressed at a date bound', () => {
     (document.activeElement as HTMLElement | null)?.blur();
     rerender(nav(TODAY));
     expect(document.activeElement).toBe(document.body);
+  });
+});
+
+describe('where the arrows and the strip go', () => {
+  it('names every day but today in the address, and opens today on the bare path', () => {
+    const yesterday = addDays(TODAY, -1);
+    render(nav(yesterday));
+    expect(arrow('prev').getAttribute('href')).toBe(
+      `${athletePath(PROFILE)}?d=${addDays(TODAY, -2)}`,
+    );
+    expect(arrow('next').getAttribute('href')).toBe(athletePath(PROFILE));
+    // TODAY is a Monday, so the strip of the week before holds yesterday (Sunday) and not today.
+    const cells = within(screen.getByRole('list')).getAllByRole('link');
+    expect(cells.map((a) => a.getAttribute('href'))).toEqual(
+      Array.from({ length: 7 }, (_, i) => `${athletePath(PROFILE)}?d=${addDays(TODAY, i - 7)}`),
+    );
   });
 });
 

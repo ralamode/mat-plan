@@ -153,6 +153,18 @@ The shapes those lanes agree on, the fakes and the preview route are
    requests carrying a prefetch header skipped the proxy, so every action was reachable without any
    check.
 
+   🔴 **All four mandatory boundary tests run over every action, by construction (`DX-21` PR 1).**
+   The matrices in `test/action-matrix.ts` drive unauthenticated, wrong owner, a bad body and a
+   replay for every action a module's registry names. A binding must carry `invalid` (one key of the
+   valid body broken, and the action's whole answer), and the row proves zod refuses it before the
+   ownership lookup, any export of a writer's module, a redirect or a revalidation. Every action
+   whose valid body carries a `clientId` is sent twice: the first call hands a pinned writer the
+   body's own `clientId`, and the second, answered by each writer's declared replay answer
+   (`writer(fn, answer)`, typed as the writer's own), returns the same envelope. Setup answers its
+   replay before the writer (`replay: 'before-writer'`). The pinned lists (household, principal,
+   row-write limit, replayed, each module's writers) live once, in `test/action-pins.ts`, and each
+   module's test checks its own half of them against its registry, both ways.
+
    🔴 **As of `AUTH-1` 1d this is ONE check, and the history matters because it explains the shape.**
    `1c-1` landed the session DARK beside the gate; `1c-3b` made it an **addition, not a swap**,
    because `getHouseholdScope()` did not consult the principal until `1c-4`, so a session alone meant
@@ -659,7 +671,7 @@ The shapes those lanes agree on, the fakes and the preview route are
     it entirely, and an archived athlete still resolves, still renames, still exports and still
     accepts a write from an offline queue that was already in flight. What changes is which **lists**
     include them: `listProfiles` (the picker) drops them in the DAL; `listHouseholdAthletes`
-    (Household settings) keeps them. **Both come from one query** — the tenancy predicate those two
+    (Group settings) keeps them. **Both come from one query** — the tenancy predicate those two
     share is defined exactly once, in `queries/household-profiles.ts`.
     ⚠️ **Folding archive into `isLiveProfile` would be the plausible "tidy-up" that breaks the
     feature**: a typo in an archived athlete's name would become unfixable without restoring them

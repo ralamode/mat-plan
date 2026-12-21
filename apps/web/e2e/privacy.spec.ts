@@ -121,7 +121,7 @@ test.describe('authenticated', () => {
     await expect(page.getByRole('heading', noticeHeading)).toBeVisible();
   });
 
-  test('household settings’ Help link opens the notice at the address, and Tab starts there', async ({
+  test('group settings’ Help link opens the notice at the address, and Tab starts there', async ({
     page,
   }) => {
     await page.setViewportSize(MOBILE_VIEWPORT);

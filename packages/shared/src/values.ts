@@ -17,12 +17,25 @@
 
 export { ACTIVITY_TYPE_KEYS } from './catalog-seed';
 export type { ActivityTypeKey } from './catalog-seed';
-export { PROFILE_KIND, PROFILE_KIND_LABELS, PROFILE_KINDS } from './profile-kinds';
+export {
+  PROFILE_KIND,
+  PROFILE_KIND_LABELS,
+  PROFILE_KIND_STANDALONE_LABELS,
+  PROFILE_KINDS,
+} from './profile-kinds';
 export type { ProfileKind } from './profile-kinds';
 // Household setup (Beta 1 chunk 0 PR 3): the name field's limit, and the words the setup screen
 // routes a result by.
 export { HOUSEHOLD_NAME_MAX, SETUP_PUBLIC_REFUSAL, SETUP_PUBLIC_REFUSALS } from './setup-shapes';
 export type { SetupPublicRefusal } from './setup-shapes';
+// The adult's 13+ statement (13+ PR 3, `a13m`): the setup and join screens show the current
+// version's wording beside the box and send the version.
+export {
+  AUDIENCE_STATEMENT_VERSIONS,
+  AUDIENCE_STATEMENT_WORDING,
+  CURRENT_AUDIENCE_STATEMENT_VERSION,
+} from './audience-statement';
+export type { AudienceStatementVersion } from './audience-statement';
 // A move's limits and reasons (Beta 1 chunk 0 PR 5): the day page's look-ahead, which
 // `apps/web/lib/constants.ts` re-exports, what the move sheet offers, and each reason's label.
 export {
