@@ -100,7 +100,7 @@ describe('The pending fixtures and the named results: owed by the contract owner
     '2w: the day writer answers a replay of a ✓ as the fake does (PR 13, P79): `own_hidden` while the entry is hidden, `{ applied: false }` with the stored values while `entries.amended` is TRUE, else the identical first answer; the amend sets `amended` TRUE, the revive clears it to NULL in its own `.set` in `log-row.ts`, never in the shared `UNHIDE` (`hide.ts`) a re-tick also uses, so ✓ → amend → un-tick → re-tick → replay still answers `applied: false` (board#21); every accepted amend sets it, an unchanged value included; RG37’s `requires` names it as `amended-replay` in `register.ts` (chunk 2a), which this PR flips (spec § Delta 7, decision 1)',
   );
   // P80, the one origin and copy rule, is a proof since chunk 2c: `db:verify`'s
-  // `verifyStoredOrigins` (vectors 11–19), RG07 and RG20; the shared half is
+  // `verifyStoredOrigins` (vectors 11–20), RG07 and RG20; the shared half is
   // `value-origins.test.ts`, "rowCopy and the copied fill".
   it.todo(
     '2w: `copyStarter` names the cap behind its `limit_reached` in `copyStarterResultSchema`’s docblock; the preview’s starter fake answers it from an `atCap` seed with no cap named (PR 13, K3)',

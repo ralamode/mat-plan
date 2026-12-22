@@ -226,8 +226,9 @@ function exactlyOneLive<T extends { id: number }>(rows: readonly T[], what: stri
  * `bad_value` still commits nothing. An un-ticked set is hidden, so it is no source, and
  * `programRowOf` keeps a sibling's entry planted in the session out (runbook state (i)).
  *
- * No lock: one phone's ✓s arrive one at a time, and two phones at once at worst store the
- * prescription's reps, `prescribed`, which is what this set's field showed.
+ * No lock: one phone's ✓s arrive one at a time, and two phones at once may read the
+ * earlier set as it was just before the other phone's write. At worst that stores its old reps, or the
+ * prescription's as `prescribed`, or answers `bad_value` where the prescription gives no reps.
  */
 async function copySource(
   exec: Executor,

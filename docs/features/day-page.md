@@ -621,7 +621,7 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     - **One rule:** `rowCopy` (`@mat-plan/shared`, value-origins.ts) over the rows **as the writer
       will hold them**: each set row reports the reps it has saved or in flight (`useRow`'s
       `saved`) to its `SetItem` (`useReports`, a layout effect, only where the page copies), so a
-      fast ✓ on set 3 while set 2 is still saving copies set 2's. 🔴 Never what a tap kept behind a
+      fast ✓ on set 3 while set 2 is still saving copies set 2's, a Change in flight included. 🔴 Never what a tap kept behind a
       save shows: Server Actions run one at a time in the order sent, and a kept tap is sent after
       the answer, so set 3's ✓ reaches the writer before set 2's kept un-tick (#1066 F1). A row
       with a write or kept tap and nothing saved reports `busy`. When a ✓'s stored reps differ from

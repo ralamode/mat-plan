@@ -368,7 +368,7 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
       so a target with no number (`8-12`) is filled by the copy instead of refused, and before the
       first write, so the session is looked up, never made. The same copy goes to **both** fills, step
       10's and the held row's: without it the second would name a copied number `prescribed`. Reps
-      only, **never a load**. It takes no lock: two phones at once at worst store `prescribed`. A
+      only, **never a load**. It takes no lock: two phones at once may read the earlier set as it was just before the other's write, so at worst the ✓ stores its old reps, or the prescription's as `prescribed`, or answers `bad_value` where the prescription gives none. A
       replay answers at step 3, so nothing is refilled (RG20). The live page passes `copiesReps`, so
       the field shows what the ✓ will store (day-page.md invariant 32): change the two together.
     - **Not yet:** `entries.amended` with the `applied: false` replay (2w, owed line P79). The day's
@@ -417,9 +417,9 @@ same way, except:
   first, else the slot's prescribed unit. `DayItem.unit` calls it through `prescriptionTerms` for a
   live prescription (a removed one takes the unit its entry was stored in), so a row's placeholder
   and its ✓ agree.
-- ⚠️ **Four rules the fake keeps that the writer did not have** (chunk 0 PR 13, P78–P80; the
-  chunk 2 thin slice and 2w's writer take them, and `packages/shared/src/program/owed.test.ts` names
-  each):
+- ⚠️ **Four rules the fake had before the writer** (chunk 0 PR 13, P78–P80; the chunk 2 thin slice
+  brought the first three to the live app, and 2w's writer takes the last, which
+  `packages/shared/src/program/owed.test.ts` names):
   - **Value origins** come from one rule, `rowOrigins` / `fillRowWithOrigins`
     (`packages/shared/src/program/value-origins.ts`): a number the client sent is `typed`, one
     filled from the prescription `prescribed`, except that over an un-ticked set a number sent

@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-12-21. This is a beta.**
+**Last updated: 2026-12-22. This is a beta.**
 
 mat-plan is a training log for athletes 13 and older. It records what an athlete did in a session:
 the movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. Some
@@ -55,8 +55,8 @@ below. Nothing is bought, imported or inferred.
 - **Bodyweight** — a number, a unit, a date, and whether it was morning or another time.
 - **Training** — the movements, how many sets, how many reps, the weight on the bar, whether the set
   was bodyweight or banded, and what day of the program it was. For a set logged from a program, the
-  app also records whether each number was typed or filled in from the program's target. Sets
-  logged before this was added may have no such record.
+  app also records whether each number was typed, filled in from the program's target, or copied from
+  an earlier set. Sets logged before this was added may have no such record.
 - **Wrestling practice** — how many minutes, and the day. Typed by whoever logs it (before 16
   November 2026 a tap always recorded 90 minutes).
 - **Earlier check-ins and wake-up times** — whether a habit was done or a count, and the day, and
@@ -350,7 +350,7 @@ as a formula.
 **What the export does not yet include**, so you are not surprised: the daily readiness colour, the "how it felt" notes, the per-athlete prescribed
 targets, the programs you build and who is on which program (only a workout's name and the targets of
 an exercise an athlete logged, in the "prescribed" column, go out), and whether each logged number was
-typed or filled in. The export covers your logged training; it is not yet a complete copy.
+typed, filled in or copied. The export covers your logged training; it is not yet a complete copy.
 
 **An archived athlete still exports.** Archiving hides an athlete from the picker; it does not hide
 or delete anything they logged. A group admin finds their export on the **Group settings**
@@ -593,6 +593,13 @@ direction of understating what the app protects.
 **This notice must be reviewed again when** a new company starts receiving data, a retention period
 changes, a new kind of information starts being stored, sign-in goes live, or anything is made
 publicly visible. The engineering triggers are in [data-inventory.md](./data-inventory.md).
+
+## What changed on 22 December 2026
+
+- **When you log a set with its reps left empty, the app can now copy the reps of an earlier set
+  that day,** and it records that the number was copied and from which set. The day page shows
+  this under the number. It is kept, shared and deleted with the set it describes. The export does
+  not include it; a full copy on request does.
 
 ## What changed on 21 December 2026
 
