@@ -603,12 +603,13 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   [plan](../docs/plans/dx-narrow-verifier-list.md)). The manifests are not verifier paths, so a dependency
   update waits for nobody _(maintainer, 2026-12-22)_. The guard compares their scripts, workspace names,
   pnpm version and install-script list with `gate-commands.json`, which is a verifier path, and refuses
-  any manifest key, workspace-file line or pnpm config file it does not know. `quality` runs it before
-  pnpm is set up.
+  any manifest key or workspace-file line it does not know, the config files pnpm and npm obey, and a
+  committed `node_modules`. `quality` runs it directly after the checkout.
   - **Accepted residuals.** A swapped dependency (an alias, an override, a lockfile edit) can replace the
     program a pinned command starts _(maintainer, 2026-12-22)_. `dependabot.yml`, the diagram check's
-    lockfile and the test, TypeScript, Next and Vercel configs are held by review alone. `quality` runs
-    the PR's own copy, so a diff to the guard, its pin or its step waits as a verifier change. The two migration workflows do not run it.
+    lockfile and the test, TypeScript, Next and Vercel configs are held by review alone; a changed
+    `vitest.config.*` can pass the whole suite. `quality` runs
+    the PR's own copy, so a diff to the guard, its pin or its step waits as a verifier change. The two migration workflows, and the CI jobs other than `quality`, do not run it.
 - **Committed Claude Code settings** (`.claude/settings.json`): stricter than "only hooks that no-op
   under CI". The file is **hash-pinned**, so ANY change, even a CI-no-op hook, fails the review
   workflow until the pin is re-read and updated. See "CI / Actions secrets" above; it is the one

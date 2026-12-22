@@ -5,7 +5,7 @@
 #    findings, so a case cannot pass because some other rule went red. Deleting a rule turns its
 #    cases red.
 # 2. The real pin holds every script that a workflow, a hook, a guard or a pinned script runs through
-#    pnpm, and CI runs the guard before `Setup pnpm` with nothing that could skip it.
+#    pnpm, and CI runs the guard directly after the checkout with nothing that could skip it.
 #
 #   bash .github/scripts/check-gate-commands.test.sh
 set -uo pipefail
@@ -177,6 +177,7 @@ expect 'an entry twice' 1 1 'repeats "sharp"' 'ws_sed "s/^  sharp: false/  sharp
   sharp: true/"'
 expect 'a lone CR in a comment' 1 1 'holds a carriage return' 'ws "# a\rscriptShell: /usr/bin/true\n"'
 expect 'a byte-order mark' 1 1 'holds a carriage return' 'printf "\xef\xbb\xbf" | cat - "$WS" >n && mv n "$WS"'
+expect 'a tab' 1 1 'holds a carriage return' 'ws "# a\tb\n"'
 expect 'a build newly allowed' 1 1 '"allowBuilds" differs' 'ws_sed "s/sharp: false/sharp: true/"'
 expect 'a build entry added' 1 1 '"allowBuilds" differs' 'ws_sed "s/^  sharp: false/  sharp: false\\
   evil: true/"'
@@ -187,25 +188,34 @@ expect 'a setting in the diagram check root' 1 1 '"lines" differs' 'echo "script
 expect 'its release-age soak removed' 1 1 '"lines" differs' 'echo "packages: []" >"$MW"'
 
 # ── Rule 7: files pnpm or npm would obey ─────────────────────────────────────────────────────────
-for f in .npmrc apps/web/.npmrc .pnpmfile.cjs .pnpmfile.mjs pnpmfile.js binding.gyp apps/web/binding.gyp \
-  apps/web/package.yaml apps/web/package.json5 pnpm-workspace.yml; do
+for f in .npmrc apps/web/.npmrc .NPMRC .pnp.cjs .github/mermaid-check/.pnp.cjs .pnp.loader.mjs .pnpmfile.cjs .pnpmfile.mjs pnpmfile.js binding.gyp apps/web/binding.gyp \
+  apps/web/package.yaml apps/web/package.yml apps/web/package.json5 pnpm-workspace.yml; do
   expect "a new $f" 1 1 'is a file pnpm or npm would obey' "echo x >$f"
 done
 expect 'a nested workspace file' 1 1 'is a workspace file the pin does not name' 'echo x >apps/web/pnpm-workspace.yaml'
+
+expect 'a config file named with a look-alike letter' 1 1 'is a file pnpm or npm would obey' 'echo x >".pnpm$(printf "\357\254\201")le.cjs"'
+for f in node_modules/.bin/node .github/mermaid-check/node_modules/.hooks/prepare apps/web/Node_Modules/x; do
+  expect "a force-added $f" 1 1 'is inside node_modules' "echo node_modules >.gitignore && mkdir -p \"\$(dirname $f)\" && echo x >$f && git add -f $f"
+done
+expect 'a node_modules that is a symlink' 1 1 'is inside node_modules' 'ln -s apps node_modules'
 
 # ── Rule 8: the pin, git and --write ─────────────────────────────────────────────────────────────
 expect 'no pin' 2 0 'cannot read' 'rm "$PIN"'
 expect 'a pin that is not JSON' 2 0 'cannot read' 'echo x >"$PIN"'
 expect 'a pin with no root workspace file' 2 0 'no root workspace file' 'set_json "$PIN" "delete j.workspaceFiles[\"pnpm-workspace.yaml\"]"'
+expect 'a pin entry with no keys' 2 0 'without "keys" or "scripts"' 'set_json "$PIN" "delete j.manifests[\"apps/web/package.json\"].keys"'
+expect 'a pin with no package manager' 2 0 'no plain root "packageManager"' 'set_json "$PIN" "delete j.manifests[\"package.json\"].packageManager"'
 expect 'not a git repository' 2 0 'git ls-files failed' 'rm -rf .git && export GIT_CEILING_DIRECTORIES="$PWD/.." && : >.git'
 expect '--write accepts a change that is meant' 0 0 'Gate commands OK' 'set_json package.json "j.scripts.test=\"other\"" && node "$check" --write'
 expect '--write does not accept a refused script' 1 1 'runs at install' 'set_json package.json "j.scripts.postinstall=\"x\""; ! node "$check" --write 2>/dev/null'
-expect '--write keeps the pin when a file cannot be read' 1 1 "$form" 'ws "scriptShell: x\n"; cp "$PIN" p; ! node "$check" --write 2>/dev/null && cmp p "$PIN"'
+expect '--write keeps the pin when a file cannot be read' 1 2 "$form" 'set_json package.json "j.scripts.test=\"other\""; ws "scriptShell: x\n"; cp "$PIN" p; ! node "$check" --write 2>/dev/null && cmp p "$PIN"'
 
 # ── The real tree ────────────────────────────────────────────────────────────────────────────────
 # Every `pnpm <word>` in a file CI or a hook runs, outside whole-line comments, is one of: a pinned
-# script, a program pnpm starts, or text listed below. Anything else is red, a form it cannot read
-# included, so a new gate cannot be left unpinned (Acceptance 2).
+# script, a program pnpm starts, or text listed below. Anything else it finds is red. It does not find
+# pnpm started through a variable or split from its script by a line break, nor `npm run` and
+# `node --run`; none is in use (Acceptance 2).
 callers() { # <root>
   node --input-type=module - "$1" <<'JS'
 import { execFileSync } from 'node:child_process';
@@ -249,7 +259,7 @@ const judge = (f, words, raw) => {
   if (!TEXT.has(`${f}|${raw}`)) problems.push(`${f}: \`${raw}\` runs a script the pin does not hold`);
 };
 for (const [f, t] of sources) {
-  const code = t.split('\n').map((l) => (/^\s*(?:#|\/\/|\*|\/\*)/.test(l) ? '' : l)).join('\n');
+  const code = t.split('\n').map((l) => (/^\s*(?:#|\/\/|\*(?:[\s/]|$)|\/\*)/.test(l) ? '' : l)).join('\n');
   for (const { index } of code.matchAll(START)) {
     seen += 1;
     const rest = code.slice(index);
@@ -294,27 +304,30 @@ planted 'filtered, after &&' $CI '          cd x && pnpm --filter web newgate'
 planted 'a script pinned in another workspace only' $CI '          pnpm --filter web db:verify'
 planted 'an unknown workspace' $CI '          pnpm --filter nope test'
 planted 'a name in a variable' $CI '          pnpm "$SCRIPT"'
+planted 'a case arm' $CI '            *) pnpm newgate ;;'
 planted 'pnpm run' $CI '          pnpm run newgate'
 planted 'a hook' .husky/pre-push 'pnpm newgate'
 planted 'an argument list over two lines' .github/scripts/test-changed.mjs "spawnSync('pnpm', [
   'newgate']);"
 planted 'an argument list with no literal name' .github/scripts/test-changed.mjs "spawnSync('pnpm', [name]);"
 
-# CI's step: in `quality`, before anything sets pnpm up, exactly as written here, so no `if:` or
+# CI's step: the second step of `quality`, directly after the checkout, so before every step that can run
+# a package (Squawk's `npx` obeys a pull request's .npmrc). Exactly as written here, so no `if:` or
 # `continue-on-error:` can be added to it (or to the job) without editing this file too.
 step_ok() { # <ci.yml>
   node -e '
     const t = require("fs").readFileSync(process.argv[1], "utf8");
     const step = "\n      - name: Gate commands\n        run: node .github/scripts/check-gate-commands.mjs\n\n";
     const job = t.slice(t.indexOf("\n  quality:\n") + 1).split(/\n  (?=[\w-]+:\n)/)[0];
-    const at = job.indexOf(step), pnpm = job.indexOf("- name: Setup pnpm");
+    const starts = [...job.matchAll(/\n      - /g)].map((m) => m.index);
+    const checkout = job.startsWith("\n      - uses: actions/checkout@", starts[0]);
     const head = job.slice(0, job.indexOf("\n    steps:\n"));
     const gates = head.match(/^    (?:if|continue-on-error):.*$/gm) ?? [];
     const nightly = "    if: github.event_name != \x27schedule\x27"; // the one condition the job has
-    process.exit(at > 0 && pnpm > at && gates.length === 1 && gates[0] === nightly ? 0 : 1);
+    process.exit(checkout && job.startsWith(step, starts[1]) && gates.length === 1 && gates[0] === nightly ? 0 : 1);
   ' "$1"
 }
-if step_ok "$real/$CI"; then ok 'CI runs the guard before Setup pnpm, unconditionally'
+if step_ok "$real/$CI"; then ok 'CI runs the guard directly after the checkout, unconditionally'
 else bad 'CI does not run the guard as this test expects'; fi
 ci_red() { # <name> <sed expression>
   sed -E -e "$2" "$real/$CI" >"$tmp/ci.yml"
@@ -330,6 +343,10 @@ ci_red 'continue-on-error on the step' '/run: node .github.scripts.check-gate-co
 '
 ci_red 'an if: on the job' '/^  quality:$/a\
     if: false
+'
+ci_red 'a step between the checkout and the guard' '/^      - name: Gate commands$/i\
+      - run: npx --yes x\
+
 '
 ci_red 'the step removed' '/- name: Gate commands$/d'
 

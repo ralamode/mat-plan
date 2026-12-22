@@ -52,6 +52,13 @@ jobs:
           # uses fetch-depth: 0 on an 8.7MB repo, so this is precedent, not cost.
           fetch-depth: 0
 
+      # ── Gate commands (docs/plans/dx-narrow-verifier-list.md) ─────────────────
+      # The commands the manifests give CI match .github/scripts/gate-commands.json. Directly after the
+      # checkout, on every event: a later step (Squawk's `npx`) can run a pull request's code, which
+      # could rewrite this check. The self-test holds the position. Plain node + git, no install.
+      - name: Gate commands
+        run: node .github/scripts/check-gate-commands.mjs
+
       # ── The PR base, resolved once (docs/plans/ci-pr-base-merge-ref.md) ──────
       # The merge ref's first parent: the main this checkout was built from. NOT
       # the event payload's base SHA, which is main when the event was created and goes
@@ -310,12 +317,6 @@ jobs:
       # apps/web/test/server-actions.json. A whole-tree check, so it runs on pushes too.
       - name: Server Action check
         run: node .github/scripts/check-server-actions.mjs
-
-      # ── Gate commands (docs/plans/dx-narrow-verifier-list.md) ─────────────────
-      # The commands the manifests give CI match .github/scripts/gate-commands.json. Before `Setup
-      # pnpm`, so no manifest can affect the check that reads it; on every event.
-      - name: Gate commands
-        run: node .github/scripts/check-gate-commands.mjs
 
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1

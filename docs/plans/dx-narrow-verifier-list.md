@@ -52,10 +52,12 @@ literals that leave the list are named in that test instead, so its protection d
 It compares the manifests with a pinned copy, `.github/scripts/gate-commands.json`. Both match
 `.github/scripts/**`, so changing a pinned command means editing a verifier path, and that waits.
 Node built-ins only; it starts only `git`. `ci.yml`'s `quality` job calls it with `node` on every
-event, **before** `Setup pnpm`, so no manifest can affect the check that reads it.
+event, **directly after the checkout**: a later step can run a pull request's code (Squawk's `npx` obeys
+a committed `.npmrc`), and that code could rewrite the check before it ran.
 
 There are two pnpm roots: the repository's, and `.github/mermaid-check`, which CI installs by itself.
-Every rule is an allowlist: what the guard does not know is red. It fails when:
+Manifest paths, manifest keys and workspace-file lines are allowlists: what the guard does not know is
+red. Script names (rule 2) and config files (rule 7) are refused by name. It fails when:
 
 1. **A pinned script differs or is missing.** Pinned: every script a workflow, a guard script or a
    Husky hook runs through `pnpm`, and every script those run in turn, in each workspace.
@@ -78,8 +80,9 @@ Every rule is an allowlist: what the guard does not know is red. It fails when:
    pinned whole.
 6. **A workspace file holds a carriage return, a tab or a byte-order mark.** YAML also breaks a line
    at a lone CR.
-7. **A file pnpm or npm would obey appears anywhere:** `.npmrc`, `.pnpmfile.*`, `binding.gyp`,
-   `package.yaml`, `package.json5`, `pnpm-workspace.yml`, or a workspace file the pin does not name.
+7. **A file pnpm or npm would obey appears anywhere:** `.npmrc`, `.pnp.*`, `.pnpmfile.*`, `binding.gyp`,
+   `package.yaml`, `package.json5`, `pnpm-workspace.yml`, a workspace file the pin does not name, or any
+   committed path inside a `node_modules`. Names are compared after Unicode NFKC folding.
 8. **A file cannot be read or parsed, or is a symlink.** Never a pass. A missing or broken pin, or a
    failing `git`, exits 2.
 
@@ -94,6 +97,9 @@ Measured in scratch folders, with a script that exits 7, on pnpm 11.13.1 unless 
 | `devEngines.packageManager` naming pnpm 10.20.0                               | overrides `packageManager`                    |
 | `.pnpmfile.cjs`, `preinstall`, `pnpm:devPreinstall`                           | each ran at install                           |
 | `pre<name>`                                                                   | ran before the script                         |
+| a committed `.pnp.cjs` that exits 0                                           | `pnpm run` exits 0                            |
+| a committed `node_modules/.bin/node` that exits 0                             | `pnpm run` exits 0                            |
+| `script-shell` in `.npmrc`, then `npx` (npm, as Squawk's step runs it)        | the named program ran                         |
 | a `package.yaml` naming its package `web`                                     | `pnpm --filter web` ran its script as well    |
 
 **What it costs.** A change that is meant runs `--write`, which refreshes the values of what the pin
@@ -107,7 +113,13 @@ add a guard's self-test rarely conflict there; they can still conflict in `packa
   can replace the program a pinned command starts. The maintainer accepted this. The root lockfile
   and `eslint.config.mjs` were never on the list.
 - **`dependabot.yml` and the configs above** are watched by review alone, plus the partial checks the
-  table names.
+  table names. What each can do: a `vitest.config.*` can make the whole suite exit 0; `paths` in a
+  `tsconfig.json` can send an import `tsx` runs in `packages/db` to another file; `vercel.json` can
+  replace the build command. Hold-the-bar warns on only some of them.
+- **`exports`, `main` and `types` are free**, since ordinary package work edits them. A conditional
+  `exports` can give the app another file than the tests load, as a `tsconfig.json` can.
+- **Other jobs run `pnpm` without the guard:** `e2e`, `migrate-upgrade`, the mutation shards,
+  `pr-mermaid.yml`, `metrics.yml` and `signin-drift.yml`. A red `quality` stops the merge, not those runs.
 - **`quality` runs the PR's own copy of the guard.** A PR that edits the guard, its pin or the
   workflow touches a verifier path and waits, within the limits SECURITY.md already states for the
   `verifier-change` environment.
@@ -123,7 +135,7 @@ add a guard's self-test rarely conflict there; they can still conflict in `packa
 | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
 | `.github/verifier-paths`                                                          | the list above, and its header                                                                                      |
 | `.github/scripts/check-gate-commands.mjs`, its `.test.sh`, `gate-commands.json`   | new                                                                                                                 |
-| `.github/workflows/ci.yml`                                                        | one step in `quality`, before `Setup pnpm`                                                                          |
+| `.github/workflows/ci.yml`                                                        | one step in `quality`, directly after the checkout                                                                  |
 | `package.json`                                                                    | `gates:check`; in `verify:run`; the self-test in `guards:test`                                                      |
 | `run-base-verifiers.test.sh`, `verifier-label.test.sh`, `guard-verifiers.test.sh` | their sample paths that left the list become paths still on it; each gains a case that a manifest no longer matches |
 | `apps/web/test/action-wiring.test.ts`                                             | names the four literals that left the list                                                                          |
@@ -137,8 +149,9 @@ add a guard's self-test rarely conflict there; they can still conflict in `packa
    deletions, one check at a time; every one turned at least one case red.
 2. A self-test reads the workflows, guard scripts, hooks and pinned scripts for `pnpm` calls, in a
    command line or an argument list. Each must be a pinned script, a named program or a listed piece of
-   text; a form it cannot read is red. Ten planted callers prove it. Two sets of scripts started
-   through a variable are named by hand.
+   text; a call it finds and cannot read is red. Eleven planted callers prove it. Two sets of scripts
+   started through a variable are named by hand. It does not find a new call through a variable, one
+   split from `pnpm` by a line break, `npm run` or `node --run`; none is in use.
 3. Replayed over every commit on `main` since 2026-12-01 that touched a manifest, each against a pin
    written from its parent. Of those that changed only manifests, lockfiles and docs, the guard passes
    every one that changed neither a pinned script nor `allowBuilds`. **Result:** 8 of 9 pass; the ninth,
@@ -156,15 +169,31 @@ add a guard's self-test rarely conflict there; they can still conflict in `packa
 
 Checked by the author on pnpm 11.13.1 and 10.20.0 before each verdict.
 
-| Id                                                                                                                               | Verdict       | What changed                                                               |
-| -------------------------------------------------------------------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------- |
-| C1, S1 (P1): an older pnpm or `devEngines` switches off every pinned command                                                     | holds         | rules 3, 4 and 7                                                           |
-| C2 (P1): a line reader misses quoted, tagged, merged and indented keys                                                           | holds         | rule 5 is a line grammar, not a list of keys                               |
-| C3, S2 (P1): `.github/mermaid-check` is a second pnpm root, and its row was wrong                                                | holds         | pinned as a second root; the row is split in two                           |
-| C4 (P1): the scan for unpinned callers was under-specified                                                                       | holds         | acceptance 2; ten planted callers                                          |
-| C5 (P1): acceptance 3 contradicted rule 5                                                                                        | holds         | acceptance 3 reworded; a23c3079a must fail                                 |
-| C6 (P2): sample paths that leave the list                                                                                        | holds         | the three self-tests                                                       |
-| C7, S3, S4, S5, S8 (P2): names that shadow a program, other manifest keys, `binding.gyp`, the refused YAML forms, deploy scripts | hold          | rules 2, 3, 5 and 7                                                        |
-| C8, C9, C10 (P2): the cost, the Files table, testable wording                                                                    | hold          | the sections above                                                         |
-| S6 (P2): the Squawk step runs `npx` before the guard                                                                             | position kept | a red guard fails the same job, and the `.npmrc` refusal closes the bypass |
-| S7 (P2): the migration workflows do not run the guard                                                                            | holds         | "What it does not close"; a tech-debt row                                  |
+| Id                                                                                                                               | Verdict | What changed                                     |
+| -------------------------------------------------------------------------------------------------------------------------------- | ------- | ------------------------------------------------ |
+| C1, S1 (P1): an older pnpm or `devEngines` switches off every pinned command                                                     | holds   | rules 3, 4 and 7                                 |
+| C2 (P1): a line reader misses quoted, tagged, merged and indented keys                                                           | holds   | rule 5 is a line grammar, not a list of keys     |
+| C3, S2 (P1): `.github/mermaid-check` is a second pnpm root, and its row was wrong                                                | holds   | pinned as a second root; the row is split in two |
+| C4 (P1): the scan for unpinned callers was under-specified                                                                       | holds   | acceptance 2; ten planted callers                |
+| C5 (P1): acceptance 3 contradicted rule 5                                                                                        | holds   | acceptance 3 reworded; a23c3079a must fail       |
+| C6 (P2): sample paths that leave the list                                                                                        | holds   | the three self-tests                             |
+| C7, S3, S4, S5, S8 (P2): names that shadow a program, other manifest keys, `binding.gyp`, the refused YAML forms, deploy scripts | hold    | rules 2, 3, 5 and 7                              |
+| C8, C9, C10 (P2): the cost, the Files table, testable wording                                                                    | hold    | the sections above                               |
+| S6 (P2): the Squawk step runs `npx` before the guard                                                                             | holds   | first kept in place, wrongly: see D-S3 below     |
+| S7 (P2): the migration workflows do not run the guard                                                                            | holds   | "What it does not close"; a tech-debt row        |
+
+### Round 2 (the diff at 7148c10f1): correctness P0 0 · P1 0 · P2 6, security P0 0 · P1 3 · P2 4
+
+The author reproduced the three P1s on pnpm 11.13.1 and npm before each verdict.
+
+| Id                                                                                                   | Verdict    | What changed                                                                |
+| ---------------------------------------------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------- |
+| D-S1 (P1): a committed `.pnp.cjs` makes every pinned command exit 0                                  | holds      | rule 7 refuses `.pnp.*`                                                     |
+| D-S2 (P1): a committed file under `node_modules` replaces a command's program                        | holds      | rule 7 refuses any path inside one                                          |
+| D-S3 (P1): Squawk's `npx` can run the pull request's code before the guard                           | holds      | the step runs directly after the checkout, and the self-test holds it there |
+| D-S4, D-S7 (P2): the dropped configs' effect, and the jobs without the guard, were understated       | hold       | "What it does not close"                                                    |
+| D-S5 (P2): `exports`, `main` and `types` are free                                                    | not pinned | ordinary package work edits them; stated in "What it does not close"        |
+| D-S6 (P2): a look-alike letter passes on a Mac                                                       | holds      | names are folded first                                                      |
+| D-C1 (P2): the scan misses a `case` arm and four rarer forms                                         | holds      | the arm is found, with a planted case; the claim is narrowed for the rest   |
+| D-C2, D-C3 (P2): a case that could not fail, and rules with no case                                  | hold       | the case also changes a pinned script; five cases added                     |
+| D-C4, D-C5, D-C6 (P2): the `--write` advice, a list without this check, "every rule is an allowlist" | hold       | the guard's header and message, AGENTS.md, rule text                        |

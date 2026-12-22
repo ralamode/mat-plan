@@ -7,16 +7,19 @@
 //
 // The manifests are not verifier paths, so a dependency bump waits for nobody. This is what holds the
 // parts of them that could switch a check off: they must match gate-commands.json, which IS a
-// verifier path. CI calls it with `node` before `Setup pnpm`, so no manifest can affect the check
-// that reads it.
+// verifier path. CI calls it with `node` directly after the checkout, before any step that could run a
+// package's code or the pull request's npm settings, so nothing can rewrite the check first.
 //
-// 🔴 Every rule is an allowlist and fails closed: a manifest key, a workspace-file line or a config
-// file this script does not know is red, never skipped. pnpm reads YAML; this reads a small subset of
+// 🔴 Manifest paths, manifest keys and workspace-file lines are allowlists: what this script does not
+// know is red, never skipped. Script names and config file names are refused by name instead, so a
+// new one that pnpm obeys has to be added here. pnpm reads YAML; this reads a small subset of
 // it by line and refuses the rest, because each YAML form it does not know (a quoted key, a `<<`
 // merge, an indented root) can carry `scriptShell`, which makes every `pnpm run` pass.
 //
 // `--write` refreshes the values of what the pin already names. To pin another script, add its name
-// to the pin with an empty value first; to drop one, delete its line. The self-test fails when a
+// to the pin with an empty value first; to drop one, delete its line. A new manifest
+// goes in the pin first as `{ "keys": {}, "scripts": {} }`; a removed one's entry is deleted by hand.
+// The self-test fails when a
 // workflow, hook or guard starts running a script the pin does not hold.
 //
 // Not covered: a swapped dependency (an alias, an override, a lockfile edit) and the tools' own
@@ -30,7 +33,7 @@ import { basename } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
 const PIN = '.github/scripts/gate-commands.json';
-const FIX = `If you mean this change, run \`node .github/scripts/check-gate-commands.mjs --write\` and commit ${PIN}; the pull request then waits for the maintainer.`;
+const FIX = `If you mean this change, run \`node .github/scripts/check-gate-commands.mjs --write\` and commit ${PIN}; the pull request then waits for the maintainer. A new or removed manifest or script is first added to or deleted from the pin by hand (see this script's header).`;
 
 /** What a bump or ordinary package work edits. Every other top-level key is compared with the pin. */
 const FREE_KEYS = new Set([
@@ -59,9 +62,14 @@ const INSTALL_SCRIPTS = [
 const SHADOWING_SCRIPTS = ['commitlint', 'lint-staged', 'exec', 'audit'];
 /** Vercel's Next.js builder runs either one instead of `build`. */
 const DEPLOY_SCRIPTS = ['vercel-build', 'now-build'];
-/** Files pnpm or npm would obey, wherever they sit. None is needed today. */
+/**
+ * Files pnpm or npm would obey, wherever they sit. None is needed today. pnpm loads `.pnp.cjs` into
+ * every Node process it starts.
+ */
 const REFUSED_FILE =
-  /^(?:\.npmrc|\.?pnpmfile\..*|binding\.gyp|package\.ya?ml|package\.json5|pnpm-workspace\.yml)$/i;
+  /^(?:\.npmrc|\.pnp\..*|\.?pnpmfile\..*|binding\.gyp|package\.ya?ml|package\.json5|pnpm-workspace\.yml)$/i;
+/** A committed one can put its own `node` ahead of the real one, or run a hook at install. */
+const INSTALLED = /(?:^|\/)node_modules(?:\/|$)/i;
 const MANIFEST = /^package\.json$/i;
 const WORKSPACE_FILE = /^pnpm-workspace\.yaml$/i;
 
@@ -255,8 +263,11 @@ function readPin() {
 
 function check(pin) {
   for (const path of new Set(listFiles())) {
-    const name = basename(path);
-    if (REFUSED_FILE.test(name)) red(path, 'is a file pnpm or npm would obey');
+    // A Mac opens `.pnpm\uFB01le.cjs` (one letter, a ligature) as `.pnpmfile.cjs`; NFKC folds it to `fi`.
+    const plain = path.normalize('NFKC');
+    const name = basename(plain);
+    if (INSTALLED.test(plain)) red(path, 'is inside node_modules, which only an install may write');
+    else if (REFUSED_FILE.test(name)) red(path, 'is a file pnpm or npm would obey');
     else if (MANIFEST.test(name) && !Object.hasOwn(pin.manifests, path))
       red(path, 'is a manifest the pin does not name');
     else if (WORKSPACE_FILE.test(name) && !Object.hasOwn(pin.workspaceFiles, path))
