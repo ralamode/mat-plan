@@ -82,7 +82,8 @@ red. Script names (rule 2) and config files (rule 7) are refused by name. It fai
    at a lone CR.
 7. **A file pnpm or npm would obey appears anywhere:** `.npmrc`, `.pnp.*`, `.pnpmfile.*`, `binding.gyp`,
    `package.yaml`, `package.json5`, `pnpm-workspace.yml`, a workspace file the pin does not name, or any
-   committed path inside a `node_modules`. Names are compared after Unicode NFKC folding.
+   committed path inside a `node_modules`. Every part of a path is tested, since a folder named `.pnp.cjs` works as
+   the file does, after Unicode NFKC folding.
 8. **A file cannot be read or parsed, or is a symlink.** Never a pass. A missing or broken pin, or a
    failing `git`, exits 2.
 
@@ -197,3 +198,12 @@ The author reproduced the three P1s on pnpm 11.13.1 and npm before each verdict.
 | D-C1 (P2): the scan misses a `case` arm and four rarer forms                                         | holds      | the arm is found, with a planted case; the claim is narrowed for the rest   |
 | D-C2, D-C3 (P2): a case that could not fail, and rules with no case                                  | hold       | the case also changes a pinned script; five cases added                     |
 | D-C4, D-C5, D-C6 (P2): the `--write` advice, a list without this check, "every rule is an allowlist" | hold       | the guard's header and message, AGENTS.md, rule text                        |
+
+### Round 3 (the fixes only, at 8927bdc3c): security P0 0 · P1 1 · P2 1
+
+D-S2, D-S3 and D-S6 are closed. The author reproduced the P1 on pnpm 11.13.1 before the verdict.
+
+| Id                                                                                                                                             | Verdict | What changed                                                                                                      |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------- | ----------------------------------------------------------------------------------------------------------------- |
+| D-S1 (P1), partly closed: a folder named `.pnp.cjs` holding an `index.js` still passes                                                         | holds   | rule 7 tests every part of a path; three cases                                                                    |
+| E-S1 (P2): the self-test's step check misses a dash on its own line, and settings on the job or the workflow that would skip or empty the step | holds   | the dash is found, with a case; the rest is a tech-debt row, since such an edit is to a workflow and waits anyway |

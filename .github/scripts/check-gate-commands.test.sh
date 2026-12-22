@@ -194,6 +194,9 @@ for f in .npmrc apps/web/.npmrc .NPMRC .pnp.cjs .github/mermaid-check/.pnp.cjs .
 done
 expect 'a nested workspace file' 1 1 'is a workspace file the pin does not name' 'echo x >apps/web/pnpm-workspace.yaml'
 
+for f in .pnp.cjs/index.js .github/mermaid-check/.pnp.cjs/index.js .pnpmfile.cjs/index.js; do
+  expect "a folder in its place: $f" 1 1 'is a file pnpm or npm would obey' "mkdir -p $(dirname $f) && echo x >$f"
+done
 expect 'a config file named with a look-alike letter' 1 1 'is a file pnpm or npm would obey' 'echo x >".pnpm$(printf "\357\254\201")le.cjs"'
 for f in node_modules/.bin/node .github/mermaid-check/node_modules/.hooks/prepare apps/web/Node_Modules/x; do
   expect "a force-added $f" 1 1 'is inside node_modules' "echo node_modules >.gitignore && mkdir -p \"\$(dirname $f)\" && echo x >$f && git add -f $f"
@@ -319,7 +322,7 @@ step_ok() { # <ci.yml>
     const t = require("fs").readFileSync(process.argv[1], "utf8");
     const step = "\n      - name: Gate commands\n        run: node .github/scripts/check-gate-commands.mjs\n\n";
     const job = t.slice(t.indexOf("\n  quality:\n") + 1).split(/\n  (?=[\w-]+:\n)/)[0];
-    const starts = [...job.matchAll(/\n      - /g)].map((m) => m.index);
+    const starts = [...job.matchAll(/\n      -(?=\s)/g)].map((m) => m.index);
     const checkout = job.startsWith("\n      - uses: actions/checkout@", starts[0]);
     const head = job.slice(0, job.indexOf("\n    steps:\n"));
     const gates = head.match(/^    (?:if|continue-on-error):.*$/gm) ?? [];
@@ -346,6 +349,11 @@ ci_red 'an if: on the job' '/^  quality:$/a\
 '
 ci_red 'a step between the checkout and the guard' '/^      - name: Gate commands$/i\
       - run: npx --yes x\
+
+'
+ci_red 'the same, with its dash on a line of its own' '/^      - name: Gate commands$/i\
+      -\
+        run: npx --yes x\
 
 '
 ci_red 'the step removed' '/- name: Gate commands$/d'

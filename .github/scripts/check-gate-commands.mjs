@@ -64,7 +64,7 @@ const SHADOWING_SCRIPTS = ['commitlint', 'lint-staged', 'exec', 'audit'];
 const DEPLOY_SCRIPTS = ['vercel-build', 'now-build'];
 /**
  * Files pnpm or npm would obey, wherever they sit. None is needed today. pnpm loads `.pnp.cjs` into
- * every Node process it starts.
+ * every Node process it starts; as a folder too, so every part of a path is tested.
  */
 const REFUSED_FILE =
   /^(?:\.npmrc|\.pnp\..*|\.?pnpmfile\..*|binding\.gyp|package\.ya?ml|package\.json5|pnpm-workspace\.yml)$/i;
@@ -267,7 +267,8 @@ function check(pin) {
     const plain = path.normalize('NFKC');
     const name = basename(plain);
     if (INSTALLED.test(plain)) red(path, 'is inside node_modules, which only an install may write');
-    else if (REFUSED_FILE.test(name)) red(path, 'is a file pnpm or npm would obey');
+    else if (plain.split('/').some((part) => REFUSED_FILE.test(part)))
+      red(path, 'is a file pnpm or npm would obey');
     else if (MANIFEST.test(name) && !Object.hasOwn(pin.manifests, path))
       red(path, 'is a manifest the pin does not name');
     else if (WORKSPACE_FILE.test(name) && !Object.hasOwn(pin.workspaceFiles, path))
