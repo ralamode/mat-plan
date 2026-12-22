@@ -548,9 +548,31 @@ g reset -q --hard "$BASE"
 # The (c) mutants (H5): each is one from/to literal on a copy of the script. `from` must occur exactly
 # once (probe.mjs's rule) and the copy must compile, or the mutant proves nothing. Then the cases in
 # its red list must go RED and every other case stay green.
+# Each mutant runs in the background on its own copy of the scratch repo, at most 4 at a time, and
+# writes one `ok …` or `no …` line; mutants_report prints them in order after the last one.
 # mutant <name> <red cases, space-separated, in case order> <from> <to>
+MUTANTS=()
 mutant() {
+  MUTANTS+=("$1")
+  mutant_run "$@" >"$T/mutant-$1.out" &
+  [ $((${#MUTANTS[@]} % 4)) -ne 0 ] || wait
+}
+mutants_report() {
+  local name verdict text
+  wait
+  for name in "${MUTANTS[@]}"; do
+    verdict="" text=""
+    read -r verdict text <"$T/mutant-$name.out"
+    case "$verdict" in
+      ok) ok "$text" ;;
+      no) no "$text" ;;
+      *) no "mutant $name: ended without a result" ;;
+    esac
+  done
+}
+mutant_run() {
   local name="$1" want="$2" from="$3" to="$4" copy="$T/mutant-$1.mjs" got red
+  local R="$T/repo-$1" # c_cases and g read R, so this mutant's checkouts stay in its own copy
   if ! FROM="$from" TO="$to" SRC="$HERE/changed-scopes.mjs" OUT="$copy" node -e '
     const fs = require("node:fs");
     const s = fs.readFileSync(process.env.SRC, "utf8");
@@ -558,16 +580,20 @@ mutant() {
     if (n !== 1) { console.error(`from occurs ${n} times`); process.exit(1); }
     fs.writeFileSync(process.env.OUT, s.replace(process.env.FROM, () => process.env.TO));
   '; then
-    no "mutant $name: its from literal must occur exactly once"
+    echo "no mutant $name: its from literal must occur exactly once"
     return
   fi
   if ! node --check "$copy" 2>/dev/null; then
-    no "mutant $name: does not compile"
+    echo "no mutant $name: does not compile"
+    return
+  fi
+  if ! cp -Rp "$T/repo" "$R"; then
+    echo "no mutant $name: could not copy the scratch repo"
     return
   fi
   got="$(c_cases "$copy")"
   red="$(printf '%s\n' $got | grep -v '=ok$' | sed 's/=.*//' | tr '\n' ' ' | sed 's/ $//')"
-  [ "$red" = "$want" ] && ok "mutant $name: turns $want red, the rest stay green" || no "mutant $name: want red '$want', got red '$red'"
+  [ "$red" = "$want" ] && echo "ok mutant $name: turns $want red, the rest stay green" || echo "no mutant $name: want red '$want', got red '$red'"
 }
 # Ignoring relative specifiers hides every relative path to the data: C-7's import, C-11's require,
 # and C-5's unresolved RELATIVE specifier.
@@ -603,6 +629,7 @@ mutant c-blocks-before-lines "C-19" \
   "text.replace(/(^|[\\s;{}(),])\\/\\/.*\$/gm, '\$1').replace(/\\/\\*[\\s\\S]*?\\*\\//g, '')" "text.replace(/\\/\\*[\\s\\S]*?\\*\\//g, '').replace(/(^|[\\s;{}(),])\\/\\/.*\$/gm, '\$1')"
 mutant c-data-dir-config-excluded "C-18" \
   " && !/\/(?:package|tsconfig[^/]*)\.json\$/.test(f)" ""
+mutants_report
 
 # The mutants live here, never as markers in the shipped source.
 if grep -rln '@mutant' "$HERE" | grep -v '/changed-scopes\.test\.sh$'; then
