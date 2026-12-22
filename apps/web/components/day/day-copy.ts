@@ -121,8 +121,8 @@ export const DAY_COPY = {
   secHeader: 'Sec',
   minHeader: 'Min',
   /**
-   * What "+ Add set" says, worded as `setRemoved` is: one control's two sentences. The prototype's
-   * `day.announce.setAdded` ("{item}: set added") is the older wording.
+   * What "+ Add set" says, worded as `setRemoved` is, so adding and removing a set sound alike.
+   * The prototype's `day.announce.setAdded` ("{item}: set added") is the older wording.
    */
   setAdded: (item: string, n: number) => `Set ${n} of ${item} added.`,
   setLabel: (name: string, set: number) => `${name} set ${set}`,
