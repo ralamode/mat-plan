@@ -229,7 +229,8 @@ checkout, `../mat-plan-board/<milestone>/`, never in the repo and never in a mes
    waits, the session records its closing state, then cuts a new worktree and branch for the next one.
    At about 220k tokens it finishes the step it is on, writes its handoff and stops, and a new session
    starts from the contract, the lane brief and that record. The evidence above is why the limit is on
-   context.
+   context. A session that has read untrusted content does not take a next PR that needs private data
+   ([AGENTS.md](../AGENTS.md) → "Untrusted text").
 2. **No large session waits cold.** A session that expects to wait more than 50 minutes writes its
    handoff and stops. A session idle for an hour is replaced, not messaged: re-reading its whole
    context costs as much as forty ordinary requests.

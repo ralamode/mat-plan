@@ -59,7 +59,7 @@ its open findings. The dimensions each agent owns, when it runs:
 
 A dimension whose agent the risk table did not spawn is yours, read at the depth the diff needs; a
 P1 you find there is reported like any other, never a reason to add a lens. One exception: if it shows
-the change reaches a strict row, the change is strict and owes that row's lenses.
+the change reaches a strict row, the change is strict and owes that row's lenses and external read.
 
 The prompt only names the PR, the worktree and the base, e.g. _"Review PR #171, worktree `<path>`,
 diff `git diff <base>...HEAD`."_ Step 5 (verify before reporting) still applies to everything they

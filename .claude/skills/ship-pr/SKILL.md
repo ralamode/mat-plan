@@ -200,7 +200,8 @@ Then **sweep the other approved PRs**: this merge probably just put them in conf
 [keep-mergeable](../keep-mergeable/SKILL.md) for every open PR with a `## shipit` comment.
 
 **Then record it, and go on or stop.** Append the merge to the lane's status file. The session may
-start the lane's next PR, in a new worktree from a fresh `main`, while its context lasts; past about
+start the lane's next PR (this one merged, or shipit'd and only waiting), in a new worktree from a
+fresh `main`, while its context lasts; past about
 220k tokens it writes its handoff and stops ([parallel-work](../../../docs/parallel-work.md) →
 "Once lanes run: sessions and messages").
 

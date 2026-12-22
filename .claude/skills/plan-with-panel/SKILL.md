@@ -61,7 +61,7 @@ concurrently. The prompt only has to name the target: _"Review the plan at `docs
 (`Lens: 1` interaction · `Lens: 2` a11y/360px · `Lens: 3` trust); for any other UI change, once with
 all three sub-lenses, spawned `effort: medium`.
 
-A one-off lens with an inline prompt (perf/CWV for a heavy page) counts toward the three and may replace only `architecture-` or `correctness-reviewer`; name the lens it replaces.
+A one-off lens with an inline prompt (perf/CWV for a heavy page) counts toward the three and may replace only `architecture-` or `correctness-reviewer`; name the lens it replaces. On a low-risk change it never replaces the one lens.
 
 **Claims about third-party behaviour cite the source at the pinned version**, not its README. On
 DX-1 that rule turned "read-only by default" into "writes the job token into `.git/config`".
