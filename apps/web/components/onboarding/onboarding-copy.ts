@@ -149,6 +149,8 @@ export const NO_HOUSEHOLD_COPY = {
    */
   subhead: 'Nothing is linked to this account.',
   heading: 'No group for this account',
+  /** Before the signed-in address (`signed-in-as-line.tsx`): which account "this account" is. */
+  signedInAs: 'Signed in as',
   what: `A group is where ${APP_NAME} keeps a set of athletes and their logs. This account isn’t in one, so this screen has nothing to show. That is about the account, not about anyone’s training history.`,
   /**
    * The only cause the reader can fix alone.
