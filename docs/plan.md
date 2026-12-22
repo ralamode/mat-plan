@@ -2900,7 +2900,9 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     3. The scheduled job that runs the erase. It is the app's first automated write to production, so
        it gets its own plan and the security lens.
     4. Who is told that a deletion is pending, and by what channel, and whether another member or a
-       second owner sees it or can cancel it.
+       second owner sees it or can cancel it. ⚠️ _2026-12-18:_ by hand today, a household's deletion
+       tells every other owner and each adult athlete who is not an owner, by email, and each may
+       object (maintainer, 2026-12-17); the in-app version keeps at least that.
   - **Kept as they are:** an adult athlete's own erasure, which each owner is told about and none can
     cancel (the notice's rule); deletion stays web-only for a native client
     ([ADR 0010](./decisions/0010-api-transports.md), household admin); the owner check goes through

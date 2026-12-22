@@ -1,0 +1,46 @@
+# Label a pull request that changes a verifier (docs/plans/dx-verifier-label-and-hook.md (i)).
+#
+# Any pull request into main whose changed files (both names of a rename) match a path in
+# .github/verifier-paths gets the `verifier-change` label, on open, push, reopen, retarget and label
+# removal. CI adds the label and never removes it. verifiers.yml is unchanged: this is its own
+# workflow and concurrency group, so a `verifiers` run parked on the maintainer's approval never
+# holds this job back.
+#
+# Threat model: `pull_request_target` runs main's copy of this file with a token that may write to
+# pull requests. So the job checks out only main (no `ref:`, no credentials kept), reads the pull
+# request only through the API (file names, as data, matched by main's verifier-paths.mjs), and runs
+# one fixed POST whose inputs are a digit-checked number and a literal. No secret, cache, artifact,
+# install or setup step, and no `${{ }}` outside the lines below. verifier-label.test.sh lints all of
+# it as an allowlist.
+#
+# GitHub blocks `pull_request_target` on public repositories by default (since 2026-12-02): this runs
+# nothing until an Actions policy allows the trigger for this file (SECURITY.md → Supply chain).
+#
+# A label added with GITHUB_TOKEN starts no workflow run, so `labeled` is not a trigger and there is
+# no loop. `cancel-in-progress: true` is safe: nothing here waits, and the POST is idempotent.
+name: verifier-label
+on:
+  pull_request_target:
+    branches: [main]
+    types: [opened, synchronize, reopened, edited, unlabeled]
+permissions: {}
+concurrency:
+  group: verifier-label-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  label:
+    name: label
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: verifiers
+          persist-credentials: false
+      - name: Label a verifier change
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: bash verifiers/.github/scripts/verifier-label.sh

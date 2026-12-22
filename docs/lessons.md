@@ -782,6 +782,15 @@ same-origin` (`REFERRER_POLICY`); never `serverActions.allowedOrigins: ['null']`
 
 ## CI / secrets
 
+- **A workflow on `pull_request_target` never runs, and nothing on the PR says so: its run ends in
+  `startup_failure` with no jobs, so `gh pr checks` does not list it.** → GitHub blocks
+  that event on public repositories by default since 2026-12-02; an Actions policy (Settings →
+  Actions → Policies) must allow it. `verifiers.yml` merged with a full self-test and failed all 34 of
+  its runs: the self-test ran the scripts and linted the YAML, and neither asks GitHub. → **Probe a new
+  event trigger on GitHub before its PR merges**: a do-nothing workflow on that event, in a throwaway
+  public repository when it only runs from the default branch. After the merge, read
+  `gh run list --workflow <file>`, not the PR's checks. (#1119; 2026-12-18.)
+
 - **`quality` turns red on its next run, on `main` and on any open PR, on a change that touched no
   dependency, with `check-audit: 1 high/critical production advisory(ies): <package> (GHSA-…)`.**
   → An advisory was newly published against a package already in the production tree. `audit:check`
