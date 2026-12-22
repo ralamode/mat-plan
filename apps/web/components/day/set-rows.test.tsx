@@ -259,7 +259,8 @@ describe('set rows, PREVIOUS and Add set, per set', () => {
     pushUps.rows = pushUps.rows.filter((r) => r.set !== last);
     await act(async () => control.setPlan(next));
     expect(setTick(el(), 'Push-ups', last).getAttribute('aria-pressed')).toBe('false');
-    expect(within(el()).queryByRole('button', { name: DAY_COPY.addSetTo('Push-ups') })).toBeNull();
+    // It was stored, so it does not hold "+ Add set" back.
+    expect(within(el()).getByRole('button', { name: DAY_COPY.addSetTo('Push-ups') })).toBeTruthy();
     await press(setTick(el(), 'Push-ups', last));
     expect(control.actions.retickRow).toHaveBeenCalledTimes(1);
   });
@@ -496,9 +497,45 @@ describe('L7: "Remove set n" on an added set never logged (chunk 3a L1-5)', () =
     await press(setTick(pushUps(), PUSH_UPS, added));
     expect(setTick(pushUps(), PUSH_UPS, added).getAttribute('aria-pressed')).toBe('false');
     expect(bodyRows(pushUps())).toHaveLength(added);
-    // Neither button: its ✓ re-ticks it.
+    // Its ✓ re-ticks it, so no Remove; it was stored, so it does not hold "+ Add set" back.
     expect(removeSet()).toBeNull();
+    expect(addSet()).toBeTruthy();
+  });
+
+  it('after an extra set is un-ticked, "+ Add set" adds the next number, one at a time', async () => {
+    mount(todayTwoPrograms);
+    await addOne();
+    await press(setTick(pushUps(), PUSH_UPS, added));
+    await press(setTick(pushUps(), PUSH_UPS, added));
+
+    await press(addSet()!);
+    expect(bodyRows(pushUps())).toHaveLength(added + 1);
+    expect(document.activeElement).toBe(setField(pushUps(), PUSH_UPS, added + 1, SPOKEN.reps));
+    // The new one was never stored: it waits for its ✓, and can be removed.
     expect(addSet()).toBeNull();
+    await press(
+      within(pushUps()).getByRole('button', {
+        name: DAY_COPY.removeSetLabel(PUSH_UPS, added + 1),
+      }),
+    );
+    expect(bodyRows(pushUps())).toHaveLength(added);
+    expect(document.activeElement).toBe(addSet());
+  });
+
+  it('"+ Add set" stays in place while an un-ticked extra set is ticked back', async () => {
+    const { hold } = mountHeld(todayTwoPrograms);
+    await addOne();
+    await press(setTick(pushUps(), PUSH_UPS, added));
+    await press(setTick(pushUps(), PUSH_UPS, added));
+    const button = addSet();
+    expect(button).toBeTruthy();
+
+    hold.gate = held();
+    await press(setTick(pushUps(), PUSH_UPS, added));
+    expect(addSet()).toBe(button);
+    await hold.gate.resolve();
+    expect(setTick(pushUps(), PUSH_UPS, added).getAttribute('aria-pressed')).toBe('true');
+    expect(addSet()).toBe(button);
   });
 
   it('is not offered after another phone un-ticks the set, once the page has shown it logged', async () => {
@@ -520,6 +557,7 @@ describe('L7: "Remove set n" on an added set never logged (chunk 3a L1-5)', () =
     expect(setTick(pushUps(), PUSH_UPS, added).getAttribute('aria-pressed')).toBe('false');
     expect(control.actions.untickRow).not.toHaveBeenCalled();
     expect(removeSet()).toBeNull();
+    expect(addSet()).toBeTruthy();
   });
 
   it('is not offered while its ✓ is saving', async () => {
