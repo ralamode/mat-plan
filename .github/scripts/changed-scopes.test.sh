@@ -88,6 +88,9 @@ case_ "a migration-only change runs the mutations and the upgrade apply, not the
 mkdir -p "$R/packages/shared/src" && printf 'x\n' >"$R/packages/shared/src/x.ts"
 case_ "a packages/shared change leaves the mutations to main" "false true true true true"
 
+printf 'export const batch01 = [2];\n' >"$R/$CAT/data/batch-01.ts"
+case_ "catalog data on a pull request skips only the mutations" "false true true true true"
+
 mkdir -p "$R/.github/workflows" && printf 'name: x\n' >"$R/.github/workflows/x.yml"
 case_ "a workflow other than ci.yml leaves only the mutations to main" "false true true true true"
 

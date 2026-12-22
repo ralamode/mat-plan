@@ -13,7 +13,7 @@ matrix runs `--shard i/n`, each shard writes a `--report`, and `mutations-total`
 that together they ran every patch exactly once (on a narrowed main run, `--selected`: the selected patches and every race patch). `changed-scopes.mjs` runs the shards on a PR that changes
 `packages/db`, a file some patch edits (`--list-paths`), the lockfile, `pnpm-workspace.yaml`, the root `.npmrc`, the root or `packages/shared`
 `package.json`, or what runs the proof (`PROOF_FILES`). The rest of `packages/shared`, the other manifests and tsconfigs and the other non-inert
-`.github/` files are left to `main`, whose push runs every patch: [plan](../../../../docs/plans/dx-18-mutations-on-database-prs.md). Locally, run what you are writing: `pnpm --filter @mat-plan/db db:mutations --only 335`
+`.github/` files are left to `main`, whose push runs every patch (except for catalog data nothing in the proof reaches): [plan](../../../../docs/plans/dx-18-mutations-on-database-prs.md). Locally, run what you are writing: `pnpm --filter @mat-plan/db db:mutations --only 335`
 (a number, a range such as `330-335`, or text in the file name; a comma-separated list of these is their union). Main's narrowed run, `--list-targets`, `--selected` and the nightly: [plan](../../../../docs/plans/dx-18-affected-mutations-on-main.md).
 
 **Two gates** (Beta 1 G1 chunk 2w, 2w0). Most patches turn `db:verify` (PGlite) red. A mutation only

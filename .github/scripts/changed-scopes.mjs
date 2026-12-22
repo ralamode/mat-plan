@@ -31,7 +31,8 @@
  * - **A pull request runs the mutation proof only for the database layer**
  *   (docs/plans/dx-18-mutations-on-database-prs.md): the triggers minus `MAIN_ONLY`, plus the files
  *   that run the proof (`PROOF_FILES`) and every file a patch edits. What it leaves out, the push that
- *   merges it proves: main keeps the whole trigger list, so it runs every patch. The `mutations-plan`
+ *   merges it proves: main keeps the whole trigger list, so it runs every patch (except for catalog
+ *   data that nothing in the proof reaches, which triggers nowhere). The `mutations-plan`
  *   job then says so in its run summary.
  *
  * - **On `main`** (docs/plans/dx-18-affected-mutations-on-main.md): a `push` or `schedule` run of
@@ -81,7 +82,8 @@ export const INERT = [
 
 /**
  * A change here can alter what a mutation patch applies to, or what runs the gate. `.github/` is not
- * listed: a workflow or script there runs every flag (`touchesWorkflowsOrScriptsIn`), and an `INERT`
+ * listed: a workflow or script there runs every flag (`touchesWorkflowsOrScriptsIn`), except that a
+ * pull request runs the mutations only for one in `PROOF_FILES`; and an `INERT`
  * file there (a template, SECURITY.md, the Mermaid parser, an image) is neither what a patch applies
  * to nor what runs the gate. A `package.json` or `tsconfig` under `.github/` still triggers below.
  */

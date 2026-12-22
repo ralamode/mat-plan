@@ -192,3 +192,16 @@ step to close, which shows that it works.
 | S2-P2-1 "any marker included" contradicts the accepted residual                           | applied                     | D3, Files |
 | S2-P2-2 comment order is not commit order                                                 | applied: every red commit   | D6        |
 | S2-P2-3 the commit parse and the paging were unspecified                                  | applied                     | D6        |
+
+**The build's diff, 2026-12-22, on bdc117025.** `correctness-reviewer` P0 0 · P1 0 · P2 3;
+`security-reviewer` P0 0 · P1 0 · P2 3. Both lenses closed C2-P1-1, and both confirmed that the
+`gitleaks` job, dropped by accident in the build commit, is back and identical to `main`'s.
+
+| Finding                                                                        | Verdict | Where                                    |
+| ------------------------------------------------------------------------------ | ------- | ---------------------------------------- |
+| D-C-P2-1 no test held `run_upgrade` for catalog data on a pull request         | applied | the self-test                            |
+| D-C-P2-2 nothing ties the red issue's wording to the text the close step reads | filed   | tech debt                                |
+| D-C-P2-3 three passages were untrue for catalog data or a pull request         | applied | changed-scopes.mjs, the mutations README |
+| D-S-P2-1 the reworded residual overstated the proof before a merge             | applied | SECURITY.md                              |
+| D-S-P2-2 a nightly's close can race a push's red report                        | filed   | tech debt                                |
+| D-S-P2-3 the derived list does not see a local composite action                | filed   | tech debt                                |
