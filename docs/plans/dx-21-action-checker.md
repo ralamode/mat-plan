@@ -199,6 +199,9 @@ entry can send `@/app/p/mutation-entry` to another file in production while the 
 _Added by the build's review: `.babelrc*` and `babel.config.*`, which do the same and are also red in the
 script, as a file or a folder; `apps/web/vercel.*`, which can set the build command; and the `tsconfig.json` of
 `packages/shared` and `packages/db`, which the helper walk resolves with._
+_Narrowed 2026-12-22 ([dx-narrow-verifier-list.md](./dx-narrow-verifier-list.md)): the configs in the two
+lists above and `mutating-actions.ts` left the list; the checker and its tests stay. `action-wiring.test.ts` names
+the four literal paths that left, so no test may mock them._
 `verifier-paths.mjs` escapes `[` and `]`, so `[profileId]` is literal; a self-test case pins that. The
 per-module tests and registries stay off the list, since every feature PR edits them.
 

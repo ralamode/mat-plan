@@ -1,7 +1,7 @@
 # DX — dependency bumps stop waiting for the maintainer; the commands CI runs are pinned
 
 _Amends [dx-verifier-integrity.md](./dx-verifier-integrity.md) (b) and its Decided 1. Decided by the
-maintainer, 2026-12-22. Status: plan in review. Written against the list as #1140 (the Server Action
+maintainer, 2026-12-22. Status: built in the same pull request. Written against the list as #1140 (the Server Action
 boundary matrix) left it on `main` at 7ab7ceed0._
 
 ## Goal
@@ -34,90 +34,137 @@ Roadmap alignment (2026-12-22): advances no `docs/plan.md` row; ops work (`tech-
 
 **Dropped:**
 
-| Path                                                                                        | What an unapproved change could do                                                     | What still watches it                                       |
-| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
-| `package.json`, `apps/*/package.json`, `packages/*/package.json`                            | make `pnpm test` run `true`                                                            | the new guard; review                                       |
-| `pnpm-workspace.yaml`                                                                       | one line (`scriptShell`) makes every `pnpm run` pass; allow a package's install script | the new guard; review                                       |
-| `.github/dependabot.yml`                                                                    | shorten the 7-day cooldown, or stop ignoring a version                                 | review                                                      |
-| the rest of `.github/mermaid-check/**`                                                      | swap a dependency of an advisory check, which `gh-post.mjs` also runs locally          | review                                                      |
-| #1140's `vitest.config.*`, three `tsconfig.json`, `next.config.*`, Babel and Vercel configs | exclude a test, or loosen a type check                                                 | hold-the-bar's warning where it lists the file; review      |
-| #1140's `mutating-actions.ts`                                                               | drop an action from the module list                                                    | `mutating-actions.test.ts`, which stays on the list; review |
+| Path                                                                                        | What an unapproved change could do                                                                                                                                | What still watches it                                                                                           |
+| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| `package.json`, `apps/*/package.json`, `packages/*/package.json`                            | make `pnpm test` run `true`                                                                                                                                       | the new guard; review                                                                                           |
+| `pnpm-workspace.yaml`                                                                       | one line (`scriptShell`) makes every `pnpm run` pass; allow a package's install script                                                                            | the new guard; review                                                                                           |
+| `.github/mermaid-check/`'s `package.json` and `pnpm-workspace.yaml`                         | make the diagram check pass; end its 7-day release-age wait; add an install script, which would run on a developer's machine too (`gh-post.mjs` uses this folder) | the new guard, which pins its scripts and its whole workspace file; review                                      |
+| `.github/mermaid-check/pnpm-lock.yaml`                                                      | swap one of the diagram check's packages, in CI and on that machine                                                                                               | review                                                                                                          |
+| `.github/dependabot.yml`                                                                    | shorten the 7-day cooldown on updates, stop ignoring a version, or stop updates altogether                                                                        | review                                                                                                          |
+| #1140's `vitest.config.*`, three `tsconfig.json`, `next.config.*`, Babel and Vercel configs | exclude a test, loosen a type check, or build other code than the tests load                                                                                      | hold-the-bar's warning where it lists the file; the Server Action check, which refuses any Babel config; review |
+| #1140's `mutating-actions.ts`                                                               | drop an action from the module list                                                                                                                               | `mutating-actions.test.ts`, which stays on the list; review                                                     |
 
-`action-wiring.test.ts` takes the files no test may mock from the list's literal paths. The literals
-that leave the list are named in that test instead, so its protection does not shrink.
+`action-wiring.test.ts` takes the files no test may mock from the list's literal paths. The four
+literals that leave the list are named in that test instead, so its protection does not shrink.
 
 ## The guard: `.github/scripts/check-gate-commands.mjs`
 
 It compares the manifests with a pinned copy, `.github/scripts/gate-commands.json`. Both match
 `.github/scripts/**`, so changing a pinned command means editing a verifier path, and that waits.
-Node built-ins only; `ci.yml`'s `quality` job calls it with `node` on every event, **before** `Setup
-pnpm`, so no manifest can affect the check that reads it. It fails when:
+Node built-ins only; it starts only `git`. `ci.yml`'s `quality` job calls it with `node` on every
+event, **before** `Setup pnpm`, so no manifest can affect the check that reads it.
+
+There are two pnpm roots: the repository's, and `.github/mermaid-check`, which CI installs by itself.
+Every rule is an allowlist: what the guard does not know is red. It fails when:
 
 1. **A pinned script differs or is missing.** Pinned: every script a workflow, a guard script or a
    Husky hook runs through `pnpm`, and every script those run in turn, in each workspace.
-2. **A script runs beside a pinned one without being pinned:** `pre<name>` or `post<name>` of a
-   pinned script, or an install-time script (`preinstall`, `install`, `postinstall`, `preprepare`,
-   `prepare`, `postprepare`, `pnpm:devPreinstall`). Any other new script is free.
-3. **The set of workspaces changes:** a manifest under a workspace folder that the pin does not
-   name, a changed `name`, or a `package.yaml` / `package.json5`. `pnpm --filter web` picks by name.
-4. **`packageManager` is not `pnpm@` and a plain version.** The version itself may move.
-5. **`pnpm-workspace.yaml` has a top-level key other than** `packages`, `catalog`, `allowBuilds` and
-   `overrides`, each once and in block form; or its `packages` or `allowBuilds` entries differ from the
-   pin. `catalog` and `overrides` entries stay free: those are the bumps.
-6. **`pnpm-workspace.yaml` holds a line break other than LF, or a byte-order mark.** The guard reads
-   lines without a YAML parser, and YAML also breaks a line at a lone CR.
-7. **A `.pnpmfile.*` exists** at the root. pnpm runs it at install.
-8. **A file cannot be read or parsed.** Never a pass.
+2. **A script would run beside, before or instead of a pinned command:** `pre<name>` or `post<name>`
+   of a pinned script; an install-time script (`preinstall`, `install`, `postinstall`, `preprepare`,
+   `prepare`, `postprepare`, `pnpm:devPreinstall`); a script named like a program `pnpm` starts
+   (`commitlint`, `lint-staged`, `exec`, `audit`); `vercel-build` or `now-build`, which replace
+   `build` on deploy. Any other new script is free.
+3. **A manifest is new, missing, or has a key the pin does not hold.** The dependency blocks,
+   `version`, `description`, `main`, `types` and `exports` are free. Every other key (`name`,
+   `engines`, `lint-staged`, …) must equal the pin, and an unknown one (`devEngines`, `prettier`) is
+   refused.
+4. **`packageManager` is not the pinned major of pnpm, at or above the pinned version.** pnpm 10
+   obeys settings that pnpm 11 ignores.
+5. **A line of the root `pnpm-workspace.yaml` is not one of the known forms.** Four top-level blocks
+   (`packages`, `catalog`, `allowBuilds`, `overrides`), each once; under them one plain or quoted
+   entry a line, no name twice. A quoted, tagged or merged key, a flow map, a block scalar and an
+   indented file are each refused. `packages` and `allowBuilds` must equal the pin; `catalog` and
+   `overrides` entries are free, since those are the bumps. The diagram check's workspace file is
+   pinned whole.
+6. **A workspace file holds a carriage return, a tab or a byte-order mark.** YAML also breaks a line
+   at a lone CR.
+7. **A file pnpm or npm would obey appears anywhere:** `.npmrc`, `.pnpmfile.*`, `binding.gyp`,
+   `package.yaml`, `package.json5`, `pnpm-workspace.yml`, or a workspace file the pin does not name.
+8. **A file cannot be read or parsed, or is a symlink.** Never a pass. A missing or broken pin, or a
+   failing `git`, exits 2.
 
-Measured on pnpm 11.13.1, in scratch folders, with a script that exits 7:
+Measured in scratch folders, with a script that exits 7, on pnpm 11.13.1 unless the row says otherwise:
 
-| Change                                                     | Result                                     |
-| ---------------------------------------------------------- | ------------------------------------------ |
-| `scriptShell: /usr/bin/true` in `pnpm-workspace.yaml`      | `pnpm run` exits 0                         |
-| the same key after a lone CR inside a comment              | exits 0, and a line-based read misses it   |
-| `.pnpmfile.cjs`, `preinstall`, `pnpm:devPreinstall`        | each ran at install                        |
-| `pre<name>`                                                | ran before the script                      |
-| a `package.yaml` naming its package `web`                  | `pnpm --filter web` ran its script as well |
-| `script-shell` in `.npmrc`; a `pnpm` key in `package.json` | no effect: still exits 7, so not guarded   |
+| Change                                                                        | Result                                        |
+| ----------------------------------------------------------------------------- | --------------------------------------------- |
+| `scriptShell: /usr/bin/true` in `pnpm-workspace.yaml`                         | `pnpm run` exits 0                            |
+| the same key quoted, through a `<<` merge, or in a file indented by one space | exits 0 each time                             |
+| the same key after a lone CR inside a comment                                 | exits 0, and a line-based read misses it      |
+| `script-shell` in `.npmrc`                                                    | no effect on pnpm 11; exits 0 on pnpm 10.20.0 |
+| `devEngines.packageManager` naming pnpm 10.20.0                               | overrides `packageManager`                    |
+| `.pnpmfile.cjs`, `preinstall`, `pnpm:devPreinstall`                           | each ran at install                           |
+| `pre<name>`                                                                   | ran before the script                         |
+| a `package.yaml` naming its package `web`                                     | `pnpm --filter web` ran its script as well    |
 
-`--write` regenerates the pin, for a change that is meant.
+**What it costs.** A change that is meant runs `--write`, which refreshes the values of what the pin
+already names, and commits the pin; that pull request waits. A newly pinned script is added to the pin
+by hand first. The long `a && b` chains are pinned one command a line, so two pull requests that each
+add a guard's self-test rarely conflict there; they can still conflict in `package.json`, as today.
 
 ## What it does not close
 
 - **A swapped dependency.** `"vitest": "npm:something-else"`, an `overrides` entry or a lockfile edit
-  can replace the program a pinned command starts. The maintainer accepted this. The lockfile and
-  `eslint.config.mjs` were never on the list.
-- **The configs above** are watched by review alone, plus hold-the-bar's warning where it applies.
+  can replace the program a pinned command starts. The maintainer accepted this. The root lockfile
+  and `eslint.config.mjs` were never on the list.
+- **`dependabot.yml` and the configs above** are watched by review alone, plus the partial checks the
+  table names.
 - **`quality` runs the PR's own copy of the guard.** A PR that edits the guard, its pin or the
   workflow touches a verifier path and waits, within the limits SECURITY.md already states for the
   `verifier-change` environment.
+- **The migration workflows do not run it.** `migrate.yml` and `migrate-preview.yml` call `pnpm`
+  scripts after a merge; the guard has run on the pull request and runs again in `main`'s own CI, but
+  those two workflows do not wait for either. A tech-debt row.
 - **A merge of `main` into a PR on a listed path still waits again.** GitHub starts a new `verifiers`
   run for the new head, and each run needs its own approval. Unchanged here.
 
 ## Files
 
-| File                                                                              | Change                                                                                                                            |
-| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `.github/verifier-paths`                                                          | the list above                                                                                                                    |
-| `.github/scripts/check-gate-commands.mjs`, its `.test.sh`, `gate-commands.json`   | new                                                                                                                               |
-| `.github/workflows/ci.yml`                                                        | one step in `quality`, before `Setup pnpm`                                                                                        |
-| `package.json`                                                                    | `gates:check`; in `verify:run`; the self-test in `guards:test`                                                                    |
-| `run-base-verifiers.test.sh`, `verifier-label.test.sh`, `guard-verifiers.test.sh` | a manifest is their sample verifier path: it becomes a path still listed, and each gains a case that a manifest no longer matches |
-| `apps/web/test/action-wiring.test.ts`                                             | names the literals that left the list                                                                                             |
-| `dx-verifier-integrity.md`, `dx-21-action-checker.md`, `SECURITY.md`, `AGENTS.md` | the list as it now is; the new gate and its limits                                                                                |
+| File                                                                              | Change                                                                                                              |
+| --------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| `.github/verifier-paths`                                                          | the list above, and its header                                                                                      |
+| `.github/scripts/check-gate-commands.mjs`, its `.test.sh`, `gate-commands.json`   | new                                                                                                                 |
+| `.github/workflows/ci.yml`                                                        | one step in `quality`, before `Setup pnpm`                                                                          |
+| `package.json`                                                                    | `gates:check`; in `verify:run`; the self-test in `guards:test`                                                      |
+| `run-base-verifiers.test.sh`, `verifier-label.test.sh`, `guard-verifiers.test.sh` | their sample paths that left the list become paths still on it; each gains a case that a manifest no longer matches |
+| `apps/web/test/action-wiring.test.ts`                                             | names the four literals that left the list                                                                          |
+| `dx-verifier-integrity.md`, `dx-21-action-checker.md`, `SECURITY.md`, `AGENTS.md` | the list as it now is; the new gate and its limits                                                                  |
+| `docs/changelog/`                                                                 | the fragment                                                                                                        |
 
 ## Acceptance
 
-1. Each of the eight failures has a self-test case that goes red when its rule is deleted, and the
-   measured bypasses above are cases.
-2. A self-test reads the workflows, guard scripts and hooks for `pnpm` calls and fails if one runs a
-   script the pin does not hold, so a new gate cannot be left unpinned.
-3. Replayed over the manifest-only commits since 2026-12-01, the guard passes every one that changed
-   no script.
+1. Each of the eight rules has self-test cases that go red when the rule is deleted from a copy of the
+   guard, and each measured bypass above is a case or is refused with its file. **Result:** 24
+   deletions, one check at a time; every one turned at least one case red.
+2. A self-test reads the workflows, guard scripts, hooks and pinned scripts for `pnpm` calls, in a
+   command line or an argument list. Each must be a pinned script, a named program or a listed piece of
+   text; a form it cannot read is red. Ten planted callers prove it. Two sets of scripts started
+   through a variable are named by hand.
+3. Replayed over every commit on `main` since 2026-12-01 that touched a manifest, each against a pin
+   written from its parent. Of those that changed only manifests, lockfiles and docs, the guard passes
+   every one that changed neither a pinned script nor `allowBuilds`. **Result:** 8 of 9 pass; the ninth,
+   a23c3079a, changed `allowBuilds` and fails, as it must. Of the 20 that also changed other files, 12
+   fail: 9 on `guards:test`, whose pull requests touch a verifier path anyway, 2 on a new key or
+   `allowBuilds`, and 1 on the then-new diagram-check folder.
 4. A version bump, a new dependency, a `catalog` or `overrides` edit and a new unpinned script pass.
-5. A PR touching only a manifest gets no `verifier-change` label and no approval wait; one touching
-   `gate-commands.json` gets both.
+5. The path matcher, the label script and the local hook each answer "not a verifier path" for a
+   manifest and "verifier path" for `gate-commands.json` or another path still listed (self-tests).
+   After the merge, the next dependency pull request shows a `verifiers` run that does not wait.
 
 ## Review-response log
 
-Lenses owed (AGENTS.md → Review by risk, CI and guards): correctness, security. None has run yet.
+### Round 1 (this plan): correctness P0 0 · P1 5, security P0 0 · P1 2
+
+Checked by the author on pnpm 11.13.1 and 10.20.0 before each verdict.
+
+| Id                                                                                                                               | Verdict       | What changed                                                               |
+| -------------------------------------------------------------------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------- |
+| C1, S1 (P1): an older pnpm or `devEngines` switches off every pinned command                                                     | holds         | rules 3, 4 and 7                                                           |
+| C2 (P1): a line reader misses quoted, tagged, merged and indented keys                                                           | holds         | rule 5 is a line grammar, not a list of keys                               |
+| C3, S2 (P1): `.github/mermaid-check` is a second pnpm root, and its row was wrong                                                | holds         | pinned as a second root; the row is split in two                           |
+| C4 (P1): the scan for unpinned callers was under-specified                                                                       | holds         | acceptance 2; ten planted callers                                          |
+| C5 (P1): acceptance 3 contradicted rule 5                                                                                        | holds         | acceptance 3 reworded; a23c3079a must fail                                 |
+| C6 (P2): sample paths that leave the list                                                                                        | holds         | the three self-tests                                                       |
+| C7, S3, S4, S5, S8 (P2): names that shadow a program, other manifest keys, `binding.gyp`, the refused YAML forms, deploy scripts | hold          | rules 2, 3, 5 and 7                                                        |
+| C8, C9, C10 (P2): the cost, the Files table, testable wording                                                                    | hold          | the sections above                                                         |
+| S6 (P2): the Squawk step runs `npx` before the guard                                                                             | position kept | a red guard fails the same job, and the `.npmrc` refusal closes the bypass |
+| S7 (P2): the migration workflows do not run the guard                                                                            | holds         | "What it does not close"; a tech-debt row                                  |

@@ -311,10 +311,11 @@ done
 echo "── Edit tools"
 vg "edit a verifier path in a worktree" "$wt" "$wt/.github/scripts/x.sh" notice Edit
 vg "write a verifier path in the main checkout" "$repo" "$repo/.claude/hooks/new.mjs" notice Write
-vg "edit a relative verifier path" "$wt" "package.json" notice Edit
+vg "edit a relative verifier path" "$wt" ".gitleaks.toml" notice Edit
+vg "edit a package manifest" "$wt" "$wt/package.json" allow Edit
 vg "edit an ordinary file" "$wt" "$wt/docs/x.md" allow Edit
 vg "edit in the board folder" "$wt" "$tmp/repo-board/tools/board.py" allow Edit
-vg "edit outside every repository" "$wt" "$tmp/x/package.json" allow Write
+vg "edit outside every repository" "$wt" "$tmp/x/.github/scripts/x.sh" allow Write
 vg "edit another repository's workflow" "$wt" "$other/.github/workflows/x.yml" allow Edit
 
 scratch_git_unchanged || fails=$((fails + 1))

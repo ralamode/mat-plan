@@ -1,25 +1,24 @@
 # Verifier paths: a pull request that touches one waits for the maintainer's approval before
 # verifiers.yml runs (the `verifier-change` environment). One glob per line; `**` crosses `/`,
 # `*` does not; `#` starts a comment. Read from main's copy by verifier-paths.mjs, never the PR's.
-# Plan: docs/plans/dx-verifier-integrity.md (b).
+# Plans: docs/plans/dx-verifier-integrity.md (b), docs/plans/dx-narrow-verifier-list.md.
+#
+# The package manifests are NOT here, so a dependency bump waits for nobody. The commands CI runs from
+# them are pinned in .github/scripts/gate-commands.json, which is (check-gate-commands.mjs).
 .github/workflows/**
 .github/scripts/**
 .github/verifier-paths
 .github/audit-exceptions.json
-.github/dependabot.yml
-.github/mermaid-check/**
+.github/mermaid-check/check-mermaid.*
 .claude/hooks/**
 .claude/settings.json
 .husky/**
 .squawk.toml
 .gitleaks.toml
 **/.gitattributes
-pnpm-workspace.yaml
-package.json
-apps/*/package.json
-packages/*/package.json
 # The Server Action boundary matrix and what it rests on (docs/plans/dx-21-action-checker.md, section
-# 4). action-wiring.test.ts reads the literal paths here: no module's test may mock one.
+# 4). action-wiring.test.ts reads the literal paths here, and names a few more: no module's test may
+# mock one.
 apps/web/test/server-actions.json
 apps/web/test/action-wiring.test.ts
 apps/web/test/action-matrix.ts
@@ -31,16 +30,5 @@ apps/web/test/action-boundaries.ts
 apps/web/test/source-scan.ts
 apps/web/test/import-graph.ts
 apps/web/test/server-only-stub.ts
-apps/web/vitest.config.*
-apps/web/tsconfig.json
-apps/web/next.config.*
-apps/web/.babelrc*
-apps/web/.babelrc*/**
-apps/web/babel.config.*
-apps/web/babel.config.*/**
-apps/web/vercel.*
-apps/web/app/p/[profileId]/mutating-actions.ts
 apps/web/app/p/[profileId]/mutating-actions.test.ts
 packages/shared/src/test-support/comments.ts
-packages/shared/tsconfig.json
-packages/db/tsconfig.json

@@ -368,6 +368,7 @@ movement picker.
   steps under **Not covered by it**:
   `format:check` → `lint` → `typecheck` → `test` → `eval` → `snapshots:check` (the snapshot chain) → `db:check` (snapshot parent collisions) → `db:verify` → `db:mutations` → `skills:check`
   (every path and `pnpm` script a skill cites exists; no two skills share a trigger phrase; each ends with a `## Done when` checklist; each red flag cites its incident) → `actions:check` (every action SHA-pinned) → `server-actions:check` (no Server Action escapes the boundary tests: every one is listed, exported and imported as `apps/web/test/server-actions.json` pins it; [plan](./docs/plans/dx-21-action-checker.md)) →
+  `gates:check` (the commands CI runs from the package manifests are the pinned ones; [plan](./docs/plans/dx-narrow-verifier-list.md)) →
   `guards:test` (the guard self-tests) → `audit:check` (the production audit). `db:mutations` applies
   each patch in `packages/db/scripts/mutations/` and asserts `db:verify` goes **RED** — a boundary
   test that cannot fail is worse than none ([TEN-1](./docs/plans/ten-1-household-scope.md)). In CI it
@@ -384,8 +385,8 @@ movement picker.
   the BRANCH (`<date>-<branch-with-slashes-as-dashes>.md`), so a descriptively-named one is found
   and rejected. `actions:check` runs here
   as the script, and in CI as a direct `node` call before pnpm is set up (with `--resolve` when a
-  workflow changes); `snapshots:check` and `server-actions:check` are the others, direct `node` calls
-  before pnpm on every event. Those three are the `verify` gates whose CI form is not the `package.json` script. `db:verify` runs on
+  workflow changes); `snapshots:check`, `server-actions:check` and `gates:check` are the others, direct `node` calls
+  before pnpm on every event. Those four are the `verify` gates whose CI form is not the `package.json` script. `db:verify` runs on
   **PGlite — no Docker, no Postgres install** — which is why the DB proofs are local-runnable at all.
   **Not covered by it:** `next build` (CI-only), bundle size (CI-only; the guard's header), the
   Playwright smoke (next bullet), gitleaks, Squawk, the forward-only guard (Squawk and the guard
@@ -411,6 +412,9 @@ movement picker.
   ⚠️ **`verifiers` is enabled under an Actions policy since 2026-12-18 but not yet required**: its
   five probes are still to run ([SECURITY.md](./.github/SECURITY.md) → Supply chain), so never cite
   it as a safety argument yet.
+  **A dependency bump touches no verifier path** (maintainer, 2026-12-22). `gates:check` fails when a
+  manifest changes a pinned command, a workspace name, the pnpm major or the install-script list; a change
+  that is meant updates `.github/scripts/gate-commands.json` with it, and that waits for the maintainer.
   **`verifiers`** (`verifiers.yml`, [plan](./docs/plans/dx-verifier-integrity.md)) runs `main`'s
   copy of the feature-guide, catalog, status, hold-the-bar and Server Action checks against the PR's tree; enabled
   since 2026-12-18, not required until "Protect Main" names it, so a red or waiting run does not block a merge. A PR that touches a path in `.github/verifier-paths`, or

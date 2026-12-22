@@ -169,6 +169,10 @@ until the maintainer adds the new ones. Removing the duplicates is a follow-up.
 `.squawk.toml`, `.gitleaks.toml`, `**/.gitattributes`, `pnpm-workspace.yaml`, `package.json`,
 `apps/*/package.json`, `packages/*/package.json`.
 
+_Narrowed 2026-12-22 ([dx-narrow-verifier-list.md](./dx-narrow-verifier-list.md)): the manifests,
+`dependabot.yml` and all of `.github/mermaid-check/` but `check-mermaid.*` left the list. The commands CI runs from the
+manifests are pinned by `check-gate-commands.mjs` instead._
+
 The environment's reviewer is the maintainer; "Prevent self-review" stays **off**, because the PR's
 author is the maintainer's account. Each new run waits again, so an approval binds to one head.
 
@@ -274,7 +278,8 @@ About 300 changed lines of code and config, tests not counted.
 ## Decided
 
 1. **The path list is the broad one** above: every workflow, guard, hook and manifest PR, Dependabot's
-   included, waits _(maintainer, 2026-12-17)_.
+   included, waits _(maintainer, 2026-12-17)_. _Amended: manifests no longer wait; a small guard pins the
+   commands CI runs from them and the install-script list (maintainer, 2026-12-22)._
 2. **"Protect Main"'s admin bypass stays** until the agents move to their own GitHub identity; it is
    then removed or limited to pull requests in that move's ops PR _(maintainer, 2026-12-17)_.
 
