@@ -165,7 +165,7 @@ endpoints), Test configuration, Screenshots, Diagram. Rules:
 - **Mermaid** for any schema, flow or model change: an ERD or flowchart that matches
   `docs/architecture.md`. The `pr-mermaid` check parses it on every description edit; the
   traps are in `docs/lessons.md` → Mermaid. A `fill` comes with a `color` (at least 4.5:1): the
-  check does not catch a missing one, so grep the body for `fill:` before posting.
+  check fails on a missing or a low-contrast one.
 - **Mermaid progress chart** on a milestone PR, copied from the milestone file with this step marked
   (above). The two diagrams answer different questions — one is the shape of the change, the other is
   how much milestone is left — so a PR can owe both.
