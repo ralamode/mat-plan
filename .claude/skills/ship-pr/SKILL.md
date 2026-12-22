@@ -43,7 +43,7 @@ machine-wide; anything heavy that is not on that list's run-locally side goes to
 gate.
 
 ```bash
-pnpm verify              # optional: CI runs all of it, the mutation shards included (DX-18)
+pnpm verify              # optional: CI runs all of it; the mutation shards on a database PR, else on main (DX-18)
 pnpm guides:check        # feature guide touched with every owned file it covers (a stacked PR compares with its base branch, as CI does)
 node .github/scripts/hold-the-bar.mjs   # the diff did not quietly lower the bar (CI runs it too)
 ```
