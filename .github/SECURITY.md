@@ -603,3 +603,19 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   under CI". The file is **hash-pinned**, so ANY change, even a CI-no-op hook, fails the review
   workflow until the pin is re-read and updated. See "CI / Actions secrets" above; it is the one
   statement of the rule.
+- **Mermaid's ~150 packages run in two places**: CI's `pr-mermaid` job, which holds no secret, and,
+  through `.github/scripts/gh-post.mjs` ([plan](../docs/plans/dx-outbound-text-check.md)), a person's
+  own machine, beside `gh`'s token, env files and the private-term list. There the checker is started
+  under `node --permission`, able to read its own folder only, with `PATH` as its whole environment, a
+  30-second limit and the text on stdin; writing, child processes and workers are denied, and
+  `check-mermaid.test.sh` proves it on CI's Node. Nothing installs these packages but that job and one
+  command in the main checkout, from their own lockfile, with no install scripts. Run by hand instead
+  (`pnpm … check`, for a tracked diagram: `docs/lessons.md`), the checker is **not** confined.
+  - **Accepted residual:** Node's documentation offers its permission model as a limit on trusted code,
+    not as protection from malicious code, so this narrows what a bad package can reach and is not a
+    sandbox. A package there can still read the account name, the hostname and the network interfaces,
+    and signal the same user's other processes; a Node process that gets `SIGUSR1` opens its debugger
+    on a local port. Node 26 denies the network, so it stops there. Node 22 to 24 do not: on those a
+    package could send out that and the text it was given (which has passed the term scan and is about
+    to be public), reach local services, and through that debugger run code outside the limits. Post
+    from Node 26.
