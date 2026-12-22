@@ -17,8 +17,8 @@ says so rather than leaving you to find out.
 ## Who it is for
 
 - **A group is the athletes and adults who share one log.** Its admins are the adults who can
-  export it, archive an athlete and ask for it to be deleted; today every adult with a sign-in to a
-  group is one. This notice called them "household" and "owner" until 21 December 2026.
+  export an athlete's log, archive an athlete, and ask for an athlete or the whole group to be deleted;
+  today every adult with a sign-in to a group is one. This notice called them "household" and "owner" until 21 December 2026.
 - **mat-plan is for people 13 or older.** We do not check ages: each adult states it (below), and
   an athlete we know to be under 13 is never added.
 - **Only adults (18 or older) have accounts.** An adult signs in and can add other athletes, every
@@ -29,8 +29,8 @@ says so rather than leaving you to find out.
   setup; until it is there, nobody can set up or join a group in the app.
 - **Two kinds of adult have no statement on record.** An adult in a group set up before the
   statement existed: today that is only the maintainer's own. And an adult we add to an existing
-  group by hand: they are not asked. That will include the admin of a deleted group, once
-  we can put one back ("What remains afterwards").
+  group by hand: they are not asked. That will include the admin who asked for a
+  group to be deleted, once we can put a group back ("What remains afterwards").
 - **If we learn an athlete is under 13,** we erase that athlete without waiting for anyone to ask,
   and tell the group's admins.
 
@@ -209,7 +209,7 @@ else still works.
    beta still starts with a single invited family.**
 3. **Anyone signed in to your group can see any athlete's full history in the app** — including
    an athlete tapping another athlete's tile — **and only a group admin can download it.** Today every
-   adult given a sign-in to a group is its admin, so anyone signed in can still download; the
+   adult given a sign-in to a group is an admin, so anyone signed in can still download; the
    limit applies once people can be invited as members. The tiles are a convenience, not a lock. What is new in this
    version is that getting in takes **your own sign-in and a membership in your group**, and
    nothing else opens the app.
@@ -371,7 +371,7 @@ once an athlete is erased there is nothing left to export.
 **Archiving an athlete is not deleting them.** It takes them off the picker so nobody taps their name
 by mistake, and that is all it does: everything they logged is kept, their page still opens for anyone
 **in your group** who has the link or who looks in Group settings, and an admin can still export them. **A group
-admin archives an athlete; any member of the group can rename and restore one.** An archived
+admin archives an athlete; anyone signed in to the group can rename and restore one.** An archived
 athlete is kept in full until you restore them, or until you ask us to delete them.
 
 **Ask, and one athlete is erased.** Their profile, every session and set they logged, their weigh-ins,
@@ -413,7 +413,7 @@ you once more. A copied
 workout or a movement you ask to have removed is removed afterwards too, as its own request (below).
 
 **The record we keep of the erasure.** It holds **no names**: the athlete's internal identifier, the
-internal identifier of the group the request came from, whether the admin or the adult athlete
+internal identifier of the group the request came from, whether an admin or the adult athlete
 asked, how we confirmed the request, the dates, whether a full copy was taken, whether the erasure has
 been done, and the internal identifier of each program we asked you about with your answer (keep or
 remove; never its name), and no login ids unless their account went too. If you withdraw the
@@ -600,7 +600,7 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
   The meaning is the same: who can see what, who can export, who may ask for a deletion and who is
   told have not changed. The dated entries below keep the old words, and so do the engineering
   documents this notice links to and the database.
-- **A set of exercises done together is now called a superset,** as the day page calls it, so that
+- **"A group of exercises done together" is now "a superset",** as the day page calls it, so that
   "group" means only the people who share a log.
 - **"Family" is now "group"** where it meant the people who share a log.
 

@@ -91,7 +91,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " Its admins are the adults who can\nexport it, archive an athlete and ask for it to be deleted; today every adult with a sign-in to a\ngroup is one. This notice called them \"household\" and \"owner\" until 21 December 2026."
+              "text": " Its admins are the adults who can\nexport an athlete's log, archive an athlete, and ask for an athlete or the whole group to be deleted;\ntoday every adult with a sign-in to a group is one. This notice called them \"household\" and \"owner\" until 21 December 2026."
             }
           ]
         }
@@ -171,7 +171,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " An adult in a group set up before the\nstatement existed: today that is only the maintainer's own. And an adult we add to an existing\ngroup by hand: they are not asked. That will include the admin of a deleted group, once\nwe can put one back (\"What remains afterwards\")."
+              "text": " An adult in a group set up before the\nstatement existed: today that is only the maintainer's own. And an adult we add to an existing\ngroup by hand: they are not asked. That will include the admin who asked for a\ngroup to be deleted, once we can put a group back (\"What remains afterwards\")."
             }
           ]
         }
@@ -1165,7 +1165,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " Today every\nadult given a sign-in to a group is its admin, so anyone signed in can still download; the\nlimit applies once people can be invited as members. The tiles are a convenience, not a lock. What is new in this\nversion is that getting in takes "
+              "text": " Today every\nadult given a sign-in to a group is an admin, so anyone signed in can still download; the\nlimit applies once people can be invited as members. The tiles are a convenience, not a lock. What is new in this\nversion is that getting in takes "
             },
             {
               "k": "strong",
@@ -2484,7 +2484,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "A group\nadmin archives an athlete; any member of the group can rename and restore one."
+            "text": "A group\nadmin archives an athlete; anyone signed in to the group can rename and restore one."
           }
         ]
       },
@@ -2682,7 +2682,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ": the athlete's internal identifier, the\ninternal identifier of the group the request came from, whether the admin or the adult athlete\nasked, how we confirmed the request, the dates, whether a full copy was taken, whether the erasure has\nbeen done, and the internal identifier of each program we asked you about with your answer (keep or\nremove; never its name), and no login ids unless their account went too. If you withdraw the\nrequest, or it is cancelled or lapses, it is deleted then, and the request's emails, any full copy\nwe emailed included, at once; while an objection (another admin's, or the adult athlete's) waits on\nthe maintainer, or a request waits on the maintainer before anything happens, it is kept; otherwise it is deleted 7 days and 6 hours after the erasure. Removing\na program keeps a record of its own: the internal identifier of the group and of each program\nremoved, and of each copied workout we kept with your answer, and whether it was removed. It is\ndeleted 7 days and 6 hours after the removal. If we had to ask you again, the record is kept until\nyou answer or the 30 days are up: if the program is then kept, the record is deleted straight away;\nif it is removed, 7 days and 6 hours after that. If you chose to wait, the record is kept for the\n30 days of the wait. If it still cannot be removed and we ask you once more, the record is kept until you answer; if you don't reply within 30 more days, the program is kept and the record is deleted. If you asked us to clear the name of the program a\nkept copy came from, the record is kept until we have cleared it, and deleted 7 days and 6 hours\nafter that. We cannot clear it yet, so for now that record has no end date. If the copy is removed,\nor you take the answer back, it is deleted then, or 7 days and 6 hours after the program's removal\nif that is later; if your whole group is deleted, it is deleted with your group's own\nrecord."
+        "text": ": the athlete's internal identifier, the\ninternal identifier of the group the request came from, whether an admin or the adult athlete\nasked, how we confirmed the request, the dates, whether a full copy was taken, whether the erasure has\nbeen done, and the internal identifier of each program we asked you about with your answer (keep or\nremove; never its name), and no login ids unless their account went too. If you withdraw the\nrequest, or it is cancelled or lapses, it is deleted then, and the request's emails, any full copy\nwe emailed included, at once; while an objection (another admin's, or the adult athlete's) waits on\nthe maintainer, or a request waits on the maintainer before anything happens, it is kept; otherwise it is deleted 7 days and 6 hours after the erasure. Removing\na program keeps a record of its own: the internal identifier of the group and of each program\nremoved, and of each copied workout we kept with your answer, and whether it was removed. It is\ndeleted 7 days and 6 hours after the removal. If we had to ask you again, the record is kept until\nyou answer or the 30 days are up: if the program is then kept, the record is deleted straight away;\nif it is removed, 7 days and 6 hours after that. If you chose to wait, the record is kept for the\n30 days of the wait. If it still cannot be removed and we ask you once more, the record is kept until you answer; if you don't reply within 30 more days, the program is kept and the record is deleted. If you asked us to clear the name of the program a\nkept copy came from, the record is kept until we have cleared it, and deleted 7 days and 6 hours\nafter that. We cannot clear it yet, so for now that record has no end date. If the copy is removed,\nor you take the answer back, it is deleted then, or 7 days and 6 hours after the program's removal\nif that is later; if your whole group is deleted, it is deleted with your group's own\nrecord."
       }
     ]
   },
@@ -3847,7 +3847,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "A set of exercises done together is now called a superset,"
+                  "text": "\"A group of exercises done together\" is now \"a superset\","
                 }
               ]
             },
