@@ -240,6 +240,36 @@ describe('busy: Collapse is never offered over work not saved', () => {
     });
     expect(collapseButton(w.name)).toBeNull();
   });
+
+  it('is back once an added set is ticked and un-ticked, but not while a number is typed over it', async () => {
+    const w = name();
+    const setItem = w.items.find((i) => i.rows.length > 1)!;
+    mount(yesterdayHalfDone);
+    act(() => {
+      fireEvent.click(line(w.name)!);
+    });
+    const el = () => within(card(w.name, setItem.name));
+    await press(el().getByRole('button', { name: DAY_COPY.addSetTo(setItem.name) }));
+    const set = DAY_COPY.setLabel(setItem.name, setItem.rows.length + 1);
+    const tick = () => el().getByRole('button', { name: DAY_COPY.logLabel(set) });
+    const field = () =>
+      el().getByRole<HTMLInputElement>('textbox', { name: (n) => n.startsWith(set) });
+    await press(tick());
+    await press(tick());
+    expect(tick().getAttribute('aria-pressed')).toBe('false');
+    expect(collapseButton(w.name)).not.toBeNull();
+
+    const left = field().value;
+    expect(left).not.toBe('');
+    fireEvent.change(field(), { target: { value: '99' } });
+    expect(collapseButton(w.name)).toBeNull();
+    // Put back, or every field cleared (this item has one): nothing typed would be hidden.
+    fireEvent.change(field(), { target: { value: left } });
+    expect(collapseButton(w.name)).not.toBeNull();
+    fireEvent.change(field(), { target: { value: '99' } });
+    fireEvent.change(field(), { target: { value: '' } });
+    expect(collapseButton(w.name)).not.toBeNull();
+  });
 });
 
 describe('focus when a control goes by itself', () => {
