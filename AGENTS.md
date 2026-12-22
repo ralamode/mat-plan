@@ -234,8 +234,10 @@ Deletion: [runbooks.md](./docs/runbooks.md) → "Delete a household and everyone
   - One worktree = one branch = one PR. **Remove it after the PR merges** (`git worktree remove <path>
 && git branch -D <branch>`; `-D` because a squash leaves its commits off `main`), not when it
     opens. Never remove a worktree you didn't create.
-  - **One session per PR as well.** Stop the session when its PR merges, and replace a session that
-    has sat idle for an hour instead of messaging it. Status goes in a file, not a message:
+  - **A session may ship more than one PR while its context lasts** _(maintainer, 2026-12-22)_, one
+    after another, each with its own branch and worktree. Past about 220k tokens it hands off and
+    stops. Replace a session that has sat idle for an hour instead of messaging it. Status goes in a
+    file, not a message:
     [docs/parallel-work.md](./docs/parallel-work.md) → "Once lanes run: sessions and messages".
   - `apps/web/.env.local` is not copied into a new worktree; **`pnpm dev` needs it**. `verify`,
     `e2e:local` and `screenshot:ephemeral` inject their own env.
@@ -481,7 +483,20 @@ and take every row the change matches.
 | Any other product code (a feature, a refactor, a test)                                                                                                                                                                             | `correctness-reviewer`                                                                                                                                                    | no            |
 | Docs, copy outside a screen, a config one-liner or a single-file mechanical change **that matches no row above**                                                                                                                   | none: the author re-reads the diff against its description                                                                                                                | no            |
 
-- **At most three engineering lenses.** The cap counts distinct agents. `ux-reviewer`, at any
+- **Strict or low-risk** _(maintainer, 2026-12-22)_. A change is **low-risk** when every row it
+  matches is one of the table's last three (a screen, any other product code, docs) **and** it
+  touches none of these: the privacy notice's wording, wherever it renders; a step or script run
+  against production; a dependency's version; a boundary test, a `db:verify` proof or a mutation
+  patch; a file hold-the-bar counts as the bar (`BAR_PATHSPECS` in
+  [hold-the-bar.mjs](./.github/scripts/hold-the-bar.mjs)). Every other change is **strict**: one that
+  matches both kinds, one you cannot place, and one that review shows reaching a strict row.
+  - **Strict:** the table and every rule below, in full.
+  - **Low-risk: at most one lens, and no external read.** The lens is `correctness-reviewer`, on the
+    diff (and first on the plan, above the plan threshold); the docs row still owes none. A screen's
+    `ux-reviewer` pass is separate: it always runs before implementation, at the table's depth, and a
+    screen change that edits only copy or class names owes nothing more. A second lens needs the
+    maintainer's ask. The verdicts, the fix re-check, the P2 rule and CI apply as they do to any PR.
+- **At most three engineering lenses** on a strict change. The cap counts distinct agents. `ux-reviewer`, at any
   depth, and the external read sit outside it. `db-safety-reviewer`, `privacy-reviewer`,
   `security-reviewer` and `ux-reviewer` are never dropped. Past three, split the PR; if it cannot be
   split, drop `architecture-reviewer`, then `correctness-reviewer`, and name the dropped lens in the

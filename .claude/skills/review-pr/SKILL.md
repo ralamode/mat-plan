@@ -35,7 +35,8 @@ the main-checkout guard denies `--force`, and the `*.pr-data` renames make a pla
 
 **Pick the lenses from the risk table**, not from the diff's size:
 [AGENTS.md → "Review by risk"](../../../AGENTS.md#review-by-risk) names them for each kind of change
-(at most three) and says when an external read is owed. Each spawned agent's model and reasoning
+(at most three; at most one, and no external read, when its "Strict or low-risk" rule makes the change
+low-risk) and says when an external read is owed. Each spawned agent's model and reasoning
 effort are pinned in its own frontmatter — DX-11. They run on Opus unless the diff is high-stakes per
 [the table](../README.md#when-a-lens-runs-on-fable), then pass `model: "fable"` to the fan-out. A
 change whose row names no lens gets a single pass by you. Otherwise fan out to the named agents in
@@ -57,7 +58,8 @@ its open findings. The dimensions each agent owns, when it runs:
 | 7 docs · 8 process · 11 perf, **and the secrets / personal-data check on every PR** | **you**, the orchestrator; no agent owns these |
 
 A dimension whose agent the risk table did not spawn is yours, read at the depth the diff needs; a
-P1 you find there is reported like any other, never a reason to add a fourth lens.
+P1 you find there is reported like any other, never a reason to add a lens. One exception: if it shows
+the change reaches a strict row, the change is strict and owes that row's lenses.
 
 The prompt only names the PR, the worktree and the base, e.g. _"Review PR #171, worktree `<path>`,
 diff `git diff <base>...HEAD`."_ Step 5 (verify before reporting) still applies to everything they

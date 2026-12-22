@@ -224,8 +224,12 @@ checkout, `../mat-plan-board/<milestone>/`, never in the repo and never in a mes
 `README.md` (the lane table), `decisions.md` (rulings, and the standing rules below), `status/<lane>.md`
 (one file per lane, gate 6), `questions/<lane>-<n>.md` and `handoffs/`.
 
-1. **One session per PR.** When the PR merges, the session records its closing state and is stopped.
-   The next PR starts a new session from the contract, the lane brief and that record.
+1. **A session may ship more than one PR, while its context lasts** _(maintainer, 2026-12-22; it was
+   one session per PR from 2026-12-03)_. One PR at a time: when it merges, or has its shipit and only
+   waits, the session records its closing state, then cuts a new worktree and branch for the next one.
+   At about 220k tokens it finishes the step it is on, writes its handoff and stops, and a new session
+   starts from the contract, the lane brief and that record. The evidence above is why the limit is on
+   context.
 2. **No large session waits cold.** A session that expects to wait more than 50 minutes writes its
    handoff and stops. A session idle for an hour is replaced, not messaged: re-reading its whole
    context costs as much as forty ordinary requests.
