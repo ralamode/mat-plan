@@ -41,8 +41,11 @@ import { SIGN_OUT_COPY } from '@/lib/constants';
  * **Disabled until `loaded`**, deliberately: a dead-but-enabled button is the worst variant on the
  * one screen whose copy prescribes pressing it. `useClerk()` is reactive here because the provider
  * memoises on `clerkStatus`.
+ *
+ * `accountLineId` is the no-group screen's "Signed in as …" line, read before the consequence. Only a
+ * page that renders that line passes it.
  */
-export function SignOutButton() {
+export function SignOutButton({ accountLineId }: SignOutProps) {
   const { signOut, loaded } = useClerk();
 
   return (
@@ -52,7 +55,7 @@ export function SignOutButton() {
       // Recessive on purpose: the picker's primary decision is "which tile". Not `destructive`
       // either — red means "this touches data" in this app, and signing out touches none.
       disabled={!loaded}
-      aria-describedby={SIGN_OUT_CONSEQUENCE_ID}
+      aria-describedby={describedBy(accountLineId)}
       onClick={() => {
         forgetRail();
         void signOut();
@@ -65,6 +68,11 @@ export function SignOutButton() {
 
 /** Shared so the live control and the placeholder cannot drift apart. */
 export const SIGN_OUT_CONSEQUENCE_ID = 'sign-out-consequence';
+
+type SignOutProps = { accountLineId?: string };
+
+const describedBy = (accountLineId: string | undefined) =>
+  accountLineId ? `${accountLineId} ${SIGN_OUT_CONSEQUENCE_ID}` : SIGN_OUT_CONSEQUENCE_ID;
 
 /**
  * 🔴 **What renders when Clerk is not configured — and it exists for a testability reason, not a
@@ -81,9 +89,9 @@ export const SIGN_OUT_CONSEQUENCE_ID = 'sign-out-consequence';
  * measures the shape; the live control is verified by hand against the dev instance
  * (`runbooks.md` → AUTH-1).
  */
-export function SignOutPlaceholder() {
+export function SignOutPlaceholder({ accountLineId }: SignOutProps) {
   return (
-    <Button type="button" variant="outline" disabled aria-describedby={SIGN_OUT_CONSEQUENCE_ID}>
+    <Button type="button" variant="outline" disabled aria-describedby={describedBy(accountLineId)}>
       {SIGN_OUT_COPY.action}
     </Button>
   );

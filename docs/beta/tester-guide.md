@@ -19,7 +19,8 @@ each day, and their weigh-ins. Each athlete logs their own day, usually on a pho
 ## Signing in
 
 Sign in with the **Google account your invitation was sent to**. If you sign in with another
-account, you will see "No group for this account": sign out, and sign in with the invited one.
+account, you will see "No group for this account" and the address you are signed in as: sign out,
+and sign in with the invited one.
 
 ## Setting up
 

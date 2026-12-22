@@ -2117,9 +2117,9 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   in `apps/web/components/onboarding/onboarding-copy.ts`). INVITE-1 replaces the
   dead end with **"join with your invite"** and, only if admission opens beyond invited emails,
   **"create a group"**. Two questions to answer in its plan:
-  1. **Should the screen show which email is signed in?** It names none today, so a person who keeps
-     picking the wrong Google account can't see that they are. This needs no invite, so it may ship
-     sooner as its own change; it changes a screen, so the UX panel comes first.
+  1. ✅ **Should the screen show which email is signed in?** Yes, shipped ahead of INVITE-1
+     (2026-12-22): "Signed in as …" under the heading, read from Clerk's session in the browser
+     (`apps/web/components/onboarding/signed-in-as.tsx`).
   2. **Should an invite link say which email it is for?** The link's invite knows the address. A
      forwarded link would show a stranger that address, so it would appear masked (for example
      `j•••@gmail.com`), if at all. Gets the `privacy-reviewer` lens.

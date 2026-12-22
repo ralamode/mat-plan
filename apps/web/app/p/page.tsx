@@ -5,6 +5,12 @@ import { AppShell } from '@/components/layout/app-shell';
 import { toNavRailAthletes } from '@/components/layout/nav-rail';
 import { RememberRail } from '@/components/layout/nav-rail-memory';
 import { NoHouseholdState } from '@/components/onboarding/no-household-state';
+import { SignedInAs } from '@/components/onboarding/signed-in-as';
+import {
+  SIGNED_IN_AS_EXAMPLE,
+  SIGNED_IN_AS_ID,
+  SignedInAsLine,
+} from '@/components/onboarding/signed-in-as-line';
 import { PickerEmptyState } from '@/components/onboarding/picker-empty-state';
 import { BUILDER_COPY } from '@/components/program-builder/builder-text';
 import { PROGRAMS_PATH } from '@/lib/program-routes';
@@ -79,6 +85,7 @@ export default async function ProfilePickerPage() {
   // and returns NO scope, so the capability never leaves the DAL (`write-path.md` invariant 2).
   const { state } = await householdState();
   const noHousehold = state === HOUSEHOLD_STATE.none;
+  const accountLineId = noHousehold ? SIGNED_IN_AS_ID : undefined;
   const empty = !noHousehold && profiles.length === 0;
   // PROF-1 b. The count, not the list: this page shows an archived athlete's EXISTENCE so the way in
   // is findable, and nothing else — the athletes themselves live on `/settings` (criterion 8 keeps
@@ -134,6 +141,15 @@ export default async function ProfilePickerPage() {
               ? PICKER_EMPTY_COPY.subhead
               : PICKER_COPY.subhead}
         </p>
+        {/* Which account "this account" is. Without Clerk keys (the harnesses) there is no session to
+            read, so a fixed example stands in, as `SignOutPlaceholder` does below. */}
+        {noHousehold ? (
+          clerkIsConfigured() ? (
+            <SignedInAs />
+          ) : (
+            <SignedInAsLine id={SIGNED_IN_AS_ID} address={SIGNED_IN_AS_EXAMPLE} />
+          )
+        ) : null}
       </header>
 
       {noHousehold ? (
@@ -215,7 +231,11 @@ export default async function ProfilePickerPage() {
               `<ClerkProvider>` without keys, and `useClerk()` would throw. Both harnesses blank the
               keys on purpose, so the placeholder is what they capture and axe measures — see
               `components/profiles/sign-out.tsx`. */}
-          {clerkIsConfigured() ? <SignOutButton /> : <SignOutPlaceholder />}
+          {clerkIsConfigured() ? (
+            <SignOutButton accountLineId={accountLineId} />
+          ) : (
+            <SignOutPlaceholder accountLineId={accountLineId} />
+          )}
           <p id={SIGN_OUT_CONSEQUENCE_ID} className="text-foreground max-w-prose text-sm">
             {/* The no-group state has no group to name: its own line (`signOutConsequence`). */}
             {signOutConsequence(noHousehold)}

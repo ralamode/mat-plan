@@ -4244,7 +4244,7 @@ before those messages are deleted.
 
 ## A tester can't get in (BETA1-G1 O5)
 
-**When:** an invited adult says they signed in and see "No household for this account", or never
+**When:** an invited adult says they signed in and see "No group for this account", or never
 reached setup.
 
 The screen is cause-free on purpose (`NO_HOUSEHOLD_COPY` in `apps/web/components/onboarding/onboarding-copy.ts` holds the
@@ -4253,7 +4253,8 @@ channel only** (Delete a household → Precondition 1), never on whatever addres
 how a stranger joins a family's household. Work through the causes in order:
 
 1. **The wrong Google account,** the likeliest on a phone. Ask whether they signed in with the
-   address the invitation went to; they need not send it. If not, the fix is theirs: Sign out, then
+   address the invitation went to (the screen shows theirs after "Signed in as"); they need not send
+   it. If not, the fix is theirs: Sign out, then
    sign in with that address.
 2. **An admission that is missing, expired or used.** Run § "Admit a family"'s dry run with their
    address (its prerequisites first). It reads the admission's state and never prints the address:
