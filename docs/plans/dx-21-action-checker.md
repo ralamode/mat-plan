@@ -12,7 +12,7 @@ request can still get an action past the matrix without touching it: write the a
 looks, export it in a form the scan does not read, drop the matrix call from the module's own test,
 or reach a writer through an import nobody pinned. This PR closes those routes with one small script
 and one test, and lists the matrix's own files as verifier paths, which wait for the maintainer's
-approval once the `verifiers` workflow runs again (section 5).
+approval in the `verifiers` workflow (section 5).
 
 ## Where this sits
 
@@ -47,7 +47,7 @@ mistake is safe:
 6. Every module's test calls `describeActionMatrices` as a top-level statement, with its own
    registry and module, and mocks none of the matrix's files.
 7. The pinned modules equal the modules the tests scan, both ways.
-8. The files that hold this proof are verifier paths (enforced once `verifiers` runs again).
+8. The files that hold this proof are verifier paths (held by `verifiers`, which is not yet a required check).
 9. Each rule has a self-test case that makes it red.
 
 ## Design
@@ -83,7 +83,7 @@ mistake is safe:
   imported **names**, so a new writer taken from an already-imported module is an edit too. Type-only
   imports are left out. There are no `writes`/`helper` tags: nothing could check them.
 - An unknown key, a repeated key or a data-layer specifier outside `data` is red.
-- Today: 6 modules and 15 mentions. The script and the wiring test add themselves to `mentions`.
+- Today: 6 modules and 15 mentions; the script adds itself (16). The wiring test does not name the directive.
 
 ### 2. The script: `.github/scripts/check-server-actions.mjs` (new)
 
@@ -196,6 +196,9 @@ always runs it.
 `tsconfig.json` and `next.config.*` are there because Next follows them and vitest does not: a `paths`
 entry can send `@/app/p/mutation-entry` to another file in production while the tests load the real one.
 `test/program-imports.test.ts` fails such an edit today, but a PR can change both.
+_Added by the build's review: `.babelrc*` and `babel.config.*`, which do the same and are also red in the
+script, as a file or a folder; `apps/web/vercel.*`, which can set the build command; and the `tsconfig.json` of
+`packages/shared` and `packages/db`, which the helper walk resolves with._
 `verifier-paths.mjs` escapes `[` and `]`, so `[profileId]` is literal; a self-test case pins that. The
 per-module tests and registries stay off the list, since every feature PR edits them.
 
@@ -211,7 +214,8 @@ newly listed that changed in that month: `mutating-actions.test.ts` 5 times, `ne
   paused** (disabled 2026-12-18; GitHub blocks `pull_request_target` on public repositories by default).
   Until it is back, the only run is the PR's own copy in `quality`, and a verifier change is held by its
   `verifier-change` label and the maintainer's merge, both applied by hand. This PR claims no more than
-  that.
+  that. _Update, 2026-12-18 (the build): the workflow is enabled again and is not yet a required check,
+  so a verifier change is held by its waiting run as well as the label and the maintainer's merge._
 - `pnpm server-actions:check`, inside `verify`. The self-test joins `guards:test`.
 
 ## File-by-file changes (the build)
