@@ -930,7 +930,7 @@ flowchart TB
     S["<b>changed-scopes.mjs</b> (base's copy)<br/>run_mutations · run_build · run_e2e<br/>skip only on a literal false<br/>catalog data: not a mutation trigger"]
     Q["<b>quality</b><br/>prettier · eslint · tsc · vitest · next build (scoped) · bundle size<br/>+ drizzle-kit check + drift guard + PGlite db:verify"]
     E["<b>e2e</b><br/>Postgres 17 service · migrate+seed · Playwright smoke<br/>skips docs-only PRs (scoped) · ci-skip-e2e label override"]
-    M["<b>mutations</b> × 4 shards (scoped on a PR; skipped jobs take no runner)<br/>each patch must turn db:verify RED<br/>→ <b>mutations-total</b>: every patch ran once"]
+    M["<b>mutations</b> × 8 shards, only on a PR that touches the database layer<br/>(any other: skipped, and main proves it)<br/>each patch must turn db:verify RED<br/>→ <b>mutations-total</b>: every patch ran once"]
     S --> Q
     S --> E
     S --> M
@@ -943,7 +943,7 @@ flowchart TB
   PREV --> REV["review + squash-merge to main"]
   REV --> MIG["migrate-on-deploy<br/>GH Actions single migrator<br/>migrate.yml (prod) + migrate-preview.yml"]
   REV --> PROD["Vercel prod (pooled Neon, Node runtime)"]
-  REV --> MAIN["push to main: every mutation shard runs; a burst of pushes coalesces to at most two runs<br/>red → one issue, 'mutation gate red on main'"]
+  REV --> MAIN["push to main: 4 mutation shards, every patch the push can affect; a burst of pushes coalesces to at most two runs<br/>red → one issue, 'mutation gate red on main'; every patch green → it is closed"]
   MIG --> NEON[("Neon: production")]
   MIG --> NEONP[("Neon: mat-plan-preview<br/>seed-only, separate project")]
   PROD --> NEON

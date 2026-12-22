@@ -86,13 +86,16 @@ mkdir -p "$R/packages/db/migrations" && printf 'SELECT 1;\n' >"$R/packages/db/mi
 case_ "a migration-only change runs the mutations and the upgrade apply, not the import pins" "true true true false true"
 
 mkdir -p "$R/packages/shared/src" && printf 'x\n' >"$R/packages/shared/src/x.ts"
-case_ "a packages/shared change runs the mutations" "true true true true true"
+case_ "a packages/shared change leaves the mutations to main" "false true true true true"
+
+printf 'export const batch01 = [2];\n' >"$R/$CAT/data/batch-01.ts"
+case_ "catalog data on a pull request skips only the mutations" "false true true true true"
 
 mkdir -p "$R/.github/workflows" && printf 'name: x\n' >"$R/.github/workflows/x.yml"
-case_ "a workflow change runs everything" "true true true true true"
+case_ "a workflow other than ci.yml leaves only the mutations to main" "false true true true true"
 
 mkdir -p "$R/.github/scripts" && printf '// x\n' >"$R/.github/scripts/x.mjs"
-case_ "a CI script change runs everything" "true true true true true"
+case_ "a CI script the proof does not run leaves only the mutations to main" "false true true true true"
 
 printf 'x\n' >"$R/.github/SECURITY.md"
 case_ "SECURITY.md is inert, the mutations included" "false false false false false"
@@ -107,13 +110,13 @@ mkdir -p "$R/.github/mermaid-check" && printf '// x\n' >"$R/.github/mermaid-chec
 case_ "DX-20's Mermaid parser is inert, the mutations included" "false false false false false"
 
 mkdir -p "$R/.github/mermaid-check" && printf '{}\n' >"$R/.github/mermaid-check/package.json"
-case_ "a package.json under .github/mermaid-check/ still runs the import pins (any-depth package.json)" "true false false true true"
+case_ "a package.json under .github/mermaid-check/ still runs the import pins (any-depth package.json), the mutations on main" "false false false true true"
 
 mkdir -p "$R/.github/mermaid-check" && printf '{}\n' >"$R/.github/mermaid-check/tsconfig.json"
-case_ "a tsconfig under .github/mermaid-check/ still runs the mutations (any-depth tsconfig)" "true false false true true"
+case_ "a tsconfig under .github/mermaid-check/ still runs the import pins (any-depth tsconfig), the mutations on main" "false false false true true"
 
 printf '// x\n' >"$R/.github/PULL_REQUEST_TEMPLATE.mjs"
-case_ "a code file named like a template is not inert" "true true true true true"
+case_ "a code file named like a template is not inert" "false true true true true"
 
 printf 'x\n' >"$R/.github/PULL_REQUEST_TEMPLATE.md"
 case_ "the single-file PR template is inert" "false false false false false"
@@ -137,6 +140,184 @@ case_ "an empty diff runs everything" "true true true true true"
 
 printf 'more\n' >>"$R/docs/a.md"
 case_ "a push runs everything" "true true true true true" push
+
+# ── The proof on a pull request: the database layer and what runs it (dx-18-mutations-on-database-prs.md D1, D2) ──
+# `path|want run_mutations`, each its own commit on BASE. Every PROOF_FILES entry is a case too.
+PROOF_CASES=(
+  "packages/db/tsconfig.json|true"
+  "packages/db/package.json|true"
+  "packages/db/new-folder/x.ts|true"
+  "pnpm-lock.yaml|true"
+  "pnpm-workspace.yaml|true"
+  ".npmrc|true"
+  "package.json|true"
+  "packages/shared/package.json|true"
+  "packages/shared/tsconfig.json|false"
+  "packages/shared/src/index.ts|false"
+  "$CAT/data/batch-01.ts|false"
+  "$CAT/data/package.json|false"
+  "packages/engine/package.json|false"
+  "apps/web/package.json|false"
+  "apps/web/tsconfig.json|false"
+  "tsconfig.base.json|false"
+  ".github/dependabot.yml|false"
+)
+proof_files="$(node --input-type=module -e "import { PROOF_FILES } from '$HERE/changed-scopes.mjs'; console.log(PROOF_FILES.join('\n'));")"
+for f in $proof_files; do PROOF_CASES+=("$f|true"); done
+for spec in "${PROOF_CASES[@]}"; do
+  IFS='|' read -r path want <<<"$spec"
+  mkdir -p "$(dirname "$R/$path")" && printf '\n' >>"$R/$path"
+  g add -A && g commit -qm "proof $path"
+  got="$(scopes pull_request "$BASE" | sed -n 's/^run_mutations=//p')"
+  if [ "$got" = "$want" ]; then ok "proof on a pull request: $path → $want"; else no "proof on a pull request: $path: want '$want', got '$got'"; fi
+  g reset -q --hard "$BASE"
+done
+
+# PROOF_FILES equals what the proof runs, derived from ci.yml: the mutation jobs' `run:` lines and the
+# e2e job's base, scopes and race steps, then every .github/scripts file those name or import, and so
+# on. Comments are stripped everywhere: a script's header names files it does not run. mutations.mjs is
+# a seed, because the workflow reaches it through a pnpm script.
+derived="$(ROOT="$ROOT" node --input-type=module -e '
+  import { existsSync, readFileSync } from "node:fs";
+  import { posix } from "node:path";
+  const read = (p) => readFileSync(`${process.env.ROOT}/${p}`, "utf8");
+  const code = (text, js) => js
+    ? text.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1")
+    : text.replace(/(^|\s)#.*$/gm, "$1");
+  const yml = read(".github/workflows/ci.yml");
+  const job = (name) => {
+    const m = new RegExp(`^  ${name}:\\n((?:(?:    .*|  #.*)?\\n)+)`, "m").exec(yml);
+    if (!m) throw new Error(`no job ${name}`);
+    return m[1];
+  };
+  const steps = (text, wanted) => {
+    const all = text.split(/^(?=      - )/m).slice(1);
+    return wanted.map((id) => {
+      const hit = all.filter((s) => new RegExp(`^        id: ${id}$`, "m").test(s));
+      if (hit.length !== 1) throw new Error(`step ${id}: ${hit.length}`);
+      return hit[0];
+    });
+  };
+  const seeds = [
+    ...["mutations-marker", "mutations-plan", "mutations", "mutations-total"].map(job),
+    ...steps(job("e2e"), ["base", "scopes", "race", "race_mutations"]),
+  ].map((t) => code(t, false));
+  const found = new Set([".github/workflows/ci.yml"]);
+  const queue = [];
+  const add = (p) => { if (!found.has(p)) { if (!existsSync(`${process.env.ROOT}/${p}`)) throw new Error(`missing ${p}`); found.add(p); queue.push(p); } };
+  const scan = (text) => { for (const m of text.matchAll(/\.github\/scripts\/[\w.-]+\.(?:mjs|sh|js|ts)\b/g)) add(m[0]); };
+  seeds.forEach(scan);
+  queue.push("packages/db/scripts/mutations.mjs");
+  while (queue.length) {
+    const p = queue.pop();
+    const js = !p.endsWith(".sh");
+    const text = code(read(p), js);
+    scan(text);
+    const next = js
+      ? [...text.matchAll(/(?:from\s*|import\s*\(?\s*)["\x27](\.[^"\x27]+)["\x27]/g)].map((m) => m[1])
+      : [...text.matchAll(/\$(?:\{?\w+\}?|\([^\n]*?\))"?\/([\w.-]+\.(?:mjs|sh))\b/g)].map((m) => m[1]);
+    for (const n of next) {
+      const q = posix.join(posix.dirname(p), n);
+      if (js || existsSync(`${process.env.ROOT}/${q}`)) { if (q.startsWith(".github/")) add(q); else if (!found.has(q)) { found.add(q); queue.push(q); } }
+    }
+  }
+  console.log([...found].filter((p) => p.startsWith(".github/")).sort().join("\n"));
+' 2>&1)"
+[ "$derived" = "$(sort <<<"$proof_files")" ] && ok "PROOF_FILES equals what ci.yml's proof jobs run, transitively" ||
+  no "PROOF_FILES differs from what the proof runs: $(diff <(echo "$derived") <(sort <<<"$proof_files") | tr '\n' ' ')"
+
+# The notice (D4): only on a pull request left to main, only in the job that passes MUTATION_BASE_SHA.
+# notice <name> <want: yes|no> <file> [no-marker]
+notice() {
+  local got=no
+  mkdir -p "$(dirname "$R/$3")" && printf '\n' >>"$R/$3"
+  g add -A && g commit -qm "notice $3"
+  : >"$T/summary"
+  if [ "${4:-}" = no-marker ]; then
+    (cd "$R" && env -u MUTATION_BASE_SHA GITHUB_STEP_SUMMARY="$T/summary" GITHUB_EVENT_NAME=pull_request BASE_SHA="$BASE" node .github/scripts/changed-scopes.mjs >/dev/null 2>&1)
+  else
+    (cd "$R" && MUTATION_BASE_SHA='' GITHUB_STEP_SUMMARY="$T/summary" GITHUB_EVENT_NAME=pull_request BASE_SHA="$BASE" node .github/scripts/changed-scopes.mjs >/dev/null 2>&1)
+  fi
+  grep -q 'runs every patch after the merge' "$T/summary" && got=yes
+  [ "$got" = "$2" ] && ok "notice: $1 → $2" || no "notice: $1: want $2, got $got"
+  g reset -q --hard "$BASE"
+}
+notice "a shared change, left to main" yes packages/shared/src/index.ts
+notice "a docs change, which main does not prove either" no docs/a.md
+notice "catalog data, which main does not prove either" no "$CAT/data/batch-01.ts"
+notice "a database change, proved here" no packages/db/src/y.ts
+notice "another job asking for its scopes" no packages/shared/src/index.ts no-marker
+printf '\n' >>"$R/packages/shared/src/index.ts" && g add -A && g commit -qm unwritable
+got="$(cd "$R" && MUTATION_BASE_SHA='' GITHUB_STEP_SUMMARY="$T" GITHUB_EVENT_NAME=pull_request BASE_SHA="$BASE" node .github/scripts/changed-scopes.mjs 2>/dev/null | sed -n 's/^run_mutations=//p')"
+[ "$got" = false ] && ok "notice: a summary that cannot be written changes no flag" || no "notice: an unwritable summary: got '$got'"
+g reset -q --hard "$BASE"
+
+# ── ci.yml: `mutations-total` is skipped only when a plan that SUCCEEDED said so (D4) ───────────────
+# The real expressions, evaluated: the plan job's run_mutations output, then the total's `if:`.
+# `total <event> <plan's scopes output> <plan's shards output>`: prints runs or skipped. A plan that
+# never started, or failed at its scopes, has both empty; one that failed after them has no shards.
+total() {
+  EVENT="$1" SCOPES="$2" SHARDS="$3" YML="$ROOT/.github/workflows/ci.yml" node -e '
+    const yml = require("node:fs").readFileSync(process.env.YML, "utf8");
+    const one = (re) => { const m = [...yml.matchAll(re)]; if (m.length !== 1) throw new Error(`${re}: ${m.length} matches`); return m[0][1]; };
+    const out = one(/^      run_mutations: \$\{\{ (.*?) \}\}/gm);
+    const cond = one(/^  mutations-total:\n(?:    .*\n)*?    if: "(.*)"$/gm);
+    const env = {
+      "steps.shards.outputs.shards": process.env.SHARDS,
+      "steps.scopes.outputs.run_mutations": process.env.SCOPES,
+      "github.event_name": process.env.EVENT,
+    };
+    const ev = (text) => {
+      const js = text.replace(/\x27[^\x27]*\x27|cancelled\(\)|[a-z][\w-]*(?:\.[\w-]+)+/g, (t) => {
+        if (t.startsWith("\x27")) return JSON.stringify(t.slice(1, -1));
+        if (t === "cancelled()") return "false";
+        if (!(t in env)) throw new Error(`unknown context ${t}`);
+        return JSON.stringify(env[t]);
+      });
+      return Function(`return (${js})`)();
+    };
+    env["needs.mutations-plan.outputs.run_mutations"] = ev(out);
+    console.log(ev(cond) ? "runs" : "skipped");
+  ' 2>&1 | tail -1
+}
+for c in \
+  "a pull request left to main|pull_request|false|[0,1]|skipped" \
+  "a pull request that runs the proof|pull_request|true|[0,1]|runs" \
+  "a plan that failed after its scopes said false|pull_request|false||runs" \
+  "a plan that failed before its scopes, or never started|pull_request|||runs" \
+  "a missing flag|pull_request||[0,1]|runs" \
+  "a push that selected no patch|push|false|[0]|runs"; do
+  IFS='|' read -r name event scoped shards want <<<"$c"
+  got="$(total "$event" "$scoped" "$shards")"
+  [ "$got" = "$want" ] && ok "mutations-total: $name → $want" || no "mutations-total: $name: want $want, got $got"
+done
+# When it runs after a plan that did not succeed, its first step is red. The step's own script, run.
+total_step() {
+  local script
+  script="$(awk '/^      - name: Every shard passed$/{s=1} s&&/^        run: \|$/{r=1;next} r&&!/^          /{exit} r{sub(/^          /,"");print}' "$ROOT/.github/workflows/ci.yml")"
+  [ -n "$script" ] || { echo missing; return; }
+  PLAN="$1" RESULT="$2" RUN="$3" bash -c "$script" >/dev/null 2>&1 && echo green || echo red
+}
+for c in "failure|skipped||red" "failure|skipped|false|red" "skipped|skipped||red" "success|failure|true|red" \
+  "success|skipped||red" "success|skipped|true|red" "success|success|true|green" "success|skipped|false|green"; do
+  IFS='|' read -r plan result run want <<<"$c"
+  got="$(total_step "$plan" "$result" "$run")"
+  [ "$got" = "$want" ] && ok "mutations-total: plan $plan, shards $result, run '$run' → $want" || no "mutations-total: plan $plan, shards $result, run '$run': want $want, got $got"
+done
+# The output trusts the shard count to be the plan's last step: a step after it could fail unseen.
+last="$(awk '/^  mutations-plan:$/{f=1;next} f&&/^  [a-z]/{exit} f&&/^        id: /{id=$2} f&&/^      - /{id="";n++} END{print id}' "$ROOT/.github/workflows/ci.yml")"
+[ "$last" = shards ] && ok "the shard count is mutations-plan's last step" || no "mutations-plan's last step has id '$last', want shards"
+
+# ── mutation-shards.sh (D5) ─────────────────────────────────────────────────────────────────────────
+for c in "pull_request|0|[0,1,2,3,4,5,6,7]" "push|0|[0,1,2,3]" "schedule|0|[0,1,2,3]" "push|1|[0]" "push|40|[0]" \
+  "push|41|[0,1]" "push|200|[0,1,2,3]" "pull_request|1|[0]" "pull_request|400|[0,1,2,3,4,5,6,7]"; do
+  IFS='|' read -r event k want <<<"$c"
+  only=''
+  [ "$k" -eq 0 ] || only="$(seq 1 "$k" | paste -sd, -)"
+  : >"$T/out"
+  (ONLY="$only" GITHUB_EVENT_NAME="$event" GITHUB_OUTPUT="$T/out" bash "$HERE/mutation-shards.sh" >/dev/null 2>&1)
+  [ "$(cat "$T/out")" = "shards=$want" ] && ok "shards: $event, $k selected (0: every patch) → $want" || no "shards: $event, $k selected: want $want, got $(cat "$T/out")"
+done
 
 # ── run_import_pins (docs/plans/td-program-tables-import-graph.md D7): one case per scope entry ────
 # One case per scope entry, plus the paths it skips: `path|want`, each its own commit on BASE, and
@@ -207,7 +388,8 @@ g reset -q --hard "$BASE"
 # Each case: an optional PRE commit on top of BASE (what main already holds), then the PR: a batch
 # file plus a docs change, plus the case's own extra. A setup that belongs on main goes in PRE: a PR
 # that edited packages/db or shared itself would trigger on that file and prove nothing about the
-# catalog rule. The commits are built once; each copy of the script (the real one, every mutant) is
+# catalog rule. On main, where the whole trigger list decides (a pull request leaves shared to main):
+# the PRE commit is the full-proof base, the PR is what was merged since. The commits are built once; each copy of the script (the real one, every mutant) is
 # then run on them from outside the repo, as CI runs the base's copy. Only run_mutations is
 # compared, except C-1.
 db() { mkdir -p "$(dirname "$R/packages/db/$1")" && printf '%b' "$2" >"$R/packages/db/$1"; }
@@ -235,10 +417,11 @@ c_pre_c21() { printf "import { readFileSync } from 'node:fs';\nexport const fixt
 c_pre_c22() { printf '{ "extends": "../../tsconfig.base.json" }\n' >"$R/packages/db/tsconfig.json"; }
 c_pre_c23() { db src/reads-name.ts "import { readFileSync } from 'node:fs';\nexport const s = readFileSync(new URL('./shipped.json', import.meta.url), 'utf8');\n"; }
 c_pr_c18() { printf '{ "name": "planted" }\n' >"$R/$CAT/data/package.json"; }
-# A git that fails on the walk's `ls-files`, and only there: the diff still works.
+# A git that fails on the walk's `ls-files packages/db`, and only there: the diff and main's listing of
+# the committed patches still work, so the case cannot pass on their failure.
 SHIM="$T/shim"
 mkdir -p "$SHIM"
-printf '#!/bin/sh\n[ "$1" = ls-files ] && { echo "shim: git failed" >&2; exit 128; }\nexec "%s" "$@"\n' "$(command -v git)" >"$SHIM/git"
+printf '#!/bin/sh\n[ "$1" = ls-files ] && [ "$4" = packages/db ] && { echo "shim: git failed" >&2; exit 128; }\nexec "%s" "$@"\n' "$(command -v git)" >"$SHIM/git"
 chmod +x "$SHIM/git"
 
 # id | pre-fn | pr-fn | PATH prefix | expected (C-1 compares all five flags, the rest run_mutations)
@@ -330,8 +513,8 @@ c_cases() {
       " 2>&1 | tail -1)"
     else
       g checkout -q --detach "${C_HEADS[$i]}"
-      got="$(cd "$R" && PATH="${path}${PATH}" GITHUB_EVENT_NAME=pull_request BASE_SHA="${C_BASES[$i]}" node "$s" 2>/dev/null |
-        sed 's/^[a-z0-9_]*=//' | tr '\n' ' ' | sed 's/ $//')"
+      got="$(cd "$R" && PATH="${path}${PATH}" GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/main MUTATION_BASE_SHA="${C_BASES[$i]}" node "$s" 2>/dev/null |
+        grep -v '^mutation_only=' | sed 's/^[a-z0-9_]*=//' | tr '\n' ' ' | sed 's/ $//')"
       [ "$want" = true ] && got="${got%% *}"
     fi
     [ "$got" = "$want" ] && echo "$id=ok" || echo "$id=RED(${got// /,})"
@@ -348,6 +531,12 @@ for line in $results; do
 done
 [ "$i" -eq "${#C_SPEC[@]}" ] || no "the (c) cases: expected ${#C_SPEC[@]} results, got $i"
 
+# C-3 on a pull request: a patch's target runs the proof even inside what is left to main.
+g checkout -q --detach "${C_HEADS[2]}"
+got="$(cd "$R" && GITHUB_EVENT_NAME=pull_request BASE_SHA="${C_BASES[2]}" node "$T/under-test.mjs" 2>/dev/null | sed -n 's/^run_mutations=//p')"
+g checkout -q "$BRANCH" && g reset -q --hard "$BASE"
+[ "$got" = true ] && ok "a patch target inside packages/shared runs the proof on a pull request" || no "a patch target inside packages/shared: got '$got'"
+
 # C-1 again, through scopes-step.sh with the BASE's copy (R3: a decider that imported a sibling would
 # throw from $RUNNER_TEMP and run everything, so the saving would never save).
 g reset -q --hard "$BASE"
@@ -355,15 +544,38 @@ printf 'export const batch01 = [2];\n' >"$R/$CAT/data/batch-01.ts"
 printf 'more\n' >>"$R/docs/a.md"
 g add -A -- packages docs && g commit -qm batch
 cp "$HERE/scopes-step.sh" "$R/.github/scripts/"
-[ "$(step "$BASE")" = "run_mutations=false run_build=true run_e2e=true run_import_pins=true run_upgrade=true " ] && ok "C-1 through scopes-step.sh: the base's copy skips the mutations for a batch file" || no "C-1 scopes-step: $(cat "$T/out") $(cat "$T/step.log")"
+(cd "$R" && : >"$T/out" && GITHUB_OUTPUT="$T/out" RUNNER_TEMP="$T" GITHUB_EVENT_NAME=push GITHUB_REF=refs/heads/main MUTATION_BASE_SHA="$BASE" bash .github/scripts/scopes-step.sh >"$T/step.log" 2>&1)
+[ "$(tr '\n' ' ' <"$T/out")" = "run_mutations=false run_build=true run_e2e=true run_import_pins=true run_upgrade=true mutation_only= " ] && ok "C-1 through scopes-step.sh: the base's copy skips the mutations for a batch file" || no "C-1 scopes-step: $(cat "$T/out") $(cat "$T/step.log")"
 g reset -q --hard "$BASE"
 
 # The (c) mutants (H5): each is one from/to literal on a copy of the script. `from` must occur exactly
 # once (probe.mjs's rule) and the copy must compile, or the mutant proves nothing. Then the cases in
 # its red list must go RED and every other case stay green.
+# Each mutant runs in the background on its own copy of the scratch repo, at most 4 at a time, and
+# writes one `ok …` or `no …` line; mutants_report prints them in order after the last one.
 # mutant <name> <red cases, space-separated, in case order> <from> <to>
+MUTANTS=()
 mutant() {
+  MUTANTS+=("$1")
+  mutant_run "$@" >"$T/mutant-$1.out" &
+  [ $((${#MUTANTS[@]} % 4)) -ne 0 ] || wait
+}
+mutants_report() {
+  local name verdict text
+  wait
+  for name in "${MUTANTS[@]}"; do
+    verdict="" text=""
+    read -r verdict text <"$T/mutant-$name.out"
+    case "$verdict" in
+      ok) ok "$text" ;;
+      no) no "$text" ;;
+      *) no "mutant $name: ended without a result" ;;
+    esac
+  done
+}
+mutant_run() {
   local name="$1" want="$2" from="$3" to="$4" copy="$T/mutant-$1.mjs" got red
+  local R="$T/repo-$1" # c_cases and g read R, so this mutant's checkouts stay in its own copy
   if ! FROM="$from" TO="$to" SRC="$HERE/changed-scopes.mjs" OUT="$copy" node -e '
     const fs = require("node:fs");
     const s = fs.readFileSync(process.env.SRC, "utf8");
@@ -371,16 +583,20 @@ mutant() {
     if (n !== 1) { console.error(`from occurs ${n} times`); process.exit(1); }
     fs.writeFileSync(process.env.OUT, s.replace(process.env.FROM, () => process.env.TO));
   '; then
-    no "mutant $name: its from literal must occur exactly once"
+    echo "no mutant $name: its from literal must occur exactly once"
     return
   fi
   if ! node --check "$copy" 2>/dev/null; then
-    no "mutant $name: does not compile"
+    echo "no mutant $name: does not compile"
+    return
+  fi
+  if ! cp -Rp "$T/repo" "$R"; then
+    echo "no mutant $name: could not copy the scratch repo"
     return
   fi
   got="$(c_cases "$copy")"
   red="$(printf '%s\n' $got | grep -v '=ok$' | sed 's/=.*//' | tr '\n' ' ' | sed 's/ $//')"
-  [ "$red" = "$want" ] && ok "mutant $name: turns $want red, the rest stay green" || no "mutant $name: want red '$want', got red '$red'"
+  [ "$red" = "$want" ] && echo "ok mutant $name: turns $want red, the rest stay green" || echo "no mutant $name: want red '$want', got red '$red'"
 }
 # Ignoring relative specifiers hides every relative path to the data: C-7's import, C-11's require,
 # and C-5's unresolved RELATIVE specifier.
@@ -416,6 +632,7 @@ mutant c-blocks-before-lines "C-19" \
   "text.replace(/(^|[\\s;{}(),])\\/\\/.*\$/gm, '\$1').replace(/\\/\\*[\\s\\S]*?\\*\\//g, '')" "text.replace(/\\/\\*[\\s\\S]*?\\*\\//g, '').replace(/(^|[\\s;{}(),])\\/\\/.*\$/gm, '\$1')"
 mutant c-data-dir-config-excluded "C-18" \
   " && !/\/(?:package|tsconfig[^/]*)\.json\$/.test(f)" ""
+mutants_report
 
 # The mutants live here, never as markers in the shipped source.
 if grep -rln '@mutant' "$HERE" | grep -v '/changed-scopes\.test\.sh$'; then
@@ -501,7 +718,7 @@ main_case "two patches' targets run both, sorted" "true 1,2"
 printf 'export const v = 3;\n' >"$R/apps/web/lib/race.ts"
 main_case "a race patch's target is never listed (e2e runs it)" "false "
 
-# Every trigger class runs every patch: the pull request's own list (D2, one definition).
+# Every trigger class runs every patch, the ones a pull request leaves to main included.
 for t in packages/db/src/y.ts packages/db/scripts/mutations/01-scope.patch packages/shared/src/index.ts \
   pnpm-lock.yaml apps/web/package.json apps/web/tsconfig.json .npmrc .github/workflows/ci.yml; do
   mkdir -p "$R/$(dirname "$t")" && printf '\n' >>"$R/$t"
@@ -541,15 +758,15 @@ got="$(cd "$R" && GITHUB_EVENT_NAME=pull_request GITHUB_REF=refs/pull/1/merge MU
   ok "a pull request ignores MUTATION_BASE_SHA" || no "a pull request with MUTATION_BASE_SHA: got '$got'"
 g reset -q --hard "$F"
 
-# C7: the two paths agree wherever the shared trigger test decides, the catalog exemption included.
-for t in "$CAT/data/batch-01.ts:false" "$CAT/fixture.ts:true"; do
+# C7: what a pull request leaves to main, main's push proves: every patch, except the exempt catalog data.
+for t in "$CAT/data/batch-01.ts:false" "$CAT/fixture.ts:true" ".github/workflows/x.yml:true" "apps/web/tsconfig.json:true"; do
   path="${t%%:*}" want="${t##*:}"
-  printf '\n' >>"$R/$path"
+  mkdir -p "$(dirname "$R/$path")" && printf '\n' >>"$R/$path"
   g add -A && g commit -qm "$path"
   pr="$(cd "$R" && GITHUB_EVENT_NAME=pull_request BASE_SHA="$F" node .github/scripts/changed-scopes.mjs 2>/dev/null | sed -n 's/^run_mutations=//p')"
   mn="$(main_got "$(main_scopes push "$F")")"
-  [ "$pr" = "$want" ] && [ "${mn%% *}" = "$want" ] && ok "C7: $path runs the proof ($want) on both paths" ||
-    no "C7: $path: want $want on both, got pull request $pr, main $mn"
+  [ "$pr" = false ] && [ "$mn" = "$want |4" ] && ok "C7: $path is left to main, which runs every patch: $want" ||
+    no "C7: $path: want false on a pull request and '$want |4' on main, got $pr and '$mn'"
   g reset -q --hard "$F"
 done
 
