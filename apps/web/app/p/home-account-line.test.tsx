@@ -2,11 +2,12 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-/** What the page reads: whether Clerk has keys, who is signed in, and the household state. */
+/** What the page reads: whether Clerk has keys, who is signed in, the household and its athletes. */
 const world = vi.hoisted(() => ({
   configured: true,
   address: null as string | null,
-  state: 'none' as 'none' | 'member',
+  state: 'none' as 'none' | 'resolved',
+  athletes: [] as { id: string; name: string; kind: 'kid'; avatar: null }[],
 }));
 
 vi.mock('next/navigation', () => ({ usePathname: () => '/p', useRouter: () => ({}) }));
@@ -30,17 +31,19 @@ vi.mock('@clerk/nextjs', () => {
   };
 });
 vi.mock('@/lib/dal/profiles', () => ({
-  listProfiles: vi.fn(async () => []),
-  listHouseholdAthletes: vi.fn(async () => []),
+  listProfiles: vi.fn(async () => world.athletes),
+  listHouseholdAthletes: vi.fn(async () => world.athletes),
 }));
 vi.mock('@/lib/dal/household', () => ({
-  HOUSEHOLD_STATE: { none: 'none', member: 'member' },
+  HOUSEHOLD_STATE: { none: 'none', resolved: 'resolved' },
   householdState: vi.fn(async () => ({ state: world.state })),
 }));
 vi.mock('@/lib/active-timezone', () => ({ getActiveLocalDay: vi.fn(async () => '2026-11-19') }));
 vi.mock('@/lib/dal/program/reads', () => ({ getProgramsByAthlete: vi.fn(async () => new Map()) }));
 vi.mock('@/components/theme/theme-toggle', () => ({ ThemeToggle: () => null }));
 vi.mock('./add-athlete-tile', () => ({ AddAthleteTile: () => null }));
+
+import { PROFILE_KIND } from '@mat-plan/shared';
 
 import { NO_HOUSEHOLD_COPY } from '@/components/onboarding/onboarding-copy';
 import { SIGNED_IN_AS_EXAMPLE, SIGNED_IN_AS_ID } from '@/components/onboarding/signed-in-as-line';
@@ -51,9 +54,15 @@ import ProfilePickerPage from './page';
 
 /** Not the example, so the two cannot be mistaken for each other. */
 const LIVE_ADDRESS = 'live.account@example.com';
+const ATHLETE = {
+  id: '019826b4-0000-7000-8000-000000000001',
+  name: 'Athlete One',
+  kind: PROFILE_KIND.kid,
+  avatar: null,
+};
 
 async function home(next: Partial<typeof world>) {
-  Object.assign(world, { configured: true, address: null, state: 'none' }, next);
+  Object.assign(world, { configured: true, address: null, state: 'none', athletes: [] }, next);
   render(await ProfilePickerPage());
   const signOut = screen.getByRole('button', { name: SIGN_OUT_COPY.action });
   return {
@@ -86,14 +95,21 @@ describe('the account line Home picks', () => {
     expect(describedBy).toBe(`${SIGNED_IN_AS_ID} ${SIGN_OUT_CONSEQUENCE_ID}`);
   });
 
-  it.each([true, false])(
-    'a member (Clerk keys: %s): no account line, and Sign out does not point at one',
-    async (configured) => {
+  it.each([
+    { configured: true, athletes: [] },
+    { configured: true, athletes: [ATHLETE] },
+    { configured: false, athletes: [] },
+    { configured: false, athletes: [ATHLETE] },
+  ])(
+    'a member (Clerk keys: $configured, athletes: $athletes.length): no account line, and Sign out does not point at one',
+    async ({ configured, athletes }) => {
       const { line, describedBy } = await home({
         configured,
+        athletes,
         address: LIVE_ADDRESS,
-        state: 'member',
+        state: 'resolved',
       });
+      expect(screen.queryAllByText(ATHLETE.name)).toHaveLength(athletes.length);
       expect(line).toBeNull();
       expect(page()).not.toContain(LIVE_ADDRESS);
       expect(page()).not.toContain(SIGNED_IN_AS_EXAMPLE);
