@@ -3080,9 +3080,9 @@ async function verifyAmend(): Promise<void> {
  * the origins), 706 (the ✓ stores `typed` for every number), 707 (Change keeps every stored origin),
  * 708 (a cleared row counts as held) and 709 (Change drops a quantity's origin).
  *
- * **Chunk 2c (spec L4) adds the copy**, after them (vectors 11–19): empty reps take the nearest logged
+ * **Chunk 2c (spec L4) adds the copy**, after them (vectors 11–20): empty reps take the nearest logged
  * earlier set's, stored `copied` with that set, through the shared `rowCopy`. Mutation 714 (the ✓
- * ignores the copy) fails vector 11.
+ * ignores the copy) fails vector 11, and 719 (a revive forgets it) vector 16.
  */
 async function verifyStoredOrigins(): Promise<void> {
   const originProof = (name: string, body: (f: Fixture, tx: VerifyTx) => Promise<void>) =>
@@ -3284,23 +3284,14 @@ async function verifyStoredOrigins(): Promise<void> {
     );
   });
 
-  await copyProof('L4 13: the nearest logged earlier set, and only it', async (f, tx) => {
+  await copyProof('L4 13: the nearest logged earlier set', async (f, tx) => {
     expectOk(await tickWr(f, wr(10, 25)), 'G1 2c 13: set 1');
-    const second = expectOk(await tickWr(f, wr(6, 25), 2), 'G1 2c 13: set 2');
+    expectOk(await tickWr(f, wr(6, 25), 2), 'G1 2c 13: set 2');
     const third = expectOk(await tickWr(f, EMPTY, 3), 'G1 2c 13: set 3, untouched');
     assert.deepEqual(
       await storedOf(tx, third.entryPublicId),
       expected(6, copied, 25, prescribed, 2),
       'G1 2c 13: set 3 copies set 2’s 6, not set 1’s 10',
-    );
-    // An un-ticked set is no source: with set 2 hidden, the nearest logged one is set 1.
-    expectOk(await f.untick(third.entryPublicId), 'G1 2c 13: un-tick set 3');
-    expectOk(await f.untick(second.entryPublicId), 'G1 2c 13: un-tick set 2');
-    const again = expectOk(await tickWr(f, EMPTY, 3), 'G1 2c 13: set 3 again');
-    assert.deepEqual(
-      await storedOf(tx, again.entryPublicId),
-      expected(10, copied, 25, prescribed, 1),
-      'G1 2c 13: an un-ticked set 2 is no source, so set 3 copies set 1’s 10',
     );
   });
 
@@ -3421,6 +3412,19 @@ async function verifyStoredOrigins(): Promise<void> {
       await storedOf(tx, second.entryPublicId),
       { reps: 9, repsOrigin: copied, repsOriginSet: 1, quantities: [] },
       'G1 2c 19: a range of reps is filled by the set before',
+    );
+  });
+
+  // Set 3 is ticked for the first time here, so nothing is revived: vector 16 has the revive.
+  await copyProof('L4 20: an un-ticked set is no source', async (f, tx) => {
+    expectOk(await tickWr(f, wr(10, 25)), 'G1 2c 20: set 1');
+    const second = expectOk(await tickWr(f, wr(6, 25), 2), 'G1 2c 20: set 2');
+    expectOk(await f.untick(second.entryPublicId), 'G1 2c 20: un-tick set 2');
+    const third = expectOk(await tickWr(f, EMPTY, 3), 'G1 2c 20: set 3, untouched');
+    assert.deepEqual(
+      await storedOf(tx, third.entryPublicId),
+      expected(10, copied, 25, prescribed, 1),
+      'G1 2c 20: with set 2 un-ticked, set 3 copies set 1’s 10',
     );
   });
 }

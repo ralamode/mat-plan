@@ -373,9 +373,8 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
       the field shows what the ✓ will store (day-page.md invariant 32): change the two together.
     - **Not yet:** `entries.amended` with the `applied: false` replay (2w, owed line P79). The day's
       read of origins is invariant 36.
-    - **The proof:** `verifyStoredOrigins`, nineteen vectors read from the columns. Mutation 714 (the
-      ✓ ignores the copy), and 705 (the
-      insert drops the origins), 706 (every number `typed`), 707 (Change keeps every stored origin)
+    - **The proof:** `verifyStoredOrigins`, twenty vectors read from the columns. Mutations 714 (the
+      ✓ ignores the copy), 719 (a revive forgets it), 705 (the insert drops the origins), 706 (every number `typed`), 707 (Change keeps every stored origin)
       708 (a cleared row counts as held) and 709 (Change drops a quantity's origin).
 36. **The day's read hands back each number's origin, and what an un-ticked set held** (Beta 1 G1
     chunk 2b; [plan](../plans/beta1-g1-chunk-2-thin-slice.md) D7, D8; spec K5, L5).
