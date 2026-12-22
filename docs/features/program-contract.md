@@ -978,7 +978,8 @@ under its own CAT-3 heading).
     (`CatalogOptionTaxonomy`), never an answer about it: "needs nothing beyond what I have" is a
     different rule over the same set. (A scan in `catalog.test.ts` refuses a field or a column
     named `noEquipment` or `no_equipment`; it knows no other spelling, so the rule is this
-    sentence and the scan is its tripwire.) A library row with no `equipment` field at all
+    sentence and the scan is its tripwire. It matches each file's raw text first and parses only
+    a file that matches, to leave its comments out.) A library row with no `equipment` field at all
     passes no filter: its taxonomy was not read, which is not the same as needing nothing.
 17. **A choice that would leave nothing on the screen is greyed** _(maintainer, 2026-11-17)_.
     `movementFilterCounts` gives the number beside every choice: what the list would show if that

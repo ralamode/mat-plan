@@ -1,9 +1,9 @@
 import { readFileSync } from 'node:fs';
 
-import { code } from './source-scan';
+import { code } from './source-graph';
 
 /**
- * Does this file's code, comments aside, contain `name`?
+ * Does this file's code, comments aside, contain `name`? (A `.sql` file is matched whole.)
  *
  * The raw text is matched first and only a file that matches is parsed to take its comments out.
  * Stripping comments only removes text, and a comment cannot sit inside an identifier, so a file

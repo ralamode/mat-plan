@@ -303,6 +303,8 @@ const tracked = (...paths: string[]) =>
 let domainCache: string[] | undefined;
 /** The scan's domain: every tracked non-test code file under `apps/web`. */
 const webDomain = () => (domainCache ??= tracked('apps/web').filter((f) => !TEST_FILE.test(f)));
+/** The test files under `apps/web`, which the domain leaves out. */
+const webTests = () => tracked('apps/web').filter((f) => TEST_FILE.test(f));
 let landingCache: Set<string> | undefined;
 /** Where an `apps/web` import may land inside `apps/web`: the domain and its tracked assets. */
 const webLanding = () =>
@@ -640,11 +642,67 @@ function bundlerKeys(text: string): string[] {
   return keys;
 }
 
-let treeScan: Violation[] | undefined;
-/** The whole domain's violations, computed once and only by a test that runs. */
-const tree = () => (treeScan ??= webDomain().flatMap((f) => violations(f)));
+/**
+ * A scan that parses every file of a list runs as this many tests, each on its own share: parsing is
+ * nearly all of its time, and under coverage the whole list in one test neared vitest's 5 s limit.
+ * The shares are dealt from the list itself, so a new file or folder always lands in one.
+ */
+const SHARES = 4;
+const EACH_SHARE = Array.from({ length: SHARES }, (_, i) => [i + 1] as const);
+/** The `n`th share (from 1) of `files`: every {@link SHARES}th file. */
+const share = (files: readonly string[], n: number) => files.filter((_, i) => i % SHARES === n - 1);
+/** Every pin over some files; `planted` replaces a file's text (a control). */
+const scan = (files: readonly string[], planted: Record<string, string> = {}) =>
+  files.flatMap((f) => violations(f, planted[f]));
 const isException = (x: Violation) =>
   x.file === EXCEPTION.file && x.rule === EXCEPTION.rule && x.detail === EXCEPTION.detail;
+
+/**
+ * Every name `packages/db/src/index.ts` exports, as the TypeScript checker sees them, sorted. `texts`
+ * plants a file's text (repo-relative).
+ *
+ * Every first-party file is loaded. A package is loaded only where a first-party file could pass its
+ * names on (`export … from`, `import x = require()`): an `import` binds local names, and a name
+ * exported from one is in the exporting file's own text. No type library is loaded either. Together
+ * those were most of the time, which under coverage passed vitest's 5 s limit.
+ */
+function checkerNames(texts: Record<string, string> = {}): string[] {
+  const planted = new Map(Object.entries(texts).map(([f, text]) => [join(REPO_DIR, f), text]));
+  const options: ts.CompilerOptions = {
+    ...compilerOptionsOf(join(REPO_DIR, 'packages/db')),
+    noEmit: true,
+    noLib: true,
+    types: [],
+  };
+  const host = ts.createCompilerHost(options);
+  const { readFile } = host;
+  // The host's own `getSourceFile` reads through this, so a planted text is what it parses.
+  host.readFile = (f) => planted.get(f) ?? readFile(f);
+  const cache = ts.createModuleResolutionCache(REPO_DIR, (f) => f, options);
+  const isPackage = (f: string) => f.includes('/node_modules/');
+  host.resolveModuleNameLiterals = (specifiers, from, redirected, opts) =>
+    specifiers.map((spec) => {
+      const found = ts.resolveModuleName(spec.text, from, opts, host, cache, redirected);
+      const target = found.resolvedModule?.resolvedFileName;
+      // Asked of every mention of the package in the file: TypeScript keeps one answer per name.
+      const mayPassOn = specifiers.some(
+        (x) =>
+          x.text === spec.text &&
+          (ts.isExportDeclaration(x.parent) || ts.isExternalModuleReference(x.parent)),
+      );
+      return target && isPackage(target) && !isPackage(from) && !mayPassOn
+        ? { resolvedModule: undefined }
+        : found;
+    });
+  const entry = join(REPO_DIR, DB_INDEX);
+  const program = ts.createProgram({ rootNames: [entry], options, host });
+  const checker = program.getTypeChecker();
+  const symbol = checker.getSymbolAtLocation(program.getSourceFile(entry)!)!;
+  return checker
+    .getExportsOfModule(symbol)
+    .map((x) => x.name)
+    .sort();
+}
 
 const C = 'apps/web/components/program-builder/x.tsx';
 const PROGRAM_X = `${PROGRAM_DAL}x.ts`;
@@ -775,13 +833,36 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
         expect(trackedAll('apps/web').filter((f) => NOT_SOURCE.test(f))).toEqual([]);
       });
 
-      it('apps/web is clean, apart from the one reviewed computed import', () => {
-        const all = tree();
-        expect(all.filter((x) => !isException(x)).map(message)).toEqual([]);
-        expect(
-          all.filter(isException),
-          'the exception is keyed on file, text and count',
-        ).toHaveLength(1);
+      it('the shares are the whole list: every file once, none left out, no share empty', () => {
+        for (const files of [webDomain(), webTests()]) {
+          const shares = EACH_SHARE.map(([n]) => share(files, n));
+          expect(shares.filter((s) => s.length === 0)).toEqual([]);
+          expect(shares.flat().sort()).toEqual([...files].sort());
+        }
+        // What each share expects to find is keyed on these two files, so they must be in the lists.
+        expect(webDomain()).toContain(EXCEPTION.file);
+        expect(webTests()).toContain(REAL_RUNNER);
+      });
+
+      it.each(EACH_SHARE)(
+        `apps/web is clean, apart from the one reviewed computed import (share %i of ${SHARES})`,
+        (n) => {
+          const files = share(webDomain(), n);
+          const all = scan(files);
+          expect(all.filter((x) => !isException(x)).map(message)).toEqual([]);
+          expect(
+            all.filter(isException),
+            'the exception is keyed on file, text and count',
+          ).toHaveLength(files.includes(EXCEPTION.file) ? 1 : 0);
+        },
+      );
+
+      it.each([1, SHARES])('a refused import planted in share %i is found', (n) => {
+        const file = share(webDomain(), n).at(-1)!;
+        const text = `${readFileSync(join(REPO_DIR, file), 'utf8')}\nimport '@/not-a-file';`;
+        expect(scan([file], { [file]: text }).map((x) => `${x.file} ${x.rule}`)).toEqual([
+          `${file} unresolved first-party`,
+        ]);
       });
 
       it('packages/shared and packages/engine land only in their own src/ and third-party code', () => {
@@ -1403,15 +1484,20 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
       });
 
       it('the walk publishes exactly the names the TypeScript checker sees', () => {
-        const file = join(REPO_DIR, DB_INDEX);
-        const program = ts.createProgram({
-          rootNames: [file],
-          options: { ...compilerOptionsOf(join(REPO_DIR, 'packages/db')), noEmit: true },
-        });
-        const checker = program.getTypeChecker();
-        const entry = checker.getSymbolAtLocation(program.getSourceFile(file)!)!;
-        const names = checker.getExportsOfModule(entry).map((x) => x.name);
-        expect([...published().keys()].sort()).toEqual(names.sort());
+        expect([...published().keys()].sort()).toEqual(checkerNames());
+      });
+
+      it.each([
+        ['the entry', DB_INDEX],
+        ['a file the entry re-exports', DAY_BARREL],
+      ])('the checker sees what a package adds through `export *` in %s', (_, at) => {
+        const text = `${readFileSync(join(REPO_DIR, at), 'utf8')}\nexport * from 'drizzle-orm/entity';\nimport { is as later } from 'drizzle-orm/entity';\nexport const planted = later;`;
+        const added = checkerNames({ [at]: text });
+        expect(added).toEqual(expect.arrayContaining(['planted', 'entityKind', 'is']));
+        // The control: none of the three is there unplanted.
+        expect(checkerNames().filter((x) => ['planted', 'entityKind', 'is'].includes(x))).toEqual(
+          [],
+        );
       });
 
       it('two export * chains publishing one name from different origins: untraceable', () => {
@@ -1640,11 +1726,12 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
       // inside its `vi.hoisted` (plan P13). Test files are not in the scan above, so this pins them:
       // that edge is the only one, it exists, and what it lands on reaches nothing that acts on
       // import (`harness.ts`, `verify.ts`) or leaves `packages/db/src`.
-      const testFiles = () => tracked('apps/web').filter((f) => TEST_FILE.test(f));
-
-      /** Every edge from an `apps/web` test file into `packages/db` other than its entry. */
-      const testEdgesIntoDb = (planted: Record<string, string> = {}) =>
-        [...new Set([...testFiles(), ...Object.keys(planted)])].flatMap((file) =>
+      /** Every edge from `files` (`apps/web` tests) into `packages/db` other than its entry. */
+      const testEdgesIntoDb = (
+        files: readonly string[],
+        planted: Record<string, string> = {},
+      ): string[] =>
+        [...new Set([...files, ...Object.keys(planted)])].flatMap((file) =>
           importsOf(join(REPO_DIR, file), planted[file])
             .imports.filter((i) => i.resolved?.startsWith(DB_DIR) && i.resolved !== DB_INDEX)
             .map((i) => `${file} → ${i.resolved}`),
@@ -1657,7 +1744,7 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
       const MOCKS_A_SCRIPT =
         /\bvi\s*\.\s*(?:mock|doMock|unmock|doUnmock|importActual|importMock)\s*(?:<[^>]*>)?\s*\(\s*['"`][^'"`]*packages\/+db\/+scripts/;
       const mocksNamingScripts = (planted: Record<string, string> = {}) =>
-        [...new Set([...testFiles(), ...Object.keys(planted)])].filter((file) =>
+        [...new Set([...webTests(), ...Object.keys(planted)])].filter((file) =>
           MOCKS_A_SCRIPT.test(planted[file] ?? readFileSync(join(REPO_DIR, file), 'utf8')),
         );
 
@@ -1675,14 +1762,27 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
         return { seen: new Set(reached.map((r) => r.file)), blind };
       };
 
-      it('the real runner onto the test database is the only edge, and it exists', () => {
-        expect(testEdgesIntoDb()).toEqual([CASE_TABLE_EDGE]);
+      it.each(EACH_SHARE)(
+        `the real runner onto the test database is the only edge, and it exists (share %i of ${SHARES})`,
+        (n) => {
+          const files = share(webTests(), n);
+          expect(testEdgesIntoDb(files)).toEqual(
+            files.includes(REAL_RUNNER) ? [CASE_TABLE_EDGE] : [],
+          );
+        },
+      );
+
+      it.each([1, SHARES])('an edge planted in share %i is found', (n) => {
+        const file = share(webTests(), n).find((f) => f !== REAL_RUNNER)!;
+        const harness = 'packages/db/scripts/verify/harness';
+        const text = `${readFileSync(join(REPO_DIR, file), 'utf8')}\nimport '${'../'.repeat(file.split('/').length - 1)}${harness}';`;
+        expect(testEdgesIntoDb([file], { [file]: text })).toEqual([`${file} → ${harness}.ts`]);
       });
 
       /** Each test file the graph cannot fully follow, with what it could not, as a sorted list. */
       const blindByFile = (planted: Record<string, string> = {}) =>
         Object.fromEntries(
-          [...new Set([...testFiles(), ...Object.keys(planted)])]
+          [...new Set([...webTests(), ...Object.keys(planted)])]
             .map((f) => [
               f,
               blindSpots(importsOf(join(REPO_DIR, f), planted[f]))
@@ -1729,7 +1829,7 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
         const dynamic = 'apps/web/lib/x.test.ts';
         const mocked = 'apps/web/test/y.test.ts';
         expect(
-          testEdgesIntoDb({
+          testEdgesIntoDb([], {
             [second]: `import { seedTestHousehold } from '${toScripts(second)}/verify/test-database';`,
             [REAL_RUNNER]: `${readFileSync(join(REPO_DIR, REAL_RUNNER), 'utf8')}\nawait import('${toScripts(REAL_RUNNER)}/verify/../verify.ts');`,
             [dynamic]: `const m = await import('${toScripts(dynamic)}/verify/harness');`,
