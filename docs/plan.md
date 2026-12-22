@@ -2109,6 +2109,19 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   check, so the invite is where that is kept or changed: who an owner may invite, and what the
   invite tells them a member can change.
 
+  **Owns the way forward from "No group for this account"** _(maintainer, 2026-12-22)_. Today a
+  signed-in person whose account is in no group gets that screen. It offers Sign out and points to
+  the privacy notice's address for help, and nothing on it can add the account (`NO_HOUSEHOLD_COPY`
+  in `apps/web/components/onboarding/onboarding-copy.ts`). INVITE-1 replaces the
+  dead end with **"join with your invite"** and, only if admission opens beyond invited emails,
+  **"create a group"**. Two questions to answer in its plan:
+  1. **Should the screen show which email is signed in?** It names none today, so a person who keeps
+     picking the wrong Google account can't see that they are. This needs no invite, so it may ship
+     sooner as its own change; it changes a screen, so the UX panel comes first.
+  2. **Should an invite link say which email it is for?** The link's invite knows the address. A
+     forwarded link would show a stranger that address, so it would appear masked (for example
+     `j•••@gmail.com`), if at all. Gets the `privacy-reviewer` lens.
+
 <a id="onb-2"></a>
 
 - **ONB-2 — a default program for new households: The Daily Five.** _(Filed by the maintainer
