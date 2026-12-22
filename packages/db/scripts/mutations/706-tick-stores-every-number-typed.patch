@@ -1,11 +1,11 @@
 diff --git a/packages/db/src/writers/day/log-row.ts b/packages/db/src/writers/day/log-row.ts
-index f2cd4fd8..cca536b3 100644
+index fbeb5c11f..83c9681eb 100644
 --- a/packages/db/src/writers/day/log-row.ts
 +++ b/packages/db/src/writers/day/log-row.ts
-@@ -524,7 +524,7 @@ export async function logRow(
-     // row changes only the origins (`rowOrigins`), never the values or a refusal. A Check stores none.
+@@ -598,7 +598,7 @@ export async function logRow(
+     // both times, so reps left empty on a revive keep `copied` too. A Check stores none.
      const origins = held
-       ? fillRowWithOrigins({ trackingType, unit }, write.values, target, held)?.origins
+       ? fillRowWithOrigins({ trackingType, unit }, write.values, target, held, copy)?.origins
 -      : filled.origins;
 +      : fillRowWithOrigins({ trackingType, unit }, values, target)?.origins;
      await insertEntrySetRows(tx, {

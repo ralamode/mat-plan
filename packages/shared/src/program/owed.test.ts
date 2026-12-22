@@ -99,13 +99,9 @@ describe('The pending fixtures and the named results: owed by the contract owner
   it.todo(
     '2w: the day writer answers a replay of a ✓ as the fake does (PR 13, P79): `own_hidden` while the entry is hidden, `{ applied: false }` with the stored values while `entries.amended` is TRUE, else the identical first answer; the amend sets `amended` TRUE, the revive clears it to NULL in its own `.set` in `log-row.ts`, never in the shared `UNHIDE` (`hide.ts`) a re-tick also uses, so ✓ → amend → un-tick → re-tick → replay still answers `applied: false` (board#21); every accepted amend sets it, an unchanged value included; RG37’s `requires` names it as `amended-replay` in `register.ts` (chunk 2a), which this PR flips (spec § Delta 7, decision 1)',
   );
-  // The shared half (`rowCopy`, the `copied` source with its own case and the equal case, and the
-  // fake) is a test since chunk 3a's R1: `value-origins.test.ts`, "rowCopy and the copied fill",
-  // and `apps/web/app/design/program/fakes.test.ts`. What is left is the live writer's: chunk 2a
-  // calls both helpers (no copy yet); chunk 2c passes `rowCopy` and closes the line.
-  it.todo(
-    '2: the day writers derive origins with `fillRowWithOrigins` (✓, over the row’s `unticked`, with `rowCopy` over the item’s logged rows) and `rowOrigins` (amend, over the row as logged), never a copy of the rule; the live ✓ stores `copied` as the fake does, the equal case included (target 8, set 1 logged 8: set 2 is `prescribed`) (PR 13, P80; spec § Delta 7, decision 3)',
-  );
+  // P80, the one origin and copy rule, is a proof since chunk 2c: `db:verify`'s
+  // `verifyStoredOrigins` (vectors 11–19), RG07 and RG20; the shared half is
+  // `value-origins.test.ts`, "rowCopy and the copied fill".
   it.todo(
     '2w: `copyStarter` names the cap behind its `limit_reached` in `copyStarterResultSchema`’s docblock; the preview’s starter fake answers it from an `atCap` seed with no cap named (PR 13, K3)',
   );

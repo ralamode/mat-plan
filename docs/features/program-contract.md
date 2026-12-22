@@ -388,8 +388,8 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
     insert (plan D25).
 
 16. **One rule says what a row stores, and the fake uses the writer's** (`fillRowValues`, contract
-    change C10). An empty ✓ takes the prescription's numbers (in the fake, its empty reps copy the
-    set before first: `rowCopy`, R1; the live writer at 2w, owed line P80); a number the type has no field for, a
+    change C10). An empty ✓ takes the prescription's numbers (its empty reps copy the
+    set before first: `rowCopy`, R1, in the fake and the live writer); a number the type has no field for, a
     slot named twice, a quantity in another unit, a value over the unit's ceiling, and a missing
     number the prescription cannot supply are each `bad_value`. **The values are judged before the
     set**: the real writer has no slot pre-check and learns a set is taken from the database's
@@ -1083,8 +1083,8 @@ file; this is where to find it.
   `CAPABILITIES` line it flips. A plan may also add a `pending` capability that an owed line already
   names or that its writer PR flips (chunk 2a: `amended-replay` for RG37, `copied-fill` for RG07 and
   RG20); nothing else changes the file. Chunk 2b flipped `stored-value-origins` and `unticked-read`
-  with RG08 and RG11 (RG07 waits on `copied-fill`), beside the L5 contract case
-  `untick-reload-retick`; chunk 2w's 2w1 flipped `setup` with RG10 and RG48. The real runner fails an `RG` case whose steps never call its action. An
+  with RG08 and RG11, beside the L5 contract case
+  `untick-reload-retick`; chunk 2c flipped `copied-fill` with RG07 and RG20; chunk 2w's 2w1 flipped `setup` with RG10 and RG48. The real runner fails an `RG` case whose steps never call its action. An
   `RG` case's file is its id in lower case (`rg08.ts` holds RG08; file names are kebab-case), held
   by `fake-runner.test.ts`'s case-file check with its controls (chunk 2 plan D9). A component or
   correction entry is its owner's test, titled with the id.

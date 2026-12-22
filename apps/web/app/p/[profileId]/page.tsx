@@ -392,7 +392,7 @@ export default async function TodayPage({ params, searchParams }: DayPageProps) 
       {/* FAM-1 12c: the workouts, below Life (D34; the maintainer kept the order, 2026-11-17: "chosen
           by person who programmed the workout / day"). Not mounted for an athlete on no program
           with no rows to show: it would be an empty landmark under a hidden heading, every day. */}
-      {view.screen ? <DayScreen plan={plan} actions={dayActions} /> : null}
+      {view.screen ? <DayScreen plan={plan} actions={dayActions} copiesReps /> : null}
 
       {/* 🔴 **This slot used to link the ROUTINE EDITOR; PROF-1 a-r replaces it** (acceptance
           criterion 11 / M30: nothing in the app links to `/routine` until ACT-1 replaces that editor;

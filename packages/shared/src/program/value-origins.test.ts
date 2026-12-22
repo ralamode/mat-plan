@@ -257,8 +257,8 @@ describe('a row is logged or un-ticked, never both (test 9)', () => {
 });
 
 /**
- * The one origin rule a ✓ and an amend share (chunk 0 PR 13, P80): the day fake calls it now and
- * 2w's writer later. Each case has its control beside it.
+ * The one origin rule a ✓ and an amend share (chunk 0 PR 13, P80): the day fake and the live
+ * writer both call it. Each case has its control beside it.
  */
 describe('rowOrigins and fillRowWithOrigins (P80)', () => {
   const { typed, prescribed, copied } = VALUE_ORIGIN;
@@ -337,8 +337,8 @@ describe('rowOrigins and fillRowWithOrigins (P80)', () => {
 });
 
 /**
- * The copy forward (spec L2 and L4, § Delta 1; chunk 3a's R1): the one rule the fake, 2w's writer
- * and the screen's placeholder read. Each case has its control beside it.
+ * The copy forward (spec L2 and L4, § Delta 1; chunk 3a's R1): the one rule the fake, the live
+ * writer and the screen's placeholder read. Each case has its control beside it.
  */
 describe('rowCopy and the copied fill (R1, L2, L4)', () => {
   const { typed, prescribed, copied } = VALUE_ORIGIN;

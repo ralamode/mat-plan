@@ -615,9 +615,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
 
 32. 🔴 **An empty reps field copies the set before, by the writer's own rule** (Beta 1 L4; chunk 3a
     L1-2, [plan](../plans/beta1-g1-3a-day-page.md) § L1-2). **Off unless the page passes
-    `copiesReps`** (`DayScreenProps`): the live page passes it in the commit that makes its writer
-    copy (2c), so what the screen shows and what the ✓ stores change in one deploy; the preview
-    passes it, since its fake already copies.
+    `copiesReps`** (`DayScreenProps`): the live page passes it since chunk 2c, whose commit
+    also made its writer copy, so what the screen shows is what the ✓ stores; the preview passes it,
+    since its fake copies too. Never set or drop it apart from the writer's copy.
     - **One rule:** `rowCopy` (`@mat-plan/shared`, value-origins.ts) over the rows **as the writer
       will hold them**: each set row reports the reps it has saved or in flight (`useRow`'s
       `saved`) to its `SetItem` (`useReports`, a layout effect, only where the page copies), so a

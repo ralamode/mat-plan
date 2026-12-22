@@ -10,7 +10,7 @@ import { type Case, itemNamed, rowOf } from '../case';
  * the read after it equals the read after the first ✓, the entry id excepted (L5: "ids and
  * `client_id` excepted"), and on the real runner the live stored rows are equal too.
  *
- * RG07 is this with a copied set; it waits on the copy (`copied-fill`, chunk 2c).
+ * RG07 (`rg07.ts`) is this with a copied set.
  */
 
 const ITEM = 'Wall sit';
