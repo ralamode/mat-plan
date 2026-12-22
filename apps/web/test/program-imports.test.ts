@@ -684,8 +684,12 @@ function checkerNames(texts: Record<string, string> = {}): string[] {
     specifiers.map((spec) => {
       const found = ts.resolveModuleName(spec.text, from, opts, host, cache, redirected);
       const target = found.resolvedModule?.resolvedFileName;
-      const mayPassOn =
-        ts.isExportDeclaration(spec.parent) || ts.isExternalModuleReference(spec.parent);
+      // Asked of every mention of the package in the file: TypeScript keeps one answer per name.
+      const mayPassOn = specifiers.some(
+        (x) =>
+          x.text === spec.text &&
+          (ts.isExportDeclaration(x.parent) || ts.isExternalModuleReference(x.parent)),
+      );
       return target && isPackage(target) && !isPackage(from) && !mayPassOn
         ? { resolvedModule: undefined }
         : found;
@@ -1487,7 +1491,7 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
         ['the entry', DB_INDEX],
         ['a file the entry re-exports', DAY_BARREL],
       ])('the checker sees what a package adds through `export *` in %s', (_, at) => {
-        const text = `${readFileSync(join(REPO_DIR, at), 'utf8')}\nexport * from 'drizzle-orm/entity';\nexport const planted = 1;`;
+        const text = `${readFileSync(join(REPO_DIR, at), 'utf8')}\nexport * from 'drizzle-orm/entity';\nimport { is as later } from 'drizzle-orm/entity';\nexport const planted = later;`;
         const added = checkerNames({ [at]: text });
         expect(added).toEqual(expect.arrayContaining(['planted', 'entityKind', 'is']));
         // The control: none of the three is there unplanted.
