@@ -175,7 +175,8 @@ The only check for it is in a maintainer's script outside the repository. That r
 `check-mermaid.mjs`, corrected on the way, and runs after a block parses:
 
 - it asks whether `fill` and `color` are **present**, whatever their value, so `fill:lightyellow` alone
-  fails and `fill:#fff,color:black` passes; the old function saw only hex and got both wrong;
+  fails and `fill:#fff,color:black` passes; the old function saw only hex and got both wrong. The values
+  `none` and `transparent` are no fill;
 - it computes the ratio only when both values are hex;
 - it splits statements on `;` as well as on line breaks.
 
