@@ -91,7 +91,7 @@ export type HeldRow = { values: RowValues; origins?: ValueOrigins };
 
 /**
  * **The origins a G1 writer derives for one row write** (Beta 1 spec K4, K5, L5, L9; chunk 0 PR 13,
- * P80): one rule, so the day fake and 2w's writer cannot derive them differently. `values` is what
+ * P80): one rule, so the day fake and the live writer cannot derive them differently. `values` is what
  * the write stores, `sent` what the client sent, `held` what the row held before it.
  *
  * - A number **sent and equal to the held one** is not a change (spec: "retyping the same number is
@@ -156,8 +156,7 @@ export type RowCopyInput = {
 
 /**
  * **What an empty reps field on set `set` copies, or `null`** (spec L2, § Delta 1; L4): the one copy
- * rule, so the day fake, 2w's writer and the screen's muted placeholder cannot disagree (owed line
- * P80: "never a copy of the rule").
+ * rule, so the day fake, the live writer (`logRow`) and the screen's muted placeholder cannot disagree.
  *
  * - **The nearest logged earlier set** is the source: the highest set number below `set` with a
  *   logged row. An un-ticked row is not logged, so it is never a source, and the rule never looks

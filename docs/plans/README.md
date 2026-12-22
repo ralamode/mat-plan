@@ -42,7 +42,7 @@ panel** before any code is written. The loop:
    explicit risks, edge cases, alternatives considered (and rejected, with why), rollback, and how it
    sets up the _next_ PRs — not just a happy path.
 2. **Adversarial panel — the lenses AGENTS.md → "Review by risk" names for the change (at most
-   three), each a distinct skeptical lens, prompted to find flaws (not to praise).** Each returns
+   three, or one for a low-risk change), each a distinct skeptical lens, prompted to find flaws (not to praise).** Each returns
    concrete, **severity-ranked** critiques with a suggested fix. The lenses:
    - **Correctness & data integrity** — edge cases, races, migration/backfill hazards, boundary &
      security gaps, "what breaks in prod".

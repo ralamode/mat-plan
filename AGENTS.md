@@ -234,8 +234,10 @@ Deletion: [runbooks.md](./docs/runbooks.md) → "Delete a household and everyone
   - One worktree = one branch = one PR. **Remove it after the PR merges** (`git worktree remove <path>
 && git branch -D <branch>`; `-D` because a squash leaves its commits off `main`), not when it
     opens. Never remove a worktree you didn't create.
-  - **One session per PR as well.** Stop the session when its PR merges, and replace a session that
-    has sat idle for an hour instead of messaging it. Status goes in a file, not a message:
+  - **A session may ship more than one PR while its context lasts** _(maintainer, 2026-12-22)_, each
+    with its own branch and worktree, the next once the last has its shipit or has merged. Past about 220k tokens it hands off and
+    stops. Replace a session that has sat idle for an hour instead of messaging it. Status goes in a
+    file, not a message:
     [docs/parallel-work.md](./docs/parallel-work.md) → "Once lanes run: sessions and messages".
   - `apps/web/.env.local` is not copied into a new worktree; **`pnpm dev` needs it**. `verify`,
     `e2e:local` and `screenshot:ephemeral` inject their own env.
@@ -365,7 +367,7 @@ movement picker.
   and `catalog:check` — each its own command, so a green `verify` says nothing about them, and the
   steps under **Not covered by it**:
   `format:check` → `lint` → `typecheck` → `test` → `eval` → `snapshots:check` (the snapshot chain) → `db:check` (snapshot parent collisions) → `db:verify` → `db:mutations` → `skills:check`
-  (every path and `pnpm` script a skill cites exists; no two skills share a trigger phrase; each ends with a `## Done when` checklist; each red flag cites its incident) → `actions:check` (every action SHA-pinned) →
+  (every path and `pnpm` script a skill cites exists; no two skills share a trigger phrase; each ends with a `## Done when` checklist; each red flag cites its incident) → `actions:check` (every action SHA-pinned) → `server-actions:check` (no Server Action escapes the boundary tests: every one is listed, exported and imported as `apps/web/test/server-actions.json` pins it; [plan](./docs/plans/dx-21-action-checker.md)) →
   `guards:test` (the guard self-tests) → `audit:check` (the production audit). `db:mutations` applies
   each patch in `packages/db/scripts/mutations/` and asserts `db:verify` goes **RED** — a boundary
   test that cannot fail is worse than none ([TEN-1](./docs/plans/ten-1-household-scope.md)). In CI it
@@ -382,8 +384,8 @@ movement picker.
   the BRANCH (`<date>-<branch-with-slashes-as-dashes>.md`), so a descriptively-named one is found
   and rejected. `actions:check` runs here
   as the script, and in CI as a direct `node` call before pnpm is set up (with `--resolve` when a
-  workflow changes); `snapshots:check` is the other, a direct `node` call before pnpm on every
-  event. Those two are the `verify` gates whose CI form is not the `package.json` script. `db:verify` runs on
+  workflow changes); `snapshots:check` and `server-actions:check` are the others, direct `node` calls
+  before pnpm on every event. Those three are the `verify` gates whose CI form is not the `package.json` script. `db:verify` runs on
   **PGlite — no Docker, no Postgres install** — which is why the DB proofs are local-runnable at all.
   **Not covered by it:** `next build` (CI-only), bundle size (CI-only; the guard's header), the
   Playwright smoke (next bullet), gitleaks, Squawk, the forward-only guard (Squawk and the guard
@@ -400,7 +402,7 @@ movement picker.
   so the `review-pr` shipit bar, "CI green", holds the line for them. A required check must pass on
   the PR's latest commit, so merging `main` into a branch means a fresh `quality` run before merge): typecheck · lint · `prettier --check` · tests ·
   `next build` · bundle size (CI-only; the guard's header) · gitleaks (on `main`, its own per-commit workflow) · (DB) `snapshots:check` (every event) + `db:check` + drift check + `db:verify` · `audit:check` · `skills:check` ·
-  `guards:test` · `status:check` · **hold-the-bar** (an unexplained suppression, `.only`, unexplained skip or empty `catch` fails; a deleted test or bar edit warns; [plan](./docs/plans/dx-hold-the-bar-script.md)) · **mutation proof** (`mutations`, sharded; the race patches run in `e2e`, below) · **race cases** (`db:concurrency`, two connections on `e2e`'s Postgres service, outside its skip; not required; locally `pnpm --filter web db:concurrency:local`) · **upgrade apply** (`migrate-upgrade`: the base's migrations and fixture seed, then the PR's migrations and production's seed on top; skipped unless a migration, the seed or their install can change; not required) · **forward-only** + **Squawk** on new migrations · **action pins**
+  `guards:test` · `status:check` · **hold-the-bar** (an unexplained suppression, `.only`, unexplained skip or empty `catch` fails; a deleted test or bar edit warns; [plan](./docs/plans/dx-hold-the-bar-script.md)) · **mutation proof** (`mutations`, sharded; the race patches run in `e2e`, below) · **race cases** (`db:concurrency`, two connections on `e2e`'s Postgres service, outside its skip; not required; locally `pnpm --filter web db:concurrency:local`) · **upgrade apply** (`migrate-upgrade`: the base's migrations and fixture seed, then the PR's migrations and production's seed on top; skipped unless a migration, the seed or their install can change; not required) · **forward-only** + **Squawk** on new migrations · **action pins** · `server-actions:check`
   ([SECURITY.md](./.github/SECURITY.md) → Supply chain). CI re-runs everything regardless of hooks.
   **Skip labels are read from the PR event: after adding one, PUSH (an empty commit is fine) — a re-run
   replays the old event** ([lessons](./docs/lessons.md) → GitHub / PRs). The labels: `ci-skip-e2e`,
@@ -410,8 +412,8 @@ movement picker.
   five probes are still to run ([SECURITY.md](./.github/SECURITY.md) → Supply chain), so never cite
   it as a safety argument yet.
   **`verifiers`** (`verifiers.yml`, [plan](./docs/plans/dx-verifier-integrity.md)) runs `main`'s
-  copy of the feature-guide, catalog, status and hold-the-bar checks against the PR's tree; not
-  required until "Protect Main" names it. A PR that touches a path in `.github/verifier-paths`, or
+  copy of the feature-guide, catalog, status, hold-the-bar and Server Action checks against the PR's tree; enabled
+  since 2026-12-18, not required until "Protect Main" names it, so a red or waiting run does not block a merge. A PR that touches a path in `.github/verifier-paths`, or
   carries either `docs-` skip label, waits for the maintainer to approve the `verifier-change`
   environment, and each new run on it (a push, a label, a description edit) waits again. A new run
   (a push, a label, or "Re-run all jobs") reads today's labels; "Re-run failed jobs" keeps the old
@@ -481,7 +483,26 @@ and take every row the change matches.
 | Any other product code (a feature, a refactor, a test)                                                                                                                                                                             | `correctness-reviewer`                                                                                                                                                    | no            |
 | Docs, copy outside a screen, a config one-liner or a single-file mechanical change **that matches no row above**                                                                                                                   | none: the author re-reads the diff against its description                                                                                                                | no            |
 
-- **At most three engineering lenses.** The cap counts distinct agents. `ux-reviewer`, at any
+- **Strict or low-risk** _(maintainer, 2026-12-22)_. A change is **low-risk** when every row it
+  matches is one of the table's last three (a screen, any other product code, docs) and nothing in
+  it is on the list below. Everything else is **strict**: a change that matches both kinds, one you
+  cannot place, and one that review shows reaching a strict row. The PR's `## Review` section says
+  which it is and names the rows. **Never low-risk:**
+  - anything in `packages/db/**`, `packages/engine/**` or `packages/shared/src/**`; `apps/web/proxy.ts`
+    and `lib/public-paths.ts`; code anywhere that builds or sends a write, or fills in a load;
+  - words that tell a person what is stored, who sees it or what a deletion does, or that they agree
+    to: the privacy notice, the sign-in disclosure, the 13+ statement;
+  - a step or script run against production; a dependency's version; a boundary test, a `db:verify`
+    proof or a mutation patch;
+  - the bar: a file in `BAR_PATHSPECS` ([hold-the-bar.mjs](./.github/scripts/hold-the-bar.mjs)) or
+    [verifier-paths](./.github/verifier-paths), `.claude/skills/**`, `.claude/agents/**`.
+- **What each owes.** A strict change owes what its rows name, as before this split; being on the
+  list above adds no lens. A low-risk change owes **at most one lens and no external read**:
+  `correctness-reviewer` on the diff (and first on the plan, above the plan threshold), none for the
+  docs row. A screen's `ux-reviewer` pass is separate and always runs before implementation, at the
+  table's depth; a low-risk screen change that edits only copy or class names owes nothing more. A
+  further lens needs the maintainer's ask; a fix re-check and a `doubt-check` do not count as one.
+- **At most three engineering lenses** on a strict change. The cap counts distinct agents. `ux-reviewer`, at any
   depth, and the external read sit outside it. `db-safety-reviewer`, `privacy-reviewer`,
   `security-reviewer` and `ux-reviewer` are never dropped. Past three, split the PR; if it cannot be
   split, drop `architecture-reviewer`, then `correctness-reviewer`, and name the dropped lens in the

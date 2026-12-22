@@ -1336,6 +1336,37 @@ describe('L4: an empty reps field copies the set before (chunk 3a § L1-2)', () 
     await waitFor(() => expect(noteOf(3)).toBe(DAY_COPY.copied));
   });
 
+  it('while a Change to set 1 saves, set 2 offers its new reps, the ones a ✓ then stores', async () => {
+    const { control, hold } = mountHeld(todayTwoPrograms, undefined, {
+      copiesReps: true,
+      change: true,
+    });
+    await logSet(1, '10');
+    expect(reps(2).getAttribute('placeholder')).toBe('10');
+    const gate = (hold.gate = held());
+    // A ✓ tap while a number is typed over saves the Change.
+    await logSet(1, '12');
+    expect(control.actions.amendRow).toHaveBeenCalledTimes(1);
+    expect(reps(2).getAttribute('placeholder')).toBe('12');
+    expect(describedTexts(reps(2))).toEqual([DAY_COPY.repsHint(12, 1)]);
+    await press(tickOf(2));
+    await gate.resolve();
+    const stored = item(control.plan, 'Heavy B', NAME).rows.find((r) => r.set === 2)!.logged;
+    expect(stored?.values.reps).toBe(12);
+    expect(stored?.origins?.reps).toEqual({ origin: 'copied', set: 1 });
+  });
+
+  it('a refused Change to set 1 puts set 2 back to the reps that are stored', async () => {
+    const { hold } = mountHeld(todayTwoPrograms, undefined, { copiesReps: true, change: true });
+    await logSet(1, '10');
+    const gate = (hold.gate = held());
+    await logSet(1, '12');
+    expect(reps(2).getAttribute('placeholder')).toBe('12');
+    hold.refuse = ROW_REFUSAL.retry;
+    await gate.resolve();
+    expect(reps(2).getAttribute('placeholder')).toBe('10');
+  });
+
   it('a fast ✓ on set 3 while set 2 saves copies what set 2 shows, not the page’s data', async () => {
     const { control, hold } = mountHeld(todayTwoPrograms, undefined, { copiesReps: true });
     const gate = (hold.gate = held());

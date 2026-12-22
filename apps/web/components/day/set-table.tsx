@@ -155,7 +155,7 @@ export function SetItem({
   const noteId = useId();
 
   // L4: what each set's empty reps field copies, by the writer's own rule (`rowCopy`) over the rows
-  // as they show; nothing unless the page copies (`copiesReps`, set by the writer's PR) and the day
+  // as they show; nothing unless the page copies (`copiesReps`) and the day
   // can be logged.
   const copyRows: RowCopyInput['rows'] = rows.map((r) => ({
     set: r.set,
@@ -447,8 +447,7 @@ function SetRow({
   // muted field change in the same paint as this row's ✓. What is saved or in flight, never what a
   // tap kept behind a save shows: the writer runs the writes in the order sent, and a kept tap goes
   // after the answer. A row with a write or a kept tap and nothing saved is `busy`: no source, and
-  // not named on the copy line. Reported only on a page that copies (`onReps`), so the live page
-  // pays no render for it.
+  // not named on the copy line. Reported only on a page that copies (`onReps`).
   const repsShown: RepsShown = r.saved
     ? (r.saved.reps ?? 'none')
     : r.pending || r.logged

@@ -4,8 +4,11 @@ import {
   type HeldRow,
   hasSetRows,
   newId,
+  type PrescribedTarget,
   type RestoreReason,
   ROW_REFUSAL,
+  rowCopy,
+  type RowCopy,
   type RowRefusal,
   type RowResult,
   type RowRetick,
@@ -14,8 +17,9 @@ import {
   type RowWrite,
   SESSION_TYPE,
   TRACKING_TYPE_FIELDS,
+  type TrackingType,
 } from '@mat-plan/shared';
-import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, lt, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 
 import type { Schema } from '../../client';
@@ -23,7 +27,7 @@ import { schema } from '../../client';
 import { ENTRY_CLIENT_ID_UNIQUE_INDEX, ENTRY_PRESCRIPTION_SET_UNIQUE_INDEX } from '../../schema';
 import { slotRevivePick } from '../../queries/day/held-row';
 import { prescriptionTerms } from '../../queries/day/prescription-terms';
-import { readStoredRows } from '../../queries/day/stored-row-values';
+import { readRowValues, readStoredRows } from '../../queries/day/stored-row-values';
 import {
   programRowOf,
   programRowSlot,
@@ -212,6 +216,61 @@ function exactlyOneLive<T extends { id: number }>(rows: readonly T[], what: stri
   return rows[0];
 }
 
+/**
+ * **What an empty reps field on this ✓ copies** (Beta 1 L4; chunk 2 plan, 2c): the prescription's live
+ * logged earlier sets in the athlete's session of this workout, handed to `rowCopy`, which picks the
+ * nearest and gives way to the prescription's reps when they are equal. The pick is never made here,
+ * so the ✓, the preview's fake and the screen's placeholder share one rule.
+ *
+ * The session is found by its natural key, never made: step 10 runs before the first write, so a
+ * `bad_value` still commits nothing. An un-ticked set is hidden, so it is no source, and
+ * `programRowOf` keeps a sibling's entry planted in the session out (runbook state (i)).
+ *
+ * No lock: one phone's ✓s arrive one at a time, and two phones at once may read the earlier sets
+ * as they were just before the other phone's write. At worst that stores the old reps, or a farther
+ * earlier set's (`copied` from it), or the prescription's as `prescribed`, or answers `bad_value`
+ * where the prescription gives no reps.
+ */
+async function copySource(
+  exec: Executor,
+  args: {
+    profileId: number;
+    workoutId: number;
+    prescriptionId: number;
+    write: RowWrite;
+    trackingType: TrackingType;
+    target: PrescribedTarget | null;
+  },
+): Promise<RowCopy | null> {
+  const { profileId, workoutId, prescriptionId, write, trackingType, target } = args;
+  // Nothing to copy, so nothing to read: reps were sent, the type has none, or no set is earlier.
+  if (write.values.reps !== undefined || write.set === 1) return null;
+  if (!TRACKING_TYPE_FIELDS[trackingType].reps) return null;
+  const earlier = await exec
+    .select({ id: schema.entries.id, set: schema.entries.prescriptionSet })
+    .from(schema.entries)
+    .innerJoin(schema.sessions, eq(schema.sessions.id, schema.entries.sessionId))
+    .where(
+      and(
+        programRowOf(profileId, write.day),
+        workoutSessionSlot(profileId, write.day, workoutId),
+        isNull(schema.sessions.deletedAt),
+        isNull(schema.entries.deletedAt),
+        eq(schema.entries.prescriptionId, prescriptionId),
+        lt(schema.entries.prescriptionSet, write.set),
+      ),
+    );
+  const stored = await readRowValues(
+    exec,
+    earlier.map((row) => row.id),
+  );
+  const rows = earlier.flatMap(({ id, set }) => {
+    const values = stored.get(id);
+    return set !== null && values ? [{ set, logged: { values } }] : [];
+  });
+  return rowCopy({ trackingType, target, rows }, write.set);
+}
+
 // ── logRow ──────────────────────────────────────────────────────────────────────────────────────────
 
 /**
@@ -274,9 +333,10 @@ export async function logRow(
     // 9 — a set past 1 only on a type with set rows.
     if (write.set > 1 && !hasSetRows(trackingType)) refuse(ROW_REFUSAL.bad_value);
 
-    // 10 — the values: the prescription fits its type, then the one fill rule. The origins (chunk 2
-    //      plan D2, D5): the shared fill's, with nothing held here; a revive works them out again from
-    //      its held row after its lock (below), so `bad_value` and the check order never read one.
+    // 10 — the values: the prescription fits its type, then the one fill rule, empty reps from the
+    //      set before first (`copySource`, L4). The origins (chunk 2 plan D2, D5): the shared fill's,
+    //      with nothing held here; a revive works them out again from its held row after its lock
+    //      (below), so `bad_value` and the check order never read one.
     if (!fitsItsType(trackingType, quantities)) refuse(ROW_REFUSAL.bad_value);
     const fields = TRACKING_TYPE_FIELDS[trackingType];
     // The unit, target and text: `prescriptionTerms` (E5), the one function the day resolver's
@@ -287,7 +347,22 @@ export async function logRow(
       targetReps: prescription.targetReps,
       quantities,
     });
-    const filled = fillRowWithOrigins({ trackingType, unit }, write.values, target);
+    // Read before the fill: a prescription with no reps can be filled by the copy alone.
+    const copy = await copySource(tx, {
+      profileId,
+      workoutId: workout.id,
+      prescriptionId: prescription.id,
+      write,
+      trackingType,
+      target,
+    });
+    const filled = fillRowWithOrigins(
+      { trackingType, unit },
+      write.values,
+      target,
+      undefined,
+      copy,
+    );
     if (!filled) refuse(ROW_REFUSAL.bad_value);
     const { values } = filled;
 
@@ -521,9 +596,10 @@ export async function logRow(
 
     // The set row: one per ✓ (D3), with its origins (chunk 2 plan D2): the fill's, or, for a revive
     // of an un-ticked row, worked out again over what it held (L5). The numbers are step 10's; a held
-    // row changes only the origins (`rowOrigins`), never the values or a refusal. A Check stores none.
+    // row changes only the origins (`rowOrigins`), never the values or a refusal. The same `copy`
+    // both times, so reps left empty on a revive keep `copied` too. A Check stores none.
     const origins = held
-      ? fillRowWithOrigins({ trackingType, unit }, write.values, target, held)?.origins
+      ? fillRowWithOrigins({ trackingType, unit }, write.values, target, held, copy)?.origins
       : filled.origins;
     await insertEntrySetRows(tx, {
       entryId: entry.id,

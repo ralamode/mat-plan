@@ -25,7 +25,8 @@ put() { mkdir -p "$(dirname "$repo/$1")" && printf '%s\n' "$2" >"$repo/$1"; }
 for f in apps/web/app/pages-need-a-session.test.ts apps/web/app/tenancy-is-not-cached.test.ts \
   apps/web/test/bypass-is-contained.test.ts packages/db/src/writers/no-bare-unhide.test.ts \
   apps/web/lib/privacy/notice-content.test.ts apps/web/test/client-routes-are-zod-free.test.ts \
-  apps/web/test/copy-is-keyed.test.ts apps/web/test/case-table/register.test.ts; do
+  apps/web/test/copy-is-keyed.test.ts apps/web/test/case-table/register.test.ts \
+  apps/web/test/action-wiring.test.ts; do
   put "$f" "import { globSync, readFileSync } from 'node:fs';"
 done
 # The import-pins guard: a scanner, scoped by changed-scopes.mjs's importPinsInScope.

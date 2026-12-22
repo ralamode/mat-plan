@@ -312,7 +312,7 @@ function DayPreview({ selection }: { selection: PreviewSelection }) {
       />
       {/* "Add an extra"'s picker (crossing 3, R3): the same fixture the builder's picker lists.
           `copiesReps` (L4): the fake's ✓ already copies the set before (`rowCopy`), so the screen
-          shows the copy it stores; the live page passes it once its writer copies too (2c). */}
+          shows the copy it stores; the live page passes it too, its writer copying by the same rule. */}
       <DayScreen
         plan={plan}
         actions={fake.actions}

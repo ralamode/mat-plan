@@ -440,7 +440,7 @@ export function describeActionMatrices<R extends ActionRegistry>(
       /**
        * The per-module half of "the registry matches the actions on disk". An action exported here
        * and missing from this registry is red in the module's own test, by name; the merged form
-       * of the same equality is in `actions.test.ts`.
+       * of the same equality is in `test/action-wiring.test.ts`.
        */
       it('the registry names exactly the actions the module exports', () => {
         expect(Object.keys(registry).sort()).toEqual(exportedActionNames(moduleFile).sort());
@@ -453,9 +453,9 @@ export function describeActionMatrices<R extends ActionRegistry>(
 /**
  * The rows themselves, without the three checks that tie them to a module on disk.
  *
- * 🔴 **A Server Action module's test calls `describeActionMatrices`, never this.** The on-disk guard
- * (`actions.test.ts` → "the registry matches every Server Action module on disk") looks for that
- * name, so a module tested through this one is red there. It is exported for
+ * 🔴 **A Server Action module's test calls `describeActionMatrices`, never this.**
+ * `test/action-wiring.test.ts` requires that call, by that name, at the top level of each module's
+ * test, so a module tested through this one is red there. It is exported for
  * `test/action-matrix.contract.test.ts` alone, which runs the rows over actions defined in the test file:
  * the only way to prove the rows drive an action that speaks the FAM-1 contract before one exists
  * (a `'use server'` fixture would be a real public endpoint, and would have to be added to the

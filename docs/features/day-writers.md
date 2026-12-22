@@ -362,10 +362,19 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
       kept from it stays NULL (`unknown`, the truth).
     - **Stored by the set helpers** (`session-rows.ts`), whose `origins` argument is required (`null`
       stores none); `unknown` is a NULL column, and `no_copy` stays NULL (G1b). The fixtures pass `null`.
-    - **Not yet:** the copy from the set before (`rowCopy`, chunk 2c), and `entries.amended` with
-      the `applied: false` replay (2w, owed line P79). The day's read of both is invariant 36.
-    - **The proof:** `verifyStoredOrigins`, ten vectors read from the columns. Mutations 705 (the
-      insert drops the origins), 706 (every number `typed`), 707 (Change keeps every stored origin)
+    - **Empty reps copy the set before** (chunk 2c; spec L2, L4): `copySource` hands the prescription's
+      live earlier sets, in the athlete's own session of the workout, to the shared `rowCopy`, which
+      picks the nearest and gives way to the prescription's reps when equal. **Read before the fill**,
+      so a target with no number (`8-12`) is filled by the copy instead of refused, and before the
+      first write, so the session is looked up, never made. The same copy goes to **both** fills, step
+      10's and the held row's: without it the second would name a copied number `prescribed`. Reps
+      only, **never a load**. It takes no lock: two phones at once may read the earlier set as it was just before the other's write, so at worst the ✓ stores its old reps, or a farther earlier set's (`copied` from it), or the prescription's as `prescribed`, or answers `bad_value` where the prescription gives none. A
+      replay answers at step 3, so nothing is refilled (RG20). The live page passes `copiesReps`, so
+      the field shows what the ✓ will store (day-page.md invariant 32): change the two together.
+    - **Not yet:** `entries.amended` with the `applied: false` replay (2w, owed line P79). The day's
+      read of origins is invariant 36.
+    - **The proof:** `verifyStoredOrigins`, twenty vectors read from the columns. Mutations 714 (the
+      ✓ ignores the copy), 719 (a revive forgets it), 705 (the insert drops the origins), 706 (every number `typed`), 707 (Change keeps every stored origin)
       708 (a cleared row counts as held) and 709 (Change drops a quantity's origin).
 36. **The day's read hands back each number's origin, and what an un-ticked set held** (Beta 1 G1
     chunk 2b; [plan](../plans/beta1-g1-chunk-2-thin-slice.md) D7, D8; spec K5, L5).
@@ -408,9 +417,9 @@ same way, except:
   first, else the slot's prescribed unit. `DayItem.unit` calls it through `prescriptionTerms` for a
   live prescription (a removed one takes the unit its entry was stored in), so a row's placeholder
   and its ✓ agree.
-- ⚠️ **Four rules the fake keeps that the writer did not have** (chunk 0 PR 13, P78–P80; the
-  chunk 2 thin slice and 2w's writer take them, and `packages/shared/src/program/owed.test.ts` names
-  each):
+- ⚠️ **Four rules the fake had before the writer** (chunk 0 PR 13, P78–P80; the chunk 2 thin slice
+  brought the first three to the live app, and 2w's writer takes the last, which
+  `packages/shared/src/program/owed.test.ts` names):
   - **Value origins** come from one rule, `rowOrigins` / `fillRowWithOrigins`
     (`packages/shared/src/program/value-origins.ts`): a number the client sent is `typed`, one
     filled from the prescription `prescribed`, except that over an un-ticked set a number sent
@@ -419,9 +428,8 @@ same way, except:
     (invariant 35). `last` comes only from a fixture in the fake.
   - **The copy forward** (chunk 3a's R1, spec L2 and L4): an empty reps field on the fake's ✓
     takes the nearest logged earlier set's reps, `copied` with that set, unless they equal the
-    prescription's (`rowCopy`, then `fillRowWithOrigins`). The live writer stores the
-    prescription's reps, `prescribed`, so this is a gap in stored VALUES, not only origins, until
-    chunk 2c passes `rowCopy` (owed line P80, the equal case included).
+    prescription's (`rowCopy`, then `fillRowWithOrigins`). Since chunk 2c the live ✓ does the same,
+    by the same two helpers (invariant 35), so this is no longer a difference.
   - **An un-tick** leaves the day plan's row for a prescribed set with `unticked` set (the row
     DTO's field; the action itself answers `hiddenAt`). The fake drops the row of an added or
     removed-prescription set, and the item with its last row; a re-tick puts the item back at its

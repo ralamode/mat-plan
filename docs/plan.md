@@ -1983,7 +1983,8 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   orchestrator sessions at a median 429k tokens of context per request, woken mostly by other
   sessions' messages and background notifications rather than by the maintainer. ✅ The session and
   messaging rules are in [parallel-work](./parallel-work.md) → "Once lanes run: sessions and
-  messages", with pointers from AGENTS.md, `start-task` and `ship-pr`; `review-pr` records the reviewed
+  messages", with pointers from AGENTS.md, `start-task` and `ship-pr` (since 2026-12-22 a session may
+  ship more than one PR while its context lasts); `review-pr` records the reviewed
   SHA, treats an unfinished lens as incomplete, and re-reviews only the fix commits. Docs-shaped, no
   plan.
 
@@ -2000,10 +2001,11 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   replay the same way.** _(maintainer, 2026-12-17, Ops improvements row 9; split 2026-12-18.)_
   AGENTS.md makes four boundary tests mandatory for every mutating action; `WP-1`'s matrix ran two
   of them (unauthenticated, wrong owner) over every action, and the other two were written by hand
-  for about half. **PR 1 (test-only):** the bad-body and replay rows over every action, a replay seam
-  for setup, and the pinned lists in one file. **PR 2:** a CI checker, run from `main`'s copy, that
-  every `'use server'` module still has its registry and matrix test; re-planned around a raw-text
-  scan, under its own review round.
+  for about half. ✅ **PR 1 (test-only):** the bad-body and replay rows over every action, a replay seam
+  for setup, and the pinned lists in one file. ✅ **PR 2** ([plan](./plans/dx-21-action-checker.md)):
+  `pnpm server-actions:check` in CI's `quality` (and from `main`'s copy in `verifiers`, not yet a required check)
+  fails when an action is unlisted, exported in a form the matrix cannot read, or imports something
+  nobody pinned; `test/action-wiring.test.ts` proves each module's test really calls the matrix.
 
 - **PERF-1 — measure Web Vitals from real use, and budget the client bundle.** _(maintainer,
   2026-11-13; [principles](./principles.md) → Fast is a feature.)_ The budget (p75 mobile: LCP < 2.5 s ·
