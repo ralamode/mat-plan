@@ -35,7 +35,7 @@ describe('O1: the no-household screen promises nothing (F6, W26; contract-refres
 });
 
 describe('the line under Sign out names no group on the no-group screen (Tech-Debt rank 173)', () => {
-  it('the no-group screen gets its own line, and the picker keeps the shared one', () => {
+  it('the helper gives the no-group state its own line, and the picker’s other states the shared one', () => {
     expect(signOutConsequence(true)).toBe(NO_HOUSEHOLD_COPY.signOutConsequence);
     expect(signOutConsequence(false)).toBe(SIGN_OUT_COPY.consequence);
   });
@@ -44,6 +44,10 @@ describe('the line under Sign out names no group on the no-group screen (Tech-De
     expect(SIGN_OUT_COPY.consequence).toMatch(/\bgroup\b/);
     expect(NO_HOUSEHOLD_COPY.signOutConsequence).not.toMatch(/\bgroup\b/i);
     expect(NO_HOUSEHOLD_COPY.signOutConsequence).not.toMatch(/different|another|other account/i);
+    // The first sentence is the shared line's, true in every state: a rewording moves both.
+    expect(
+      NO_HOUSEHOLD_COPY.signOutConsequence.startsWith(SIGN_OUT_COPY.consequence.split('. ')[0]!),
+    ).toBe(true);
   });
 });
 
