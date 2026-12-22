@@ -1,4 +1,4 @@
-import { APP_NAME } from '@/lib/constants';
+import { APP_NAME, SIGN_OUT_COPY } from '@/lib/constants';
 
 /**
  * **The onboarding screens' words** (BETA1-G1 chunk 0 PR 9, P36): lane O's module. The setup and
@@ -175,4 +175,24 @@ export const NO_HOUSEHOLD_COPY = {
    * `SiteFooter` renders on this page and links `PRIVACY_PATH`, and the notice carries the address.
    */
   next: 'Otherwise, ask for help at the address in the privacy notice. Adding an account is done by hand, and nothing on this screen can do it.',
+  /**
+   * The line under Sign out on this screen, in place of `SIGN_OUT_COPY.consequence`, whose "the Google
+   * account linked to this group" names a group this reader does not have (Tech-Debt (Beta 1) rank 173).
+   * The first sentence is that line's, true in every state. The second is the one fact the body lacks:
+   * signing out of the app leaves the browser signed in to Google, so the next "Sign in with Google" can
+   * pick the same account again. ⚠️ **It never says "sign in with a different account":** whether Google
+   * offers a choice is the browser's state, which no screen here can see (auth-1c-3b plan, open
+   * question B3), and `wrongAccount` above is the conditional advice, which this must not repeat without
+   * its condition. Chosen by the UX lens before the build (2026-12-22).
+   */
+  signOutConsequence:
+    'Signing out ends this session on this device. It doesn’t sign you out of Google.',
 } as const;
+
+/**
+ * The line under Sign out on `/p`: the no-group screen's own, or `SIGN_OUT_COPY.consequence` in the
+ * picker's two other states. A function so the branch has a test (`/p` is an async Server Component).
+ */
+export function signOutConsequence(noHousehold: boolean): string {
+  return noHousehold ? NO_HOUSEHOLD_COPY.signOutConsequence : SIGN_OUT_COPY.consequence;
+}

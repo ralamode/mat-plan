@@ -1086,6 +1086,7 @@ export const SIGN_OUT_COPY = {
    * way down. It stays a separate constant so the two can diverge without hunting call sites.
    */
   loading: 'Sign out',
+  /** Not on the no-group screen, which has no group to name: `NO_HOUSEHOLD_COPY.signOutConsequence`. */
   consequence:
     'Signing out ends this session on this device. Getting back in needs the Google account linked to this group.',
 } as const;

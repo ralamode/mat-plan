@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { BODYWEIGHT_COPY, SETTINGS_COPY } from '@/lib/constants';
+import { BODYWEIGHT_COPY, SETTINGS_COPY, SIGN_OUT_COPY } from '@/lib/constants';
 
-import { NO_HOUSEHOLD_COPY, ONBOARDING_COPY } from './onboarding-copy';
+import { NO_HOUSEHOLD_COPY, ONBOARDING_COPY, signOutConsequence } from './onboarding-copy';
 
 /** The onboarding screens' words (BETA1-G1 chunk 0 PR 9; spec O1, O2; plan P35, P36). */
 const strings = (copy: Record<string, unknown>) =>
@@ -31,6 +31,19 @@ describe('O1: the no-household screen promises nothing (F6, W26; contract-refres
     expect(NO_HOUSEHOLD_COPY.next).toMatch(/privacy notice/);
     expect(NO_HOUSEHOLD_COPY.next).not.toMatch(/repl/i);
     expect(NO_HOUSEHOLD_COPY.wrongAccount).not.toMatch(/\bfix\b/i);
+  });
+});
+
+describe('the line under Sign out names no group on the no-group screen (Tech-Debt rank 173)', () => {
+  it('the no-group screen gets its own line, and the picker keeps the shared one', () => {
+    expect(signOutConsequence(true)).toBe(NO_HOUSEHOLD_COPY.signOutConsequence);
+    expect(signOutConsequence(false)).toBe(SIGN_OUT_COPY.consequence);
+  });
+
+  it('names no group, and promises no other account (open question B3)', () => {
+    expect(SIGN_OUT_COPY.consequence).toMatch(/\bgroup\b/);
+    expect(NO_HOUSEHOLD_COPY.signOutConsequence).not.toMatch(/\bgroup\b/i);
+    expect(NO_HOUSEHOLD_COPY.signOutConsequence).not.toMatch(/different|another|other account/i);
   });
 });
 
