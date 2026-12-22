@@ -263,7 +263,7 @@ describe('busy: Collapse is never offered over work not saved', () => {
     expect(left).not.toBe('');
     fireEvent.change(field(), { target: { value: '99' } });
     expect(collapseButton(w.name)).toBeNull();
-    // Put back, or cleared: nothing typed would be hidden.
+    // Put back, or every field cleared (this item has one): nothing typed would be hidden.
     fireEvent.change(field(), { target: { value: left } });
     expect(collapseButton(w.name)).not.toBeNull();
     fireEvent.change(field(), { target: { value: '99' } });

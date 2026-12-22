@@ -349,8 +349,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     only), none failed, on a day that can be logged, so a closed day, a future day and an archived athlete
     never fold. **The body is hidden, never unmounted** (rows hold typed text and un-tick tokens).
     "Collapse" is **never offered while the part is busy**: a write in flight, a Change typed
-    (`useChange`), an added set never ticked, or a number typed over an extra set that was un-ticked
-    (`typedOver`, `use-row.ts`; both from `set-table.tsx`), each reported through
+    (`useChange`), an added set never ticked, or an un-ticked extra set whose fields differ from
+    what the un-tick left, one field of two cleared included, all empty not (`typedOver`, `use-row.ts`;
+    both from `set-table.tsx`), each reported through
     `setRowBusy` **under its own key** (`rowKey`, `rowKey/change`, `…/extra`): one source's cleanup
     must never end another's (#773). Focus goes to "Collapse" after a tap on the line and to the line after "Collapse";
     when either control goes by itself while focused, to the part's name. A focused Collapse that

@@ -985,8 +985,10 @@ export function useRow(
     /** The row holds a stored entry, or has this visit (latched): never "an added set not ticked". */
     stored,
     /**
-     * Not logged, with a number typed that is not what the un-tick left in the fields (empty when
-     * another phone un-ticked it): "Collapse" must not hide it (invariant 24).
+     * Not logged, and the fields hold something other than what the un-tick left: "Collapse" must
+     * not hide it (invariant 24). It errs towards holding: one field of two cleared counts, and so
+     * does the old number left in the field when another phone re-ticked and un-ticked the set after
+     * this one did (the un-tick token is gone). Fields all empty never count.
      */
     typedOver:
       logged === null &&

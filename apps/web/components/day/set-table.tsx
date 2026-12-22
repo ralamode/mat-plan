@@ -434,7 +434,8 @@ function SetRow({
     onRemovable(set, true);
     return () => onRemovable(set, undefined);
   }, [removable, onRemovable, set]);
-  // Before the paint as well: when the data drops an un-ticked extra, "+ Add set" stays in place.
+  // Before the paint as well, so "+ Add set" comes back in the same paint as an added set's ✓ shows
+  // saved, not one later. No jsdom test pins it, since jsdom does not paint; accepted.
   const storedRow: StoredRow | undefined = !r.stored ? undefined : r.typedOver ? 'typed' : 'quiet';
   useLayoutEffect(() => {
     if (!storedRow) return;
