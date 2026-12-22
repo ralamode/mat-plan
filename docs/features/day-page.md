@@ -349,7 +349,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     only), none failed, on a day that can be logged, so a closed day, a future day and an archived athlete
     never fold. **The body is hidden, never unmounted** (rows hold typed text and un-tick tokens).
     "Collapse" is **never offered while the part is busy**: a write in flight, a Change typed
-    (`useChange`), or an added set not ticked (`set-table.tsx`), each reported through
+    (`useChange`), an added set never ticked, or a number typed over an extra set that was un-ticked
+    (`typedOver`, `use-row.ts`; both from `set-table.tsx`), each reported through
     `setRowBusy` **under its own key** (`rowKey`, `rowKey/change`, `…/extra`): one source's cleanup
     must never end another's (#773). Focus goes to "Collapse" after a tap on the line and to the line after "Collapse";
     when either control goes by itself while focused, to the part's name. A focused Collapse that
@@ -683,7 +684,9 @@ and no ✓ refused for a reason other than one that says nothing was stored, `NO
 `retry` and `own_hidden` may have stored it, `slot_taken` says another phone did; UX and
 correctness reviews of L1-5, P1-1),
 "Remove set n" takes "+ Add set"'s place, a separate element so focus moves to "+ Add set" after
-it; a set ticked and then un-ticked was stored, so it gets neither (its ✓ re-ticks it). An un-tick on
+it; a set ticked and then un-ticked was stored, so it gets no Remove (its ✓ re-ticks it) and does not
+hold "+ Add set" back, which adds the next number past it: held, the item had no way on until a
+reload. The next set still waits for a never-stored one. An un-tick on
 another phone counts too: the fresh data lists no such set, so only the row's own memory (`wasStored`,
 `use-row.ts`) keeps "Remove set n" away. ⋯ More
 stays hidden in G1a (plan Q5); a look-ahead workout says its size ("6 items"), as v12.

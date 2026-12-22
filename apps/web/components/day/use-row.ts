@@ -982,6 +982,17 @@ export function useRow(
      * this visit and never logged, which its set table may offer to remove.
      */
     removable: !stored && !unsure && !busy && logged === null,
+    /** The row holds a stored entry, or has this visit (latched): never "an added set not ticked". */
+    stored,
+    /**
+     * Not logged, with a number typed that is not what the un-tick left in the fields (empty when
+     * another phone un-ticked it): "Collapse" must not hide it (invariant 24).
+     */
+    typedOver:
+      logged === null &&
+      hasField &&
+      !sameText(text, EMPTY_TEXT) &&
+      !sameText(text, unticked ? textOf(item, unticked.values) : EMPTY_TEXT),
     /** A Change is saving: the one write whose ✓ is `aria-disabled` (a tap then is dropped). */
     amending: pending?.write === 'amend',
     /** The stored entry, for Change; `null` while a ✓ or un-tick is in flight. */
