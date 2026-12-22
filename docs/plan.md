@@ -1983,7 +1983,8 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   orchestrator sessions at a median 429k tokens of context per request, woken mostly by other
   sessions' messages and background notifications rather than by the maintainer. ✅ The session and
   messaging rules are in [parallel-work](./parallel-work.md) → "Once lanes run: sessions and
-  messages", with pointers from AGENTS.md, `start-task` and `ship-pr`; `review-pr` records the reviewed
+  messages", with pointers from AGENTS.md, `start-task` and `ship-pr` (since 2026-12-22 a session may
+  ship more than one PR while its context lasts); `review-pr` records the reviewed
   SHA, treats an unfinished lens as incomplete, and re-reviews only the fix commits. Docs-shaped, no
   plan.
 

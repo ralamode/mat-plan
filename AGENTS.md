@@ -234,8 +234,10 @@ Deletion: [runbooks.md](./docs/runbooks.md) → "Delete a household and everyone
   - One worktree = one branch = one PR. **Remove it after the PR merges** (`git worktree remove <path>
 && git branch -D <branch>`; `-D` because a squash leaves its commits off `main`), not when it
     opens. Never remove a worktree you didn't create.
-  - **One session per PR as well.** Stop the session when its PR merges, and replace a session that
-    has sat idle for an hour instead of messaging it. Status goes in a file, not a message:
+  - **A session may ship more than one PR while its context lasts** _(maintainer, 2026-12-22)_, each
+    with its own branch and worktree, the next once the last has its shipit or has merged. Past about 220k tokens it hands off and
+    stops. Replace a session that has sat idle for an hour instead of messaging it. Status goes in a
+    file, not a message:
     [docs/parallel-work.md](./docs/parallel-work.md) → "Once lanes run: sessions and messages".
   - `apps/web/.env.local` is not copied into a new worktree; **`pnpm dev` needs it**. `verify`,
     `e2e:local` and `screenshot:ephemeral` inject their own env.
@@ -481,7 +483,26 @@ and take every row the change matches.
 | Any other product code (a feature, a refactor, a test)                                                                                                                                                                             | `correctness-reviewer`                                                                                                                                                    | no            |
 | Docs, copy outside a screen, a config one-liner or a single-file mechanical change **that matches no row above**                                                                                                                   | none: the author re-reads the diff against its description                                                                                                                | no            |
 
-- **At most three engineering lenses.** The cap counts distinct agents. `ux-reviewer`, at any
+- **Strict or low-risk** _(maintainer, 2026-12-22)_. A change is **low-risk** when every row it
+  matches is one of the table's last three (a screen, any other product code, docs) and nothing in
+  it is on the list below. Everything else is **strict**: a change that matches both kinds, one you
+  cannot place, and one that review shows reaching a strict row. The PR's `## Review` section says
+  which it is and names the rows. **Never low-risk:**
+  - anything in `packages/db/**`, `packages/engine/**` or `packages/shared/src/**`; `apps/web/proxy.ts`
+    and `lib/public-paths.ts`; code anywhere that builds or sends a write, or fills in a load;
+  - words that tell a person what is stored, who sees it or what a deletion does, or that they agree
+    to: the privacy notice, the sign-in disclosure, the 13+ statement;
+  - a step or script run against production; a dependency's version; a boundary test, a `db:verify`
+    proof or a mutation patch;
+  - the bar: a file in `BAR_PATHSPECS` ([hold-the-bar.mjs](./.github/scripts/hold-the-bar.mjs)) or
+    [verifier-paths](./.github/verifier-paths), `.claude/skills/**`, `.claude/agents/**`.
+- **What each owes.** A strict change owes what its rows name, as before this split; being on the
+  list above adds no lens. A low-risk change owes **at most one lens and no external read**:
+  `correctness-reviewer` on the diff (and first on the plan, above the plan threshold), none for the
+  docs row. A screen's `ux-reviewer` pass is separate and always runs before implementation, at the
+  table's depth; a low-risk screen change that edits only copy or class names owes nothing more. A
+  further lens needs the maintainer's ask; a fix re-check and a `doubt-check` do not count as one.
+- **At most three engineering lenses** on a strict change. The cap counts distinct agents. `ux-reviewer`, at any
   depth, and the external read sit outside it. `db-safety-reviewer`, `privacy-reviewer`,
   `security-reviewer` and `ux-reviewer` are never dropped. Past three, split the PR; if it cannot be
   split, drop `architecture-reviewer`, then `correctness-reviewer`, and name the dropped lens in the
