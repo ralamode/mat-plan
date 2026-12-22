@@ -48,9 +48,10 @@ import {
  * - **Previous is left out on a day that cannot be written** (D33), column and all.
  * - **"+ Add set"** adds one empty row past the highest, kept until it is ticked; while an added
  *   row that was never stored is there the button is gone, so added sets come one at a time
- *   (maintainer, 2026-11-16). An extra set ticked and then un-ticked was stored, so it does not hold
- *   the button: the next set is numbered past it. An added row that is never ticked is gone on
- *   reload, as typed text is.
+ *   (maintainer, 2026-11-16). An added row that is never ticked is gone on reload, as typed text is.
+ * - **An extra set ticked and then un-ticked does not hold "+ Add set"** (maintainer, 2026-12-22,
+ *   B-20261222-0835, narrowing the 2026-11-16 rule to added sets that were never saved): it was
+ *   stored, so the next set is numbered past it, and a gap such as 1, 2, 3, 5 may follow.
  * - **"Remove set n"** (Beta 1 L7; chunk 3a L1-5) takes "+ Add set"'s place while that row is the
  *   last set and nothing of it is or may be stored (`useRow`'s `removable`): it removes the row,
  *   says so, and focus goes to "+ Add set", back in its place. A set ticked and then un-ticked was
