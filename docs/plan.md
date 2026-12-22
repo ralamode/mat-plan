@@ -1972,6 +1972,9 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   **Follow-up, 2026-12-16** ([plan](./plans/dx-18-affected-mutations-on-main.md), the maintainer's
   Ops improvements row 2): a push to `main` runs only the patches it can affect since the last full
   proof, by the pull request's own triggers, and a nightly scheduled run runs every patch.
+  **Follow-up, 2026-12-22** ([plan](./plans/dx-18-mutations-on-database-prs.md), the maintainer's): a
+  pull request runs the proof only when it touches the database layer or what runs it, on 8 shards;
+  `main` proves the rest after the merge, on 4, and a full green proof there closes the red issue.
 
 - **DX-18b — per-pillar test projects.** _(Deferred by DX-18, D9.)_ `pnpm test:pillar <name>`, and CI
   running only the affected pillars' vitest files. **Trigger:** CI's Test step passes 3 minutes (53s
@@ -2117,9 +2120,9 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   in `apps/web/components/onboarding/onboarding-copy.ts`). INVITE-1 replaces the
   dead end with **"join with your invite"** and, only if admission opens beyond invited emails,
   **"create a group"**. Two questions to answer in its plan:
-  1. **Should the screen show which email is signed in?** It names none today, so a person who keeps
-     picking the wrong Google account can't see that they are. This needs no invite, so it may ship
-     sooner as its own change; it changes a screen, so the UX panel comes first.
+  1. ✅ **Should the screen show which email is signed in?** Yes, shipped ahead of INVITE-1
+     (2026-12-22): "Signed in as …" under the heading, read from Clerk's session in the browser
+     (`apps/web/components/onboarding/signed-in-as.tsx`).
   2. **Should an invite link say which email it is for?** The link's invite knows the address. A
      forwarded link would show a stranger that address, so it would appear masked (for example
      `j•••@gmail.com`), if at all. Gets the `privacy-reviewer` lens.

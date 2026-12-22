@@ -1,4 +1,5 @@
 import { NoHouseholdState } from '@/components/onboarding/no-household-state';
+import { SignedInAsLine } from '@/components/onboarding/signed-in-as-line';
 import { PickerEmptyState } from '@/components/onboarding/picker-empty-state';
 import { Callout } from '@/components/ui/callout';
 import { SheetDemo } from './sheet-demo';
@@ -216,6 +217,8 @@ export function SurfacesCell({ setId }: { setId?: string }) {
           as one continuous run and a reviewer cannot tell where `PickerEmptyState` ends. Never add
           this to the shipped screen — `p/page.tsx`'s `<h1>` is that block's label there. */}
       <p className="text-muted-foreground text-xs uppercase">No group</p>
+      {/* A long unbroken address: this cell is what measures the line's wrap at 360px. */}
+      <SignedInAsLine address="averylongaddresswithnobreaksanywhereinthewholelocalpart@example.com" />
       <NoHouseholdState />
       {/* PROF-1 a-1d. 🔴 **Here because NO ROUTE renders a callout in its warning state**: the add
           screen only shows one after a submit that found a duplicate, and `e2e/a11y.spec.ts` scans

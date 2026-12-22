@@ -904,6 +904,9 @@ jobs:
   # keeping the shards out of `quality` keeps that gate minutes long. No check is required, so this
   # changes no merge rule. PGlite: no database, no secret.
   #
+  # A pull request runs it only when it touches the database layer or what runs the proof; any other
+  # is proved by main's push after the merge (docs/plans/dx-18-mutations-on-database-prs.md).
+  #
   # `mutations-plan` decides ONCE whether the shards run (changed-scopes.mjs) and how many. When they
   # do not, the shard and total jobs are SKIPPED at job level and take no runner: before this, every
   # PR started all of them just to skip their steps, and eight open PRs queued each other for most of
@@ -952,7 +955,9 @@ jobs:
     needs: mutations-marker
     runs-on: ubuntu-latest
     outputs:
-      run_mutations: ${{ steps.scopes.outputs.run_mutations }} # the scope's own name: the polarity scan reads it
+      # Empty until the shard count, the last step, has succeeded: empty reads as "run", so a plan that
+      # fails after its scopes said 'false' turns `mutations-total` red, never skipped.
+      run_mutations: ${{ steps.shards.outputs.shards && steps.scopes.outputs.run_mutations }} # the scope's own name: the polarity scan reads it
       mutation_only: ${{ steps.scopes.outputs.mutation_only }} # empty: every patch (the polarity rule)
       shards: ${{ steps.shards.outputs.shards }}
     steps:
@@ -977,20 +982,12 @@ jobs:
           MUTATION_BASE_SHA: ${{ needs.mutations-marker.outputs.sha }}
         run: bash .github/scripts/scopes-step.sh
 
-      # 🔴 The one place the shard count is written: 4 when every patch runs. A push to main ran 8 until
-      # 2026-11-19, when eleven queued main runs (8 shards of 7–14 min each) held every PR behind
-      # them; 4 shards still run every patch, in fewer, longer jobs (maintainer, 2026-11-19). A
-      # narrowed main run takes one shard per 40 patches, at most 4, so no shard is ever empty.
+      # The one place the shard count is written is the script: 8 on a pull request, 4 elsewhere.
       - name: Shard count
         id: shards
         env:
           ONLY: ${{ steps.scopes.outputs.mutation_only }}
-        run: |
-          if [ -z "$ONLY" ]; then echo 'shards=[0,1,2,3]' >>"$GITHUB_OUTPUT"; exit 0; fi
-          k="$(tr ',' '\n' <<<"$ONLY" | grep -c .)"
-          n=$(( (k + 39) / 40 )); [ "$n" -le 4 ] || n=4
-          echo "shards=$(seq -s, 0 $((n - 1)) | sed 's/^/[/; s/$/]/')" >>"$GITHUB_OUTPUT"
-          echo "$k selected patch(es) on $n shard(s)"
+        run: bash .github/scripts/mutation-shards.sh
 
   mutations:
     name: mutations (${{ strategy.job-index }})
@@ -1040,7 +1037,8 @@ jobs:
 
   # Every shard passed, and together with the e2e job's race mutations (2w0) they ran every committed
   # patch exactly once, each on its own gate. Runs whenever the plan said to run, so a plan or shard
-  # that failed or was skipped turns this red, never silent. It waits for `e2e` only for the race
+  # that failed or was skipped turns this red, never silent. On a pull request whose proof is left to
+  # main it is skipped, not green: a green tick here means the patches ran. It waits for `e2e` only for the race
   # mutations' report and reads nothing else of that job: a failed smoke does not turn this red, and
   # a race mutation step that failed or never ran in the e2e job's latest attempt leaves no artifact
   # under the name that attempt gives (`race_report`), so the download fails (2w1).
@@ -1051,6 +1049,8 @@ jobs:
     needs: [mutations-plan, mutations, e2e]
     if: "!cancelled() && (needs.mutations-plan.outputs.run_mutations != 'false' || github.event_name != 'pull_request')"
     runs-on: ubuntu-latest
+    outputs:
+      full: ${{ steps.verify.outputs.full }} # 'yes' only on main, when every patch ran and passed
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1127,39 +1127,54 @@ jobs:
           path: ${{ runner.temp }}/mutation-proof-marker # the same literal as `mutations-marker`'s restore
           key: mutation-proof-full-green-${{ github.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-  # A red proof on main opens (or comments on) one issue, so it is not a red mark nobody reads.
-  mutations-red-on-main:
-    name: mutations-red-on-main
+  # A red proof on main opens (or comments on) one issue, so it is not a red mark nobody reads. A run
+  # there that proved EVERY patch closes it; a narrowed green push proves only its own patches, so it
+  # does not (docs/plans/dx-18-mutations-on-database-prs.md D6).
+  mutations-main-issue:
+    name: mutations-main-issue
     needs: [mutations-plan, mutations, mutations-total]
     if: >-
       !cancelled() && (github.event_name == 'push' || github.event_name == 'schedule') &&
       (needs.mutations-plan.result == 'failure' || needs.mutations.result == 'failure' ||
-       needs.mutations-total.result == 'failure')
+       needs.mutations-total.result == 'failure' || needs.mutations-total.outputs.full == 'yes')
     runs-on: ubuntu-latest
     permissions:
+      contents: read # the checkout, and comparing two commits
       issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SHA: ${{ github.sha }}
+      RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      TITLE: mutation gate red on main
+      RED: ${{ needs.mutations-plan.result == 'failure' || needs.mutations.result == 'failure' || needs.mutations-total.result == 'failure' }}
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: .github/scripts/open-or-comment-issue.sh
+          sparse-checkout-cone-mode: false
+
       - name: Open or update the issue
+        if: env.RED != 'false'
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          SHA: ${{ github.sha }}
           EVENT: ${{ github.event_name }}
         run: |
-          title='mutation gate red on main'
           # Main's runs coalesce (DX-18 D6 as revised), so a red run may cover several merges; and a
           # push runs only the patches it can affect, so the range is since the last FULL proof.
-          body="The mutation proof failed on $SHA ($EVENT run): $RUN_URL. The cause may be any commit since the last full proof on main (every patch green; a push runs only the patches it can affect, the nightly runs all). The shard log names the failing patch; find the commit with \`git bisect run pnpm --filter @mat-plan/db db:mutations --only <n>\` (a commit where the patch does not apply counts as bad)."
-          # The plain listing, not --search: search indexing lags, so two quick red pushes would
-          # each miss the other's issue and open two.
-          number="$(gh issue list --repo "$REPO" --state open --limit 200 --json number,title \
-            --jq "map(select(.title == \"$title\")) | .[0].number // empty")"
-          if [ -n "$number" ]; then
-            gh issue comment "$number" --repo "$REPO" --body "$body"
-          else
-            gh issue create --repo "$REPO" --title "$title" --body "$body"
-          fi
+          # 🔴 "failed on <sha>" is what the close step reads back: keep the words.
+          cat >"$RUNNER_TEMP/body.md" <<EOF
+          The mutation proof failed on $SHA ($EVENT run): $RUN_URL. The cause may be any commit since the last full proof on main (every patch green; a push runs only the patches it can affect, the nightly runs all). The shard log names the failing patch; find the commit with \`git bisect run pnpm --filter @mat-plan/db db:mutations --only <n>\` (a commit where the patch does not apply counts as bad).
+
+          It is fixed before any other pull request that touches the database layer merges, and the author of the merged pull request that caused it acts first.
+          EOF
+          bash .github/scripts/open-or-comment-issue.sh "$TITLE" "$RUNNER_TEMP/body.md"
+
+      - name: Close it after a full proof
+        if: env.RED == 'false'
+        run: |
+          echo "Every patch passed on $SHA: $RUN_URL" >"$RUNNER_TEMP/body.md"
+          bash .github/scripts/open-or-comment-issue.sh --close "$TITLE" "$RUNNER_TEMP/body.md"
 
   # PRs only: main's pushes coalesce (top of this file), and gitleaks scans only its push's own
   # commits, so main's secret scan is secret-scan-main.yml, one run per commit.

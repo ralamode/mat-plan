@@ -182,8 +182,28 @@ function namesIn(text: string, fileName = 'source.tsx'): { name: string; line: n
   return found;
 }
 
+/** {@link FORBIDDEN_LETTERS} in raw text: the letters in order, with no other letter among them. */
+const LETTERS_IN_TEXT = [...FORBIDDEN_LETTERS].map(
+  (letters) => new RegExp(`(?<![a-z])${[...letters].join('[^a-z]*')}(?![a-z])`, 'i'),
+);
+
+/**
+ * Whether a text could hold a forbidden name, without parsing it. Parsing all 500 files took the scan
+ * past vitest's 5 s limit under coverage; this leaves about a fifth of them to parse.
+ *
+ * It may say yes to a file with no such name (a comment, a sentence), never no to one that has it and
+ * parses (`0bage` is a syntax error, read as `0b` and `age`).
+ * Without a backslash, a name's text is exactly the characters in the file, and whatever delimits it
+ * is not a letter, so its words are a run of the whole text's words. A backslash can spell a letter
+ * (`\u0061ge`) or put one against the name (`'\nage'`), so a file with one is always parsed.
+ */
+function mayNameAnAge(text: string): boolean {
+  return text.includes('\\') || LETTERS_IN_TEXT.some((re) => re.test(text)) || namesAnAge(text);
+}
+
 /** The forbidden names in one source text. */
 function ageNamesIn(text: string, fileName?: string): { name: string; line: number }[] {
+  if (!mayNameAnAge(text)) return [];
   return namesIn(text, fileName).filter(({ name }) => namesAnAge(name));
 }
 
@@ -258,6 +278,10 @@ describe('O3: no schema or form names an age (BETA1-G1)', () => {
       ['a compact date of birth', 'const dateofbirth = 1;'],
       ['an embedded DoB', 'const athleteDoB = 1;'],
       ['a max-age outside its file', 'const COOKIE_MAX_AGE_X = 1;'],
+      ['an escaped identifier', 'const \\u0061ge = 1;'],
+      ['an escaped key', "fd.set('\\x64ob', v);"],
+      ['a key after an escaped line break', "fd.set('\\nage', v);"],
+      ['a spaced-out abbreviation', "const x = { 'D. O. B.': 1 };"],
     ])('catches %s', (_, source) => {
       expect(ageNamesIn(source)).not.toEqual([]);
     });
