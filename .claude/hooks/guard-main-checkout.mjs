@@ -509,12 +509,21 @@ function analyzeSegment(tokens, state, out, inheritedEscape, piped = false) {
   const env = { gitEnv: state.gitEnv, execEnv: state.execEnv };
   let dirUnsure = state.unsure;
   let viaXargs = false; // the command's arguments arrive on stdin
+  // The GH_REPO an assignment gives this command, for guard-verifiers.mjs: it counts only when the
+  // command directly follows the assignments (`assignedTo`), so no wrapper between can drop it.
+  let ghRepo;
+  let assignedTo = -1;
+  const noteAssignment = (a) => {
+    noteGitEnv(a, env);
+    if (a.startsWith('GH_REPO=')) ghRepo = a.slice('GH_REPO='.length);
+    assignedTo = i + 1;
+  };
   // Leading assignments (also after a keyword, `do s=$(gh …)`, or `time`): the only place the
   // escape hatch counts.
   const takeAssignments = () => {
     for (; i < words.length && ASSIGNMENT.test(words[i]); i++) {
       if (words[i] === ESCAPE) escape = true;
-      noteGitEnv(words[i], env);
+      noteAssignment(words[i]);
     }
   };
   takeAssignments();
@@ -557,6 +566,7 @@ function analyzeSegment(tokens, state, out, inheritedEscape, piped = false) {
       else if (words[j] === 'exec') i = j + 1;
       else break;
     } else if (base === 'env') {
+      ghRepo = undefined; // -i and -u drop an earlier one
       for (i++; i < words.length; i++) {
         const a = words[i];
         if (a === '-S' || a === '--split-string' || a.startsWith('--split-string=')) {
@@ -571,7 +581,7 @@ function analyzeSegment(tokens, state, out, inheritedEscape, piped = false) {
         else if (a === '-C' || a === '--chdir') {
           dirUnsure = true;
           i++;
-        } else if (ASSIGNMENT.test(a)) noteGitEnv(a, env);
+        } else if (ASSIGNMENT.test(a)) noteAssignment(a);
         else if (!a.startsWith('-')) break;
       }
     } else if (base === 'command') {
@@ -602,10 +612,11 @@ function analyzeSegment(tokens, state, out, inheritedEscape, piped = false) {
       }
       i++; // the typescript file
     } else if (base === 'sudo') {
+      ghRepo = undefined; // sudo resets the environment
       for (i++; i < words.length; i++) {
         const a = words[i];
         if (SUDO_WITH_VALUE.has(a)) i++;
-        else if (ASSIGNMENT.test(a)) noteGitEnv(a, env);
+        else if (ASSIGNMENT.test(a)) noteAssignment(a);
         else if (!a.startsWith('-')) break;
       }
     } else break;
@@ -706,8 +717,18 @@ function analyzeSegment(tokens, state, out, inheritedEscape, piped = false) {
       if (rest[k] === '-R' || rest[k] === '--repo') k++;
       else if (!rest[k].startsWith('-')) pos.push(rest[k]);
     }
-    if ((pos[0] === 'pr' && pos[1] === 'checkout') || pos[0] === 'co')
-      out.push({ kind: 'gh', dir: state.dir, unsure: dirUnsure || false, escape });
+    // Every gh call is recorded with its arguments (guard-verifiers.mjs reads them); this guard
+    // acts only on `gh pr checkout` / `gh co`.
+    const checkout = (pos[0] === 'pr' && pos[1] === 'checkout') || pos[0] === 'co';
+    out.push({
+      kind: 'gh',
+      dir: state.dir,
+      unsure: dirUnsure || false,
+      escape,
+      args: rest,
+      ghRepo: assignedTo === i ? ghRepo : undefined,
+      checkout,
+    });
     return;
   }
   if (base !== 'git') return;
@@ -1121,6 +1142,7 @@ export function initsElsewhere(inv, projectDir) {
 export function check(command, cwd, projectDir) {
   for (const inv of invocations(command, cwd)) {
     if (inv.escape || initsElsewhere(inv, projectDir)) continue;
+    if (inv.kind === 'gh' && !inv.checkout) continue; // recorded for guard-verifiers.mjs only
     let ctx = null;
     if (!inv.unsure) {
       const dir = judgedDir(inv.dir);
