@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { codeMentions } from '@/test/code-mentions';
+import { codeMentions } from '../../../packages/shared/src/test-support/code-mentions';
 
 /**
  * 13+ PR 3's claim (`a13m`, migration 0037), as a test rather than a sentence: the adult's 13+

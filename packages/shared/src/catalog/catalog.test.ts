@@ -7,7 +7,8 @@ import { describe, expect, it } from 'vitest';
 import { MOVEMENT_SEED_ROWS } from '../catalog-movements';
 import { movementNameKey } from '../movement-search';
 import { MOVEMENT_NAME_MAX, MOVEMENT_PATTERNS, movementSlug, TRACKING_TYPES } from '../movements';
-import { code, reachedFrom, specifiersOf, SRC } from '../test-support/source-graph';
+import { codeMentions } from '../test-support/code-mentions';
+import { reachedFrom, specifiersOf, SRC } from '../test-support/source-graph';
 import { CATALOG_MOVEMENTS } from './data';
 import {
   CATALOG_INSTRUCTIONS_MAX,
@@ -462,7 +463,7 @@ describe('no equipment is computed (V5)', () => {
   });
 
   /** `noEquipment` / `no_equipment` as a word of its own, comments aside. */
-  const namesTheAnswer = (file: string) => /\bnoEquipment\b|\bno_equipment\b/.test(code(file));
+  const namesTheAnswer = (file: string) => codeMentions(file, /\bnoEquipment\b|\bno_equipment\b/);
   const ROOT = resolve(SRC, '../../..');
   /**
    * Everywhere a stored answer could live: every package's source (the schema and the DTOs among

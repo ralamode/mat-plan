@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import { code } from './source-scan';
+import { code } from './source-graph';
 
 /**
  * Does this file's code, comments aside, contain `name`?

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { codeMentions } from '@/test/code-mentions';
+import { codeMentions } from '../../../packages/shared/src/test-support/code-mentions';
 
 /**
  * TEN-1 chunk 1a's central safety claim, as a test rather than a sentence.
