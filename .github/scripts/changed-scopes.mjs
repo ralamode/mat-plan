@@ -28,10 +28,16 @@
  *   (docs/plans/dx-18-affected-mutations-on-main.md D4) runs every patch on `main` within a day, so
  *   the proof is moved to after the merge, not dropped.
  *
+ * - **A pull request runs the mutation proof only for the database layer**
+ *   (docs/plans/dx-18-mutations-on-database-prs.md): the triggers minus `MAIN_ONLY`, plus the files
+ *   that run the proof (`PROOF_FILES`) and every file a patch edits. What it leaves out, the push that
+ *   merges it proves: main keeps the whole trigger list, so it runs every patch. The `mutations-plan`
+ *   job then says so in its run summary.
+ *
  * - **On `main`** (docs/plans/dx-18-affected-mutations-on-main.md): a `push` or `schedule` run of
  *   `refs/heads/main` that is given `MUTATION_BASE_SHA` (only CI's `mutations-plan` job passes it) diffs
- *   from that base, `F`, the last commit whose mutation proof ran every patch and passed. The same
- *   trigger test as a pull request's (`mutationTriggered`) runs every patch; otherwise only the
+ *   from that base, `F`, the last commit whose mutation proof ran every patch and passed. Any
+ *   trigger (`mutationTriggered`) runs every patch; otherwise only the
  *   patches whose target files changed (`mutation_only`, their numbers), or none. Every other flag
  *   stays `true`. A missing, malformed, unknown, non-ancestor or over-36-hour-old base runs all. A
  *   nightly (`schedule`) runs all unless `F` is `HEAD`. `mutation_only` is printed only there: empty
@@ -87,6 +93,34 @@ const MUTATION_TRIGGERS = [
   /(^|\/)package\.json$/,
   /(^|\/)tsconfig[^/]*\.json$/,
   /^\.npmrc$/, // every shard runs `pnpm install`, which reads it
+];
+
+/**
+ * The triggers a pull request leaves to main (docs/plans/dx-18-mutations-on-database-prs.md D2). A
+ * list of what is LEFT OUT, so a new entry in `MUTATION_TRIGGERS` runs on pull requests by default.
+ * The root `package.json` (it picks the shards' pnpm) and `packages/shared/package.json` (its
+ * `exports` pick the file each shared import loads) are not left out. Nor is a file a patch edits,
+ * which `scopesFor` asks about separately.
+ */
+const MAIN_ONLY = [
+  /^packages\/shared\/(?!package\.json$)/, // the shapes, constants and catalog the writers import
+  /^(?!packages\/(?:db|shared)\/).+\/package\.json$/, // another package's manifest
+  /^(?!packages\/db\/)(?:.*\/)?tsconfig[^/]*\.json$/,
+];
+
+/**
+ * What runs the proof, outside `packages/db`. Under `.github/` this list is the only thing that runs
+ * it on a pull request: every other workflow or script there is left to main.
+ * `changed-scopes.test.sh` derives the list from ci.yml's mutation jobs and fails unless it is equal.
+ */
+export const PROOF_FILES = [
+  '.github/scripts/changed-scopes.mjs',
+  '.github/scripts/heavy-slot.mjs',
+  '.github/scripts/mutation-shards.sh',
+  '.github/scripts/pid-lock.mjs',
+  '.github/scripts/resolve-pr-base.sh',
+  '.github/scripts/scopes-step.sh',
+  '.github/workflows/ci.yml',
 ];
 
 /** The run on `main` that set the base writes it; a base this much older than `HEAD` runs all (D3). */
@@ -241,8 +275,8 @@ export function catalogReachable(io) {
 }
 
 /**
- * Whether a change can alter a mutation patch's result without being its target: the one trigger
- * test, shared by a pull request's `run_mutations` and main's selection (D2), so there is one list.
+ * Whether a change can alter a mutation patch's result without being its target: main's test. A
+ * pull request asks `runsProofOnPullRequest`, which is this list minus `MAIN_ONLY`.
  * The maintainer's ruling 2 of 2026-11-19 (dx-18-mutation-savings.md, B1): all of `packages/db/`.
  */
 function mutationTriggered(files, catalogReaches) {
@@ -253,6 +287,11 @@ function mutationTriggered(files, catalogReaches) {
     (files.some(isCatalogDataFile) && catalogReaches())
   );
 }
+
+/** Whether one changed file runs the proof on a pull request, a patch's own targets aside. */
+const runsProofOnPullRequest = (f) =>
+  PROOF_FILES.includes(f) ||
+  (MUTATION_TRIGGERS.some((re) => re.test(f)) && !MAIN_ONLY.some((re) => re.test(f)));
 
 /**
  * Main's selection: `{ all: true }`, or `{ patches }`, the numbers of the verify-runner patches whose
@@ -280,23 +319,20 @@ export function mutationSelection(files, targets, committed, catalogReaches = ()
 
 /**
  * The flags for one list of changed files. `patchPaths()` returns every path a mutation patch
- * touches (`mutations.mjs --list-paths`): a change to one of those runs the proof even outside the
- * packages. It is called only when no trigger already decided, so it usually does not run.
- * `catalogReaches()` says whether catalog data still triggers (`catalogReachable`); it is asked only
- * when catalog data is all that would trigger, and without it the data triggers, as it always did.
+ * touches (`mutations.mjs --list-paths`): a change to one of those runs the proof wherever the file
+ * is. It is called only when no other file already decided.
  */
-export function scopesFor(files, patchPaths, catalogReaches = () => true) {
+export function scopesFor(files, patchPaths) {
   if (files.length === 0) return { ...ALL_RUN };
   const inert = files.every((f) => INERT.some((re) => re.test(f)));
   const touchesWorkflowsOrScripts = touchesWorkflowsOrScriptsIn(files);
   const trigger = (f) => MUTATION_TRIGGERS.some((re) => re.test(f));
-  const triggered = mutationTriggered(files, catalogReaches);
   // `run_upgrade` (the migrate-upgrade job) is the mutation trigger without its patch-paths arm: a
-  // change that can alter a migration, the seed or what installs them. Catalog data counts whether
-  // or not `catalogReaches`, because the seed writes it.
+  // change that can alter a migration, the seed or what installs them. It keeps the whole trigger
+  // list, catalog data included, because the seed writes it.
   const upgrade = touchesWorkflowsOrScripts || files.some(trigger);
   const mutations =
-    triggered ||
+    files.some(runsProofOnPullRequest) ||
     (() => {
       const paths = patchPaths();
       return files.some((f) => paths.has(f));
@@ -396,8 +432,8 @@ function decide() {
   const files = changedSince(base);
   // HEAD's patches, listed by HEAD's runner: they are what the shards would apply. That is the PR's
   // own code, so it gets no GITHUB_OUTPUT to write to and a minute to answer. Any change to the
-  // runner is under packages/db/ and already triggered the shards, so this runs only on a PR that
-  // left it untouched.
+  // runner is under packages/db/ (or in PROOF_FILES) and already ran the shards, so this runs only on
+  // a PR that left it untouched.
   const patchPaths = () =>
     new Set(
       execFileSync('node', ['packages/db/scripts/mutations.mjs', '--list-paths'], {
@@ -408,10 +444,31 @@ function decide() {
         .split('\n')
         .filter(Boolean),
     );
+  const flags = scopesFor(files, patchPaths);
   return {
-    flags: scopesFor(files, patchPaths, catalogReachesHere),
+    flags,
     why: `${files.length} changed file(s)`,
+    leftToMain: !flags.run_mutations && mutationTriggered(files, catalogReachesHere),
   };
+}
+
+/**
+ * On a pull request whose proof is left to main, says so where a person reading the run sees it.
+ * Only `mutations-plan` passes `MUTATION_BASE_SHA` (empty on a pull request), so the other jobs that
+ * ask for scopes do not repeat it. A notice that cannot be written never changes a flag.
+ */
+function noteLeftToMain() {
+  if (process.env.MUTATION_BASE_SHA === undefined || !process.env.GITHUB_STEP_SUMMARY) return;
+  try {
+    appendFileSync(
+      process.env.GITHUB_STEP_SUMMARY,
+      '### Mutation proof: not run on this pull request\n\n' +
+        'It changes files the proof depends on, but not the database layer. `main` runs every patch ' +
+        'after the merge, and a red run there opens the issue "mutation gate red on main".\n',
+    );
+  } catch (error) {
+    console.error(`changed-scopes: no run summary written: ${error?.message ?? error}`);
+  }
 }
 
 function main() {
@@ -428,6 +485,7 @@ function main() {
   console.log(lines.join('\n'));
   console.error(`changed-scopes: ${result.why}`);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, lines.join('\n') + '\n');
+  if (result.leftToMain) noteLeftToMain();
 }
 
 // Run when executed, not when imported: compared by real path, because the copy CI runs sits in

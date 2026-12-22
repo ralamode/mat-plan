@@ -360,10 +360,14 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   only the string it passes on; the job that consumes it re-checks the shape, that the commit is an
   ancestor of `HEAD` and no more than 36 hours older, or every patch runs. A forger can name the tip
   itself, which also stops the nightly from running every patch (it skips when the tip has already
-  passed). So the bound is the triggers, not the nightly: any change to `packages/db`,
-  `packages/shared`, the dependencies or `.github` still runs every patch on its own push. The worst
-  case: a merge that touches none of those, yet could change a patch's result, is not re-proved on
-  `main` (its pull request's own run is the proof).
+  passed). So the bound is the triggers, not the nightly: a push whose changes since the marker touch
+  `packages/db`, `packages/shared`, the dependencies or `.github` runs every patch. A pull request
+  that touches the database layer was also proved before its merge; one that changes only the rest of
+  `packages/shared`, another package's manifest or tsconfig, or a `.github` file the proof does not
+  run was not ([plan](../docs/plans/dx-18-mutations-on-database-prs.md) D2), so `main`'s run is its
+  only proof. The worst case: a burst of merges coalesces, the dropped run was that change's, and a
+  forged marker names its commit, so no run proves it until the next change that runs every patch.
+  `db:verify` itself still ran on the pull request.
 - Threat model and both panel rounds: [DX-1 plan](../docs/plans/dx-1-claude-review.md).
 
 ## API shape

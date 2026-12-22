@@ -1972,6 +1972,9 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   **Follow-up, 2026-12-16** ([plan](./plans/dx-18-affected-mutations-on-main.md), the maintainer's
   Ops improvements row 2): a push to `main` runs only the patches it can affect since the last full
   proof, by the pull request's own triggers, and a nightly scheduled run runs every patch.
+  **Follow-up, 2026-12-22** ([plan](./plans/dx-18-mutations-on-database-prs.md), the maintainer's): a
+  pull request runs the proof only when it touches the database layer or what runs it, on 8 shards;
+  `main` proves the rest after the merge, on 4, and a full green proof there closes the red issue.
 
 - **DX-18b — per-pillar test projects.** _(Deferred by DX-18, D9.)_ `pnpm test:pillar <name>`, and CI
   running only the affected pillars' vitest files. **Trigger:** CI's Test step passes 3 minutes (53s

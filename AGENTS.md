@@ -358,7 +358,7 @@ movement picker.
   [the slot](./.github/scripts/heavy-slot.mjs). Run locally to write code (one file, one probe), debug a CI failure,
   `pnpm probe`, edit CI itself, during an Actions outage, for `pnpm dev`, and for production
   operations (corrections; never tests against production, with one named exception: `signin-drift.yml`'s weekly read-only load of the public `/sign-in`, no sign-in and no submit _(maintainer, 2026-11-20)_). **Everything else heavy runs on CI:
-  push, and let it gate.** That includes the mutation proof (CI's sharded `mutations` jobs; one
+  push, and let it gate.** That includes the mutation proof (CI's sharded `mutations` jobs, or `main` after the merge; one
   patch locally is `db:mutations --only 288`). The filtered commands (one test, one package, one spec) are in
   [debug-ci-failure](./.claude/skills/debug-ci-failure/SKILL.md) and
   [ship-pr](./.claude/skills/ship-pr/SKILL.md).
@@ -371,8 +371,12 @@ movement picker.
   `guards:test` (the guard self-tests) → `audit:check` (the production audit). `db:mutations` applies
   each patch in `packages/db/scripts/mutations/` and asserts `db:verify` goes **RED** — a boundary
   test that cannot fail is worse than none ([TEN-1](./docs/plans/ten-1-household-scope.md)). In CI it
-  is the `mutations` matrix plus `mutations-total`, skipped on a PR only when
-  [changed-scopes.mjs](./.github/scripts/changed-scopes.mjs) says no patch can be affected. On `main`,
+  is the `mutations` matrix plus `mutations-total`. A PR runs it, on 8 shards, only when it touches the
+  database layer or what runs the proof ([changed-scopes.mjs](./.github/scripts/changed-scopes.mjs)); on
+  any other, `mutations-total` shows skipped and the push that merges it runs every patch it could
+  affect ([plan](./docs/plans/dx-18-mutations-on-database-prs.md)). **A red proof on `main` is fixed
+  before any other PR that touches the database layer merges; the author of the merged PR that caused
+  it acts first.** On `main`,
   where a burst of pushes coalesces into at most two runs (DX-18 D6, revised), a push runs only the
   patches it can affect since the last full proof, and a nightly scheduled run runs every patch
   ([plan](./docs/plans/dx-18-affected-mutations-on-main.md)).

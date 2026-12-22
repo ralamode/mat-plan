@@ -1,6 +1,6 @@
 # DX-18: the mutation proof runs on database pull requests and on main, in 8 shards on a pull request
 
-> **Status: reviewed once (2026-12-22), findings applied below; no implementation code yet.** One PR. A CI
+> **Status: reviewed and re-checked (2026-12-22), then built in the same PR.** A CI
 > change on a verifier path: the maintainer approves the run and the head, and merges.
 
 ## Where this sits
@@ -51,8 +51,8 @@ and 41 at 8.
 3. `pnpm-lock.yaml`, `pnpm-workspace.yaml` or `.npmrc`: they choose the Drizzle and PGlite versions,
    and which package a change reaches cannot be placed from the path;
 4. what runs the proof: `.github/workflows/ci.yml`, and `changed-scopes.mjs`, `scopes-step.sh`,
-   `resolve-pr-base.sh`, `heavy-slot.mjs` and `pid-lock.mjs` in `.github/scripts/`.
-
+   `resolve-pr-base.sh`, `mutation-shards.sh`, `heavy-slot.mjs` and `pid-lock.mjs` in
+   `.github/scripts/`;
 5. the root `package.json` (its `packageManager` picks the pnpm every shard runs) and
    `packages/shared/package.json` (its `exports` decide which file each shared import loads).
 
@@ -64,7 +64,8 @@ non-inert file" is main-only, so a new gate file is deferred unless it is listed
 that gap. It derives the **transitive** closure of the `.github/scripts/` files the proof runs: from
 the `run:` lines (comments stripped) of `mutations-marker`, `mutations-plan`, `mutations` and
 `mutations-total`, and of `e2e`'s base, scopes and race steps; through references in shell scripts and
-relative imports in `.mjs` files, `mutations.mjs` included. It asserts set **equality** with item 4,
+relative imports in `.mjs` files (comments stripped there too), with `mutations.mjs` as a seed because
+the workflow reaches it through a pnpm script. It asserts set **equality** with item 4,
 and each entry has a case showing that a pull request changing only that file runs the proof.
 
 **D2. What would now be caught only on main.** An import walk from `verify.ts`, the concurrency runner
@@ -85,7 +86,8 @@ name, 163 of the 762 patches). A full proof on main takes about 90 minutes, long
 
 **D3. Main keeps today's trigger list.** `mutationTriggered()` serves both paths now. The pull
 request's `run_mutations` takes the narrower test; `mutationSelection()` keeps the broad one, so the
-push that merges a deferred pull request runs every patch, coalesced pushes and any marker included.
+push that merges a deferred pull request runs every patch, coalesced pushes included, unless the marker
+is forged (SECURITY.md).
 `run_upgrade` also keeps the broad list. No flag is added. The catalog-exemption cases and test C7 move
 to the `push` path, where the broad rule still decides; new cases cover the narrow one.
 
@@ -93,8 +95,11 @@ to the `push` path, where the broad rule still decides; new cases cover the narr
 draft in which it ran and passed)_. A skipped job still posts its check, and GitHub counts it as
 satisfied. A green tick there keeps its one meaning: every patch ran. The job's `if:` in `ci.yml` does
 not change. A self-test shows that a failed or missing `mutations-plan`, or a missing flag, never ends
-as skipped. `mutations-plan` writes a run summary on a pull request whose proof is skipped but would
-run on main, saying that main will run the patches after the merge.
+as skipped. For that, the plan's `run_mutations` output stays empty until its last step, the shard
+count, has succeeded: GitHub publishes a failed job's outputs, so a plan that failed after its scopes
+said `false` would otherwise skip the total. On a pull request whose proof is skipped but would run on
+main, `changed-scopes.mjs` writes the notice to the run summary, only in `mutations-plan` (the one job
+that passes `MUTATION_BASE_SHA`); a summary that cannot be written changes no flag.
 
 **D5. Shards.** "Shard count" takes its maximum from the event: 8 on `pull_request`, 4 otherwise. A
 narrowed run keeps one shard per 40 patches under that maximum. `--verify-reports` reads the count
@@ -116,13 +121,15 @@ comment linking the run. A narrowed green push never closes it, because it did n
   `needs.mutations-total.outputs.full == 'yes'`. `full` is only a step output today, so the job gains
   an `outputs:` entry. Red wins over close.
 - **Not on an old commit:** the red comment names its commit ("failed on `<sha>`"). The close happens
-  only if the newest such commit, in the Actions bot's own body or comments, is this run's commit or an
-  ancestor of it (GitHub's compare endpoint). A re-run of an old run, or a nightly overtaken by a red
+  only if **every** such commit, in the Actions bot's own body or comments (all pages), is this run's
+  commit or an ancestor of it (GitHub's compare endpoint, `ahead` or `identical`; an error leaves it
+  open). Only text that starts with the workflow's own opening words is read. A re-run of an old run, or a nightly overtaken by a red
   push, leaves the issue open. No readable commit also leaves it open.
 - **One lookup:** the job calls `.github/scripts/open-or-comment-issue.sh`, which already matches the
   title and the bot as author, and which gains a close mode with cases in its self-test. The author's
   login differs by call (`app/github-actions` from `gh issue list`, `github-actions[bot]` from REST).
-  The job takes `signin-drift.yml`'s pinned sparse checkout, with `persist-credentials: false`, and
+  The job takes `signin-drift.yml`'s pinned sparse checkout (without its `ref:`: this job runs only on
+  `main`), with `persist-credentials: false`, and
   `contents: read` beside `issues: write`. It is renamed `mutations-main-issue`.
 
 Issue #744, open since 2026-11-20 while the last five nightly runs are green, is left for the new
@@ -173,3 +180,15 @@ step to close, which shows that it works.
 | C-P2-6 a fix for a red main can itself be deferred                                            | applied                                                                   | D6                                   |
 | S-P2-5 say that `.github/` defers by default                                                  | applied                                                                   | D1                                   |
 | S, also found: hold deferred pull requests too while main is red                              | not adopted: the ruling names pull requests that touch the database layer | D6                                   |
+
+**Re-check of the fixes, 2026-12-22, on 3747e0e33.** `correctness-reviewer` P0 0 · P1 1 · P2 2;
+`security-reviewer` P0 0 · P1 0 · P2 4. All five first-round P1s are closed.
+
+| Finding                                                                                   | Verdict                     | Where     |
+| ----------------------------------------------------------------------------------------- | --------------------------- | --------- |
+| C2-P1-1, S2-P2-4 a plan that fails after its scopes said `false` still skips the total    | holds                       | D4        |
+| C2-P2-1, S2-P2-4 nothing tells the summary that main would run the proof                  | applied, without a new flag | D4        |
+| C2-P2-2 the derived list must strip comments inside the scripts, and seed `mutations.mjs` | applied                     | D1        |
+| S2-P2-1 "any marker included" contradicts the accepted residual                           | applied                     | D3, Files |
+| S2-P2-2 comment order is not commit order                                                 | applied: every red commit   | D6        |
+| S2-P2-3 the commit parse and the paging were unspecified                                  | applied                     | D6        |
