@@ -597,9 +597,10 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
 ## What changed on 22 December 2026
 
 - **When you log a set with its reps left empty, the app can now copy the reps of an earlier set
-  that day,** and it records that the number was copied and from which set. The day page shows
-  this under the number. It is kept, shared and deleted with the set it describes. The export does
-  not include it; a full copy on request does.
+  that day,** and it records that the number was copied and from which set. The day page says
+  "copied" under the number, or names the set while that set still shows the same reps. It is kept,
+  shared and deleted with the set it describes. The export does not include it; a full copy on
+  request does.
 
 ## What changed on 21 December 2026
 

@@ -3833,7 +3833,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " and it records that the number was copied and from which set. The day page shows\nthis under the number. It is kept, shared and deleted with the set it describes. The export does\nnot include it; a full copy on request does."
+              "text": " and it records that the number was copied and from which set. The day page says\n\"copied\" under the number, or names the set while that set still shows the same reps. It is kept,\nshared and deleted with the set it describes. The export does not include it; a full copy on\nrequest does."
             }
           ]
         }
