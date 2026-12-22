@@ -311,6 +311,12 @@ jobs:
       - name: Server Action check
         run: node .github/scripts/check-server-actions.mjs
 
+      # ── Gate commands (docs/plans/dx-narrow-verifier-list.md) ─────────────────
+      # The commands the manifests give CI match .github/scripts/gate-commands.json. Before `Setup
+      # pnpm`, so no manifest can affect the check that reads it; on every event.
+      - name: Gate commands
+        run: node .github/scripts/check-gate-commands.mjs
+
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
