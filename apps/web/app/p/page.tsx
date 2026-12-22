@@ -26,9 +26,8 @@ import {
   PICKER_EMPTY_COPY,
   SETTINGS_COPY,
   SETTINGS_PATH,
-  SIGN_OUT_COPY,
 } from '@/lib/constants';
-import { NO_HOUSEHOLD_COPY } from '@/components/onboarding/onboarding-copy';
+import { NO_HOUSEHOLD_COPY, signOutConsequence } from '@/components/onboarding/onboarding-copy';
 import { HOUSEHOLD_STATE, householdState } from '@/lib/dal/household';
 import { getProgramsByAthlete } from '@/lib/dal/program/reads';
 import { listHouseholdAthletes, listProfiles } from '@/lib/dal/profiles';
@@ -218,7 +217,8 @@ export default async function ProfilePickerPage() {
               `components/profiles/sign-out.tsx`. */}
           {clerkIsConfigured() ? <SignOutButton /> : <SignOutPlaceholder />}
           <p id={SIGN_OUT_CONSEQUENCE_ID} className="text-foreground max-w-prose text-sm">
-            {SIGN_OUT_COPY.consequence}
+            {/* The no-group state has no group to name: its own line (`signOutConsequence`). */}
+            {signOutConsequence(noHousehold)}
           </p>
         </div>
       </div>
