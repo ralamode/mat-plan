@@ -1,8 +1,8 @@
 # DX — dependency bumps stop waiting for the maintainer; the commands CI runs are pinned
 
 _Amends [dx-verifier-integrity.md](./dx-verifier-integrity.md) (b) and its Decided 1. Decided by the
-maintainer, 2026-12-22. Status: plan, not yet reviewed. The review round and the build start once the
-Server Action boundary matrix's PR (#1140) is on `main`, because it adds lines to the same list._
+maintainer, 2026-12-22. Status: plan in review. Written against the list as #1140 (the Server Action
+boundary matrix) left it on `main` at 7ab7ceed0._
 
 ## Goal
 
