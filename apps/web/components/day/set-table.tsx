@@ -46,10 +46,12 @@ import {
  * a table with headers"): Set, Previous, a column per field, ✓.
  *
  * - **Previous is left out on a day that cannot be written** (D33), column and all.
- * - **"+ Add set"** adds one empty row past the highest, kept until it is ticked; while an unlogged
- *   row beyond the page's data is there the button is gone, so there is never a gap of unlogged
- *   sets (maintainer, 2026-11-16). An added row that is never ticked is gone on reload, as typed
- *   text is.
+ * - **"+ Add set"** adds one empty row past the highest, kept until it is ticked; while an added
+ *   row that was never stored is there the button is gone, so added sets come one at a time
+ *   (maintainer, 2026-11-16). An added row that is never ticked is gone on reload, as typed text is.
+ * - **An extra set ticked and then un-ticked does not hold "+ Add set"** (maintainer, 2026-12-22,
+ *   B-20261222-0835, narrowing the 2026-11-16 rule to added sets that were never saved): it was
+ *   stored, so the next set is numbered past it, and a gap such as 1, 2, 3, 5 may follow.
  * - **"Remove set n"** (Beta 1 L7; chunk 3a L1-5) takes "+ Add set"'s place while that row is the
  *   last set and nothing of it is or may be stored (`useRow`'s `removable`): it removes the row,
  *   says so, and focus goes to "+ Add set", back in its place. A set ticked and then un-ticked was
@@ -101,6 +103,9 @@ export function SetItem({
   const [shown, reportShown] = useReports<number, boolean>();
   // Which rows could be removed: never logged, nothing in flight (L7, `useRow`'s `removable`).
   const [removable, reportRemovable] = useReports<number, true>();
+  // Which rows hold, or held this visit, a stored entry, and whether a number is typed over one that
+  // is un-ticked (`useRow`'s `stored` and `typedOver`).
+  const [storedRows, reportStored] = useReports<number, StoredRow>();
   // L4 (chunk 3a § L1-2): the reps each row shows logged, so an empty set copies the set before as
   // it shows NOW (a ✓ still saving included), not as the page's data last said; a row that has not
   // reported reads its prop.
@@ -116,17 +121,20 @@ export function SetItem({
   const rows: DayRow[] = [...new Set([...(writable ? kept : []), ...fromPage.keys()])]
     .sort((a, b) => a - b)
     .map((set) => fromPage.get(set) ?? { set, previous: null, logged: null });
-  // A row beyond the page's data that is not logged: an added set not ticked yet, or an extra
-  // set un-ticked. One at a time, so Add set waits for it.
-  const pendingExtra = rows.some((r) => !fromPage.has(r.set));
-  // 12c-iii: an added set not ticked keeps its workout open ("Collapse" is not offered).
+  // The rows beyond the page's data: an added set not ticked yet, or an extra set un-ticked. Only
+  // one never stored holds "+ Add set" back: one at a time.
+  const extras = rows.filter((r) => !fromPage.has(r.set));
+  const pendingExtra = extras.some((r) => !storedRows.has(r.set));
+  // 12c-iii: an added set not ticked keeps its workout open ("Collapse" is not offered), and so does
+  // an un-ticked extra with a number typed over it: nothing typed is ever behind the line.
+  const unsavedExtra = extras.some((r) => storedRows.get(r.set) !== 'quiet');
   const { setRowBusy } = day;
   const extraKey = `${workoutKey}/${itemKeyOf(item)}/extra`;
   useEffect(() => {
-    if (!pendingExtra) return;
+    if (!unsavedExtra) return;
     setRowBusy(extraKey, true);
     return () => setRowBusy(extraKey, false);
-  }, [pendingExtra, extraKey, setRowBusy]);
+  }, [unsavedExtra, extraKey, setRowBusy]);
   // The next set past the highest shown: the rows need not run without a gap.
   const nextSet = Math.max(0, ...rows.map((r) => r.set)) + 1;
   const canAdd = canLog && !pendingExtra && nextSet <= MAX_SETS_PER_MOVEMENT;
@@ -247,6 +255,7 @@ export function SetItem({
               onMessage={reportMessage}
               onShown={reportShown}
               onRemovable={reportRemovable}
+              onStored={reportStored}
               onReps={day.copiesReps && canLog ? reportReps : undefined}
               copy={copies.get(row.set) ?? null}
               copySource={repsOf}
@@ -332,6 +341,9 @@ function fieldColumnClass(field: RowField, canLog: boolean, showPrevious: boolea
   return cn(showPrevious && 'w-16', compact);
 }
 
+/** A row that holds, or held this visit, a stored entry: `typed` with a number typed over an un-tick. */
+type StoredRow = 'quiet' | 'typed';
+
 /**
  * What a row reports of its logged reps (L4): the number, `none` when it shows logged without reps,
  * `unlogged` when it shows nothing logged, `typed` when it shows nothing logged with reps typed in
@@ -362,6 +374,7 @@ function SetRow({
   onMessage,
   onShown,
   onRemovable,
+  onStored,
   onReps,
   copy,
   copySource,
@@ -381,6 +394,8 @@ function SetRow({
   onShown: ShownReport;
   /** Reports whether this row could be removed (L7): never logged, nothing in flight. */
   onRemovable: (set: number, removable: true | undefined) => void;
+  /** Reports that this row holds, or held this visit, a stored entry, and any number typed over it. */
+  onStored: (set: number, stored: StoredRow | undefined) => void;
   /** Reports the reps this row shows logged (L4), so a later set copies them. */
   onReps?: (set: number, reps: RepsShown | undefined) => void;
   /** What this set's empty reps field copies (L4), `null` for none. */
@@ -420,6 +435,14 @@ function SetRow({
     onRemovable(set, true);
     return () => onRemovable(set, undefined);
   }, [removable, onRemovable, set]);
+  // Before the paint as well, so "+ Add set" comes back in the same paint as an added set's ✓ shows
+  // saved, not one later. No jsdom test pins it, since jsdom does not paint; accepted.
+  const storedRow: StoredRow | undefined = !r.stored ? undefined : r.typedOver ? 'typed' : 'quiet';
+  useLayoutEffect(() => {
+    if (!storedRow) return;
+    onStored(set, storedRow);
+    return () => onStored(set, undefined);
+  }, [storedRow, onStored, set]);
   // L4: the reps this row will hold saved, reported before the paint so a later set's copy and its
   // muted field change in the same paint as this row's ✓. What is saved or in flight, never what a
   // tap kept behind a save shows: the writer runs the writes in the order sent, and a kept tap goes

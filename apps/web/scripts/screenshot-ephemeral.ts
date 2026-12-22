@@ -399,6 +399,10 @@ const STATES = {
   // Beta 1 L7 (chunk 3a L1-5) — "+ Add set" pressed on the first set card: the added row, and
   // "Remove set n" in the button's place. Interaction-only: an added row is never stored.
   'day-remove-set': null,
+  // An extra set ticked, then un-ticked, in a finished workout, on the preview route
+  // (`/design/program?screen=day&fixture=yesterday-half-done`): its row stays, with "+ Add set" under
+  // it and "Collapse" in the heading. Interaction-only: it needs a ✓ and an un-tick.
+  'day-extra-unticked': null,
   // Beta 1 L11 (chunk 3a L1-4) — on the preview route (`/design/program?screen=day&fixture=extras-today`):
   // "+ Add an extra" pressed and the first listed extra's item picked, the details sheet open (a
   // `sheet-` state, so a viewport shot); and the first extra removed, Undo as the list's last item.
@@ -938,6 +942,31 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     const remove = page.getByRole('button', { name: /^Remove set \d+ of / }).first();
     await remove.waitFor();
     await remove.evaluate((el) => el.closest('li')?.scrollIntoView({ block: 'center' }));
+  },
+  'day-extra-unticked': async (page) => {
+    // Open the finished workouts, which arrive folded, so their set cards can be reached.
+    const folded = page.getByRole('heading', { level: 3 }).locator('button[aria-expanded="false"]');
+    while ((await folded.count()) > 0) await folded.first().click();
+    const collapse = page.getByRole('button', { name: /^Collapse / });
+    const region = page.getByRole('region').filter({ has: collapse });
+    const card = region
+      .getByRole('listitem')
+      .filter({ has: page.locator('table') })
+      .first();
+    await card.getByRole('button', { name: /^Add set to / }).click();
+    const tick = card.locator('tbody button[aria-pressed]').last();
+    for (const pressed of ['true', 'false']) {
+      await tick.click();
+      await page.waitForFunction(
+        ([el, want]) =>
+          (el as Element).getAttribute('aria-pressed') === want &&
+          !(el as Element).getAttribute('aria-busy'),
+        [await tick.elementHandle(), pressed] as const,
+      );
+      // Past the double-tap guard, so the next tap is not ignored.
+      await page.waitForTimeout(TICK_DOUBLE_TAP_MS + 100);
+    }
+    await card.evaluate((el) => el.closest('section')?.scrollIntoView({ block: 'start' }));
   },
   'sheet-add-extra': async (page) => {
     const extras = page.getByRole('region', { name: EXTRA_COPY.heading });
