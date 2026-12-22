@@ -73,10 +73,11 @@ only way a notice about minors' health data is worth anything.
 > restored household's owner, bound back by hand, is a third kind of adult with no statement; 13+
 > PR 3's shape decides whether the restore carries it. ✅ **It does not** (2026-12-18, 13+ PR 3's D5):
 > the notice names the case. **Owed by 13+ PR 4 (screen copy):** the
-> notice's household and owner wording; `docs/beta/tester-guide.md`'s "a child, or yourself" and
+> notice's household and owner wording (✅ done 2026-12-21); `docs/beta/tester-guide.md`'s "a child, or yourself" and
 > "Child or Adult"; and `onboarding-copy.ts`'s privacy lines, whose docblock cites the notice's old
-> "Children" section. The notice keeps the words household
-> and owner until 13+ PR 4 renames them on screen; the notice's own rename follows that PR.
+> "Children" section. **Notice re-read 2026-12-21:** wording
+> only. The notice's "group" is this file's household, and its "admin" is the role `owner`; nothing
+> stored, received or kept changed.
 > `runbooks.md`'s ⛔ hold on outside households' requests (Delete a household → Precondition 1),
 > which waited on this notice, is lifted.
 > 🔴 **§7 / §8 re-read 2026-12-17: a deletion or restore is confirmed by the owner who asked, at

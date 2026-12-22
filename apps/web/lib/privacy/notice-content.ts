@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-18. This is a beta."
+            "text": "Last updated: 2026-12-21. This is a beta."
           }
         ]
       }
@@ -76,6 +76,26 @@ export const NOTICE_BLOCKS: readonly Block[] = [
   {
     "k": "ul",
     "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "A group is the athletes and adults who share one log."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " Its admins are the adults who can\nexport an athlete's log, archive an athlete, and ask for an athlete or the whole group to be deleted;\ntoday every adult with a sign-in to a group is one. This notice called them \"household\" and \"owner\" until 21 December 2026."
+            }
+          ]
+        }
+      ],
       [
         {
           "k": "p",
@@ -125,13 +145,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "Each adult ticks one statement when they set up a household or join one:"
+                  "text": "Each adult ticks one statement when they set up a group or join one:"
                 }
               ]
             },
             {
               "k": "text",
-              "text": " \"I'm 18 or older,\nand everyone I add will be 13 or older.\" We store which version of that statement you ticked, and\nwhen. We do not ask for anyone's age or date of birth. The screen that asks is being added to\nsetup; until it is there, nobody can set up or join a household in the app."
+              "text": " \"I'm 18 or older,\nand everyone I add will be 13 or older.\" We store which version of that statement you ticked, and\nwhen. We do not ask for anyone's age or date of birth. The screen that asks is being added to\nsetup; until it is there, nobody can set up or join a group in the app."
             }
           ]
         }
@@ -151,7 +171,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " An adult in a household set up before the\nstatement existed: today that is only the maintainer's own. And an adult we add to an existing\nhousehold by hand: they are not asked. That will include the owner of a deleted household, once\nwe can put one back (\"What remains afterwards\")."
+              "text": " An adult in a group set up before the\nstatement existed: today that is only the maintainer's own. And an adult we add to an existing\ngroup by hand: they are not asked. That will include the admin who asked for a\ngroup to be deleted, once we can put a group back (\"What remains afterwards\")."
             }
           ]
         }
@@ -171,7 +191,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " we erase that athlete without waiting for anyone to ask,\nand tell the household's owners."
+              "text": " we erase that athlete without waiting for anyone to ask,\nand tell the group's admins."
             }
           ]
         }
@@ -201,7 +221,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "children": [
       {
         "k": "text",
-        "text": "About the people in your household"
+        "text": "About the people in your group"
       }
     ]
   },
@@ -227,7 +247,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " for each athlete. Whatever you type — a first name, a nickname, \"Athlete 1\". It is up to you\nhow identifying that is. The household itself is named \"Home\" for now; you will be able to name it\nonce the setup screen asks for it."
+              "text": " for each athlete. Whatever you type — a first name, a nickname, \"Athlete 1\". It is up to you\nhow identifying that is. The group itself is named \"Home\" for now; you will be able to name it\nonce the setup screen asks for it."
             }
           ]
         }
@@ -394,7 +414,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " (green, yellow, red), and the program your household is following,\nincluding any prescribed loads written for a specific athlete."
+              "text": " (green, yellow, red), and the program your group is following,\nincluding any prescribed loads written for a specific athlete."
             }
           ]
         }
@@ -427,7 +447,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " screen, opened from the home screen): anyone\nsigned in to your household can create and rename a program, write and change its workouts, add\na movement of your own, set its week and copy a workout, put an athlete on a program or take\nthem off it, and, from an athlete's page, change the order their programs show in. What is\nstored: a program's name, its\nworkouts' names and descriptions, the label you give a workout on a day of the week, and, when you\ncopy a workout from another of your programs, that program's name as it was when you copied it.\nFor each exercise in a workout: its instructions and rest note, the name you give a group of\nexercises done together, and the targets you set (sets, reps, and a weight, time, distance or\ncount). These belong to the household, so removing one athlete does not\nremove them; deleting the household does. A movement name someone in your household types with \"+ New item\" is added to the list that anyone signed in to your household picks from, and it\nstays in that list whether or not any program still uses it. It can't be renamed or removed in the\napp. Please type only the name of an exercise, never a person's name or anything personal.\nIn the builder, a workout taken off a day of the week or moved to another day (with its label) is hidden, not erased, and so is an exercise you remove from a workout or swap for another, a target you clear and a workout you save with nothing in it. These pile up: nothing in the app can show,\nrestore, export or erase them, and they stay until the program or the household is removed.\n"
+              "text": " screen, opened from the home screen): anyone\nsigned in to your group can create and rename a program, write and change its workouts, add\na movement of your own, set its week and copy a workout, put an athlete on a program or take\nthem off it, and, from an athlete's page, change the order their programs show in. What is\nstored: a program's name, its\nworkouts' names and descriptions, the label you give a workout on a day of the week, and, when you\ncopy a workout from another of your programs, that program's name as it was when you copied it.\nFor each exercise in a workout: its instructions and rest note, the name you give a superset\n(exercises done together), and the targets you set (sets, reps, and a weight, time, distance or\ncount). These belong to the group, so removing one athlete does not\nremove them; deleting the group does. A movement name someone in your group types with \"+ New item\" is added to the list that anyone signed in to your group picks from, and it\nstays in that list whether or not any program still uses it. It can't be renamed or removed in the\napp. Please type only the name of an exercise, never a person's name or anything personal.\nIn the builder, a workout taken off a day of the week or moved to another day (with its label) is hidden, not erased, and so is an exercise you remove from a workout or swap for another, a target you clear and a workout you save with nothing in it. These pile up: nothing in the app can show,\nrestore, export or erase them, and they stay until the program or the group is removed.\n"
             },
             {
               "k": "strong",
@@ -440,7 +460,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ": which athlete is on it, from which day and through which day, and on\nwhich days of the week. That belongs to the athlete, and goes with them if they are removed. Taking\nan athlete off a program keeps the record that they were on it. If they had not started yet, or the\nprogram only started that day and nothing was logged in it, the record is hidden rather than kept on the athlete's list; it is\nstill held until the athlete or the household is erased.\nWhen an athlete logs a workout, its name as it was that day, and the name you gave a group of\nexercises done together, are kept with the session, so renaming or deleting the workout later\ndoes not change what was logged."
+              "text": ": which athlete is on it, from which day and through which day, and on\nwhich days of the week. That belongs to the athlete, and goes with them if they are removed. Taking\nan athlete off a program keeps the record that they were on it. If they had not started yet, or the\nprogram only started that day and nothing was logged in it, the record is hidden rather than kept on the athlete's list; it is\nstill held until the athlete or the group is erased.\nWhen an athlete logs a workout, its name as it was that day, and the name you gave a superset\n(exercises done together), are kept with the session, so renaming or deleting the workout later\ndoes not change what was logged."
             }
           ]
         }
@@ -474,7 +494,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": "; and, in the program builder, a program's name, a workout's name and\ndescription, each exercise's instructions and rest note, the name of a group of exercises, the label\nof a workout on a day (in the week and when copying), and the name of a movement you add with\n\"+ New item\". Whatever goes in is stored exactly as typed — and a name is now typed when an athlete is "
+        "text": "; and, in the program builder, a program's name, a workout's name and\ndescription, each exercise's instructions and rest note, the name of a superset, the label\nof a workout on a day (in the week and when copying), and the name of a movement you add with\n\"+ New item\". Whatever goes in is stored exactly as typed — and a name is now typed when an athlete is "
       },
       {
         "k": "strong",
@@ -612,13 +632,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "This app reads which account signed in, and, while you have no household, your account record\nat Clerk."
+                  "text": "This app reads which account signed in, and, while you have no group, your account record\nat Clerk."
                 }
               ]
             },
             {
               "k": "text",
-              "text": " Each time you open the app without a household, it asks Clerk for that record. It takes\none thing from it: the email address you sign in with, and only when Clerk marks it verified, to\ncompare with the address you were invited at. Clerk's answer also holds your name, your picture's\naddress and any other email address on the account. The app uses none of those, and stores and logs\nnothing from the answer. Your name and picture are "
+              "text": " Each time you open the app without a group, it asks Clerk for that record. It takes\none thing from it: the email address you sign in with, and only when Clerk marks it verified, to\ncompare with the address you were invited at. Clerk's answer also holds your name, your picture's\naddress and any other email address on the account. The app uses none of those, and stores and logs\nnothing from the answer. Your name and picture are "
             },
             {
               "k": "strong",
@@ -631,7 +651,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " by this app, no\nathlete's record contains them, and nothing here can display a photo. What the database keeps is an opaque account identifier and nothing else (and,\nuntil you set up your household, the address you were invited at: see \"If you were invited\")."
+              "text": " by this app, no\nathlete's record contains them, and nothing here can display a photo. What the database keeps is an opaque account identifier and nothing else (and,\nuntil you set up your group, the address you were invited at: see \"If you were invited\")."
             }
           ]
         }
@@ -688,13 +708,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "The email address you were invited at, so that you can set up your household."
+                  "text": "The email address you were invited at, so that you can set up your group."
                 }
               ]
             },
             {
               "k": "text",
-              "text": " When the\nmaintainer invites you, that address is stored in the database with the date the invitation\nexpires, so that signing in with it for the first time takes you to setup. Setting up your\nhousehold removes the address in the same step; what stays is when the invitation was made, when it\nexpired and when it was used, which household it set up, and the random-looking code your device made for that step. If you never set up, the address is deleted at a clean-up we run by\nhand each week, once 30 days have passed since the invitation expired. It is never in an export,\nand it is only ever an invited adult's."
+              "text": " When the\nmaintainer invites you, that address is stored in the database with the date the invitation\nexpires, so that signing in with it for the first time takes you to setup. Setting up your\ngroup removes the address in the same step; what stays is when the invitation was made, when it\nexpired and when it was used, which group it set up, and the random-looking code your device made for that step. If you never set up, the address is deleted at a clean-up we run by\nhand each week, once 30 days have passed since the invitation expired. It is never in an export,\nand it is only ever an invited adult's."
             }
           ]
         }
@@ -714,7 +734,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " The invitation is made at Clerk, which runs the\nsign-in, so Clerk has your address before you have an account, whether or not you ever sign in.\nIf you never set up your household, the invitation is deleted at Clerk with the address here, at\nthe same weekly clean-up, or at once if you ask. A sign-in account made from an invitation you never\nused stays at Clerk until you ask us to delete it."
+              "text": " The invitation is made at Clerk, which runs the\nsign-in, so Clerk has your address before you have an account, whether or not you ever sign in.\nIf you never set up your group, the invitation is deleted at Clerk with the address here, at\nthe same weekly clean-up, or at once if you ask. A sign-in account made from an invitation you never\nused stays at Clerk until you ask us to delete it."
             }
           ]
         }
@@ -734,7 +754,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " stays in the maintainer's mailbox,\na Gmail account, while you are in the beta, and is deleted when the beta ends or you leave. When\na household or an athlete is deleted, any full copy we emailed and any message naming an erased\nathlete or carrying their numbers are deleted on the day of the deletion (for a household, the\nrest of its mail too), and the emails that confirmed the request once the restore point is\ndeleted (\"Deleting your data\"). "
+              "text": " stays in the maintainer's mailbox,\na Gmail account, while you are in the beta, and is deleted when the beta ends or you leave. When\na group or an athlete is deleted, any full copy we emailed and any message naming an erased\nathlete or carrying their numbers are deleted on the day of the deletion (for a group, the\nrest of its mail too), and the emails that confirmed the request once the restore point is\ndeleted (\"Deleting your data\"). "
             },
             {
               "k": "strong",
@@ -747,7 +767,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ", any full copy we emailed, the messages\ntelling the other owners and any reply included. If you never set up your household, the maintainer's invitation\nemails to you and your replies to them are deleted at the weekly clean-up that deletes the address\nyou were invited at, unless you set up a household from another address we invited."
+              "text": ", any full copy we emailed, the messages\ntelling the other admins and any reply included. If you never set up your group, the maintainer's invitation\nemails to you and your replies to them are deleted at the weekly clean-up that deletes the address\nyou were invited at, unless you set up a group from another address we invited."
             }
           ]
         }
@@ -808,7 +828,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
           "children": [
             {
               "k": "text",
-              "text": "A household owner can export the data or have it deleted. Today every adult given a sign-in to\nthe household is an owner, so a household can have more than one."
+              "text": "A group admin can export the data or have it deleted. Today every adult given a sign-in to\nthe group is an admin, so a group can have more than one."
             }
           ]
         }
@@ -859,7 +879,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " An athlete who taps another athlete's tile can read\nthat athlete's log, including their weigh-ins. If that matters in your household, it is the thing\nto know before you hand over the phone."
+              "text": " An athlete who taps another athlete's tile can read\nthat athlete's log, including their weigh-ins. If that matters in your group, it is the thing\nto know before you hand over the phone."
             }
           ]
         }
@@ -896,13 +916,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "Your household"
+                  "text": "Your group"
                 }
               ]
             },
             {
               "k": "text",
-              "text": ": anyone signed in to it, each with their own sign-in, sees every athlete's\nhistory in the app, weigh-ins included. Only a household owner can download an athlete's export."
+              "text": ": anyone signed in to it, each with their own sign-in, sees every athlete's\nhistory in the app, weigh-ins included. Only a group admin can download an athlete's export."
             }
           ]
         }
@@ -936,13 +956,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "Everyone signed in to your household sees every program"
+                  "text": "Everyone signed in to your group sees every program"
                 }
               ]
             },
             {
               "k": "text",
-              "text": ": who is on each one, from which day\nand through which day, and, for each athlete, which programs they are on. That includes an adult\nathlete's own programs. It is the same group of people who can already open every athlete's page."
+              "text": ": who is on each one, from which day\nand through which day, and, for each athlete, which programs they are on. That includes an adult\nathlete's own programs. These are the same people who can already open every athlete's page."
             }
           ]
         }
@@ -962,7 +982,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " — no page shows your data to anyone outside your household, there is no advertising,\nno analytics about you, and your data is never sold or shared for anyone else's purposes. Three\npages can be opened without signing in — the landing page, this notice, and the sign-in screen — and\nnone of the three reads your data."
+              "text": " — no page shows your data to anyone outside your group, there is no advertising,\nno analytics about you, and your data is never sold or shared for anyone else's purposes. Three\npages can be opened without signing in — the landing page, this notice, and the sign-in screen — and\nnone of the three reads your data."
             }
           ]
         }
@@ -1005,7 +1025,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " (new in this version). Until now getting in took a code that\neveryone in the household typed, with no way to withdraw it from one person — rotating it meant\neveryone had to learn a new one. "
+              "text": " (new in this version). Until now getting in took a code that\neveryone in the group typed, with no way to withdraw it from one person — rotating it meant\neveryone had to learn a new one. "
             },
             {
               "k": "strong",
@@ -1025,7 +1045,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "Removing someone from the household stops them"
+                  "text": "Removing someone from the group stops them"
                 }
               ]
             },
@@ -1038,7 +1058,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "Removing someone\nhides their membership record rather than erasing it, so it keeps their account identifier and\ntheir 13+ statement until the whole household is deleted."
+                  "text": "Removing someone\nhides their membership record rather than erasing it, so it keeps their account identifier and\ntheir 13+ statement until the whole group is deleted."
                 }
               ]
             },
@@ -1057,7 +1077,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ", not the household on their behalf. Deleting it removes the account at Clerk;\nthe hidden record keeps its identifier and their 13+ statement until that household is deleted. And signing in still does not mean the app records\n"
+              "text": ", not the group on their behalf. Deleting it removes the account at Clerk;\nthe hidden record keeps its identifier and their 13+ statement until that group is deleted. And signing in still does not mean the app records\n"
             },
             {
               "k": "strong",
@@ -1084,13 +1104,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "Separating one family's data from another's is done in the parts that read your log"
+                  "text": "Separating one group's data from another's is done in the parts that read your log"
                 }
               ]
             },
             {
               "k": "text",
-              "text": " (new in\nthis version): who you are signed in as decides which household's data the app will show you, and\nthat is checked on every read and every write. ✅ "
+              "text": " (new in\nthis version): who you are signed in as decides which group's data the app will show you, and\nthat is checked on every read and every write. ✅ "
             },
             {
               "k": "strong",
@@ -1103,7 +1123,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ":\nevery name the app supplies is written by the project, and the other names in your list were typed\nin your household, which no other household sees, except in the one case \"Movement names\" below\ndescribes, where a name can pass from one household's list to another's. "
+              "text": ":\nevery name the app supplies is written by the project, and the other names in your list were typed\nin your group, which no other group sees, except in the one case \"Movement names\" below\ndescribes, where a name can pass from one group's list to another's. "
             },
             {
               "k": "strong",
@@ -1126,7 +1146,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "Anyone signed in to your household can see any athlete's full history in the app"
+                  "text": "Anyone signed in to your group can see any athlete's full history in the app"
                 }
               ]
             },
@@ -1139,20 +1159,20 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "and only a household owner can download it."
+                  "text": "and only a group admin can download it."
                 }
               ]
             },
             {
               "k": "text",
-              "text": " Today every\nadult given a sign-in to a household is its owner, so anyone signed in can still download; the\nlimit applies once people can be invited as members. The tiles are a convenience, not a lock. What is new in this\nversion is that getting in takes "
+              "text": " Today every\nadult given a sign-in to a group is an admin, so anyone signed in can still download; the\nlimit applies once people can be invited as members. The tiles are a convenience, not a lock. What is new in this\nversion is that getting in takes "
             },
             {
               "k": "strong",
               "children": [
                 {
                   "k": "text",
-                  "text": "your own sign-in and a membership in your household"
+                  "text": "your own sign-in and a membership in your group"
                 }
               ]
             },
@@ -1171,7 +1191,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " a membership is held by a PERSON, not by an athlete, so one\nmembership opens every athlete in the household — and the app does not record who did what.\nRemoving someone from the household is what closes it for them (limitation 1). Guard your Google\naccount the way you would guard a password."
+              "text": " a membership is held by a PERSON, not by an athlete, so one\nmembership opens every athlete in the group — and the app does not record who did what.\nRemoving someone from the group is what closes it for them (limitation 1). Guard your Google\naccount the way you would guard a password."
             }
           ]
         }
@@ -1474,7 +1494,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
           },
           {
             "k": "text",
-            "text": ", the maintainer's invitation emails, the emails about a deletion or a restore (confirming it with you, telling the household's other owners, and telling each adult athlete whose profile an owner's request would erase), and any full copy of your data we email you. Only the maintainer reads it."
+            "text": ", the maintainer's invitation emails, the emails about a deletion or a restore (confirming it with you, telling the group's other admins, and telling each adult athlete whose profile an admin's request would erase), and any full copy of your data we email you. Only the maintainer reads it."
           }
         ]
       },
@@ -1553,7 +1573,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "children": [
       {
         "k": "text",
-        "text": "One thing is sent on purpose: when a signed-in request asks for an athlete, a program, a workout or\na workout item that the app will not show it, the app sends Sentry a security event with that item's\nid and whether it belongs to another household. The id is a random-looking code that also shows when\nthe item was created. The event carries no name and nothing that was logged. This is how an attempt\nto reach another family's data gets noticed."
+        "text": "One thing is sent on purpose: when a signed-in request asks for an athlete, a program, a workout or\na workout item that the app will not show it, the app sends Sentry a security event with that item's\nid and whether it belongs to another group. The id is a random-looking code that also shows when\nthe item was created. The event carries no name and nothing that was logged. This is how an attempt\nto reach another group's data gets noticed."
       }
     ]
   },
@@ -1805,7 +1825,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "Until you set up your household, when it is removed. If you never do, at a weekly clean-up by hand once 30 days have passed since the invitation expired."
+            "text": "Until you set up your group, when it is removed. If you never do, at a weekly clean-up by hand once 30 days have passed since the invitation expired."
           }
         ]
       },
@@ -1816,7 +1836,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             "children": [
               {
                 "k": "text",
-                "text": "The address of the owner who asked for a household's deletion"
+                "text": "The address of the admin who asked for a group's deletion"
               }
             ]
           }
@@ -1847,7 +1867,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "Until your household is deleted."
+            "text": "Until your group is deleted."
           }
         ]
       },
@@ -1861,7 +1881,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "Held by Clerk. If you never set up your household, deleted with the address you were invited at; ask and it is deleted at once. Once you have set up, Clerk's own setting decides — ask and you will be told."
+            "text": "Held by Clerk. If you never set up your group, deleted with the address you were invited at; ask and it is deleted at once. Once you have set up, Clerk's own setting decides — ask and you will be told."
           }
         ]
       },
@@ -1959,7 +1979,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "7 days and 6 hours after it is carried out. No one's name, though a household's record holds an email address for about 14 days (above). Longer only in the cases under \"Deleting your data\"."
+            "text": "7 days and 6 hours after it is carried out. No one's name, though a group's record holds an email address for about 14 days (above). Longer only in the cases under \"Deleting your data\"."
           }
         ]
       },
@@ -1995,13 +2015,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "term": [
           {
             "k": "text",
-            "text": "A sign-in account kept after your household is deleted (\"Deleting your data\")"
+            "text": "A sign-in account kept after your group is deleted (\"Deleting your data\")"
           }
         ],
         "desc": [
           {
             "k": "text",
-            "text": "Held by Clerk until its holder asks for it to be deleted, or, for one that joined another household, until that household is deleted. Nothing else removes it."
+            "text": "Held by Clerk until its holder asks for it to be deleted, or, for one that joined another group, until that group is deleted. Nothing else removes it."
           }
         ]
       }
@@ -2051,7 +2071,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ", so re-enter the right number\ninstead. Anyone signed in to your household can clear any athlete's weigh-in or practice, and the app\ndoes not record who did. A cleared one is not removed from the database, and it is "
+        "text": ", so re-enter the right number\ninstead. Anyone signed in to your group can clear any athlete's weigh-in or practice, and the app\ndoes not record who did. A cleared one is not removed from the database, and it is "
       },
       {
         "k": "strong",
@@ -2064,7 +2084,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " (ask for a full copy, below, and it is included). The only ways anything comes out of the database today are deleting a whole athlete\nor household, and asking for one program, workout or typed item to be removed. "
+        "text": " (ask for a full copy, below, and it is included). The only ways anything comes out of the database today are deleting a whole athlete\nor group, and asking for one program, workout or typed item to be removed. "
       },
       {
         "k": "strong",
@@ -2147,7 +2167,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " while that\nday is today or yesterday, so a day cleared today can be put back until the end of tomorrow. After\nthat the entries stay hidden and out of the export; a full copy on request includes them, and\nnothing short of deleting the athlete or the household removes them (though a cleared workout row\nticked again is written over, below). The offer survives a reload,\nbecause nothing about it is held on your phone. Things worth saying plainly:"
+        "text": " while that\nday is today or yesterday, so a day cleared today can be put back until the end of tomorrow. After\nthat the entries stay hidden and out of the export; a full copy on request includes them, and\nnothing short of deleting the athlete or the group removes them (though a cleared workout row\nticked again is written over, below). The offer survives a reload,\nbecause nothing about it is held on your phone. Things worth saying plainly:"
       }
     ]
   },
@@ -2163,13 +2183,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "It hides from everyone in your household, not just from the person who cleared it."
+                  "text": "It hides from everyone in your group, not just from the person who cleared it."
                 }
               ]
             },
             {
               "k": "text",
-              "text": " Anyone\nsigned in to your household can clear any athlete's day, and restore it, unless that athlete is\narchived. The app does not record who did either. ⚠️ Per-person sign-in is now the only way in,\nbut the app records no author on an entry, so sign-in alone did not fix this."
+              "text": " Anyone\nsigned in to your group can clear any athlete's day, and restore it, unless that athlete is\narchived. The app does not record who did either. ⚠️ Per-person sign-in is now the only way in,\nbut the app records no author on an entry, so sign-in alone did not fix this."
             }
           ]
         }
@@ -2209,7 +2229,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " Clearing hides the day's entries, an\nentry's own note included. The workout's name, its group names and any \"how it felt\" note stay\nwith the day until the athlete or household is deleted."
+              "text": " Clearing hides the day's entries, an\nentry's own note included. The workout's name, its superset names and any \"how it felt\" note stay\nwith the day until the athlete or group is deleted."
             }
           ]
         }
@@ -2254,7 +2274,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ": the finest grain for\nremoving logs is an athlete. Ask, and that is done. (One program, workout or typed item can be removed\non request.) If a person's name was typed as a movement and your logs hold it, ask, and it can\nbe replaced with a neutral name on that movement and on your household's logs; the logs themselves stay.\nIt is not done, and we tell you why, if the same words were also typed into a note or label on those\nlogs, or if the new name is already in use."
+        "text": ": the finest grain for\nremoving logs is an athlete. Ask, and that is done. (One program, workout or typed item can be removed\non request.) If a person's name was typed as a movement and your logs hold it, ask, and it can\nbe replaced with a neutral name on that movement and on your group's logs; the logs themselves stay.\nIt is not done, and we tell you why, if the same words were also typed into a note or label on those\nlogs, or if the new name is already in use."
       }
     ]
   },
@@ -2279,13 +2299,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Only a household owner can download an export."
+            "text": "Only a group admin can download an export."
           }
         ]
       },
       {
         "k": "text",
-        "text": " Today\nevery adult given a sign-in to a household is an owner, so this changes nothing for anyone yet; it\napplies once people can be invited as members. Then an adult who is not an owner can ask for a copy of\n"
+        "text": " Today\nevery adult given a sign-in to a group is an admin, so this changes nothing for anyone yet; it\napplies once people can be invited as members. Then an adult who is not an admin can ask for a copy of\n"
       },
       {
         "k": "strong",
@@ -2298,7 +2318,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " data (below); a copy of an athlete under 18 goes only to an owner. Anyone signed in to the household\nstill sees weigh-ins and every other entry in the app. You get a zip of spreadsheet files, one per month: the\nstrength log, the bodyweight log and the check-ins: each practice's minutes, and the older check-ins\n(habits, counts and any wake-up time, written as a time of day). A workout an\nathlete logs from a program has one row per exercise in the strength log, with the "
+        "text": " data (below); a copy of an athlete under 18 goes only to an admin. Anyone signed in to the group\nstill sees weigh-ins and every other entry in the app. You get a zip of spreadsheet files, one per month: the\nstrength log, the bodyweight log and the check-ins: each practice's minutes, and the older check-ins\n(habits, counts and any wake-up time, written as a time of day). A workout an\nathlete logs from a program has one row per exercise in the strength log, with the "
       },
       {
         "k": "strong",
@@ -2360,7 +2380,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " Archiving hides an athlete from the picker; it does not hide\nor delete anything they logged. A household owner finds their export on the "
+        "text": " Archiving hides an athlete from the picker; it does not hide\nor delete anything they logged. A group admin finds their export on the "
       },
       {
         "k": "strong",
@@ -2404,7 +2424,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": "\nSo if an owner asks for one, it leaves out every other athlete 18 or older, and we say which; an owner\ncan still export what those athletes logged, as above. And "
+        "text": "\nSo if an admin asks for one, it leaves out every other athlete 18 or older, and we say which; an admin\ncan still export what those athletes logged, as above. And "
       },
       {
         "k": "strong",
@@ -2451,20 +2471,20 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "in your household"
+            "text": "in your group"
           }
         ]
       },
       {
         "k": "text",
-        "text": " who has the link or who looks in Group settings, and the owner can still export them. "
+        "text": " who has the link or who looks in Group settings, and an admin can still export them. "
       },
       {
         "k": "strong",
         "children": [
           {
             "k": "text",
-            "text": "The household\nowner archives an athlete; any member of the household can rename and restore one."
+            "text": "A group\nadmin archives an athlete; anyone signed in to the group can rename and restore one."
           }
         ]
       },
@@ -2501,7 +2521,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ". An owner of the household asks; or an adult athlete may ask about their own\nprofile, in which case each owner is told first but "
+        "text": ". An admin of the group asks; or an adult athlete may ask about their own\nprofile, in which case each admin is told first but "
       },
       {
         "k": "strong",
@@ -2514,7 +2534,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ": only the adult can,\nbecause it is their data. When an owner asks, whatever the athlete's age, every other owner of the\nhousehold is told the same day and can object, as for a household deletion; "
+        "text": ": only the adult can,\nbecause it is their data. When an admin asks, whatever the athlete's age, every other admin of the\ngroup is told the same day and can object, as for a group deletion; "
       },
       {
         "k": "strong",
@@ -2527,7 +2547,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ", at the address they sign in with, and can object the same way.\nThe same confirmation, 7-day pause and restore point as a household deletion apply, and \"What\nremains afterwards\" below applies too. When an adult asks about their own profile, an owner\nconfirms, the same way as for a household, which profile is theirs, and the adult confirms twice,\nonce with the request and again just before the deletion, "
+        "text": ", at the address they sign in with, and can object the same way.\nThe same confirmation, 7-day pause and restore point as a group deletion apply, and \"What\nremains afterwards\" below applies too. When an adult asks about their own profile, an admin\nconfirms, the same way as for a group, which profile is theirs, and the adult confirms twice,\nonce with the request and again just before the deletion, "
       },
       {
         "k": "strong",
@@ -2540,20 +2560,20 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ".\nTheir full copy goes only to that address. An owner asking to erase their own adult profile is\nasking as that adult. "
+        "text": ".\nTheir full copy goes only to that address. An admin asking to erase their own adult profile is\nasking as that adult. "
       },
       {
         "k": "strong",
         "children": [
           {
             "k": "text",
-            "text": "An adult with no sign-in to the household, whoever asks, cannot be told or\nconfirm this way, so the request waits on the maintainer"
+            "text": "An adult with no sign-in to the group, whoever asks, cannot be told or\nconfirm this way, so the request waits on the maintainer"
           }
         ]
       },
       {
         "k": "text",
-        "text": ", who decides case by case before anything\nhappens. What stays is the household's: the programs you built, any name typed into a program, workout or\nmovement, including copies of that text kept on other athletes' logs, and every sign-in account; an\nadult athlete can ask for their own account to be deleted as well. Any athlete can be erased on\nrequest: every athlete in the app was added by someone using the app."
+        "text": ", who decides case by case before anything\nhappens. What stays is the group's: the programs you built, any name typed into a program, workout or\nmovement, including copies of that text kept on other athletes' logs, and every sign-in account; an\nadult athlete can ask for their own account to be deleted as well. Any athlete can be erased on\nrequest: every athlete in the app was added by someone using the app."
       }
     ]
   },
@@ -2606,7 +2626,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
           "children": [
             {
               "k": "text",
-              "text": "a movement your household typed that only that athlete's log, or a program you chose to remove,\nused."
+              "text": "a movement your group typed that only that athlete's log, or a program you chose to remove,\nused."
             }
           ]
         }
@@ -2662,7 +2682,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ": the athlete's internal identifier, the\ninternal identifier of the household the request came from, whether the owner or the adult athlete\nasked, how we confirmed the request, the dates, whether a full copy was taken, whether the erasure has\nbeen done, and the internal identifier of each program we asked you about with your answer (keep or\nremove; never its name), and no login ids unless their account went too. If you withdraw the\nrequest, or it is cancelled or lapses, it is deleted then, and the request's emails, any full copy\nwe emailed included, at once; while an objection (another owner's, or the adult athlete's) waits on\nthe maintainer, or a request waits on the maintainer before anything happens, it is kept; otherwise it is deleted 7 days and 6 hours after the erasure. Removing\na program keeps a record of its own: the internal identifier of the household and of each program\nremoved, and of each copied workout we kept with your answer, and whether it was removed. It is\ndeleted 7 days and 6 hours after the removal. If we had to ask you again, the record is kept until\nyou answer or the 30 days are up: if the program is then kept, the record is deleted straight away;\nif it is removed, 7 days and 6 hours after that. If you chose to wait, the record is kept for the\n30 days of the wait. If it still cannot be removed and we ask you once more, the record is kept until you answer; if you don't reply within 30 more days, the program is kept and the record is deleted. If you asked us to clear the name of the program a\nkept copy came from, the record is kept until we have cleared it, and deleted 7 days and 6 hours\nafter that. We cannot clear it yet, so for now that record has no end date. If the copy is removed,\nor you take the answer back, it is deleted then, or 7 days and 6 hours after the program's removal\nif that is later; if your whole household is deleted, it is deleted with your household's own\nrecord."
+        "text": ": the athlete's internal identifier, the\ninternal identifier of the group the request came from, whether an admin or the adult athlete\nasked, how we confirmed the request, the dates, whether a full copy was taken, whether the erasure has\nbeen done, and the internal identifier of each program we asked you about with your answer (keep or\nremove; never its name), and no login ids unless their account went too. If you withdraw the\nrequest, or it is cancelled or lapses, it is deleted then, and the request's emails, any full copy\nwe emailed included, at once; while an objection (another admin's, or the adult athlete's) waits on\nthe maintainer, or a request waits on the maintainer before anything happens, it is kept; otherwise it is deleted 7 days and 6 hours after the erasure. Removing\na program keeps a record of its own: the internal identifier of the group and of each program\nremoved, and of each copied workout we kept with your answer, and whether it was removed. It is\ndeleted 7 days and 6 hours after the removal. If we had to ask you again, the record is kept until\nyou answer or the 30 days are up: if the program is then kept, the record is deleted straight away;\nif it is removed, 7 days and 6 hours after that. If you chose to wait, the record is kept for the\n30 days of the wait. If it still cannot be removed and we ask you once more, the record is kept until you answer; if you don't reply within 30 more days, the program is kept and the record is deleted. If you asked us to clear the name of the program a\nkept copy came from, the record is kept until we have cleared it, and deleted 7 days and 6 hours\nafter that. We cannot clear it yet, so for now that record has no end date. If the copy is removed,\nor you take the answer back, it is deleted then, or 7 days and 6 hours after the program's removal\nif that is later; if your whole group is deleted, it is deleted with your group's own\nrecord."
       }
     ]
   },
@@ -2674,13 +2694,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "A program, a workout or a movement you typed can't be deleted in the app, but the household owner\ncan ask and it is removed."
+            "text": "A program, a workout or a movement you typed can't be deleted in the app, but any admin of the group\ncan ask and it is removed."
           }
         ]
       },
       {
         "k": "text",
-        "text": " First we tell you which athletes it affects, and offer a change that\ntouches nobody's data instead: a rename where one is possible; for a program, taking everyone off it; for a workout, taking\nit off the week. If an adult athlete is affected, they are told first, can't cancel it, and are sent their own copy of their record of being on it and their targets; the removal waits until they confirm they have it, for at most 3 days. Otherwise it is removed with no waiting period. A copy of the whole database is saved just before the\nremoval and deleted 3 days later. It holds every family's data, so it is not a way to bring back what\nyou asked us to remove: "
+        "text": " First we tell you which athletes it affects, and offer a change that\ntouches nobody's data instead: a rename where one is possible; for a program, taking everyone off it; for a workout, taking\nit off the week. If an adult athlete is affected, they are told first, can't cancel it, and are sent their own copy of their record of being on it and their targets; the removal waits until they confirm they have it, for at most 3 days. Otherwise it is removed with no waiting period. A copy of the whole database is saved just before the\nremoval and deleted 3 days later. It holds every group's data, so it is not a way to bring back what\nyou asked us to remove: "
       },
       {
         "k": "strong",
@@ -2702,7 +2722,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "children": [
       {
         "k": "text",
-        "text": "The removal keeps a short record: the internal identifier of your household and of what was removed, and of each copy of it we kept, with your answer (and, for a rename, the new name), how we confirmed the request, your answers, whether the removal was carried out and on which database, how many adult athletes were told and when, and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than that copy is kept, so that it outlasts every backup copy we keep that could still hold what was removed. If a workout or a movement is not removed because the data of an athlete in your household still refers to it, or one of your workouts still uses it, we tell you and ask you again; the record is kept until you answer, and if you don't reply within 30 days of that question, the workout or movement is kept and the record is deleted. If something on our side holds a removal up, the record is kept until that has cleared, which we may not be able to make happen ourselves; if it takes more than a week we ask you again whether to keep it or wait, and if you don't reply within 30 days of that question, it is kept and the record is deleted. If you choose to wait, we wait 30 days more; if it still cannot be removed then, we ask you once more, and if you don't reply within 30 days of that question, it is kept and the record is deleted. If you asked us to clear the name a kept copy of a removed program carries, the record is kept as the erasure section above describes."
+        "text": "The removal keeps a short record: the internal identifier of your group and of what was removed, and of each copy of it we kept, with your answer (and, for a rename, the new name), how we confirmed the request, your answers, whether the removal was carried out and on which database, how many adult athletes were told and when, and the dates, and no one's name. It is deleted 7 days and 6 hours after the removal, longer than that copy is kept, so that it outlasts every backup copy we keep that could still hold what was removed. If a workout or a movement is not removed because the data of an athlete in your group still refers to it, or one of your workouts still uses it, we tell you and ask you again; the record is kept until you answer, and if you don't reply within 30 days of that question, the workout or movement is kept and the record is deleted. If something on our side holds a removal up, the record is kept until that has cleared, which we may not be able to make happen ourselves; if it takes more than a week we ask you again whether to keep it or wait, and if you don't reply within 30 days of that question, it is kept and the record is deleted. If you choose to wait, we wait 30 days more; if it still cannot be removed then, we ask you once more, and if you don't reply within 30 days of that question, it is kept and the record is deleted. If you asked us to clear the name a kept copy of a removed program carries, the record is kept as the erasure section above describes."
       }
     ]
   },
@@ -2711,7 +2731,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "children": [
       {
         "k": "text",
-        "text": "What athletes logged keeps its names: a workout's name as it was on the day, the movement\nnames, the targets as they were prescribed and the name of a group of exercises stay on their logs,\nso a movement something logged still uses is not removed. The athletes' record of being on a removed\nprogram, and the targets set for them on it, are deleted with it, and their logs no longer count toward that program or workout in a per-program report. How it is done is in the public\nrunbook, \"Remove one program, workout or typed item on request\"."
+        "text": "What athletes logged keeps its names: a workout's name as it was on the day, the movement\nnames, the targets as they were prescribed and the name of a superset stay on their logs,\nso a movement something logged still uses is not removed. The athletes' record of being on a removed\nprogram, and the targets set for them on it, are deleted with it, and their logs no longer count toward that program or workout in a per-program report. How it is done is in the public\nrunbook, \"Remove one program, workout or typed item on request\"."
       }
     ]
   },
@@ -2720,7 +2740,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "children": [
       {
         "k": "text",
-        "text": "Ask, and your household is deleted: every profile, every logged session, every set, every weigh-in,\nevery readiness note and your program — "
+        "text": "Ask, and your group is deleted: every profile, every logged session, every set, every weigh-in,\nevery readiness note and your program — "
       },
       {
         "k": "strong",
@@ -2733,7 +2753,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ", not hidden. Your\nsign-in accounts are deleted too, except in two cases. Such an account stays at Clerk as a sign-in\nonly (the details listed under \"Who else it passes through\") and holds none of your household's data:"
+        "text": ", not hidden. Your\nsign-in accounts are deleted too, except in two cases. Such an account stays at Clerk as a sign-in\nonly (the details listed under \"Who else it passes through\") and holds none of your group's data:"
       }
     ]
   },
@@ -2746,7 +2766,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
           "children": [
             {
               "k": "text",
-              "text": "an account that has joined another household by the time we delete it, because that household\nsigns in with it;"
+              "text": "an account that has joined another group by the time we delete it, because that group\nsigns in with it;"
             }
           ]
         }
@@ -2757,7 +2777,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
           "children": [
             {
               "k": "text",
-              "text": "the account of someone removed from your household before it is deleted, because they are not part\nof your request. They can ask us to delete it, at the address under \"Asking for anything\"."
+              "text": "the account of someone removed from your group before it is deleted, because they are not part\nof your request. They can ask us to delete it, at the address under \"Asking for anything\"."
             }
           ]
         }
@@ -2794,13 +2814,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "Any owner of the household can ask, and we confirm it with the owner who asked, at the address\nthey sign in with."
+                  "text": "Any admin of the group can ask, and we confirm it with the admin who asked, at the address\nthey sign in with."
                 }
               ]
             },
             {
               "k": "text",
-              "text": " We write to that address and wait for a reply from it: not a reply to\nwhatever message arrives, even one sent to the address below. This is to stop someone else having\nyour household's data deleted. ⚠️ "
+              "text": " We write to that address and wait for a reply from it: not a reply to\nwhatever message arrives, even one sent to the address below. This is to stop someone else having\nyour group's data deleted. ⚠️ "
             },
             {
               "k": "strong",
@@ -2813,7 +2833,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " anyone who can read that owner's email could pass it, so guard it the way you would guard\na password."
+              "text": " anyone who can read that admin's email could pass it, so guard it the way you would guard\na password."
             }
           ]
         }
@@ -2827,7 +2847,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "Every other owner of the household is told the same day,"
+                  "text": "Every other admin of the group is told the same day,"
                 }
               ]
             },
@@ -2840,13 +2860,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "Each athlete\n18 or older who is not an owner is told the same way:"
+                  "text": "Each athlete\n18 or older who is not an admin is told the same way:"
                 }
               ]
             },
             {
               "k": "text",
-              "text": " anyone listed as 18 or older, and anyone\nthe owner who asked tells us has turned 18. An objection from any of them pauses the deletion and\ngoes to the maintainer, who decides whether it goes ahead, with a new date, or is cancelled. Each\nof those athletes can also ask, before the date, for a full copy of their own record, sent only to\nthe address they sign in with. If we cannot tell someone (an athlete 18 or older with no sign-in to\nthe household, for example), the request waits on the maintainer, who decides before anything is\ndeleted."
+              "text": " anyone listed as 18 or older, and anyone\nthe admin who asked tells us has turned 18. An objection from any of them pauses the deletion and\ngoes to the maintainer, who decides whether it goes ahead, with a new date, or is cancelled. Each\nof those athletes can also ask, before the date, for a full copy of their own record, sent only to\nthe address they sign in with. If we cannot tell someone (an athlete 18 or older with no sign-in to\nthe group, for example), the request waits on the maintainer, who decides before anything is\ndeleted."
             }
           ]
         }
@@ -2873,7 +2893,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "Just before the deletion we check with the owner who asked once more."
+                  "text": "Just before the deletion we check with the admin who asked once more."
                 }
               ]
             },
@@ -2957,33 +2977,33 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " deleting, so\nthat a deletion obtained with an owner's email could be put right for that owner; then it is\ndeleted too. For a household's deletion, or an owner's request about any one athlete, the protection of every other owner, and of each athlete 18 or older it would erase, is the message they get on the day\nit is asked: object before the date. ⚠️ "
+              "text": " deleting, so\nthat a deletion obtained with an admin's email could be put right for that admin; then it is\ndeleted too. For a group's deletion, or an admin's request about any one athlete, the protection of every other admin, and of each athlete 18 or older it would erase, is the message they get on the day\nit is asked: object before the date. ⚠️ "
             },
             {
               "k": "strong",
               "children": [
                 {
                   "k": "text",
-                  "text": "Today we cannot\nuse it to put a household back:"
+                  "text": "Today we cannot\nuse it to put a group back:"
                 }
               ]
             },
             {
               "k": "text",
-              "text": " it is a copy of every family's data, so restoring it would also\nundo every other family's changes since it was made. Until a way to put back one household on its\nown is built and tested, the confirmation and the 7-day pause above are the protection. Once that is built, "
+              "text": " it is a copy of every group's data, so restoring it would also\nundo every other group's changes since it was made. Until a way to put back one group on its\nown is built and tested, the confirmation and the 7-day pause above are the protection. Once that is built, "
             },
             {
               "k": "strong",
               "children": [
                 {
                   "k": "text",
-                  "text": "a deleted household is put back within those 7 days only if the owner who\nasked for the deletion asks"
+                  "text": "a deleted group is put back within those 7 days only if the admin who\nasked for the deletion asks"
                 }
               ]
             },
             {
               "k": "text",
-              "text": ": we confirm it at the address the deletion was confirmed at, exactly\nas for a deletion, and nobody else can ask. If that owner's sign-in was deleted with the household, we\ninvite them again, and once they have signed in we confirm with them once more before access comes\nback. Only that owner's sign-in gets access back; anyone else gets access\nagain only if that owner invites them. An adult athlete's own erasure stays erased if the household\nis put back. "
+              "text": ": we confirm it at the address the deletion was confirmed at, exactly\nas for a deletion, and nobody else can ask. If that admin's sign-in was deleted with the group, we\ninvite them again, and once they have signed in we confirm with them once more before access comes\nback. Only that admin's sign-in gets access back; anyone else gets access\nagain only if that admin invites them. An adult athlete's own erasure stays erased if the group\nis put back. "
             },
             {
               "k": "strong",
@@ -2996,7 +3016,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " the owner is added back to the household by\nhand, and has no statement on record from then on. What is being built puts back a whole household, not one athlete."
+              "text": " the admin is added back to the group by\nhand, and has no statement on record from then on. What is being built puts back a whole group, not one athlete."
             }
           ]
         }
@@ -3016,7 +3036,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " Before some changes to the database's\nstructure, or to the data already in it, we save a copy of the whole database, kept at most 7 days,\nand sometimes a second copy to try the change on first, deleted when that work is finished and\nnever kept more than 7 days. Anything deleted or removed while such a copy exists (a household,\none athlete, a program) is still in it until that copy is deleted."
+              "text": " Before some changes to the database's\nstructure, or to the data already in it, we save a copy of the whole database, kept at most 7 days,\nand sometimes a second copy to try the change on first, deleted when that work is finished and\nnever kept more than 7 days. Anything deleted or removed while such a copy exists (a group,\none athlete, a program) is still in it until that copy is deleted."
             }
           ]
         }
@@ -3036,7 +3056,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " So that if a backup ever has to be restored, your\ndeletion is applied again rather than quietly undone. It holds an internal identifier for your\nhousehold, your login ids, which of them asked for the deletion and whether each was deleted or\nkept, whether an owner or the maintainer asked, how we confirmed the request, the dates, whether\nyou took a full copy, and whether the deletion has been done — "
+              "text": " So that if a backup ever has to be restored, your\ndeletion is applied again rather than quietly undone. It holds an internal identifier for your\ngroup, your login ids, which of them asked for the deletion and whether each was deleted or\nkept, whether an admin or the maintainer asked, how we confirmed the request, the dates, whether\nyou took a full copy, and whether the deletion has been done — "
             },
             {
               "k": "strong",
@@ -3056,13 +3076,13 @@ export const NOTICE_BLOCKS: readonly Block[] = [
               "children": [
                 {
                   "k": "text",
-                  "text": "the\nemail address of the owner who asked"
+                  "text": "the\nemail address of the admin who asked"
                 }
               ]
             },
             {
               "k": "text",
-              "text": " (which may contain a name), because a restore is confirmed\nthere; it is removed from the record when the restore point is deleted, about 14 days after the\nrequest, or longer in the cases \"How long we keep it\" lists. If your household is ever put back, the record also holds when\nand how that was asked and confirmed, and which backup it was restored from. It is kept outside\nthe source code and the database. It is deleted "
+              "text": " (which may contain a name), because a restore is confirmed\nthere; it is removed from the record when the restore point is deleted, about 14 days after the\nrequest, or longer in the cases \"How long we keep it\" lists. If your group is ever put back, the record also holds when\nand how that was asked and confirmed, and which backup it was restored from. It is kept outside\nthe source code and the database. It is deleted "
             },
             {
               "k": "strong",
@@ -3075,7 +3095,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " after the deletion (or\nafter your household was put back): by then we have deleted the restore point, and the database\nprovider's own point-in-time history reaches back only 6 hours. If you cancel before we have changed anything, the record is deleted then; if you cancel after that, it is kept until the backup made for the deletion is deleted, plus 6 hours. Either way, and when a request lapses, the request's emails are deleted at once."
+              "text": " after the deletion (or\nafter your group was put back): by then we have deleted the restore point, and the database\nprovider's own point-in-time history reaches back only 6 hours. If you cancel before we have changed anything, the record is deleted then; if you cancel after that, it is kept until the backup made for the deletion is deleted, plus 6 hours. Either way, and when a request lapses, the request's emails are deleted at once."
             }
           ]
         }
@@ -3128,7 +3148,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " Every name the app supplies is written by the project. The other names in your\nlist were typed in your household (with the one exception below): a name that is not already in\nthe list is stored as your household's own, and it is deleted with your household. No other\nhousehold sees it, with one exception: if, through a fault in the app, another household's records\nuse one of those names, that household may keep the name, so its records still read. We tell you\nbefore we start deleting your household; the name may stay even if you then cancel. Nothing else you wrote goes with it. Please type only the name of an exercise there, "
+              "text": " Every name the app supplies is written by the project. The other names in your\nlist were typed in your group (with the one exception below): a name that is not already in\nthe list is stored as your group's own, and it is deleted with your group. No other\ngroup sees it, with one exception: if, through a fault in the app, another group's records\nuse one of those names, that group may keep the name, so its records still read. We tell you\nbefore we start deleting your group; the name may stay even if you then cancel. Nothing else you wrote goes with it. Please type only the name of an exercise there, "
             },
             {
               "k": "strong",
@@ -3157,7 +3177,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " — a sign-in only, at Clerk, with none\nof your household's data. It stays until its holder asks for it to be deleted."
+              "text": " — a sign-in only, at Clerk, with none\nof your group's data. It stays until its holder asks for it to be deleted."
             }
           ]
         }
@@ -3231,7 +3251,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "children": [
       {
         "k": "text",
-        "text": "To get a full copy of your data, delete your household, correct something, or ask a question:\n"
+        "text": "To get a full copy of your data, delete your group, correct something, or ask a question:\n"
       },
       {
         "k": "strong",
@@ -3244,7 +3264,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " Any address you write from reaches us. An owner's request to\ndelete a household or one athlete, or to put a household back, is confirmed at the address that owner signs in with,\nso writing from that one is quickest; an adult athlete asking about their own record confirms as\n\"Ask, and one athlete is erased\" says. Please\n"
+        "text": " Any address you write from reaches us. An admin's request to\ndelete a group or one athlete, or to put a group back, is confirmed at the address that admin signs in with,\nso writing from that one is quickest; an adult athlete asking about their own record confirms as\n\"Ask, and one athlete is erased\" says. Please\n"
       },
       {
         "k": "strong",
@@ -3257,7 +3277,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": "\npost a request publicly — not in a GitHub issue or anywhere else on the open internet — because it\nwould put your household's details on a permanently archived, searchable page."
+        "text": "\npost a request publicly — not in a GitHub issue or anywhere else on the open internet — because it\nwould put your group's details on a permanently archived, searchable page."
       }
     ]
   },
@@ -3718,6 +3738,19 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
+            "text": "2026-12-21:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " the notice now says \"group\" and \"admin\" where it said \"household\" and \"owner\", as the app's screens do. Nothing about what is stored, who can see it, how long it is kept or who may ask changed. The other dated lines in this section and the change history below keep the words they were written in.\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
             "text": "Previously re-reviewed 2026-11-03"
           }
         ]
@@ -3771,6 +3804,80 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "k": "text",
         "text": "."
       }
+    ]
+  },
+  {
+    "k": "h2",
+    "children": [
+      {
+        "k": "text",
+        "text": "What changed on 21 December 2026"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "\"Household\" is now \"group\", and \"owner\" is now \"admin\","
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " the words the app's screens use.\nThe meaning is the same: who can see what, who can export, who may ask for a deletion and who is\ntold have not changed. The dated entries below keep the old words, and so do the engineering\ndocuments this notice links to and the database."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "\"A group of exercises done together\" is now \"a superset\","
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " as the day page calls it, so that\n\"group\" means only the people who share a log."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "\"Family\" is now \"group\""
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " where it meant the people who share a log."
+            }
+          ]
+        }
+      ]
     ]
   },
   {
