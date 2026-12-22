@@ -120,7 +120,11 @@ export const DAY_COPY = {
   /** Column headers for a time quantity: v12's `Sec` and `Min`; other units show their code. */
   secHeader: 'Sec',
   minHeader: 'Min',
-  setAdded: (name: string) => `${name}: set added`,
+  /**
+   * What "+ Add set" says, worded as `setRemoved` is, so adding and removing a set sound alike.
+   * The prototype's `day.announce.setAdded` ("{item}: set added") is the older wording.
+   */
+  setAdded: (item: string, n: number) => `Set ${n} of ${item} added.`,
   setLabel: (name: string, set: number) => `${name} set ${set}`,
   /**
    * L4 (BETA1-G1 chunk 0 PR 9): a new set's values copied from the one before it, and how the row
