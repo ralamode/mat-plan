@@ -153,7 +153,7 @@ describe('set rows, PREVIOUS and Add set, per set', () => {
     expect(
       within(pushUps()).queryByRole('button', { name: DAY_COPY.addSetTo('Push-ups') }),
     ).toBeNull();
-    expect(status()).toBe(DAY_COPY.setAdded('Push-ups'));
+    expect(status()).toBe(DAY_COPY.setAdded('Push-ups', sets + 1));
 
     fireEvent.change(setField(pushUps(), 'Push-ups', sets + 1, SPOKEN.reps), {
       target: { value: '12' },
@@ -184,6 +184,8 @@ describe('set rows, PREVIOUS and Add set, per set', () => {
     });
     const el = () => card('Morning habits', 'Push-ups');
     await press(within(el()).getByRole('button', { name: DAY_COPY.addSetTo('Push-ups') }));
+    // The sentence itself, not the constant: it names the row's number, as "Remove set n"'s does.
+    expect(status()).toBe('Set 6 of Push-ups added.');
     fireEvent.change(setField(el(), 'Push-ups', 6, SPOKEN.reps), { target: { value: '10' } });
     await press(setTick(el(), 'Push-ups', 6));
     expect(control.actions.logRow.mock.calls[0]![0]).toMatchObject({ set: 6 });

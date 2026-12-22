@@ -685,7 +685,8 @@ and no ✓ refused for a reason other than one that says nothing was stored, `NO
 `retry` and `own_hidden` may have stored it, `slot_taken` says another phone did; UX and
 correctness reviews of L1-5, P1-1),
 "Remove set n" takes "+ Add set"'s place, a separate element so focus moves to "+ Add set" after
-it; a set ticked and then un-ticked was stored, so it gets no Remove (its ✓ re-ticks it) and does not
+it, and the two announce in one form ("Set 4 of Push-ups added." / "removed."); a set ticked and
+then un-ticked was stored, so it gets no Remove (its ✓ re-ticks it) and does not
 hold "+ Add set" back, which adds the next number past it: held, the item had no way on until a
 reload. The next set still waits for a never-stored one. An un-tick on
 another phone counts too: the fresh data lists no such set, so only the row's own memory (`wasStored`,
