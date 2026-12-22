@@ -29,33 +29,6 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   either way.
 - **Severity:** medium (a contract break on a narrow retry path; owed by PR 5).
 
-### The 13+ statement plan's notice edits leave out a sentence, the retention row and the notice's companions (added 2026-12-17, the 13+ statement plan's review)
-
-- **What & why it's debt:** D4 names the notice's sentence on a removed member's hidden record
-  (`notice.md:191-193`), but not the next one, on an adult whose own sign-in is deleted
-  (`notice.md:194-195`, "the hidden record keeps its identifier"), nor the retention row
-  (`notice.md:276`, "Until your household is deleted"), and § Out of scope still says only D5's
-  phrase changes. D5's notice edit does not name its companions (the "Last updated" date and a
-  "What changed" entry), and the restore paragraph (`notice.md:476-481`) could say the statement is
-  not put back.
-- **Impact:** the migration PR could ship a notice that lists one of the things a hidden
-  membership keeps in one sentence and not in the next.
-- **Proposed fix:** the migration PR's notice edit covers all three sentences, the date and the
-  "What changed" entry, and the restore paragraph's line; § Out of scope is corrected.
-- **Severity:** low (plan text; the migration PR's privacy review reads the notice diff).
-
-### 13+ PR 5's document debts are not recorded in the inventory's re-review trigger 3 (added 2026-12-17, the 13+ statement plan's review)
-
-- **What & why it's debt:** every dark column since `0033` has an entry under the inventory's
-  re-review trigger 3 (`data-inventory.md:766-797`) naming what its first writer owes. The 13+
-  statement plan adds none, so PR 5's document debts are recorded nowhere: `notice.md:25-26` ("until
-  it is there, nobody can set up or join"), `data-inventory.md:33-35`, removing § 2's no-writer row
-  and a § 4 re-read. The plan's "Owed by 13+ PR 5" line lists tests only.
-- **Impact:** PR 5 can ship with the notice and inventory still saying no statement is written.
-- **Proposed fix:** the migration PR adds the trigger-3 entry, and the plan's owed list names the
-  document edits beside the tests.
-- **Severity:** low.
-
 ### Keeping an adult's 13+ statement after they leave is not weighed against "another adult can delete their own data" (added 2026-12-17, the 13+ statement plan's re-check)
 
 - **What & why it's debt:** D4 keeps the statement on a removed adult's hidden membership until the
@@ -78,25 +51,6 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Proposed fix:** PR 5 names the trigger in its plan and tests the refusal on it.
 - **Severity:** low.
 
-### Chunk 1's two-second and deploy-window lists leave out the 13+ statement migration (added 2026-12-17, the 13+ statement plan's re-check)
-
-- **What & why it's debt:** chunk 1's plan (`beta1-g1-chunk-1-migrations.md`, the lock-timeout
-  list and the deploy-window list) still omits `a13m`, so "the rules for every letter apply" reads
-  as `5s` against the 13+ plan's `2s`; the 13+ plan also dropped its logging-window sentence.
-- **Impact:** two documents disagree on the migration's lock timeout and when it may merge.
-- **Proposed fix:** add `a13m` to both lists, and restore the logging-window line.
-- **Severity:** low.
-
-### Three small leftovers in the 13+ statement plan (added 2026-12-17, the 13+ statement plan's review)
-
-- **What & why it's debt:** the hand SQL block is labelled "what `generate` emits, hardened only"
-  but shows `timestamptz` and an unqualified upper-case CHECK; no `docs/plan.md` row links the plan
-  (it is linked from the milestone only); and the milestone chart's `a13m` bar was not decided as
-  `:active` now that its plan PR is open.
-- **Impact:** a reader of the plan or the chart is told something slightly off.
-- **Proposed fix:** relabel the SQL, add the backlog link, and set the bar in the migration PR.
-- **Severity:** nit.
-
 ### The temporary Christmas lights are still in the tree after the season (added 2026-12-17)
 
 - **What & why it's debt:** the 2026 Christmas lights (`components/seasonal/`,
@@ -114,61 +68,40 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   database links a profile to a person, so for both arms an owner says which `here: live` account is
   the adult's. On an adult's own request nothing else checks it, and no owner can object. The
   runbook's ⚠️ states the weakness, accepted by the maintainer (2026-12-17, #1123 round 1).
+  ⚠️ **Weaker still for a full copy asked for outside a deletion** (#1134's round-4 re-check, T1):
+  "Delete a household" step 1's "Whose copy goes where" covers every full copy, but the adult-profile
+  read and the owner's two questions run only inside a deletion, so a stand-alone request has no
+  written step asking an owner which profile is the asker's, nor which adults to leave out of an
+  owner's copy. Until it does, run Precondition 1's read and questions first.
 - **Impact:** an owner who names the wrong account sends the adult's confirmation, and their full
-  copy, to another member of the household.
+  copy, to another member of the household; on a stand-alone copy, the asker's word alone would.
 - **Proposed fix:** `ID-1` links a profile to the account that is that person; the precondition then
   reads the link instead of asking.
 - **Severity:** medium (another household member, never outside the household).
-
-### A household deletion does not tell its adult athletes (added 2026-12-17, #1123's review)
-
-- **What & why it's debt:** "Delete a household" tells the other owners on day 0, never an adult
-  athlete who is not an owner, though the deletion erases their training record. An owner's request
-  about one adult's profile now tells that adult (#1123); the household case was not asked.
-- **Proposed fix:** ask the maintainer; the next erasure PR writes the answer into the runbook and
-  the notice.
-- **Severity:** medium (an adult's record can go on another adult's word, with no notice to them).
-
-### The inventory says an athlete erasure's household comes from the requester's sign-in (added 2026-12-17, #1123's review)
-
-- **What & why it's debt:** `docs/privacy/data-inventory.md` (the athlete entry in §8's ledger
-  paragraph, and the 2026-12-07 `PRIV-3` 3-ii note) says the household id is read "from the
-  requester's own sign-in membership". For an adult's own request it is read from the confirming
-  owner's membership, and an adult with no account has none.
-- **Proposed fix:** name the confirming owner as the source in both places, and the runbook's
-  matching lines in "Erase one athlete".
-- **Severity:** low (the operator follows the runbook's step, which reads the owner's).
-
-### An archived athlete's export: the notice says it works, the runbook says it does not (added 2026-12-17, #1123's review)
-
-- **What & why it's debt:** `docs/privacy/notice.md` → "What the export does not yet include" says
-  "An archived athlete still exports" and, a paragraph later, "a hidden profile can no longer be
-  exported". `docs/runbooks.md` → "Erase one athlete" step 1 says "A hidden (archived) athlete has
-  no in-app export". Archived and hidden read as one state in two places and two in the third.
-- **Proposed fix:** read the export route for which state still exports, then make the notice and
-  the runbook say the same thing.
-- **Severity:** low (the runbook offers the full copy either way).
-
-### "Their own verified channel" is undefined in "Delete a household" step 1 (added 2026-12-17, #1123's review)
-
-- **What & why it's debt:** `docs/runbooks.md` → "Delete a household" step 1 sends an adult non-owner's full
-  copy "on their own verified channel", a phrase "Erase one athlete" no longer defines since its
-  adult arm moved to the sign-in address. The household section's preconditions already route an
-  adult who is not an owner to the maintainer, so the gap is wording.
-- **Proposed fix:** say "the address their sign-in account uses", as "Erase one athlete" does.
-- **Severity:** low (wording; the routing is safe).
 
 ### A request stopped for the maintainer has no time bound and no stated outcomes (added 2026-12-17, #1123's review)
 
 - **What & why it's debt:** `docs/runbooks.md` → "Erase one athlete" Precondition 1 and the ledger's
   retention lines stop a request about an adult with no sign-in account, or one not `here: live` in
-  the household, for the maintainer to decide case by case. Nothing says how long it may wait or
+  the household, for the maintainer to decide case by case. Since 2026-12-18 "Delete a household"
+  does the same for a whole household when someone who must be told cannot be, or it is not clear who
+  must be. Nothing says how long it may wait or
   what the decision can be, so its ledger entry and the requester's address are kept with no date
   limit, and the requester is told nothing about the wait.
 - **Proposed fix:** name the outcomes (erase under a stated check, or cancel and delete the entry
   and its mail) and a time bound after which an undecided request lapses and the requester is told.
 - **Severity:** low (rare; nothing is erased while it waits; recorded as a row by the 2026-12-17
   round-1 decision).
+
+### A deletion request whose owner never answers our questions has no lapse (added 2026-12-18, #1134's review)
+
+- **What & why it's debt:** `docs/runbooks.md` → "Delete a household" Precondition 1 asks the owner
+  who asked whose each adult profile is and who has turned 18, before any date is set. The 7-day
+  lapse covers only the re-confirmation just before the apply, so with no answer here the ledger
+  entry and the owner's address are kept under no written rule.
+- **Proposed fix:** extend the lapse to these questions: unanswered 7 days after they were sent, the
+  request lapses and the owner is told. Decide it with the row above.
+- **Severity:** low (nothing is erased while it waits).
 
 ### A reply that confirms a deletion is not checked for a forged sender (added 2026-12-17, the 13+ notice's review)
 
@@ -183,24 +116,29 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   for the address's domain, on the maintainer's thread; the same for the last check and a restore.
 - **Severity:** low (by hand, several warnings in the way).
 
+### A deletion's day-0 messages go sooner than the notice says (added 2026-12-18, #1134's review)
+
+- **What & why it's debt:** `docs/runbooks.md` → "Leaving" step 1 deletes a household's other mail on
+  the apply day and keeps only the confirmation thread until the restore point is deleted. The day-0
+  messages to the other owners and adult athletes are threads of their own, so they go on the apply
+  day, while the notice's retention table says the emails about a deletion are kept until the restore
+  point is deleted.
+- **Proposed fix:** decide which is meant, then say in "Leaving" step 1 and the notice's row which
+  threads go on which day.
+- **Severity:** low (it errs towards deleting sooner, and nothing reads them after the apply).
+
 ### An athlete's 13–17 or 18-or-older choice cannot change when they turn 18 (added 2026-12-17, the 13+ notice's review)
 
 - **What & why it's debt:** the notice now reads `profiles.kind` as an age band, but the app
   cannot change it once an athlete is added (`apps/web/lib/constants.ts`). An athlete added at 17
   stays "13–17", so they cannot ask for their own erasure and their copy goes only to an owner.
+  When an owner asks to delete the whole household, the runbook asks that owner who has turned 18, so
+  telling such an athlete rests on the owner's answer; "Erase one athlete" reads the stored choice
+  only and does not ask.
 - **Impact:** a real adult is treated as a minor until someone changes the row by hand.
 - **Proposed fix:** decide with 13+ PR 4 or `ID-1` how the band changes (an edit, or a correction),
   and say in the notice how to ask.
 - **Severity:** medium (an adult's own rights).
-
-### A restored household's owner has no 13+ statement on record (added 2026-12-17, the 13+ notice's review)
-
-- **What & why it's debt:** a restore copies no membership, and the owner who asked is bound back
-  by hand (runbooks.md → "The bind"). If the statement lives on the membership, the restored owner
-  has none: a third kind of adult the notice does not list.
-- **Proposed fix:** 13+ PR 3 decides whether the restore carries the statement, or the notice
-  lists the case once restore is built.
-- **Severity:** low (restore is not built).
 
 ### The notice does not describe the consent tick Clerk's sign-up shows (added 2026-12-17, the 13+ notice's review)
 

@@ -474,7 +474,10 @@ while IFS= read -r c; do
   # The hook path from THIS tree; CLAUDE_PROJECT_DIR is the throwaway repo, so its main checkout is guarded.
   c="${c//\$CLAUDE_PROJECT_DIR/$root}"
   # Each hook gets a command only IT denies, so a count of 3 means each decided its own part.
+  # guard-verifiers runs the MAIN checkout's copy (from git's common dir), which a worktree's run of
+  # this test cannot provide before the hook merges: its own cases are guard-verifiers.test.sh.
   case "$c" in
+    *guard-verifiers*) continue ;;
     *guard-main-checkout*) cmd="git checkout -b y" ;;
     *guard-process-kill*) cmd="pkill -f x" ;;
     *guard-hook-skip*) cmd="git push --no-verify" ;;
@@ -484,6 +487,16 @@ while IFS= read -r c; do
   grep -q '"permissionDecision":"deny"' <<<"$out" && denied=$((denied + 1))
 done <<<"$cmds"
 [ "$denied" -eq 3 ] && ok "all three registered hooks load and decide (each denies its own part)" || bad "registered hooks: $denied of 3 denied"
+# guard-verifiers: registered on Bash and on the Edit tools, each from the main checkout's path,
+# skipped in the shell under CI before node starts.
+vcmd='[ -n "$CI$GITHUB_ACTIONS" ] || { c="$(git -C "$CLAUDE_PROJECT_DIR" rev-parse --path-format=absolute --git-common-dir)" && node "$(dirname "$c")/.claude/hooks/guard-verifiers.mjs"; }'
+for m in Bash 'Edit|Write|MultiEdit|NotebookEdit'; do
+  got="$(jq -r --arg m "$m" '.hooks.PreToolUse[] | select(.matcher == $m) | .hooks[] | select(.command | contains("guard-verifiers")) | "\(.timeout) \(.command)"' "$settings")"
+  [ "$got" = "30 $vcmd" ] && ok "settings.json registers guard-verifiers.mjs on $m (main checkout's copy, 30 s)" || bad "guard-verifiers registration on $m" "$got"
+done
+out="$(PATH="$tmp/nogit:/usr/bin:/bin" CI=true bash -c "$vcmd" </dev/null 2>&1)"
+[ $? -eq 0 ] && [ -z "$out" ] && ok "guard-verifiers registration: CI=true skips it in the shell" || bad "guard-verifiers registration under CI" "$out"
+bash "$here/guard-verifiers.test.sh" || fails=$((fails + 1))
 
 echo "── hook-skip guard: skipping git's hooks is denied, in any directory"
 hg="$here/guard-hook-skip.mjs"
