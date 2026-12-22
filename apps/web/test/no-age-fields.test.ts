@@ -191,7 +191,8 @@ const LETTERS_IN_TEXT = [...FORBIDDEN_LETTERS].map(
  * Whether a text could hold a forbidden name, without parsing it. Parsing all 500 files took the scan
  * past vitest's 5 s limit under coverage; this leaves about a fifth of them to parse.
  *
- * It may say yes to a file with no such name (a comment, a sentence), never no to one that has it.
+ * It may say yes to a file with no such name (a comment, a sentence), never no to one that has it and
+ * parses (`0bage` is a syntax error, read as `0b` and `age`).
  * Without a backslash, a name's text is exactly the characters in the file, and whatever delimits it
  * is not a letter, so its words are a run of the whole text's words. A backslash can spell a letter
  * (`\u0061ge`) or put one against the name (`'\nage'`), so a file with one is always parsed.
