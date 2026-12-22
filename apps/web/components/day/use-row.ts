@@ -379,7 +379,7 @@ export function useRow(
       : pending?.write === 'untick'
         ? pending.values
         : (settled?.values ?? unticked?.values ?? null);
-  /** What the row shows once the write in flight lands (or now, when none is). */
+  /** What the row shows once a ✓ or un-tick lands (or now); for a Change, see the returned `saved`. */
   const saved: RowValues | null =
     pending?.write === 'tick'
       ? pending.shown

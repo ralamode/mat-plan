@@ -368,7 +368,7 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
       so a target with no number (`8-12`) is filled by the copy instead of refused, and before the
       first write, so the session is looked up, never made. The same copy goes to **both** fills, step
       10's and the held row's: without it the second would name a copied number `prescribed`. Reps
-      only, **never a load**. It takes no lock: two phones at once may read the earlier set as it was just before the other's write, so at worst the ✓ stores its old reps, or the prescription's as `prescribed`, or answers `bad_value` where the prescription gives none. A
+      only, **never a load**. It takes no lock: two phones at once may read the earlier set as it was just before the other's write, so at worst the ✓ stores its old reps, or a farther earlier set's (`copied` from it), or the prescription's as `prescribed`, or answers `bad_value` where the prescription gives none. A
       replay answers at step 3, so nothing is refilled (RG20). The live page passes `copiesReps`, so
       the field shows what the ✓ will store (day-page.md invariant 32): change the two together.
     - **Not yet:** `entries.amended` with the `applied: false` replay (2w, owed line P79). The day's
