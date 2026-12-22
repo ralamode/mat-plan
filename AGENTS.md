@@ -367,7 +367,7 @@ movement picker.
   and `catalog:check` — each its own command, so a green `verify` says nothing about them, and the
   steps under **Not covered by it**:
   `format:check` → `lint` → `typecheck` → `test` → `eval` → `snapshots:check` (the snapshot chain) → `db:check` (snapshot parent collisions) → `db:verify` → `db:mutations` → `skills:check`
-  (every path and `pnpm` script a skill cites exists; no two skills share a trigger phrase; each ends with a `## Done when` checklist; each red flag cites its incident) → `actions:check` (every action SHA-pinned) →
+  (every path and `pnpm` script a skill cites exists; no two skills share a trigger phrase; each ends with a `## Done when` checklist; each red flag cites its incident) → `actions:check` (every action SHA-pinned) → `server-actions:check` (no Server Action escapes the boundary tests: every one is listed, exported and imported as `apps/web/test/server-actions.json` pins it; [plan](./docs/plans/dx-21-action-checker.md)) →
   `guards:test` (the guard self-tests) → `audit:check` (the production audit). `db:mutations` applies
   each patch in `packages/db/scripts/mutations/` and asserts `db:verify` goes **RED** — a boundary
   test that cannot fail is worse than none ([TEN-1](./docs/plans/ten-1-household-scope.md)). In CI it
@@ -384,8 +384,8 @@ movement picker.
   the BRANCH (`<date>-<branch-with-slashes-as-dashes>.md`), so a descriptively-named one is found
   and rejected. `actions:check` runs here
   as the script, and in CI as a direct `node` call before pnpm is set up (with `--resolve` when a
-  workflow changes); `snapshots:check` is the other, a direct `node` call before pnpm on every
-  event. Those two are the `verify` gates whose CI form is not the `package.json` script. `db:verify` runs on
+  workflow changes); `snapshots:check` and `server-actions:check` are the others, direct `node` calls
+  before pnpm on every event. Those three are the `verify` gates whose CI form is not the `package.json` script. `db:verify` runs on
   **PGlite — no Docker, no Postgres install** — which is why the DB proofs are local-runnable at all.
   **Not covered by it:** `next build` (CI-only), bundle size (CI-only; the guard's header), the
   Playwright smoke (next bullet), gitleaks, Squawk, the forward-only guard (Squawk and the guard
@@ -402,7 +402,7 @@ movement picker.
   so the `review-pr` shipit bar, "CI green", holds the line for them. A required check must pass on
   the PR's latest commit, so merging `main` into a branch means a fresh `quality` run before merge): typecheck · lint · `prettier --check` · tests ·
   `next build` · bundle size (CI-only; the guard's header) · gitleaks (on `main`, its own per-commit workflow) · (DB) `snapshots:check` (every event) + `db:check` + drift check + `db:verify` · `audit:check` · `skills:check` ·
-  `guards:test` · `status:check` · **hold-the-bar** (an unexplained suppression, `.only`, unexplained skip or empty `catch` fails; a deleted test or bar edit warns; [plan](./docs/plans/dx-hold-the-bar-script.md)) · **mutation proof** (`mutations`, sharded; the race patches run in `e2e`, below) · **race cases** (`db:concurrency`, two connections on `e2e`'s Postgres service, outside its skip; not required; locally `pnpm --filter web db:concurrency:local`) · **upgrade apply** (`migrate-upgrade`: the base's migrations and fixture seed, then the PR's migrations and production's seed on top; skipped unless a migration, the seed or their install can change; not required) · **forward-only** + **Squawk** on new migrations · **action pins**
+  `guards:test` · `status:check` · **hold-the-bar** (an unexplained suppression, `.only`, unexplained skip or empty `catch` fails; a deleted test or bar edit warns; [plan](./docs/plans/dx-hold-the-bar-script.md)) · **mutation proof** (`mutations`, sharded; the race patches run in `e2e`, below) · **race cases** (`db:concurrency`, two connections on `e2e`'s Postgres service, outside its skip; not required; locally `pnpm --filter web db:concurrency:local`) · **upgrade apply** (`migrate-upgrade`: the base's migrations and fixture seed, then the PR's migrations and production's seed on top; skipped unless a migration, the seed or their install can change; not required) · **forward-only** + **Squawk** on new migrations · **action pins** · `server-actions:check`
   ([SECURITY.md](./.github/SECURITY.md) → Supply chain). CI re-runs everything regardless of hooks.
   **Skip labels are read from the PR event: after adding one, PUSH (an empty commit is fine) — a re-run
   replays the old event** ([lessons](./docs/lessons.md) → GitHub / PRs). The labels: `ci-skip-e2e`,
@@ -412,8 +412,8 @@ movement picker.
   five probes are still to run ([SECURITY.md](./.github/SECURITY.md) → Supply chain), so never cite
   it as a safety argument yet.
   **`verifiers`** (`verifiers.yml`, [plan](./docs/plans/dx-verifier-integrity.md)) runs `main`'s
-  copy of the feature-guide, catalog, status and hold-the-bar checks against the PR's tree; not
-  required until "Protect Main" names it. A PR that touches a path in `.github/verifier-paths`, or
+  copy of the feature-guide, catalog, status, hold-the-bar and Server Action checks against the PR's tree; enabled
+  since 2026-12-18, not required until "Protect Main" names it, so a red or waiting run does not block a merge. A PR that touches a path in `.github/verifier-paths`, or
   carries either `docs-` skip label, waits for the maintainer to approve the `verifier-change`
   environment, and each new run on it (a push, a label, a description edit) waits again. A new run
   (a push, a label, or "Re-run all jobs") reads today's labels; "Re-run failed jobs" keeps the old

@@ -1,0 +1,129 @@
+{
+  "modules": {
+    "apps/web/app/p/[profileId]/actions.ts": {
+      "imports": [
+        "@/app/p/mutation-entry",
+        "@/lib/constants",
+        "@/lib/entries/declared-day",
+        "@/lib/routine/catalog",
+        "@mat-plan/shared",
+        "@sentry/nextjs",
+        "next/cache"
+      ],
+      "data": {
+        "@/lib/dal/entries": [
+          "bodyweightRowDay",
+          "clearBodyweightEntry",
+          "clearPracticeEntry",
+          "editBodyweight",
+          "editPractice",
+          "logBodyweight",
+          "logCheckinEntries",
+          "ownedBodyweightValue",
+          "ownedPracticeMinutes",
+          "practiceRowDay"
+        ],
+        "@/lib/dal/profiles": ["getProfileByPublicId", "updateProfileRoutine"]
+      }
+    },
+    "apps/web/app/p/[profileId]/clear-day-actions.ts": {
+      "imports": [
+        "@/app/p/mutation-entry",
+        "@/lib/active-timezone",
+        "@/lib/constants",
+        "@mat-plan/shared",
+        "@sentry/nextjs",
+        "next/cache"
+      ],
+      "data": {
+        "@/lib/dal/entries": ["clearDayEntries", "restoreClearedDay"],
+        "@/lib/dal/profiles": ["getProfileByPublicId"]
+      }
+    },
+    "apps/web/app/p/[profileId]/row-actions.ts": {
+      "imports": [
+        "@/app/p/mutation-entry",
+        "@/lib/active-timezone",
+        "@/lib/rate-limit",
+        "@mat-plan/shared",
+        "@sentry/nextjs",
+        "next/cache"
+      ],
+      "data": {
+        "@/lib/dal/day/day": ["amendDayRow", "logDayRow", "retickDayRow", "untickDayRow"],
+        "@/lib/dal/program/revalidate": ["refreshAssignment"],
+        "@/lib/dal/program/writes": ["reorderHouseholdPrograms"]
+      }
+    },
+    "apps/web/app/p/profile-actions.ts": {
+      "imports": [
+        "@/app/p/mutation-entry",
+        "@/lib/constants",
+        "@mat-plan/shared",
+        "@sentry/nextjs",
+        "next/cache",
+        "next/navigation"
+      ],
+      "data": {
+        "@/lib/dal/profiles": [
+          "archiveAthlete",
+          "createAthlete",
+          "getProfileByPublicId",
+          "renameAthlete",
+          "restoreAthlete"
+        ]
+      }
+    },
+    "apps/web/app/programs/actions.ts": {
+      "imports": [
+        "@/app/p/mutation-entry",
+        "@/lib/active-timezone",
+        "@mat-plan/shared",
+        "@sentry/nextjs"
+      ],
+      "data": {
+        "@/lib/dal/program/revalidate": ["refreshAssignment", "refreshPrograms"],
+        "@/lib/dal/program/writes": [
+          "copyHouseholdWorkout",
+          "createHouseholdProgram",
+          "newHouseholdItem",
+          "putOnHouseholdProgram",
+          "renameHouseholdProgram",
+          "saveHouseholdWeek",
+          "saveHouseholdWorkout",
+          "takeOffHouseholdProgram"
+        ]
+      }
+    },
+    "apps/web/app/setup-actions.ts": {
+      "imports": [
+        "@/app/p/mutation-entry",
+        "@mat-plan/shared",
+        "@mat-plan/shared/program/writes",
+        "@sentry/nextjs",
+        "next/cache"
+      ],
+      "data": {
+        "@/lib/dal/setup/setup": ["setupHouseholdForCaller"]
+      }
+    }
+  },
+  "mentions": [
+    ".github/scripts/check-server-actions.mjs",
+    "apps/web/app/p/[profileId]/action-state.ts",
+    "apps/web/app/p/[profileId]/bodyweight-section.test.tsx",
+    "apps/web/app/p/[profileId]/edit/rename-form.test.tsx",
+    "apps/web/app/p/[profileId]/mutating-actions.ts",
+    "apps/web/app/p/[profileId]/use-server-exports.test.ts",
+    "apps/web/app/p/new/add-athlete-form.test.tsx",
+    "apps/web/app/pages-need-a-session.test.ts",
+    "apps/web/app/programs/actions.contract.ts",
+    "apps/web/components/movements/movement-picker.test.tsx",
+    "apps/web/test/action-matrix.contract.test.ts",
+    "apps/web/test/action-matrix.ts",
+    "apps/web/test/client-routes-are-zod-free.test.ts",
+    "apps/web/test/import-graph.ts",
+    "apps/web/test/source-scan.ts",
+    "packages/db/src/scope.test.ts"
+  ]
+}

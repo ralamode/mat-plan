@@ -42,7 +42,8 @@ set +e
 checkers='feature guides|check-feature-guides.mjs|
 catalog records|check-catalog-append-only.mjs|
 status guard|check-status-touched.mjs|
-hold the bar|hold-the-bar.mjs|--committed'
+hold the bar|hold-the-bar.mjs|--committed
+server actions|check-server-actions.mjs|'
 
 results=''
 failed=0
