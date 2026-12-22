@@ -300,7 +300,7 @@ export function SetItem({
           onClick={() => {
             focusAdded.current = true;
             setKept(new Set([...kept, nextSet]));
-            day.announce(DAY_COPY.setAdded(item.name));
+            day.announce(DAY_COPY.setAdded(item.name, nextSet));
           }}
         >
           {DAY_COPY.addSet}
