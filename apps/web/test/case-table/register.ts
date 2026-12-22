@@ -35,7 +35,7 @@ export const CAPABILITIES = {
   /** `entries.amended` and the `applied: false` replay of an amended ✓ (chunk 2w, owed line P79). */
   'amended-replay': 'pending',
   /** A ✓ that fills empty reps from the set before, stored `copied` (chunk 2c, spec L4). */
-  'copied-fill': 'pending',
+  'copied-fill': 'implemented',
   /** `setupHousehold` (chunk 2w 2w1): RG10 and RG48. */
   setup: 'implemented',
 } as const satisfies Record<string, CapabilityState>;

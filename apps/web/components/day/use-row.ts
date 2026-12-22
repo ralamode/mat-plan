@@ -204,7 +204,7 @@ export type ShownReport = (set: number, shown: boolean | undefined) => void;
 type Pending =
   | { write: 'tick'; shown: RowValues; copiedFrom: number | null }
   | { write: 'untick'; values: RowValues }
-  | { write: 'amend' };
+  | { write: 'amend'; values: RowValues };
 
 /**
  * A tap kept while a ✓ or un-tick saves (PERF-3 PR 3): what the person asked the row to show, not
@@ -379,7 +379,7 @@ export function useRow(
       : pending?.write === 'untick'
         ? pending.values
         : (settled?.values ?? unticked?.values ?? null);
-  /** What the row shows once the write in flight lands (or now, when none is). */
+  /** What the row shows once a ✓ or un-tick lands (or now); for a Change, see the returned `saved`. */
   const saved: RowValues | null =
     pending?.write === 'tick'
       ? pending.shown
@@ -531,7 +531,7 @@ export function useRow(
     const target = entry;
     const write = day.actions.amendRow;
     if (!target || !write || busy) return RETRY;
-    setPending({ write: 'amend' });
+    setPending({ write: 'amend', values });
     const result = await settle(() =>
       write({ profilePublicId: day.profilePublicId, entryPublicId: target.entryPublicId, values }),
     );
@@ -960,12 +960,12 @@ export function useRow(
     error: shownError,
     logged,
     /**
-     * What the writer holds once a ✓ or un-tick in flight lands, a tap kept behind it aside (a
-     * Change in flight still gives the old values: filed with #1066's re-check): Server
+     * What the writer holds once the write in flight (a ✓, an un-tick or a Change) lands, a tap kept
+     * behind it aside: Server
      * Actions run one at a time, in the order sent, and a kept tap is sent only after the answer,
      * so a later set's ✓ copies from this, not from what a kept tap shows (L4).
      */
-    saved,
+    saved: pending?.write === 'amend' ? pending.values : saved,
     /** The set the reps shown logged were copied from (L4), for the logged cell's "as set n". */
     copiedFrom,
     /** What an empty reps field copies (L4): its placeholder and hint. */

@@ -230,10 +230,9 @@ export type FakeDay = {
  *   entry was amended since its current ✓, the row as stored with `applied: false`; otherwise the
  *   identical first answer. The "amended" flag is set by an amend and cleared by a revive, the
  *   stand-in for the writer's `entries.amended` flag.
- * - **Origins** (P80) are `rowOrigins`', the rule 2w's writer shares: a ✓ derives them over the
+ * - **Origins** (P80) are `rowOrigins`', the rule the live writer shares: a ✓ derives them over the
  *   row's `unticked`, an amend over the row as logged. Empty reps are `copied` from the set before
- *   (`rowCopy`, R1). ⚠️ The live writer does not copy yet: it stores the prescription's reps,
- *   `prescribed`, until 2w (owed line P80). `last` comes only from a fixture.
+ *   (`rowCopy`, R1), as the live writer copies them (chunk 2c). `last` comes only from a fixture.
  * - **A slot holds at most one entry** (plan D35): a new ✓ on a set whose entry was un-ticked brings
  *   THAT entry back, as a new ✓ would have made it but for its id, and the entry answers to the new
  *   `clientId` from then on. A `clientId` an earlier revive replaced is forgotten, as the real
@@ -432,7 +431,6 @@ export function createFakeDayActions(
         let row = item.rows.find((r) => r.set === write.set);
         // Over an un-ticked set, a number sent unchanged keeps what it held (P80, L5); empty reps
         // copy the nearest logged earlier set's, unless they equal the prescription's (L2, L4, R1).
-        // ⚠️ The live writer fills from the prescription only until 2w (owed line P80).
         const filled = fillRowWithOrigins(
           item,
           write.values,

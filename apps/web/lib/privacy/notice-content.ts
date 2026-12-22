@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-21. This is a beta."
+            "text": "Last updated: 2026-12-22. This is a beta."
           }
         ]
       }
@@ -334,7 +334,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " — the movements, how many sets, how many reps, the weight on the bar, whether the set\nwas bodyweight or banded, and what day of the program it was. For a set logged from a program, the\napp also records whether each number was typed or filled in from the program's target. Sets\nlogged before this was added may have no such record."
+              "text": " — the movements, how many sets, how many reps, the weight on the bar, whether the set\nwas bodyweight or banded, and what day of the program it was. For a set logged from a program, the\napp also records whether each number was typed, filled in from the program's target, or copied from\nan earlier set. Sets logged before this was added may have no such record."
             }
           ]
         }
@@ -2362,7 +2362,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ", so you are not surprised: the daily readiness colour, the \"how it felt\" notes, the per-athlete prescribed\ntargets, the programs you build and who is on which program (only a workout's name and the targets of\nan exercise an athlete logged, in the \"prescribed\" column, go out), and whether each logged number was\ntyped or filled in. The export covers your logged training; it is not yet a complete copy."
+        "text": ", so you are not surprised: the daily readiness colour, the \"how it felt\" notes, the per-athlete prescribed\ntargets, the programs you build and who is on which program (only a workout's name and the targets of\nan exercise an athlete logged, in the \"prescribed\" column, go out), and whether each logged number was\ntyped, filled in or copied. The export covers your logged training; it is not yet a complete copy."
       }
     ]
   },
@@ -3804,6 +3804,40 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "k": "text",
         "text": "."
       }
+    ]
+  },
+  {
+    "k": "h2",
+    "children": [
+      {
+        "k": "text",
+        "text": "What changed on 22 December 2026"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "When you log a set with its reps left empty, the app can now copy the reps of an earlier set\nthat day,"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " and it records that the number was copied and from which set. The day page says\n\"copied\" under the number, or names the set while that set still shows the same reps. It is kept,\nshared and deleted with the set it describes. The export does not include it; a full copy on\nrequest does."
+            }
+          ]
+        }
+      ]
     ]
   },
   {
