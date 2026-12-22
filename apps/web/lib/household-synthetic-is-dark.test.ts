@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { code } from '@/test/source-scan';
+import { codeMentions } from '@/test/code-mentions';
 
 /**
  * TEN-1 chunk 1a's central safety claim, as a test rather than a sentence.
@@ -58,7 +58,7 @@ describe('households.synthetic ships dark (TEN-1 1a)', () => {
 
   it('is named only by the schema that declares it and the proof that checks its shape', () => {
     const namers = sources
-      .filter((f) => /\bsynthetic\b/.test(code(join(REPO, f))))
+      .filter((f) => codeMentions(join(REPO, f), /\bsynthetic\b/))
       .map((f) => relative('', f))
       .sort();
 

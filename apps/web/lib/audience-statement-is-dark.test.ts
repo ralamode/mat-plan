@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { describe, expect, it } from 'vitest';
 
-import { code } from '@/test/source-scan';
+import { codeMentions } from '@/test/code-mentions';
 
 /**
  * 13+ PR 3's claim (`a13m`, migration 0037), as a test rather than a sentence: the adult's 13+
@@ -61,7 +61,7 @@ describe("the adult's 13+ statement ships dark (13+ PR 3, a13m)", () => {
 
   it('is named only by the schema that declares it and the proofs that check it', () => {
     const namers = sources
-      .filter((f) => NAMES.test(code(join(REPO, f))))
+      .filter((f) => codeMentions(join(REPO, f), NAMES))
       .map((f) => relative('', f))
       .sort();
 
