@@ -70,31 +70,41 @@ Such a pull request still runs `db:verify` in `quality`, so a change that breaks
 still red before the merge. What moves to main is narrower: a proof that stopped being able to fail,
 a patch that turns red on a different assertion, or a patch that stopped applying.
 
-**D3. Main keeps today's trigger list.** `mutationTriggered()` serves both paths now. It splits: the
-pull request gets the narrower test, and `mutationSelection()` keeps the broad one, so the push that
-merges a deferred pull request runs every patch. `run_upgrade` also keeps the broad list. Test C7
-("the two paths agree") changes on purpose and must say so.
+**D3. Main keeps today's trigger list, and a new flag carries it.** `mutationTriggered()` serves both
+paths now. The pull request's `run_mutations` takes the narrower test; `mutationSelection()` keeps the
+broad one, so the push that merges a deferred pull request runs every patch. `run_upgrade` also keeps
+the broad list. `scopesFor` prints a sixth flag, `run_mutations_total`: today's answer to "does this
+change reach the proof at all". Test C7 ("the two paths agree") and the catalog-exemption cases read
+that flag from now on, so they keep guarding the broad rule; new cases cover the narrow one.
 
 **D4. `mutations-total` keeps reporting wherever it reports today.** A skipped job is not a report, so
-`changed-scopes.mjs` prints one more flag for a deferred pull request, and the job's `if:` reads it
-with `!= 'false'` (the polarity rule: a missing output runs the job). On a deferred pull request it
-passes with a notice that no patch ran and main will run them. Its race-report download and
-`--verify-reports` steps must be skipped there, because `e2e` skips the race mutations on the same
-flag and uploads no report.
+the job's `if:` reads `run_mutations_total != 'false'` (the polarity rule: a missing output runs the
+job). A pull request is **deferred** when, and only when, the event is `pull_request`, the plan
+succeeded, `run_mutations` is the literal `false` and the shards were skipped. There the job passes
+with a notice that no patch ran and main will run them, and its race-report and `--verify-reports`
+steps are skipped, because `e2e` skips the race mutations on the same flag and uploads no report.
+Every other combination behaves as today.
 
 **D5. Shards.** "Shard count" takes its maximum from the event: 8 on `pull_request`, 4 otherwise. A
 narrowed run keeps one shard per 40 patches under that maximum. `--verify-reports` reads the count
 from the reports, so nothing else names it.
 
-**D6. A red proof on main.** `mutations-red-on-main` opens one issue or comments on the open one. That
-issue (#744) has been open since 2026-11-20 with no comment since, so an open issue does not say
-whether main is red today. **To settle before review:** who acts (proposed: the author of the merged
-pull request, with the board's desk watching), and whether a full green run closes the issue.
+**D6. A red proof on main** _(settled 2026-12-22)_. It is fixed before any other pull request that
+touches the database layer merges, and the author of the merged pull request that caused it acts
+first. AGENTS.md says so. `mutations-red-on-main` still opens one issue or comments on the open one.
+New: a run on `main` that ran **every** patch and passed, nightly or push, closes the open issue with a
+comment linking the run. A narrowed green push never closes it, because it did not run everything.
+The signal is `mutations-total`'s existing `full` output, set only where the strict check passed on
+`main`. It is the same job, renamed `mutations-main-issue`, so the title, the lookup and the
+`issues: write` permission stay in one place; the lookup also requires the issue's author to be the
+Actions bot, so an issue a stranger opens under that title is neither commented on nor closed.
+Issue #744, open since 2026-11-20 while the last five nightly runs are green, is left for the new
+step to close, which shows that it works.
 
 ## Files
 
-`ci.yml` (mutation jobs only), `changed-scopes.mjs` and its self-test, `scopes-step.sh` if the new
-flag needs a fallback, `packages/db/scripts/mutations/README.md`, AGENTS.md (the mutation-proof
+`ci.yml` (mutation jobs only), `changed-scopes.mjs` and its self-test, `scopes-step.sh` (the new flag
+in its run-everything fallback), `packages/db/scripts/mutations/README.md`, AGENTS.md (the mutation-proof
 passages only), `docs/architecture.md` (the CI diagram), the DX-18 row in `docs/plan.md`, a
 changelog fragment.
 
@@ -106,6 +116,10 @@ changelog fragment.
   for queueing on main. The runner limit was not checked.
 - This PR's own run is decided by the base's `changed-scopes.mjs` but uses the PR's `ci.yml`, so it
   should show 8 shards and not the deferral. The deferral is first seen on the next pull request.
+
+- The nightly has its own concurrency group. A full green nightly on an older commit can finish after a
+  newer push went red, and would close the issue that push commented on. The next red run opens a new
+  one. Accepted: it needs a merge during the nightly's 80 minutes.
 
 ## Review-response log
 
