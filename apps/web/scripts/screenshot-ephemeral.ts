@@ -470,6 +470,9 @@ const STATES = {
   // Beta 1 O-8 — the starter screen after a tap when the household already has a copy, on the
   // preview route (`fixture=starter-existed`): "Open your copy" in the button's place (see INTERACTIONS).
   'starter-have-copy': null,
+  // Beta 1 13+ PR 5 — the setup screen after Create with the 13+ statement unticked, from the preview
+  // route (`screen=setup&fixture=setup-created`): the error under the box (see INTERACTIONS).
+  'setup-statement-refused': null,
   // V1-9b B2-ii — Clear this day's dialog, armed, and the banner after a clear. Both exist only
   // after taps on today's page, so the capture logs a practice and drives them (see INTERACTIONS).
   'clear-day-dialog': null,
@@ -728,6 +731,11 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
   'starter-have-copy': async (page) => {
     await page.getByRole('button', { name: ONBOARDING_COPY.makeCopy, exact: true }).click();
     await page.getByRole('link', { name: ONBOARDING_COPY.starter.openCopy, exact: true }).waitFor();
+  },
+  /** Beta 1 13+ PR 5 — from `/design/program?screen=setup&fixture=setup-created`: Create, unticked. */
+  'setup-statement-refused': async (page) => {
+    await page.getByRole('button', { name: ONBOARDING_COPY.setup.create, exact: true }).click();
+    await page.getByText(ONBOARDING_COPY.setup.statementRequired, { exact: true }).waitFor();
   },
   /** V1-9b B2-ii — log a practice, open Clear this day, type the word: the armed dialog. */
   'clear-day-dialog': async (page) => {

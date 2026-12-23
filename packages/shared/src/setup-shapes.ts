@@ -31,6 +31,11 @@ export const SETUP_REFUSALS = ['no_admission', 'admission_used', 'admission_expi
 export type SetupRefusal = (typeof SETUP_REFUSALS)[number];
 export const SETUP_REFUSAL = keyBySelf(SETUP_REFUSALS);
 
+/** Whether a setup answer's word is the writer's own, which must be mapped before a client sees it. */
+export function isSetupRefusal(reason: string): reason is SetupRefusal {
+  return (SETUP_REFUSALS as readonly string[]).includes(reason);
+}
+
 /**
  * **What a client is answered.** The three admission words are one outcome to a person, "not
  * linked yet" (`not_linked`), so a caller cannot learn which state an admission is in. `invalid`
@@ -43,8 +48,19 @@ export const SETUP_REFUSAL = keyBySelf(SETUP_REFUSALS);
  * after `not_found` it never sends that `clientId` again** (the composing page keys the screen by
  * its `clientId`, or the screen does a full load), or a resubmit would loop. The setup writer's owed
  * list holds the answer; the screen's half is the onboarding lane's.
+ * **`statement_outdated`: the 13+ statement sent is listed but no longer the current one**
+ * (`isCurrentAudienceStatement`), so the page is older than the wording and only a full load shows
+ * the new one. The writer answers it directly, before it reads any admission, so it is a word about
+ * the page and says nothing about the caller. It is therefore public and never a `SETUP_REFUSALS`
+ * word. A missing or unlisted version never gets this far: the schema refuses it (`invalid`).
  */
-export const SETUP_PUBLIC_REFUSALS = ['not_linked', 'invalid', 'not_found', 'retry'] as const;
+export const SETUP_PUBLIC_REFUSALS = [
+  'not_linked',
+  'invalid',
+  'not_found',
+  'statement_outdated',
+  'retry',
+] as const;
 export type SetupPublicRefusal = (typeof SETUP_PUBLIC_REFUSALS)[number];
 export const SETUP_PUBLIC_REFUSAL = keyBySelf(SETUP_PUBLIC_REFUSALS);
 

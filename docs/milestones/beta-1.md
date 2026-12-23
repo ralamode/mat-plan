@@ -711,14 +711,15 @@ gantt
   13+ - migration, the tick's version and time         :active, a13m, after a13d mc, 1d
   Chunk 1 - migration (e)                              :        me, after a13m c03, 1d
   13+ - screen copy, Group and Admin                   :        a13c, after a13n a13m, 1d
-  13+ - the setup tick, with the setup screen          :        a13t, after a13n a13m o5, 1d
+  13+ - the setup tick, with the setup screen          :done,   a13t, after a13n a13m o5, 1d
+  13+ - create-household refuses, after the tick       :        a13r, after a13t, 12h
   Chunk 1 - migrations (f) to (k), behind the writers  :        m1b, after w2d w2x me a13m, 3d
   Chunk 1 - migrations (l) and (m), if adopted         :        mlm, after m1b, 1d
   Lane L - the day page, two seats (3a)                :active, l3, after ga lanes, 8d
   Lane P - the programs pages (4a)                     :active, p4, after ga lanes, 8d
   Lane O - documents and tests that need no contract   :active, o0, after lanes, 4d
   Lane O - the starter screen (5a)                     :        o5s, after o5, 4d
-  Chunk 6 - the invite week                            :crit,   iw, after w2s mlm l3 p4 o0 o5s hh a13c a13t, 7d
+  Chunk 6 - the invite week                            :crit,   iw, after w2s mlm l3 p4 o0 o5s hh a13c a13t a13r, 7d
   Invite family 1                                      :milestone, inv, after iw ops3 clerk, 0d
 
   section After the invite - from MANUAL-1

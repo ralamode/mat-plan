@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache';
 import * as Sentry from '@sentry/nextjs';
 
 import {
+  isSetupRefusal,
   publicSetupRefusal,
   SETUP_PUBLIC_REFUSAL,
   TRANSPORT_REFUSALS,
@@ -23,13 +24,14 @@ import { setupHouseholdForCaller } from '@/lib/dal/setup/setup';
  * 1. Sentry's wrapper, with NO options: no header and no body reaches a captured event.
  * 2. `enterMutation(TRANSPORT_REFUSALS)`: the session, then the shared limiter, refused as
  *    `not_found` and `retry`.
- * 3. `setupHouseholdSchema`: exactly a `clientId` and a name. No email and no household id: the
- *    email is read from Clerk by the DAL, never from the request. Anything else is `invalid`.
+ * 3. `setupHouseholdSchema`: exactly a `clientId`, a name and the version of the 13+ statement the
+ *    adult ticked. No email and no household id: the email is read from Clerk by the DAL, never
+ *    from the request. Anything else is `invalid`, a missing or unlisted version included.
  * 4. One DAL call (`lib/dal/setup/setup.ts`), which answers a member or a replay with no Clerk
  *    call and reads the verified primary address for everyone else.
  * 5. A writer word (`SETUP_REFUSALS`) leaves as its public word (`publicSetupRefusal`: every
- *    admission state is `not_linked`, so a caller cannot learn which one holds); `not_found` and
- *    `retry` pass as themselves.
+ *    admission state is `not_linked`, so a caller cannot learn which one holds); `not_found`,
+ *    `statement_outdated` and `retry` are public already and pass as themselves.
  * 6. On success only, everything under the root layout is revalidated: setup happens once per
  *    family and changes what every page shows. The answer is validated against
  *    `setupResultSchema` and built field by field, so nothing a writer adds later reaches a client.
@@ -50,11 +52,9 @@ export async function setupHouseholdAction(input: unknown): Promise<SetupResult>
       if (!parsed.success) return INVALID;
       const result = await setupHouseholdForCaller(parsed.data);
       if (!result.ok) {
-        const reason =
-          result.reason === SETUP_PUBLIC_REFUSAL.not_found ||
-          result.reason === SETUP_PUBLIC_REFUSAL.retry
-            ? result.reason
-            : publicSetupRefusal(result.reason);
+        const reason = isSetupRefusal(result.reason)
+          ? publicSetupRefusal(result.reason)
+          : result.reason;
         return setupResultSchema.parse({ ok: false, reason });
       }
       revalidatePath('/', 'layout');

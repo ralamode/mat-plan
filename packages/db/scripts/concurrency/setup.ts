@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 
-import { newId, SETUP_PUBLIC_REFUSAL } from '@mat-plan/shared';
+import { CURRENT_AUDIENCE_STATEMENT_VERSION, newId, SETUP_PUBLIC_REFUSAL } from '@mat-plan/shared';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 
 import { schema } from '../../src/client';
@@ -102,6 +102,7 @@ const submit = (on: Session['db'], s: Submit) =>
     verifiedPrimaryEmail: s.adult.email,
     clientId: s.clientId,
     name: NAME,
+    audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
   });
 
 /**

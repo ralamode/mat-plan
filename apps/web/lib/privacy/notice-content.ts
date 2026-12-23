@@ -151,7 +151,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " \"I'm 18 or older,\nand everyone I add will be 13 or older.\" We store which version of that statement you ticked, and\nwhen. We do not ask for anyone's age or date of birth. The screen that asks is being added to\nsetup; until it is there, nobody can set up or join a group in the app."
+              "text": " \"I'm 18 or older,\nand everyone I add will be 13 or older.\" We store which version of that statement you ticked, and\nwhen. We do not ask for anyone's age or date of birth. The setup screen asks for this tick before it\nmakes a group. Joining a group in the app is not built yet."
             }
           ]
         }
@@ -3803,6 +3803,19 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
+        "text": " re-reviewed against the setup screen asking for the 13+ statement: the setup screen now makes a group only with the tick, and which version was ticked, and when, is stored in the two fields that were already there for it. No new kind of information is stored.\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
+            "text": "2026-12-23:"
+          }
+        ]
+      },
+      {
+        "k": "text",
         "text": " re-reviewed against the setup screen going live: an invited adult now types the group's name, which no screen shows, the export leaves out and only we can change; and a refused setup, or a failed check with Clerk, sends Sentry a report with one fixed word.\n"
       },
       {
@@ -3893,6 +3906,26 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             {
               "k": "text",
               "text": " and types its name. The name is stored\nuntil the group is deleted. No screen shows it yet, and the export leaves it out."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "The setup screen now asks for the 13+ statement,"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " and makes no group without the tick. It stores\nwhich version you ticked, and when, as this notice already said it would."
             }
           ]
         }

@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { isoDaySchema } from '../date';
 import { hiddenAtSchema } from '../hide';
+import { AUDIENCE_STATEMENT_VERSIONS } from '../audience-statement';
 import { HOUSEHOLD_NAME_MAX, SETUP_PUBLIC_REFUSALS } from '../setup-shapes';
 import { CHANGE_DAYS_REFUSALS, MOVE_WORKOUT_REFUSALS, programRefusalSchema } from './actions';
 import { dayExtraSchema, rowRefusalSchema, rowUntickSchema, SETS_WITH_AMOUNT } from './day-shapes';
@@ -118,15 +119,20 @@ export type CopyStarterResult = z.infer<typeof copyStarterResultSchema>;
 export const householdNameSchema = shortTextSchema(HOUSEHOLD_NAME_MAX);
 
 /**
- * **Set up a household** (K13; chunk 0 plan, PR 3). Exactly two keys. **No email**: the server reads
+ * **Set up a household** (K13; chunk 0 plan, PR 3). Exactly three keys. **No email**: the server reads
  * the adult's verified primary email from Clerk, never from the request. **No household id**: setup
  * makes a household, or answers by the caller's own membership; it never names one (`ID-1`, and a
  * later join's household comes from its admission, § Delta 4). `clientId` is one attempt, recorded as
  * the admission's `used_client_id`, so a retry answers the identical first result.
+ * **`audienceStatement` is the version of the 13+ statement the adult ticked** (13+ decided item 4;
+ * § Delta 10), never its text: the server knows each version's wording (`AUDIENCE_STATEMENT_WORDING`),
+ * so a client cannot store words of its own. Required, so a setup with no tick is `invalid`; one that is
+ * listed but not current is the writer's `statement_outdated`.
  */
 export const setupHouseholdSchema = z.object({
   clientId: lowerCaseUuidSchema,
   name: householdNameSchema,
+  audienceStatement: z.enum(AUDIENCE_STATEMENT_VERSIONS),
 });
 export type SetupHousehold = z.infer<typeof setupHouseholdSchema>;
 
@@ -142,6 +148,7 @@ export type SetupHousehold = z.infer<typeof setupHouseholdSchema>;
  * | Two concurrent submits                         | One household; each answers by the rows above once the first commits |
  * | The caller holds only a join admission         | `{ ok: false, reason: 'not_linked' }`; nothing is written (RG48)    |
  * | A `clientId` another household's setup used    | By the caller's own state: a member `existed: true`; no usable admission `not_linked`; a valid create admission `not_found`. Nothing is written. _(Chunk 0 plan § Amendment, 2026-12-03; K13 carries it since the spec's § Delta 6)_ |
+ * | A listed 13+ statement that is not the current one, and neither a retry nor a member | `{ ok: false, reason: 'statement_outdated' }`, whatever the caller's admission; nothing is written |
  * | Reserved, not built at G1: a join admission is used | `{ ok: true, existed: false, joined: true }`                   |
  *
  * **At G1, `existed: true` means only one thing: a member called again with another `clientId`,**

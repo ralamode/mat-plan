@@ -1,0 +1,14 @@
+diff --git a/packages/db/src/writers/setup/setup-household.ts b/packages/db/src/writers/setup/setup-household.ts
+index 0a33ca9e2..e44b3a22c 100644
+--- a/packages/db/src/writers/setup/setup-household.ts
++++ b/packages/db/src/writers/setup/setup-household.ts
+@@ -167,9 +167,6 @@ export async function setupHousehold(
+       await setLocalLockTimeout(tx);
+       const known = await setupAnswerWithoutClerk(tx, caller);
+       if (known) return known;
+-      if (!isCurrentAudienceStatement(input.audienceStatement)) {
+-        return { ok: false, reason: SETUP_PUBLIC_REFUSAL.statement_outdated };
+-      }
+       const refusal = await refusalBeforeWriting(tx, caller, email);
+       if (refusal) return refusal;
+       // `refusalBeforeWriting` answers a null email, so an eligible admission has an address.

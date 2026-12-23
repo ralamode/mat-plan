@@ -1,4 +1,4 @@
-import { APP_NAME, SIGN_OUT_COPY } from '@/lib/constants';
+import { ADD_ATHLETE_COPY, APP_NAME, SIGN_OUT_COPY } from '@/lib/constants';
 
 /**
  * **The onboarding screens' words** (BETA1-G1 chunk 0 PR 9, P36): lane O's module. The setup and
@@ -67,7 +67,7 @@ export const ONBOARDING_COPY = {
    */
   setup: {
     heading: 'Set up your group',
-    next: 'Needed: a group name, then one athlete. Everything after that is optional.',
+    next: 'Needed: a group name and a tick, then one athlete. Everything after that is optional.',
     privacyHeading: 'Privacy notice',
     privacy: [
       /**
@@ -79,9 +79,9 @@ export const ONBOARDING_COPY = {
        * Owed back, with the notice's line, by the first writer of `workout_moves.reason` (chunk 1
        * migration (c)). ⚠️ Before setup the app also holds the address the reader was invited at
        * (notice → "If you were invited"); nothing writes it yet. Chunk 2w's admit correction
-       * re-reads this line.
+       * re-reads this line. The 13+ statement's version and time: "Who it is for".
        */
-      'The app keeps what your group enters: names, whether each athlete is 13–17 or 18 or older, programs, what was logged and weigh-ins. Clerk, which runs sign-in, keeps your email address, name and profile picture from your Google account.',
+      'The app keeps what your group enters: names, whether each athlete is 13–17 or 18 or older, programs, what was logged and weigh-ins. Clerk, which runs sign-in, keeps your email address, name and profile picture from your Google account. The app also keeps which version of the statement below you ticked, and when.',
       /**
        * "Athletes aged 13–17": "a teen tapping a tile is a teen using the app"; "Who can see it".
        * "Everyone using it" is the decided wording (13+ item 5).
@@ -93,6 +93,13 @@ export const ONBOARDING_COPY = {
     nameLabel: 'Group name',
     /** No screen shows the name yet, so the hint promises nothing about who sees it. */
     nameHint: 'A label for your group, such as Home.',
+    /** Under the 13+ statement's box, always shown: the add-athlete form's own line. */
+    statementHint: ADD_ATHLETE_COPY.audience,
+    /**
+     * Create with the box unticked. A condition, not an order: it is also all this screen says to an
+     * adult who cannot tick the statement truthfully.
+     */
+    statementRequired: 'A group can be set up only if this is true. If it is, tick the box.',
     create: 'Create group',
     creating: 'Creating…',
     nameInvalid: 'Give the group a name.',

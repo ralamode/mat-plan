@@ -1,5 +1,6 @@
 import type { z } from 'zod';
 
+import { CURRENT_AUDIENCE_STATEMENT_VERSION } from '../audience-statement';
 import { addDays, WEEKDAYS } from '../day';
 
 import {
@@ -334,7 +335,11 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     name: 'setupHouseholdSchema',
     schema: setupHouseholdSchema,
     class: 'input',
-    example: { clientId: A_CLIENT_ID, name: HOUSEHOLD_DEFAULT_NAME },
+    example: {
+      clientId: A_CLIENT_ID,
+      name: HOUSEHOLD_DEFAULT_NAME,
+      audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
+    },
   },
   {
     name: 'moveWorkoutSchema',

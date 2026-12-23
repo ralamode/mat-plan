@@ -25,8 +25,8 @@ says so rather than leaving you to find out.
   one of them 13 or older. Athletes under 18 never sign in.
 - **Each adult ticks one statement when they set up a group or join one:** "I'm 18 or older,
   and everyone I add will be 13 or older." We store which version of that statement you ticked, and
-  when. We do not ask for anyone's age or date of birth. The screen that asks is being added to
-  setup; until it is there, nobody can set up or join a group in the app.
+  when. We do not ask for anyone's age or date of birth. The setup screen asks for this tick before it
+  makes a group. Joining a group in the app is not built yet.
 - **Two kinds of adult have no statement on record.** An adult in a group set up before the
   statement existed: today that is only the maintainer's own. And an adult we add to an existing
   group by hand: they are not asked. That will include the admin who asked for a
@@ -592,6 +592,7 @@ the fresh start, covering every re-review above.
 **2026-12-18:** re-reviewed against where the 13+ statement is kept: two fields on each adult's membership of a household. Nothing in the app writes them until the setup screen asks, and nothing reads them. A removed member's hidden record keeps the statement until the household is deleted; a household put back after a deletion does not get it back; a full copy carries only your own.
 **2026-12-18:** re-reviewed against deleting a whole household that has adult athletes: each athlete 18 or older who is not an owner is now told the same day, as the other owners are, and can object; one with no sign-in to the household makes the request wait on the maintainer, and the asking owner's address is kept while it waits. Nothing new is stored. The settings screen is named as the app now names it, and the line on exporting says what an export before a deletion is for.
 **2026-12-21:** the notice now says "group" and "admin" where it said "household" and "owner", as the app's screens do. Nothing about what is stored, who can see it, how long it is kept or who may ask changed. The other dated lines in this section and the change history below keep the words they were written in.
+**2026-12-23:** re-reviewed against the setup screen asking for the 13+ statement: the setup screen now makes a group only with the tick, and which version was ticked, and when, is stored in the two fields that were already there for it. No new kind of information is stored.
 **2026-12-23:** re-reviewed against the setup screen going live: an invited adult now types the group's name, which no screen shows, the export leaves out and only we can change; and a refused setup, or a failed check with Clerk, sends Sentry a report with one fixed word.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
@@ -607,6 +608,8 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
 
 - **An invited adult can now set up their group in the app,** and types its name. The name is stored
   until the group is deleted. No screen shows it yet, and the export leaves it out.
+- **The setup screen now asks for the 13+ statement,** and makes no group without the tick. It stores
+  which version you ticked, and when, as this notice already said it would.
 
 ## What changed on 22 December 2026
 

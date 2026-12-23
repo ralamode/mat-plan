@@ -66,11 +66,16 @@ export async function seedTestHousehold(
   if (!household) throw new Error('seedTestHousehold: the seed wrote no household');
   const SEED_HOUSEHOLD_SCOPE = householdScopeForScript(household.id);
   for (const clerkUserId of logins) {
-    await insertHouseholdMember(pg, SEED_HOUSEHOLD_SCOPE, {
-      publicId: newId(),
-      clerkUserId,
-      role: HOUSEHOLD_ROLE.owner,
-    });
+    await insertHouseholdMember(
+      pg,
+      SEED_HOUSEHOLD_SCOPE,
+      {
+        publicId: newId(),
+        clerkUserId,
+        role: HOUSEHOLD_ROLE.owner,
+      },
+      { kind: 'byHand' },
+    );
   }
 
   const world = DAY_PLAN_FIXTURE_SOURCES[SEEDED_SOURCE].world;

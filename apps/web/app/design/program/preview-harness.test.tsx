@@ -1,5 +1,10 @@
 // @vitest-environment jsdom
-import { newId, PROGRAM_REFUSAL, ROW_REFUSAL } from '@mat-plan/shared';
+import {
+  CURRENT_AUDIENCE_STATEMENT_VERSION,
+  newId,
+  PROGRAM_REFUSAL,
+  ROW_REFUSAL,
+} from '@mat-plan/shared';
 import {
   DAY_PLAN_FIXTURES,
   fixtureIds,
@@ -508,12 +513,17 @@ describe('the onboarding states', () => {
       'setup-existed': { ok: true, existed: true },
       'setup-not-linked': { ok: false, reason: 'not_linked' },
       'setup-not-found': { ok: false, reason: 'not_found' },
+      'setup-statement-outdated': { ok: false, reason: 'statement_outdated' },
     } as const satisfies Record<keyof typeof SETUP_SEEDS, unknown>;
     for (const [fixture, result] of Object.entries(expected)) {
       cleanup();
       render(<PreviewHarness screen="setup" fixture={fixture} failNext={false} />);
       const { props, actions } = latest();
-      const answer = await actions.setupHousehold!({ clientId: props.clientId, name: 'Home' });
+      const answer = await actions.setupHousehold!({
+        clientId: props.clientId,
+        name: 'Home',
+        audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
+      });
       expect(answer).toEqual(result);
     }
   });
