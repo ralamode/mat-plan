@@ -171,7 +171,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " An adult in a group set up before the\nstatement existed: today that is only the maintainer's own. And an adult we add to an existing\ngroup by hand: they are not asked. That will include the admin who asked for a\ngroup to be deleted, once we can put a group back (\"What remains afterwards\")."
+              "text": " An adult in a group set up before the\nstatement existed. And an adult we add to an existing\ngroup by hand: they are not asked. That will include the admin who asked for a\ngroup to be deleted, once we can put a group back (\"What remains afterwards\")."
             }
           ]
         }
@@ -3926,6 +3926,26 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             {
               "k": "text",
               "text": " and makes no group without the tick. It stores\nwhich version you ticked, and when, as this notice already said it would."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "The line about adults with no 13+ statement on record"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " no longer says whose group that is today.\nNothing about what is stored changed."
             }
           ]
         }

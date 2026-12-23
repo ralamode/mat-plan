@@ -28,7 +28,7 @@ says so rather than leaving you to find out.
   when. We do not ask for anyone's age or date of birth. The setup screen asks for this tick before it
   makes a group. Joining a group in the app is not built yet.
 - **Two kinds of adult have no statement on record.** An adult in a group set up before the
-  statement existed: today that is only the maintainer's own. And an adult we add to an existing
+  statement existed. And an adult we add to an existing
   group by hand: they are not asked. That will include the admin who asked for a
   group to be deleted, once we can put a group back ("What remains afterwards").
 - **If we learn an athlete is under 13,** we erase that athlete without waiting for anyone to ask,
@@ -610,6 +610,8 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
   until the group is deleted. No screen shows it yet, and the export leaves it out.
 - **The setup screen now asks for the 13+ statement,** and makes no group without the tick. It stores
   which version you ticked, and when, as this notice already said it would.
+- **The line about adults with no 13+ statement on record** no longer says whose group that is today.
+  Nothing about what is stored changed.
 
 ## What changed on 22 December 2026
 

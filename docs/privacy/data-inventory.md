@@ -12,9 +12,9 @@ only way a notice about minors' health data is worth anything.
 > so `household_members` and `households` have one writer fewer and nothing new is stored, read or
 > sent. Every new household now comes in through setup, with the tick. It ran twice: the fresh start
 > (2026-11-26), and one group set up by hand before the setup screen was live (2026-12-23), whose
-> adult has no statement on record. **`notice.md` is unchanged**: its "today that is only the
-> maintainer's own" does not count that group, and the maintainer decided on 2026-12-23 that it
-> needs no line of its own.
+> adult has no statement on record. **`notice.md` loses one clause**, "today that is only the
+> maintainer's own", which stopped being true that day: it names the kind of adult and no longer
+> says whose group _(maintainer, 2026-12-23)_.
 > 🔴 **Notice re-read 2026-12-23 for the setup screen going live** (chunk 2w PR 2w3). The adult types
 > the household's name (§1a, §3), which no screen shows (§4), the export omits (§6) and an erasure
 > removes (§8). `/p` is the first route that reads Clerk's user record (§7). A refused setup's
