@@ -1,7 +1,7 @@
 # Beta 1 — the setup tick: an adult's 13+ statement, written at setup (13+ PR 5)
 
 > **Status: reviewed (round 1: three engineering lenses, three UX lenses), reconciled below;
-> implementation not started.** Implements [the 13+ statement plan](./beta1-audience-13-plus-statement.md)
+> implemented in the same PR.** Implements [the 13+ statement plan](./beta1-audience-13-plus-statement.md)
 > § The writers and readers and § Test plan's "Owed by 13+ PR 5", on the columns migration `0037`
 > added (#1131).
 

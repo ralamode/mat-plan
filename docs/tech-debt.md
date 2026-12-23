@@ -15,20 +15,6 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
-### A setup sent with no tick and retried across 13+ PR 5's deploy answers "invalid" instead of its first result (added 2026-12-17, the 13+ statement plan's re-check)
-
-- **What & why it's debt:** the 13+ statement plan (`docs/plans/beta1-audience-13-plus-statement.md`,
-  § The writers and readers) has 13+ PR 5 refuse a setup with no tick "before any write", which puts
-  the refusal at the zod edge, ahead of the replay check. If setup's screen is mounted before PR 5
-  (the milestone chart allows it), a setup sent with no tick whose response is lost, then retried
-  after PR 5 deploys, is refused as invalid rather than given its first answer.
-- **Impact:** breaks Backend rule 6 and the spec's replay contract for that one retry, the same way
-  the round-1 finding about a version bump did. Nobody can reach it until setup is mounted.
-- **Proposed fix:** in PR 5, refuse a missing version in the writer after the replay answer, or
-  record that setup is never mounted before the tick ships; add the case to PR 5's owed tests
-  either way.
-- **Severity:** medium (a contract break on a narrow retry path; owed by PR 5).
-
 ### Keeping an adult's 13+ statement after they leave is not weighed against "another adult can delete their own data" (added 2026-12-17, the 13+ statement plan's re-check)
 
 - **What & why it's debt:** D4 keeps the statement on a removed adult's hidden membership until the
@@ -43,12 +29,12 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 ### The create-household correction's refusal does not say what it reads to know the tick has shipped (added 2026-12-17, the 13+ statement plan's re-check)
 
 - **What & why it's debt:** D3, decided 2026-12-17 as recommended, has `create-household` refuse
-  once the setup tick ships (13+ PR 5), but the plan does not say what the correction reads to know
+  once the setup tick ships (its own PR, 13+ PR 5b), but the plan does not say what the correction reads to know
   that (for example, that a create admission has been used). The plan's text of the rejected
   alternative also named only the notice, not spec § Delta 10 item 4 or `SECURITY.md`; moot now
   that it is rejected.
-- **Impact:** PR 5 picks the trigger without a recorded reason.
-- **Proposed fix:** PR 5 names the trigger in its plan and tests the refusal on it.
+- **Impact:** PR 5b picks the trigger without a recorded reason.
+- **Proposed fix:** PR 5b names the trigger in its plan and tests the refusal on it.
 - **Severity:** low.
 
 ### The temporary Christmas lights are still in the tree after the season (added 2026-12-17)
@@ -178,15 +164,6 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   notice now calls "Athletes aged 13–17". Not live (the preview harness only).
 - **Proposed fix:** 13+ PR 4 (screen copy), as the inventory's 2026-12-17 entry lists.
 - **Severity:** low.
-
-### "Nobody can set up or join a household in the app" holds only while the tick ships first (added 2026-12-17, the 13+ notice's review)
-
-- **What & why it's debt:** the notice's "Who it is for" says so, and it is true today. The
-  milestone chart lets the setup screen go live (chunk 2w's integration) without waiting for the
-  tick (13+ PR 5).
-- **Proposed fix:** that integration PR ships the tick or re-reads the section first (recorded in
-  the inventory's 2026-12-17 entry); or the chart makes it wait on the tick.
-- **Severity:** medium (a published sentence that a merge order can make false).
 
 ### The notice does not say the first outside deletion waits on the restore drill (added 2026-12-17, the 13+ notice's review)
 

@@ -79,7 +79,7 @@ export const ONBOARDING_COPY = {
        * Owed back, with the notice's line, by the first writer of `workout_moves.reason` (chunk 1
        * migration (c)). ⚠️ Before setup the app also holds the address the reader was invited at
        * (notice → "If you were invited"); nothing writes it yet. Chunk 2w's admit correction
-       * re-reads this line. The 13+ statement's version and time: "What we store".
+       * re-reads this line. The 13+ statement's version and time: "Who it is for".
        */
       'The app keeps what your group enters: names, whether each athlete is 13–17 or 18 or older, programs, what was logged and weigh-ins. Clerk, which runs sign-in, keeps your email address, name and profile picture from your Google account. The app also keeps which version of the statement below you ticked, and when.',
       /**

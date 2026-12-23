@@ -4283,7 +4283,8 @@ how a stranger joins a family's household. Work through the causes in order:
 to an existing household by hand. ⛔ **`create-household` is never the fix for a tester:** it is run
 for no household but the maintainer's own _(maintainer, 2026-12-17, 13+ PR 3's D3)_, because the
 adults it binds have no statement on record and the notice names only the maintainer's household
-among those. A new household comes in through setup; 13+ PR 5 makes the correction refuse.
+among those. A new household comes in through setup, which asks for the tick; 13+ PR 5b
+makes the correction refuse.
 
 **Where to look.** The Sentry tag `scope_outcome: no_membership` counts signed-in adults with no
 membership; [A cross-household scope miss](#a-cross-household-scope-miss-the-ten-1-alert) → Triage
