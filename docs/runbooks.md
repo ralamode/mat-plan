@@ -1153,12 +1153,18 @@ JSON.parse(
 | Just after signing out and in with Google | `[0, -1]`             | The check refuses everyone, however recently they signed in. Fix it first; until then, a deletion request comes by the email route in the [privacy notice](./privacy/notice.md) |
 | 11 minutes later, without signing in      | `[11, -1]`, or higher | The age is refreshed by something other than a sign-in. Stop using the check                                                                                                    |
 
-**Answers so far.** Development and production had the same sign-in methods on 2026-12-23: Google
-only, with no email code, phone code, password or passkey, and no second factor offered (read from
-each instance's public `/v1/environment`). The two ages above: _not yet run_. Record the two arrays
-and the date, never a token or an id. The plan's other questions (adding a method from an old session,
-`redirect_url`, `oidcPrompt`) are also _not yet run_; the screens that need them wait for the answers
-([plan](./plans/beta1-join.md) J5).
+**Answers so far (2026-12-23).**
+
+- **The two ages, on development** _(maintainer)_: `[0, -1]` just after a Google sign-in, and `[11, -1]`
+  11 minutes later without another.
+- **Sign-in methods, both instances:** Google only, with no email code, phone code, password or passkey,
+  and no second factor offered (read from each instance's public `/v1/environment`).
+- **What an old session can do, on development** _(maintainer)_: Clerk offers it no way to verify again
+  in place, and refuses to add an email address or a passkey. The refusals come from the instance's
+  settings, not the session's age, so they hold only while both stay off.
+
+Record the ages and the date, never a token or an id. The rest of the plan's questions concern the
+screens that will use the check ([plan](./plans/beta1-join.md) J5).
 
 ## The fresh start (`CAT-3` R2) — ONE TIME
 
