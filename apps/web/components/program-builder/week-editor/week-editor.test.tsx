@@ -192,6 +192,20 @@ describe('the week editor (FAM-1 10)', () => {
     expect(document.activeElement?.textContent).toContain('Heavy B');
   });
 
+  it('Enter in the label editor saves the label, and a phone’s key says so', async () => {
+    const { all } = page();
+    fireEvent.click(
+      within(day(6)).getAllByRole('button', { name: new RegExp(`^${WEEK_COPY.editLabel}`) })[1]!,
+    );
+    const field = within(day(6)).getByLabelText(/^Label/);
+    expect(field.getAttribute('enterkeyhint')).toBe('go');
+    fireEvent.change(field, { target: { value: 'Dawn' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    await waitFor(() => expect(all.saveWeek).toHaveBeenCalledTimes(1));
+    expect(sent(all)[6][1]).toEqual({ workoutPublicId: HEAVY_B, label: 'Dawn' });
+    expect(within(day(6)).queryByLabelText(/^Label/)).toBeNull();
+  });
+
   it('a stale page is refused: the week goes back, and the bar says to reload', async () => {
     page({
       saveWeek: vi.fn().mockResolvedValue({ ok: false, reason: PROGRAM_REFUSAL.once_per_day }),
@@ -415,6 +429,7 @@ describe('the week editor (FAM-1 10)', () => {
       familyProgram.workouts[3]!.workoutPublicId,
     );
     const label = within(form).getByLabelText(/^Label/);
+    expect(label.getAttribute('enterkeyhint')).toBe('go');
     fireEvent.change(label, { target: { value: 'Late\tnight' } });
     fireEvent.click(within(form).getByRole('button', { name: WEEK_COPY.addButton }));
     expect(label.getAttribute('aria-invalid')).toBe('true');
