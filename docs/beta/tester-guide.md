@@ -24,14 +24,16 @@ and sign in with the invited one.
 
 ## Setting up
 
-The first time you sign in, the app shows a short privacy summary and asks for a household name.
-"Home" is filled in; you can keep it. Then you add your first athlete: a child, or yourself.
+The first time you sign in, the app shows a short privacy summary and asks for a group name.
+"Home" is filled in; you can keep it. Then you add your first athlete, who can be you. Everyone you
+add is 13 or older.
 
 ## What is kept, and who sees it
 
 - What you enter: names, whether each athlete is 13–17 or 18 or older, programs, what was logged and
   weigh-ins.
 - Clerk, which runs sign-in, keeps the email you sign in with.
+- Creating the group deletes the app’s copy of the address you were invited at.
 - Anyone using a phone signed in to your household, every athlete included, can see every
   athlete's history, each other's weigh-ins too.
 - The person who runs mat-plan can also see everything in the database.

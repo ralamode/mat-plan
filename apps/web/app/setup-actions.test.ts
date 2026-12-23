@@ -506,11 +506,12 @@ describe('setupHouseholdAction — the client hears only public words (K12, O1)'
 });
 
 /**
- * ⚠️ **No route serves this action yet** (chunk 2w plan, 2w1's row): the setup screen goes live in
- * 2w3, which edits this list. Read from disk, not from git, so an uncommitted importer fails too;
- * `test/program-imports.test.ts` pins the same on the resolved import graph.
+ * **One page serves this action** (chunk 2w PR 2w3): the landing, which mounts the setup screen and
+ * hands it the action as a prop. A second importer puts the action in another route's manifest, so
+ * it is a reviewed change to this list. Read from disk, not from git, so an uncommitted importer
+ * fails too; `test/program-imports.test.ts` pins the same on the resolved import graph.
  */
-describe('nothing imports the setup action module before 2w3', () => {
+describe('only the landing imports the setup action module', () => {
   const IMPORTS_IT =
     /from\s+['"][^'"]*\/setup-actions['"]|import\(\s*['"][^'"]*\/setup-actions['"]/;
 
@@ -520,10 +521,10 @@ describe('nothing imports the setup action module before 2w3', () => {
     expect(IMPORTS_IT.test("import { x } from './setup-actions.registry';")).toBe(false);
   });
 
-  it('no non-test file under apps/web imports it', () => {
+  it('no non-test file under apps/web but app/p/page.tsx imports it', () => {
     const importers = appSources()
       .filter((f) => IMPORTS_IT.test(code(f)))
       .map((f) => relative(WEB_DIR, f));
-    expect(importers).toEqual([]);
+    expect(importers).toEqual(['app/p/page.tsx']);
   });
 });

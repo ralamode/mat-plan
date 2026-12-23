@@ -4244,7 +4244,7 @@ before those messages are deleted.
 
 ## Set up one group by hand, before the setup screen
 
-**When:** an invited adult is to have their own group before the setup screen ships, and the
+**When:** an invited adult is to have their own group set up by hand instead of on the setup screen, and the
 maintainer has decided to set it up for them by hand _(maintainer, 2026-12-23)_. It stitches three
 existing pieces in order: [Admit a family](#admit-a-family-beta1-g1-k13), the
 `create-household-2026-11-17` correction, and
@@ -4270,11 +4270,11 @@ restating it.
 
 **What this path does not do,** said plainly so nobody reads more into it:
 
-- **No 13+ statement is recorded.** The setup screen asks for the tick, but no route opens setup
-  yet, so the adult's membership keeps `audience_statement_version` and `audience_statement_at` NULL. The rule still holds: the
+- **No 13+ statement is recorded.** The setup screen asks for the tick, but this path skips the
+  screen, so the adult's membership keeps `audience_statement_version` and `audience_statement_at` NULL. The rule still holds: the
   account holder is 18 or older, and everyone they add is 13 or older: step 5 asks them by message
-  instead, and that reply is not a statement on record. The gap closes when the setup screen ships
-  with the tick.
+  instead, and that reply is not a statement on record. The gap closes when `create-household`
+  refuses (13+ PR 5b, below).
 - **The group is named "Home"** (`HOUSEHOLD_DEFAULT_NAME`), and there is no rename yet ("A tester
   reports a wrong entry", step 3).
 - **One group, one adult.** It makes a new group; it never adds an adult to an existing one (that is
@@ -4379,7 +4379,8 @@ how a stranger joins a family's household. Work through the causes in order:
    sign in with that address.
 2. **An admission that is missing, expired or used.** Run § "Admit a family"'s dry run with their
    address (its prerequisites first). It reads the admission's state and never prints the address:
-   `already stands` means the admission is fine and the cause is another one; `has expired` is
+   `already stands` means the admission is fine and the cause is another one (if Clerk could not be reached
+   when they opened the app, Sentry may show `setup_outcome: clerk_unavailable`, sent once per server process, so no event rules nothing out; ask for a reload once Clerk answers); `has expired` is
    re-issued with `--fresh`, and `--apply would ask Clerk` (none stands) with a plain admit, each
    only after re-confirming on the verified channel; a join refusal is cause 3. A **used** one has had its email cleared, so it is found through `household_members` and
    the Clerk dashboard instead: a household was made with it, and this is step 4.
@@ -4412,7 +4413,7 @@ adults have none: the maintainer's own, and any group set up by hand once it say
 which asks for the tick; 13+ PR 5b makes the correction refuse.
 
 **Where to look.** The Sentry tag `scope_outcome: no_membership` counts signed-in adults with no
-membership; [A cross-household scope miss](#a-cross-household-scope-miss-the-ten-1-alert) → Triage
+membership, an invited adult opening the app before setup included (expected); [A cross-household scope miss](#a-cross-household-scope-miss-the-ten-1-alert) → Triage
 has its table. Neither that tag nor setup's refusal tag carries an email or an id, by design, so the
 person's own answer to step 1 is the only link between an event and a person. If you cannot tell the
 cause, ask; do not read more data.

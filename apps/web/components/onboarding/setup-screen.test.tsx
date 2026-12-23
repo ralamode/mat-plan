@@ -96,6 +96,7 @@ describe('SetupScreen', () => {
   it('the privacy lines say weigh-ins and everyone on a signed-in phone, and never that only the group can see', () => {
     const lines = COPY.privacy.join(' ').toLowerCase();
     expect(lines).toContain('weigh-ins');
+    expect(lines).toContain('the app’s copy of the address you were invited at');
     expect(lines).toContain('everyone using a phone signed in to this group');
     expect(lines).not.toMatch(/only (your|the) (household|group)/);
   });
@@ -158,11 +159,11 @@ describe('SetupScreen', () => {
     });
   });
 
-  it('not linked navigates home, where the page says no household and offers Sign out', async () => {
+  it('not linked is a full load home, where the page says no household and offers Sign out', async () => {
     mount(answering(SETUP_RESULTS.notLinked));
     send();
-    await waitFor(() => expect(replace).toHaveBeenCalledWith(APP_HOME_PATH));
-    expect(fullLoad).not.toHaveBeenCalled();
+    await waitFor(() => expect(fullLoad).toHaveBeenCalledWith(APP_HOME_PATH));
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it('not found is a full load, and the button stays pending so that clientId is never sent again', async () => {
