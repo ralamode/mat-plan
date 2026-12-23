@@ -2081,6 +2081,8 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   [docs/plans/beta1-g1b-chunk-7-migrations.md](./plans/beta1-g1b-chunk-7-migrations.md).
   Chunk 8's plan (the movement library's half of the weight work, in six PRs):
   [docs/plans/beta1-g1b-chunk-8-catalog.md](./plans/beta1-g1b-chunk-8-catalog.md).
+  Chunk 9's plan (lanes L and P, the G1b weights screens):
+  [docs/plans/beta1-g1b-chunk-9-weights-screens.md](./plans/beta1-g1b-chunk-9-weights-screens.md).
 
 <a id="invite-1"></a>
 
