@@ -2863,6 +2863,20 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     [plan](./plans/beta1-a13t-setup-tick.md)), on the screen `/p` mounts; the join's tick comes
     with the join screen, and `create-household` refuses every run since 13+ PR 5b, so setup is a new household's one way in. Withdrawing is a deletion request (`DEL-1`).
 
+<a id="group-1"></a>
+
+- **GROUP-1 — the group's name is shown in Group settings, and an admin can change it there.**
+  _(maintainer, 2026-12-16: Beta 1, after the first invite,
+  [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md) item 3; `MANUAL-1` row E1.)_ No
+  screen shows the name typed at setup, and a mistyped one takes an operator correction that is not
+  written yet. 2 PRs: the write, then the screen with its notice change:
+  [plan](./plans/beta1-group-rename.md).
+  - **Acceptance:** everyone in the group sees the name in Group settings; an admin changes it there; a
+    request reaches only the caller's own group; a change made from an out-of-date name is refused; the
+    notice is true the day the screen ships.
+  - **Waits on:** the first invite, and its turn in Settings beside `JOIN-1` and `DEL-1`. **Gates:**
+    nothing.
+
 <a id="join-1"></a>
 
 - **JOIN-1 — a second adult joins a group from the app.** _(maintainer, 2026-12-16: Beta 1, in the
@@ -2974,8 +2988,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
 
 <a id="purge-1"></a>
 
-- **PURGE-1 — the waitlist and unused invitations are cleared on a schedule, not by hand.**
-  _(maintainer, 2026-12-11; ⚠️ changed 2026-12-16: PR 2 dropped, and PR 1 follows the first invite,
+- **PURGE-1 — a daily check reminds a person about unused invitations.**
+  _(maintainer, 2026-12-11; retitled 2026-12-23; ⚠️ changed 2026-12-16: PR 2 dropped, and PR 1 follows the first invite,
   [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md).)_ Two stores of email addresses, from people waiting to be
   invited and from invited adults who never set up, have retention rules that only a person carries
   out. The published notice says so ("a clean-up we run by hand"):

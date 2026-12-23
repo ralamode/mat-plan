@@ -1,4 +1,4 @@
-# PURGE-1 — the waitlist and unused invitations are cleared on a schedule, not by hand
+# PURGE-1 — a daily check reminds a person about unused invitations
 
 > Backlog: [plan.md](../plan.md#purge-1) row PURGE-1. Branch (this refresh):
 > `docs/purge-1-plan-refresh`; the first version was `docs/purge-1-scheduled-purge-plan` (#1042).
@@ -58,7 +58,7 @@ arrive (§ Owed, M5).
 **Verbatim, from [plan.md](../plan.md#purge-1) row PURGE-1** (its title, its decision, and the
 2026-12-16 change):
 
-> **PURGE-1 — the waitlist and unused invitations are cleared on a schedule, not by hand.**
+> **PURGE-1 — a daily check reminds a person about unused invitations.**
 >
 > - **Decided** _(maintainer, 2026-12-11)_: the scheduled parts of the two clean-ups become a job.
 >   Nothing else is decided.
@@ -388,10 +388,9 @@ None for the maintainer before this refresh merges. The 2026-12-11 plan's Q1 was
 (`lane/erasure/purge-1-builder`: erasure builds PR 1). Moving the trigger from GitHub to Vercel (D1)
 and the grace from 9 days to 5 (D2) change plan decisions, not maintainer records.
 
-**For the desk, not blocking:** the row's title, "cleared on a schedule, not by hand", no longer
-describes the job, which clears nothing (privacy round 3, N3). The title was kept by the
-maintainer's record of 2026-12-11, and the row's text is outside this refresh's files, so it is left
-as it is.
+**Settled 2026-12-23, after the refresh merged:** the row's title said "cleared on a schedule, not by
+hand", which no longer described the job, since it clears nothing (privacy round 3, N3). The row and
+this plan now carry the title above; the id is unchanged.
 
 ## The PRs
 
