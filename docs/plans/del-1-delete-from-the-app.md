@@ -6,15 +6,15 @@
 
 ## Where this sits
 
-- **Milestone:** [Beta 1](../milestones/beta-1.md), after the first invite and before the widening to
-  3–5 groups, which waits for it.
+- **Milestone:** [Beta 1](../milestones/beta-1.md), after the first invite and before the widening
+  to 3–5 groups, which waits for it.
 - **Needs first:** the first invite; the Admit screen plan's PR 2, which builds the recent-sign-in
   check; a free slot in the one-at-a-time migration queue.
 - **Beside it:** the second adult's join and the group rename also change Settings. The three run
   there one after another.
 - _Roadmap alignment (2026-12-23): advances `DEL-1`; the widening waits for it; answers `CRUD-1`'s
-  Q11. Checked against `ID-1`'s six keep-open items (log below), and item 1 changed the design (D1).
-  This session did not open the private roadmap, so that check is owed at the maintainer's read._
+  Q11. Checked against `ID-1`'s six keep-open items (log below). This session did not open the
+  private roadmap, so that check is owed at the maintainer's read._
 
 ## Goal
 
@@ -51,8 +51,8 @@ Done when:
 - Nothing in the app deletes a household or an athlete. `erase-household` and `erase-athlete`
   (`packages/db/scripts/corrections/registry.ts:1299`, `:1365`) do, through one core
   (`packages/db/src/erasure/erase.ts`).
-- Both entries have a `refusal` hook that runs inside the erase's transaction but before the core takes
-  its locks (`runHouseholdErasure`, same file), so the new check can't live there (D6).
+- Both entries have a `refusal` hook that runs inside the erase's transaction but before the core
+  takes its locks (`runHouseholdErasure`, same file), so the new check can't live there (D6).
 - Owner-only acts use `ownerScope()` (`packages/db/src/scope.ts:104`); archiving is the model
   (`archiveAthlete`, `apps/web/lib/dal/profiles.ts`).
 - The app sends no email. Every message below is written by the operator, as today.
@@ -87,13 +87,14 @@ Both tables have the same columns, apart from the target:
 | `told_at`                      | timestamptz, nullable                     | when the operator had written to everyone owed a message, the asker included. Starts the 7 days |
 | `held_at`                      | timestamptz, nullable                     | set while an objection or a question is open                                                    |
 
-- **Due** means: `told_at` is set, `held_at` is empty, and 168 hours have passed since `told_at`. One
-  exported predicate says so, over `DELETION_PAUSE_HOURS` in `packages/shared`. So if the alert is
-  lost, the clock never starts and nothing can be deleted.
-- **The date shown** is 7 days after `told_at`, or after `requested_at` until then. It can move later,
-  never earlier, so "nothing is deleted before" stays true.
+- **Due** means: `told_at` is set, `held_at` is empty, and 168 hours have passed since `told_at`.
+  One exported predicate says so, over `DELETION_PAUSE_HOURS` in `packages/shared`. So if the alert
+  is lost, the clock never starts and nothing can be deleted.
+- **The date shown** is 7 days after `told_at`, or after `requested_at` until then. It can move
+  later, never earlier, so "nothing is deleted before" stays true.
 - `CHECK (told_at >= requested_at)`. No `deleted_at` and no history: cancelling deletes the row,
-  because the ruling is that nothing is kept of a cancelled request.
+  because the ruling is that nothing is kept of a cancelled request. No `client_id` either: a retry
+  is recognised by the target and the asker (D3 step 6).
 - All foreign keys are `NO ACTION`, so an erase that missed a table would abort.
 
 ```mermaid
@@ -122,15 +123,18 @@ erDiagram
 
 ### D2. Who may ask, and for whom
 
-- **The group, or any athlete in it: any admin.** Checked again inside the write, never from the form.
+- **The group, or any athlete in it: any admin.** Checked again inside the write, never from the
+  form.
 - **The app never allows or refuses by age** (`ID-1` item 5) and never asks "is this you?". The
   operator reads the profile's kind and tells the adult, as the runbook does now.
 - **A request made in the app is always an admin's request.** When the profile is an adult's, the
   operator first asks the asker whether it is their own, before telling anyone else. If it is, the
   operator cancels the app request and takes it by email as the adult's own, which no one can object
   to.
-- **An adult's own request is never held up by an admin's.** Its erase (`ERASE_REQUESTER=adult`) goes
-  ahead whatever request an admin has open on that profile, and removes that row with the rest.
+- **An adult's own request is never held up by an admin's.** Its erase (`ERASE_REQUESTER=adult`)
+  goes ahead whatever request an admin has open on that profile. The operator cancels that request,
+  and tells that admin, on the day the adult's own is accepted, so the app stops showing a date that
+  no longer holds. If an admin asks again, the erase removes that row with the rest.
 - **Still by email:** an adult athlete who is not an admin, and anyone who has lost their sign-in.
   The first waits for `ID-1`.
 
@@ -143,27 +147,29 @@ erDiagram
 1. Session and the shared limit (`enterMutation`), then the zod body.
 2. Recent sign-in: the Admit plan's `hasRecentSignIn(10)`, on the server, failing closed →
    `confirm_again`.
-3. A limit of its own: 5 an hour, for each adult and each group. It refuses when the limiter cannot be
-   reached, as the join plan's J7 does.
+3. A limit of its own: 5 an hour, for each adult (the Clerk id, as today) and each group (its
+   `public_id`). It refuses when the limiter cannot be reached, as the join plan's J7 does.
 4. One transaction, with the lock timeout set. For an athlete, lock the profile `FOR KEY SHARE`
    first; then the household row `FOR UPDATE`. That is the erase's own order.
 5. Re-read the caller's live membership and role (`not_found`, `not_owner`), find the target in this
-   household (`not_found`), and compare names with `foldName`, so case and outer spaces don't matter.
-   `name_mismatch` carries the stored name, in case it was changed meanwhile.
+   household (`not_found`), and compare names with `foldName`, so case and outer spaces don't
+   matter. `name_mismatch` carries the stored name, in case it was changed meanwhile.
 6. An open request for the target: the caller's own → the same success again; another admin's →
    `already_pending`. An athlete, while the group has a request → `already_pending` too, since the
    group's covers them.
 7. Insert. For a group, end every open join invite in the same transaction (the join plan's J8).
 8. After the commit, and only if a row was written: clear those invites at Clerk (J8), and send one
-   Sentry event with a fixed message, a tag saying `asked`, and no id. If Clerk fails, the operator's
-   weekly clean-up removes them, as for any ended invite.
+   Sentry event with a fixed message, a tag saying `asked`, and no id. Its fingerprint is the word
+   plus a random value, because Sentry drops a repeat of the last event and alerts once per issue.
+   If Clerk fails, the operator's weekly clean-up removes them, as for any ended invite.
 
-Lock timeouts and deadlocks answer `retry`; a profile erased while the ask waited answers `not_found`.
-A refused non-admin is reported through `reportAuthorityRefusal`, as archiving does.
+Lock timeouts and deadlocks answer `retry`; a profile erased while the ask waited answers
+`not_found`. A refused non-admin is reported through `reportAuthorityRefusal`, as archiving does.
 
 **Known limit:** a second copy of the same ask that is still in flight when a Cancel lands would ask
 again. The button blocks a second press, the notice would show it, and nothing is deleted until the
-asker answers an email. Preventing it means remembering cancelled requests, which the ruling forbids.
+asker answers an email. Preventing it means remembering cancelled requests, which the ruling
+forbids.
 
 ### D4. What the admin proves (the row's open item 2)
 
@@ -171,13 +177,14 @@ asker answers an email. Preventing it means remembering cancelled requests, whic
 Admit screen and the join, counted once between them.
 
 It stops an old session and a mis-tap. **It does not stop someone holding the admin's unlocked
-phone,** an athlete included: Google may sign back in with one tap, a sign-in made for something else
-in the last 10 minutes also counts, and the same phone often holds the mailbox. What is left then:
+phone,** an athlete included: Google may sign back in with one tap, a sign-in made for something
+else in the last 10 minutes also counts, and the same phone often holds the mailbox. What is left
+then:
 
 - every other admin, and each athlete 18 or older, is written to and can object;
 - the notice on the home page, for at least 7 days;
-- nothing is deleted without a reply to a last check, sent to the address the day-0 email
-  went to. If the account's address at Clerk has changed since, the operator stops.
+- nothing is deleted without a reply to a last check, sent to the address the day-0 email went to.
+  If the account's address at Clerk has changed since, the operator stops.
 
 In a group with one admin and no adult athlete, nobody else is written to, so the notice is the real
 protection. Question 3 asks whether those groups get a last check by another channel.
@@ -192,26 +199,30 @@ someone gives up.
   membership. It locks nothing else, so it cannot deadlock with the erase.
 - **A row was deleted → `cancelled`,** the only answer that may say "nothing was deleted".
 - **No row was deleted →** `not_yours` if that request is open in this group, otherwise
-  `not_pending`. That covers a second tap, an athlete already erased and another group's id, and says
-  nothing about which.
-- One Sentry event, tagged `cancelled`, only when a row went. The operator then writes to the asker's
-  sign-in address, so a Cancel tapped by someone else is noticed, and to whoever else was told; then
-  the ledger entry and mail are deleted.
+  `not_pending`. That covers a second tap, an athlete already erased and another group's id, and
+  says nothing about which.
+- One Sentry event like the ask's, saying `cancelled`, only when a row went. The operator then
+  writes to the asker's sign-in address, so a Cancel tapped by someone else is noticed, and to
+  whoever else was told; then the ledger entry and mail are deleted.
 
 ### D6. The operator's side
 
 **`deletion-requests`**, a read-only correction, lists every open request: its id, group or athlete,
 the target's `public_id`, its dates, and `not told yet`, `waiting`, `on hold`, `due` with the days
-since, or `asker gone`. The asker's account id prints under `PERSONAL`, only against pinned production.
+since, or `asker gone`. The asker's account id prints under `PERSONAL`, only against pinned
+production.
 
 **`settle-deletion-request`**, a guarded correction naming the request's id, dry run by default:
 
-- `told`: sets `told_at` to now and clears a hold. Run once everyone owed a message has been written
-  to, and again whenever someone is told late or a hold ends, since by the ruling everyone then gets a
-  full 7 days. Its dry run prints the date to put in the emails.
+- `told`: sets `told_at` to the database's `now()` and clears a hold. `--apply` restates how many
+  live admins and adult profiles the day-0 read found, and refuses if either has changed, so nobody
+  added in between is missed. Run once everyone owed a message has been written to, and again
+  whenever someone is told late or a hold ends, since by the ruling everyone then gets a full 7
+  days. Its dry run prints the date to put in the emails.
 - `hold`: for an objection, or while someone who must be told can't be found or reached.
-- `cancel`: deletes the row. For anyone but the asker, a lost sign-in, an objection upheld, and day-0
-  questions or a last check left unanswered for 7 days.
+- `cancel`: deletes the row. For anyone but the asker, an adult's own request taking over, an
+  athlete found to be under 13, a lost sign-in, an objection upheld, and day-0 questions or a last
+  check left unanswered for 7 days.
 
 **Both erase entries need `ERASE_REQUEST`,** which has exactly one of three values:
 
@@ -225,15 +236,17 @@ since, or `asker gone`. The asker's account id prints under `PERSONAL`, only aga
   request cancelled at the last minute cannot be pushed through as an email.
 - **"Added since"** means a new live admin, or for a group a new adult profile. The runbook's own
   comparison on the day stays, because a changed kind or a birthday is not visible here.
-- **A group's erase also refuses while any athlete in it has a request on hold or not yet due,** since
-  that athlete's notice promised a date. The other way round, a held group request does not stop an
-  athlete's own due request: those people were told about that athlete, and nobody objected.
+- **A group's erase also refuses while any athlete in it has a request on hold or not yet due,**
+  since that athlete's notice promised a date. The other way round, a held group request does not
+  stop an athlete's own due request: those people were told about that athlete, and nobody objected.
 - **Only `--apply` refuses.** The dry run reports the request's state and withholds the "to apply"
   line, but still prints everything else, because the runbook reads it on day 0 to find who to tell.
 - **The check runs inside the core, after its locks,** through a new `gate` option on
-  `eraseHousehold`, and reads the request rows `FOR UPDATE`. The existing `refusal` hook runs before
-  the locks, so a request could appear in between. A Cancel that got there first leaves no row, and
-  the erase refuses; one that arrives later waits, and answers `not_pending`.
+  `eraseHousehold`, required by its type at the group and athlete grains. Under `--apply` it reads
+  the request rows `FOR UPDATE`; the dry run reads them plainly, because it is a read-only
+  transaction and Postgres refuses a row lock there. The existing `refusal` hook runs before the
+  locks, so a request could appear in between. A Cancel that got there first leaves no row, and the
+  erase refuses; one that arrives later waits, and answers `not_pending`.
 
 ```mermaid
 sequenceDiagram
@@ -282,16 +295,17 @@ The row asks, for each, who does it now.
 
 ## Screens
 
-One column, checked at 360px, where the shell leaves 328px, and at 200% text down to 320px. Names use
-`NAME_WRAP_CLASS`. Buttons are stacked, `CTA_CLASS`, and wrap. Every screen keeps the same `<h1>` in
-all its states, has a static page title with no name in it, its own `loading.tsx`, and "← Group
-settings" at the top.
+One column, checked at 360px, where the shell leaves 328px, and at 200% text down to 320px. Names
+use `NAME_WRAP_CLASS`. Buttons are stacked, `CTA_CLASS`, and wrap. Every screen keeps the same
+`<h1>` in all its states, has a static page title with no name in it, its own `loading.tsx`, and "←
+Group settings" at the top.
 
 ### `/settings/delete`: choose
 
 One link at the foot of Settings, admins only, under an `<h2>` "Delete": "Delete an athlete or this
 group". The rows of the athlete list stay as they are. The page lists each athlete, archived ones
-marked, then "The whole group". Anyone but an admin sees "Only an admin can do this." and the way back.
+marked, then "The whole group". Anyone but an admin sees "Only an admin can do this." and the way
+back, here and on the pages below.
 
 ### `/settings/delete/group` and `/settings/delete/[profileId]`: read, then confirm
 
@@ -304,16 +318,17 @@ For the group, `<h1>` "Delete this group?":
    belong to another group."
 2. "**Nothing is deleted for at least 7 days,** and you can cancel until it is. **After that it's
    permanent.** We can't bring it back."
-3. "**We'll email the address you sign in with,** from matplandev@gmail.com, with a few questions. We
-   check once more before deleting. If you don't answer, nothing is deleted. Heard nothing by tomorrow
-   evening? Write to us."
+3. "**We'll email the address you sign in with,** from matplandev@gmail.com, with a few questions.
+   We check once more before deleting. If you don't answer, nothing is deleted. Heard nothing by
+   tomorrow evening? Write to us."
 4. **Who will know.** "Everyone who opens this group sees that it's set to be deleted, athletes
    included. We write to the other admins, and to athletes listed as 18 or older who have a sign-in.
    They can object. We don't say who asked, but in a small group people may guess. If that worries
    you, write to us before you ask."
-5. **Keep a copy first.** One export per athlete, on this screen, named for each. "Exports leave out
-   check-ins and other activities, readiness, notes and each athlete's own targets. For a fuller copy,
-   write to us before then." It links the notice.
+5. **Keep a copy first.** One export per athlete, on this screen, named for each. "Exports have the
+   training log, weigh-ins and check-ins. They leave out readiness, “how it felt” notes, each
+   athlete's own targets and your programs. For a fuller copy, write to us in the next 7 days. It
+   leaves out other athletes who are 18 or older, so export theirs here." It links the notice.
 6. Only if there are open invites: "Open invites stop working now, even if you cancel later."
 
 For an athlete, `<h1>` "Delete Sam?", in `CRUD-1`'s order:
@@ -321,60 +336,73 @@ For an athlete, `<h1>` "Delete Sam?", in `CRUD-1`'s order:
 1. The export, with the same sentence on what it leaves out.
 2. "Just not training right now? **Archive them instead.** It takes them off the home page and keeps
    everything." With the button, unless already archived.
-3. "This deletes Sam and everything they've logged. Your programs stay, even with Sam's name typed in
-   them. We'll ask by email about any that only Sam was on." Then lines 2, 3 and 4 above, about Sam.
-4. Only for a profile listed as 18 or older: "Is this your own profile? Write to us instead: the other
-   admins are told, but only you can cancel." And: "If Sam has no sign-in, we'll decide with you
-   before anything is deleted."
+3. "This deletes Sam and everything they've logged. Your programs stay, even with Sam's name typed
+   in them. We'll ask by email about any that only Sam was on." Then lines 2, 3 and 4 above, about
+   Sam.
+4. Only for a profile listed as 18 or older: "Is this your own profile? Write to us instead: the
+   other admins are told, but only you can cancel." And: "If Sam has no sign-in, we'll decide with
+   you before anything is deleted."
 
 Then "Continue", and "Keep this group" or "Keep Sam".
 
 **Step 2.** If the sign-in is over 5 minutes old: "Sign in again to continue. Choose this same
-account." It returns to `/settings/delete`, a path with no athlete in it; if Clerk can't return there,
-the words say to open Group settings. Then one field, "Type Home to confirm" with the name in quotes,
-empty on every visit, no autocorrect or autofill. The button, `destructive`, "Ask to delete this
-group", works only when the name matches, as `CRUD-1` acceptance 6 and Clear this day do; Enter moves
-to the button and never sends. The page asks for 5 minutes and the action for 10, so at least 5 remain.
+account." It returns to `/settings/delete`, a path with no athlete in it, which says "You're signed
+in. Choose again to continue."; if Clerk can't return there, the words say to open Group settings.
+Then one field, "Type Home to confirm" with the name in quotes, empty on every visit, no autocorrect
+or autofill. The button, `destructive`, "Ask to delete this group", works only when the name
+matches, as `CRUD-1` acceptance 6 and Clear this day do; Enter moves to the button and never sends.
+If the server answers with a newer name, the page compares with that one. The page asks for 5
+minutes and the action for 10, so at least 5 remain.
 
 ### While it is pending
 
 **The same words for everyone, athletes and admins alike:**
 
-| State                         | Words                                                                                                                         |
-| ----------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| Before the date               | "This group is set to be deleted. Nothing is deleted before 30 December, or without the admin who asked confirming by email." |
-| After it, or on hold after it | "This group is set to be deleted. It hasn't been yet, and nothing is deleted until we've written to the admin who asked."     |
-| One athlete                   | The same two, starting "Sam's profile is set to be deleted."                                                                  |
+| State                         | Words                                                                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Before the date               | "This group is set to be deleted. Nothing is deleted before 30 December, or without the admin who asked confirming by email."  |
+| After it, or on hold after it | "This group is set to be deleted. It hasn't been yet, and nothing is deleted without the admin who asked confirming by email." |
+| One athlete                   | The same two, starting "Sam's profile is set to be deleted."                                                                   |
 
-A hold is not shown, because in a small group it would name whoever objected. **What can't be hidden:**
-Cancel shows only to the asker, and with two admins each can work it out. Step 1 warns of that, and
-question 1 is about it.
+A hold is not shown, because in a small group it would name whoever objected. **What can't be
+hidden:** Cancel shows only to the asker, and with two admins each can work it out. Step 1 warns of
+that, and question 1 is about it.
 
-- **`/p`**, where signing in lands: one notice, after the header. The group's replaces any athlete's.
-  For athletes: Sam's sentence, or "2 athletes are set to be deleted, the first not before 30
-  December", with a "Group settings" link. The asker also has "Cancel deletion" for a group; for an
-  athlete it is in Settings.
+- **`/p`**, where signing in lands: one notice, after the header. When the group and an athlete are
+  both pending, the group's sentence comes first and one more follows: "Sam's profile may go sooner,
+  from 26 December." For athletes alone: Sam's sentence, or "2 athletes are set to be deleted, the
+  first not before 30 December", with a "Group settings" link. The asker also has "Cancel deletion"
+  for a group; for an athlete it is in Settings.
 - **Settings:** the full notice, after the header, one paragraph per request, each with the asker's
-  Cancel ("Cancel deletion of Sam"). Below it: "Another admin, or an athlete 18 or older, can object by
-  writing to us." For the asker: "Didn't ask for this? Cancel it, then write to us."
-- **A day page and the Programs list:** one sentence and the "Group settings" link, never a button. The
-  group's replaces the athlete's. On a day page it joins the existing state notice as a second
-  paragraph, so there is still one notice (`docs/features/day-page.md`, invariant 20, amended). It is
-  read on its own, never added to the shared day data a native client will use.
-- **Not on** the add, edit and workout-editor pages: they are short tasks one tap from these.
-- **Cancel asks once,** in place: "Cancel the deletion?" "Yes, cancel it" / "Go back". A second press
-  from the same tap is ignored (`isSameTap`). Athletes use this phone, so one stray tap must not undo it.
-- While a request is open, its page under `/settings/delete` shows this state, never the form.
+  Cancel ("Cancel deletion of Sam"). Below it: "Another admin, or an athlete 18 or older, can object
+  by writing to us" for a group; for one athlete, "Another admin, or Sam if 18 or older, can object
+  by writing to us." For the asker: "Didn't ask for this? Cancel it, then write to us."
+- **A day page and the Programs list:** one sentence and the "Group settings" link, never a button.
+  With both pending, that athlete's page shows the earlier date. On a day page it joins the existing
+  state notice as a second paragraph, so there is still one notice (`docs/features/day-page.md`,
+  invariant 20, amended). It is read on its own, never added to the shared day data a native client
+  will use.
+- **Not on** the add, edit, single-program and workout-editor pages: they are short tasks one tap
+  from these.
+- **Cancel asks once,** in place: "Cancel the deletion?" "Yes, cancel it" / "Go back". A second
+  press from the same tap is ignored (`isSameTap`), and so is a held Enter. For an athlete it names
+  them. Athletes use this phone, so one stray tap must not undo it.
+- While a request is open, its page under `/settings/delete` shows this state, never the form. While
+  the group's is open, so do the choose page and every athlete's.
+- Every "Group settings" link here uses `QUIET_LINK_CLASS`, which is 44px tall.
 
 ### Focus and announcements
 
-Focus never falls to the page. The model is `ClearDayBanner`: its outcome line is always in the page,
-outside the part that disappears.
+Focus never falls to the page. The model is `ClearDayBanner`: its outcome line is always in the
+page, outside the part that disappears.
 
 | After                                               | Focus, and what is said                                                                                                                                    |
 | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Continue; signing in again                          | The step's first heading or its message                                                                                                                    |
 | Asking, while sending                               | The button keeps focus, `aria-disabled`; a second press is ignored                                                                                         |
+| Pressed, or Enter, before the name matches          | The field: "Type Home first." The button is `aria-disabled`, never `disabled`                                                                              |
+| "Cancel deletion"                                   | The question, a labelled group, never "Yes, cancel it"                                                                                                     |
+| "Go back"                                           | That request's "Cancel deletion" button                                                                                                                    |
 | Asked                                               | The pending text on the same page: "Asked. Nothing is deleted before 30 December. Look for our email: nothing is deleted until you reply."                 |
 | Archived from here                                  | A line in the same place: "Sam is archived."                                                                                                               |
 | `cancelled`                                         | The outcome line: "Deletion cancelled. Nothing was deleted. To ask again, you'd start a new 7 days." With ended invites: "Invites need sending again."     |
@@ -385,73 +413,81 @@ outside the part that disappears.
 | `already_pending`                                   | The pending state, which gives the date                                                                                                                    |
 | `not_owner`, `retry`, the hourly limit, `not_found` | The same message: "Only an admin can do this." / "Try again in a minute." / "Too many requests. Try again later." / the app's one "couldn't save" sentence |
 
-The notices are plain text, not alerts: they are there on every load. On `/p` and Settings they sit in
-a `<section aria-label="Set to be deleted">`; elsewhere in a `<p>`. Dates use the reader's time zone.
+The notices are plain text, not alerts: they are there on every load. On `/p` and Settings they sit
+in a `<section aria-label="Set to be deleted">`; elsewhere in a `<p>`. Dates use the reader's time
+zone.
 
 ## The seven PRs
 
 The row's list had the notice last. It rides with each screen instead, because the row also says the
 notice changes "in the same PR as the behaviour". The operator's tools come before the first screen.
 
-| PR  | What                            | Files                                                                                                                                                                                                                                                                                                                                                       | Lenses, by the risk table                             |
-| --- | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
-| 1   | This plan                       | the plan, its fragment, the row's link                                                                                                                                                                                                                                                                                                                      | below                                                 |
-| 2   | The two tables, unused          | `packages/db/src/schema.ts` and its migration; `erasure/graph.ts` (both walks, before `profiles`); `erasure/erase.ts` (`ATHLETE_OWNER`); `scripts/verify/erasure.ts` (fixtures, P8); `scripts/restore/plan.ts` (`skip`); `DELETION_PAUSE_HOURS` in `packages/shared`; `docs/features/erasure.md`; the inventory                                             | db-safety, privacy, correctness; external read        |
-| 3   | Ask, cancel and read, unmounted | NEW `packages/shared/src/deletion-shapes.ts`; NEW `packages/db/src/writers/deletion-request.ts` and `queries/deletion-requests.ts` (the "due" and "group is pending" predicates, the second used by the join); NEW `apps/web/lib/dal/deletion.ts`; NEW `app/settings/deletion-actions.ts` and its registry; `lib/rate-limit.ts`; `test/server-actions.json` | security, privacy, correctness; external read         |
-| 4   | The erase's check and the list  | NEW `packages/db/src/erasure/request-gate.ts`; `erase.ts` (`gate`); `corrections/registry.ts`, `erasure-gates.ts`; every existing erase proof and registry patch, which must now name `ERASE_REQUEST`; `runbooks.md`, both erase sections and the ledger                                                                                                    | db-safety, privacy, correctness; external read        |
-| 5   | Told, hold and cancel           | `registry.ts`; `runbooks.md` (day 0, objections, lapse, the weekly round, the alert rule); the corrections README                                                                                                                                                                                                                                           | db-safety, privacy, correctness; external read        |
-| 6   | The group's screens and notices | NEW `app/settings/delete/` (choose, group); NEW `components/deletion/`; `settings/page.tsx`, `p/page.tsx`, the day page and Programs list; `day-page.md`; e2e; notice and inventory                                                                                                                                                                         | UX ×3 (this plan's), privacy, security; external read |
-| 7   | One athlete's screen            | NEW `app/settings/delete/[profileId]/`; the same notices for an athlete, `p/page.tsx` included; e2e; notice and inventory; `CRUD-1`'s Q11 cell                                                                                                                                                                                                              | UX ×3 (this plan's), privacy, security; external read |
+| PR  | What                            | Files                                                                                                                                                                                                                                                                                                                                                               | Lenses, by the risk table                             |
+| --- | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| 1   | This plan                       | the plan, its fragment, the row's link                                                                                                                                                                                                                                                                                                                              | below                                                 |
+| 2   | The two tables, unused          | `packages/db/src/schema.ts` and its migration; `erasure/graph.ts` (the group's walk takes both tables, the athlete's only its own, before `profiles`); `erasure/erase.ts` (`ATHLETE_OWNER`); `scripts/verify/erasure.ts` (fixtures, P8); `scripts/restore/plan.ts` (`skip`); `DELETION_PAUSE_HOURS` in `packages/shared`; `docs/features/erasure.md`; the inventory | db-safety, privacy, correctness; external read        |
+| 3   | Ask, cancel and read, unmounted | NEW `packages/shared/src/deletion-shapes.ts`; NEW `packages/db/src/writers/deletion-request.ts` and `queries/deletion-requests.ts` (the "due" and "group is pending" predicates, the second used by the join); NEW `apps/web/lib/dal/deletion.ts`; NEW `app/settings/deletion-actions.ts` and its registry; `lib/rate-limit.ts`; `test/server-actions.json`         | security, privacy, correctness; external read         |
+| 4   | The erase's check and the list  | NEW `packages/db/src/erasure/request-gate.ts`; `erase.ts` (`gate`); `corrections/registry.ts`, `erasure-gates.ts`; every existing erase proof and registry patch, which must now name `ERASE_REQUEST`; `runbooks.md`, both erase sections, the ledger and "Every store"                                                                                             | db-safety, privacy, correctness; external read        |
+| 5   | Told, hold and cancel           | `registry.ts`; `runbooks.md` (day 0, objections, lapse, the weekly round, the alert rule); the corrections README                                                                                                                                                                                                                                                   | db-safety, privacy, correctness; external read        |
+| 6   | The group's screens and notices | NEW `app/settings/delete/` (choose, group); NEW `components/deletion/`; `settings/page.tsx`, `p/page.tsx`, the day page and Programs list; `day-page.md`; e2e; notice and inventory                                                                                                                                                                                 | UX ×3 (this plan's), privacy, security; external read |
+| 7   | One athlete's screen            | NEW `app/settings/delete/[profileId]/`; the same notices for an athlete, `p/page.tsx` included; e2e; notice and inventory; `CRUD-1`'s Q11 cell                                                                                                                                                                                                                      | UX ×3 (this plan's), privacy, security; external read |
 
-- **Until PR 6 mounts it, the actions have no caller.** An import test holds that, as it did for setup.
-- **PR 6's merge gates:** PRs 4 and 5 on `main`; the Admit plan's sign-in probes answered, and the join
-  plan's J5 probe 2 (whether an old session can refresh its own claim without Google); the alert rule
-  created.
-- **Previews send nothing to Sentry,** so the alert is proven on production: the day PR 6 deploys, the
-  maintainer asks to delete their own group and cancels. A failure there costs nothing, since the 7
-  days don't start until `told`.
-- **The join plan and the Admit plan are not on `main` yet.** The invite rule is wired by whichever of
-  PR 3 and the join's writer PR lands second.
+- **Until PR 6 mounts it, the actions have no caller.** An import test holds that, as it did for
+  setup.
+- **PR 6's merge gates:** PRs 4 and 5 on `main`; the Admit plan's sign-in probes answered, and the
+  join plan's J5 probe 2 (whether an old session can refresh its own claim without Google); the
+  alert rule created.
+- **Previews send nothing to Sentry,** so the alert is proven on production: the day PR 6 deploys,
+  the maintainer asks to delete their own group and cancels, twice, and expects four alerts. A
+  failure there costs nothing, since the 7 days don't start until `told`.
+- **The join plan and the Admit plan are not on `main` yet.** The invite rule is wired by whichever
+  of PR 3 and the join's writer PR lands second.
 - **The migration** creates two empty tables. Their foreign keys briefly lock `households`,
   `household_members` and `profiles` against writes, so `lock_timeout` is 2s and it merges outside
   logging hours, as `0037` did.
 
 **What the notice must say differently,** checked off in the PR that makes it so:
 
-| PR  | Places                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 2   | Inventory: the two tables, holding nothing yet                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| 6   | Notice: what we store; who sees a pending deletion, 13–17 included; "the app does not record who did what"; how long a request is kept, with no fixed limit on hold; "no Delete button yet"; confirming by email; "we do not tell them who asked", with its limit; the pause running from the day everyone is told; a cancelled request's mail, cleared when we see it and within a week. Inventory: the same, the new limit's counters, the Clerk return path |
-| 7   | Notice: the athlete arm, and that a request made in the app is an admin's, not the adult's own                                                                                                                                                                                                                                                                                                                                                                 |
+| PR  | Places                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 2   | Inventory: the two tables, holding nothing yet                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| 6   | Notice: what we store; who sees a pending deletion, 13–17 included; "the app does not record who did what"; how long a request is kept, with no fixed limit on hold; "no Delete button yet"; confirming by email; "we do not tell them who asked", with its limit; the pause running from the day everyone is told; a cancelled request's mail, cleared when we see it and within a week; how long the asker's address is kept, now from the deletion; the rate-limit service, which gets a group id and keeps a count for an hour, not minutes; "cannot be undone", once a restore is rehearsed. Inventory: the same, the two Sentry events, the Clerk return path, and that nothing but the operator enforces the last check |
+| 7   | Notice: the athlete arm, and that a request made in the app is an admin's, not the adult's own                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ## Test plan
 
-- **`db:verify`:** each CHECK; one request per target; both walks and the restore plan name both
-  tables; a group and an athlete erased with requests open; a restore whose source holds both kinds of
-  request brings back neither.
+- **`db:verify`:** each CHECK; one request per target; the group's walk and the restore plan name
+  both tables, the athlete's walk only its own; a group and an athlete erased with requests open; a
+  restore whose source holds both kinds of request brings back neither.
 - **The writers:** every refusal word; a role changed after the page loaded; another household's
   athlete, request and admin; a form opened for another group; an archived athlete; the same ask
   twice; an athlete while the group is pending; Cancel twice, by another admin, by an asker whose
   membership was hidden, and **after the athlete was erased, asserting `not_pending`**.
-- **The gate:** each value of `ERASE_REQUEST` against no row, not told, waiting, on hold and due; one
-  minute early; a later request for the same target; the asker gone; an admin added since; a group with
-  an athlete on hold; the adult's own over an admin's row; the dry run printing its blocks on day 0.
-- **`settle`:** each verb; `told` twice moves the date; each refuses an unknown id.
+- **The gate:** each value of `ERASE_REQUEST` against no row, not told, waiting, on hold and due;
+  one minute early; a later request for the same target; the asker gone; an admin added since; a
+  group with an athlete on hold; the adult's own over an admin's row; the dry run printing its
+  blocks on day 0.
+- **`settle`:** each verb; `told` refusing when an admin or adult profile was added since the count;
+  `told` twice moves the date; each refuses an unknown id.
 - **Mutation patches, each of which must turn a proof red:** Cancel without the asker; `not_pending`
-  answered as `cancelled`; asking without the owner re-read; the gate without the date, the hold, the
-  exact id, the asker or the athlete-in-group check; `told` with a shorter clock.
-- **`db:concurrency`, on real Postgres,** where the row-lock patch also runs, since `db:verify` has one
-  connection: Cancel against the erase, both orders, **asserting the word Cancel returns**; an ask
-  against each erase; two admins at once; an ask against a join.
-- **The actions:** no session, not an admin, an old sign-in, a bad body, the limiter down; Cancel never
-  calls the recent-sign-in check; the request id reaches only the asker.
-- **e2e:** ask, see the notice on `/p`, Settings and a day page, log a set, export, cancel; the same for
-  a live and an archived athlete; every row of the focus table; the notice as asker and as another
-  admin; 320px and 360px at 200% text with the longest names; axe.
+  answered as `cancelled`; asking without the owner re-read; the gate without the date, the hold,
+  the exact id, the asker or the athlete-in-group check; `told` with a shorter clock, or without the
+  counts.
+- **`db:concurrency`, on real Postgres,** where the row-lock patch also runs, since `db:verify` has
+  one connection: Cancel against the erase, both orders, **asserting the word Cancel returns**; an
+  ask against each erase; two admins at once; an ask against a join. Also the day-0 dry run, since
+  only real Postgres refuses a lock in a read-only transaction.
+- **The actions:** no session, not an admin, an old sign-in, a bad body, the limiter down; Cancel
+  never calls the recent-sign-in check; invites cleared at Clerk, and Clerk failing; the request id
+  reaches only the asker.
+- **e2e:** ask, see the notice on `/p`, Settings and a day page, log a set, export, cancel; the same
+  for a live and an archived athlete; a group and an athlete pending together, with the earlier date
+  shown; every row of the focus table, with focus moved elsewhere first; the notice as asker and as
+  another admin; 320px and 360px at 200% text with the longest names; axe; both themes.
 
-**Unverified, and who settles it:** a Google sign-in resetting Clerk's age claim, and Clerk returning
-to a named path, are the Admit plan's probes. That the alert rule notifies on every event, not only the
-first, is PR 6's production check.
+**Unverified, and who settles it:** a Google sign-in resetting Clerk's age claim, and Clerk
+returning to a named path, are the Admit plan's probes. That the alert rule notifies on every event,
+not only the first, is PR 6's production check.
 
 ## Risks and rollback
 
@@ -465,49 +501,50 @@ first, is PR 6's production check.
 | The asker is removed from the group              | The gate refuses; `settle … cancel`. The member-removal correction will do it itself (the join plan's J9) |
 | Two admins ask, and one keeps cancelling         | The second writes to us; the maintainer decides                                                           |
 
-**Rollback:** one constant stops new asks, on the page and in the action. The notices and Cancel stay,
-because askers were promised them, and the operator settles what is open. Email works as it does today.
+**Rollback:** one constant stops new asks, on the page and in the action. The notices and Cancel
+stay, because askers were promised them, and the operator settles what is open. Email works as it
+does today.
 
 ## Alternatives rejected
 
 - **Columns on `households` and `profiles`, or one table for both.** D1.
-- **A Delete button on every athlete's row.** Four athletes would mean four, each beside Archive, for
-  something done perhaps once. One entry costs one more tap.
-- **Start the 7 days when the admin asks.** A lost alert or an unanswered question would use up other
-  people's notice.
+- **A Delete button on every athlete's row.** Four athletes would mean four, each beside Archive,
+  for something done perhaps once. One entry costs one more tap.
+- **Start the 7 days when the admin asks.** A lost alert or an unanswered question would use up
+  other people's notice.
 - **Erase from the app when the 7 days end.** The Pilot's, with its own plan. It would be the app's
   first automatic write that destroys data.
 - **Move the last check into the app.** It would run through the same phone and session that asked.
   Email is at least a second place, though not always a second person (D4).
-- **A passkey or an email code before asking.** Real protection for a passkey, but every family would
-  have to set one up. If the join plan's decision 1 chooses one, this row uses it through the same
-  helper.
+- **A passkey or an email code before asking.** Real protection for a passkey, but every family
+  would have to set one up. If the join plan's decision 1 chooses one, this row uses it through the
+  same helper.
 - **Hide the pending deletion from athletes.** The app can't tell who is holding the phone.
 - **Block logging or adding athletes during the pause.** The maintainer ruled that the group works
   normally.
 
 ## Out of scope
 
-The automatic erase. An adult deleting or unlinking their own profile in the app (`ID-1`). Removing an
-adult from a group, and so what happens to their 13+ statement: `DEL-1` builds no removal writer, so
-that [tech-debt row](../tech-debt.md), which names `DEL-1` today, belongs to the member-removal
-correction. Email sent by the app.
-An audit trail (G2). A native client: deletion is web-only ([ADR 0010](../decisions/0010-api-transports.md),
-"Household admin"). That ADR needs no change: no shape here is one a native client calls, and its
-"membership state" read can gain a pending flag later.
+The automatic erase. An adult deleting or unlinking their own profile in the app (`ID-1`). Removing
+an adult from a group, and so what happens to their 13+ statement: `DEL-1` builds no removal writer,
+so that [tech-debt row](../tech-debt.md), which names `DEL-1` today, belongs to the member-removal
+correction. Email sent by the app. An audit trail (G2). A native client: deletion is web-only ([ADR
+0010](../decisions/0010-api-transports.md), "Household admin"). That ADR needs no change: no shape
+here is one a native client calls, and its "membership state" read can gain a pending flag later.
 
 ## Questions for the maintainer
 
 1. **Should the home page's notice be the same for everyone, with Cancel one tap away in Settings?**
-   Your ruling puts Cancel on the notice itself, and the plan follows it. But only the asker sees that
-   button, so anyone using the asker's phone, a teenager included, learns who asked just by opening the
-   app. Recommended: move it to Settings. The home page would still give the date and a link.
-2. **Asking needs a Google sign-in in the last 10 minutes and the typed name; cancelling needs neither.
-   Agreed?** Recommended: yes. The G2 draft is stricter on both: a sign-in made after asking, for this
-   act, and one for Cancel too. It would change to match, or tighten asking later.
-3. **In a group with one admin and no athlete over 18, should the last check also use a channel other
-   than email, such as a call?** Nobody else is written to there, and a teenager with that phone may
-   have the mailbox too. Recommended: yes, for those groups only.
+   Your ruling puts Cancel on the notice itself, and the plan follows it for a group; an athlete's
+   Cancel is already only in Settings. But only the asker sees that button, so anyone using the
+   asker's phone, a teenager included, learns who asked just by opening the app. Recommended: move
+   it to Settings. The home page would still give the date and a link.
+2. **Asking needs a Google sign-in in the last 10 minutes and the typed name; cancelling needs
+   neither. Agreed?** Recommended: yes. The G2 draft is stricter on both: a sign-in made after
+   asking, for this act, and one for Cancel too. It would change to match, or tighten asking later.
+3. **In a group with one admin and no athlete over 18, should the last check also use a channel
+   other than email, such as a call?** Nobody else is written to there, and a teenager with that
+   phone may have the mailbox too. Recommended: yes, for those groups only.
 4. **Do the 7 days start when everyone has been told, rather than when the admin asks?** Usually the
    same day. Recommended: yes. It extends your ruling that anyone told late gets a full 7 days.
 
@@ -580,3 +617,20 @@ Lens ids: `I` interaction, `A` accessibility, `T` trust, `S` security, `P` priva
 | A Delete on every row                                                                 | I8, A6          | **accepted**          | One entry                                                                                                                                 |
 | Buttons side by side, banner position and label, titles and loading, thin e2e         | A5, A7, A8, A9  | **accepted**          | Screens; Test plan                                                                                                                        |
 | The remaining NITs                                                                    | all             | **accepted**          | In the text                                                                                                                               |
+
+### Fix re-checks
+
+Each lens re-read the fixes to its own findings, once; Codex re-read the fixes to its three P0s and
+found them resolved. No BLOCKING was left and no rejection was disputed. These were still open or
+came from the fixes, all SHOULD:
+
+| Finding                                                            | Raised by         | Verdict      | Resolution                                                            |
+| ------------------------------------------------------------------ | ----------------- | ------------ | --------------------------------------------------------------------- |
+| The question before Cancel has no focus rule                       | A13               | **accepted** | Three rows in the focus table                                         |
+| After the date, the words drop the need to reply                   | I3                | **accepted** | "While it is pending"                                                 |
+| The list of what exports leave out was out of date                 | T10               | **accepted** | Step 1, line 5, checked against `apps/web/lib/dal/export.ts`          |
+| With two requests open, the date shown could be the later one      | T, P (both as N1) | **accepted** | Both dates shown; an adult's own request cancels the admin's on day 0 |
+| Sentry would drop a second alert                                   | S9                | **accepted** | A random fingerprint; the production check expects four alerts        |
+| The hourly limit changes what the rate-limit service gets          | P (N2)            | **accepted** | The notice checklist                                                  |
+| Someone added between the day-0 read and `told` is missed          | C (N1)            | **accepted** | `told` restates the counts                                            |
+| The gate's row lock would fail the read-only dry run on production | C (N2)            | **accepted** | The dry run reads plainly, proven on real Postgres                    |
