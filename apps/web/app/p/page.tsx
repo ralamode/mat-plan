@@ -1,10 +1,13 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 
+import { newId, type SetupActions } from '@mat-plan/shared';
+
 import { AppShell } from '@/components/layout/app-shell';
 import { toNavRailAthletes } from '@/components/layout/nav-rail';
 import { RememberRail } from '@/components/layout/nav-rail-memory';
 import { NoHouseholdState } from '@/components/onboarding/no-household-state';
+import { SetupScreen } from '@/components/onboarding/setup-screen';
 import { SignedInAs } from '@/components/onboarding/signed-in-as';
 import {
   SIGNED_IN_AS_EXAMPLE,
@@ -33,14 +36,37 @@ import {
   SETTINGS_COPY,
   SETTINGS_PATH,
 } from '@/lib/constants';
-import { NO_HOUSEHOLD_COPY, signOutConsequence } from '@/components/onboarding/onboarding-copy';
+import {
+  NO_HOUSEHOLD_COPY,
+  ONBOARDING_COPY,
+  signOutConsequence,
+} from '@/components/onboarding/onboarding-copy';
 import { HOUSEHOLD_STATE, householdState } from '@/lib/dal/household';
+import { getSetupEligibility } from '@/lib/dal/setup/setup';
+import { setupHouseholdAction } from '@/app/setup-actions';
 import { getProgramsByAthlete } from '@/lib/dal/program/reads';
 import { listHouseholdAthletes, listProfiles } from '@/lib/dal/profiles';
 
 // Route-segment config must be a static inline literal (Next can't follow an
 // imported const), so 'nodejs' stays here. pg → Node runtime, not Edge.
 export const runtime = 'nodejs';
+
+/**
+ * Household setup's one action (chunk 2w PR 2w3, slice 2). A Server Action reference is
+ * serialisable, so the client screen takes it as a prop and never imports the action module;
+ * `test/program-imports.test.ts` pins this page as that module's one importer.
+ */
+const SETUP_ACTIONS: SetupActions = { setupHousehold: setupHouseholdAction };
+
+/**
+ * Whether this render shows household setup: a signed-in adult with no group who holds an
+ * eligible invitation (`getSetupEligibility`, `cache()`d, so the metadata and the page share one
+ * Clerk read). A member never reaches that read, because the resolver asks for a membership first;
+ * any signed-in adult with no group makes one per page load.
+ */
+async function showsSetup(noHousehold: boolean): Promise<boolean> {
+  return noHousehold && (await getSetupEligibility()).eligible;
+}
 
 /**
  * The profile picker (V1-3), at `APP_HOME_PATH` since OSS-2 made `/` the public landing. A tile
@@ -62,8 +88,13 @@ export const runtime = 'nodejs';
 export async function generateMetadata(): Promise<Metadata> {
   await requireSession();
   const { state } = await householdState();
+  const noHousehold = state === HOUSEHOLD_STATE.none;
   return {
-    title: state === HOUSEHOLD_STATE.none ? NO_HOUSEHOLD_COPY.heading : PICKER_COPY.heading,
+    title: (await showsSetup(noHousehold))
+      ? ONBOARDING_COPY.setup.heading
+      : noHousehold
+        ? NO_HOUSEHOLD_COPY.heading
+        : PICKER_COPY.heading,
   };
 }
 
@@ -85,7 +116,15 @@ export default async function ProfilePickerPage() {
   // and returns NO scope, so the capability never leaves the DAL (`write-path.md` invariant 2).
   const { state } = await householdState();
   const noHousehold = state === HOUSEHOLD_STATE.none;
+  // Slice 2 (2w3): an invited adult with no group sees setup in place of the no-group state. The
+  // screen brings its own `<h1>`, so the page's header steps aside; Sign out stays below it.
+  const setup = await showsSetup(noHousehold);
   const accountLineId = noHousehold ? SIGNED_IN_AS_ID : undefined;
+  const accountLine = clerkIsConfigured() ? (
+    <SignedInAs />
+  ) : (
+    <SignedInAsLine id={SIGNED_IN_AS_ID} address={SIGNED_IN_AS_EXAMPLE} />
+  );
   const empty = !noHousehold && profiles.length === 0;
   // PROF-1 b. The count, not the list: this page shows an archived athlete's EXISTENCE so the way in
   // is findable, and nothing else — the athletes themselves live on `/settings` (criterion 8 keeps
@@ -118,11 +157,16 @@ export default async function ProfilePickerPage() {
           lands on this page by default, so a switch after it draws this household's athletes.
           (A deep link skips it; the sign-in page's `ForgetRail` is what covers that.) All three states write, `[]` included. Renders nothing. */}
       <RememberRail athletes={toNavRailAthletes(profiles)} />
-      <header className="flex flex-col gap-1">
-        <h1 className="text-3xl font-semibold tracking-tight">
-          {noHousehold ? NO_HOUSEHOLD_COPY.heading : PICKER_COPY.heading}
-        </h1>
-        {/* ONB-0: the subhead BRANCHES. `PICKER_COPY.subhead` ("Tap your name to start logging.") is an
+      {setup ? (
+        /* One `clientId` per render: the screen holds it for every retry, and a full load (its
+           `not_found` answer) mints a new one here. */
+        <SetupScreen clientId={newId()} actions={SETUP_ACTIONS} />
+      ) : (
+        <header className="flex flex-col gap-1">
+          <h1 className="text-3xl font-semibold tracking-tight">
+            {noHousehold ? NO_HOUSEHOLD_COPY.heading : PICKER_COPY.heading}
+          </h1>
+          {/* ONB-0: the subhead BRANCHES. `PICKER_COPY.subhead` ("Tap your name to start logging.") is an
             imperative with no object when the list is empty — it tells the reader to pick from nothing,
             40px above the block that says there is nothing to pick, and a screen reader hears both with
             nothing to supersede the false one.
@@ -134,25 +178,20 @@ export default async function ProfilePickerPage() {
             disappear — it moved to `e2e/global.setup.ts`, the one consumer that needs it, so a deploy
             where household resolution silently breaks still fails loudly at setup instead of as a
             missing tile. ⚠️ `1d` deleted the helper itself; the assertion's new home is unaffected. */}
-        <p className="text-muted-foreground">
-          {noHousehold
-            ? NO_HOUSEHOLD_COPY.subhead
-            : empty
-              ? PICKER_EMPTY_COPY.subhead
-              : PICKER_COPY.subhead}
-        </p>
-        {/* Which account "this account" is. Without Clerk keys (the harnesses) there is no session to
+          <p className="text-muted-foreground">
+            {noHousehold
+              ? NO_HOUSEHOLD_COPY.subhead
+              : empty
+                ? PICKER_EMPTY_COPY.subhead
+                : PICKER_COPY.subhead}
+          </p>
+          {/* Which account "this account" is. Without Clerk keys (the harnesses) there is no session to
             read, so a fixed example stands in, as `SignOutPlaceholder` does below. */}
-        {noHousehold ? (
-          clerkIsConfigured() ? (
-            <SignedInAs />
-          ) : (
-            <SignedInAsLine id={SIGNED_IN_AS_ID} address={SIGNED_IN_AS_EXAMPLE} />
-          )
-        ) : null}
-      </header>
+          {noHousehold ? accountLine : null}
+        </header>
+      )}
 
-      {noHousehold ? (
+      {setup ? null : noHousehold ? (
         <NoHouseholdState />
       ) : (
         /* 🔴 **PROF-1 a-1u: the `<ul>` now renders in BOTH resolved states**, with the empty state
@@ -227,6 +266,9 @@ export default async function ProfilePickerPage() {
       <div className="mt-auto flex flex-col gap-6">
         <ThemeToggle />
         <div className="flex flex-col items-start gap-2 border-t pt-6">
+          {/* On setup the header that carries it is the screen's, so the account line sits with
+              Sign out: which account the group will belong to, read before signing out of it. */}
+          {setup ? accountLine : null}
           {/* `clerkIsConfigured()` gates the live control because `ClerkRoot` (`p/layout.tsx`) renders no
               `<ClerkProvider>` without keys, and `useClerk()` would throw. Both harnesses blank the
               keys on purpose, so the placeholder is what they capture and axe measures — see

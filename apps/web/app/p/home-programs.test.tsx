@@ -9,6 +9,10 @@ vi.mock('@/lib/dal/profiles', () => ({
   listProfiles: vi.fn(async () => []),
   listHouseholdAthletes: vi.fn(async () => []),
 }));
+vi.mock('@/lib/dal/setup/setup', () => ({
+  getSetupEligibility: vi.fn(async () => ({ eligible: false })),
+}));
+vi.mock('@/app/setup-actions', () => ({ setupHouseholdAction: vi.fn() }));
 vi.mock('@/lib/dal/household', () => ({
   HOUSEHOLD_STATE: { none: 'none', member: 'member' },
   householdState: vi.fn(async () => ({ state: 'member' })),
