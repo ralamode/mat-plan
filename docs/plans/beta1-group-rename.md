@@ -41,11 +41,12 @@ and the name is shown there, in two PRs."_
 
 ## Decisions
 
-1. **Only the group's admin renames it; everyone in the group sees it.** The name will be shown to
+1. **Only the group's admin renames it; everyone in the group sees it.** _(Admin only: maintainer,
+   2026-12-23.)_ The name will be shown to
    people outside the group once the join ships, so it is part of who administers the group, like
    archiving. In Beta 1 every joiner is an owner (D17), so nobody meets the difference yet. Widening
    it later is one type on the writer and one boolean; narrowing it later takes something away.
-   ⚠️ Neither the G1 spec nor the G2 draft says who may: **asked of the desk** (§ Open questions).
+
 2. **The input carries no group id.** The scope comes from the caller's membership, as every write's
    does. There is no other-household case for a request to express.
 3. **A rename from an out-of-date name is refused** (`stale`, with the current name), as an athlete's
@@ -320,9 +321,7 @@ migration, correction or operator script.
 
 ## Open questions
 
-1. **Who may rename?** Proposed: the admin only (decision 1). For the maintainer, through the desk. A
-   different answer changes the writer's scope type, one boolean and the member's view, in PR 1.
-2. **contract-shapes** places § Contract's edit to its files, or takes it: the desk, before PR 1.
+1. **contract-shapes** places § Contract's edit to its files, or takes it: the desk, before PR 1.
 
 ## `ID-1`'s six keep-open items
 
