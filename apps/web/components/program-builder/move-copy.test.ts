@@ -30,7 +30,7 @@ describe('the days in a move’s lines', () => {
   });
 
   it('every line said with today and tomorrow reads without "on today" or "on tomorrow"', () => {
-    const [to, from] = ['today', 'tomorrow'];
+    const [to, from] = ['today', 'tomorrow'] as const;
     const lines = [
       backOnText({ ...who, from, to }),
       backElsewhereText({ ...who, to }, false),
