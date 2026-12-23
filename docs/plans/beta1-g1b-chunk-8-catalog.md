@@ -135,7 +135,9 @@ written. What this plan adds or changes:
   library movement's equipment and muscles on the held branch and on production, and refuses if they
   differ. Until now nothing changed those rows. After 8.1 a correction inside a 7-day hold would block
   the restore. So the remedy for a catalog mismatch becomes: cut a child of the held branch, run
-  `db:migrate`, then the reference-only `db:seed` from the same checkout, and restore from the child.
+  `db:migrate`, then the reference-only `db:seed` from the same checkout, and restore from the
+  child. If the held branch is older than 8.3's correction, the correction runs on the child before its seed, which would otherwise
+  skip the 17.
   8.1 writes it in the runbook and in [OPS-3's plan](./ops-3-restore-drill.md), whose "nothing else
   writes the catalog" stops being true. A `verify/restore.ts` case corrects one referenced movement's
   muscle on the target, sees the copy refuse, seeds the source, and sees it succeed.
@@ -220,11 +222,14 @@ and lock, `from` and `to` exchanged, and the same refusal on a stored weight.
 
 - **It also sets `load_class` and `load_basis` to null** on the 17, in the same update, when the columns
   exist. Otherwise a carry would keep a class its old type forbids, and the seed, which skips the row,
-  could never clear it. Proved before and after the load map: undo, seed (17 skipped), re-apply, seed,
-  and every class is back.
+  could never clear it. 8.3 may merge before the columns exist,
+  so 8.4 owns the proof: undo, seed (17 skipped), re-apply, seed, and every class is back. Its
+  mutation patch, the clearing dropped, needs one number beyond this block; 8.4 asks the board for it.
 - **It is only for the time before chunk 9.** The program editor reads a movement's type without a
   lock, so once writers can store a weight on these types no lock here is enough. Chunk 9's first PR
   that stores one deletes the inverse and its runbook text. From then on the way back is a fix forward.
+- **A run closes chunk 9's gate again.** The runbook says so: re-apply, seed, and read the count at 0
+  before any chunk 9 PR merges or deploys.
 - **It changes the database only.** The source keeps the new type, and the seed skips and counts
   all 17. That is harmless because every reader takes the type from the row: `day-plan.ts`,
   `workout.ts`, `row-steps.ts`, `movement-options.ts` and `catalog-arm-option.ts`.
@@ -237,9 +242,11 @@ slots, units, values, bases (null on both sides), origins, prescribed text and e
 new type reads exactly as its old one until chunk 9.
 
 **The other proofs:** a household's own item with a listed slug is untouched; a soft-deleted library
-row makes the correction refuse; a second `--apply` refuses; a planted weight makes it refuse; the
+row makes the correction refuse; a second `--apply` refuses; `--apply` with a wrong expected count
+refuses; a planted weight makes it refuse; the
 inverse restores every row, and refuses after a weight is written. Mutations `1036`–`1040`: the
-household conjunct dropped; the `deleted_at` conjunct dropped; the stored-weight check dropped; the
+whole library predicate dropped (either half alone changes nothing, because a group's row can hold no
+modality); the `deleted_at` conjunct dropped; the stored-weight check dropped; the
 inverse's check dropped; the count gate dropped. The lock is proved on two connections in
 `db:concurrency`: a ✓ in flight holds the correction back, and its set is seen by the check.
 
@@ -248,13 +255,16 @@ docblock of `catalog/approvals.ts`, the batch files' headers, and the check's fa
 
 **What a person may notice.** A program builder page that was open during the correction is refused on
 save, because `save-workout.ts` compares the draft's type with the stored one. A reload fixes it. The
-runbook text therefore says to run it when nobody is editing a program.
+runbook text therefore says to run it when nobody is editing a program. A save of a workout that holds
+two of the 17 can also deadlock with the correction. Postgres then cancels one of them whole: the save
+fails once, or the correction stops with `40P01` or `55P03` and is started again from its dry run.
 
 **After it is applied, the app must not be rolled back past 7(a).** An older build does not know the
 new types. It fails on any day that shows one of the 17, and in every group's movement picker, which
 parses each library row. If such a rollback is needed before chunk 9, run the inverse first. The PR
 adds this to the runbook, with one more: a database restored from a backup older than the correction
-needs it run again, after `db:migrate` and before the app is re-enabled or any household is copied.
+needs, in this order: `db:migrate`, the correction, `db:seed`, and no library row without a class. Only
+then is the app re-enabled or a household copied.
 
 ## PR 8.4 — load class and basis for every library movement
 
@@ -305,8 +315,8 @@ library already has. Basis does not, for dumbbells and kettlebells.
   beside `LOAD_CLASSES`: `weight_reps` allows `loaded_strength` and `often_loaded`, `weight_distance`
   only `loaded_carry`, `weight_time` only `loaded_time`, and every other type the four unloaded
   classes. **It is not K10's table.** K10 gives one class per answer in "+ New item" and is frozen; 192
-  library movements fall outside it, all 17 `duration` ones included. A test holds every K10 row
-  inside this constant.
+  library movements fall outside it, all 17 `duration` ones included. A test holds
+  every K10 row inside this constant; it lands with whichever merges second, 8.4 or the PR that adds K10's map.
 - **C1's test:** `loadIssues` is empty for the real library and for the test library, and each of its
   five reports is shown to fire on a planted bad line. A second test holds `load.json`'s classes to the
   table above plus a named list of exceptions (`handstand_walk`, `foam_rolling`), so a strength movement
@@ -389,7 +399,8 @@ makes a rename possible, so the notice is never ahead of the app or behind it:
 - **The inventory:** §1a (`entries`, `movements`), §5, the §8 row on a group's own movement names, and
   that another group's item can now change after it was logged.
 - **The runbook's** name-replacement procedure gains one line: if the item was already renamed in the
-  app, its current name is the new name.
+  app, its current name is the new name, and that name is left out of the
+  words the procedure searches for.
 - **The screen's hint** says in one line that past logs keep the old text until you ask.
 
 The maintainer approves the notice's words. The erasure lane owns `docs/privacy/` and reads the edits.
@@ -405,11 +416,14 @@ The maintainer approves the notice's words. The erasure lane owns `docs/privacy/
   movement names were re-read.
 - **Nothing printed can identify a group.** The seed and both corrections print counts. The number of
   stored weights is reported in a PR as "0" or "nonzero" only.
-- **Copies of production.** Each is recorded in two comments on its PR, dates only, never in the deletion
-  ledger, and its PR adds the instance to the inventory's §8 row. 8.1's rehearsal branch is cut and
+- **Copies of production.** 8.1's rehearsal branch and 8.3's restore branch are each recorded in two
+  comments on their PR, never in the deletion ledger, with dates only (a rehearsal's also gives the time
+  of the cut). One small docs PR after 8.3's sitting adds both to the inventory's §8 row, under the
+  privacy and security lenses, so 8.1 and 8.3 touch no privacy file. 8.1's rehearsal branch is cut and
   deleted in the same sitting. 8.3's restore branch is deleted once its result is checked, at most 7
   days after it was cut: `restore branch cut <date>; to be deleted by <date + 7 days>`, then
-  `restore branch deleted <date>`.
+  `restore branch deleted <date>`. A child branch cut for the restore remedy in 8.1 follows the rule its
+  schema remedy has: the parent's expiry, deleted at the sitting's last step, recorded with the restore.
 
 ## Maintainer steps
 
@@ -480,6 +494,12 @@ verdicts are comments on the plan's PR.
 | CO-6, DB-6, DB-7, DB-8 | A killable mutation; the sitting's preconditions; a 0-row update is counted; one statement for the load map |
 | CX-8, PR-6             | 8.1's line on past days and exports is corrected                                                            |
 | PR-4, PR-5, PR-7       | Another group's item shows the logged name; `ID-1` item 4; 8.5 updates `MOV-1`'s plan and row               |
+
+**Re-check of the fixes (2026-12-23, on `e2756995e`):** the same three lenses, each on its own findings and
+the external read's. Every P0 and P1 is closed. Eight new P2s, all answered here: the restore order and
+the child branch; the undo's proof and its effect on chunk 9's gate; two mutations that could not fail;
+the deadlock with a save; when the K10 test lands; which PR records the copies; the restore child's
+retention; the runbook's search words.
 
 Rows that owe these lenses: a seed and a correction (db-safety, privacy, correctness, external); the
 write path and a contract shape (correctness, architecture, external); a guard (correctness).
