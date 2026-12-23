@@ -28,8 +28,8 @@ Google lands on `/p` _(maintainer, 2026-12-23)_.
 **Production is inferred, not proven.** Clerk's browser script (6.50.6, read from the public package,
 not installed here) writes `__client_uat` only on non-production instances, so on production Clerk's
 server should set it before step 1. A page load then recovers the session; an in-app navigation cannot.
-Two observations settle it, both asked of the maintainer: that cookie's domain and `SameSite` on
-production, and whether the request for `/settings` is a page load. The fix is right either way: a
+The maintainer read that cookie on production _(2026-12-23)_:
+Domain `.mat-plan.dev`, SameSite `Lax`, Secure, which fits. Nobody has run a full sign-in there. The fix is right either way: a
 session that lapses on Settings loses its place too.
 
 ## Design
@@ -69,8 +69,7 @@ different person signs in from an open Settings page, they reach Settings and se
 that page checks the session and the membership itself.
 
 **A loop?** `/settings` signed out on the server and signed in for Clerk's script would bounce, as
-`/p` can today. By the time the script leaves `/sign-in` it has written the cookies, which is how the
-default `/p` works now. The maintainer's first check confirms it.
+`/p` can today. By the time the script leaves `/sign-in` it should have written the cookies (_inferred_), which is how the default `/p` appears to work now. The maintainer's first check will confirm it.
 
 ## Privacy
 
@@ -131,3 +130,12 @@ are closed. Their P2s:
 | 12  | Security          | Two sentences stated an inference as fact                                                                     | **fixed**    | "A loop?" here, and the PR description                                                        |
 | 13  | Security          | The off-site check's result has nowhere to land                                                               | **accepted** | One dated line in SECURITY.md once the check has run, or a tech-debt row if this merges first |
 | 14  | Privacy           | The inventory sentence lacked a date, its test, an unread mark and a header entry                             | **fixed**    | The lens's wording                                                                            |
+
+An external reviewer read the diff once, at `196ad8403`: P0 0 · P1 0 · P2 4.
+
+| #   | Finding                                                    | Verdict   | What changed                    |
+| --- | ---------------------------------------------------------- | --------- | ------------------------------- |
+| 15  | A local that shadows the imported constant passed the scan | **fixed** | Refused, with a planted case    |
+| 16  | The scan read only TypeScript files                        | **fixed** | It reads every script extension |
+| 17  | A second return address inside `ClerkRoot` would go unseen | **fixed** | The one allowed there is pinned |
+| 18  | "A loop?" still stated the cookie timing as fact           | **fixed** | Marked inferred                 |

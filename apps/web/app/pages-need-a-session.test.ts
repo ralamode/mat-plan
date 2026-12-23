@@ -63,7 +63,12 @@ function sessionCallsAreSafe(src: string): boolean {
   return (
     all.length > 0 &&
     all.length === good.length &&
-    good.every(([, name]) => name === undefined || imported.includes(name))
+    good.every(
+      ([, name]) =>
+        name === undefined ||
+        // Imported, and not re-declared by a local of the same name.
+        (imported.includes(name) && !new RegExp(`\\b(?:const|let|var)\\s+${name}\\b`).test(src)),
+    )
   );
 }
 
@@ -109,6 +114,10 @@ describe('nothing from a request can become the way back after sign-in (JOIN-1)'
       'const NEXT_PATH = (await searchParams).next as never;\nawait requireSession(NEXT_PATH);',
     ],
     [
+      'a request value in a local that shadows the import',
+      `${IMPORT}const SETTINGS_PATH = (await searchParams).next as never;\nawait requireSession(SETTINGS_PATH);`,
+    ],
+    [
       'a bad call beside a good one',
       `${IMPORT}await requireSession(SETTINGS_PATH);\nawait requireSession(next);`,
     ],
@@ -116,14 +125,14 @@ describe('nothing from a request can become the way back after sign-in (JOIN-1)'
     expect(sessionCallsAreSafe(src)).toBe(false);
   });
 
-  const sources = globSync('{app,components,lib}/**/*.{ts,tsx}', { cwd: WEB_DIR })
-    .filter((f) => !/\.test\.tsx?$/.test(f))
+  const sources = globSync('{app,components,lib}/**/*.{ts,tsx,js,jsx,mjs,cjs}', { cwd: WEB_DIR })
+    .filter((f) => !/\.test\.[jt]sx?$/.test(f))
     .map((f) => ({ file: f, src: code(join(WEB_DIR, f)) }));
 
   it('🔴 only pages call requireSession, so the check above sees every call', () => {
     const callers = sources.filter(({ src }) => /\brequireSession\s*\(/.test(src));
     expect(callers.length).toBeGreaterThan(MIN_PROTECTED_PAGES);
-    expect(callers.map(({ file }) => file).filter((f) => !/(^|\/)page\.tsx?$/.test(f))).toEqual([
+    expect(callers.map(({ file }) => file).filter((f) => !/(^|\/)page\.[jt]sx?$/.test(f))).toEqual([
       'lib/dal/session.ts',
     ]);
   });
@@ -139,6 +148,13 @@ describe('nothing from a request can become the way back after sign-in (JOIN-1)'
     expect(writers.map(({ file }) => file).sort()).toEqual([
       'components/layout/clerk-root.tsx', // the default, `APP_HOME_PATH`
       'lib/sign-in-return.ts',
+    ]);
+  });
+
+  it('🔴 the default in ClerkRoot is the only return address there, and it is a constant', () => {
+    const root = code(join(WEB_DIR, 'components/layout/clerk-root.tsx'));
+    expect(root.match(/\b\w*redirect_?url\w*\s*=\s*\{[^}]*\}/gi)).toEqual([
+      'signInFallbackRedirectUrl={APP_HOME_PATH}',
     ]);
   });
 
