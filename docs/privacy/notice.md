@@ -45,7 +45,8 @@ below. Nothing is bought, imported or inferred.
 
 - A **name** for each athlete. Whatever you type — a first name, a nickname, "Athlete 1". It is up to you
   how identifying that is. The group itself is named "Home" for now; you will be able to name it
-  once the setup screen asks for it.
+  once the setup screen asks for it. A group we set up by hand keeps that name until renaming is
+  built.
 - Whether each athlete is **13–17 or 18 or older**. That is all; there is no age and no date of
   birth.
   _(The database has an unused column for a date of birth. Nothing writes to it and the app never asks

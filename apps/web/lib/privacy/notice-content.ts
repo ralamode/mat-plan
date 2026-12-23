@@ -247,7 +247,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " for each athlete. Whatever you type — a first name, a nickname, \"Athlete 1\". It is up to you\nhow identifying that is. The group itself is named \"Home\" for now; you will be able to name it\nonce the setup screen asks for it."
+              "text": " for each athlete. Whatever you type — a first name, a nickname, \"Athlete 1\". It is up to you\nhow identifying that is. The group itself is named \"Home\" for now; you will be able to name it\nonce the setup screen asks for it. A group we set up by hand keeps that name until renaming is\nbuilt."
             }
           ]
         }
