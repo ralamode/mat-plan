@@ -4255,14 +4255,17 @@ restating it.
 
 - **The request is confirmed on the verified channel**, as [Admit a family](#admit-a-family-beta1-g1-k13)
   requires (Delete a household → Precondition 1). This path is for that adult only.
-- **The published words cover it, on `main`.** Do not run step 5's `--apply` until the notice's
+- **The published words cover it, on `main`.** Do not start step 1 until the notice's
   "Two kinds of adult have no statement on record" line (`docs/privacy/notice.md`, "Who it is for")
   and the data inventory's matching lines name a group set up by hand before the setup screen.
   Until they do, the notice says the maintainer's own group is the only one set up without the
-  statement, and this step makes that false.
+  statement, and step 5 makes that false. Check it again before step 5's `--apply`.
 - **Admit a family's prerequisites:** your own machine, an interactive terminal, the production
-  direct string read once with `read -rs PROD_DB` (never typed on a command line; § "The fresh
-  start" says why), and no other admit, remove or purge running.
+  direct string read with `read -rs PROD_DB` (never typed on a command line; § "The fresh start"
+  says why), and no other admit, remove or purge running. Steps 2, 5 and 7 can be days apart, so
+  each reads its own variables and step 2 unsets them all: a run that finds one unset refuses
+  before acting (`… is not set; nothing done`, or `Set DATABASE_URL_UNPOOLED …`), and the fix is to
+  read it again.
 
 **What this path does not do,** said plainly so nobody reads more into it:
 
@@ -4275,29 +4278,38 @@ restating it.
 - **One group, one adult.** It makes a new group; it never adds an adult to an existing one (that is
   "A tester can't get in", cause 4).
 
-**This entry ends with 13+ PR 5b**, which makes `create-household` refuse once the setup tick ships.
-That PR retires or rewrites this section.
+**This entry ends when `create-household` refuses**, which 13+ PR 5's
+[plan](./plans/beta1-audience-13-plus-statement.md) makes it do once the setup tick ships. The PR
+that adds that refusal retires or rewrites this section.
 
 ### Steps
 
-1. **Pull `main`** in the main checkout (`git pull --ff-only origin main`), so the corrections you run
-   are the merged ones.
-2. **Admit the address.** Run [Admit a family](#admit-a-family-beta1-g1-k13)'s dry run, then its
-   `--apply`, with the address and the Clerk key each read with `read -rs` as its prerequisites say
-   (`read -rs ADMIT_EMAIL && export ADMIT_EMAIL`, `read -rs CLERK_SECRET_KEY && export
-CLERK_SECRET_KEY`). The dry run of a new address says
-   `--apply would ask Clerk for this address's accounts and invitations, then act by K13's table (admit)`;
-   the apply says `sent 1 invitation and wrote 1 create admission (K13)`. Every other line is in
-   that section's table, with what to do next. Then `unset CLERK_SECRET_KEY`: step 3 waits on the
-   adult, and the key is read again at step 7. Keep `ADMIT_EMAIL` for step 7.
+1. **Pull `main`** in the main checkout (`git pull --ff-only origin main && pnpm install`), so the
+   corrections you run are the merged ones. Do it again at the start of steps 5 and 7, and check this
+   section is still on `main`: if `create-household` refuses by then, this path has ended.
+2. **Admit the address.** Read the database string, the address and the Clerk key, one line each:
+
+   ```bash
+   read -rs PROD_DB
+   read -rs ADMIT_EMAIL && export ADMIT_EMAIL
+   read -rs CLERK_SECRET_KEY && export CLERK_SECRET_KEY
+   ```
+
+   Then run [Admit a family](#admit-a-family-beta1-g1-k13)'s dry run and its `--apply`. The dry run
+   of a new address says
+   `--apply would ask Clerk for this address's accounts and invitations, then act by K13's table (admit); …`
+   and the apply says `sent 1 invitation and wrote 1 create admission (K13)`. Every other line is in
+   that section's table, with what to do next. Then `unset ADMIT_EMAIL CLERK_SECRET_KEY PROD_DB`:
+   step 3 waits on the adult, and steps 5 and 7 read what they need again.
+
 3. **The adult accepts Clerk's email and signs in** with the address it went to. They see
-   **"No group for this account"**: expected, since no group exists yet. If they see it after step 6,
-   it is [A tester can't get in](#a-tester-cant-get-in-beta1-g1-o5), cause 1 first.
+   **"No group for this account"**: expected, since no group exists yet.
 4. **Read their Clerk user id** from the **production** instance's dashboard → Users: the user whose
    address is the one admitted, its `user_…` id. 🔴 Never the development instance: it is a separate
    user pool, and its id never signs in to production (§ "Before chunk 1c of AUTH-1" → 2). The id is
    personal data: never paste it into a PR, an issue, a commit or the corrections Applied table.
-5. **Create the group.** Read the id with `read -rs ids` (one line, nothing else on it), then:
+5. **Create the group.** Pull again (step 1). Read the database string and the id, one line each
+   with nothing else on it (`read -rs PROD_DB`, then `read -rs ids`), then:
 
    ```bash
    # dry run
@@ -4317,22 +4329,24 @@ CLERK_SECRET_KEY`). The dry run of a new address says
    | `created 1 household with 1 account(s), each as owner`                                                       | Done.                                                                                                                                                               |
    | `set CREATE_HOUSEHOLD_CLERK_USER_IDS for this one command: …`                                                | `$ids` is empty. Read it again with `read -rs ids`.                                                                                                                 |
    | `account 1 of 1 is not shaped like a Clerk user id …`                                                        | Not a `user_…` id: copied wrong. Read it again from the dashboard.                                                                                                  |
-   | `1 of 1 accounts already have a live membership; nothing written. If an earlier --apply …`                   | This account already has a group, from an earlier `--apply` or another way in. Nothing to create: go to step 6, and if they still see "No group", stop and look.    |
+   | `1 of 1 accounts already have a live membership; nothing written. If an earlier --apply …`                   | This account already has a group, from an earlier `--apply` or another way in. Nothing to create: go to step 6.                                                     |
    | `the target is the preview database …` / `the target URL names no database …`                                | `$PROD_DB` is the wrong string. Read production's direct string again.                                                                                              |
    | `create-household-2026-11-17 failed (nothing committed, unless it failed at COMMIT: …): <code> <constraint>` | A database failure, redacted to a SQLSTATE and a constraint name. Run the dry run: `already have a live membership` means it committed; otherwise re-run `--apply`. |
 
 6. **The adult reloads.** The athlete list replaces "No group for this account", still empty. They
    add themselves with **Add athlete** (`/p/new`), choosing **18 or older**, then anyone they train,
-   each 13 or older.
+   each 13 or older. If they still see "No group for this account" after step 5 printed `created`
+   (or `already have a live membership`), it is
+   [A tester can't get in](#a-tester-cant-get-in-beta1-g1-o5), cause 1 first.
 7. **Remove the now-unused admission.** The group was made by hand, so the admission from step 2 was
-   never used, and it still holds the address with nothing left to use it for. Read the Clerk key
-   again (`read -rs CLERK_SECRET_KEY && export CLERK_SECRET_KEY`) and run
+   never used, and it still holds the address with nothing left to use it for. Pull again (step 1),
+   read `PROD_DB`, `ADMIT_EMAIL` and the Clerk key as step 2 does, and run
    [Remove an unused admission](#remove-an-unused-admission): its dry run says
-   `--apply would delete 1 unused admission(s) and every invitation for the address`, and its apply
+   `--apply would delete 1 unused admission(s) and every invitation for the address; …`, and its apply
    `deleted I invitation(s) and 1 unused admission(s) for the address`. It deletes invitations and
    admissions only, never the account the adult signed in with. Read it back as that section says.
-8. **Unset every variable:** `unset ADMIT_EMAIL CLERK_SECRET_KEY ids PROD_DB`. Keep no output: the
-   counts describe one family.
+8. **Unset every variable** (`unset ADMIT_EMAIL CLERK_SECRET_KEY ids PROD_DB`) and clear the
+   scrollback. Keep no output: the counts describe one family.
 
 ## A tester can't get in (BETA1-G1 O5)
 
@@ -4375,7 +4389,9 @@ how a stranger joins a family's household. Work through the causes in order:
 to an existing household by hand. ⛔ **`create-household` is never the fix for a tester:** it is run
 for no household but the maintainer's own _(maintainer, 2026-12-17, 13+ PR 3's D3)_, with one
 exception: [Set up one group by hand](#set-up-one-group-by-hand-before-the-setup-screen), for one
-invited adult, after the notice names it _(maintainer, 2026-12-23)_. Otherwise never, because the
+invited adult, after the notice names it _(maintainer, 2026-12-23)_; such a group has no used
+admission, so for its adult skip cause 2's admit and check `household_members` instead. Otherwise
+never, because the
 adults it binds have no statement on record and the notice names only the maintainer's household
 among those. A new household comes in through setup; 13+ PR 5 makes the correction refuse.
 
