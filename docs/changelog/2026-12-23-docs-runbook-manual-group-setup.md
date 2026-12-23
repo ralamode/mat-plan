@@ -2,7 +2,8 @@
 
 - A new runbook section, "Set up one group by hand, before the setup screen", puts the existing steps
   in order for one invited adult: admit the address, the adult signs in and sees "No group for this
-  account", read their account id from the production dashboard, create the group with the
+  account", read their account id from the production dashboard, send them the privacy notice and
+  the rule (18 or older, everyone they add 13 or older) and wait for their yes, create the group with the
   `create-household` correction, the adult adds themselves, then remove the now-unused admission and
   unset every variable. Each step names the lines its command prints and what to do next.
 - It says what the path does not do: no 13+ statement is recorded, the group is named "Home" with no
