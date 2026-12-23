@@ -19,7 +19,8 @@ import { starterWorkoutLine } from './starter-text';
 
 /**
  * COMPONENT TIER for the starter screen (lane O's plan § O-8): the read-only page, then one case per
- * `CopyStarterResult` with its next step and announcement, the double tap and a lost response.
+ * `CopyStarterResult` with its next step and announcement, the double tap, a lost response, an answer
+ * that lands after the screen is gone, and a refusal repeated on a second tap.
  * Layout, contrast, 44px targets and 360px are the preview route's a11y walk.
  */
 
@@ -192,6 +193,39 @@ describe('StarterScreen: each CopyStarterResult and its next step', () => {
     expect(copyStarter).toHaveBeenCalledTimes(1);
     await act(async () => answer.resolve(COPY_STARTER_RESULTS.created));
     expect(copyStarter).toHaveBeenCalledTimes(1);
+  });
+
+  it('an answer that lands after leaving the screen opens nothing and notes no arrival', async () => {
+    const answer = deferred<CopyStarterResult>();
+    const { copyStarter, view } = mount(() => answer.promise);
+    fireEvent.click(button());
+    expect(copyStarter).toHaveBeenCalledTimes(1);
+    view.unmount();
+    await act(async () => answer.resolve(COPY_STARTER_RESULTS.created));
+    // The person has moved on: a late first copy must not pull them to it, nor leave a note
+    // that a later visit to the program page would read as "copied".
+    expect(push).not.toHaveBeenCalled();
+    expect(takeArrival(COPY_ID)).toBeNull();
+  });
+
+  it('a second tap after a refusal clears the alert while it is out, so the same refusal is read again', async () => {
+    const second = deferred<CopyStarterResult>();
+    const { copyStarter } = mount(
+      vi
+        .fn<(input: { clientId: string }) => Promise<CopyStarterResult>>()
+        .mockResolvedValueOnce(COPY_STARTER_RESULTS.refused)
+        .mockReturnValueOnce(second.promise),
+    );
+    fireEvent.click(button());
+    await waitFor(() => expect(alert().textContent).toBe(COPY.failed));
+    fireEvent.click(button());
+    expect(copyStarter).toHaveBeenCalledTimes(2);
+    // Pending: the old refusal is gone and the button no longer names it.
+    expect(button().textContent).toBe(COPY.copying);
+    expect(alert().textContent).toBe('');
+    expect(button().getAttribute('aria-describedby')?.split(' ')).not.toContain(alert().id);
+    await act(async () => second.resolve(COPY_STARTER_RESULTS.refused));
+    expect(alert().textContent).toBe(COPY.failed);
   });
 
   it('an unknown reason word is retry (the result is typed, not parsed)', () => {
