@@ -97,7 +97,7 @@ chunk 2w PR that makes it false.
 
 ### PR 1: what Amendment 7 records
 
-The spec's § What this replaces lists the positions. The amendment says each as a rule, and settles eleven cases, which S6 turns into tests:
+The spec's § What this replaces lists the positions. The amendment says each as a rule, and settles twelve cases, which S6 turns into tests:
 
 | Case                                                                                                                | Answer                                                                   |
 | ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
@@ -112,6 +112,7 @@ The spec's § What this replaces lists the positions. The amendment says each as
 | Its workout is removed from its program with a set already logged                                                   | The set and the replacement stand, and its other rows take no more ✓     |
 | A workout is moved past what becomes the last day, by Take off or by archiving, even if put on again on a later day | It is owed nowhere, and the old day stays neutral                        |
 | The same, and the athlete is put on again the same day                                                              | The assignment is reopened, and the moved workout is owed on its new day |
+| The same, but the start was dated today, so Take off removed it                                                     | A new assignment; the workout is due on its home day                     |
 
 It also states the household zone change's locks (Delta 1, item 17) and that `settled` belongs to
 excusals only.
@@ -309,6 +310,10 @@ two findings were new:
 | Correctness                       | A Put on the same day reopens the assignment, so the moved workout does come back                                                                                                                                                                                  | **Holds.** 27 and its own case row                                                                                                                                                                              |
 | Security, from privacy's question | The 14-day line goes with the account of the Admin who acted, and the text said it stays                                                                                                                                                                           | **Holds.** Said in § Confirm it's you and the Risks; S7 adds the operator's step. Keeping the row without its login was not taken: it is new erasure behavior, and in a small group it still points at a person |
 | All three                         | Nits: a first zone needs no sign-in; the list of confirmed actions; sign-out and what the kept form holds; the caller's own id beside the list; one clock reading; which writers move the version; a removed replacement's other rows; the purge against `expired` | **Fixed**                                                                                                                                                                                                       |
+
+**The check of those fixes, on `66f9351b1`.** Security and correctness read that diff only. One finding was new, from
+security: GR11 cleared the kept form at sign-out, and the trip to sign in again begins with one. **Holds,** fixed in GR11.
+Two one-line notes are fixed too: what the operator's message leaves out, and a start dated today.
 
 **`ID-1`'s six keep-open items, for what F0 freezes:** (1) no shape ties a login to an athlete. (2) A write's role check
 lives in the scope module (item 23). (3) Only the resolver relies on one household per person. (4) No key joins an
