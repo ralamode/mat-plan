@@ -154,13 +154,16 @@ interface GlobalRow {
 /** The global movements by slug. */
 type GlobalSnapshot = ReadonlyMap<string, GlobalRow>;
 
-/** A digest of every global movement and of their join rows. */
+/**
+ * A digest of every global movement and of their join rows. `ctid` moves when a row is rewritten with
+ * the same values, which its text alone cannot show: `now()` never moves inside one transaction.
+ */
 async function globalDigest(exec: Exec): Promise<string> {
   const parts: string[] = [];
   for (const query of [
-    sql`SELECT md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), '')) AS d FROM movements t WHERE t.household_id IS NULL`,
-    sql`SELECT md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), '')) AS d FROM movement_equipment t JOIN movements m ON m.id = t.movement_id WHERE m.household_id IS NULL`,
-    sql`SELECT md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), '')) AS d FROM movement_muscles t JOIN movements m ON m.id = t.movement_id WHERE m.household_id IS NULL`,
+    sql`SELECT md5(coalesce(string_agg(t.ctid::text || t::text, '|' ORDER BY t::text), '')) AS d FROM movements t WHERE t.household_id IS NULL`,
+    sql`SELECT md5(coalesce(string_agg(t.ctid::text || t::text, '|' ORDER BY t::text), '')) AS d FROM movement_equipment t JOIN movements m ON m.id = t.movement_id WHERE m.household_id IS NULL`,
+    sql`SELECT md5(coalesce(string_agg(t.ctid::text || t::text, '|' ORDER BY t::text), '')) AS d FROM movement_muscles t JOIN movements m ON m.id = t.movement_id WHERE m.household_id IS NULL`,
   ]) {
     parts.push(rowsOf<{ d: string }>(await exec.execute(query))[0].d);
   }

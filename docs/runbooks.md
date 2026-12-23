@@ -1052,7 +1052,8 @@ gh run list --workflow ci.yml --commit "$MAIN" --json conclusion,status
   finds it empty and exits 0 with a warning, writing nothing ("Rotate or rename the production
   database secret", below). Until it is deleted, the rule is only written down. The cut-off is two
   commits: `OPS-2` PR 1 (no household or athlete) and `CAT-3` A2 (no legacy movements).
-  `workflow_dispatch` is safe: it runs `main`.
+  Since `CAT-3` A3 a re-run of **any** older run also writes that commit's library back over newer
+  corrections. `workflow_dispatch` is safe: it runs `main`, and it repairs such a re-run.
 - **Hand-run a seed only from a freshly fetched `origin/main`** ("Manually re-seed", above). The
   exceptions run on a Neon **child branch** that is deleted afterwards, never on production or on the
   restore branch itself: the pre-merge rehearsals of `CAT-3` A2-ii and A3, from the PR's head
@@ -1756,8 +1757,10 @@ own procedure first, or the household is not restored).
 run `db:migrate` with that child's string inline, add the child's own `source:` line, and read from
 the child (it keeps its parent's expiry). **Global join rows that differ** (`… rows … name a different
 row`): the library was corrected after the branch was cut. On a child of the held branch run
-`db:migrate`, then `db:seed` with no `SEED_FIXTURES`, both from this checkout and with the child's string
-inline; add the child's own `source:` line and read from the child. If the branch is older than a
+`db:migrate`, then `db:seed` with no `SEED_FIXTURES`, both from a checkout of the commit the newest green
+`migrate.yml` run names (an older library would leave the rows different). Read the child's string into its
+own variable (`read -rs CHILD_DB`) and pass it inline as `DATABASE_URL_UNPOOLED="$CHILD_DB"`, never
+`$PROD_DB`; `unset CHILD_DB` after. Add the child's own `source:` line and read from the child. If the branch is older than a
 tracking-type correction in the corrections README's **Applied** column, run that correction on the
 child before its seed, which would otherwise skip those rows. If the refusal stays, stop: a row really
 does name something else. A jsonb `'null'`: normalise it on such a child. A
