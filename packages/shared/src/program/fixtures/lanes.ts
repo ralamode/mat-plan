@@ -51,7 +51,15 @@ export const LANE_BLOCKS = {
   /** Lane P (the program pages). */
   'lane-p': { mutations: [[740, 749]], ordinals: [[21000, 21999]], athletes: [[30, 39]] },
   /** Lane O (onboarding). */
-  'lane-o': { mutations: [[750, 754]], ordinals: [[22000, 22499]], athletes: [[40, 44]] },
+  'lane-o': {
+    mutations: [
+      [750, 754],
+      // 1010–1014: board, 2026-12-23
+      [1010, 1014],
+    ],
+    ordinals: [[22000, 22499]],
+    athletes: [[40, 44]],
+  },
   /** PRIV-3 (erasure), whose block grew three times by appending (860–869: board, 2026-12-09). */
   erasure: {
     mutations: [

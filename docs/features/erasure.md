@@ -162,6 +162,9 @@ erasure graph".
   and R4 proofs (`verify/erasure.ts`) plant the legacy rows they delete or count with
   `plantLegacyGlobals` (`verify/harness.ts`), inside their own rolled-back transaction.
 
+- **The no-database-name refusal is proved for the erasures only.** `create-household`'s own case left
+  `verify/erasure.ts` when 13+ PR 5b retired that correction: it refuses every run (`verify.ts` (6h)).
+
 - **A proof of a session setting must reset it first.** Every migration ends with a session-level
   `SET` of both timeouts and PGlite has one session, so whatever the last migration chose would be
   every later proof's starting point, and a check that reads them back would pass when they happen to

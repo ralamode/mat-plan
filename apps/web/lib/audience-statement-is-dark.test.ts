@@ -97,14 +97,22 @@ describe("the adult's 13+ statement has one writer and no reader", () => {
     const namers = sources
       .filter((f) => codeMentions(join(REPO, f), BY_HAND))
       .filter((f) => !f.startsWith('packages/db/scripts/'));
-    // The type's own declaration, and nothing else in that file.
+    // In that file: the type's own declaration, and the insert's refusal of any other kind (13+ PR
+    // 5b), so a kind the type does not list cannot bind a member with no statement unnoticed.
     expect(namers).toEqual([WRITER]);
-    const declared = code(join(REPO, WRITER)).match(new RegExp(BY_HAND, 'g'));
-    expect(declared).toHaveLength(1);
+    const source = code(join(REPO, WRITER));
+    const start = source.indexOf('export async function insertHouseholdMember(');
+    const end = source.indexOf('\n}', start);
+    expect(start).toBeGreaterThan(-1);
+    const count = (text: string) => text.match(new RegExp(BY_HAND, 'g'))?.length ?? 0;
+    expect(count(source.slice(0, start) + source.slice(end)), 'the type, once').toBe(1);
+    expect(count(source.slice(start, end)), 'the unknown-kind guard, once').toBe(1);
   });
 
   it("only setup records a tick (`kind: 'ticked'`)", () => {
-    const TICKED = /\bkind:\s*'ticked'/;
+    // The value alone, not the `kind: 'ticked'` pair: a comment, a ternary or a shorthand `kind`
+    // between the two would hide a recorded tick from a pattern that needs both (13+ PR 5b).
+    const TICKED = /'ticked'/;
     const namers = sources.filter((f) => codeMentions(join(REPO, f), TICKED)).sort();
     expect(
       namers,
@@ -113,6 +121,20 @@ describe("the adult's 13+ statement has one writer and no reader", () => {
       'packages/db/scripts/verify/setup.ts',
       WRITER,
       'packages/db/src/writers/setup/setup-household.ts',
+    ]);
+  });
+
+  it("no script records a tick through setup's writer", () => {
+    // A script that called `setupHousehold` with the current version would record a tick nobody made,
+    // and the scan above would stay green (13+ PR 5b). Only the two harnesses that prove setup call it.
+    const SETUP_WRITER = /\bsetupHousehold\b/;
+    const callers = sources
+      .filter((f) => f.startsWith('packages/') && f.split('/')[2] === 'scripts')
+      .filter((f) => codeMentions(join(REPO, f), SETUP_WRITER))
+      .sort();
+    expect(callers, 'A script binds by hand; only the setup proofs may call setup').toEqual([
+      'packages/db/scripts/concurrency/setup.ts',
+      'packages/db/scripts/verify/setup.ts',
     ]);
   });
 });

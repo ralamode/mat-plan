@@ -326,9 +326,9 @@ flowchart LR
 ```
 
 0. **Prepare.** Answer the Neon unknowns below and write them into the runbook. Start a timer.
-1. **Create the throwaway household** with `create-household-2026-11-17` and a second sign-in account
-   of the maintainer's; log a few rows through the app. Its name is not a person's. The correction
-   prints counts only, so its id comes from one read-only lookup through the second account's live
+1. **Create the throwaway household** in the app: admit a second sign-in account of the maintainer's
+   and set the group up there, the 13+ tick included (`create-household-2026-11-17` did this until 13+
+   PR 5b retired it); log a few rows. Its name is not a person's. Its id comes from one read-only lookup through the second account's live
    membership (`households.public_id` joined to `household_members` on that account's
    `clerk_user_id`, `deleted_at IS NULL`, in the runbook's read-session shape), pasted once into
    `read -rs`, never retyped; the scrollback is cleared after.

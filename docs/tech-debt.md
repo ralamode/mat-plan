@@ -15,18 +15,6 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
-### `create-household`'s Applied row says `pending` after it has run (added 2026-12-23, the by-hand group setup's review)
-
-- **What & why it's debt:** the corrections register's Applied column (`packages/db/scripts/corrections/README.md`,
-  § Applied) is a date, `pending`, or `standing — never dated`, and is "the only record". The
-  `create-household-2026-11-17` row still says `pending`, though the fresh start ran it, and the
-  by-hand group setup (runbooks.md) now runs it on request. A date there would publish the day one
-  family's group was made, so the runbook leaves the row alone.
-- **Impact:** the register claims a correction that has run has not.
-- **Proposed fix:** make the row `standing — never dated`, as the erasure rows are, and add "and no
-  date" to the paragraph under the table that says it records neither target nor count.
-- **Severity:** low (a stale record; no wrong write).
-
 ### Keeping an adult's 13+ statement after they leave is not weighed against "another adult can delete their own data" (added 2026-12-17, the 13+ statement plan's re-check)
 
 - **What & why it's debt:** D4 keeps the statement on a removed adult's hidden membership until the
@@ -37,17 +25,6 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Proposed fix:** record the question for `DEL-1`'s removal writer, or ask the maintainer with
   the plan's other open questions.
 - **Severity:** low (no writer exists yet).
-
-### The create-household correction's refusal does not say what it reads to know the tick has shipped (added 2026-12-17, the 13+ statement plan's re-check)
-
-- **What & why it's debt:** D3, decided 2026-12-17 as recommended, has `create-household` refuse
-  once the setup tick ships (its own PR, 13+ PR 5b), but the plan does not say what the correction reads to know
-  that (for example, that a create admission has been used). The plan's text of the rejected
-  alternative also named only the notice, not spec § Delta 10 item 4 or `SECURITY.md`; moot now
-  that it is rejected.
-- **Impact:** PR 5b picks the trigger without a recorded reason.
-- **Proposed fix:** PR 5b names the trigger in its plan and tests the refusal on it.
-- **Severity:** low.
 
 ### The temporary Christmas lights are still in the tree after the season (added 2026-12-17)
 

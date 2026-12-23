@@ -365,7 +365,7 @@ export type MemberStatement =
  *
  * `statement` is required, so every caller says which case it is. `ticked` writes the version and the
  * time by the database's clock, in this one insert; `byHand` leaves both NULL, a visible "nobody
- * ticked". A version that is not the current one throws: the writer refuses it before this point, so
+ * ticked". Any other kind throws before the insert. A version that is not the current one throws: the writer refuses it before this point, so
  * reaching here with one is a programmer error. The values are named one by one, never spread from
  * `row`: a wider object could carry the statement's columns past the argument. Nothing is returned.
  */
@@ -375,6 +375,11 @@ export async function insertHouseholdMember(
   row: { publicId: string; clerkUserId: string; role: HouseholdRole },
   statement: MemberStatement,
 ): Promise<void> {
+  // Only `byHand` means "nobody ticked". A kind the type does not list (reachable only through a
+  // cast) would otherwise bind a member with no statement and no error (13+ PR 5b).
+  if (statement.kind !== 'ticked' && statement.kind !== 'byHand') {
+    throw new Error('insertHouseholdMember: the 13+ statement kind is neither ticked nor by hand');
+  }
   if (statement.kind === 'ticked' && !isCurrentAudienceStatement(statement.version)) {
     throw new Error('insertHouseholdMember: the 13+ statement version is not the current one');
   }

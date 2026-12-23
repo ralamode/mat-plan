@@ -697,7 +697,7 @@ gantt
   Chunk 2w - household setup writer (slice 2)          :crit,   w2h, after ts md, 1d
   PURGE-1 plan - the scheduled purge                   :done,   pg1p, 2026-12-11, 1d
   Lane O - setup and not-linked-yet screens (5a)       :crit, active, o5, after ga lanes, 4d
-  Slice 2 - the contract owner's integration PR        :crit,   s2i, after w2h o5 a13t, 12h
+  Slice 2 - the contract owner's integration PR        :crit, done, s2i, after w2h o5 a13t, 12h
   Contract owner - e2e admission seam (lane O's O-7)   :crit,   seam, after w2h, 12h
   Lane O - O3's test                                   :active, o3t, after lanes, 1d
   Slice 2 - lane O's e2e over the live screens         :crit,   s2e, after s2i seam, 12h
@@ -712,7 +712,7 @@ gantt
   Chunk 1 - migration (e)                              :        me, after a13m c03, 1d
   13+ - screen copy, Group and Admin                   :        a13c, after a13n a13m, 1d
   13+ - the setup tick, with the setup screen          :done,   a13t, after a13n a13m o5, 1d
-  13+ - create-household refuses, after the tick       :        a13r, after a13t, 12h
+  13+ - create-household refuses, after the tick       :active, a13r, after a13t, 12h
   Chunk 1 - migrations (f) to (k), behind the writers  :        m1b, after w2d w2x me a13m, 3d
   Chunk 1 - migrations (l) and (m), if adopted         :        mlm, after m1b, 1d
   Lane L - the day page, two seats (3a)                :active, l3, after ga lanes, 8d

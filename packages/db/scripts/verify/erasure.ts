@@ -32,7 +32,6 @@ import { stripComments } from '../../../shared/src/test-support/comments';
 import { schema, type Database } from '../../src/client';
 import {
   CORRECTIONS,
-  CREATE_HOUSEHOLD_NAME,
   DELETE_LEGACY_MOVEMENTS_NAME,
   ERASE_ATHLETE_NAME,
   ERASE_HOUSEHOLD_NAME,
@@ -43,7 +42,6 @@ import {
   REMOVE_PROGRAMS_NAME,
   REMOVE_WORKOUT_NAME,
 } from '../corrections/registry';
-import { CREATE_HOUSEHOLD_ACCOUNTS_ENV } from '../corrections/accounts';
 import {
   ATHLETE_ID_TAIL_LENGTH,
   ATHLETE_RUNBOOK_AFTER,
@@ -4740,20 +4738,8 @@ async function verifyOneShotErasure(): Promise<void> {
     );
   });
 
-  // RC's half of the no-path gap: create-household refuses a URL that names no database.
-  await withEnv(
-    {
-      DATABASE_URL: undefined,
-      DATABASE_URL_UNPOOLED: `postgres://u:p@${REHEARSAL_DB_HOST}`,
-      [CREATE_HOUSEHOLD_ACCOUNTS_ENV]: 'user_verifyr0nopath',
-    },
-    () =>
-      assert.rejects(
-        correctionNamed(CREATE_HOUSEHOLD_NAME).run(db as unknown as Database, false),
-        /names no database/,
-        'CAT-3 R0: create-household refuses a target URL that names no database',
-      ),
-  );
+  // RC's half of the no-path gap (create-household refusing a URL that names no database) went
+  // with its body: 13+ PR 5b retired it, and it now refuses every run (verify.ts (6h)).
   console.log(
     '✓ CAT-3 R0: the one-shot erasure runs against production only, once, tied to its dry run, and prints counts only',
   );

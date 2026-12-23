@@ -10,10 +10,6 @@ import { describe, it } from 'vitest';
  * lines live here.
  */
 
-describe('the 13+ statement: owed by the create-household correction (13+ PR 5b)', () => {
-  it.todo('create-household refuses once the setup tick ships, on a trigger the PR names');
-});
-
 describe('the 13+ statement: owed by the join writer, when it is built', () => {
   it.todo("the joining adult's membership insert writes the current version and now()");
   it.todo('a join with a version that is not the current one is refused, and writes no row');

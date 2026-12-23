@@ -120,7 +120,7 @@ try {
   if (cause) console.error(`  cause: ${cause instanceof Error ? cause.message : String(cause)}`);
   // The stack, so a crash in a correction's own code is locatable (an unhandled rejection used to
   // print it). ⚠️ A stack starts with the message, so it is only as safe as the message: a
-  // correction whose input is personal data (`create-household-…`) rethrows through
+  // correction whose input is personal data (the erasure recheck's account list) rethrows through
   // `corrections/redact.ts`, whose errors carry counts, a SQLSTATE and a constraint name only.
   if (err instanceof Error && err.stack) console.error(`\n${err.stack}`);
   console.error('');
