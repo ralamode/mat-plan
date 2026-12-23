@@ -239,7 +239,7 @@ describe('Move day, over the preview fake (BETA1-G1 P2a)', () => {
       },
     ]);
     // A first move: the fake's re-read carries `canMoveBack`, so the page offers Move back (P2b).
-    const said = { name: NAME, workout: 'Heavy B', from: 'today', to: 'tomorrow' };
+    const said = { name: NAME, workout: 'Heavy B', from: 'today', to: 'tomorrow' } as const;
     await waitFor(() =>
       expect(status()).toBe(`${movedLineText(said)} ${atTheBottomText(MOVE_BACK_COPY.moveBack)}`),
     );
