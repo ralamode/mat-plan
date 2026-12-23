@@ -2870,10 +2870,11 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   name, ticks the statement and joins as an owner (D17). The plan and 6 PRs:
   [plan](./plans/beta1-join.md).
   - **Acceptance:** a second adult joins by invitation; the invite is for one address, works once and
-    expires after 7 days; an admin can send it again or cancel it; sending and cancelling need a recent
-    sign-in, shared with `DEL-1`; the joiner's statement is stored with their membership; erasing the
+    expires after 7 days; an admin can cancel it; the invited adult sees who invited them; sending needs
+    a recent sign-in, shared with `DEL-1`; the group can see that an admin joined, and when; the joiner's statement is stored with their membership; erasing the
     group leaves no invite here or at Clerk.
-  - **Waits on:** the first invite, the Admit screen's core and recent-sign-in check.
+  - **Waits on:** the first invite, the Admit screen's core and recent-sign-in check; turning inviting
+    on also waits for a correction that removes a member (`MANUAL-1` row A4).
     **Gates:** "Widen to 3–5".
   - **Not here:** the Member role, removing or leaving in the app and the audit record (gate 2); a
     stranger asking to join (`INVITE-1`); a second group for one adult (`ID-1`).
