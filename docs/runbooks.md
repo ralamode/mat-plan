@@ -1697,48 +1697,21 @@ own procedure first, or the household is not restored).
 2. **Attach compute to the held branch**, for this sitting only. Reset the branch's password if Neon
    allows it on the branch alone; if it is shared with production and cannot be, rotate production's
    password after the sitting (§ "Rotate a secret").
-3. **The ledger's marks, then its export.** On the household's entry add `source: <endpoint label>`, read
+3. **The ledger, read where it is: make no copy of it** _(maintainer, 2026-12-23)_. It is a plain file
+   outside the repository and any synced or backed-up folder, and the runner opens it only to read.
+   It holds every household's entries, addresses included, and the runner must check all of them. (If
+   it ever moves to an app or a vault, stop: never save it to a file for this. The runner also reads
+   standard input, `RESTORE_LEDGER=/dev/stdin`, and this step is rewritten for that first.) Read it
+   top to bottom, as "How an entry is written" → Backfill says. On the household's entry add `source: <endpoint label>`, read
    from **the held branch's own** console page (the `ep-…` id alone, never `-pooler`). Once the
    request is verified as "Who may ask" says (the entry's `Requester:` line first), mark the
    household's line `reversing`, and write the date and how it was confirmed in the entry's
    Reversal field, on lines of their own: never on the `target:` line, which the reader refuses
-   unless it is exactly `target: household <public_id> reversing`. Both marks go on the ledger itself:
-   the export is a copy for the runner, never the place a mark is made.
-
-   **The export holds three kinds of line and nothing else:** every entry's heading, `target:` line
-   and `source:` line, other households' included. The runner checks every `target:` line, so an entry
-   is never left out; it needs no address, account or other field, so none is copied
-   _(maintainer, 2026-12-23)_. First read the ledger top to bottom, as "How an entry is written" →
-   Backfill says. Then, in the shell step 4 uses, paste one line at a time. The two `read` lines take
-   full paths (no `~`, no quotes): the ledger's, then a **new** file's, outside the repository and any
-   synced or backed-up folder. The third line writes the export, and refuses a file that already exists.
-
-   ```sh
-   read -r LEDGER
-   read -r RESTORE_LEDGER
-   (umask 077; set -C; grep -E '^(### Ledger entry|target: |source: )' "$LEDGER" > "$RESTORE_LEDGER")
-   ```
-
-   **Compare the counts before the dry run.** These print, in order: entry headings in the ledger, and
-   in the export; target lines in the ledger, and in the export; lines in the export holding an `@`.
-
-   ```sh
-   grep -Eic '^[^a-z0-9]*###|ledger[^a-z0-9]*entry' "$LEDGER"
-   grep -c '^### Ledger entry' "$RESTORE_LEDGER"
-   grep -Ei '^[^a-z]*targets?([^a-z]|$)|[0-9a-f-]{32,36}[^0-9a-z]+(removed|renamed|pending|reversing|reversed)' "$LEDGER" | grep -Eivc '^[^a-z]*target host'
-   grep -c '^target: ' "$RESTORE_LEDGER"
-   grep -c '@' "$RESTORE_LEDGER"
-   ```
-
-   🔴 **The first four must be one same number, not 0, and the last must be 0.** Anything else: stop.
-   The ledger's two counts also find a heading or target line that is mistyped or indented, which the
-   export leaves out; the runner cannot refuse a line it never sees, so a mismatch ignored here can
-   bring back something a deletion removed. Correct the line in the ledger, delete the export and
-   write it again. Do the same after any later change to the ledger (a mark, a remedy's `source:` line).
-
+   unless it is exactly `target: household <public_id> reversing`. Save the
+   ledger, as plain text, after every change to it and before each run below.
 4. **One shell.** Read each value by hidden prompt and pass it inline, never `export`ed: the
    household's `public_id` from the ledger; the held branch's direct string; production's direct
-   string. `RESTORE_LEDGER` is already set, by step 3. No comment goes inside these blocks (see "Delete a household",
+   string; the ledger's own full path (no `~`, no quotes). No comment goes inside these blocks (see "Delete a household",
    step 2). Paste the lines **one line at a time**, pressing Enter after each, then the value at the
    blank prompt: pasted as a block, `read -s` reads nothing and the variable stays empty.
 
@@ -1746,31 +1719,33 @@ own procedure first, or the household is not restored).
    read -rs RESTORE_HOUSEHOLD_PUBLIC_ID
    read -rs RESTORE_SOURCE_URL
    read -rs PROD_DB
+   read -rs RESTORE_LEDGER
    ```
 
 5. **Dry run.** The header must show the held branch as `source:`, production as `target:` and
    `production pin: yes`; then every table `match`, the memberships it skipped, and the ledger entry.
-   Its count of `other mention(s)` is always 0, because the export carries no other field: it does
-   not say that no other entry names something of the household's.
 
    ```sh
    RESTORE_HOUSEHOLD_PUBLIC_ID="$RESTORE_HOUSEHOLD_PUBLIC_ID" RESTORE_SOURCE_URL="$RESTORE_SOURCE_URL" DATABASE_URL_UNPOOLED="$PROD_DB" RESTORE_LEDGER="$RESTORE_LEDGER" pnpm --filter @mat-plan/db db:restore-household
    ```
 
+   ⚠️ Reading the ledger in place has not been through a full restore yet (Drill log).
+
 6. **`--apply`** (the same line, with `--apply` at the end). It prints `✓ restored: committed at
 <time>`. **Then run the dry run again: it must refuse "already holds the household".** Only then
    mark the line `reversed`, with that time. A failure that is not a refusal has an unknown outcome:
    the line stays `reversing` until a dry run settles it ("already holds" means it committed).
-7. **Remove compute from the held branch**, delete the ledger export and any child branch cut for a
-   remedy (below), lift the freeze, and run
-   `unset RESTORE_HOUSEHOLD_PUBLIC_ID RESTORE_SOURCE_URL PROD_DB LEDGER RESTORE_LEDGER`. Clear the scrollback.
+7. **Clean up, also when the sitting stops early.** Remove compute from the held branch, delete any
+   child branch cut for a remedy (below), and lift the freeze. 🔴 **Never delete the file
+   `RESTORE_LEDGER` names: it is the ledger.** Then run
+   `unset RESTORE_HOUSEHOLD_PUBLIC_ID RESTORE_SOURCE_URL PROD_DB RESTORE_LEDGER`. Clear the scrollback.
 8. **Review the corrections** in the **Applied** table dated after the branch's cut, one by one:
    the table holds dates, not scopes. A data fix whose scope is every household is re-run from its
    dry run. `household-claim`, `create-household` and every erasure are **never** re-run here.
 
 **Remedies for two refusals.** A **`source:`** journal that differs: cut a child of the held branch,
-run `db:migrate` with that child's string inline, add the child's own `source:` line to the ledger,
-export it again (step 3), and read from the child (it keeps its parent's expiry). A jsonb `'null'`: normalise it on such a child. A
+run `db:migrate` with that child's string inline, add the child's own `source:` line, and read from
+the child (it keeps its parent's expiry). A jsonb `'null'`: normalise it on such a child. A
 `target:` journal that differs, before or after the copy, has no remedy here: production's schema
 moved, so the sitting stops and starts again at step 1.
 
@@ -2188,7 +2163,7 @@ below (a request it refuses is never recorded), with who asked:
 `Requester: maintainer` for the maintainer's own household. Never a name. A restore reads it (§
 "Restore one household from a Neon branch" → Who may ask). Record **the requester's address** too
 (the ledger's "Requester's address" field): the only address a restore is confirmed through, and
-written nowhere else: not in a restore sitting's ledger export, the ops notes or
+written in no other record of ours, not in the ops notes and not in
 the corrections table. **Issue no new admission
 for this household while the request is open.**
 
@@ -2853,9 +2828,8 @@ per-household restore **replays this ledger before the data is served.**
 
 #### How an entry is written
 
-`OPS-3`'s restore reads an export of the ledger's headings, `target:` and `source:` lines (§ "The
-sitting", step 3) as text (`packages/db/scripts/restore/ledger.ts`) and refuses a file it cannot read
-exactly, so every entry at every grain (this section, the athlete's and the
+`OPS-3`'s restore reads the ledger file as text (`packages/db/scripts/restore/ledger.ts`) and refuses
+a file it cannot read exactly, so every entry at every grain (this section, the athlete's and the
 item's) is written this way:
 
 - **The file is plain lines.** Each entry opens with the line `### Ledger entry`, optionally
@@ -2921,7 +2895,8 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
   branch is deleted (step 7), recorded as "Address removed"; for a request that never reaches the
   apply, when it is cancelled: with the entry, or, for one `cancelled after the (d) repoint` (whose
   entry stays for its branch), from the entry at the cancel, since a household never erased has
-  nothing to restore. The sitting's ledger export (§ "The sitting", step 3) does not copy it. A restore and its bind finish inside the branch's
+  nothing to restore. A restore sitting reads the ledger where it is and
+  makes no copy of the address (§ "The sitting", step 3). A restore and its bind finish inside the branch's
   window; a restored household not yet bound when it ends is erased again, or the maintainer
   decides. **A request whose re-confirmation goes unanswered lapses** 7 days after it was sent:
   nothing is deleted, the entry and its address go, and the requester is told _(maintainer, 2026-12-17, erasure-40)_. A request paused by another owner's or an adult athlete's
@@ -2943,7 +2918,7 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
   `cleared: <date>` against the answer, as the hand program case does; then 7 days and 6 hours after
   that apply), or that copy is removed, or the household withdraws the answer (then deleted at once,
   or 7 days and 6 hours after the entry's own apply if that is later), or the household is erased
-  (its copies go with it; then deleted with the household's own entry, never before it). This holds
+  (its copies go with it; then deleted with the household's own entry, never before it). **If the household is then put back, the answer stands again**: the entry is not deleted with the household's `reversed` one, but kept as if the household had never been erased, until the name is cleared, the copy is removed or the answer is withdrawn _(maintainer, 2026-12-23)_. This holds
   every such entry written since `PRIV-3` 3b-ii (2026-12-10): none is deleted by date while its
   answer waits _(maintainer, 2026-12-10, `lane/erasure/3c-retention`)_. ⚠️ **The hold has no date
   limit** while `clear-copy-names` is not built: it stays open until 3c-iii ships _(maintainer,
