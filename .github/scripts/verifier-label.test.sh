@@ -22,6 +22,12 @@ if [ "$const" = 'verifier-change' ] && grep -qx "LABEL='$const'" "$here/verifier
 else
   bad "verifier-label.sh's LABEL differs from VERIFIER_LABEL ($const)"
 fi
+max="$(node --input-type=module -e "import('$here/verifier-paths.mjs').then(m => process.stdout.write(String(m.FILES_API_MAX)))")"
+if [ "$max" = 3000 ] && grep -qx "FILES_API_MAX=$max" "$here/verifier-label.sh"; then
+  ok "verifier-label.sh's FILES_API_MAX is verifier-paths.mjs's ($max)"
+else
+  bad "verifier-label.sh's FILES_API_MAX differs from verifier-paths.mjs's ($max)"
+fi
 # Importing the matcher runs nothing (the hook imports it).
 out="$(node --input-type=module -e "import('$here/verifier-paths.mjs')" </dev/null 2>&1)"
 if [ -z "$out" ]; then ok "importing verifier-paths.mjs runs no main()"; else bad "importing verifier-paths.mjs printed" "$out"; fi
@@ -44,6 +50,7 @@ jobs:
   label:
     name: label
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: write
@@ -94,6 +101,10 @@ probe_yml "an unpinned checkout" 's/actions\/checkout@[0-9a-f]*/actions\/checkou
 probe_yml "an expression in the run line" 's/run: bash verifiers/run: bash ${{ github.head_ref }}verifiers/'
 probe_yml "a secret" 's/GH_TOKEN: \${{ github.token }}/GH_TOKEN: ${{ secrets.PAT }}/'
 probe_yml "a cache" append '      - uses: actions/cache@0123456789012345678901234567890123456789'
+probe_yml "no time limit" '/^    timeout-minutes:/d'
+probe_yml "a longer time limit" 's/timeout-minutes: 10$/timeout-minutes: 100/'
+probe_yml "cache-mode: write" 's/^permissions: {}/permissions: {}\
+cache-mode: write/'
 probe_yml "a setup step" append '      - uses: actions/setup-node@0123456789012345678901234567890123456789'
 probe_yml "an inline script" 's/run: bash verifiers\/.github\/scripts\/verifier-label.sh/run: |/'
 probe_yml "a second job" append '  other:'
@@ -154,6 +165,9 @@ run_case "a manifest" '[{"filename":"package.json"},{"filename":"apps/web/packag
 run_case "a manifest and the pinned commands" '[{"filename":"package.json"},{"filename":".github/scripts/gate-commands.json"}]' 2 label
 run_case "a file name that is a workflow command" '[{"filename":"::error::x\nwith newline"}]' 1 none
 run_case "a short file list" '[{"filename":"docs/x.md"}]' 3001 label
+docs_files() { jq -nc --argjson n "$1" '[range($n) | {filename: "docs/\(.).md"}]'; }
+run_case "a file list at the API's maximum" "$(docs_files 3000)" 3000 label
+run_case "one file under the maximum" "$(docs_files 2999)" 2999 none
 run_case "no files" '[]' 0 none
 run_case "PR_NUMBER not digits" '[]' 0 fail PR_NUMBER='7;x'
 run_case "GITHUB_REPOSITORY not owner/name" '[]' 0 fail GITHUB_REPOSITORY='o/r/../x'

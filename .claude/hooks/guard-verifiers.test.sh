@@ -117,6 +117,11 @@ pr '[]' 1 '["tmp/x.mjs",".claude/hooks/x.mjs"]'
 vg "merge a PR that renames a file out of a verifier path" "$wt" "gh pr merge 5 --match-head-commit $H" deny
 pr '[]' 3001 '["docs/x.md",null]'
 vg "merge a PR whose file list came back short" "$wt" "gh pr merge 5 --match-head-commit $H" deny
+docs_rows() { jq -nr --argjson n "$1" 'range($n) | ["docs/\(.).md", null] | tojson'; }
+pr '[]' 3000 && docs_rows 3000 >"$tmp/gh/files"
+vg "merge a PR whose file list is at the API's maximum" "$wt" "gh pr merge 5 --match-head-commit $H" deny
+pr '[]' 2999 && docs_rows 2999 >"$tmp/gh/files"
+vg "merge an ordinary PR one file under the maximum" "$wt" "gh pr merge 5 --match-head-commit $H" allow
 pr '["verifier-change"]' 1 '["docs/x.md",null]'
 rm -f "$tmp/gh/board.argv" && echo 0 >"$tmp/gh/board.rc"
 vg "merge a verifier PR the board approves (exit 0)" "$wt" "gh pr merge 5 --match-head-commit $H" allow
