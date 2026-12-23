@@ -150,7 +150,8 @@ $(cat "$tmp/log")"
 run_case "no verifier path" '[{"filename":"apps/web/a.tsx"},{"filename":"docs/x.md"}]' 2 none
 run_case "a verifier path" '[{"filename":"docs/x.md"},{"filename":".github/scripts/x.sh"}]' 2 label
 run_case "a rename out of a verifier path" '[{"filename":"tmp/x.sh","previous_filename":".claude/hooks/x.mjs"}]' 1 label
-run_case "a nested package.json" '[{"filename":"apps/web/package.json"}]' 1 label
+run_case "a manifest" '[{"filename":"package.json"},{"filename":"apps/web/package.json"},{"filename":"pnpm-workspace.yaml"}]' 3 none
+run_case "a manifest and the pinned commands" '[{"filename":"package.json"},{"filename":".github/scripts/gate-commands.json"}]' 2 label
 run_case "a file name that is a workflow command" '[{"filename":"::error::x\nwith newline"}]' 1 none
 run_case "a short file list" '[{"filename":"docs/x.md"}]' 3001 label
 run_case "no files" '[]' 0 none

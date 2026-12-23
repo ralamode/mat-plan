@@ -162,11 +162,18 @@ function mockCalls(path: string, text: string): { line: number; arg: ts.Expressi
 
 /**
  * The files whose replacement would hollow out the matrix: every literal path the verifier list names
- * under `apps/web` or `packages`. Read from that list, so the two cannot drift.
+ * under `apps/web` or `packages`, read from that list so the two cannot drift, and the ones a change to
+ * which no longer waits for the maintainer (docs/plans/dx-narrow-verifier-list.md).
  */
-const VERIFIER_FILES = read('.github/verifier-paths')
-  .split('\n')
-  .filter((l) => /^(?:apps|packages)\//.test(l) && !l.includes('*'));
+const VERIFIER_FILES = [
+  ...read('.github/verifier-paths')
+    .split('\n')
+    .filter((l) => /^(?:apps|packages)\//.test(l) && !l.includes('*')),
+  'apps/web/app/p/[profileId]/mutating-actions.ts',
+  'apps/web/tsconfig.json',
+  'packages/shared/tsconfig.json',
+  'packages/db/tsconfig.json',
+];
 
 /** The mocks in a module's test that replace part of the proof, or that cannot be read. */
 function mockFindings(module: string, text: string): string[] {

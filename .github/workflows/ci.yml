@@ -52,6 +52,13 @@ jobs:
           # uses fetch-depth: 0 on an 8.7MB repo, so this is precedent, not cost.
           fetch-depth: 0
 
+      # ── Gate commands (docs/plans/dx-narrow-verifier-list.md) ─────────────────
+      # The commands the manifests give CI match .github/scripts/gate-commands.json. Directly after the
+      # checkout, on every event: a later step (Squawk's `npx`) can run a pull request's code, which
+      # could rewrite this check. The self-test holds the position. Plain node + git, no install.
+      - name: Gate commands
+        run: node .github/scripts/check-gate-commands.mjs
+
       # ── The PR base, resolved once (docs/plans/ci-pr-base-merge-ref.md) ──────
       # The merge ref's first parent: the main this checkout was built from. NOT
       # the event payload's base SHA, which is main when the event was created and goes

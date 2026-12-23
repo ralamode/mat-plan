@@ -539,8 +539,8 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   [plan](../docs/plans/dx-21-action-checker.md)) is the fifth checker `verifiers.yml` runs, and the only
   one that reads the whole tree rather than the diff. It fails when an action could exist where the
   boundary tests do not look. It reads the **PR's** list (`apps/web/test/server-actions.json`) as data,
-  since `main`'s would be red on every PR that adds a module, so the list, the tests it feeds and the
-  files they rest on are verifier paths. It stops an omission or a shortcut, not a deliberate disguise
+  since `main`'s would be red on every PR that adds a module, so the list and the tests it feeds are
+  verifier paths; the configs they load under are not _(maintainer, 2026-12-22)_. It stops an omission or a shortcut, not a deliberate disguise
   (a module name assembled at run time), and it says nothing about actions inside a dependency. A
   Babel config is red wherever it sits: `next build` would apply it and the tests would not.
   ⚠️ `verifiers` has been enabled since 2026-12-18 and is **not yet a required check**: a change to one of
@@ -557,8 +557,8 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   [plan](../docs/plans/dx-verifier-integrity.md)). The feature-guide, catalog, status and
   hold-the-bar checks in `quality` run as the PR wrote them; `verifiers.yml` runs `main`'s copy of
   each against the PR's tree, read as data, so a PR that edits a checker no longer grades itself. A PR
-  that touches a path in `.github/verifier-paths` (every workflow, guard, hook and manifest,
-  Dependabot's included), or carries a skip label, waits on the `verifier-change` environment for the
+  that touches a path in `.github/verifier-paths` (every workflow, guard and hook; not the package
+  manifests, whose commands are pinned: the "commands" bullet below), or carries a skip label, waits on the `verifier-change` environment for the
   maintainer's approval; the run re-reads the head and labels after it, and fails on a moved head.
   - **Why its `pull_request_target` is safe, and what it must never gain:** it runs no file from the
     PR (no checkout of the PR, no install, no `pnpm`/`npx`, no setup-node), holds no secret and only
@@ -606,6 +606,17 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
     row). The one allow path is the board's approval record (`board.py pr <n> approved`), which any
     agent can write (plan review S1) and which names no head, so an approval outlives a later push. The
     boundary for all of them is the agents' own GitHub identity _(the maintainer's call, not built)_.
+- **The commands CI runs from the package manifests are pinned** (`check-gate-commands.mjs`,
+  [plan](../docs/plans/dx-narrow-verifier-list.md)). The manifests are not verifier paths, so a dependency
+  update waits for nobody _(maintainer, 2026-12-22)_. The guard compares their scripts, workspace names,
+  pnpm version and install-script list with `gate-commands.json`, which is a verifier path, and refuses
+  any manifest key or workspace-file line it does not know, the config files pnpm and npm obey, and a
+  committed `node_modules`. `quality` runs it directly after the checkout.
+  - **Accepted residuals.** A swapped dependency (an alias, an override, a lockfile edit) can replace the
+    program a pinned command starts _(maintainer, 2026-12-22)_. `dependabot.yml`, the diagram check's
+    lockfile and the test, TypeScript, Next and Vercel configs are held by review alone; a changed
+    `vitest.config.*` can pass the whole suite. `quality` runs
+    the PR's own copy, so a diff to the guard, its pin or its step waits as a verifier change. The two migration workflows, and the CI jobs other than `quality`, do not run it.
 - **Committed Claude Code settings** (`.claude/settings.json`): stricter than "only hooks that no-op
   under CI". The file is **hash-pinned**, so ANY change, even a CI-no-op hook, fails the review
   workflow until the pin is re-read and updated. See "CI / Actions secrets" above; it is the one
@@ -616,7 +627,8 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   under `node --permission`, able to read its own folder only, with `PATH` as its whole environment, a
   30-second limit and the text on stdin; writing, child processes and workers are denied, and
   `check-mermaid.test.sh` proves it on CI's Node. Nothing installs these packages but that job and one
-  command in the main checkout, from their own lockfile, with no install scripts. Run by hand instead
+  command in the main checkout, from their own lockfile, with no install scripts. That folder's scripts and
+  workspace file are pinned (`gate-commands.json`); its lockfile is not a verifier path. Run by hand instead
   (`pnpm … check`, for a tracked diagram: `docs/lessons.md`), the checker is **not** confined.
   - **Accepted residual:** Node's documentation offers its permission model as a limit on trusted code,
     not as protection from malicious code, so this narrows what a bad package can reach and is not a
