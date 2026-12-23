@@ -2850,7 +2850,7 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     invites) keep their own plans.
   - **Decided for Beta 1** _(maintainer, 2026-12-16;
     [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md))_: after the first invite, Beta 1
-    builds an operator Admit screen (3 PRs), deletion asked in the app (`DEL-1`, 7 PRs), the
+    builds an operator Admit screen (3 PRs, [plan](./plans/beta1-admit-screen.md)), deletion asked in the app (`DEL-1`, 7 PRs), the
     household rename with the name shown (2 PRs) and the second adult's in-app join, moved earlier
     from gate 2. Consent is superseded by the 13+ direction
     ([G1 spec § Delta 10](./specs/beta-1-g1-first-invited-family.md)). Each stopgap retires with its replacement (the inventory names the pairs). The other
