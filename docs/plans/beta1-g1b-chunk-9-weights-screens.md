@@ -42,7 +42,8 @@ and send.
 
 The spec's chunk 9 row, verbatim: _"L1, L2, L8, L9, L10, L12 (Detailed), L17 for G1b's weigh-in
 strings; P5, P6, P7"_, plus L7's first sentence (spec § Delta 7, decision 9) and L13's Detailed
-reference (spec :859 places L12/L13 in chunks 7 to 9). The criteria are the spec's § Acceptance
+reference (spec :859 places L12/L13 in chunks 7 to 9), and L11's optional weight (K9's
+`weight?`, the maintainer's answer, item 7). The criteria are the spec's § Acceptance
 criteria → Logging and Programs, as § Changed criteria last edited them. Done when:
 
 - each criterion below has the test the spec names, green on `main`;
@@ -72,11 +73,11 @@ The L criteria go to `day-page` and P5 to P7 to `programs-pages`. Lane L's two s
 file and owe no guide in common, so the desk may run lane L as one seat or two and places the
 sessions (board record `lane/g1b-weights-plan/shapes-answer`, item 5; `process/day-page-seats`).
 
-| Seat                    | Criteria                                     | May change                                                                                                                                                                 | Guide                |
-| ----------------------- | -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
-| L seat 1 · `day-page`   | L1, L2, L7 (one), L8, L9, L10; P5's day line | `apps/web/components/day/**` (including `weigh-in-copy.ts`); `apps/web/e2e/day-page.spec.ts`                                                                               | `day-page.md`        |
-| L seat 2 · `day-page-2` | L12 Detailed, L13 Detailed, L17              | In `app/p/[profileId]/`: the `bodyweight-*` files; `e2e/bodyweight-receipt.spec.ts`, `e2e/log-bodyweight.spec.ts` (four of these are not yet in the spec's lane list: R17) | None                 |
-| P · `programs-pages`    | P5, P6, P7                                   | `apps/web/components/program-builder/**`; lane P's pages under `app/programs/` (not the `actions*` files); `e2e/program-builder.spec.ts`                                   | `program-builder.md` |
+| Seat                    | Criteria                                                   | May change                                                                                                                                                                 | Guide                |
+| ----------------------- | ---------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------- |
+| L seat 1 · `day-page`   | L1, L2, L7 (one), L8, L9, L10, L11's weight; P5's day line | `apps/web/components/day/**` (including `weigh-in-copy.ts`); `apps/web/e2e/day-page.spec.ts`                                                                               | `day-page.md`        |
+| L seat 2 · `day-page-2` | L12 Detailed, L13 Detailed, L17                            | In `app/p/[profileId]/`: the `bodyweight-*` files; `e2e/bodyweight-receipt.spec.ts`, `e2e/log-bodyweight.spec.ts` (four of these are not yet in the spec's lane list: R17) | None                 |
+| P · `programs-pages`    | P5, P6, P7                                                 | `apps/web/components/program-builder/**`; lane P's pages under `app/programs/` (not the `actions*` files); `e2e/program-builder.spec.ts`                                   | `program-builder.md` |
 
 **`components/day/weigh-in-copy.ts` stays seat 1's edit**, as chunk 3a ruled: seat 2's new strings
 land there first, in W0, so seat 2 never waits on seat 1's queue.
@@ -93,16 +94,16 @@ None of these is on `main`. Where the spec fixes a name and its values, this pla
 Chunk 7's plan (#1166, not yet through its panel) proposes the rest; the desk relays them once they
 freeze (board record `lane/g1b-weights-plan/shapes-answer`, item 1).
 
-| Shape                                                                                                                                                    | Used by            | Status                                                                      |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | --------------------------------------------------------------------------- |
-| K8: the slots `pre-practice`, `post-practice`, `bedtime`; `WEIGH_INS_MODES = simple, detailed`; `FAR_WEIGHT = { times: 2, lb: 20, kg: 9, eachTimes: 2 }` | W4, D1, D2         | **fixed by the spec** (K8); placeholders as the prototype has them          |
-| K10: the answers `{ name, counts, weight?, basis? }` and the frozen counts-and-weight table                                                              | P7                 | **fixed by the spec** (K10's row; § Changed shapes' table)                  |
-| K1: `weight_time`, `weight_distance`; `OFFERED_TRACKING_TYPES` until K10's PR deletes it                                                                 | W1, P6, P7         | named by the spec; proposed, #1166                                          |
-| K2: the `load` and `added` slots (mass only); `kind` (`held`, `pack`, `vest`, `ankle`, `wrist`, `ankle_wrist`) and `basis` on both quantity tables       | W1–W5, P6          | proposed, #1166 (whether `basis` is stamped per row is the maintainer's D1) |
-| K3: `movements.load_class` (`LOAD_CLASSES`) and `movements.load_basis`, both nullable                                                                    | W1, W2, W4, P6, P7 | proposed, #1166                                                             |
-| The household's `weigh_ins_mode` (`simple` default)                                                                                                      | D1, D2             | proposed, #1166                                                             |
-| K5 (G1b) and the day read's weight members (R3)                                                                                                          | W1–W5              | pending g1f                                                                 |
-| Fixtures and fakes for each, in lanes L's and P's blocks (`fixtures/lanes.ts:30`), including R14's                                                       | every PR           | pending g1f                                                                 |
+| Shape                                                                                                                                                    | Used by            | Status                                                                                                                                 |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| K8: the slots `pre-practice`, `post-practice`, `bedtime`; `WEIGH_INS_MODES = simple, detailed`; `FAR_WEIGHT = { times: 2, lb: 20, kg: 9, eachTimes: 2 }` | W4, D1, D2         | **fixed by the spec** (K8); placeholders as the prototype has them                                                                     |
+| K10: the answers `{ name, counts, weight?, basis? }` and the frozen counts-and-weight table                                                              | P7                 | **fixed by the spec** (K10's row; § Changed shapes' table)                                                                             |
+| K1: `weight_time`, `weight_distance`; `OFFERED_TRACKING_TYPES` until K10's PR deletes it                                                                 | W1, P6, P7         | named by the spec; proposed, #1166                                                                                                     |
+| K2: the `load` and `added` slots (mass only); `kind` (`held`, `pack`, `vest`, `ankle`, `wrist`, `ankle_wrist`) and `basis` on both quantity tables       | W1–W5, P6          | proposed, #1166 (`basis` is stamped per row, nullable: the maintainer, 2026-12-23, board record `lane/g1b-data-plan/d1-basis-per-row`) |
+| K3: `movements.load_class` (`LOAD_CLASSES`) and `movements.load_basis`, both nullable                                                                    | W1, W2, W4, P6, P7 | proposed, #1166                                                                                                                        |
+| The household's `weigh_ins_mode` (`simple` default)                                                                                                      | D1, D2             | proposed, #1166                                                                                                                        |
+| K5 (G1b) and the day read's weight members (R3)                                                                                                          | W1–W5              | pending g1f                                                                                                                            |
+| Fixtures and fakes for each, in lanes L's and P's blocks (`fixtures/lanes.ts:30`), including R14's                                                       | every PR           | pending g1f                                                                                                                            |
 
 ## How a pending change stays out of the live app
 
@@ -124,6 +125,7 @@ W2 **and W4** are on `main`, and the add-weight and remove members only after W3
 | Remove the weight; Undo (L10)                                           | the same                                                                                             | the same                                                                     |
 | "+ Add another weigh-in", the named lines (L12)                         | the household reads Detailed (R7) and the writer takes the slots (R6)                                | R6's integration PR; a household reaches it once lane O's switch ships (R13) |
 | L13's Detailed reference                                                | the page passes it (R8)                                                                              | R8's integration PR                                                          |
+| The weight on "Add an extra" (L11)                                      | the page passes the extra's weight member (R18)                                                      | R18's integration PR, after W7                                               |
 | The day page's "Starts {program} on {date}" (P5)                        | the day read carries the next start (R9)                                                             | R9's integration PR                                                          |
 | Put on's later start and preview (P5)                                   | the page passes the latest allowed start and the preview read (R9)                                   | the same, so the day page tells the truth first                              |
 | ⋯ More on a builder item, its weight (P6)                               | the save accepts a prescribed weight (R10) **and** the day shows weight columns (R0 live)            | R10's integration PR, after R0's                                             |
@@ -153,6 +155,7 @@ Sizes exclude tests and docs.
 | W4  | L1   | The note before a far weight is kept                     | L9                      | W3b; R2, R12                  | ~250      |
 | W5  | L1   | Remove the weight, and Undo                              | L10                     | W4; R5                        | ~200      |
 | W6  | L1   | The day page names a program that starts later           | P5 (day line)           | W-0; R9                       | ~60       |
+| W7  | L1   | An optional weight on "Add an extra"                     | L11 (K9's `weight?`)    | W1; R18                       | ~120      |
 | D1  | L2   | Detailed weigh-ins: add another, every line              | L12 Detailed, L17       | W0; R6, R7, R8, R14           | ~320      |
 | D2  | L2   | The far-weigh-in note's Detailed reference               | L13 Detailed            | D1; R8                        | ~80       |
 | P5  | P    | Put on starts up to 56 days ahead, with a 7-day preview  | P5                      | R9, R15                       | ~300      |
@@ -160,8 +163,8 @@ Sizes exclude tests and docs.
 | P6  | P    | A weight on a bodyweight item in the builder             | P6                      | P7; R4, R10                   | ~280      |
 | We  | each | Each lane's e2e over its live screens, one PR per lane   | the lane's criteria     | each integration PR           | ~100 each |
 
-Thirteen build PRs (two of them under ~100 lines) and three e2e PRs, against the spec's 6 to 10 for
-chunk 9 (spec :2196). The panel added three (W3b, W6, and W0's wider string set), and the e2e PRs are
+Fourteen build PRs (two of them under ~100 lines) and three e2e PRs, against the spec's 6 to 10 for
+chunk 9 (spec :2196). The panel added three (W3b, W6, and W0's wider string set), the maintainer one (W7, item 7), and the e2e PRs are
 the milestone's slice rule. The overrun is recorded as a G1b's Delta line (§ Questions from round
 1, item 8).
 
@@ -192,7 +195,7 @@ right: {a}, then {b}" (`:3609`). Every weigh-in key joins `weigh-in-copy.test.ts
 `TRACKING_TYPE_FIELDS`: a loaded class shows its one built-in column, any other class none until ⋯
 More adds one, never more than two (the cap imported from R4, not retyped; the prototype's
 `FAMILY_WEIGHT`, `MAX_COLS`, `index.html:6244-6254`). A NULL load class reads as G1b's Delta says (K3;
-pending the maintainer, item 2); W1's fixtures include a NULL-class
+the maintainer's answer, item 2); W1's fixtures include a NULL-class
 `weight_reps` item with logged weights.
 
 - **Header and names.** The header shows the unit and the basis, "lb each" or "lb total" on a held
@@ -307,6 +310,28 @@ so a parent who has just put an athlete on for next month would put them on agai
 "Not on a program yet. Starts {program} on {date}." (`index.html:2381`, `:9208`) from R9's next
 start on the day read. P5's dialog goes live only once this does.
 
+### W7 · An optional weight on "Add an extra" (L11, K9's `weight?`)
+
+The maintainer put it in chunk 9 (2026-12-23, item 7). In the sheet (`add-extra-sheet.tsx`), an item
+whose class has a built-in weight column (W1's rule, a NULL-class weight-typed item included) gains
+one more field after sets and the amount, **optional**: "Weight (lb)" (`extra.weight`,
+`index.html:3519`, `:12046`), in the unit R18's option gives and with its basis in the label and the
+accessible name when it has one ("lb each"), decimal `inputmode`, at least 44 px, its own line at
+320 px. **It is never filled in**: an extra has no prescription and no earlier set, so the hint says
+nothing is recorded when it is empty.
+
+- **What it refuses:** a number that can't be read, or a weight with sets and the amount both empty,
+  "Fill in sets and the amount first; the weight goes with them." (`extra.err.weight`, `:3520`,
+  `:13918-13920`), on the field, focus there, as `submit`'s other errors do. One filled alone keeps
+  today's "Fill in both…". `readExtra` (`extra-values.ts`) owns the reading; the fields it names grow
+  by `weight`.
+- **The retry key:** `submit`'s `sent` key is the item, sets and amount today, so the same extra
+  re-sent with a corrected weight would reuse the first `clientId` and answer the first weight. W7
+  adds the weight, its unit and basis to the key, with a test that a changed weight sends a new id.
+- **How it reads:** `extraText` appends the weight, "3 × 10 @ 20 lb each" (`rx.at`, `:9022-9034`),
+  in the list, the added announcement and Remove's Undo.
+- **Until R18's integration PR** the page passes no weight support and the field is absent.
+
 ### D1 · Detailed weigh-ins (L12 Detailed, L17)
 
 While the page reads Detailed (R7), the weigh-in row offers "+ Add another weigh-in", which asks
@@ -407,6 +432,7 @@ and cites the spec where the spec already says it.
 | R15 | The 200%-text helper (`setDoubleText`, today inside the day-page spec) shared from `e2e/contexts.ts`, for lane P                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | contract owner                     | P5                      |
 | R16 | A two-weights container variant in `app/globals.css` (with the arithmetic: a two-weight table goes compact below about 21.5rem, 17.5 + the second column's 4, and to three lines below 12.05rem + 64px) and one sentence in `docs/design.md`, as chunk 3a's R11                                                                                                                                                                                                                                                                                                                                   | lane (one-off), if the desk agrees | W1                      |
 | R17 | The spec's lane L list gains `bodyweight-far-note.tsx`, `bodyweight-change.ts`, its test and `e2e/log-bodyweight.spec.ts` (chunk 3a's Q2, not yet landed)                                                                                                                                                                                                                                                                                                                                                                                                                                         | contract owner                     | D1                      |
+| R18 | **An extra's weight** (K9's `weight?`): the field on `addExtra`, the day's extra and the extras' result, with its unit and basis; the refusal for a weight without sets and an amount, or on an item with no built-in column; whether 0 reads as none, as the prototype has it; whether L9's note and a set's `last` or reference read extras at all (G1b's Delta); its export; the picker option carrying the load class and basis; the fake                                                                                                                                                     | contract owner                     | W7                      |
 
 ## Test plan
 
@@ -449,8 +475,7 @@ Every UI PR takes screenshots at three widths and at 320 px (`ui-screenshot`).
 ## Out of scope / deferred
 
 The Detailed switch (lane O, settings); every writer, read and action (§ Contract requests); the
-export of `kind`, `added` and `basis` (chunk 7 or `g1f`, with K2); an extra with a weight (K9's
-`weight?`, pending the maintainer, item 7); "Last time" and the streak (G2); the
+export of `kind`, `added` and `basis` (chunk 7 or `g1f`, with K2); "Last time" and the streak (G2); the
 catalog's load-class map and retype (chunk 8).
 
 ## Answered questions
@@ -479,16 +504,21 @@ under the maintainer's delegation, with Fable and Codex agreeing (board record
 | 6   | Two weight columns at 320 px with 200% text                   | **Three lines per set**, one `tr` with table roles kept, as chunk 3a's Q9; the two-weights variant is container-driven only; W1's a11y pass checks it. **Prototype: differs** (it narrows the fields)                                     |
 | 8   | Chunk 9's PR count against the spec's 6 to 10                 | **No split.** The overrun is a G1b's Delta line, as chunk 0's was recorded in the spec                                                                                                                                                    |
 
-**Pending the maintainer** (Fable and Codex disagree; board record
-`lane/g1b-weights-plan/q150-undecided`). The plan carries the recommendation, and **this plan does not
-merge until the maintainer answers**:
+**Answered by the maintainer** (2026-12-23, board record `lane/g1b-weights-plan/q150-answers`), where
+Fable and Codex had disagreed:
 
-| #   | Question                                               | This plan's recommendation, pending the maintainer               | The other reading                                               |
-| --- | ------------------------------------------------------ | ---------------------------------------------------------------- | --------------------------------------------------------------- |
-| 2   | A NULL load class on a weight-typed household movement | read as that type's loaded class (W1, R3, P6, R10)               | chunk 7 or 8 backfills household movements' class               |
-| 4   | A prescribed weight is never checked                   | named in G1b's Delta for the maintainer's sight; a tech-debt row | check a prescription against unmarked history before the invite |
-| 5   | A taken name in "+ New item"                           | keep `main`'s select-existing (P7, R11)                          | refuse, with a `clientId` and a replay rule (R11)               |
-| 7   | K9's weighted extra                                    | out of chunk 9, moved by a G1b's Delta line                      | a W-PR in chunk 9 plus a contract request                       |
+| #   | Question                                               | Answer                                                                                  |
+| --- | ------------------------------------------------------ | --------------------------------------------------------------------------------------- |
+| 2   | A NULL load class on a weight-typed household movement | **A read rule**: it reads as that type's loaded class; no migration (W1, R3, P6, R10)   |
+| 7   | K9's weighted extra                                    | **One more screen PR in chunk 9** (W7) and a contract request (R18), so it ships in G1b |
+
+**Pending the maintainer** (board record `lane/g1b-weights-plan/q150-undecided`). The plan carries the
+recommendation, and **this plan does not merge until the maintainer answers**:
+
+| #   | Question                             | This plan's recommendation, pending the maintainer               | The other reading                                               |
+| --- | ------------------------------------ | ---------------------------------------------------------------- | --------------------------------------------------------------- |
+| 4   | A prescribed weight is never checked | named in G1b's Delta for the maintainer's sight; a tech-debt row | check a prescription against unmarked history before the invite |
+| 5   | A taken name in "+ New item"         | keep `main`'s select-existing (P7, R11)                          | refuse, with a `clientId` and a replay rule (R11)               |
 
 No build PR that a pending item names starts before its answer.
 
@@ -554,5 +584,8 @@ closed; one was still open in part**, and each P2 was a one-line change, folded.
 | ux3 · P2     | An added column shows a visible "none"; rename recovers only a household's movement  | folded (P2) | W2, P7, R1                             |
 | corr · P2    | NULL-class wording in P6 and R10; W1 waits for R0's shape                            | folded (P2) | P6, R10, item 2, The PRs               |
 | arch · P2    | "Last night, before bed" needs a before-noon flag for now                            | folded (P2) | R6                                     |
+
+**After round 2** the maintainer answered items 2 and 7. W7 and R18 are new, so the lenses that own
+them (`ux-reviewer`, `correctness-reviewer`) read that diff only.
 
 Tech-debt: filed 1 (item 3's ruling) · folded 30 · repeated 0.
