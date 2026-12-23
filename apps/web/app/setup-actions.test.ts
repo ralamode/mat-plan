@@ -1,6 +1,7 @@
 import { relative } from 'node:path';
 
 import {
+  CURRENT_AUDIENCE_STATEMENT_VERSION,
   E2E_SESSION_BYPASS_USER,
   publicSetupRefusal,
   SETUP_PUBLIC_REFUSAL,
@@ -84,7 +85,8 @@ vi.mock('@mat-plan/db', async (importOriginal) => ({
       _db: unknown,
       args: { verifiedPrimaryEmail: string | null; clientId: string },
     ): Promise<
-      { ok: true; existed: boolean } | { ok: false; reason: SetupRefusal | 'not_found' }
+      | { ok: true; existed: boolean }
+      | { ok: false; reason: SetupRefusal | 'not_found' | 'statement_outdated' }
     > => {
       const standing =
         args.verifiedPrimaryEmail === null
@@ -144,6 +146,7 @@ import { revalidatePath } from 'next/cache';
 
 import { setupAnswerWithoutClerk, setupHousehold } from '@mat-plan/db';
 
+import { setupHouseholdForCaller } from '@/lib/dal/setup/setup';
 import { describeActionMatrices, writer } from '@/test/action-matrix';
 import { appSources, code, WEB_DIR } from '@/test/source-scan';
 
@@ -162,7 +165,15 @@ const SECONDARY = 'second@example.com';
 /** A Clerk-shaped id and message, which must never reach Sentry. */
 const CLERK_ERROR_TEXT = 'Clerk says user_2NNEqL2nrIRdJ194ndJqAHwEfxC is rate limited (429)';
 
-const body = (over: object = {}) => ({ clientId: CLIENT_ID, name: 'The One family', ...over });
+const body = (over: object = {}) => ({
+  clientId: CLIENT_ID,
+  name: 'The One family',
+  audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
+  ...over,
+});
+/** The valid body with one key gone, so a refusal can only be about that key. */
+const bodyWithout = (key: 'name' | 'audienceStatement') =>
+  Object.fromEntries(Object.entries(body()).filter(([k]) => k !== key));
 
 /** A primary (`ea_1`) with `status`, and optionally a VERIFIED secondary (`ea_2`) listed first. */
 function clerkUser(status: string | null, opts: { secondary?: boolean; primaryId?: null } = {}) {
@@ -276,7 +287,10 @@ describeActionMatrices({
 
 describe('setupHouseholdAction — the input', () => {
   it.each([
-    ['no name', { clientId: CLIENT_ID }],
+    ['no name', bodyWithout('name')],
+    ['no 13+ statement (the box was never ticked)', bodyWithout('audienceStatement')],
+    ['a 13+ statement that is not listed', body({ audienceStatement: 'v2' })],
+    ['a 13+ statement sent as a bare tick', body({ audienceStatement: true })],
     ['a blank name', body({ name: '   ' })],
     ['a name with a line break inside', body({ name: 'The\nOnes' })],
     ['a clientId that is not a lower-case UUID', body({ clientId: 'abc' })],
@@ -341,14 +355,22 @@ describe('setupHouseholdAction — the identity is the verified PRIMARY address 
     expect(revalidatePath).toHaveBeenCalledExactlyOnceWith('/', 'layout');
   });
 
-  it('the writer is handed the principal, the clientId and the name, and nothing of the User', async () => {
+  it('the writer is handed the principal, the clientId, the name and the ticked statement, and nothing of the User', async () => {
     await setupHouseholdAction(body());
     expect(vi.mocked(setupHousehold).mock.calls[0]?.[1]).toEqual({
       clerkUserId: PRINCIPAL,
       verifiedPrimaryEmail: STORED,
       clientId: CLIENT_ID,
       name: 'The One family',
+      audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
     });
+  });
+
+  it('the DAL hands on the version it was given, never the current one it could look up', async () => {
+    // Past the action's schema and the type: a DAL that filled the version in itself would record a
+    // statement nobody was shown.
+    await setupHouseholdForCaller(body({ audienceStatement: 'v0' }) as never);
+    expect(vi.mocked(setupHousehold).mock.calls[0]?.[1]).toMatchObject({ audienceStatement: 'v0' });
   });
 
   it('the primary is found by its id, never as emailAddresses[0]', async () => {
@@ -460,6 +482,16 @@ describe('setupHouseholdAction — the client hears only public words (K12, O1)'
       ok: false,
       reason: SETUP_PUBLIC_REFUSAL.not_found,
     });
+  });
+
+  it('statement_outdated passes as itself, is not reported, and revalidates nothing', async () => {
+    vi.mocked(setupHousehold).mockResolvedValueOnce({ ok: false, reason: 'statement_outdated' });
+    expect(await setupHouseholdAction(body())).toEqual({
+      ok: false,
+      reason: SETUP_PUBLIC_REFUSAL.statement_outdated,
+    });
+    expect(Sentry.captureMessage).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   it('a success is built field by field: nothing else a writer returns reaches the client', async () => {
