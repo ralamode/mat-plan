@@ -16,7 +16,13 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
 const fullLoad = vi.fn();
 vi.mock('./full-load', () => ({ fullLoad: (path: string) => fullLoad(path) }));
 
-import { ADD_ATHLETE_PATH, APP_HOME_PATH, PRIVACY_LINK_LABEL, PRIVACY_PATH } from '@/lib/constants';
+import {
+  ADD_ATHLETE_PATH,
+  APP_HOME_PATH,
+  MAIN_CONTENT_ID,
+  PRIVACY_LINK_LABEL,
+  PRIVACY_PATH,
+} from '@/lib/constants';
 
 import { ONBOARDING_COPY } from './onboarding-copy';
 import { SetupScreen, setupOutcome } from './setup-screen';
@@ -71,6 +77,11 @@ const describedBy = (el: HTMLElement) =>
     .split(' ')
     .map((id) => document.getElementById(id)?.textContent);
 
+/** The failure's box, named by its message; the message alone is also in the live region at times. */
+const callout = (text: string = COPY.retry) => screen.getByRole('group', { name: text });
+const findCallout = (text: string = COPY.retry) => screen.findByRole('group', { name: text });
+const spoken = () => screen.getByRole('status').textContent;
+
 describe('SetupScreen', () => {
   it('shows the heading, what comes next, the privacy notice, the name and the statement, in that order', () => {
     const { view } = mount(answering(SETUP_RESULTS.created));
@@ -119,6 +130,8 @@ describe('SetupScreen', () => {
     expect(input.getAttribute('maxlength')).toBe(String(HOUSEHOLD_NAME_MAX));
     expect(input.getAttribute('autocapitalize')).toBe('words');
     expect(input.getAttribute('spellcheck')).toBe('false');
+    // Enter submits this form, so the phone's key says so.
+    expect(input.getAttribute('enterkeyhint')).toBe('go');
     expect(describedBy(input)).toContain(COPY.nameHint);
   });
 
@@ -221,22 +234,21 @@ describe('SetupScreen', () => {
       mount(() => Promise.resolve(SETUP_RESULTS.retry));
       fireEvent.change(field(), { target: { value: 'Home team' } });
       send();
-      const callout = await screen.findByText(COPY.retry);
-      await waitFor(() => expect(document.activeElement).toBe(callout));
+      const shown = await findCallout();
+      await waitFor(() => expect(document.activeElement).toBe(shown));
     } finally {
       vi.unstubAllGlobals();
     }
   });
 
-  // Pins behaviour the old code also had when it won the race; it guards the effect's key.
   it('a second retry in a row moves focus back to the callout', async () => {
     mount(() => Promise.resolve(SETUP_RESULTS.retry));
     fireEvent.change(field(), { target: { value: 'Home team' } });
     send();
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByText(COPY.retry)));
+    await waitFor(() => expect(document.activeElement).toBe(callout()));
     field().focus();
     send();
-    await waitFor(() => expect(document.activeElement).toBe(screen.getByText(COPY.retry)));
+    await waitFor(() => expect(document.activeElement).toBe(callout(COPY.retryAgain(2))));
   });
 
   it('retry shows the callout, focuses it, keeps the name, and resends the same clientId', async () => {
@@ -244,9 +256,9 @@ describe('SetupScreen', () => {
     const { setupHousehold } = mount(() => Promise.resolve(answer));
     fireEvent.change(field(), { target: { value: 'Home team' } });
     send();
-    const callout = await screen.findByText(COPY.retry);
-    await waitFor(() => expect(document.activeElement).toBe(callout));
-    expect(callout.getAttribute('tabindex')).toBe('-1');
+    const shown = await findCallout();
+    await waitFor(() => expect(document.activeElement).toBe(shown));
+    expect(shown.getAttribute('tabindex')).toBe('-1');
     expect(field()).toHaveProperty('value', 'Home team');
     expect(submit().hasAttribute('aria-disabled')).toBe(false);
 
@@ -263,8 +275,8 @@ describe('SetupScreen', () => {
   it('a rejected action (a lost response) behaves as retry', async () => {
     mount(() => Promise.reject(new Error('network')));
     send();
-    const callout = await screen.findByText(COPY.retry);
-    await waitFor(() => expect(document.activeElement).toBe(callout));
+    const shown = await findCallout();
+    await waitFor(() => expect(document.activeElement).toBe(shown));
     expect(replace).not.toHaveBeenCalled();
   });
 
@@ -285,6 +297,188 @@ describe('SetupScreen', () => {
     expect(setupHousehold).toHaveBeenCalledTimes(1);
     pending.resolve(SETUP_RESULTS.created);
     await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('SetupScreen — a save that fails', () => {
+  /** Answers each send in turn, when the test says so. */
+  function held() {
+    const sends: ReturnType<typeof deferred<SetupResult>>[] = [];
+    const view = mount(() => {
+      const next = deferred<SetupResult>();
+      sends.push(next);
+      return next.promise;
+    });
+    const answer = (result: SetupResult = SETUP_RESULTS.retry) =>
+      act(async () => sends.at(-1)!.resolve(result));
+    return { ...view, answer };
+  }
+
+  it('moves focus to the message when nothing has moved, and speaks nothing', async () => {
+    const { answer } = held();
+    fireEvent.click(box());
+    submit().focus();
+    send();
+    await answer();
+    expect(document.activeElement).toBe(callout());
+    expect(spoken()).toBe('');
+  });
+
+  it('moves focus from the page’s main, where a tap on blank page after the send leaves it', async () => {
+    const main = document.createElement('main');
+    main.id = MAIN_CONTENT_ID;
+    main.tabIndex = -1;
+    document.body.append(main);
+    try {
+      const { answer } = held();
+      send();
+      main.focus();
+      await answer();
+      expect(document.activeElement).toBe(callout());
+    } finally {
+      main.remove();
+    }
+  });
+
+  it('moves focus from the name field when the form was sent from there, unedited', async () => {
+    const { answer } = held();
+    fireEvent.click(box());
+    field().focus();
+    fireEvent.submit(field().closest('form')!);
+    await answer();
+    expect(document.activeElement).toBe(callout());
+  });
+
+  it('moves focus when closing the keyboard has left it on the body', async () => {
+    const { answer } = held();
+    fireEvent.click(box());
+    field().focus();
+    fireEvent.submit(field().closest('form')!);
+    field().blur();
+    await answer();
+    expect(document.activeElement).toBe(callout());
+  });
+
+  it('shows and focuses the message in one step, so no keystroke lands in between', async () => {
+    const pending = deferred<SetupResult>();
+    mount(() => pending.promise);
+    send();
+    // Outside `act`, React renders on its own schedule, as in a browser: a few microtasks are
+    // enough for the answer to arrive and not for a scheduled render.
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
+    try {
+      pending.resolve(SETUP_RESULTS.retry);
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+      expect(document.activeElement).toBe(callout());
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('scrolls only as far as the message needs, and not at all when focus is left alone', async () => {
+    const scrolled = vi.fn();
+    // jsdom has no `scrollIntoView`.
+    Element.prototype.scrollIntoView = scrolled;
+    const focused = vi.spyOn(HTMLElement.prototype, 'focus');
+    try {
+      const { answer } = held();
+      send();
+      await answer();
+      expect(focused).toHaveBeenLastCalledWith({ preventScroll: true });
+      expect(scrolled.mock.calls).toEqual([[{ block: 'nearest' }]]);
+      send();
+      fireEvent.change(field(), { target: { value: 'Home team' } });
+      await answer();
+      expect(scrolled).toHaveBeenCalledTimes(1);
+    } finally {
+      focused.mockRestore();
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
+  });
+
+  it('leaves someone typing in the name where they are, and speaks instead', async () => {
+    const { answer } = held();
+    fireEvent.click(box());
+    field().focus();
+    fireEvent.submit(field().closest('form')!);
+    fireEvent.change(field(), { target: { value: 'Home team' } });
+    await answer();
+    expect(document.activeElement).toBe(field());
+    expect(callout()).toBeTruthy();
+    expect(spoken()).toBe(COPY.retry);
+  });
+
+  it('counts a changed tick as moving on, though a tap may leave focus on the body', async () => {
+    const { answer } = held();
+    send();
+    fireEvent.click(box());
+    await answer();
+    expect(document.activeElement).toBe(document.body);
+    expect(spoken()).toBe(COPY.retry);
+  });
+
+  it('leaves focus on a link the adult moved to, and speaks instead', async () => {
+    const { answer } = held();
+    send();
+    const link = screen.getByRole('link', { name: PRIVACY_LINK_LABEL });
+    link.focus();
+    await answer();
+    expect(document.activeElement).toBe(link);
+    expect(spoken()).toBe(COPY.retry);
+  });
+
+  it('counts the tries, keeping the last message up while a retry is pending', async () => {
+    const { answer } = held();
+    send();
+    await answer();
+    // Focus is still on the message, so focusing it again would say nothing.
+    send();
+    expect(callout()).toBeTruthy();
+    const creating = screen.getByRole('button', { name: COPY.creating });
+    expect(creating.hasAttribute('aria-describedby')).toBe(false);
+    expect(spoken()).toBe('');
+    await answer();
+    expect(callout(COPY.retryAgain(2))).toBeTruthy();
+    expect(spoken()).toBe(COPY.retryAgain(2));
+    send();
+    expect(spoken()).toBe('');
+    await answer();
+    expect(spoken()).toBe(COPY.retryAgain(3));
+    expect(COPY.retryAgain(3)).toBe(
+      'Couldn’t save after 3 tries. Check the connection and try again.',
+    );
+  });
+
+  it.each([
+    ['a blank name', () => fireEvent.change(field(), { target: { value: ' ' } })],
+    ['an unticked statement', () => fireEvent.click(box())],
+  ])('%s refused here clears the message, and the count starts again', async (_what, spoil) => {
+    const { answer } = held();
+    send();
+    await answer();
+    spoil();
+    fireEvent.click(submit());
+    expect(screen.queryByRole('group')).toBeNull();
+    fireEvent.change(field(), { target: { value: 'Home team' } });
+    send();
+    await answer();
+    expect(callout()).toBeTruthy();
+  });
+
+  it('any other answer clears the message', async () => {
+    const { answer } = held();
+    send();
+    await answer();
+    send();
+    await answer({ ok: false, reason: SETUP_PUBLIC_REFUSAL.invalid });
+    expect(screen.queryByRole('group')).toBeNull();
+    expect(document.activeElement).toBe(field());
+    send();
+    await answer();
+    expect(callout()).toBeTruthy();
+    send();
+    await answer(SETUP_RESULTS.created);
+    expect(screen.queryByRole('group')).toBeNull();
   });
 });
 
@@ -335,12 +529,13 @@ describe('SetupScreen — the 13+ statement', () => {
     expect(box().hasAttribute('aria-invalid')).toBe(false);
   });
 
-  it('the tick survives a retry, whose callout appears below the box', async () => {
+  it('the tick survives a retry, whose callout appears below the button and describes it', async () => {
     mount(answering(SETUP_RESULTS.retry));
     send();
-    const callout = await screen.findByText(COPY.retry);
+    const shown = await findCallout();
     expect(box().checked).toBe(true);
-    expect(box().compareDocumentPosition(callout) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    expect(describedBy(submit())).toEqual([COPY.retry]);
+    expect(submit().compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
   });
 
   it('an outdated statement is a full load, and the button stays pending', async () => {

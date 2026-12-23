@@ -2079,6 +2079,10 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   [docs/plans/beta1-g1-chunk-2w-writers.md](./plans/beta1-g1-chunk-2w-writers.md).
   Chunk 7's plan (the G1b migrations, in five PRs):
   [docs/plans/beta1-g1b-chunk-7-migrations.md](./plans/beta1-g1b-chunk-7-migrations.md).
+  Chunk 8's plan (the movement library's half of the weight work, in six PRs):
+  [docs/plans/beta1-g1b-chunk-8-catalog.md](./plans/beta1-g1b-chunk-8-catalog.md).
+  Chunk 9's plan (lanes L and P, the G1b weights screens):
+  [docs/plans/beta1-g1b-chunk-9-weights-screens.md](./plans/beta1-g1b-chunk-9-weights-screens.md).
 
 <a id="invite-1"></a>
 
@@ -2863,6 +2867,20 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     [plan](./plans/beta1-a13t-setup-tick.md)), on a screen no route mounts yet; the join's tick comes
     with the join screen, and `create-household`'s refusal is 13+ PR 5b. Withdrawing is a deletion request (`DEL-1`).
 
+<a id="group-1"></a>
+
+- **GROUP-1 — the group's name is shown in Group settings, and an admin can change it there.**
+  _(maintainer, 2026-12-16: Beta 1, after the first invite,
+  [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md) item 3; `MANUAL-1` row E1.)_ No
+  screen shows the name typed at setup, and a mistyped one takes an operator correction that is not
+  written yet. 2 PRs: the write, then the screen with its notice change:
+  [plan](./plans/beta1-group-rename.md).
+  - **Acceptance:** everyone in the group sees the name in Group settings; an admin changes it there; a
+    request reaches only the caller's own group; a change made from an out-of-date name is refused; the
+    notice is true the day the screen ships.
+  - **Waits on:** the first invite, and its turn in Settings beside `JOIN-1` and `DEL-1`. **Gates:**
+    nothing.
+
 <a id="join-1"></a>
 
 - **JOIN-1 — a second adult joins a group from the app.** _(maintainer, 2026-12-16: Beta 1, in the
@@ -2898,7 +2916,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
 
 - **DEL-1 — the household owner deletes the household from the app, with 7 days to cancel.**
   _(maintainer, 2026-12-10; ⚠️ placed 2026-12-16: Beta 1, after the first invite and before the
-  widening, in 7 PRs, [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md).)_ Today a family asks by email:
+  widening, in 7 PRs, [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md).)_
+  **Plan:** [del-1-delete-from-the-app.md](./plans/del-1-delete-from-the-app.md). Today a family asks by email:
   the maintainer confirms on the consent-form thread, waits out a 7-day pause, then runs `PRIV-3`'s
   guarded scripts ([runbooks.md](./runbooks.md) → "Delete a household and everyone in it";
   [notice.md](./privacy/notice.md) → "Deleting your data"). ⚠️ _Changed 2026-12-16 (maintainer):_
@@ -2973,8 +2992,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
 
 <a id="purge-1"></a>
 
-- **PURGE-1 — the waitlist and unused invitations are cleared on a schedule, not by hand.**
-  _(maintainer, 2026-12-11; ⚠️ changed 2026-12-16: PR 2 dropped, and PR 1 follows the first invite,
+- **PURGE-1 — a daily check reminds a person about unused invitations.**
+  _(maintainer, 2026-12-11; retitled 2026-12-23; ⚠️ changed 2026-12-16: PR 2 dropped, and PR 1 follows the first invite,
   [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md).)_ Two stores of email addresses, from people waiting to be
   invited and from invited adults who never set up, have retention rules that only a person carries
   out. The published notice says so ("a clean-up we run by hand"):
@@ -4192,6 +4211,9 @@ logged.`) and **duplicates** — have unit coverage (`bodyweight-section.test.ts
 
   - **MOT-1 — streaks.** Consecutive days logged, per athlete, surfaced as a **badge in BOTH places**
     (Ray, 2026-09-28): beside the name on the **picker tile**, and on the athlete's **Today** screen.
+    📐 **Draft spec (2026-12-23), not signed off:**
+    [Beta 1, gate 2](./specs/beta-1-g2-three-to-five-groups.md) holds the current rules for what counts
+    and when a day is final.
 
     That is two different jobs, not one feature rendered twice. On the picker the streak is a
     **pre-commitment cue** — you see it _before_ choosing, and the kid with 12 days is looking at what

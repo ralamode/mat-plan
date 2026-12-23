@@ -719,13 +719,16 @@ gantt
   Lane P - the programs pages (4a)                     :active, p4, after ga lanes, 8d
   Lane O - documents and tests that need no contract   :active, o0, after lanes, 4d
   Lane O - the starter screen (5a)                     :        o5s, after o5, 4d
-  Chunk 6 - the invite week                            :crit,   iw, after w2s mlm l3 p4 o0 o5s hh a13c a13t a13r, 7d
+  Prescribed-weight check - the contract owner's shape :        pwc, after s2i, 1d
+  Chunk 9 - prescribed-weight check (P8, P9, P10)      :        pw, after pwc, 3d
+  Chunk 6 - the invite week                            :crit,   iw, after w2s mlm l3 p4 o0 o5s hh a13c a13t a13r pw, 7d
   Invite family 1                                      :milestone, inv, after iw ops3 clerk, 0d
 
   section After the invite - from MANUAL-1
   Admit screen - core, operator gate, screen (3 PRs)   :        adm, after inv, 4d
   Deletion asked in the app - DEL-1 (7 PRs)            :        del, after inv, 8d
-  Second adult joins - plan and 6 PRs (from G2)        :        join, after inv, 8d
+  JOIN-1 PR 0 - the recent-sign-in check               :        stu, after s2i, 1d
+  Second adult joins - JOIN-1 PRs 1 to 6 (from G2)     :        join, after inv stu, 8d
   Household rename, the name shown (2 PRs)             :        ren, after inv, 2d
   PURGE-1 PR 1 - the scheduler                         :        pg1, after inv, 2d
 
@@ -736,12 +739,19 @@ gantt
   Chunk 9 - weights screens                            :        wt, after cat g1f, 7d
 
   section G2 - 3-5 groups
-  G2 spec and prototype                                :        g2s, after ga ri, 6d
-  G2 first slice - a streak number on the day page     :        g2a, after inv g2s, 5d
-  G2 new routes - History, Progress                    :        g2n, after g2a, 16d
-  G2 on shared surfaces - Last time, copy              :        g2p, after g2a, 9d
   Two weeks of use, then the feedback check-in         :        use, after inv, 14d
-  Widen to 3-5 groups                                  :milestone, wide, after g2n g2p use adm del join, 0d
+  G2 spec                                              :done,    g2s, 2026-12-23, 1d
+  F0 - the contract and the prototype (11-12 PRs)      :        gf0, after g2s, 4d
+  S1 - a streak number on Today (13-16 PRs)            :        gs1, after gf0 use, 5d
+  S2 - excuse, settle, explain (12-14 PRs)             :        gs2, after gs1 stu, 5d
+  S3 - History and corrections (15-20 PRs)             :        gs3, after gs2, 6d
+  S4 - Progress (8-11 PRs)                             :        gs4, after gs2, 4d
+  S5 - Last time and the note (5-7 PRs)                :        gs5, after gs2, 3d
+  S6 - programs (25-31 PRs)                            :        gs6, after gs1, 10d
+  S7 - groups and roles (9-13 PRs)                     :        gs7, after gs2 join del, 4d
+  X - drills, measurements, evidence (5-6 PRs)         :        gx, after gs3 gs4 gs5 gs6 gs7, 4d
+  The maintainer's group uses it for a week            :        gwk, after gx, 7d
+  Widen to 3-5 groups                                  :milestone, wide, after gwk adm, 0d
 ```
 
 **How to read and update it:**
@@ -788,7 +798,11 @@ gantt
   queue, and its lane's e2e follows. So there is no integration bar at the end.
 - **The invite waits for every gate it has:** the writers, the migrations, all three lanes and lane
   O's documents, the 13+ direction's bars (spec § Delta 10), then the invite week, the `OPS-3`
-  drill and The Daily Five. ⚠️ _Changed
+  drill and The Daily Five. ⚠️ _Added 2026-12-23 (maintainer):_ it also waits for chunk 9's check on
+  a prescribed weight, taken ahead of the rest of G1b. Saving a weight, putting an athlete on a
+  program and restoring an archived athlete each ask the adult to confirm a weight far above that
+  athlete's usual; the last two also name an athlete with no history to compare. It needs the
+  contract owner's shape and none of chunk 7's columns, and its bar includes the writers behind it. ⚠️ _Changed
   2026-12-16:_ `PURGE-1`'s job left the invite's path; its PR 2 is dropped and PR 1 follows the
   invite (spec § Delta 9).
 - **"After the invite" is what `MANUAL-1` moved into Beta 1** (maintainer, 2026-12-16; spec
@@ -798,13 +812,22 @@ gantt
   screen and the join's screen share lane O's settings surface: they run there one after another,
   and the chart draws each at its earliest start. The
   first of the Admit screen and the join to start re-hosts the admit core that both need; the chart
-  cannot draw "whichever is first", so both start at the invite.
+  cannot draw "whichever is first", so both start at the invite. The join is
+  [`JOIN-1`](../plan.md#join-1), planned on 2026-12-23 in seven PRs ([plan](../plans/beta1-join.md)).
+  Its PR 0, the recent-sign-in check, goes first and waits for nothing; the chart draws it at the
+  next free slot. The Admit screen's PR 2 and `DEL-1` use the same check.
 - **G1b and G2 hold nothing of each other's** (spec § Delta 2). No G2 bar waits for a G1b bar, and
   none the other way: each is drawn at its own earliest start. Where chunk 9 and a G2 bar overlap on
   a surface they share, the order book runs them one after the other, whichever is ready first.
   That order is a forecast in [§ Lanes for Beta 1](#g1b-and-g2-on-the-same-surfaces), never a
   dependency here.
-- **G2's bars are provisional** until its spec exists.
+- **G2's bars are the chunks of [its spec](../specs/beta-1-g2-three-to-five-groups.md#chunks-and-order),** approved at 103 to 130 PRs
+  _(maintainer, 2026-12-23)_. F0, the contract, may start before the invite. Building starts at S1,
+  after the invited family's two weeks of use and an explicit decision to widen. S2 also needs
+  `JOIN-1`'s recent-sign-in check, and S7 needs the join and `DEL-1`. Each bar is drawn at its earliest
+  start and about three PRs a day. About two thirds of the PRs share the contract owner's queue or
+  the migrations', so where bars overlap the dates are the earliest possible, not a forecast of
+  both. S4 is drawn whole after S2, which its report needs; the rest of it can start sooner.
 
 _Replaced 2026-11-30._ An ordering list written here on 2026-11-14 put Beta 1's rows in six groups.
 The G1 spec, signed off on 2026-11-30, re-cut all of it, so the list is gone;
@@ -816,7 +839,8 @@ The G1 spec, signed off on 2026-11-30, re-cut all of it, so the list is gone;
 - **Who builds what at the same time:** [§ Lanes for Beta 1](#lanes-for-beta-1-vertical-slicing).
 - **When:** the chart above.
 
-**Gate 2, 3 to 5 groups, has no spec yet.** The family invited at G1a uses the app for two weeks,
+**Gate 2, 3 to 5 groups, is specified** in [its own spec](../specs/beta-1-g2-three-to-five-groups.md), approved at 103 to 130 PRs
+_(maintainer, 2026-12-23)_ and not built. The family invited at G1a uses the app for two weeks,
 and the maintainer's read of their feedback decides the widening. That check-in is a step, not an
 afterthought: it is the reason for the beta.
 
@@ -834,8 +858,9 @@ afterthought: it is the reason for the beta.
   changing a superset mid-workout, `ITEM-1` with `ACT-1`, `V1-16`, `CAT-4`, `CAT-5`, `PROF-1`'s
   rename and archive, `V1-24`'s in-place corrections and client-side Sentry. Self-serve deletion
   (`DEL-1`) is placed after the invite (spec § Delta 9). Some of these may have shipped in Beta 0
-  under another id; this PR did not check each one. Each keeps its row in [plan.md](../plan.md), and
-  G2's spec gives it a place, defers it or marks it done. The older bullet list that sat under the
+  under another id; this PR did not check each one. Each keeps its row in [plan.md](../plan.md).
+  ⚠️ _Changed 2026-12-23:_ G2's spec now gives each one a place, defers it or marks it done
+  ([§ Scope register](../specs/beta-1-g2-three-to-five-groups.md#scope-register)). The older bullet list that sat under the
   ordering list went with it, on the same terms.
 
 ### Lanes for Beta 1 (vertical slicing)
@@ -1099,8 +1124,8 @@ Every review still records its `Models:` line.
 
 #### G1b and G2 on the same surfaces
 
-G1b is built beside G2 and gates neither the invite nor G2 (spec § Delta 2). Their release gates
-stay independent. Their screens do not: both land on the day page, the programs pages and settings.
+G1b is built beside G2 and, apart from the prescribed-weight check (2026-12-23), gates neither the
+invite nor G2 (spec § Delta 2). Their release gates stay independent. Their screens do not: both land on the day page, the programs pages and settings.
 
 | Surface            | G1b (chunk 9)                                 | G2                             | Lane |
 | ------------------ | --------------------------------------------- | ------------------------------ | ---- |
@@ -1129,35 +1154,23 @@ reason. Sequencing changes nothing but the order book.
 - **The Detailed switch is lane O's PR.** `app/settings/` is lane O's, and chunk 9 names lanes L and
   P only. It is forecast ahead of member invites on that surface.
 
-#### G2, provisionally
+#### G2
 
-**G2 has no spec, so nothing here is a lane yet.** A pillar with no plan is a planning task
-([parallel-work](../parallel-work.md)). What is decided (maintainer, 2026-11-30 to 2026-12-01):
+**[G2's spec](../specs/beta-1-g2-three-to-five-groups.md) is approved as sized, 103 to 130 PRs** _(maintainer, 2026-12-23)_. It holds the
+order ([§ Chunks and order](../specs/beta-1-g2-three-to-five-groups.md#chunks-and-order)), who builds each part
+([§ Lanes](../specs/beta-1-g2-three-to-five-groups.md#lanes)) and the size ([§ Sizing](../specs/beta-1-g2-three-to-five-groups.md#sizing)), so none of them is
+repeated here. It replaces the provisional order this section held. What matters to the lanes above:
 
-- G2 may start once G1a has passed with the invited family. G1b does not hold it.
-- **Its first slice is a simple streak:** one number per athlete on the day page. The calendar comes
-  later, with Progress.
-- **A move is not an excuse.** The spec had left that question to `MOT-1`'s plan (§ What blocks the
-  freeze); G2's spec writes the rule out.
-- Streaks count from the day G2 ships (spec § Delta 1).
-- **The contract owner writes G2's spec, after chunk 0 freezes:** Fable drafts, ChatGPT reviews.
-
-A provisional order, and the surface each slice would land on:
-
-| Order | Slice                                           | Lands on           | Would be                                                                                                                                                                                                                                                                               |
-| ----- | ----------------------------------------------- | ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | The streak (`MOT-1`)                            | The day page       | Lane L, over a verdict the contract owner's data gives                                                                                                                                                                                                                                 |
-| 2     | History                                         | A new route        | A new lane, with its own directory and guide                                                                                                                                                                                                                                           |
-| 3     | Progress, with the streak's calendar            | A new route        | A new lane, the same way                                                                                                                                                                                                                                                               |
-| 4     | The "Last time" sheet                           | The day page       | Lane L, in the day page's next free slot                                                                                                                                                                                                                                               |
-| 5     | Program copy and archive                        | The programs pages | Lane P, in the programs pages' next free slot                                                                                                                                                                                                                                          |
-| 6     | Member invites, with roles and confirm-it's-you | Setup and settings | Lane O, in settings' next free slot. ⚠️ _Changed 2026-12-16 (spec § Delta 9):_ joining, revoking an invite and step-up on invite left this slot for the first free one after the invite. Roles and member removal stay here; until then joiners are owners and removal is a correction |
-
-**G2's spec owes, before any of it is built:** its own frozen contract and fixture inventory;
-`MOT-1`'s settle mechanism, its snapshot and its reason rule; an occurrence that crosses G2's first
-day; whether moves join the export; who owns History and Progress; a gate 1 run against whatever of
-G1b is still open; and a place, a deferral or a "done" for each id this file lists as placed by
-nothing.
+- **F0, G2's contract, is first,** and may run before the invite. Building starts after G1a has
+  passed with the invited family, its two weeks of use and an explicit decision to widen. G1b does
+  not hold it.
+- **The first slice a person sees is S1, a streak number on Today.** It is not a small one, at 13 to
+  16 PRs: the number is only right once every writer that can change a past day's plan records that
+  day first. The calendar comes in S2, and Progress in S4.
+- **A move is not an excuse,** and streaks count forward from a group's tracking start, which is set
+  last in S1.
+- **History and Progress are two new lanes,** H and R, each with its own directory and guide. The
+  other slices land on lanes L, P and O's surfaces, one at a time on each.
 
 #### Decided
 
@@ -1224,10 +1237,13 @@ its O5 checklist, the invite week, and the two weeks of use._
       spec holds that list; it is not copied here.
 - [ ] The maintainer's household has run the G1a build for a week (the spec's chunk 6).
 
-**Gate 1b, the weight work,** gates neither the invite nor gate 2 (spec § Delta 2). Its criteria are
+**Gate 1b, the weight work,** gates neither the invite nor gate 2 (spec § Delta 2), except its check
+on a prescribed weight, which the invite waits for (maintainer, 2026-12-23). Its other criteria are
 checked at its own release.
 
-**Gate 2. Widen to 3 to 5 groups when** (provisional until G2 has a spec):
+**Gate 2. Widen to 3 to 5 groups when** every criterion in [its spec's § Acceptance](../specs/beta-1-g2-three-to-five-groups.md#acceptance)
+has evidence and its [§ Launch and rollback](../specs/beta-1-g2-three-to-five-groups.md#launch-and-rollback) conditions to widen hold. The
+list below came first, and stays as the short form:
 
 - [ ] The invited family has used the app for two weeks, and the maintainer has read their feedback
       and decided to widen.
@@ -1240,14 +1256,14 @@ checked at its own release.
       owner (spec D17). In-app invites, roles and confirm-it's-you are G2. ⚠️ _Changed 2026-12-16
       (spec § Delta 9):_ the join, revoking an invite and step-up on invite come in the first free
       slot after the invite. Joiners stay owners, and removing a member stays a guarded correction
-      until G2's member slot (§ G2, provisionally, row 6). That correction is still to be written
+      until G2's member slot (S7 in [its spec](../specs/beta-1-g2-three-to-five-groups.md#chunks-and-order)). That correction is still to be written
       (`MANUAL-1` A4).
 - [ ] Every logged thing can be corrected or deleted in the app. ⚠️ _Changed 2026-11-30:_ a schedule
       change has no Undo (spec § Delta 2). The way back from a move is Move back, and from Change
       days it is Change days again.
 - [ ] Client errors reach Sentry with no PII; the audit log records sensitive actions without
       values. ⚠️ _Changed 2026-11-30:_ the audit table is G2 (spec § Out of scope). The G1 spec does
-      not place client-side Sentry; G2's spec does, or defers it.
+      not place client-side Sentry; G2's spec does, in S7.
 - [ ] Recovery and member-removal runbooks exist and were walked once. ⚠️ _Changed 2026-11-30:_
       account recovery is G1a (O5). Member removal arrives with in-app invites, at G2. ⚠️ _Changed
       2026-12-16 (spec § Delta 9):_ until G2's member slot, removing a member is a guarded correction,

@@ -10,9 +10,12 @@ import {
 } from '@mat-plan/shared/values';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 
+import { Announcer } from '@/components/ui/announcer';
 import { Button } from '@/components/ui/button';
+import { Callout } from '@/components/ui/callout';
 import { NameField } from '@/components/ui/name-field';
 import { focusField, useAttempt } from '@/components/ui/use-attempt';
 import {
@@ -20,7 +23,7 @@ import {
   APP_HOME_PATH,
   CTA_CLASS,
   INLINE_LINK_CLASS,
-  NOTICE_CLASS,
+  MAIN_CONTENT_ID,
   PRIVACY_LINK_LABEL,
   PRIVACY_PATH,
 } from '@/lib/constants';
@@ -71,6 +74,19 @@ export function setupOutcome(result: SetupResult): SetupOutcome {
   }
 }
 
+/** Failures in a row, and whether the last is spoken (`say`) because focus was left alone. */
+type Failure = { tries: number; say: boolean };
+
+/**
+ * Whether focus is still where the send left it, so moving it interrupts nobody. `from` is what had
+ * focus at the send, which need not be the button (Safari does not focus a tapped one). `<body>` and
+ * the shell's `<main>` count as nowhere: closing a phone's keyboard or tapping blank page lands there.
+ */
+function focusStayed(from: Element | null): boolean {
+  const at = document.activeElement;
+  return at === null || at === document.body || at === from || at.id === MAIN_CONTENT_ID;
+}
+
 /**
  * **Household setup** (Beta 1 spec O1, K13; lane O's plan § O-6): the privacy notice, the
  * household name and the adult's 13+ statement on one page, in the spec's order, then the existing Add an athlete page for the
@@ -91,6 +107,11 @@ export function setupOutcome(result: SetupResult): SetupOutcome {
  *   record of "tapped Create" would not be a tick. The wording beside the box and the version sent
  *   are read by the same const, so the record names what was on screen; the text is never sent. Its
  *   error has no `role`: focus lands on the box, which reads it, and the name's is the one alert.
+ * - **A failed save says so below the button**, so the message never pushes the button down. Focus
+ *   goes to it only if the adult has not moved on (`focusStayed`, and no edit since the send), and the
+ *   page scrolls only as far as it takes to show it. Otherwise focus and scroll stay put and a live
+ *   region speaks the same words, never both. The message stays up while a retry is pending, and a
+ *   repeat failure counts the tries, so its words change each time.
  *
  * Synchronous, with no server-only import: the preview's harness, a client component, imports it.
  */
@@ -101,28 +122,28 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
   const statementHintId = `${id}-statement-hint`;
   const statementErrorId = `${id}-statement-error`;
   const privacyHeadingId = `${id}-privacy`;
+  const failureId = `${id}-failure`;
   const sentId = useRef(clientId);
   const sending = useRef(false);
   const { begin, isCurrent } = useAttempt();
   const fieldRef = useRef<HTMLInputElement>(null);
   const statementRef = useRef<HTMLInputElement>(null);
-  const retryRef = useRef<HTMLParagraphElement>(null);
+  const calloutRef = useRef<HTMLDivElement>(null);
+  // Whether the name or the tick changed since the send: `onSubmit` closes over the old values.
+  const edited = useRef(false);
   const [name, setName] = useState<string>(HOUSEHOLD_DEFAULT_NAME);
   const [error, setError] = useState<string | null>(null);
   const [ticked, setTicked] = useState(false);
   // Its own state: only the box clears it, so typing a name never hides why Create refused.
   const [statementError, setStatementError] = useState(false);
-  const [failed, setFailed] = useState(false);
-  // Counts retry answers; the effect below focuses the callout after the render that adds it. A
-  // frame callback could run before that render, find no callout and focus nothing (it did, under
-  // CI load). A counter rather than `failed`, so focus on a repeat retry does not rely on onSubmit
-  // clearing `failed` first.
-  const [retries, setRetries] = useState(0);
+  const [failure, setFailure] = useState<Failure | null>(null);
   const [pending, setPending] = useState(false);
 
-  useEffect(() => {
-    if (retries > 0) retryRef.current?.focus();
-  }, [retries]);
+  const failureText = !failure
+    ? ''
+    : failure.tries === 1
+      ? COPY.retry
+      : COPY.retryAgain(failure.tries);
 
   const refuseName = () => {
     setError(COPY.nameInvalid);
@@ -133,12 +154,15 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
     event.preventDefault();
     if (sending.current) return;
     const trimmed = name.trim();
-    setFailed(false);
     setStatementError(!ticked);
+    // Refused here: that is the problem now, not the last save.
+    if (!trimmed || !ticked) setFailure(null);
     // Both missing: both errors show, and focus goes to the first field.
     if (!trimmed) return refuseName();
     if (!ticked) return focusField(statementRef.current);
     sending.current = true;
+    edited.current = false;
+    const from = document.activeElement;
     setPending(true);
     const mine = begin();
     let result: SetupResult;
@@ -154,6 +178,7 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
     }
     if (!isCurrent(mine)) return;
     const outcome = setupOutcome(result);
+    if (outcome.kind !== 'retry') setFailure(null);
     switch (outcome.kind) {
       case 'route':
         // Still sending: the button reads pending until the page changes.
@@ -164,12 +189,26 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
         sending.current = false;
         setPending(false);
         return refuseName();
-      case 'retry':
+      case 'retry': {
         sending.current = false;
-        setPending(false);
-        setFailed(true);
-        setRetries((count) => count + 1);
+        // Focusing the callout when it already has focus reads nothing out, so that is spoken too.
+        const onCallout =
+          calloutRef.current !== null && document.activeElement === calloutRef.current;
+        const say = edited.current || onCallout || !focusStayed(from);
+        // Rendered at once, so the callout exists to focus and no keystroke lands between the
+        // decision and the focus move. A frame callback ran before the render under CI load.
+        flushSync(() => {
+          setPending(false);
+          setFailure((last) => ({ tries: (last?.tries ?? 0) + 1, say }));
+        });
+        if (!say) {
+          // Not a plain `focus()`: that may scroll further than showing the message needs, which
+          // moves the button the adult is about to tap.
+          calloutRef.current?.focus({ preventScroll: true });
+          calloutRef.current?.scrollIntoView?.({ block: 'nearest' });
+        }
         return;
+      }
     }
   };
 
@@ -203,7 +242,9 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
           value={name}
           max={HOUSEHOLD_NAME_MAX}
           autoCapitalize="words"
+          enterKeyHint="go"
           onChange={(value) => {
+            edited.current = true;
             setName(value);
             setError(null);
           }}
@@ -216,6 +257,7 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
               type="checkbox"
               checked={ticked}
               onChange={(event) => {
+                edited.current = true;
                 setTicked(event.target.checked);
                 setStatementError(false);
               }}
@@ -238,15 +280,20 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
             </p>
           ) : null}
         </div>
-        {failed ? (
-          <p ref={retryRef} tabIndex={-1} className={`${NOTICE_CLASS} outline-none`}>
-            {COPY.retry}
-          </p>
-        ) : null}
         {/* `aria-disabled`, not `disabled`: a disabled button drops focus to <body> mid-save. */}
-        <Button type="submit" aria-disabled={pending || undefined} className={CTA_CLASS}>
+        <Button
+          type="submit"
+          aria-disabled={pending || undefined}
+          aria-describedby={failure && !pending ? failureId : undefined}
+          className={CTA_CLASS}
+        >
           {pending ? COPY.creating : COPY.create}
         </Button>
+        {failure ? <Callout ref={calloutRef} messageId={failureId} message={failureText} /> : null}
+        <Announcer
+          message={failure?.say && !pending ? failureText : ''}
+          messageKey={failure?.tries}
+        />
       </form>
     </section>
   );
