@@ -332,13 +332,13 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   step that holds the token, verified only against a checksum from the same host. The action SHA does
   not pin that download. It is the vendor that issued the token, so it is accepted, not mitigated.
   The mitigation, if ever needed, is a secret-free prior step that fetches the binary against a
-  committed sha256 and passes `path_to_claude_code_executable`. The installer also runs in `main`'s
-  Actions cache scope, which `migrate.yml` restores its pnpm cache from in the job that holds
-  `PROD_DATABASE_URL_UNPOOLED` (the chain the `signin-drift.yml` residual below spells out). It
-  runs only while the workflow is active (the `gate` job skips it while dormant). Dropping
-  `cache: pnpm` from `migrate.yml` closes that chain; the pinned binary closes the installer half
-  only if the CLI also does not update itself at run time (unverified at the pinned SHA: check at
-  activation, runbook step 6). A `claude-code-action` bump is its own PR and
+  committed sha256 and passes `path_to_claude_code_executable`; that closes it only if the CLI also
+  does not update itself at run time (unverified at the pinned SHA: check at activation, runbook step
+  6). The installer runs only while the workflow is active (the `gate` job skips it while dormant). It
+  cannot reach the pnpm cache `migrate.yml` restores (the chain the `signin-drift.yml` residual below
+  spells out): the workflow runs only on `issue_comment`, and GitHub
+  [gives that event read-only access](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)
+  to `main`'s Actions cache unless the workflow sets a writing `cache-mode`. A `claude-code-action` bump is its own PR and
   is re-verified by hand ([runbooks.md](../docs/runbooks.md) → `CLAUDE_CODE_OAUTH_TOKEN`, step 6):
   before merge while the workflow is active; while it is dormant (no secret set), at activation,
   across every pin since the last one read (the runbook's carve-out).
@@ -576,9 +576,10 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
     (`bypass_mode: always`), kept until the agents move to their own GitHub identity
     _(maintainer, 2026-12-17)_. Unverified until the probes in the plan run: whether a
     same-named `verifiers` job from a PR's own new workflow satisfies the required check, and that a
-    cancelled run leaves `verifiers` waiting rather than skipped. `pull_request_target` runs in
-    `main`'s Actions cache scope, a further entrant to the `migrate.yml` cache chain above; this
-    workflow saves and restores no cache, and the lint keeps it that way. Also unverified: whether a
+    cancelled run leaves `verifiers` waiting rather than skipped. `pull_request_target` can restore from
+    `main`'s Actions cache but not save to it, unless the workflow sets a writing `cache-mode`, so it
+    does not feed the `migrate.yml` cache chain above; this workflow saves and restores no cache, and
+    the lint refuses both a cache step and `cache-mode`. Also unverified: whether a
     `verifiers` check run or commit status a PR's own workflow creates through the API
     (`checks: write`, `statuses: write`) satisfies the required check. Concurrency group names
     cannot be reserved, so any workflow can join `verifiers-<n>` and cancel its run: a denial of
@@ -591,7 +592,13 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
     `main`'s path list. It checks out only `main`, reads the PR only through the API (file names, as
     data, matched by `main`'s `verifier-paths.mjs`), and runs one fixed POST whose inputs are a
     digit-checked number and a literal; no secret, cache, artifact, install or setup step.
-    `verifier-label.test.sh` lints it as an allowlist, and both files are verifier paths.
+    `verifier-label.test.sh` lints it as an allowlist, and both files are verifier paths. A pull request
+    whose file list reaches the API's maximum of 3000 is labelled whatever it lists; the hook
+    applies the same rule.
+  - Every job in the two workflows stops after 10 minutes (`timeout-minutes`, held by both lints), and a
+    job cut off is never a pass ([plan](../docs/plans/dx-verifier-policy-followups.md)).
+    `run-base-verifiers.test.sh` also fails when any other workflow mentions `pull_request_target`. That
+    catches an omission, not a hostile change: it runs in `quality` as the PR wrote it.
   - `.claude/hooks/guard-verifiers.mjs` denies an agent session's merge of a verifier PR without the
     maintainer's recorded approval (and unless it is pinned to the head the hook reads), its review approval, the `verifier-change`
     environment's approval, and the spellings its self-test lists of the calls that would undo the gate (the ruleset, branch
