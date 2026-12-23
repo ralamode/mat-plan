@@ -1795,10 +1795,9 @@ describe('the fake ProgramActions: items and athletes', () => {
 
       const keptWeights = PUT_ON_RESULTS.checkWeights.weights.map(keptProgramWeight);
       // The one they have nothing to compare with must be kept too.
-      expect(await actions.putOn({ ...start(), keptWeights: keptWeights.slice(0, 1) })).toEqual({
-        ...PUT_ON_RESULTS.checkWeights,
-        weights: PUT_ON_RESULTS.checkWeights.weights.slice(1),
-      });
+      expect(await actions.putOn({ ...start(), keptWeights: keptWeights.slice(0, 1) })).toEqual(
+        asked,
+      );
       // A card's id is unique in its workout only: kept in another workout, it keeps nothing here.
       const elsewhere = keptWeights.map((kept) => ({
         ...kept,
@@ -1812,15 +1811,15 @@ describe('the fake ProgramActions: items and athletes', () => {
 
     it('never asks about someone already on it, or kept on from their last day', async () => {
       const kept = { ...start([on.profilePublicId]), keptWeights: [] };
-      const { actions } = builder({ weights: EDITOR_WEIGHTS });
-      expect(await actions.putOn(kept)).toEqual({ ok: true });
-      const ending = structuredClone(familyProgram);
-      const athlete = ending.athletes.find((a) => a.profilePublicId === on.profilePublicId)!;
-      athlete.lastDay = ending.today;
       // Heavier than they ever lifted, so only the rule keeps this quiet.
       const stored = structuredClone(EDITOR_WEIGHTS.stored);
       stored[0]!.items[0]!.quantities[0]!.value = 200;
-      const back = builder({ program: ending, weights: { ...EDITOR_WEIGHTS, stored } });
+      const weights = { ...EDITOR_WEIGHTS, stored };
+      expect(await builder({ weights }).actions.putOn(kept)).toEqual({ ok: true });
+      const ending = structuredClone(familyProgram);
+      const athlete = ending.athletes.find((a) => a.profilePublicId === on.profilePublicId)!;
+      athlete.lastDay = ending.today;
+      const back = builder({ program: ending, weights });
       expect(await back.actions.putOn(kept)).toEqual({ ok: true });
       expect(
         back.view().athletes.find((a) => a.profilePublicId === on.profilePublicId)!.lastDay,
@@ -1832,8 +1831,10 @@ describe('the fake ProgramActions: items and athletes', () => {
       expect(await actions.putOn(start())).toEqual({ ok: true });
     });
 
-    it('is the last refusal: an athlete who cannot be put on is said first', async () => {
+    it('is the last refusal: a day that has passed and an athlete who cannot be put on come first', async () => {
       const { actions } = builder({ weights: EDITOR_WEIGHTS });
+      const late = { ...start(), from: addDays(FIXTURE_TODAY, 2), keptWeights: [] };
+      expect(await actions.putOn(late)).toEqual(refusal('invalid'));
       const nobody = fixtureIds.athlete('a9');
       expect(
         await actions.putOn({ ...start([adult.profilePublicId, nobody]), keptWeights: [] }),

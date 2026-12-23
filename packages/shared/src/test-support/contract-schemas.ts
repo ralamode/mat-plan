@@ -268,8 +268,7 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     name: 'restoreAthleteSchema',
     schema: restoreAthleteSchema,
     class: 'input',
-    // The list's own ids are held by `keptProgramWeightsSchema`: here they are inside JSON text.
-    example: { profileId: A_PROFILE, keptWeights: '[]' },
+    example: { profileId: A_PROFILE, keptWeights: [aKeptProgramWeight] },
   },
   {
     name: 'takeOffSchema',

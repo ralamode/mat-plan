@@ -665,11 +665,13 @@ export const newItemSchema = z.object({
 export type NewItem = z.infer<typeof newItemSchema>;
 
 /**
- * **How long a kept list Put on or Restore may send**: an entry for each card of a full program, and
- * this many entry-and-athlete pairs in all. Both, because the pairs are what fill a request: a full
+ * **How long a kept list Put on or Restore may send**: as many weights as a full program has cards,
+ * and this many entry-and-athlete pairs in all. Both, because the pairs are what fill a request: a full
  * program for a full household would be 37,500 of them, several times the 1 MB a Server Action
  * takes, and a request over that fails with no answer a screen can show. A longer list is `invalid`.
  * It takes 200 weights for each of 25 athletes at once, and fewer athletes at a time takes more.
+ * ⚠️ The answer is not bounded, so one longer than this cannot be kept in one go: a screen counts it
+ * before it sends, and says to start fewer athletes at a time.
  */
 export const MAX_KEPT_PROGRAM_WEIGHTS = MAX_PROGRAM_WORKOUTS * MAX_WORKOUT_ITEMS;
 export const MAX_KEPT_PROGRAM_PAIRS = 5000;

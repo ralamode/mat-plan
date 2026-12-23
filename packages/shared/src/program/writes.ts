@@ -372,24 +372,28 @@ export const putOnResultSchema = z.union([
 export type PutOnResult = z.infer<typeof putOnResultSchema>;
 
 /**
- * **Restore an athlete**: the archive body (`athleteActionSchema`), and the weights kept (R20). A
- * form sends the list as JSON text in the field `keptWeights`; no field means "do not check", which
- * is what Undo sends. Its answer is the page's `ActionState`, whose `checkWeights` lists the weights
- * of every program the athlete is on as of today or starting later, and means they are still
- * archived. An athlete who is not archived is never checked.
+ * **Restore an athlete**: the archive body (`athleteActionSchema`), and the weights kept (R20). No
+ * list means "do not check", which is what Undo sends. Its answer is the page's `ActionState`, whose
+ * `checkWeights` lists the weights of every program the athlete is on as of today or starting later,
+ * and means they are still archived. An athlete who is not archived is never checked.
  */
 export const restoreAthleteSchema = athleteActionSchema.extend({
-  keptWeights: z
-    .string()
-    .transform((text, ctx): unknown => {
-      try {
-        return JSON.parse(text);
-      } catch {
-        ctx.addIssue({ code: 'custom', message: 'not JSON' });
-        return z.NEVER;
-      }
-    })
-    .pipe(keptProgramWeightsSchema)
-    .optional(),
+  keptWeights: keptProgramWeightsSchema.optional(),
 });
 export type RestoreAthlete = z.infer<typeof restoreAthleteSchema>;
+
+/**
+ * `keptWeights` as a form sends it: JSON text in one field, turned into the list for the schema to
+ * check. **The form's encoding, not the contract's** (ADR 0010: another client sends the list). An
+ * absent field, which `FormData.get` gives as `null`, is no list; anything unreadable is `null`,
+ * which the schema refuses. It never throws.
+ */
+export function keptWeightsFromForm(field: unknown): unknown {
+  if (field === null || field === undefined) return undefined;
+  if (typeof field !== 'string') return null;
+  try {
+    return JSON.parse(field);
+  } catch {
+    return null;
+  }
+}

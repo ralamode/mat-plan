@@ -201,7 +201,9 @@ export const PUT_ON_RESULTS = deepFreeze({
 /**
  * Restore an athlete (chunk 9 plan R20): the `checkWeights` its action answers for Athlete Two, still
  * on two programs, with one far weight in kilograms and one they have never logged. There is no fake
- * for Restore, so a screen's test answers its mocked action with this.
+ * for Restore, so a screen's test answers its mocked action with this. **A shape to draw, not the
+ * fixture world's own answer:** those workouts do not hold these weights. The list itself is the one
+ * Put on shows, whose preview is where its layout is seen in a browser.
  */
 export const RESTORE_CHECK_WEIGHTS = deepFreeze([
   {

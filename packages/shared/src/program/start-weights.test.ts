@@ -10,7 +10,7 @@ import {
   MAX_KEPT_PROGRAM_PAIRS,
   MAX_KEPT_PROGRAM_WEIGHTS,
 } from './program-shapes';
-import { restoreAthleteSchema } from './writes';
+import { keptWeightsFromForm, restoreAthleteSchema } from './writes';
 
 /** The weights kept on Put on and on Restore (chunk 9 plan R20). */
 
@@ -31,6 +31,8 @@ const takes = (list: unknown) => keptProgramWeightsSchema.safeParse(list).succes
 describe('keptProgramWeightsSchema', () => {
   it('takes one card id in two workouts, and refuses one weight kept twice', () => {
     expect(takes([kept(1), { ...kept(1), workoutPublicId: uuid(2) }])).toBe(true);
+    // One card's two weights are two entries.
+    expect(takes([kept(1), { ...kept(1), slot: 'vest' }])).toBe(true);
     expect(takes([kept(1), { ...kept(1), value: 5 }])).toBe(false);
   });
 
@@ -76,15 +78,26 @@ describe('assignDraftSchema: the kept weights', () => {
 
 describe('restoreAthleteSchema', () => {
   const profileId = fixtureIds.athlete('a1');
-  const restores = (keptWeights: unknown) =>
-    restoreAthleteSchema.safeParse({ profileId, keptWeights });
+  // As the action reads a form.
+  const restores = (field: string | null) => {
+    const form = new FormData();
+    if (field !== null) form.set('keptWeights', field);
+    return restoreAthleteSchema.safeParse({
+      profileId,
+      keptWeights: keptWeightsFromForm(form.get('keptWeights')),
+    });
+  };
 
-  it('takes no list, which is Undo: absent stays absent', () => {
+  it('takes the list itself, and no list, which is Undo', () => {
     expect(restoreAthleteSchema.parse({ profileId })).toEqual({ profileId });
+    const body = { profileId, keptWeights: [kept(1)] };
+    expect(restoreAthleteSchema.parse(body)).toEqual(body);
   });
 
-  it('reads the list from the form’s text', () => {
-    expect(restores('[]').data).toEqual({ profileId, keptWeights: [] });
+  it('reads the list from a form’s text, and a form with no field as no list', () => {
+    expect(restores(null).data?.keptWeights).toBeUndefined();
+    expect(restores(null).success).toBe(true);
+    expect(restores('[]').data?.keptWeights).toEqual([]);
     expect(restores(JSON.stringify([kept(1)])).data?.keptWeights).toEqual([kept(1)]);
   });
 
@@ -94,8 +107,12 @@ describe('restoreAthleteSchema', () => {
     ['JSON that is not a list', '{}'],
     ['null', 'null'],
     ['a weight kept twice', JSON.stringify([kept(1), kept(1)])],
-    ['a list that is not text', []],
-  ])('refuses %s, and never throws', (_name, value) => {
-    expect(restores(value).success).toBe(false);
+  ])('refuses %s, and never throws', (_name, field) => {
+    expect(restores(field).success).toBe(false);
+  });
+
+  it('refuses a file sent as the field', () => {
+    const keptWeights = keptWeightsFromForm(new File(['[]'], 'kept.json'));
+    expect(restoreAthleteSchema.safeParse({ profileId, keptWeights }).success).toBe(false);
   });
 });

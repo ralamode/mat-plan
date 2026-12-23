@@ -70,6 +70,7 @@ describe('🔴 isFarWeight: the vectors', () => {
     // Two units, compared in the last weight's and never rounded.
     ['20 kg after 22 lb: 44.09 lb', w(20, 'kg'), w(22), true],
     ['20 kg after 22.1 lb: 44.09 lb is under 44.2', w(20, 'kg'), w(22.1), false],
+    ['10 kg after 11.01 lb: 22.046 lb is over 22.02, and 22.0 is not', w(10, 'kg'), w(11.01), true],
     ['total 14 kg after 11 lb: 30.86 is 19.86 over', w(14, 'kg', total), w(11, 'lb', total), false],
     ['total 31 lb after 5 kg: 14.06 kg is 9.06 over', w(31, 'lb', total), w(5, 'kg', total), true],
   ])('%s', (_name, target, last, far) => {
@@ -287,10 +288,17 @@ describe('🔴 programWeightsToCheck: before someone starts, or starts again (R2
   it('a weight kept in one workout keeps nothing in another that has the same card id', () => {
     const [first, second] = check();
     expect(check([first!, second!].map(keptProgramWeight))).toEqual([]);
-    expect(check([keptProgramWeight(first!)])).toEqual([second]);
+    expect(check([keptProgramWeight(first!)])).toEqual([first, second]);
     // The same number too, so nothing but the workout differs.
     const moved = { ...keptProgramWeight(second!), workoutPublicId: first!.workoutPublicId };
-    expect(check([keptProgramWeight(first!), moved])).toEqual([second]);
+    expect(check([keptProgramWeight(first!), moved])).toEqual([first, second]);
+  });
+
+  it('🔴 one still to keep answers the whole list, so keeping what is shown always finishes', () => {
+    const [first] = check();
+    const again = check([keptProgramWeight(first!)]);
+    expect(again).toHaveLength(2);
+    expect(check(again.map(keptProgramWeight))).toEqual([]);
   });
 });
 

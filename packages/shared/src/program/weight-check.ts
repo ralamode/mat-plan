@@ -202,6 +202,11 @@ export type StartedWorkout = {
  * athletes it would newly put on; for Restore, the workouts of every program the one athlete is on as
  * of today or starting later. **Matched one workout at a time**, because a card's id is unique within
  * its workout only: the same card id kept in another workout covers nothing here.
+ *
+ * 🔴 **When any weight asks, the answer is every one that would, the kept ones included.** The person
+ * keeps the whole list with one button, so what is shown is always the whole next `keptWeights`. An
+ * answer of only the new ones would drop the rest from the next request and never finish; Restore's
+ * form without JavaScript has nowhere else to hold them.
  */
 export function programWeightsToCheck({
   workouts,
@@ -213,19 +218,21 @@ export function programWeightsToCheck({
   athletes: readonly ComparedAthlete[];
   logged: (profilePublicId: string, weight: PrescribedWeight) => readonly LoggedWeight[];
 }): CheckProgramWeight[] {
-  return workouts.flatMap(({ programName, workoutPublicId, workoutName, cards }) => {
-    const names = new Map(cards.map((card) => [card.prescriptionClientId, card.itemName]));
-    return weightsToCheck({
-      ...compared,
-      weights: prescribedWeights(cards),
-      kept: kept.filter((k) => k.workoutPublicId === workoutPublicId),
-      asksOn: START_ASKS_ON,
-    }).map((weight) => ({
-      ...weight,
-      programName,
-      workoutPublicId,
-      workoutName,
-      itemName: names.get(weight.prescriptionClientId)!,
-    }));
-  });
+  const ask = (covers: readonly KeptProgramWeight[]) =>
+    workouts.flatMap(({ programName, workoutPublicId, workoutName, cards }) => {
+      const names = new Map(cards.map((card) => [card.prescriptionClientId, card.itemName]));
+      return weightsToCheck({
+        ...compared,
+        weights: prescribedWeights(cards),
+        kept: covers.filter((k) => k.workoutPublicId === workoutPublicId),
+        asksOn: START_ASKS_ON,
+      }).map((weight) => ({
+        ...weight,
+        programName,
+        workoutPublicId,
+        workoutName,
+        itemName: names.get(weight.prescriptionClientId)!,
+      }));
+    });
+  return ask(kept).length > 0 ? ask([]) : [];
 }
