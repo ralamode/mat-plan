@@ -491,7 +491,7 @@ flowchart LR
     - **The lines say the same day the same way** (`move-copy.ts`; the rule is
       `lib/date.ts`'s `daySaid`, shared with the day page's move line): `moveDaySaid` gives "today",
       "tomorrow" or the date, and `onDaySaid` puts "on" before a date only, never "on today" (its
-      `SaidDay` type takes only `daySaid`'s wording, so a line's `to` is said with it first); a
+      `SaidDay` type refuses a plain string, so a line's `to` is said with `daySaid` first); a
       line that keeps a workout where it is says "stays set for {day}". After a move home the
       button reads `moveToLabel`: the line's own "today"/"tomorrow", else the date's weekday,
       always the start of its accessible name (WCAG 2.5.3). Its day is a receipt's `fromDay`, at

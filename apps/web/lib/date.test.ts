@@ -212,8 +212,8 @@ describe('daySaid and onDaySaid', () => {
     expect(onDaySaid(daySaid(day, today))).toBe(onSaid);
   });
 
-  // `tsc` checks this one: a day worded any other way is refused, not turned into "on Today".
-  it('only a day said by daySaid can take "on"', () => {
+  // `tsc` checks this one: "Today" or a plain string is refused, not turned into "on Today".
+  it('onDaySaid refuses "Today" and a plain string', () => {
     expectTypeOf(onDaySaid).parameter(0).toEqualTypeOf<SaidDay>();
     expectTypeOf(daySaid).returns.toEqualTypeOf<SaidDay>();
     expectTypeOf<'Today'>().not.toExtend<SaidDay>();

@@ -158,9 +158,9 @@ export const TOMORROW_SAID = 'tomorrow';
 
 type ShortWeekday = 'Sun' | 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat';
 /**
- * A day already said for the middle of a sentence: "today", "tomorrow", or a date as `daySaid`
- * writes it. It keeps `onDaySaid` from being handed any other wording ("Today", which it would turn
- * into "on Today"). A type only, checked by `tsc`.
+ * A day already said for the middle of a sentence: "today", "tomorrow", or a date in the
+ * shape `daySaid` writes. `onDaySaid` refuses a plain `string` and "Today" (which it would turn into
+ * "on Today"); a literal in the short date's shape passes. A type only, checked by `tsc`.
  */
 export type SaidDay =
   typeof TODAY_SAID | typeof TOMORROW_SAID | `${ShortWeekday}, ${string} ${number}`;
