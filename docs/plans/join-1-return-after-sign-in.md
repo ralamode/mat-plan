@@ -5,7 +5,8 @@
 - **Milestone:** [Beta 1](../milestones/beta-1.md), "Second adult joins". A fix that plan's J5 probe
   found ([beta1-join.md](./beta1-join.md)), before the invite screen relies on it.
 - **Next:** the invite screen, the operator's Admit page, `DEL-1`'s deletion request and G2's role
-  change each send someone to sign in again and expect them back. Each adds its own path here.
+  change each send someone to sign in again and expect them back. Each adds its own path to the list and
+  builds its address with D1's helper, never by writing `redirect_url` itself.
 - **Roadmap alignment (2026-12-23):** advances `JOIN-1`; no item changes column.
 - **Not stacked.** It and the recent sign-in check (#1180) both edit `lib/dal/session.ts`; whichever
   merges second takes `main` in.
@@ -15,45 +16,54 @@
 On the development instance, someone who opens `/sign-in?redirect_url=/settings` and signs in with
 Google lands on `/p` _(maintainer, 2026-12-23)_.
 
-1. Clerk does send the browser to `/settings`.
+1. After Google, the browser asks for `/settings` (_inferred_).
 2. On development, Clerk's browser script writes the session cookies, and it has not run yet at that
-   point. With no `__session` and no `__client_uat`, Clerk's middleware answers signed out
-   (`session-token-and-uat-missing`) without asking Clerk. Reproduced locally on
-   `@clerk/backend` 3.37.0's own code with dummy keys.
-3. `requireSession()` redirects to a bare `/sign-in`, which **drops the destination**. Clerk's script
-   finds the session there and uses the default, `/p`.
+   point (_inferred_). The server's answer is a fact: the maintainer's run logged
+   `session-token-and-uat-missing`. Clerk's own middleware code (`@clerk/backend` 3.37.0), run locally
+   with dummy keys, gives that reason for a page load that carries the development browser cookie but
+   no `__session`, no `__client_uat` and no `__clerk_db_jwt` in the address. It does not ask Clerk.
+3. `requireSession()` redirects to a bare `/sign-in`, which **drops the destination** (from the code).
+   Clerk's script finds the session there and uses the default, `/p`.
 
-**Production is inferred, not proven.** Clerk's script writes `__client_uat` only on non-production
-instances, so on production Clerk's server should set it before step 1, and the same middleware then
-recovers the session. A read of that cookie's domain and `SameSite` on production settles it
-(_unverified_, asked of the maintainer). The fix is right either way: a session that lapses on
-Settings loses its place too.
+**Production is inferred, not proven.** Clerk's browser script (6.50.6, read from the public package,
+not installed here) writes `__client_uat` only on non-production instances, so on production Clerk's
+server should set it before step 1. A page load then recovers the session; an in-app navigation cannot.
+Two observations settle it, both asked of the maintainer: that cookie's domain and `SameSite` on
+production, and whether the request for `/settings` is a page load. The fix is right either way: a
+session that lapses on Settings loses its place too.
 
 ## Design
 
-**D1. `requireSession(returnTo?: SignInReturnPath)`.** With a path it redirects to
-`/sign-in?redirect_url=<encoded path>`; with none, to `/sign-in` as today. `redirect_url` is the
-parameter Clerk's card already reads, ahead of `signInFallbackRedirectUrl`.
+**D1. One helper builds the address.** A new `lib/sign-in-return.ts` holds the list, its type, the
+parameter name and `signInPathReturningTo(path?)`. It returns `/sign-in?redirect_url=<encoded path>`
+for a path on the list and a bare `/sign-in` for anything else. `requireSession(returnTo?)` redirects to
+its answer. `redirect_url` is the parameter Clerk's card reads ahead of `signInFallbackRedirectUrl`.
+The module is pure, so a sign-out button in the browser can use the same helper: the later screens'
+people arrive signed in, so they never reach `requireSession()`'s redirect.
 
-**D2. The path comes from a fixed list, never from the request.** `lib/constants.ts` gains
-`SIGN_IN_RETURN_PATHS = [SETTINGS_PATH] as const` and its type. Three things hold it:
+**D2. The path comes from a fixed list, never from the request.** The run-time check in the helper is
+the boundary. Two things back it up:
 
-- the type refuses any other string at compile time;
-- `requireSession()` checks the list at run time, and a value not on it (a cast) gets the bare
-  `/sign-in`;
-- `app/pages-need-a-session.test.ts` accepts only `requireSession()` or `requireSession(<NAME>_PATH)`,
-  so a page cannot hand it `searchParams`, `params` or a built string.
+- the type refuses any other string, and a test fails if it is ever widened to `string`;
+- `app/pages-need-a-session.test.ts` checks **every** `requireSession(` in a page: it is awaited, and
+  its argument is nothing or one `<NAME>_PATH` imported from `lib/constants.ts`. No file but a page
+  calls it, and only the helper's module names the parameter.
 
-`safeInternalPath` is for a caller-supplied path. There is none here, so it is not used.
+`safeInternalPath` is for a caller-supplied path. There is none here, so only the list's test uses it.
 
-**D3. No path that carries an id.** An athlete's or a program's page keeps the bare redirect. The list
-holds static routes only, and a test refuses an entry with a `[`, a `?` or a UUID in it. So Clerk
-receives `/settings` and nothing about a person.
+**D3. No path that carries an id.** The test requires each entry to be the route of a real, protected
+page with no dynamic segment, so `/p/<id>` can never be one. An athlete's or a program's page keeps the
+bare redirect. A later page whose address carries an id, a ticket or a token returns to its static
+parent and keeps what it needs on the server. By this redirect the app sends Clerk `/settings` and no id.
+
+**The path is a place, not an identity.** Arriving back is never proof that the same person signed in
+again. `DEL-1` and the role change must check that themselves.
 
 **D4. First caller: `/settings`.** Later screens add their own line in their own PR.
 
 **What this does not change.** Who is signed in, what a page checks, or Clerk's settings. A visitor
-could already type any `redirect_url` on `/sign-in`; Clerk decides what it accepts, as before. The
+could already type any `redirect_url` on `/sign-in`, and whether Clerk refuses one that leaves the
+site is _unverified_ (a check below). The
 sign-out button is on `/p` only, which has no return path. If someone signs out in another tab and a
 different person signs in from an open Settings page, they reach Settings and see their own group:
 that page checks the session and the membership itself.
@@ -62,24 +72,50 @@ that page checks the session and the membership itself.
 `/p` can today. By the time the script leaves `/sign-in` it has written the cookies, which is how the
 default `/p` works now. Checked on development after the fix.
 
+## Privacy
+
+No new data is stored. Clerk's sign-in now receives `/settings` as the destination where it received
+the default `/p`: one fact about a signed-out person, with no id. The notice stays true. The inventory
+owes one sentence, which goes to the privacy docs' owner with this PR.
+
 ## Files
 
-| File                                        | Change | What                                                                                                                            |
-| ------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web/lib/constants.ts`                 | EDIT   | The list, its type, the `redirect_url` parameter name                                                                           |
-| `apps/web/lib/dal/session.ts`               | EDIT   | `requireSession(returnTo?)`                                                                                                     |
-| `apps/web/app/settings/page.tsx`            | EDIT   | `requireSession(SETTINGS_PATH)`                                                                                                 |
-| `apps/web/lib/dal/session.test.ts`          | EDIT   | With a path, without, off the list, and with no Clerk keys                                                                      |
-| `apps/web/app/pages-need-a-session.test.ts` | EDIT   | The call shape (D2), with a planted `searchParams` call refused; the list's entries (D3)                                        |
-| `apps/web/e2e/landing.spec.ts`              | EDIT   | The signed-out sweep compares only the path today. It also checks the query: `/settings` carries its own, every other page none |
-| `docs/features/write-path.md`               | EDIT   | One line beside the session notes                                                                                               |
+| File                                        | Change | What                                                                                                  |
+| ------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------- |
+| `apps/web/lib/sign-in-return.ts` + test     | NEW    | D1 to D3: the list, its type, the helper                                                              |
+| `apps/web/lib/dal/session.ts` + test        | EDIT   | `requireSession(returnTo?)`                                                                           |
+| `apps/web/app/settings/page.tsx`            | EDIT   | `requireSession(SETTINGS_PATH)`                                                                       |
+| `apps/web/app/pages-need-a-session.test.ts` | EDIT   | The call-shape scan, with planted bad calls                                                           |
+| `apps/web/e2e/landing.spec.ts`              | EDIT   | The signed-out sweep compares only the path today; it also checks the exact query, driven by the list |
+| `docs/features/write-path.md`               | EDIT   | One line beside the session notes                                                                     |
 
 ## Acceptance
 
-- [ ] Signed out, `/settings` redirects to `/sign-in?redirect_url=%2Fsettings`; every other page to
-      `/sign-in` with no query.
-- [ ] A value not on the list cannot reach the redirect: by type, at run time, and by the scan.
-- [ ] On development, signing in from `/sign-in?redirect_url=/settings` ends on `/settings`
-      (the maintainer's check, a real Google account).
+- [ ] Signed out, `/settings` redirects to `/sign-in?redirect_url=%2Fsettings`, and every other page
+      to `/sign-in` with no query.
+- [ ] A value off the list never reaches the redirect, even through a cast.
+
+**The maintainer's checks, on development, with a real Google account:**
+
+- [ ] Sign in from `/sign-in?redirect_url=/settings`: it ends on `/settings`. In the Network panel, note
+      whether the first request for `/settings` is a page load.
+- [ ] With Settings open, sign out in another tab and sign in as a second person: only their group
+      shows, and Back does not show the first person's list.
+- [ ] Sign in from `/sign-in?redirect_url=https://example.org/`: it stays on this site.
 
 ## Review-response log
+
+Plan reviewed at `9d0aca832` by the security and privacy lenses (2026-12-23): BLOCKING 0.
+
+| #   | Lens                           | Finding                                                                | Verdict                 | What changed                                                                        |
+| --- | ------------------------------ | ---------------------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------- |
+| 1   | Security, SHOULD               | Inferred steps stated as fact; the reproduction omits its precondition | **accepted**            | "The defect" marks each step                                                        |
+| 2   | Security, SHOULD               | The scan checks presence and shape, not every call                     | **accepted**            | D2: every call, the import, pages only. The run-time check is named as the boundary |
+| 3   | Security, SHOULD               | Later callers arrive signed in and would build the address themselves  | **accepted**            | D1: one shared helper                                                               |
+| 4   | Security, NIT; Privacy, SHOULD | The list's test refuses a few shapes, so an id could pass              | **accepted**            | D3: each entry is a real protected page with no dynamic segment                     |
+| 5   | Security, NIT                  | The browser sweep drops the query                                      | **accepted**            | Exact query, driven by the list                                                     |
+| 6   | Security, outside the diff     | Whether Clerk refuses an off-site `redirect_url` is unconfirmed        | **accepted** as a check | The third maintainer check; its result goes in SECURITY.md                          |
+| 7   | Privacy, SHOULD                | The inventory owes a sentence                                          | **accepted**            | "Privacy"; `docs/privacy/` is edited by its owner                                   |
+| 8   | Privacy, NIT                   | The shared-device case rests on Clerk's internals                      | **accepted**            | The second maintainer check, and "a place, not an identity"                         |
+| 9   | Privacy, NIT                   | "Nothing about a person" is too wide                                   | **accepted**            | D3's wording                                                                        |
+| 10  | Privacy, aside                 | Someone with no group lands on Settings, not `/p`                      | **no change**           | That screen already links back to `/p`                                              |
