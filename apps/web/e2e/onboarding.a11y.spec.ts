@@ -55,11 +55,17 @@ async function check(page: Page, label: string, { linkOnly = false } = {}) {
 
 const statementBox = (page: Page) => page.getByRole('checkbox', { name: STATEMENT, exact: true });
 
-/** Create with the statement unticked: refused with no call, its error under the box, focus on the box. */
-async function refuseUnticked(page: Page) {
-  await page.getByRole('button', { name: COPY.create }).click();
+/**
+ * Create with the statement unticked: refused with no call, its error under the box, focus on the box.
+ * `enter` sends it from the name field with the Enter key, which a phone labels "go"; jsdom has no
+ * implicit submission, so only a browser shows that it is refused the same way.
+ */
+async function refuseUnticked(page: Page, { enter = false } = {}) {
+  if (enter) await page.getByRole('textbox', { name: COPY.nameLabel }).press('Enter');
+  else await page.getByRole('button', { name: COPY.create }).click();
   await expect(page.getByText(COPY.statementRequired, { exact: true })).toBeVisible();
   await expect(statementBox(page)).toBeFocused();
+  await expect(page.getByRole('button', { name: COPY.create })).toBeVisible();
 }
 
 /** The name blanked with the box still unticked: both errors stay on screen together. */
@@ -129,7 +135,7 @@ test('setup at 200% text: the first view, each refusal, and the retry callout', 
   await open(page, SETUP);
   await enlarge();
   await check(page, 'setup · 200% · first view');
-  await refuseUnticked(page);
+  await refuseUnticked(page, { enter: true });
   await check(page, 'setup · 200% · statement refused');
   await refuseBoth(page);
   await check(page, 'setup · 200% · both refused');
