@@ -5882,13 +5882,12 @@ console.log(
   // (1) The seed writes NO membership — behavioural, not a reading of seed.ts. `migrate.yml` runs
   // db:seed against prod on every push, so a seeded membership would bind a real family's household
   // to whatever id the seed names. The writers are setup and `household-claim-…`
-  // (`create-household-…` was one until 13+ PR 5b retired it); the message keeps its first wording
-  // because mutation patches match it.
+  // (`create-household-…` was one until 13+ PR 5b retired it).
   const seededMembers = await db.select().from(schema.householdMembers);
   assert.equal(
     seededMembers.length,
     0,
-    'AUTH-1 1b: the seed writes NO household_members row — the two account corrections are the only writers',
+    'AUTH-1 1b: the seed writes NO household_members row — setup and the claim correction are the only writers',
   );
 
   // (2) The happy path, through the scope capability rather than a raw household id.
@@ -6299,9 +6298,9 @@ console.log(
   );
 
   // (6h) 🔴 13+ PR 5b: `create-household-…` is RETIRED. A new household has one way in, setup, with
-  // the 13+ tick (statement plan D3). On a local target, which every guard it had would allow, the
-  // dry run and --apply both refuse with the retirement's own words, and nothing is written
-  // (`corrections/accounts.test.ts` proves it reads neither its old variable nor the database). Its
+  // the 13+ tick (statement plan D3). On a local target with two valid accounts, which every guard
+  // it had would allow, the dry run and --apply both refuse with the retirement's own words, and
+  // nothing is written (`corrections/accounts.test.ts` proves it never touches the database). Its
   // earlier proofs ((6h)–(6n): the counts, the second-run refusal, the fixture, preview, shape and repeat refusals, and the
   // no-id output) went with its body; the mutations README lists the retired patches.
   const create = CORRECTIONS.find((c) => c.name === CREATE_HOUSEHOLD_NAME);
@@ -6311,7 +6310,12 @@ console.log(
   for (const apply of [false, true]) {
     const which = apply ? '--apply' : 'dry run';
     await withEnv(
-      { DATABASE_URL: undefined, DATABASE_URL_UNPOOLED: 'postgres://u:p@localhost:5432/mat_plan' },
+      {
+        DATABASE_URL: undefined,
+        DATABASE_URL_UNPOOLED: 'postgres://u:p@localhost:5432/mat_plan',
+        // The old input, valid: a body that still ran would write here, so the counts below can move.
+        CREATE_HOUSEHOLD_CLERK_USER_IDS: 'user_rcfixture000a user_rcfixture000b',
+      },
       async () => {
         const before = [await householdCount(), await memberCount()];
         await assert.rejects(

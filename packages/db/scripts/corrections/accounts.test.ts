@@ -113,21 +113,24 @@ describe('create-household: retired by 13+ PR 5b', () => {
   it.each([
     ['the dry run', false],
     ['--apply', true],
-  ])('🔴 %s refuses before it reads the environment or the database', async (_label, apply) => {
-    const create = CORRECTIONS.find((c) => c.name === CREATE_HOUSEHOLD_NAME);
-    expect(create, 'the name is kept in the registry, refusing (rule 6)').toBeDefined();
+  ])(
+    '🔴 %s refuses with every old input valid, and never touches the database',
+    async (_label, apply) => {
+      const create = CORRECTIONS.find((c) => c.name === CREATE_HOUSEHOLD_NAME);
+      expect(create, 'the name is kept in the registry, refusing (rule 6)').toBeDefined();
 
-    // Everything the correction used to need is set and valid, so only the retirement refuses.
-    process.env.DATABASE_URL = LOCAL;
-    process.env[RETIRED_ENV] = `${A} ${B}`;
+      // Everything the correction used to need is set and valid, so only the retirement refuses.
+      process.env.DATABASE_URL = LOCAL;
+      process.env[RETIRED_ENV] = `${A} ${B}`;
 
-    let thrown: unknown;
-    try {
-      await create!.run(untouchable, apply);
-    } catch (e) {
-      thrown = e;
-    }
-    expect(thrown).toBeInstanceOf(CorrectionRefusal);
-    expect((thrown as Error).message).toBe(CREATE_HOUSEHOLD_RETIRED);
-  });
+      let thrown: unknown;
+      try {
+        await create!.run(untouchable, apply);
+      } catch (e) {
+        thrown = e;
+      }
+      expect(thrown).toBeInstanceOf(CorrectionRefusal);
+      expect((thrown as Error).message).toBe(CREATE_HOUSEHOLD_RETIRED);
+    },
+  );
 });

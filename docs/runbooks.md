@@ -4250,7 +4250,9 @@ before those messages are deleted.
 and `--apply`, before it reads anything, so no group is set up by hand: a new group comes in through
 setup, where its adult ticks the 13+ statement. The steps this entry held are in its PR (#1158).
 The one group set up this way keeps what the path left: no 13+ statement on record, and no used
-admission, which [A tester can't get in](#a-tester-cant-get-in-beta1-g1-o5) accounts for.
+admission, which [A tester can't get in](#a-tester-cant-get-in-beta1-g1-o5) accounts for. If its unused admission is
+still there, [Remove an unused admission](#remove-an-unused-admission) for that address; that section
+stands.
 
 ## A tester can't get in (BETA1-G1 O5)
 

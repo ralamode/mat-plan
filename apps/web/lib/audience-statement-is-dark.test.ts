@@ -110,14 +110,10 @@ describe("the adult's 13+ statement has one writer and no reader", () => {
   });
 
   it("only setup records a tick (`kind: 'ticked'`)", () => {
-    // Two tokens, so the pair is matched against the stripped code, never by `codeMentions`' raw
-    // pre-check: a comment between `kind:` and `'ticked'` would hide it from the raw text (13+ PR
-    // 5b). The one-token pre-filter keeps the parse to the files that could match.
-    const TICKED = /\bkind:\s*'ticked'/;
-    const namers = sources
-      .filter((f) => codeMentions(join(REPO, f), /'ticked'/))
-      .filter((f) => TICKED.test(code(join(REPO, f))))
-      .sort();
+    // The value alone, not the `kind: 'ticked'` pair: a comment, a ternary or a shorthand `kind`
+    // between the two would hide a recorded tick from a pattern that needs both (13+ PR 5b).
+    const TICKED = /'ticked'/;
+    const namers = sources.filter((f) => codeMentions(join(REPO, f), TICKED)).sort();
     expect(
       namers,
       'Only a writer whose caller ticked the statement records one. A script binds by hand.',
