@@ -48,7 +48,8 @@ still needs its own PR. Each correction below names the row that fixes the cause
    which household was deleted — that would publish a permanent register of who asked to be erased,
    in a public repo. The exception is written here, next to the rules it excuses, for the same reason
    a `-- squawk-ignore` sits above its statement.
-   **`create-household-2026-11-17` departs from two rules too, and not by rule 8's exception:**
+   **`create-household-2026-11-17` departed from two rules too, and not by rule 8's exception** (it
+   is retired: since 13+ PR 5b it refuses every run, before it reads anything):
    rule 2, because there is no value it corrects FROM, so the accounts are the guard (any live
    membership refuses, which is also what a finished run looks like); and rule 3, because it takes
    no `public_id` at all and mints every one. Reasoning: [the plan](../../../../docs/plans/priv-3-rc-create-household.md),
@@ -126,22 +127,22 @@ operation that runs on request (rule 6) — the `Correction` type carries no
 applied flag and `--apply` leaves no artifact, so this column is the only record. A correction merges
 before it is run, so a row lands here as `pending` and is dated in a follow-up commit.
 
-| Name                                 | What                                                                                               | Cause fixed by    | Applied                |
-| ------------------------------------ | -------------------------------------------------------------------------------------------------- | ----------------- | ---------------------- |
-| `kb-swings-2026-09-28`               | 5 KB-swing sets logged `20 × BW`; they were `10 reps × 20 lb`                                      | V1-24             | **2026-09-30**         |
-| `bodyweight-duplicates-2026-09-30`   | 3 weigh-ins on one day; the 12:17 morning row is the keeper                                        | V1-24             | **2026-10-01**         |
-| `null-routine-to-full-2026-10-07`    | Live profiles on `routine_config = NULL` rode the whole-catalog default ONB-0 narrowed             | ONB-0             | `pending`              |
-| `movements-ownership-2026-10-11`     | Census of the `movements` rows `TEN-2c` does not fix — aggregate counts only                       | TEN-2c-1          | `pending`              |
-| `household-claim-2026-10-25`         | No Clerk account was bound to the household, so 1c's resolver had nothing to resolve               | AUTH-1 1b         | `pending`              |
-| `create-household-2026-11-17`        | The fresh start erases the seeded household, and the app cannot create one                         | PRIV-3            | `pending`              |
-| `erase-seeded-household-2026-11-19`  | The fresh start deletes the seeded household and everything in it (K7)                             | PRIV-3 · CAT-3 R0 | `pending`              |
-| `delete-legacy-movements-2026-11-20` | The fresh start replaces the old global movements with the catalog, and the app cannot delete them | PRIV-3 · CAT-3 R1 | `pending`              |
-| `erase-household`                    | A household asked to be deleted, with everyone in it; never names one                              | PRIV-3            | standing — never dated |
-| `erasure-account-recheck`            | Before a household erasure deletes a sign-in account: does it still have a live membership?        | PRIV-3            | standing — never dated |
-| `erase-athlete`                      | One athlete asked to be erased, or their household asked for them; never names one                 | PRIV-3            | standing — never dated |
-| `remove-programs`                    | A household asked for programs no one's data refers to to be removed; never names one              | PRIV-3            | standing — never dated |
-| `remove-workout`                     | A household asked for one workout no one's data refers to to be removed; never names one           | PRIV-3            | standing — never dated |
-| `remove-item`                        | A household asked for one typed item no one's data refers to to be removed; never names one        | PRIV-3            | standing — never dated |
+| Name                                 | What                                                                                                                          | Cause fixed by     | Applied                        |
+| ------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------ |
+| `kb-swings-2026-09-28`               | 5 KB-swing sets logged `20 × BW`; they were `10 reps × 20 lb`                                                                 | V1-24              | **2026-09-30**                 |
+| `bodyweight-duplicates-2026-09-30`   | 3 weigh-ins on one day; the 12:17 morning row is the keeper                                                                   | V1-24              | **2026-10-01**                 |
+| `null-routine-to-full-2026-10-07`    | Live profiles on `routine_config = NULL` rode the whole-catalog default ONB-0 narrowed                                        | ONB-0              | `pending`                      |
+| `movements-ownership-2026-10-11`     | Census of the `movements` rows `TEN-2c` does not fix — aggregate counts only                                                  | TEN-2c-1           | `pending`                      |
+| `household-claim-2026-10-25`         | No Clerk account was bound to the household, so 1c's resolver had nothing to resolve                                          | AUTH-1 1b          | `pending`                      |
+| `create-household-2026-11-17`        | The fresh start erased the seeded household, and the app could not create one; **retired by 13+ PR 5b**: it refuses every run | PRIV-3 · 13+ PR 5b | **2026-11-26**, **2026-12-23** |
+| `erase-seeded-household-2026-11-19`  | The fresh start deletes the seeded household and everything in it (K7)                                                        | PRIV-3 · CAT-3 R0  | `pending`                      |
+| `delete-legacy-movements-2026-11-20` | The fresh start replaces the old global movements with the catalog, and the app cannot delete them                            | PRIV-3 · CAT-3 R1  | `pending`                      |
+| `erase-household`                    | A household asked to be deleted, with everyone in it; never names one                                                         | PRIV-3             | standing — never dated         |
+| `erasure-account-recheck`            | Before a household erasure deletes a sign-in account: does it still have a live membership?                                   | PRIV-3             | standing — never dated         |
+| `erase-athlete`                      | One athlete asked to be erased, or their household asked for them; never names one                                            | PRIV-3             | standing — never dated         |
+| `remove-programs`                    | A household asked for programs no one's data refers to to be removed; never names one                                         | PRIV-3             | standing — never dated         |
+| `remove-workout`                     | A household asked for one workout no one's data refers to to be removed; never names one                                      | PRIV-3             | standing — never dated         |
+| `remove-item`                        | A household asked for one typed item no one's data refers to to be removed; never names one                                   | PRIV-3             | standing — never dated         |
 
 ⚠️ **`household-claim-2026-10-25` carries NEITHER target in this table, deliberately.** It takes a
 household `public_id` and a Clerk user id from the **environment**, and both are personal data in a
@@ -156,7 +157,11 @@ every operator-input correction _(maintainer, 2026-11-17)_, so there is nothing 
 keeps one channel, and this amendment is made here rather than in `PRIV-3` 2b.
 
 ⚠️ **`create-household-2026-11-17` records neither target nor count, and nothing goes to the deletion
-ledger.** Its input is a list of sign-in accounts from the environment, the same personal data as the
+ledger.** ✅ **Retired 2026-12-23 (13+ PR 5b):** it refuses every run, dry run and `--apply`, before it
+reads the environment or the database, so a new household has one way in, the app's setup, where its
+adult ticks the 13+ statement. Its two dates are its two runs: the fresh start's step 7, and one group
+set up by hand before the setup screen was mounted (the maintainer chose the exact date for it,
+2026-12-23). The rest of this paragraph is the record of how it ran. Its input is a list of sign-in accounts from the environment, the same personal data as the
 claim's, and how many accounts a household bound is a fact about a family. It takes no household id
 at all: it mints one. Its output is counts and positions only, on every path, errors included
 (`redact.ts`). ⚠️ **Counts-only makes it safe in a terminal, not here:** never paste even its count

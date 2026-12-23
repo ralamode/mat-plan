@@ -445,8 +445,9 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   nothing in the app reads them. Joining a household is not built; it will ask for the same tick. **The
   gap:** households created before the tick ships
   get none, so their adults have no 13+ statement on record (today only the maintainer's own
-  household); the `create-household` correction still binds an adult without one, until 13+ PR 5b
-  makes it refuse. Nor does an adult attached by the `household-claim` correction before the in-app
+  household, and one group the maintainer set up by hand before the setup screen); the
+  `create-household` correction that made those refuses every run since 13+ PR 5b, so no new
+  household is made without the tick. Nor does an adult attached by the `household-claim` correction before the in-app
   join ships; that gap closes with the join screen for every by-hand bind but a restore's: a
   restored household's owner is bound back by hand and has none on record, for good.
   No signed form exists, and no birthday or age
