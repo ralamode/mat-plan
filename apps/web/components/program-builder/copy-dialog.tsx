@@ -362,6 +362,7 @@ export function CopyWorkout({
             label={COPY_COPY.name}
             value={name}
             max={WORKOUT_NAME_MAX}
+            enterKeyHint="go"
             onChange={(next) => {
               setName(next);
               setNameError(null);

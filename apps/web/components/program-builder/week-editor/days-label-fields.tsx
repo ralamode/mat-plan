@@ -202,7 +202,8 @@ export function DaysFieldset({
 
 /**
  * A slot's label: the field and its suggestions. The add form, 10b's Copy dialog and the label
- * editor all take this one, so the field cannot drift between them.
+ * editor all take this one, so the field cannot drift between them. Enter submits the first two and
+ * saves in the label editor (its own key handler), so a phone's key says `go` in all three.
  */
 export function SlotLabelField({
   id,
@@ -226,6 +227,7 @@ export function SlotLabelField({
         hint={hint}
         value={label}
         max={SLOT_LABEL_MAX}
+        enterKeyHint="go"
         placeholder={WEEK_COPY.labelPlaceholder}
         onChange={onLabel}
         error={error}
