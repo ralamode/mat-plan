@@ -8,8 +8,9 @@
 
 - **Milestone:** [Beta 1](../milestones/beta-1.md), after the first invite and before the widening
   to 3–5 groups, which waits for it.
-- **Needs first:** the first invite; the Admit screen plan's PR 2, which builds the recent-sign-in
-  check; a free slot in the one-at-a-time migration queue.
+- **Needs first:** the first invite; the second adult's join plan's PR 0
+  ([#1172](https://github.com/ralamode/mat-plan/pull/1172)), which builds and probes the
+  recent-sign-in check; a free slot in the one-at-a-time migration queue.
 - **Beside it:** the second adult's join and the group rename also change Settings. The three run
   there one after another.
 - _Roadmap alignment (2026-12-23): advances `DEL-1`; the widening waits for it; answers `CRUD-1`'s
@@ -77,25 +78,31 @@ The row planned "who asked, and when, on households and profiles". This plan kee
 
 Both tables have the same columns, apart from the target:
 
-| Column                         | Shape                                     | Why                                                                                             |
-| ------------------------------ | ----------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| `id`                           | bigint identity                           | house rule                                                                                      |
-| `public_id`                    | uuid, unique                              | Cancel and the erase name this exact request                                                    |
-| `household_id` or `profile_id` | FK, not null, unique                      | the target; one open request each. An athlete's household is read from the profile              |
-| `requested_by`                 | FK `household_members`, not null, indexed | who asked, as `workout_moves.moved_by` says who moved. Never read as whose profile it is        |
-| `requested_at`                 | timestamptz, not null, default `now()`    | when                                                                                            |
-| `told_at`                      | timestamptz, nullable                     | when the operator had written to everyone owed a message, the asker included. Starts the 7 days |
-| `held_at`                      | timestamptz, nullable                     | set while an objection or a question is open                                                    |
+| Column                              | Shape                                     | Why                                                                                             |
+| ----------------------------------- | ----------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| `id`                                | bigint identity                           | house rule                                                                                      |
+| `public_id`                         | uuid, unique                              | Cancel and the erase name this exact request                                                    |
+| `household_id` or `profile_id`      | FK, not null, unique                      | the target; one open request each. An athlete's household is read from the profile              |
+| `requested_by`                      | FK `household_members`, not null, indexed | who asked, as `workout_moves.moved_by` says who moved. Never read as whose profile it is        |
+| `requested_at`                      | timestamptz, not null, default `now()`    | when                                                                                            |
+| `told_at`                           | timestamptz, nullable                     | when the operator had written to everyone owed a message, the asker included. Starts the 7 days |
+| `told_member_id`, `told_profile_id` | bigint, nullable, no FK                   | the newest member and profile when `told` ran, so the erase can see who was added since         |
+| `held_at`                           | timestamptz, nullable                     | set while an objection or a question is open                                                    |
 
 - **Due** means: `told_at` is set, `held_at` is empty, and 168 hours have passed since `told_at`.
   One exported predicate says so, over `DELETION_PAUSE_HOURS` in `packages/shared`. So if the alert
   is lost, the clock never starts and nothing can be deleted.
 - **The date shown** is 7 days after `told_at`, or after `requested_at` until then. It can move
   later, never earlier, so "nothing is deleted before" stays true.
-- `CHECK (told_at >= requested_at)`. No `deleted_at` and no history: cancelling deletes the row,
-  because the ruling is that nothing is kept of a cancelled request. No `client_id` either: a retry
-  is recognised by the target and the asker (D3 step 6).
+- `CHECK (told_at >= requested_at)`, and a CHECK that `told_at` and the two `told_…_id` columns are
+  set together. Every time is the database's own; the app never sends one, and "due" is worked out
+  in SQL. No `deleted_at` and no history: cancelling deletes the row, because the ruling is that
+  nothing is kept of a cancelled request. No `client_id` either: a retry is recognised by the target
+  and the asker (D3 step 6).
 - All foreign keys are `NO ACTION`, so an erase that missed a table would abort.
+- **The erase's predicate needs both ends:** the target in this household and `requested_by` in its
+  members, as `workout_moves` does. A row that straddles two households is then taken by neither
+  erase, and P7 catches it, instead of wedging the second one with a bare foreign-key error.
 
 ```mermaid
 erDiagram
@@ -109,6 +116,8 @@ erDiagram
     bigint requested_by
     timestamptz requested_at
     timestamptz told_at
+    bigint told_member_id
+    bigint told_profile_id
     timestamptz held_at
   }
   profile_deletion_requests {
@@ -117,6 +126,8 @@ erDiagram
     bigint requested_by
     timestamptz requested_at
     timestamptz told_at
+    bigint told_member_id
+    bigint told_profile_id
     timestamptz held_at
   }
 ```
@@ -146,7 +157,7 @@ erDiagram
 `householdId` that differs is `not_found`, so a form opened for one group cannot act on another.
 
 1. Session and the shared limit (`enterMutation`), then the zod body.
-2. Recent sign-in: the Admit plan's `hasRecentSignIn(10)`, on the server, failing closed →
+2. Recent sign-in: the join plan's `hasRecentSignIn(10)`, on the server, failing closed →
    `confirm_again`.
 3. A limit of its own: 5 an hour, for each adult (the Clerk id, as today) and each group (its
    `public_id`). It refuses when the limiter cannot be reached, as the join plan's J7 does.
@@ -175,7 +186,7 @@ forbids.
 ### D4. What the admin proves (the row's open item 2)
 
 **A Google sign-in in the last 10 minutes, plus the typed name.** The same helper and number as the
-Admit screen and the join, counted once between them.
+join and the Admit screen. The join plan's PR 0 builds it; nothing here builds its own.
 
 It stops an old session and a mis-tap. **It does not stop someone holding the admin's unlocked
 phone,** an athlete included: Google may sign back in with one tap, a sign-in made for something
@@ -213,14 +224,17 @@ the target's `public_id`, its dates, and `not told yet`, `waiting`, `on hold`, `
 since, or `asker gone`. The asker's account id prints under `PERSONAL`, only against pinned
 production.
 
-**`settle-deletion-request`**, a guarded correction naming the request's id, dry run by default:
+**`settle-deletion-request`**, a guarded correction naming the request's id, dry run by default.
+Each verb is one statement that names the id and the state it expects, and refuses unless it changed
+exactly one row:
 
 - `told`: sets `told_at` to the database's `now()` and clears a hold. Its dry run prints everyone
   owed a message and the newest member's and newest profile's ids; `--apply` restates those two ids
   and refuses if either has changed, so nobody added in between is missed, even if someone else
-  left. Run once everyone owed a message has been written to, and again whenever someone is told
-  late or a hold ends, since by the ruling everyone then gets a full 7 days. The dry run also prints
-  the date to put in the emails.
+  left. It locks the household `FOR UPDATE` first, so it waits for any join or new athlete already
+  in progress, then stores both ids on the request. Run once everyone owed a message has been
+  written to, and again whenever someone is told late or a hold ends, since by the ruling everyone
+  then gets a full 7 days. The dry run also prints the date to put in the emails.
 - `hold`: for an objection, or while someone who must be told can't be found or reached.
 - `cancel`: deletes the row. For anyone but the asker, an adult's own request taking over, an
   athlete found to be under 13, a lost sign-in, an objection upheld, and day-0 questions or a last
@@ -228,27 +242,37 @@ production.
 
 **Both erase entries need `ERASE_REQUEST`,** which has exactly one of three values:
 
-| `ERASE_REQUEST`  | For                                                            | `--apply` goes on only if                                                                                                        |
-| ---------------- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
-| the request's id | a request made in the app                                      | that exact row is open for this target and due; its asker is still a live admin; nobody owed a message was added since `told_at` |
-| `email`          | D2's list                                                      | the target has no open request, or this is the adult's own (`ERASE_REQUESTER=adult`)                                             |
-| `maintainer`     | an athlete found to be under 13; the maintainer's own clean-up | the target has no open request                                                                                                   |
+| `ERASE_REQUEST`  | For                                                            | `--apply` goes on only if                                                                                                     |
+| ---------------- | -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| the request's id | a request made in the app                                      | that exact row is open for this target and due; its asker is still a live admin; nobody owed a message was added since `told` |
+| `email`          | D2's list                                                      | the target has no open request, or this is the adult's own (`ERASE_REQUESTER=adult`)                                          |
+| `maintainer`     | an athlete found to be under 13; the maintainer's own clean-up | the target has no open request                                                                                                |
 
 - **A missing row refuses as "cancelled or already settled"** and never suggests another value, so a
   request cancelled at the last minute cannot be pushed through as an email.
-- **"Added since"** means a new live admin, or for a group a new adult profile. The runbook's own
-  comparison on the day stays, because a changed kind or a birthday is not visible here.
+- **"Added since"** means a live admin, or for a group an adult profile, with an id above the ones
+  `told` stored. Two transactions' start times can't be compared safely, and ids can. The runbook's
+  own comparison on the day stays, because a changed kind or a birthday is not visible here.
 - **A group's erase also refuses while any athlete in it has a request on hold or not yet due,**
   since that athlete's notice promised a date. The other way round, a held group request does not
   stop an athlete's own due request: those people were told about that athlete, and nobody objected.
 - **Only `--apply` refuses.** The dry run reports the request's state and withholds the "to apply"
   line, but still prints everything else, because the runbook reads it on day 0 to find who to tell.
 - **The check runs inside the core, after its locks,** through a new `gate` option on
-  `eraseHousehold`, required by its type at the group and athlete grains. Under `--apply` it reads
-  the request rows `FOR UPDATE`; the dry run reads them plainly, because it is a read-only
-  transaction and Postgres refuses a row lock there. The existing `refusal` hook runs before the
-  locks, so a request could appear in between. A Cancel that got there first leaves no row, and the
-  erase refuses; one that arrives later waits, and answers `not_pending`.
+  `eraseHousehold`, required by its type at the group and athlete grains. The dry run reads plainly,
+  because it is a read-only transaction and Postgres refuses a row lock there. The existing
+  `refusal` hook runs before the locks, so a request could appear in between. A Cancel that got
+  there first leaves no row, and the erase refuses; one that arrives later waits, and answers
+  `not_pending`.
+- **Under `--apply` the gate locks first and judges after.** Before anything is counted, it locks
+  every request row the erase will delete, chosen by target alone, in id order, `FOR UPDATE`. Only
+  then does it look at the hold, the date and the id. A query for "held or not due" would miss a
+  hold being written at that moment, and an objection would be lost.
+- **For one athlete it also locks the household and the asker's membership row, `FOR SHARE`,** after
+  the profile. The athlete's erase takes no household lock today, so a join or a change of admin
+  could otherwise slip past.
+- **`erase-seeded-household` is the third entry at the group's grain.** It passes the fixed
+  `maintainer` value, so any open request in the group, an athlete's included, refuses it.
 
 ```mermaid
 sequenceDiagram
@@ -438,14 +462,16 @@ notice changes "in the same PR as the behaviour". The operator's tools come befo
 
 - **Until PR 6 mounts it, the actions have no caller.** An import test holds that, as it did for
   setup.
-- **PR 6's merge gates:** PRs 4 and 5 on `main`; the Admit plan's sign-in probes answered, and the
-  join plan's J5 probe 2 (whether an old session can refresh its own claim without Google); the
+- **PRs 4 and 5 merge only with `db:concurrency` green on their last commit.** It isn't a required
+  check, and several of these proofs run only there.
+- **PR 6's merge gates:** PRs 4 and 5 on `main`; the join plan's PR 0 on `main` with its probes
+  answered, probe 2 included (whether an old session can refresh its own claim without Google); the
   alert rule created.
 - **Previews send nothing to Sentry,** so the alert is proven on production: the day PR 6 deploys,
   the maintainer asks to delete their own group and cancels, twice, and expects four alerts. A
   failure there costs nothing, since the 7 days don't start until `told`.
-- **The join plan and the Admit plan are not on `main` yet.** The invite rule is wired by whichever
-  of PR 3 and the join's writer PR lands second.
+- **The join plan is not on `main` yet.** The invite rule is wired by whichever of PR 3 and the
+  join's writer PR lands second.
 - **The migration** creates two empty tables. Their foreign keys briefly lock `households`,
   `household_members` and `profiles` against writes, so `lock_timeout` is 2s and it merges outside
   logging hours, as `0037` did.
@@ -460,9 +486,10 @@ notice changes "in the same PR as the behaviour". The operator's tools come befo
 
 ## Test plan
 
-- **`db:verify`:** each CHECK; one request per target; the group's walk and the restore plan name
-  both tables, the athlete's walk only its own; a group and an athlete erased with requests open; a
-  restore whose source holds both kinds of request brings back neither.
+- **`db:verify`:** each CHECK, named in its assertion; one request per target; the group's walk and
+  the restore plan name both tables, the athlete's walk only its own; a group and an athlete erased
+  with requests open; a restore whose source holds both kinds of request brings back neither; for
+  each table, a request straddling two households taken by neither erase (P7).
 - **The writers:** every refusal word; a role changed after the page loaded; another household's
   athlete, request and admin; a form opened for another group; an archived athlete; the same ask
   twice; an athlete while the group is pending; Cancel twice, by another admin, by an asker whose
@@ -470,18 +497,20 @@ notice changes "in the same PR as the behaviour". The operator's tools come befo
 - **The gate:** each value of `ERASE_REQUEST` against no row, not told, waiting, on hold and due;
   one minute early; a later request for the same target; the asker gone; an admin added since; a
   group with an athlete on hold; the adult's own over an admin's row; the dry run printing its
-  blocks on day 0.
+  blocks on day 0; `erase-seeded-household` with a request open. `db:verify` runs in one
+  transaction, where `now()` never moves, so these set `told_at` back by hand.
 - **`settle`:** each verb; `told` refusing when an admin or adult profile was added since its dry
-  run, one leaving as another joins included; `told` twice moves the date; each refuses an unknown
-  id.
+  run, one leaving as another joins included; `told` twice moves the date strictly later, from a
+  `told_at` set back by hand; each refuses an unknown id.
 - **Mutation patches, each of which must turn a proof red:** Cancel without the asker; `not_pending`
   answered as `cancelled`; asking without the owner re-read; the gate without the date, the hold,
   the exact id, the asker or the athlete-in-group check; `told` with a shorter clock, or without the
-  two ids.
+  two ids; the erase's predicate with the target alone; the seeded entry without its gate.
 - **`db:concurrency`, on real Postgres,** where the row-lock patch also runs, since `db:verify` has
   one connection: Cancel against the erase, both orders, **asserting the word Cancel returns**; an
-  ask against each erase; two admins at once; an ask against a join. Also the day-0 dry run, since
-  only real Postgres refuses a lock in a read-only transaction.
+  ask against each erase; two admins at once; an ask against a join; `hold`, and `told`, each
+  against a group's erase, both orders; a join against `told`, and against an athlete's erase. Also
+  the day-0 dry run, since only real Postgres refuses a lock in a read-only transaction.
 - **The actions:** no session, not an admin, an old sign-in, a bad body, the limiter down; Cancel
   never calls the recent-sign-in check; invites cleared at Clerk, and Clerk failing; the request id
   reaches only the asker.
@@ -491,8 +520,8 @@ notice changes "in the same PR as the behaviour". The operator's tools come befo
   another admin; 320px and 360px at 200% text with the longest names; axe; both themes.
 
 **Unverified, and who settles it:** a Google sign-in resetting Clerk's age claim, and Clerk
-returning to a named path, are the Admit plan's probes. That the alert rule notifies on every event,
-not only the first, is PR 6's production check.
+returning to a named path, are the join plan's PR 0 probes. That the alert rule notifies on every
+event, not only the first, is PR 6's production check.
 
 ## Risks and rollback
 
@@ -642,3 +671,20 @@ came from the fixes, all SHOULD:
 
 A last read of these eight fixes, by a reviewer who did not write them, found no P0 or P1 and five
 P2 wording gaps, all fixed in the text.
+
+### Database review
+
+`db-safety-reviewer` read the plan after round 1 (Fable, 126k · 4m0s). With privacy and security it
+is one of the three lenses this plan owes; correctness, past the cap, stays on record.
+
+| Finding                                                                  | Severity | Verdict      | Resolution                                      |
+| ------------------------------------------------------------------------ | -------- | ------------ | ----------------------------------------------- |
+| DB1: the gate can miss a hold being written as the erase starts          | P1       | **accepted** | D6: lock by target, then judge                  |
+| DB2: "added since" compares two transactions' start times                | P2       | **accepted** | D1's two id columns; `told` locks the household |
+| DB3: the predicate for a request straddling two households is not stated | P2       | **accepted** | D1, P7                                          |
+| DB4: the third erase entry at the group's grain has no gate              | P2       | **accepted** | D6                                              |
+| DB5: two proofs could not fail inside one transaction                    | P2       | **accepted** | Test plan                                       |
+| DB6: one athlete's erase reads household facts without a lock            | P2       | **accepted** | D6                                              |
+| DB7: the race proofs run in a check that is not required                 | P2       | **accepted** | PRs 4 and 5's merge gate                        |
+
+The recent-sign-in check also moved, to the join plan's PR 0, and the text now cites that.
