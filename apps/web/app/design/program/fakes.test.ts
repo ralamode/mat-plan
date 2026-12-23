@@ -1,4 +1,5 @@
 import {
+  CURRENT_AUDIENCE_STATEMENT_VERSION,
   addDays,
   dayPlanSchema,
   existingItem,
@@ -22,6 +23,7 @@ import {
   WEEKDAYS,
   type AssignDraft,
   lowerCaseUuidSchema,
+  SETUP_PUBLIC_REFUSAL,
   SETUP_REFUSALS,
   type AddExtra,
   type ProgramView,
@@ -3382,7 +3384,11 @@ describe('the fake ProgramActions: moves and Change days, from the facts (P59)',
 
 describe('the fake SetupActions: the table, in order (P61)', () => {
   const setup = (state: FakeSetupState) => createFakeSetupActions(state).actions;
-  const input = (clientId = newId()) => ({ clientId, name: 'Home' });
+  const input = (clientId = newId()) => ({
+    clientId,
+    name: 'Home',
+    audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
+  });
 
   it('the first setup makes the household; its retry is the identical first result', async () => {
     const actions = setup({ member: false, admission: 'create' });
@@ -3430,9 +3436,45 @@ describe('the fake SetupActions: the table, in order (P61)', () => {
     ).toEqual(SETUP_RESULTS.existing);
   });
 
+  it.each(['create', ...SETUP_REFUSALS] as const)(
+    'a page older than the 13+ statement is statement_outdated, whatever the admission (%s)',
+    async (admission) => {
+      const used = newId();
+      const actions = setup({
+        member: false,
+        admission,
+        usedElsewhere: [used],
+        statementOutdated: true,
+      });
+      const outdated = { ok: false, reason: SETUP_PUBLIC_REFUSAL.statement_outdated };
+      expect(await actions.setupHousehold(input())).toEqual(outdated);
+      // Before the used-elsewhere check too, as the writer has it.
+      expect(await actions.setupHousehold(input(used))).toEqual(outdated);
+    },
+  );
+
+  it('a member on an old page is existed: the statement is asked of a new household only', async () => {
+    // The replay's half (the first answer kept across a wording change) is `db:verify`'s: this
+    // fake's state is seeded, so no call sequence reaches it.
+    expect(
+      await setup({
+        member: true,
+        admission: 'admission_used',
+        statementOutdated: true,
+      }).setupHousehold(input()),
+    ).toEqual(SETUP_RESULTS.existing);
+  });
+
+  it('a body with no 13+ statement is invalid', async () => {
+    const { audienceStatement: _dropped, ...noTick } = input();
+    expect(
+      await setup({ member: false, admission: 'create' }).setupHousehold(noTick as never),
+    ).toEqual({ ok: false, reason: SETUP_PUBLIC_REFUSAL.invalid });
+  });
+
   it('a name the schema refuses is invalid, and a failing call is the named retry', async () => {
     const fake = createFakeSetupActions({ member: false, admission: 'create' });
-    expect(await fake.actions.setupHousehold({ clientId: newId(), name: '' })).toEqual({
+    expect(await fake.actions.setupHousehold({ ...input(), name: '' })).toEqual({
       ok: false,
       reason: 'invalid',
     });

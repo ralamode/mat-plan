@@ -2,6 +2,8 @@
 import type { SetupActions, SetupResult } from '@mat-plan/shared';
 import { SETUP_RESULTS } from '@mat-plan/shared/program/fixtures/pending';
 import {
+  AUDIENCE_STATEMENT_WORDING,
+  CURRENT_AUDIENCE_STATEMENT_VERSION,
   HOUSEHOLD_DEFAULT_NAME,
   HOUSEHOLD_NAME_MAX,
   SETUP_PUBLIC_REFUSAL,
@@ -46,7 +48,7 @@ function deferred<T>() {
   return { promise, resolve, reject };
 }
 
-function mount(answer: (input: { clientId: string; name: string }) => Promise<SetupResult>) {
+function mount(answer: SetupActions['setupHousehold']) {
   const setupHousehold = vi.fn(answer);
   const actions: SetupActions = { setupHousehold };
   const view = render(<SetupScreen clientId={FIRST_ID} actions={actions} />);
@@ -55,18 +57,36 @@ function mount(answer: (input: { clientId: string; name: string }) => Promise<Se
 
 const field = () => screen.getByRole('textbox', { name: COPY.nameLabel });
 const submit = () => screen.getByRole('button', { name: COPY.create });
+const STATEMENT = AUDIENCE_STATEMENT_WORDING[CURRENT_AUDIENCE_STATEMENT_VERSION].text;
+// By its exact name: the hint under the box is a description, never part of what is ticked.
+const box = () => screen.getByRole<HTMLInputElement>('checkbox', { name: STATEMENT });
+/** What the parent does: tick the statement if it is not ticked yet, then Create. */
+const send = () => {
+  if (!box().checked) fireEvent.click(box());
+  fireEvent.click(submit());
+};
 const answering = (result: SetupResult) => () => Promise.resolve(result);
+const describedBy = (el: HTMLElement) =>
+  (el.getAttribute('aria-describedby') ?? '')
+    .split(' ')
+    .map((id) => document.getElementById(id)?.textContent);
 
 describe('SetupScreen', () => {
-  it('shows the heading, what comes next, the privacy notice and the name field, in that order', () => {
+  it('shows the heading, what comes next, the privacy notice, the name and the statement, in that order', () => {
     const { view } = mount(answering(SETUP_RESULTS.created));
     expect(screen.getByRole('heading', { level: 1 })).toHaveProperty('textContent', COPY.heading);
     const privacy = screen.getByRole('region', { name: COPY.privacyHeading });
     expect(privacy.querySelector('h2')?.textContent).toBe(COPY.privacyHeading);
     const text = view.container.textContent ?? '';
-    const order = [COPY.next, COPY.privacyHeading, ...COPY.privacy, COPY.nameLabel].map((s) =>
-      text.indexOf(s),
-    );
+    const order = [
+      COPY.next,
+      COPY.privacyHeading,
+      ...COPY.privacy,
+      COPY.nameLabel,
+      STATEMENT,
+      COPY.statementHint,
+      COPY.create,
+    ].map((s) => text.indexOf(s));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
     const link = screen.getByRole('link', { name: PRIVACY_LINK_LABEL });
@@ -86,6 +106,8 @@ describe('SetupScreen', () => {
       'your email address, name and profile picture from your Google account',
     );
     expect(stored.toLowerCase()).not.toContain('moving a workout');
+    // The app's own record, said apart from what Clerk keeps.
+    expect(stored).toContain('The app also keeps which version of the statement below you ticked');
   });
 
   it('prefills the name with the default, caps it at the schema limit, and describes it', () => {
@@ -96,10 +118,7 @@ describe('SetupScreen', () => {
     expect(input.getAttribute('maxlength')).toBe(String(HOUSEHOLD_NAME_MAX));
     expect(input.getAttribute('autocapitalize')).toBe('words');
     expect(input.getAttribute('spellcheck')).toBe('false');
-    const described = (input.getAttribute('aria-describedby') ?? '').split(' ');
-    expect(described.map((id) => document.getElementById(id)?.textContent)).toContain(
-      COPY.nameHint,
-    );
+    expect(describedBy(input)).toContain(COPY.nameHint);
   });
 
   it('posts nowhere before hydration: method post, no action, so the name never lands in a URL', () => {
@@ -109,12 +128,16 @@ describe('SetupScreen', () => {
     expect(form.hasAttribute('action')).toBe(false);
   });
 
-  it('a new household goes on to Add an athlete, sending the trimmed name and the clientId', async () => {
+  it('a new household goes on to Add an athlete, sending the trimmed name, the clientId and the ticked version', async () => {
     const { setupHousehold } = mount(answering(SETUP_RESULTS.created));
     fireEvent.change(field(), { target: { value: '  The Smiths  ' } });
-    fireEvent.click(submit());
+    send();
     await waitFor(() => expect(replace).toHaveBeenCalledWith(ADD_ATHLETE_PATH));
-    expect(setupHousehold).toHaveBeenCalledWith({ clientId: FIRST_ID, name: 'The Smiths' });
+    expect(setupHousehold).toHaveBeenCalledWith({
+      clientId: FIRST_ID,
+      name: 'The Smiths',
+      audienceStatement: 'v1',
+    });
     // Still pending: the button must not read ready while the page changes.
     expect(screen.getByRole('button', { name: COPY.creating }).getAttribute('aria-disabled')).toBe(
       'true',
@@ -123,7 +146,7 @@ describe('SetupScreen', () => {
 
   it('a member calling again goes home, never to Add an athlete (no duplicate athlete)', async () => {
     mount(answering(SETUP_RESULTS.existing));
-    fireEvent.click(submit());
+    send();
     await waitFor(() => expect(replace).toHaveBeenCalledWith(APP_HOME_PATH));
     expect(replace).not.toHaveBeenCalledWith(ADD_ATHLETE_PATH);
   });
@@ -137,14 +160,14 @@ describe('SetupScreen', () => {
 
   it('not linked navigates home, where the page says no household and offers Sign out', async () => {
     mount(answering(SETUP_RESULTS.notLinked));
-    fireEvent.click(submit());
+    send();
     await waitFor(() => expect(replace).toHaveBeenCalledWith(APP_HOME_PATH));
     expect(fullLoad).not.toHaveBeenCalled();
   });
 
   it('not found is a full load, and the button stays pending so that clientId is never sent again', async () => {
     const { setupHousehold } = mount(answering(SETUP_RESULTS.notFound));
-    fireEvent.click(submit());
+    send();
     await waitFor(() => expect(fullLoad).toHaveBeenCalledWith(APP_HOME_PATH));
     expect(replace).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: COPY.creating }));
@@ -155,10 +178,10 @@ describe('SetupScreen', () => {
   it('after not found, a remount sends the clientId it was given, not the refused one', async () => {
     // The full load renders the page afresh with a new id; a remount is that page's screen.
     const { setupHousehold, actions, view } = mount(answering(SETUP_RESULTS.notFound));
-    fireEvent.click(submit());
+    send();
     await waitFor(() => expect(fullLoad).toHaveBeenCalled());
     view.rerender(<SetupScreen key={SECOND_ID} clientId={SECOND_ID} actions={actions} />);
-    fireEvent.click(submit());
+    send();
     await waitFor(() => expect(setupHousehold).toHaveBeenCalledTimes(2));
     const [first, second] = setupHousehold.mock.calls.map(([input]) => input.clientId);
     expect(first).toBe(FIRST_ID);
@@ -168,7 +191,7 @@ describe('SetupScreen', () => {
 
   it('invalid says why under the field and focuses it', async () => {
     mount(answering({ ok: false, reason: SETUP_PUBLIC_REFUSAL.invalid }));
-    fireEvent.click(submit());
+    send();
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toBe(COPY.nameInvalid);
     expect(document.activeElement).toBe(field());
@@ -180,7 +203,7 @@ describe('SetupScreen', () => {
   it('an empty or blank name is refused here, with no call', async () => {
     const { setupHousehold } = mount(answering(SETUP_RESULTS.created));
     fireEvent.change(field(), { target: { value: '   ' } });
-    fireEvent.click(submit());
+    send();
     expect((await screen.findByRole('alert')).textContent).toBe(COPY.nameInvalid);
     expect(document.activeElement).toBe(field());
     expect(setupHousehold).not.toHaveBeenCalled();
@@ -196,7 +219,7 @@ describe('SetupScreen', () => {
     try {
       mount(() => Promise.resolve(SETUP_RESULTS.retry));
       fireEvent.change(field(), { target: { value: 'Home team' } });
-      fireEvent.click(submit());
+      send();
       const callout = await screen.findByText(COPY.retry);
       await waitFor(() => expect(document.activeElement).toBe(callout));
     } finally {
@@ -208,10 +231,10 @@ describe('SetupScreen', () => {
   it('a second retry in a row moves focus back to the callout', async () => {
     mount(() => Promise.resolve(SETUP_RESULTS.retry));
     fireEvent.change(field(), { target: { value: 'Home team' } });
-    fireEvent.click(submit());
+    send();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByText(COPY.retry)));
     field().focus();
-    fireEvent.click(submit());
+    send();
     await waitFor(() => expect(document.activeElement).toBe(screen.getByText(COPY.retry)));
   });
 
@@ -219,7 +242,7 @@ describe('SetupScreen', () => {
     let answer: SetupResult = SETUP_RESULTS.retry;
     const { setupHousehold } = mount(() => Promise.resolve(answer));
     fireEvent.change(field(), { target: { value: 'Home team' } });
-    fireEvent.click(submit());
+    send();
     const callout = await screen.findByText(COPY.retry);
     await waitFor(() => expect(document.activeElement).toBe(callout));
     expect(callout.getAttribute('tabindex')).toBe('-1');
@@ -227,7 +250,7 @@ describe('SetupScreen', () => {
     expect(submit().hasAttribute('aria-disabled')).toBe(false);
 
     answer = SETUP_RESULTS.created;
-    fireEvent.click(submit());
+    send();
     await waitFor(() => expect(replace).toHaveBeenCalledWith(ADD_ATHLETE_PATH));
     expect(setupHousehold.mock.calls.map(([input]) => input.clientId)).toEqual([
       FIRST_ID,
@@ -238,7 +261,7 @@ describe('SetupScreen', () => {
 
   it('a rejected action (a lost response) behaves as retry', async () => {
     mount(() => Promise.reject(new Error('network')));
-    fireEvent.click(submit());
+    send();
     const callout = await screen.findByText(COPY.retry);
     await waitFor(() => expect(document.activeElement).toBe(callout));
     expect(replace).not.toHaveBeenCalled();
@@ -253,6 +276,7 @@ describe('SetupScreen', () => {
   it('a double tap sends one request', async () => {
     const pending = deferred<SetupResult>();
     const { setupHousehold } = mount(() => pending.promise);
+    fireEvent.click(box());
     const button = submit();
     fireEvent.click(button);
     fireEvent.click(button);
@@ -260,5 +284,73 @@ describe('SetupScreen', () => {
     expect(setupHousehold).toHaveBeenCalledTimes(1);
     pending.resolve(SETUP_RESULTS.created);
     await waitFor(() => expect(replace).toHaveBeenCalledTimes(1));
+  });
+});
+
+describe('SetupScreen — the 13+ statement', () => {
+  it('is unticked on mount, named by the approved wording alone, and described by its hint', () => {
+    mount(answering(SETUP_RESULTS.created));
+    expect(box().checked).toBe(false);
+    expect(box().getAttribute('aria-required')).toBe('true');
+    expect(box().hasAttribute('aria-invalid')).toBe(false);
+    expect(describedBy(box())).toEqual([COPY.statementHint]);
+  });
+
+  it('Create with it unticked makes no call, says why, and focuses the box', () => {
+    const { setupHousehold } = mount(answering(SETUP_RESULTS.created));
+    fireEvent.click(submit());
+    expect(setupHousehold).not.toHaveBeenCalled();
+    expect(box().getAttribute('aria-invalid')).toBe('true');
+    expect(describedBy(box())).toEqual([COPY.statementHint, COPY.statementRequired]);
+    expect(document.activeElement).toBe(box());
+    // Focus reads it out; a second announcement would say it twice.
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(submit().hasAttribute('aria-disabled')).toBe(false);
+  });
+
+  it('both missing: both errors show, focus goes to the name, and the name’s is the one alert', () => {
+    const { setupHousehold } = mount(answering(SETUP_RESULTS.created));
+    fireEvent.change(field(), { target: { value: ' ' } });
+    fireEvent.click(submit());
+    expect(setupHousehold).not.toHaveBeenCalled();
+    expect(screen.getAllByRole('alert').map((el) => el.textContent)).toEqual([COPY.nameInvalid]);
+    expect(screen.getByText(COPY.statementRequired)).toBeTruthy();
+    expect(document.activeElement).toBe(field());
+
+    // Typing a name answers the name's error only.
+    fireEvent.change(field(), { target: { value: 'Home' } });
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.getByText(COPY.statementRequired)).toBeTruthy();
+  });
+
+  it('a tap on the error does not tick the box; ticking it clears the error', () => {
+    mount(answering(SETUP_RESULTS.created));
+    fireEvent.click(submit());
+    fireEvent.click(screen.getByText(COPY.statementRequired));
+    fireEvent.click(screen.getByText(COPY.statementHint));
+    expect(box().checked).toBe(false);
+    fireEvent.click(box());
+    expect(screen.queryByText(COPY.statementRequired)).toBeNull();
+    expect(box().hasAttribute('aria-invalid')).toBe(false);
+  });
+
+  it('the tick survives a retry, whose callout appears below the box', async () => {
+    mount(answering(SETUP_RESULTS.retry));
+    send();
+    const callout = await screen.findByText(COPY.retry);
+    expect(box().checked).toBe(true);
+    expect(box().compareDocumentPosition(callout) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+  });
+
+  it('an outdated statement is a full load, and the button stays pending', async () => {
+    const outdated = { ok: false, reason: SETUP_PUBLIC_REFUSAL.statement_outdated } as const;
+    expect(setupOutcome(outdated)).toStrictEqual({ kind: 'reload', to: APP_HOME_PATH });
+    const { setupHousehold } = mount(answering(outdated));
+    send();
+    await waitFor(() => expect(fullLoad).toHaveBeenCalledWith(APP_HOME_PATH));
+    expect(replace).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: COPY.creating }));
+    await act(async () => {});
+    expect(setupHousehold).toHaveBeenCalledTimes(1);
   });
 });

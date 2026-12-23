@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-22. This is a beta."
+            "text": "Last updated: 2026-12-23. This is a beta."
           }
         ]
       }
@@ -151,7 +151,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " \"I'm 18 or older,\nand everyone I add will be 13 or older.\" We store which version of that statement you ticked, and\nwhen. We do not ask for anyone's age or date of birth. The screen that asks is being added to\nsetup; until it is there, nobody can set up or join a group in the app."
+              "text": " \"I'm 18 or older,\nand everyone I add will be 13 or older.\" We store which version of that statement you ticked, and\nwhen. We do not ask for anyone's age or date of birth. The setup screen asks for this tick before it\nmakes a group. Setting up a group in the app is not open yet, and joining one is not built."
             }
           ]
         }
@@ -3751,6 +3751,19 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
+            "text": "2026-12-23:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " re-reviewed against the setup screen asking for the 13+ statement: the setup screen now makes a group only with the tick, and which version was ticked, and when, is stored in the two fields that were already there for it. Setting up a group in the app is not open yet, so no tick has been stored. No new kind of information is stored.\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
             "text": "Previously re-reviewed 2026-11-03"
           }
         ]
@@ -3804,6 +3817,40 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "k": "text",
         "text": "."
       }
+    ]
+  },
+  {
+    "k": "h2",
+    "children": [
+      {
+        "k": "text",
+        "text": "What changed on 23 December 2026"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "The setup screen now asks for the 13+ statement,"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " and makes no group without the tick. It stores\nwhich version you ticked, and when, as this notice already said it would. Setting up a group in\nthe app is not open yet, so no tick has been stored."
+            }
+          ]
+        }
+      ]
     ]
   },
   {

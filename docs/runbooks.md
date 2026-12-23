@@ -4270,8 +4270,8 @@ restating it.
 
 **What this path does not do,** said plainly so nobody reads more into it:
 
-- **No 13+ statement is recorded.** The setup tick is not built yet, so the adult's membership
-  keeps `audience_statement_version` and `audience_statement_at` NULL. The rule still holds: the
+- **No 13+ statement is recorded.** The setup screen asks for the tick, but no route opens setup
+  yet, so the adult's membership keeps `audience_statement_version` and `audience_statement_at` NULL. The rule still holds: the
   account holder is 18 or older, and everyone they add is 13 or older: step 5 asks them by message
   instead, and that reply is not a statement on record. The gap closes when the setup screen ships
   with the tick.
@@ -4280,8 +4280,8 @@ restating it.
 - **One group, one adult.** It makes a new group; it never adds an adult to an existing one (that is
   "A tester can't get in", cause 4).
 
-**This entry ends when `create-household` refuses**, which 13+ PR 5's
-[plan](./plans/beta1-audience-13-plus-statement.md) makes it do once the setup tick ships. The PR
+**This entry ends when `create-household` refuses**, which 13+ PR 5b
+([plan](./plans/beta1-a13t-setup-tick.md), Split) makes it do. The PR
 that adds that refusal retires or rewrites this section.
 
 ### Steps
@@ -4408,7 +4408,8 @@ invited adult, after the notice names it _(maintainer, 2026-12-23)_; such a grou
 admission, so for its adult skip cause 2's admit and check `household_members` instead. Otherwise
 never, because the
 adults it binds have no statement on record, and the notice's "Who it is for" names which groups'
-adults have none: the maintainer's own, and any group set up by hand once it says so. A new household comes in through setup; 13+ PR 5 makes the correction refuse.
+adults have none: the maintainer's own, and any group set up by hand once it says so. A new household comes in through setup,
+which asks for the tick; 13+ PR 5b makes the correction refuse.
 
 **Where to look.** The Sentry tag `scope_outcome: no_membership` counts signed-in adults with no
 membership; [A cross-household scope miss](#a-cross-household-scope-miss-the-ten-1-alert) → Triage

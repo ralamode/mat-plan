@@ -3,6 +3,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { previewHref, type PreviewSelection } from '../app/design/program/preview-registry';
 import { ONBOARDING_COPY } from '../components/onboarding/onboarding-copy';
 import {
+  AUDIENCE_STATEMENT_WORDING,
+  CURRENT_AUDIENCE_STATEMENT_VERSION,
+} from '../../../packages/shared/src/audience-statement';
+import {
   expectActuallyDark,
   expectLinkTargets,
   expectNoAxeViolations,
@@ -15,7 +19,7 @@ import { expectNoHorizontalOverflow, NARROW_VIEWPORT } from './contexts';
  * **Lane O's a11y spec: the setup and starter screens on the preview route** (lane O's plan § O-6,
  * § O-8), for what the
  * preview route's own walk (`program-preview-a11y.spec.ts`) does not see: the states reached by a
- * tap (the name refused, the write that did not land), the dark palette, and 200% text.
+ * tap (the name, the 13+ statement or both refused, the write that did not land), the dark palette, and 200% text.
  *
  * Per state: the axe scan, 44px tap targets (controls and links), and no sideways scroll at 360px.
  * The results that navigate away (a household made, a member, not linked, not found) leave the
@@ -29,6 +33,7 @@ test.use({ viewport: NARROW_VIEWPORT });
 
 const COPY = ONBOARDING_COPY.setup;
 const RENDERED = { timeout: 5_000 };
+const STATEMENT = AUDIENCE_STATEMENT_WORDING[CURRENT_AUDIENCE_STATEMENT_VERSION].text;
 
 const SETUP: PreviewSelection = { screen: 'setup', fixture: 'setup-created', failNext: false };
 const SETUP_FAILING: PreviewSelection = { ...SETUP, failNext: true };
@@ -48,6 +53,21 @@ async function check(page: Page, label: string, { linkOnly = false } = {}) {
   await expectNoHorizontalOverflow(page, label);
 }
 
+const statementBox = (page: Page) => page.getByRole('checkbox', { name: STATEMENT, exact: true });
+
+/** Create with the statement unticked: refused with no call, its error under the box, focus on the box. */
+async function refuseUnticked(page: Page) {
+  await page.getByRole('button', { name: COPY.create }).click();
+  await expect(page.getByText(COPY.statementRequired, { exact: true })).toBeVisible();
+  await expect(statementBox(page)).toBeFocused();
+}
+
+/** The name blanked with the box still unticked: both errors stay on screen together. */
+async function refuseBoth(page: Page) {
+  await refuseBlankName(page);
+  await expect(page.getByText(COPY.statementRequired, { exact: true })).toBeVisible();
+}
+
 /** A blank name: refused on the screen with no call, its alert under the field, focus on the field. */
 async function refuseBlankName(page: Page) {
   const field = page.getByRole('textbox', { name: COPY.nameLabel });
@@ -60,6 +80,7 @@ async function refuseBlankName(page: Page) {
 
 /** The fake's next write answers `retry`: the callout shows and takes focus. */
 async function failOnce(page: Page) {
+  await statementBox(page).check();
   await page.getByRole('button', { name: COPY.create }).click();
   const callout = page.getByText(COPY.retry, { exact: true });
   await expect(callout).toBeVisible(RENDERED);
@@ -67,9 +88,7 @@ async function failOnce(page: Page) {
 }
 
 for (const theme of ['light', 'dark'] as const) {
-  test(`setup, ${theme}: the first view, the name refused, and the retry callout`, async ({
-    page,
-  }) => {
+  test(`setup, ${theme}: the first view, each refusal, and the retry callout`, async ({ page }) => {
     await seedStoredTheme(page, theme);
 
     await test.step('the first view', async () => {
@@ -78,7 +97,15 @@ for (const theme of ['light', 'dark'] as const) {
       await check(page, `setup · ${theme} · first view`);
     });
 
+    await test.step('the statement refused, then both', async () => {
+      await refuseUnticked(page);
+      await check(page, `setup · ${theme} · statement refused`);
+      await refuseBoth(page);
+      await check(page, `setup · ${theme} · both refused`);
+    });
+
     await test.step('the name refused', async () => {
+      await statementBox(page).check();
       await refuseBlankName(page);
       await check(page, `setup · ${theme} · name refused`);
     });
@@ -91,7 +118,7 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-test('setup at 200% text: the first view, the name refused, and the retry callout', async ({
+test('setup at 200% text: the first view, each refusal, and the retry callout', async ({
   page,
 }) => {
   const enlarge = () =>
@@ -102,6 +129,11 @@ test('setup at 200% text: the first view, the name refused, and the retry callou
   await open(page, SETUP);
   await enlarge();
   await check(page, 'setup · 200% · first view');
+  await refuseUnticked(page);
+  await check(page, 'setup · 200% · statement refused');
+  await refuseBoth(page);
+  await check(page, 'setup · 200% · both refused');
+  await statementBox(page).check();
   await refuseBlankName(page);
   await check(page, 'setup · 200% · name refused');
 

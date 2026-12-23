@@ -1,4 +1,4 @@
-import { newId } from '@mat-plan/shared';
+import { CURRENT_AUDIENCE_STATEMENT_VERSION, newId } from '@mat-plan/shared';
 import { expect } from 'vitest';
 
 import type { Case } from '../case';
@@ -13,6 +13,7 @@ import type { Case } from '../case';
  */
 
 const NAME = 'The Case Family';
+const audienceStatement = CURRENT_AUDIENCE_STATEMENT_VERSION;
 
 export const rg10: Case = {
   id: 'RG10',
@@ -27,16 +28,18 @@ export const rg10: Case = {
     if (session) expect(await session.memberships()).toBe(0);
 
     const clientId = newId();
-    const first = await t.setup.setupHousehold({ clientId, name: NAME });
+    const first = await t.setup.setupHousehold({ clientId, name: NAME, audienceStatement });
     expect(first).toStrictEqual({ ok: true, existed: false });
 
     // The response was lost: the screen retries with the same attempt.
-    expect(await t.setup.setupHousehold({ clientId, name: NAME })).toStrictEqual(first);
+    expect(await t.setup.setupHousehold({ clientId, name: NAME, audienceStatement })).toStrictEqual(
+      first,
+    );
 
     // A member calling again, with another attempt and another name.
-    expect(await t.setup.setupHousehold({ clientId: newId(), name: 'Another name' })).toStrictEqual(
-      { ok: true, existed: true },
-    );
+    expect(
+      await t.setup.setupHousehold({ clientId: newId(), name: 'Another name', audienceStatement }),
+    ).toStrictEqual({ ok: true, existed: true });
 
     if (session && stored) {
       expect(await stored.households()).toBe(householdsBefore! + 1);

@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 
-import { HOUSEHOLD_ROLE, newId, SETUP_PUBLIC_REFUSAL, SETUP_REFUSAL } from '@mat-plan/shared';
+import {
+  CURRENT_AUDIENCE_STATEMENT_VERSION,
+  HOUSEHOLD_ROLE,
+  newId,
+  SETUP_PUBLIC_REFUSAL,
+  SETUP_REFUSAL,
+} from '@mat-plan/shared';
 import { and, eq, getTableName, isNull, sql, type SQL } from 'drizzle-orm';
 import type { PgTable } from 'drizzle-orm/pg-core';
 
@@ -10,6 +16,8 @@ import {
   holdsEligibleCreateAdmission,
 } from '../../src/queries/setup/admission';
 import type { Executor } from '../../src/writers/executor';
+import { householdScopeForScript } from '../../src/writers/household-scope-script';
+import { insertHouseholdMember } from '../../src/writers/ownership';
 import { setupAnswerWithoutClerk, setupHousehold } from '../../src/writers/setup';
 import {
   asTx,
@@ -35,6 +43,9 @@ import {
  */
 
 const NAME = 'The Setup Family';
+/** The 13+ statement a screen shows today, and one it never does (cast past the type, as only an old page could send). */
+const TICKED = CURRENT_AUDIENCE_STATEMENT_VERSION;
+const NOT_CURRENT = 'v0' as never;
 
 /** A fresh, distinct verify identity: a Clerk-shaped id and an address the CHECK accepts. */
 function adult(tag: string): { clerkUserId: string; email: string } {
@@ -92,6 +103,24 @@ async function membershipsOf(tx: VerifyTx, clerkUserId: string) {
     .select({
       householdId: schema.householdMembers.householdId,
       role: schema.householdMembers.role,
+    })
+    .from(schema.householdMembers)
+    .where(
+      and(
+        eq(schema.householdMembers.clerkUserId, clerkUserId),
+        isNull(schema.householdMembers.deletedAt),
+      ),
+    );
+}
+
+/** The adult's 13+ statement on their live membership; `atNow` is Postgres's own comparison. */
+async function statementOf(tx: VerifyTx, clerkUserId: string) {
+  const at = schema.householdMembers.audienceStatementAt;
+  return tx
+    .select({
+      version: schema.householdMembers.audienceStatementVersion,
+      atNow: sql<boolean | null>`${at} = now()`,
+      anHourAgo: sql<boolean | null>`${at} = now() - interval '1 hour'`,
     })
     .from(schema.householdMembers)
     .where(
@@ -324,6 +353,7 @@ export async function verifySetup(_ctx: VerifyContext): Promise<void> {
           verifiedPrimaryEmail: a.email.toUpperCase(),
           clientId,
           name: NAME,
+          audienceStatement: TICKED,
         }),
       ),
     );
@@ -358,6 +388,7 @@ export async function verifySetup(_ctx: VerifyContext): Promise<void> {
         verifiedPrimaryEmail: a.email,
         clientId,
         name: 'Another name',
+        audienceStatement: TICKED,
       }),
     );
     assert.deepEqual(
@@ -377,6 +408,7 @@ export async function verifySetup(_ctx: VerifyContext): Promise<void> {
         verifiedPrimaryEmail: a.email,
         clientId: newId(),
         name: 'Renamed',
+        audienceStatement: TICKED,
       }),
     );
     assert.deepEqual(
@@ -415,6 +447,7 @@ export async function verifySetup(_ctx: VerifyContext): Promise<void> {
         verifiedPrimaryEmail: owner.email,
         clientId: spent,
         name: NAME,
+        audienceStatement: TICKED,
       }),
     );
 
@@ -430,6 +463,7 @@ export async function verifySetup(_ctx: VerifyContext): Promise<void> {
         verifiedPrimaryEmail: member.email,
         clientId: newId(),
         name: NAME,
+        audienceStatement: TICKED,
       }),
     );
     const before = await counts(tx);
@@ -440,6 +474,7 @@ export async function verifySetup(_ctx: VerifyContext): Promise<void> {
           verifiedPrimaryEmail: email,
           clientId: spent,
           name: 'Taken',
+          audienceStatement: TICKED,
         }),
       );
 
@@ -493,6 +528,7 @@ export async function verifySetup(_ctx: VerifyContext): Promise<void> {
           verifiedPrimaryEmail: email,
           clientId: newId(),
           name: NAME,
+          audienceStatement: TICKED,
         }),
       );
 
@@ -534,6 +570,7 @@ export async function verifySetup(_ctx: VerifyContext): Promise<void> {
         verifiedPrimaryEmail: a.email,
         clientId: newId(),
         name: NAME,
+        audienceStatement: TICKED,
       }),
     );
     assert.deepEqual(
@@ -561,6 +598,7 @@ export async function verifySetup(_ctx: VerifyContext): Promise<void> {
           verifiedPrimaryEmail: a.email,
           clientId,
           name: NAME,
+          audienceStatement: TICKED,
         }),
       ),
       { ok: true, existed: false },
@@ -590,6 +628,7 @@ export async function verifySetup(_ctx: VerifyContext): Promise<void> {
             verifiedPrimaryEmail: a.email,
             clientId,
             name: NAME,
+            audienceStatement: TICKED,
           }),
       ),
       { ok: false, reason: SETUP_PUBLIC_REFUSAL.not_found },
@@ -621,6 +660,7 @@ export async function verifySetup(_ctx: VerifyContext): Promise<void> {
             verifiedPrimaryEmail: a.email,
             clientId: newId(),
             name: NAME,
+            audienceStatement: TICKED,
           }),
       ),
       { ok: true, existed: true },
@@ -662,6 +702,7 @@ export async function verifySetup(_ctx: VerifyContext): Promise<void> {
             verifiedPrimaryEmail: a.email,
             clientId: sameClientId ? winnersId : newId(),
             name: NAME,
+            audienceStatement: TICKED,
           }),
         );
         landed = staged.landed.on;
@@ -688,6 +729,146 @@ export async function verifySetup(_ctx: VerifyContext): Promise<void> {
     }
   }
 
+  // ── The 13+ statement (13+ PR 5; mutations 750 to 753) ────────────────────────────────────────
+  // The tick is written with the owner's membership, and a replay or a member never rewrites it.
+  await rolledBack(async (tx) => {
+    const exec = asTx(tx);
+    const a = adult('ticked');
+    const clientId = newId();
+    await admit(tx, a.email);
+    const call = (label: string, id: string, audienceStatement: typeof TICKED) =>
+      orFail(label, () =>
+        setupHousehold(exec, {
+          clerkUserId: a.clerkUserId,
+          verifiedPrimaryEmail: a.email,
+          clientId: id,
+          name: NAME,
+          audienceStatement,
+        }),
+      );
+
+    assert.deepEqual(
+      await call('13+: a first setup', clientId, TICKED),
+      { ok: true, existed: false },
+      '13+: (control) the ticked setup lands',
+    );
+    assert.deepEqual(
+      await statementOf(tx, a.clerkUserId),
+      [{ version: TICKED, atNow: true, anHourAgo: false }],
+      "13+: setup writes the ticked version and the database's now() on the owner's membership",
+    );
+
+    await tx
+      .update(schema.householdMembers)
+      .set({ audienceStatementAt: sql`now() - interval '1 hour'` })
+      .where(eq(schema.householdMembers.clerkUserId, a.clerkUserId));
+    const made = await counts(tx);
+    const firstTick = [{ version: TICKED, atNow: false, anHourAgo: true }];
+
+    assert.deepEqual(
+      await call('13+: a replay', clientId, TICKED),
+      { ok: true, existed: false },
+      '13+: a replay with the same version gets the first answer',
+    );
+    assert.deepEqual(
+      await statementOf(tx, a.clerkUserId),
+      firstTick,
+      "13+: a replay keeps the first tick's time",
+    );
+    assert.deepEqual(
+      await call('13+: a replay after the wording changed', clientId, NOT_CURRENT),
+      { ok: true, existed: false },
+      '13+: a replay carrying a version that is no longer current gets the first answer',
+    );
+    assert.deepEqual(
+      await call('13+: a member after the wording changed', newId(), NOT_CURRENT),
+      { ok: true, existed: true },
+      '13+: a member calling again with a version that is not current answers existed: true',
+    );
+    assert.deepEqual(
+      await statementOf(tx, a.clerkUserId),
+      firstTick,
+      "13+: neither call touches the member's statement",
+    );
+    assert.equal(await counts(tx), made, '13+: the replays and the member call write nothing');
+  });
+
+  // A version that is not current, or none: one answer for every admission state, nothing written.
+  await rolledBack(async (tx) => {
+    const exec = asTx(tx);
+    const eligible = adult('oldpage');
+    const lapsed = adult('oldpagelapsed');
+    const nobody = adult('oldpagenobody');
+    await admit(tx, eligible.email);
+    await admit(tx, lapsed.email, { expired: true });
+    const before = await counts(tx);
+    for (const [who, state] of [
+      [eligible, 'an eligible admission'],
+      [lapsed, 'an expired admission'],
+      [nobody, 'no admission'],
+    ] as const) {
+      for (const [version, sent] of [
+        [NOT_CURRENT, 'a version that is not current'],
+        [undefined as never, 'no tick'],
+      ] as const) {
+        assert.deepEqual(
+          await orFail(`13+: setup with ${sent}, from an adult with ${state}`, () =>
+            setupHousehold(exec, {
+              clerkUserId: who.clerkUserId,
+              verifiedPrimaryEmail: who.email,
+              clientId: newId(),
+              name: NAME,
+              audienceStatement: version,
+            }),
+          ),
+          { ok: false, reason: SETUP_PUBLIC_REFUSAL.statement_outdated },
+          `13+: ${sent} is statement_outdated, from an adult with ${state}`,
+        );
+      }
+    }
+    assert.equal(await counts(tx), before, '13+: a refused statement writes nothing');
+    const kept = await admissionOf(tx, eq(schema.admissions.email, eligible.email));
+    assert.ok(
+      kept && kept.usedAt === null && kept.householdId === null,
+      '13+: …and the eligible admission is still unused',
+    );
+  });
+
+  // The one membership insert: an operator's bind has no statement, and a stale tick throws.
+  await rolledBack(async (tx) => {
+    const exec = asTx(tx);
+    const scope = householdScopeForScript(await newHousehold(exec, 'By Hand'));
+    const bound = adult('byhand');
+    const stale = adult('stale');
+    await insertHouseholdMember(
+      exec,
+      scope,
+      { publicId: newId(), clerkUserId: bound.clerkUserId, role: HOUSEHOLD_ROLE.owner },
+      { kind: 'byHand' },
+    );
+    assert.deepEqual(
+      await statementOf(tx, bound.clerkUserId),
+      [{ version: null, atNow: null, anHourAgo: null }],
+      '13+: a membership made by hand has no version and no time',
+    );
+    const before = await counts(tx);
+    await assert.rejects(
+      insertHouseholdMember(
+        exec,
+        scope,
+        { publicId: newId(), clerkUserId: stale.clerkUserId, role: HOUSEHOLD_ROLE.owner },
+        { kind: 'ticked', version: NOT_CURRENT },
+      ),
+      /not the current one/,
+      '13+: the membership insert throws on a version that is not current',
+    );
+    assert.equal(await counts(tx), before, '13+: …and writes no row');
+  });
+
+  console.log(
+    "✓ 13+: setup writes the ticked statement and its time on the owner's membership; a stale or " +
+      'missing one is refused before any write, and a replay or a bind by hand never sets one',
+  );
   console.log(
     '✓ 2w1: setup makes one household per admitted adult; a replay, a member, a join admission, an ' +
       "expired one and another household's clientId each write nothing; the races answer, never throw",

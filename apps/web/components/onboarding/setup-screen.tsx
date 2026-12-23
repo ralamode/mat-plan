@@ -3,6 +3,8 @@
 
 import type { SetupActions, SetupResult } from '@mat-plan/shared';
 import {
+  AUDIENCE_STATEMENT_WORDING,
+  CURRENT_AUDIENCE_STATEMENT_VERSION,
   HOUSEHOLD_DEFAULT_NAME,
   HOUSEHOLD_NAME_MAX,
   SETUP_PUBLIC_REFUSAL,
@@ -51,6 +53,8 @@ export type SetupOutcome =
  *   another household's, so it must never be sent again. A soft navigation can keep this component
  *   mounted with the old id in its ref; a full load makes the server mint a new one. It is also the
  *   transport's no-session answer (ADR 0006), where the load sends a signed-out adult to sign in.
+ * - `statement_outdated` is a full load too: this page has the old wording in its bundle, and only a
+ *   load shows the new one, with the box unticked.
  * - An unknown word is `retry`: the result is typed, not parsed, so no zod reaches the client.
  */
 export function setupOutcome(result: SetupResult): SetupOutcome {
@@ -59,6 +63,7 @@ export function setupOutcome(result: SetupResult): SetupOutcome {
     case SETUP_PUBLIC_REFUSAL.not_linked:
       return { kind: 'route', to: APP_HOME_PATH };
     case SETUP_PUBLIC_REFUSAL.not_found:
+    case SETUP_PUBLIC_REFUSAL.statement_outdated:
       return { kind: 'reload', to: APP_HOME_PATH };
     case SETUP_PUBLIC_REFUSAL.invalid:
       return { kind: 'invalid' };
@@ -68,8 +73,8 @@ export function setupOutcome(result: SetupResult): SetupOutcome {
 }
 
 /**
- * **Household setup** (Beta 1 spec O1, K13; lane O's plan § O-6): the privacy notice and the
- * household name on one page, in the spec's order, then the existing Add an athlete page for the
+ * **Household setup** (Beta 1 spec O1, K13; lane O's plan § O-6): the privacy notice, the
+ * household name and the adult's 13+ statement on one page, in the spec's order, then the existing Add an athlete page for the
  * first athlete. One screen, not a wizard: the notice is three lines.
  *
  * - **One `clientId` per mount**, from the composing page, held in a ref and reused on every retry,
@@ -79,9 +84,14 @@ export function setupOutcome(result: SetupResult): SetupOutcome {
  *   in a URL (`e2e/form-before-hydration.spec.ts` is the risk's precedent).
  * - **One request per tap**: a ref, not state, guards the send, so a double tap in one frame sends
  *   once. The button stays pending after a success or a load, until the route changes.
- * - The name is prefilled with `HOUSEHOLD_DEFAULT_NAME`, so a parent who does not care submits with
- *   one tap and nobody is invited to type a surname (PRIV-3 RC D8). An empty name is refused here,
- *   with no call; the schema refuses the rest (`invalid`).
+ * - The name is prefilled with `HOUSEHOLD_DEFAULT_NAME`, so a parent who does not care types nothing
+ *   and nobody is invited to type a surname (PRIV-3 RC D8). An empty name is refused here, with no
+ *   call; the schema refuses the rest (`invalid`).
+ * - **The 13+ statement is ticked, never assumed**: unticked on every mount, and Create without it
+ *   makes no call and says why. That tick is the one tap setup asks for beyond Create, on purpose: a
+ *   record of "tapped Create" would not be a tick. The wording beside the box and the version sent
+ *   are read by the same const, so the record names what was on screen; the text is never sent. Its
+ *   error has no `role`: focus lands on the box, which reads it, and the name's is the one alert.
  *
  * Synchronous, with no server-only import: the preview's harness, a client component, imports it.
  */
@@ -89,14 +99,20 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
   const router = useRouter();
   const id = useId();
   const nameId = `${id}-name`;
+  const statementHintId = `${id}-statement-hint`;
+  const statementErrorId = `${id}-statement-error`;
   const privacyHeadingId = `${id}-privacy`;
   const sentId = useRef(clientId);
   const sending = useRef(false);
   const { begin, isCurrent } = useAttempt();
   const fieldRef = useRef<HTMLInputElement>(null);
+  const statementRef = useRef<HTMLInputElement>(null);
   const retryRef = useRef<HTMLParagraphElement>(null);
   const [name, setName] = useState<string>(HOUSEHOLD_DEFAULT_NAME);
   const [error, setError] = useState<string | null>(null);
+  const [ticked, setTicked] = useState(false);
+  // Its own state: only the box clears it, so typing a name never hides why Create refused.
+  const [statementError, setStatementError] = useState(false);
   const [failed, setFailed] = useState(false);
   // Counts retry answers; the effect below focuses the callout after the render that adds it. A
   // frame callback could run before that render, find no callout and focus nothing (it did, under
@@ -109,7 +125,7 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
     if (retries > 0) retryRef.current?.focus();
   }, [retries]);
 
-  const refuse = () => {
+  const refuseName = () => {
     setError(COPY.nameInvalid);
     focusField(fieldRef.current);
   };
@@ -119,13 +135,20 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
     if (sending.current) return;
     const trimmed = name.trim();
     setFailed(false);
-    if (!trimmed) return refuse();
+    setStatementError(!ticked);
+    // Both missing: both errors show, and focus goes to the first field.
+    if (!trimmed) return refuseName();
+    if (!ticked) return focusField(statementRef.current);
     sending.current = true;
     setPending(true);
     const mine = begin();
     let result: SetupResult;
     try {
-      result = await actions.setupHousehold({ clientId: sentId.current, name: trimmed });
+      result = await actions.setupHousehold({
+        clientId: sentId.current,
+        name: trimmed,
+        audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
+      });
     } catch {
       // A lost response is a `retry`: the same `clientId` answers the first result if it landed.
       result = { ok: false, reason: SETUP_PUBLIC_REFUSAL.retry };
@@ -141,7 +164,7 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
       case 'invalid':
         sending.current = false;
         setPending(false);
-        return refuse();
+        return refuseName();
       case 'retry':
         sending.current = false;
         setPending(false);
@@ -172,7 +195,7 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
         </p>
       </section>
 
-      <form method="post" onSubmit={onSubmit} className="flex flex-col gap-3">
+      <form method="post" onSubmit={onSubmit} className="flex flex-col gap-5">
         <NameField
           ref={fieldRef}
           id={nameId}
@@ -187,6 +210,35 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
           }}
           error={error}
         />
+        <div className="flex flex-col gap-1">
+          <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2.5 text-base">
+            <input
+              ref={statementRef}
+              type="checkbox"
+              checked={ticked}
+              onChange={(event) => {
+                setTicked(event.target.checked);
+                setStatementError(false);
+              }}
+              aria-required="true"
+              aria-invalid={statementError || undefined}
+              aria-describedby={
+                statementError ? `${statementHintId} ${statementErrorId}` : statementHintId
+              }
+              className="mt-0.5 size-6 shrink-0 accent-current"
+            />
+            {AUDIENCE_STATEMENT_WORDING[CURRENT_AUDIENCE_STATEMENT_VERSION].text}
+          </label>
+          {/* Outside the label, so the box's name is the statement alone. */}
+          <p id={statementHintId} className="text-muted-foreground ml-9 text-sm">
+            {COPY.statementHint}
+          </p>
+          {statementError ? (
+            <p id={statementErrorId} className="text-destructive ml-9 text-sm">
+              {COPY.statementRequired}
+            </p>
+          ) : null}
+        </div>
         {failed ? (
           <p ref={retryRef} tabIndex={-1} className={`${NOTICE_CLASS} outline-none`}>
             {COPY.retry}
