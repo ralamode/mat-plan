@@ -7,8 +7,8 @@ import { resolveSeedOptions, seed } from '../src/seed';
 const url = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
 if (!url) throw new Error('Set DATABASE_URL_UNPOOLED (or DATABASE_URL) to run the seed.');
 
-// OPS-1: same guard as db:migrate. The seed is `ON CONFLICT DO NOTHING`, so seeding the WRONG
-// database is the silent failure — hence a refusal before connecting rather than after.
+// OPS-1: same guard as db:migrate. The seed writes over a library row that differs from its
+// entry and says nothing about whose database it is, so seeding the WRONG one is the silent failure — hence a refusal before connecting rather than after.
 assertMigrationTarget(process.env.EXPECTED_DB_ENV, url, 'db:seed');
 
 // FAM-1 D10 / OPS-2: fixtures (the household, its athletes, the programs) only on request, and only

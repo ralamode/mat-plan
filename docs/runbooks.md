@@ -39,6 +39,12 @@ the cause. Adding one is a single entry in
 [`packages/db/scripts/corrections/registry.ts`](../packages/db/scripts/corrections/registry.ts) — see
 the [README](../packages/db/scripts/corrections/README.md) for the rules.
 
+**A row of the shared movement library is not corrected here.** Edit its entry in
+`packages/shared/src/catalog/data/` through batch review, whose approval hash is what stops a wrong
+name reaching every household; the next push to `main` writes it (`CAT-3` A3). A hand `UPDATE` of such
+a row is reverted by the next push. The tracking type is the exception: the seed never writes it, so a
+retype is a correction with its own plan.
+
 **A correction merges before it runs, and `--apply` is manual — so mind what is queued behind it.**
 `bodyweight-duplicates-2026-09-30` (V1-24 PR 1c) clears the duplicate weigh-ins that **PR 1d's
 `CREATE UNIQUE INDEX` cannot tolerate**, and the order is not optional:
@@ -482,20 +488,28 @@ re-dispatch.
 
 ---
 
-## The seed fails on the movement library (`CAT-3` A2-ii)
+## The seed skips a library entry, or fails on the movement library (`CAT-3` A3)
 
-**When:** `migrate.yml`'s `db:seed` step is red with a foreign-key or `CHECK` error on `movements`,
-`movement_equipment` or `movement_muscles`. Since A2-ii production's seed writes `CATALOG_MOVEMENTS`
-([plan](./plans/cat-3-a2-ii-seed-switch.md)), so a library entry the database refuses fails every push.
+**When:** `migrate.yml` is green and its `db:seed` step logs `seed: catalog: N skipped (…)` with N above 0; or the step
+is red on `movements`, `movement_equipment` or `movement_muscles`.
 
-- **Nothing is left behind.** The library is written in one transaction (`seedCatalog`), so a failed
-  run writes no catalog row and no join row.
-- **`db:migrate` ran first, in the same job.** A red run may still have applied its migrations; read
-  the log's migrate step, not the run's colour, before the next migration is merged (AGENTS.md → Queue).
-- **Fix forward:** correct the entry in `packages/shared/src/catalog/data/` in a PR. Never edit the
-  database by hand to let the entry in.
+- **A skip is one entry the seed would not write, counted by reason;** every other entry was written.
+  Since A3 a bad entry no longer fails the push. By reason:
+  - _held by a legacy row_ or _deleted_: a global row that is not a live library row holds the slug.
+  - _another tracking type_: the stored type is not the entry's. The seed never changes it; a retype is a
+    correction with its own plan.
+  - _an unknown code_: a reference table lacks a unit, equipment or muscle code. Read the seed's own
+    reference step first.
+  - _the database would refuse_: the entry breaks a `CHECK`. Correct it in
+    `packages/shared/src/catalog/data/` in a PR.
+  - _gone before the update_: the row changed under the seed. Re-dispatch `migrate.yml`.
+- **To see which entry,** compare the library with `movements` from your own console, never in a
+  workflow step, whose log is public.
+- **A red step leaves nothing behind:** the library is written in one transaction. `db:migrate` ran
+  first, in the same job, so a red run may still have applied its migrations; read the log's migrate
+  step before the next migration is merged (AGENTS.md → Queue).
 - **A timeout is different: re-run, do not fix forward.** A `57014` (statement timeout) or `55P03`
-  (lock timeout) on the catalog insert also leaves nothing behind. Re-dispatch `migrate.yml`
+  (lock timeout) on a library write also leaves nothing behind. Re-dispatch `migrate.yml`
   (`workflow_dispatch`, which runs `main`) once traffic is quiet, and compare the wall time the A2-ii
   rehearsal recorded with the 60-second statement timeout (`packages/db/scripts/seed.ts`).
 
@@ -1039,10 +1053,12 @@ gh run list --workflow ci.yml --commit "$MAIN" --json conclusion,status
   database secret", below). Until it is deleted, the rule is only written down. The cut-off is two
   commits: `OPS-2` PR 1 (no household or athlete) and `CAT-3` A2 (no legacy movements).
   `workflow_dispatch` is safe: it runs `main`.
-- **Hand-run a seed only from a freshly fetched `origin/main`** ("Manually re-seed", above). The one
-  exception is `CAT-3` A2-ii's pre-merge rehearsal: the PR's head, on a Neon **child branch** of
-  production that is deleted afterwards, never on production or its restore branch
-  ([plan](./plans/cat-3-a2-ii-seed-switch.md), "Risks, the rehearsal, and rollback").
+- **Hand-run a seed only from a freshly fetched `origin/main`** ("Manually re-seed", above). The
+  exceptions run on a Neon **child branch** that is deleted afterwards, never on production or on the
+  restore branch itself: the pre-merge rehearsals of `CAT-3` A2-ii and A3, from the PR's head
+  ([A2-ii](./plans/cat-3-a2-ii-seed-switch.md), "Risks, the rehearsal, and rollback";
+  [A3](./plans/beta1-g1b-chunk-8-catalog.md), § PR 8.1), and a household restore's catalog remedy, from
+  the restore's own checkout ("Restore one household from a Neon branch").
 - Production's `migrate.yml` runs are **never deleted**: they are the record of which DDL reached
   production and when.
 - **From the fresh start's step 3 on, `OPS-2` PR 1 is fixed forward only**: a revert would re-create
@@ -1736,9 +1752,15 @@ own procedure first, or the household is not restored).
    the table holds dates, not scopes. A data fix whose scope is every household is re-run from its
    dry run. `household-claim`, `create-household` and every erasure are **never** re-run here.
 
-**Remedies for two refusals.** A **`source:`** journal that differs: cut a child of the held branch,
+**Remedies for three refusals.** A **`source:`** journal that differs: cut a child of the held branch,
 run `db:migrate` with that child's string inline, add the child's own `source:` line, and read from
-the child (it keeps its parent's expiry). A jsonb `'null'`: normalise it on such a child. A
+the child (it keeps its parent's expiry). **Global join rows that differ** (`… rows … name a different
+row`): the library was corrected after the branch was cut. On a child of the held branch run
+`db:migrate`, then `db:seed` with no `SEED_FIXTURES`, both from this checkout and with the child's string
+inline; add the child's own `source:` line and read from the child. If the branch is older than a
+tracking-type correction in the corrections README's **Applied** column, run that correction on the
+child before its seed, which would otherwise skip those rows. If the refusal stays, stop: a row really
+does name something else. A jsonb `'null'`: normalise it on such a child. A
 `target:` journal that differs, before or after the copy, has no remedy here: production's schema
 moved, so the sitting stops and starts again at step 1.
 
@@ -4542,8 +4564,8 @@ stop using it.
 
 - CI's append-only guards refuse removing a shipped slug (`.github/scripts/check-catalog-append-only.mjs`;
   `packages/shared/src/catalog/approvals.ts:66`);
-- the seed only inserts, so a slug removed from the source would stay a live row anyway
-  (`packages/db/src/seed.ts:470`, `:509`);
+- the seed never deletes, so a slug removed from the source would stay a live row anyway
+  (`packages/db/src/seed.ts` → `seedCatalog`);
 - nothing may set `movements.deleted_at` (`packages/db/src/schema.ts:872`).
 
 **The interim** _(maintainer, 2026-12-01)_: tell each household, on the verified channel, not to

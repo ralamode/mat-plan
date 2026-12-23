@@ -962,6 +962,43 @@ async function verifyCatalogSkips(): Promise<void> {
   console.log('✓ CAT-3 A3: what the seed cannot write is skipped and counted, never thrown');
 }
 
+/** D5.3, E2: a legacy global row on `entry`'s slug is left as it is, with no join row, and counted. */
+async function verifyLegacyRowIsLeft(entry: CatalogMovement): Promise<void> {
+  await rolledBack(async (tx) => {
+    const legacyOf = () =>
+      tx
+        .select()
+        .from(schema.movements)
+        .where(and(eq(schema.movements.slug, entry.slug), isNull(schema.movements.householdId)));
+    // CAT-3 F1-i: a fixtures database holds no old built-in, so the proof plants the one it needs.
+    await plantLegacyGlobals(tx, [entry.slug]);
+    const before = await legacyOf();
+    assert.equal(
+      before.length,
+      1,
+      'CAT-3 A2-i E2: one legacy global row on the slug before the seed',
+    );
+    const counts = await seedReference(asDb(tx), {
+      library: { entries: [entry] },
+    });
+    assert.deepEqual(
+      await legacyOf(),
+      before,
+      'CAT-3 A2-i E2: a global row that already holds the slug is left exactly as it is',
+    );
+    assert.equal(
+      await joinRowCountOn(tx, [before[0]!.id]),
+      0,
+      'CAT-3 A2-i E2: …and gets no join row',
+    );
+    assert.deepEqual(
+      [counts.catalogInserted, counts.catalogHeldByLegacy],
+      [0, 1],
+      'CAT-3 A2-i E2: …and is counted as held by a legacy row',
+    );
+  });
+}
+
 /**
  * D5.1 and D5.3–D5.5, D5.7: the writer against the seeded verify database. The first proof runs at
  * top level on `db`, outside any transaction; the rest inside `rolledBack`.
@@ -1010,37 +1047,16 @@ async function verifyCatalogSeedWriter(ctx: VerifyContext): Promise<void> {
 
   // D5.3, E2: the legacy `sled_push` (a `weight_reps` row with a seed id and no modality; the entry is
   // `distance`) already holds the slug. Left exactly as it is, with no join row, and counted.
-  await rolledBack(async (tx) => {
-    const entry = CATALOG_MOVEMENTS.find((e) => e.slug === 'sled_push');
-    assert.ok(entry, 'CAT-3 A2-i E2: the library has sled_push, which a legacy row already holds');
-    const legacyOf = () =>
-      tx
-        .select()
-        .from(schema.movements)
-        .where(and(eq(schema.movements.slug, entry.slug), isNull(schema.movements.householdId)));
-    // CAT-3 F1-i: a fixtures database holds no old built-in, so the proof plants the one it needs.
-    await plantLegacyGlobals(tx, [entry.slug]);
-    const before = await legacyOf();
-    assert.equal(before.length, 1, 'CAT-3 A2-i E2: one legacy global sled_push before the seed');
-    const counts = await seedReference(asDb(tx), {
-      library: { entries: [entry] },
-    });
-    assert.deepEqual(
-      await legacyOf(),
-      before,
-      'CAT-3 A2-i E2: a global row that already holds the slug is left exactly as it is',
-    );
-    assert.equal(
-      await joinRowCountOn(tx, [before[0]!.id]),
-      0,
-      'CAT-3 A2-i E2: …and gets no join row',
-    );
-    assert.deepEqual(
-      [counts.catalogInserted, counts.catalogHeldByLegacy],
-      [0, 1],
-      'CAT-3 A2-i E2: …and is counted as held by a legacy row',
-    );
-  });
+  // CAT-3 A3: and a legacy row whose tracking type IS its entry's, so only the missing modality keeps
+  // the update from adopting it (mutation 505).
+  const sameType = CATALOG_MOVEMENTS.find((e) =>
+    MOVEMENT_SEED_ROWS.some((r) => r.slug === e.slug && r.trackingType === e.trackingType),
+  );
+  for (const slug of [sameType?.slug, 'sled_push']) {
+    const entry = CATALOG_MOVEMENTS.find((e) => e.slug === slug);
+    assert.ok(entry, 'CAT-3 A2-i E2: the library has both entries whose slug a legacy row holds');
+    await verifyLegacyRowIsLeft(entry);
+  }
 
   // D5.4, E3 and E5: a household row on a library-only slug is never touched and gets no join row; the
   // global catalog row lands beside it; the report counts it and names nothing.

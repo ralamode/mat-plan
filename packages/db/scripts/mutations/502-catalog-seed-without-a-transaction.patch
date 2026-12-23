@@ -1,21 +1,21 @@
 diff --git a/packages/db/src/seed.ts b/packages/db/src/seed.ts
-index 457659db..6d923f2b 100644
+index e4b14dacf..81569a81a 100644
 --- a/packages/db/src/seed.ts
 +++ b/packages/db/src/seed.ts
-@@ -499,7 +499,8 @@ export async function seedCatalog(
-   }
-   const unique = [...bySlug.values()];
+@@ -594,7 +594,8 @@ export async function seedCatalog(
+   } satisfies CatalogSeedCounts;
+   if (bySlug.size === 0) return counts;
  
 -  return db.transaction(async (tx) => {
 +  const tx = db;
 +  return (async () => {
-     const inserted = await tx
-       .insert(schema.movements)
-       .values(
-@@ -566,7 +567,7 @@ export async function seedCatalog(
-       catalogHeldByLegacy: held - catalogPresent,
-       catalogDuplicates,
-     };
+     const codes: ReferenceCodes = {
+       units: new Set(
+         (await tx.select({ c: schema.units.code }).from(schema.units)).map((r) => r.c),
+@@ -785,7 +786,7 @@ export async function seedCatalog(
+       await tx.insert(schema.movementMuscles).values(muscleRows);
+     }
+     return counts;
 -  });
 +  })();
  }

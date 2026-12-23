@@ -83,7 +83,8 @@ ON CONFLICT specification`, against an index that plainly exists.** → The inde
   absent — `db:seed` is green, seed-twice idempotency is green, and nothing reports it. → While a
   broad constraint and a narrow partial index coexist on one column (an expand→contract window),
   **detect the shadowing case explicitly and refuse**; do not rely on the arbiter to tell you. The
-  one place this can be observed is a committed assertion that the row IS there.
+  one place this can be observed is a committed assertion that the row IS there. (Since CAT-3 A3 the
+  movement library's seed also counts the entries a conflict absorbed, in its log.)
   (found TEN-2b, 2026-10-10; `packages/db/src/seed.ts` → the shadow guard, and `db:verify` →
   _"TEN-2b SHADOW GUARD"_ which asserts the silent baseline, not just the refusal)
 

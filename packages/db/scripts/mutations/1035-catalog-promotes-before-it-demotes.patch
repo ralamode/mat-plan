@@ -1,0 +1,29 @@
+diff --git a/packages/db/src/seed.ts b/packages/db/src/seed.ts
+index e4b14dacf..017bd6c12 100644
+--- a/packages/db/src/seed.ts
++++ b/packages/db/src/seed.ts
+@@ -766,18 +766,18 @@ export async function seedCatalog(
+         .delete(schema.movementMuscles)
+         .where(inArray(schema.movementMuscles.id, musclesGone));
+     }
+-    if (demoted.length > 0) {
+-      await tx
+-        .update(schema.movementMuscles)
+-        .set({ role: MUSCLE_ROLE.secondary })
+-        .where(inArray(schema.movementMuscles.id, demoted));
+-    }
+     if (promoted.length > 0) {
+       await tx
+         .update(schema.movementMuscles)
+         .set({ role: MUSCLE_ROLE.primary })
+         .where(inArray(schema.movementMuscles.id, promoted));
+     }
++    if (demoted.length > 0) {
++      await tx
++        .update(schema.movementMuscles)
++        .set({ role: MUSCLE_ROLE.secondary })
++        .where(inArray(schema.movementMuscles.id, demoted));
++    }
+     if (equipmentRows.length > 0) {
+       await tx.insert(schema.movementEquipment).values(equipmentRows);
+     }

@@ -1,13 +1,13 @@
 diff --git a/packages/db/src/seed.ts b/packages/db/src/seed.ts
-index 097b6576..8d5afb1c 100644
+index e4b14dacf..8112708eb 100644
 --- a/packages/db/src/seed.ts
 +++ b/packages/db/src/seed.ts
-@@ -481,7 +481,7 @@ export async function seedCatalog(
-       const entry = bySlug.get(slug)!;
-       return [
-         ...(entry.primaryMuscle
--          ? [{ movementId: id, muscleCode: entry.primaryMuscle, role: MUSCLE_ROLE.primary }]
-+          ? [{ movementId: id, muscleCode: entry.primaryMuscle, role: MUSCLE_ROLE.secondary }]
-           : []),
-         ...entry.secondaryMuscles.map((muscleCode) => ({
-           movementId: id,
+@@ -502,7 +502,7 @@ function byMovement<T extends { movementId: number }>(rows: readonly T[]): Map<n
+ function muscleRolesOf(entry: CatalogMovement): Map<string, string> {
+   return new Map([
+     ...entry.secondaryMuscles.map((code) => [code, MUSCLE_ROLE.secondary] as const),
+-    ...(entry.primaryMuscle ? [[entry.primaryMuscle, MUSCLE_ROLE.primary] as const] : []),
++    ...(entry.primaryMuscle ? [[entry.primaryMuscle, MUSCLE_ROLE.secondary] as const] : []),
+   ]);
+ }
+ 
