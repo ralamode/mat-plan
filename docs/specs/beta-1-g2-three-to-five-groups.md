@@ -137,8 +137,9 @@ Only what a chunk below would otherwise get wrong.
   (`packages/shared/src/program/dueness.ts`) are pure and have no database caller.
 - **A program's week is undated.** `saveWeek` rewrites it in place, so a past day's due list changes
   with it.
-- **Every program writer locks the program first, then its athletes in id order**
+- **A writer that takes both locks takes the program first, then its athletes in id order**
   (`writers/program/assign.ts`, `take-off.ts`, `erasure/erase.ts`; `program-writers.md` invariant 12).
+  `saveWeek`, `saveWorkout` and `copyWorkout` lock the program and no athlete, so capture adds that lock.
   `lockAthletes` skips archived athletes and refuses if any is missing, so capture needs its own.
 - **`logRow`, amend and hide take no athlete lock.** Only `clearDay` takes `FOR SHARE`.
 - **The owner check trusts the request.** `getHouseholdScope()` reads the role once per request, and
