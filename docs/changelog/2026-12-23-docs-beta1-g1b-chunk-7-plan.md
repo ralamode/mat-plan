@@ -7,7 +7,7 @@
   with a per-household choice between a simple and a detailed weigh-in.
 - Each change is expand-only and lands one at a time behind the existing migration queue. Nothing in
   the app offers the new options until the screens that use them ship.
-- Proposes recording, on each logged weight, whether it was a total or per hand or side, so a later
-  correction to the movement library never changes the meaning of weights already logged. The
-  maintainer decides this before the second change opens.
+- Plans to record, on each logged and prescribed weight, whether it was a total or per hand or side,
+  as the person was shown it, so a later correction to the movement library never changes the meaning
+  of weights already logged.
 - No product code changed.

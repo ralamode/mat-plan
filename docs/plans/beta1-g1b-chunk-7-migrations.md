@@ -6,8 +6,9 @@
 > (the `basis` row). Branch for this plan: `docs/beta1-g1b-chunk-7-plan`. Each letter is then its own
 > PR, on its own branch `db/beta1-g1b-7<letter>-<slug>`. Builder: lane A, the migration queue, under
 > the contract owner ([beta-1.md → Every builder](../milestones/beta-1.md#every-builder-its-files-and-its-guides)).
-> Mutations: a block the board assigns (asked with this plan; chunk 1's `772`–`777` and `783`–`788`
-> stay reserved for its own letters). No fixture ordinals and no test athletes: these letters write
+> Mutations: `1015`–`1029`, assigned for these five letters (chunk 1's `772`–`777` and `783`–`788`
+> stay its own); (a) appends the block to the `migrations` entry in
+> `packages/shared/src/program/fixtures/lanes.ts`, marked `// 1015–1029: board, 2026-12-23`. No fixture ordinals and no test athletes: these letters write
 > no rows.
 
 ## Where this sits
@@ -30,7 +31,7 @@
   by athlete kind or age); respects `CAT-3`/`CAT-5`'s set-once type outside the dated retype, and
   `CAT-4`'s later field corrections. Checked against the private roadmap: a later catalog correction
   to a movement's load basis must not change logged history or exports, so the per-row basis stamp
-  beside `kind` is settled before migration (b) (D1)._
+  beside `kind` is part of migration (b) (D1)._
 
 ## Goal
 
@@ -40,46 +41,40 @@ this chunk writes a value into a new column; chunk 9's writers do.
 
 ## Decisions
 
-**D1 — `basis` is stamped on each quantity row, beside `kind`.** _(The spec leaves this open until
-(b): § What blocks the freeze, :862; :1327.)_ A nullable `basis` text column (`total`, `each_hand`,
-`each_side`) goes on `entry_set_quantities` and `prescription_quantities` in (b), in the same
-`ALTER` as `kind`.
+**D1 — `basis` is stamped on each quantity row, beside `kind`** _(maintainer, 2026-12-23)_. The spec
+left this open until (b) (§ What blocks the freeze, :862; :1327). A nullable `basis` text column
+(`total`, `each_hand`, `each_side`) goes on `entry_set_quantities` and `prescription_quantities` in
+(b), in the same `ALTER` as `kind`.
 
-- **Who sets it:** the server, never the request (ADR 0010 §5 rule 1: no origin taken from the
-  client). `kind` is the person's label, from the request. The basis follows the number, never the
-  moment of arrival, so a stored weight always means what it meant where it came from
-  _(correctness CO-6)_:
-  - **a typed weight**, and a target saved in the builder, take `movements.load_basis` at write time;
-  - **a filled weight** (L2's `copied`, `prescribed` or `last`) takes the basis of the row it was
-    filled from, so a ✓ after a catalog correction never stores an old number under the new basis.
-    L9's reference is compared only on the same basis; a source with no basis (NULL, every row before chunk 9) gives NULL, never today's movement basis. Where the source's basis differs from the
-    movement's, chunk 9 decides whether the ✓ asks first; either way it owes a regression case: a
-    basis correction, then an empty ✓ that copies across it _(Codex)_;
-  - **an `added` weight** is `total` for a worn kind (`pack`, `vest`, `ankle`, `wrist`,
-    `ankle_wrist`; spec :1817, "ankle + wrist as one total"), and NULL for `held` or no label, which
-    states nothing _(CO-7)_.
-
-  ADR 0010 §5's main clause, that a write keeps the value it showed (`docs/decisions/0010-api-transports.md:147-153`),
-  is why an outbox may later carry the basis that was shown. That is chunk 9's and the API's to
-  settle; the column holds it either way.
-
-- **NULL means "not stated"**, on every row written before chunk 9's writers and on any non-mass
+- **What it records:** the basis the person was shown when they confirmed the number, for a logged
+  weight and for a prescribed one. It is not the movement's basis at the moment the write arrives:
+  the two differ when the library is corrected while a page is open. The screens show the basis in
+  the column header and beside the value (chunk 9's plan); nobody chooses it row by row.
+- **NULL means "not stated"**: every row written before chunk 9's writers, and any non-mass
   quantity. A reader never guesses a basis for a NULL row from today's movement.
+- **This chunk adds the column only. Who sets it, and how the shown basis reaches the server, is a
+  writer rule in G1b's Delta to the spec** (the contract owner's), checked against ADR 0010 §5, "the
+  write carries what it showed" (`docs/decisions/0010-api-transports.md:147-153`). The Delta keeps
+  these conditions _(correctness CO-6, Codex, and the reads of the decision)_:
+  - a fill, a copy and a target never cross a basis change: a number stored under one basis is never
+    offered or stored under another, and L9 compares weights of the same basis only;
+  - an amend, and a prescription saved in place, keep an unchanged weight's stamp, NULL included;
+  - an `added` weight states a basis only where its kind has one (a worn pair is one `total`, spec
+    :1817); `held` or no label states none _(CO-7)_;
+  - chunk 9 proves it with a regression case: a basis correction, then an empty ✓ whose source was
+    logged before it.
+- **The export carries `basis`, and `kind`, from the first PR that stores one**, with the
+  inventory's §6 and the notice's export lines updated in the same PR _(privacy PR-2)_. The CSV
+  already names a worn weight's slot (`packages/shared/src/csv/load.ts:72-75` writes `+8 (vest)`).
 - **Why stamp:** chunk 8's reviewed map will hold errors, and `CAT-4` corrects catalog fields later.
-  If basis lives only on the movement, correcting a dumbbell row from `total` to `each_hand` silently
-  halves or doubles every weight already logged against it, in the day page, in progress and in the
-  export. A stamp keeps what the person meant when they logged it. The export already names the
-  slot of a worn weight (`packages/shared/src/csv/load.ts:72-75` writes `+8 (vest)`), so **chunk 9's
-  first writer that stores `kind` or `basis` does not merge without both in the export**, with the
-  inventory's §6 and the notice's export lines updated in the same PR _(privacy PR-2)_. It costs nothing in (b)'s
-  `ALTER`, which already scans both tables for `kind`. Added later, it has no reliable backfill: the
-  movement's basis at the time of each old row is not recorded anywhere.
-- **Alternative rejected:** basis on the movement only, with "a basis change is a new movement"
-  (as C3 has it for a type). That holds only if every correction goes through the dated exception,
-  and `CAT-4`'s corrections are exactly the edits that would not.
-- **The maintainer decides** before (b) opens: it is a data-model call on logged history. It is in
-  this PR's `## Needs a decision`. If the answer is "movement only", (b) drops the `basis` column and
-  its two CHECKs, `LOAD_BASES` moves to (c), and nothing else in this plan moves.
+  If the basis lived only on the movement, correcting a dumbbell row from `total` to `each_hand`
+  would silently halve or double every weight already logged against it, in the day page, in progress
+  and in the export. The column costs nothing in (b)'s `ALTER`, which already scans both tables for
+  `kind`. Added later it has no reliable backfill: the basis each old row was logged under is not
+  recorded anywhere.
+- **Alternative rejected:** basis on the movement only, with "a basis change is a new movement" (as
+  C3 has it for a type). It holds only if every correction goes through the dated exception, and
+  `CAT-4`'s corrections are exactly the edits that would not.
 
 **D2 — (a) stores the two new types; a named offered list keeps them out of every way in until chunk 9.**
 `TRACKING_TYPES` is enumerated by the "+ New item" type select
@@ -91,29 +86,26 @@ Widening it in (a) would offer `weight_distance` and `weight_time` at once, befo
 them. So (a) adds `OFFERED_TRACKING_TYPES` (the seven of today) beside `TRACKING_TYPES` in
 `packages/shared/src/movements.ts`. Chunk 9's K10 PR deletes it.
 
-- **What follows which list** _(db-safety DB-1, correctness CO-1, CO-3)_. What a person can create,
-  and what a fixture shows them, follows `OFFERED_TRACKING_TYPES`: the select, `newItemSchema`
-  (`:609`), and the fixtures and their "covers every type" tests (`CATALOG_FIXTURE`,
-  `packages/shared/src/catalog/catalog.test.ts:413`, which also feeds the fixture databases' pickers
-  through `apps/web/lib/dal/catalog-library.ts:21`; `everyTypeOnce`,
-  `packages/shared/src/program/fixtures/fixtures.test.ts:1556`; the design fakes,
-  `apps/web/app/design/program/fakes.test.ts:167`, `preview-registry.test.ts:209`). What can be
+- **What follows which list** _(db-safety DB-1, correctness CO-1, CO-3)_. Only what a person can
+  **create** follows `OFFERED_TRACKING_TYPES`: the select and `newItemSchema` (`:609`). Everything
   **stored or read** follows `TRACKING_TYPES`: the CHECK, the read shapes, and
   `workoutDraftItemSchema.trackingType` (`program-shapes.ts:85`), which stays wide because after
   chunk 8's retype a saved workout holds `weight_distance` items, and narrowing it would refuse that
-  save. The tests that iterate every stored type (`packages/shared/src/program/shapes.test.ts:98`,
-  `:204`, `:210`; `packages/db/src/writers/program/save-workout.test.ts:66`, `:144`) keep
-  `TRACKING_TYPES` and gain the two new rows.
+  save.
+- **The tests keep two coverages apart, and neither is thinned.** _Nine supported:_ every test that
+  covers "every type" keeps `TRACKING_TYPES`, and (a) gives `CATALOG_FIXTURE` and the
+  `every-type-once` day one item of each new type, so the read path is tested before any real item
+  has one. Fixture databases' pickers then list the two items
+  (`apps/web/lib/dal/catalog-library.ts:21`); they log as a distance and a timed hold (§ (a)).
+  Production never reads that library. _Seven offered:_ a new contract test pins
+  `OFFERED_TRACKING_TYPES`' members, and the picker's test pins the select to them.
 - **Proof on the server, not only the screen:** a `db:verify` proof that the `newItem` writer, which
   parses `newItemSchema` itself (`packages/db/src/writers/program/new-item.ts:77`), refuses each new
   type and writes no movement row, and a mutation that puts `newItemSchema` back on
   `trackingTypeSchema` (that proof goes red, which `db:mutations` can see) _(CO-9, N1)_.
-- **When each list returns.** Chunk 8's retype PR, which makes the types live in the catalog, moves
-  `CATALOG_FIXTURE`'s and `everyTypeOnce`'s coverage tests and the design fakes back to
-  `TRACKING_TYPES` and gives them a retyped item, so the read path has fixtures from the moment a
-  retyped item exists _(CO-10)_. K10's PR moves the select and `newItemSchema` back when it deletes
-  the list. No test is narrowed past the event that makes it true again.
-  _Alternative rejected:_ keep `TRACKING_TYPES` at seven and widen only the CHECK. The CHECK's parity
+- **When the offered list goes.** K10's PR deletes it and moves the select and `newItemSchema` back
+  to `TRACKING_TYPES`. No other test or fixture has to change back _(CO-10)_.
+- _Alternative rejected:_ keep `TRACKING_TYPES` at seven and widen only the CHECK. The CHECK's parity
   proof (`verify/schema.ts:206`) pins it to the const both ways, and a second "stored" list beside it
   is the drift that proof exists to prevent.
 
@@ -194,13 +186,13 @@ names every column in `schema.ts`, chunk 1 § The queue). Each carries chunk 1's
 
 **What waits for what:**
 
-| Letter | Waits for                                                                                                                              |
-| ------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| (a)    | Chunk 1's last letter seen applied; the board's seam slots for (a)'s outside-the-queue edits (§ (a))                                   |
-| (b)    | (a) seen applied; D1 answered; M11 (A1's counts) read; a nonzero count becomes a chunk 9 reader rule, not a mapping (§ (b)); M13 sizes |
-| (c)    | (b) seen applied                                                                                                                       |
-| (d)    | (c) seen applied; M12 is zero                                                                                                          |
-| (e)    | (d) seen applied; M12 is zero again, read just before merge                                                                            |
+| Letter | Waits for                                                                                                                 |
+| ------ | ------------------------------------------------------------------------------------------------------------------------- |
+| (a)    | Chunk 1's last letter seen applied; its cross-lane files checked by the board against the lanes then running (§ (a))      |
+| (b)    | (a) seen applied; M11 (A1's counts) read; a nonzero count becomes a chunk 9 reader rule, not a mapping (§ (b)); M13 sizes |
+| (c)    | (b) seen applied                                                                                                          |
+| (d)    | (c) seen applied; M12 is zero                                                                                             |
+| (e)    | (d) seen applied; M12 is zero again, read just before merge                                                               |
 
 (a) before chunk 8's retype; (b) before any weight column is written; (c) before "+ New item" writes
 a class (the spec's order line, :2194). (d) and (e) gate only chunk 9's weigh-in screens.
@@ -238,11 +230,19 @@ TRACKING_TYPES)` (:206) now covers nine, both ways; an insert of each new type i
   from the migrations, never from `schema.ts`; _CO-5_): one drops `weight_time` from the CHECK
   (parity goes red); one puts `newItemSchema` back on `trackingTypeSchema` (D2's `db:verify` refusal
   proof goes red; a zod patch, the one that is not SQL).
-- **Outside the queue's files, each a seam request through the board** (as chunk 1 (a) did for
-  `owed.test.ts`). Three kinds, found by `git grep` at `da7a9377` and by the panel: a
-  `Record<TrackingType, …>` or exhaustive switch that fails to compile without its two entries; a
-  branch on one type that compiles and silently reads a retyped item differently _(CO-2)_; and a test
-  that compares a fixture with `TRACKING_TYPES` at runtime, which typecheck never names _(CO-1)_.
+- **What (a)'s review owes.** The contract owner reads the `pieces.ts` and `movements.ts` hunks, and
+  that read blocks the merge: chunk 8's retype makes those entries live. (a) matches four
+  engineering lenses against the cap of three, so `architecture-reviewer` is dropped and named, and
+  the contract owner's read stands in for it. A visible label change in `item-picker.tsx` or
+  `builder-text.ts` owes one `ux-reviewer` pass before it is built.
+- **Outside the queue's files.** The const and the CHECK must change in one PR (K1), so (a) edits
+  the files below itself, minimum entries only _(granted by the board, 2026-12-23, for this chunk's
+  letters)_. (a)'s description names them, and the board checks them against the lanes then running
+  before the PR opens. Typecheck cannot prove the list complete. There are three kinds, found by a
+  consumer audit at `da7a9377` and by the panel: a `Record<TrackingType, …>` or exhaustive switch
+  that fails to compile without its two entries; a branch, a `default:` or a `Partial` lookup that
+  compiles and silently reads a retyped item differently _(CO-2)_; and a test that pins a list or
+  compares a fixture with `TRACKING_TYPES` at runtime _(CO-1)_.
 
   **The rule for the new types until chunk 9:** `weight_distance` reads and stores exactly as
   `distance` does, and `weight_time` as `time_sets`, so chunk 8's retype changes nothing a person sees
@@ -254,25 +254,28 @@ TRACKING_TYPES)` (:206) now covers nine, both ways; an insert of each new type i
   type label, prescribed text, field labels and extra fields equal a `distance` item's, and the same
   for `weight_time` and `time_sets`.
 
-  | File                                                                                                                                                                           | Owner          | Entry (a) adds                                                                                                                                   |
-  | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-  | `packages/shared/src/movements.ts:45`, `:73`                                                                                                                                   | contract owner | the two members; their labels, `distance`'s and `time_sets`'s until chunk 9; `OFFERED_TRACKING_TYPES` (D2)                                       |
-  | `packages/shared/src/program/pieces.ts:289`                                                                                                                                    | contract owner | `weight_distance` = `distance`'s entry; `weight_time` = `time_sets`'s (K2: the measure stays where it is; the weight's slot is the shapes bar's) |
-  | `packages/shared/src/program/program-shapes.ts:609`                                                                                                                            | contract owner | `newItemSchema` takes `OFFERED_TRACKING_TYPES`; `:85` stays wide (D2)                                                                            |
-  | `packages/shared/src/program/prescribed-text.ts:65`                                                                                                                            | contract owner | the one-distance rule (`400 m`, not `1 × 400 m`) covers `weight_distance`; that text is stored (`log-row.ts:431`)                                |
-  | `packages/shared/src/catalog/catalog.test.ts:413`, `program/fixtures/fixtures.test.ts:1556`, `program/shapes.test.ts:98`, `:204`, `:210`, `program/prescribed-text.test.ts:34` | contract owner | per D2: fixture coverage follows `OFFERED_TRACKING_TYPES`; shape tests keep `TRACKING_TYPES` and gain two rows                                   |
-  | `packages/db/src/writers/program/save-workout.test.ts:66`, `:144`                                                                                                              | contract owner | two rows each                                                                                                                                    |
-  | `apps/web/app/design/program/fakes.test.ts:167`, `preview-registry.test.ts:209`                                                                                                | contract owner | follow `OFFERED_TRACKING_TYPES` (D2)                                                                                                             |
-  | `packages/shared/src/program/fixtures/build.ts:81`                                                                                                                             | contract owner | `PROTO_FIELD`: `dist` and `sec`                                                                                                                  |
-  | `apps/web/components/program-builder/item-picker/item-picker.tsx:410`                                                                                                          | lane P         | the select maps `OFFERED_TRACKING_TYPES`                                                                                                         |
-  | `apps/web/components/program-builder/builder-text.ts:494`, `:252`                                                                                                              | lane P         | two examples (copy the UX lens reads with chunk 9, unseen until then); `QUANTITY_WORDS` gives `weight_distance` `distance`'s word                |
-  | `apps/web/components/program-builder/workout-editor-screen.test.tsx:881`                                                                                                       | lane P         | two entries                                                                                                                                      |
-  | `apps/web/components/day/extra-values.ts:33`, `:52`                                                                                                                            | lane L         | two cases with `distance`'s and `time_sets`'s answers, in both switches (the second has a `default:`)                                            |
-  | `apps/web/components/day/row-parts.tsx:510`                                                                                                                                    | lane L         | `fixNoun` treats `weight_distance` as `distance`                                                                                                 |
+  | File                                                                                                          | Owner          | Entry (a) adds                                                                                                                                                             |
+  | ------------------------------------------------------------------------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `packages/shared/src/movements.ts:45`, `:73`                                                                  | contract owner | the two members; their labels, `distance`'s and `time_sets`'s until chunk 9; `OFFERED_TRACKING_TYPES` (D2)                                                                 |
+  | `packages/shared/src/program/pieces.ts:289`                                                                   | contract owner | `weight_distance` = `distance`'s entry; `weight_time` = `time_sets`'s (K2: the measure stays where it is; the weight's slot is the shapes bar's)                           |
+  | `packages/shared/src/program/program-shapes.ts:609`                                                           | contract owner | `newItemSchema` takes `OFFERED_TRACKING_TYPES`; `:85` stays wide (D2)                                                                                                      |
+  | `packages/shared/src/program/prescribed-text.ts:65`                                                           | contract owner | the one-distance rule (`400 m`, not `1 × 400 m`) covers `weight_distance`; that text is stored (`log-row.ts:431`)                                                          |
+  | `packages/shared/src/catalog/fixture.ts`, `packages/shared/src/program/fixtures/index.ts:507`                 | contract owner | one item of each new type in `CATALOG_FIXTURE` (with its fixture ids) and in the `every-type-once` day                                                                     |
+  | `packages/shared/src/catalog/catalog.test.ts:413`, `program/fixtures/fixtures.test.ts:1556`                   | contract owner | stay on `TRACKING_TYPES`, met by the two new items                                                                                                                         |
+  | `packages/shared/src/program/shapes.test.ts:98`, `:110`, `:141`, `:204`; `program/prescribed-text.test.ts:34` | contract owner | the two members in each pinned list and map                                                                                                                                |
+  | `packages/shared/src/program/save-workout.test.ts:66`, `:144`, `:164`                                         | contract owner | the two members in each pinned list; a workout with one of each                                                                                                            |
+  | `apps/web/app/design/program/fakes.test.ts:167`, `preview-registry.test.ts:209`                               | contract owner | stay on `TRACKING_TYPES`, met by the two new items                                                                                                                         |
+  | `packages/shared/src/program/fixtures/build.ts:81`                                                            | contract owner | `PROTO_FIELD`: `dist` and `sec`                                                                                                                                            |
+  | `apps/web/components/program-builder/item-picker/item-picker.tsx:410`                                         | lane P         | the select maps `OFFERED_TRACKING_TYPES`                                                                                                                                   |
+  | `apps/web/components/program-builder/builder-text.ts:494`, `:252`                                             | lane P         | two examples (copy the UX lens reads with chunk 9, unseen until then); `QUANTITY_WORDS`, a `Partial` that `quantityLabel` reads, gives `weight_distance` `distance`'s word |
+  | `apps/web/components/program-builder/workout-editor-screen.test.tsx:881`                                      | lane P         | two entries                                                                                                                                                                |
+  | `apps/web/components/day/extra-values.ts:33`, `:52`                                                           | lane L         | two cases with `distance`'s and `time_sets`'s answers, in both switches (the second has a `default:`)                                                                      |
+  | `apps/web/components/day/row-parts.tsx:510`                                                                   | lane L         | `fixNoun` treats `weight_distance` as `distance`                                                                                                                           |
 
-  If typecheck or the suite names another, (a) lists it in its PR and asks the board before editing
-  it. Before opening, the builder greps `TRACKING_TYPE.distance`, `TRACKING_TYPE.time_sets` and
-  `TRACKING_TYPES` again on the then-current `main`, since this list is dated.
+  The list is dated, so before opening the builder repeats the audit on the then-current `main`:
+  `TRACKING_TYPES`, `Record<TrackingType`, `TRACKING_TYPE.distance`, `TRACKING_TYPE.time_sets`, and
+  each literal list of types. A file it, typecheck or the suite adds is named in the PR and to the
+  board before it is edited.
   Each owner's guide (`program-contract.md`, `program-builder.md`, `day-page.md`) is touched only if
   `guides:check` asks.
 
@@ -346,8 +349,9 @@ ALTER TABLE movements
 ```
 
 - **Nullable, and stays so in G1b.** Chunk 8's reviewed map fills the catalog (C1's test fails a
-  catalog slug with none); a household item made before chunk 9's K10 has none, and its reader treats
-  NULL as "no built-in column" (L1), which is chunk 9's to prove. A later NOT NULL is not planned.
+  catalog slug with none); a household item made before chunk 9's K10 has none. Its reader decides from
+  the type: a NULL-class item whose type is a weight reads as loaded, with no backfill
+  _(maintainer, 2026-12-23)_; chunk 9 proves it. A later NOT NULL is not planned.
 - **Bodyweight-allowed stays derived** (K3), so no column for it.
 - **Set once, like a type** (spec :1327). The append-only check that enforces it on the catalog is
   chunk 8's (C3), not this letter's.
@@ -394,7 +398,7 @@ ALTER TABLE entries ADD CONSTRAINT entries_bodyweight_context_check CHECK (
 - **Existing proofs that insert the row (d) forbids** _(DB-3)_: `packages/db/scripts/verify.ts:2792`
   and `:3039`, and `packages/db/scripts/verify/single-values.ts:393`, write a bodyweight row with
   `context: 'evening'`. A NOT VALID CHECK checks new rows, so each moves to `'bedtime'` in (d)
-  (`verify/single-values.ts` is a seam request).
+  (`verify/single-values.ts` is outside the queue's files, so (d)'s PR names it).
 - **Proofs:** `columnCatalogShape` for the mode (text, NOT NULL, default `'simple'`; `columnsOf` reads
   names and types only, _Codex P2_); the mode CHECK's parity with
   `assertCheckCoversConst`; the context CHECK's member parity read from its `ARRAY[…]` list alone, by a text
@@ -407,7 +411,7 @@ ALTER TABLE entries ADD CONSTRAINT entries_bodyweight_context_check CHECK (
   red); one adds `'evening'` to the migration's member list (the array parity goes red).
 - **Dark until chunk 9** _(privacy PR-1)_: `weigh_ins_mode` is never read into `HouseholdScope`, a
   Sentry tag or Clerk metadata. (d) adds a dark test beside `apps/web/lib/household-synthetic-is-dark.test.ts`
-  (`household-weigh-ins-mode-is-dark.test.ts`, a seam request) that fails on any reader outside the
+  (`household-weigh-ins-mode-is-dark.test.ts`, named in (d)'s PR as outside the queue's files) that fails on any reader outside the
   schema; chunk 9's settings PR narrows it to its one reader.
 
 ### (e) `beta1_g1b_7e_validate_weigh_in_contexts` — its VALIDATE
@@ -430,8 +434,9 @@ structural keys to its non-personal list; all four tables are in the graph
 (`packages/db/src/erasure/graph.ts:347`, `:383`, `:414`, `:420`). The privacy lens ruled every column
 personal. A column no writer stores yet is registered as chunk 1 registered its own
 (`beta1-g1-chunk-1-migrations.md:424-426`): a §1a line, a §2 row, a §6 line, and a re-review trigger
-3 entry naming what the first writer owes _(PR-4)_. `docs/privacy/` is the erasure lane's, so each
-is a seam request through the board, landing in the letter's own PR:
+3 entry naming what the first writer owes _(PR-4)_. Each letter's PR writes its own
+lines as the privacy lens rules them, and the erasure lane, which owns `docs/privacy/`, reads them
+without blocking. (a) owes none:
 
 | Letter | Columns                                 | Proposed §1a reading (the privacy lens rules)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | ------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -472,10 +477,10 @@ No restore branch is owed: no letter rewrites or backfills a row.
   leaves a clean tree; Squawk on the new file. CI runs the rest, including the `migrate-upgrade` job.
 - **After adding a verify block,** run `db:mutations` on every existing patch whose target file the
   block reads (Beta 1 lessons, #1083).
-- **(a):** typecheck across the four projects and the full suite find the seam list's compile and
-  runtime members; the read-the-same test (§ (a)) covers the branches neither would; the `newItem`
-  boundary test proves the server refuses the new types, and the picker's own test that the select
-  offers seven.
+- **(a):** the consumer audit, then typecheck across the four projects and the full suite; the
+  read-the-same test (§ (a)) covers the branches none of them would name; the `newItem`
+  boundary test proves the server refuses the new types, and the offered-seven
+  contract test and the picker's own test pin what is offered.
 - **No writer behaviour is tested here.** Chunk 9's writers test what they store.
 
 ## Risks / rollback
@@ -499,13 +504,14 @@ row uses it. (e) is undone by a forward migration dropping the CHECK.
 - **Every writer, read and screen** that uses these columns, and the two-mass cap's proof (chunk 9).
 - **The load-class map, C1's test, the retype and C3's append-only exception** (chunk 8).
 - **The shapes bar's PRs** (sized above; the contract owner's).
-- **Whether `kind` and `basis` join the export** (chunk 9's writer PR).
+- **The export's own change** for `kind` and `basis` (chunk 9's first PR that stores one, D1).
+- **The writer rule for `basis`** (G1b's Delta, D1).
 - **A dated CHECK that every new mass row carries a basis**, the way chunk 1 (j) does for origins
   (chunk 9 may plan one, once its writers are live).
 
-## Needs a decision (the maintainer)
+## Decided
 
-1. **D1:** stamp `basis` on each quantity row (recommended), or keep it on the movement only?
+1. **D1** _(maintainer, 2026-12-23)_: stamp `basis` on each quantity row, as what the person was shown.
 
 ## Review-response log (adversarial panel)
 
@@ -529,6 +535,29 @@ raised by more than one reader, shown on one row.
 | P2s: A1's remedy order; M10 for (a) and (b); lock-order reasons; window list, Squawk reasons, cites; `entries.context` row; §2/§6/trigger 3; `ID-1` item 4; L17; `added` basis; per-set hazard count; `columnCatalogShape`; the shapes bar's dependencies; M13 magnitudes | DB-4–7, PR-3–6, CO-7–8, Codex P2 ×4 | folded   | Each in the section it names; re-checked with the P1 fixes                          |
 
 Tech-debt: filed 0 · folded 14 · repeated 0.
+
+### Round 2 (fix-only re-checks at `e72a05aaf`)
+
+Counts: db-safety P1 0; privacy P1 1; correctness P1 1; no P0. Both P1s hold.
+
+| Finding                                                                                                                                                              | Raised by                  | Verdict  | Where it is fixed                                                                       |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------- | -------- | --------------------------------------------------------------------------------------- |
+| A second weigh-in context would export as rows nobody can tell apart                                                                                                 | PR-7                       | holds P1 | § Privacy: chunk 9 carries `context` in the bodyweight export first                     |
+| The type's own label changes after chunk 8's retype                                                                                                                  | CO-2                       | holds P1 | § (a): `distance`'s and `time_sets`'s labels until chunk 9, and the test that pins them |
+| P2s: the `newItem` proof's runner; when fixtures widen; M11 on prescriptions; who owns `'detailed'` after an erasure; M11's posted counts; the rest of the re-checks | CO-9–12, PR-8–9, db-safety | folded   | Each in the section it names                                                            |
+
+Tech-debt: filed 0 · folded 9 · repeated 0.
+
+### Answers folded in after round 2
+
+- D1 is decided. The first draft had the server take a typed weight's basis from the movement at
+  write time; both independent reads of the question rejected that, since a correction between the
+  page and the write would stamp a basis the person never saw. The rule is now "what was shown", and
+  how it reaches the server is G1b's Delta's.
+- D2's fixtures gain both types in (a), in place of narrowing the coverage tests until chunk 8, so
+  CO-1's and CO-10's fixes are reached by adding cases, not by moving a list twice.
+- The audit was repeated on `main`: the second pinned `save-workout.test.ts` is in
+  `packages/shared`, and three more pinned lists joined the table.
 
 ### `ID-1`'s six keep-open items
 
