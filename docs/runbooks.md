@@ -505,7 +505,9 @@ is red on `movements`, `movement_equipment` or `movement_muscles`.
   - _gone before the update_: the row changed under the seed. Re-dispatch `migrate.yml`.
 - **To see which entry,** compare the library with the `household_id IS NULL` rows of `movements` from your
   own console, never in a workflow step, whose log is public. Paste none of it.
-- **A red step leaves nothing behind:** the library is written in one transaction. `db:migrate` ran
+- **A red step leaves no part of the library behind:** it is written in one transaction. Reference rows
+  written before it may stay, which a re-run accepts. If the connection dropped as it committed, the
+  outcome is unknown: re-dispatch `migrate.yml`, which corrects only what still differs. `db:migrate` ran
   first, in the same job, so a red run may still have applied its migrations; read the log's migrate
   step before the next migration is merged (AGENTS.md → Queue).
 - **A timeout is different: re-run, do not fix forward.** A `57014` (statement timeout) or `55P03`
