@@ -44,6 +44,8 @@ vi.mock('@/lib/dal/setup/setup', () => ({ getSetupEligibility }));
 const setupHouseholdAction = vi.hoisted(() => vi.fn());
 const replace = vi.hoisted(() => vi.fn());
 vi.mock('@/app/setup-actions', () => ({ setupHouseholdAction }));
+const fullLoad = vi.hoisted(() => vi.fn());
+vi.mock('@/components/onboarding/full-load', () => ({ fullLoad }));
 vi.mock('@/lib/active-timezone', () => ({ getActiveLocalDay: vi.fn(async () => '2026-11-19') }));
 vi.mock('@/lib/dal/program/reads', () => ({ getProgramsByAthlete: vi.fn(async () => new Map()) }));
 vi.mock('@/components/theme/theme-toggle', () => ({ ThemeToggle: () => null }));
@@ -53,13 +55,14 @@ import { HOUSEHOLD_DEFAULT_NAME, PROFILE_KIND } from '@mat-plan/shared';
 import {
   AUDIENCE_STATEMENT_WORDING,
   CURRENT_AUDIENCE_STATEMENT_VERSION,
+  SETUP_PUBLIC_REFUSAL,
 } from '@mat-plan/shared/values';
 import { setupHouseholdSchema } from '@mat-plan/shared/program/writes';
 
 import { NO_HOUSEHOLD_COPY, ONBOARDING_COPY } from '@/components/onboarding/onboarding-copy';
 import { SIGNED_IN_AS_EXAMPLE, SIGNED_IN_AS_ID } from '@/components/onboarding/signed-in-as-line';
 import { SIGN_OUT_CONSEQUENCE_ID } from '@/components/profiles/sign-out';
-import { ADD_ATHLETE_PATH, PICKER_COPY, SIGN_OUT_COPY } from '@/lib/constants';
+import { ADD_ATHLETE_PATH, APP_HOME_PATH, PICKER_COPY, SIGN_OUT_COPY } from '@/lib/constants';
 
 import ProfilePickerPage, { generateMetadata } from './page';
 
@@ -91,6 +94,9 @@ const page = () => document.body.textContent;
 afterEach(() => {
   cleanup();
   getSetupEligibility.mockClear();
+  setupHouseholdAction.mockReset();
+  replace.mockClear();
+  fullLoad.mockClear();
 });
 
 describe('the account line Home picks', () => {
@@ -139,6 +145,11 @@ describe('the account line Home picks', () => {
 /** Slice 2 (chunk 2w PR 2w3): who Home shows household setup to. */
 describe('Home shows household setup only to an invited adult with no group', () => {
   const headings = () => screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent);
+  const tickAndCreate = () => {
+    const statement = AUDIENCE_STATEMENT_WORDING[CURRENT_AUDIENCE_STATEMENT_VERSION].text;
+    fireEvent.click(screen.getByRole('checkbox', { name: statement }));
+    fireEvent.click(screen.getByRole('button', { name: ONBOARDING_COPY.setup.create }));
+  };
 
   it('no group and an eligible invitation: setup is the page, and the account line sits by Sign out', async () => {
     const { line, describedBy } = await home({ address: LIVE_ADDRESS, eligible: true });
@@ -155,9 +166,7 @@ describe('Home shows household setup only to an invited adult with no group', ()
   it('Create sends the page’s own clientId, the name and the ticked 13+ statement to the real action', async () => {
     setupHouseholdAction.mockResolvedValueOnce({ ok: true, existed: false });
     await home({ address: LIVE_ADDRESS, eligible: true });
-    const statement = AUDIENCE_STATEMENT_WORDING[CURRENT_AUDIENCE_STATEMENT_VERSION].text;
-    fireEvent.click(screen.getByRole('checkbox', { name: statement }));
-    fireEvent.click(screen.getByRole('button', { name: ONBOARDING_COPY.setup.create }));
+    tickAndCreate();
     await waitFor(() => expect(replace).toHaveBeenCalledWith(ADD_ATHLETE_PATH));
     expect(setupHouseholdAction).toHaveBeenCalledTimes(1);
     const sent: unknown = setupHouseholdAction.mock.calls[0]?.[0];
@@ -166,6 +175,29 @@ describe('Home shows household setup only to an invited adult with no group', ()
       name: HOUSEHOLD_DEFAULT_NAME,
       audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
     });
+  });
+
+  it('after a refused clientId, the next load of Home sends a new one', async () => {
+    setupHouseholdAction.mockResolvedValueOnce({
+      ok: false,
+      reason: SETUP_PUBLIC_REFUSAL.not_found,
+    });
+    await home({ address: LIVE_ADDRESS, eligible: true });
+    tickAndCreate();
+    await waitFor(() => expect(fullLoad).toHaveBeenCalledWith(APP_HOME_PATH));
+
+    // The full load: the browser drops this page, and the server renders Home again.
+    cleanup();
+    setupHouseholdAction.mockResolvedValueOnce({ ok: true, existed: false });
+    await home({ address: LIVE_ADDRESS, eligible: true });
+    tickAndCreate();
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(ADD_ATHLETE_PATH));
+
+    const [refused, next] = setupHouseholdAction.mock.calls.map(([input]) =>
+      setupHouseholdSchema.parse(input),
+    );
+    expect(setupHouseholdAction).toHaveBeenCalledTimes(2);
+    expect(next?.clientId).not.toBe(refused?.clientId);
   });
 
   it('no group and no eligible invitation: the no-group state, with no setup form', async () => {
