@@ -2855,12 +2855,12 @@ item's) is written this way:
 | `removed`   | The apply committed (outcome `committed`, or `unknown` read back as committed)                                                                                                                                                                                 |
 | `renamed`   | A typed item's name was replaced on its logs (Q12); the item still exists                                                                                                                                                                                      |
 | `reversing` | Household only: a restore is authorised by the owner who asked, confirmed through the entry's address (the maintainer, for the maintainer's own household), and not yet read back. Written with the date and how it was confirmed before the restore's dry run |
-| `reversed`  | Household only: the restore's `--apply` printed its commit line and a dry run since refused "already present". Written with the commit time                                                                                                                    |
+| `reversed`  | Household only: the restore's `--apply` printed its commit line and a dry run since refused "already holds the household". Written with the commit time                                                                                                        |
 
 A cancelled or withdrawn request's entry is deleted when its grain says so; one that is kept for
 its restore branch (`cancelled after the (d) repoint`) stays `pending`, since nothing it names was
 removed. A `pending` or `renamed` line naming something in the household refuses the restore, for
-as long as it lasts. No edit to that line may clear it (the reader does not yet refuse `reversed` on a non-household line): the request is finished or withdrawn by its own
+as long as it lasts. No edit to that line may clear it (the reader also refuses `reversed` on a non-household line): the request is finished or withdrawn by its own
 procedure first, or the household is not restored. `reversing` and `reversed` are never written on
 an athlete, program, workout or item line.
 
