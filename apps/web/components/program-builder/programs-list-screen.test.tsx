@@ -64,6 +64,8 @@ describe('ProgramsListScreen (FAM-1 8a)', () => {
     render(<ProgramsListScreen programs={programsList} actions={actionsWith(createProgram)} />);
     fireEvent.click(screen.getByRole('button', { name: BUILDER_COPY.createProgram }));
     const field = screen.getByLabelText(BUILDER_COPY.programName);
+    // Enter creates, so a phone's key must not read "done".
+    expect(field.getAttribute('enterkeyhint')).toBe('go');
     fireEvent.change(field, { target: { value: '  Summer block ' } });
     fireEvent.click(screen.getByRole('button', { name: BUILDER_COPY.create }));
     await waitFor(() => expect(push).toHaveBeenCalledWith(programPath(NEW_ID)));
