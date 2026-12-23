@@ -250,7 +250,7 @@ prevents that. What this plan adds is that it is noticed:
 - Each send, cancel and join reports one fixed Sentry event with the group's and the invite's public
   ids, and no address.
 
-Alternatives, for the maintainer (decision 1): email codes in Clerk (the code arrives on the same
+Alternatives, not taken for Beta 1 (decision 1): email codes in Clerk (the code arrives on the same
 phone); a passkey or authenticator for admins (real protection, and set-up work for every family).
 
 **Cancelling needs no recent sign-in** (decision 4). It only takes access away, and if Clerk changes
@@ -318,8 +318,9 @@ No athlete, count or other member does. PR 2 records that as a dated spec delta.
 ### J9. What the removal gap costs
 
 An admin who invites the wrong person has given them everything, and nothing takes it back yet. The
-member-removal correction (`MANUAL-1` A4) has no plan. **This plan makes it a gate on PR 6,** which
-turns inviting on (decision 2). What this row needs from it:
+member-removal correction (`MANUAL-1` A4) is its own backlog row, [`MEMBER-1`](../plan.md#member-1),
+with no plan yet. **It is a gate on PR 6,** which turns inviting on (decision 2). What this row
+needs from it:
 
 - It removes an adult at an admin's request, or a joiner at their own.
 - It locks the household first, ends every invite the removed adult sent (Cancel's step 1, new id
@@ -661,12 +662,11 @@ _(maintainer, 2026-12-16.)_
 
 ## Shared work
 
-- **With the Admit screen** (`beta1-admit-screen.md`, a draft not yet on `main`): its PR 1 (port,
-  lock; PR 3 here adds a mutex-only form of the lock) comes before this row's PR 1 and PR 3, since
-  all three edit `corrections/admit.ts` and its tests. Its PR 2 uses PR 0's check, so PR 0 lands
-  before it; both plans' probes are PR 0's one probe. If this row reaches the core first it does
-  that work, with § Delta 9 item 1's conditions: no address in a log, an error keeps only its status
-  and code.
+- **With the Admit screen** ([plan](./beta1-admit-screen.md)): its PR 1 (port, lock; PR 3 here adds
+  a mutex-only form of the lock) comes before this row's PR 1 and PR 3, since all three edit
+  `corrections/admit.ts` and its tests. Its PR 2 uses PR 0's check, so PR 0 lands before it; both
+  plans' probes are PR 0's one probe. If this row reaches the core first it does that work, with §
+  Delta 9 item 1's conditions: no address in a log, an error keeps only its status and code.
 - **With `DEL-1`:** PR 0's check, counted once, and J8's rule.
 - **With `PURGE-1`:** J4 changes the predicate it counts by, and nothing in its route.
 - **With gate 2:** its Member role changes `joinScope`'s one role and the confirm step's words.
@@ -689,20 +689,16 @@ Roles, and removing or leaving in the app; an audit table; showing admins each o
 "Send again" button; telling other admins by email; an invite link of our own; a stranger asking to
 join (`INVITE-1`); a second group for one adult (`ID-1`); an athlete's own login.
 
-## Needs a decision
+## Decided _(maintainer, 2026-12-23)_
 
-1. **Is a fresh Google sign-in enough to invite an adult in Beta 1?** It does not stop someone
-   holding an admin's unlocked phone; the group would notice afterwards, not be protected
-   beforehand. Recommended: yes for Beta 1's few families, and revisit before the Pilot. Better
-   needs a second sign-in method for every admin.
-2. **Does the member-removal correction gate inviting?** Recommended: yes, as its own row before
-   PR 6.
-3. **May an invited adult see the email address of the admin who invited them?** Recommended: yes,
-   and the admin is told before sending. The cost: a mistyped address shows it to a stranger.
-   Without it, the invited adult has only a group name, usually "Home". This one settles PR 1's
-   migration.
-4. **May an admin cancel an invite without a fresh sign-in?** Gate 2's rule covers an invite's whole
-   life. Recommended: yes, since cancelling only takes access away.
+1. **A fresh Google sign-in is enough to invite an adult in Beta 1.** It does not stop someone
+   holding an admin's unlocked phone; the group sees a join afterwards, through the join dates and
+   the 14-day line. Revisited before the Pilot.
+2. **The correction that removes a member is its own row, `MEMBER-1`, built before PR 6.**
+3. **The invited adult sees the email address of the admin who invited them,** and the admin is told
+   so before sending. The cost, accepted: a mistyped address shows it to a stranger. This settles PR
+   1's migration.
+4. **An admin cancels an invite without a fresh sign-in,** since cancelling only takes access away.
 
 ## `ID-1`'s six keep-open items
 

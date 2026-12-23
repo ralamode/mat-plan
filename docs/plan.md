@@ -2876,10 +2876,23 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     joiner's statement is stored with their membership; erasing the group leaves no invite here or at
     Clerk.
   - **Waits on:** the first invite and the Admit screen's core (the recent-sign-in check, its first PR, waits for neither); turning inviting
-    on also waits for a correction that removes a member (`MANUAL-1` row A4).
+    on also waits for `MEMBER-1`.
     **Gates:** "Widen to 3–5".
   - **Not here:** the Member role, removing or leaving in the app and the audit record (gate 2); a
     stranger asking to join (`INVITE-1`); a second group for one adult (`ID-1`).
+
+<a id="member-1"></a>
+
+- **MEMBER-1 — a correction that removes an adult from a group.** _(maintainer, 2026-12-23: its own
+  row, built before inviting is turned on.)_ Today no correction removes a membership (`MANUAL-1` row
+  A4). Run by hand, dry run first, when an admin asks for another adult to be removed or an adult asks
+  to leave. No plan yet; what it must do is in
+  [the join plan](./plans/beta1-join.md) § J9.
+  - **Acceptance:** the adult loses access at once; every invite they sent ends, here and at Clerk; a
+    deletion request they made is cancelled; the group's data stays; there is a written rule for two
+    admins who each ask to remove the other.
+  - **Gates:** `JOIN-1`'s last PR, and "Widen to 3–5".
+  - **Not here:** removing or leaving in the app (gate 2).
 
 <a id="del-1"></a>
 
