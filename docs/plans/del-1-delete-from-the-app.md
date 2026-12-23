@@ -134,7 +134,8 @@ erDiagram
 - **An adult's own request is never held up by an admin's.** Its erase (`ERASE_REQUESTER=adult`)
   goes ahead whatever request an admin has open on that profile. The operator cancels that request,
   and tells that admin, on the day the adult's own is accepted, so the app stops showing a date that
-  no longer holds. If an admin asks again, the erase removes that row with the rest.
+  no longer holds. If an admin asks again, the operator cancels that one too when its alert arrives,
+  and the erase removes any row left.
 - **Still by email:** an adult athlete who is not an admin, and anyone who has lost their sign-in.
   The first waits for `ID-1`.
 
@@ -214,11 +215,12 @@ production.
 
 **`settle-deletion-request`**, a guarded correction naming the request's id, dry run by default:
 
-- `told`: sets `told_at` to the database's `now()` and clears a hold. `--apply` restates how many
-  live admins and adult profiles the day-0 read found, and refuses if either has changed, so nobody
-  added in between is missed. Run once everyone owed a message has been written to, and again
-  whenever someone is told late or a hold ends, since by the ruling everyone then gets a full 7
-  days. Its dry run prints the date to put in the emails.
+- `told`: sets `told_at` to the database's `now()` and clears a hold. Its dry run prints everyone
+  owed a message and the newest member's and newest profile's ids; `--apply` restates those two ids
+  and refuses if either has changed, so nobody added in between is missed, even if someone else
+  left. Run once everyone owed a message has been written to, and again whenever someone is told
+  late or a hold ends, since by the ruling everyone then gets a full 7 days. The dry run also prints
+  the date to put in the emails.
 - `hold`: for an objection, or while someone who must be told can't be found or reached.
 - `cancel`: deletes the row. For anyone but the asker, an adult's own request taking over, an
   athlete found to be under 13, a lost sign-in, an objection upheld, and day-0 questions or a last
@@ -327,8 +329,9 @@ For the group, `<h1>` "Delete this group?":
    you, write to us before you ask."
 5. **Keep a copy first.** One export per athlete, on this screen, named for each. "Exports have the
    training log, weigh-ins and check-ins. They leave out readiness, “how it felt” notes, each
-   athlete's own targets and your programs. For a fuller copy, write to us in the next 7 days. It
-   leaves out other athletes who are 18 or older, so export theirs here." It links the notice.
+   athlete's own targets and your programs. For a fuller copy, write to us before the date. It
+   leaves out other athletes who are 18 or older, so export theirs here." (The last sentence is on
+   the group's page only.) It links the notice.
 6. Only if there are open invites: "Open invites stop working now, even if you cancel later."
 
 For an athlete, `<h1>` "Delete Sam?", in `CRUD-1`'s order:
@@ -350,9 +353,9 @@ account." It returns to `/settings/delete`, a path with no athlete in it, which 
 in. Choose again to continue."; if Clerk can't return there, the words say to open Group settings.
 Then one field, "Type Home to confirm" with the name in quotes, empty on every visit, no autocorrect
 or autofill. The button, `destructive`, "Ask to delete this group", works only when the name
-matches, as `CRUD-1` acceptance 6 and Clear this day do; Enter moves to the button and never sends.
-If the server answers with a newer name, the page compares with that one. The page asks for 5
-minutes and the action for 10, so at least 5 remain.
+matches, as `CRUD-1` acceptance 6 and Clear this day do; once the name matches, Enter moves to the
+button, and it never sends. If the server answers with a newer name, the page compares with that
+one. The page asks for 5 minutes and the action for 10, so at least 5 remain.
 
 ### While it is pending
 
@@ -369,7 +372,8 @@ hidden:** Cancel shows only to the asker, and with two admins each can work it o
 that, and question 1 is about it.
 
 - **`/p`**, where signing in lands: one notice, after the header. When the group and an athlete are
-  both pending, the group's sentence comes first and one more follows: "Sam's profile may go sooner,
+  both pending, the group's sentence comes first. If an athlete's date is earlier, one more follows:
+  "Sam's profile may go sooner, from 26 December", or "2 athletes' profiles may go sooner, the first
   from 26 December." For athletes alone: Sam's sentence, or "2 athletes are set to be deleted, the
   first not before 30 December", with a "Group settings" link. The asker also has "Cancel deletion"
   for a group; for an athlete it is in Settings.
@@ -467,12 +471,13 @@ notice changes "in the same PR as the behaviour". The operator's tools come befo
   one minute early; a later request for the same target; the asker gone; an admin added since; a
   group with an athlete on hold; the adult's own over an admin's row; the dry run printing its
   blocks on day 0.
-- **`settle`:** each verb; `told` refusing when an admin or adult profile was added since the count;
-  `told` twice moves the date; each refuses an unknown id.
+- **`settle`:** each verb; `told` refusing when an admin or adult profile was added since its dry
+  run, one leaving as another joins included; `told` twice moves the date; each refuses an unknown
+  id.
 - **Mutation patches, each of which must turn a proof red:** Cancel without the asker; `not_pending`
   answered as `cancelled`; asking without the owner re-read; the gate without the date, the hold,
   the exact id, the asker or the athlete-in-group check; `told` with a shorter clock, or without the
-  counts.
+  two ids.
 - **`db:concurrency`, on real Postgres,** where the row-lock patch also runs, since `db:verify` has
   one connection: Cancel against the erase, both orders, **asserting the word Cancel returns**; an
   ask against each erase; two admins at once; an ask against a join. Also the day-0 dry run, since
@@ -632,5 +637,8 @@ came from the fixes, all SHOULD:
 | With two requests open, the date shown could be the later one      | T, P (both as N1) | **accepted** | Both dates shown; an adult's own request cancels the admin's on day 0 |
 | Sentry would drop a second alert                                   | S9                | **accepted** | A random fingerprint; the production check expects four alerts        |
 | The hourly limit changes what the rate-limit service gets          | P (N2)            | **accepted** | The notice checklist                                                  |
-| Someone added between the day-0 read and `told` is missed          | C (N1)            | **accepted** | `told` restates the counts                                            |
+| Someone added between the day-0 read and `told` is missed          | C (N1)            | **accepted** | `told` restates the newest ids its dry run printed                    |
 | The gate's row lock would fail the read-only dry run on production | C (N2)            | **accepted** | The dry run reads plainly, proven on real Postgres                    |
+
+A last read of these eight fixes, by a reviewer who did not write them, found no P0 or P1 and five
+P2 wording gaps, all fixed in the text.
