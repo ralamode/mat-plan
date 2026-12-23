@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-12-22. This is a beta.**
+**Last updated: 2026-12-23. This is a beta.**
 
 mat-plan is a training log for athletes 13 and older. It records what an athlete did in a session:
 the movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. Some
@@ -28,9 +28,10 @@ says so rather than leaving you to find out.
   when. We do not ask for anyone's age or date of birth. The screen that asks is being added to
   setup; until it is there, nobody can set up or join a group in the app.
 - **Two kinds of adult have no statement on record.** An adult in a group set up before the
-  statement existed: today that is only the maintainer's own. And an adult we add to an existing
-  group by hand: they are not asked. That will include the admin who asked for a
-  group to be deleted, once we can put a group back ("What remains afterwards").
+  statement existed: today that is the maintainer's own, and one group set up by hand before the
+  setup screen. And an adult we add to an existing group by hand: they are not asked. That
+  will include the admin who asked for a group to be deleted, once we can put a group back ("What
+  remains afterwards").
 - **If we learn an athlete is under 13,** we erase that athlete without waiting for anyone to ask,
   and tell the group's admins.
 
@@ -584,6 +585,7 @@ the fresh start, covering every re-review above.
 **2026-12-18:** re-reviewed against where the 13+ statement is kept: two fields on each adult's membership of a household. Nothing in the app writes them until the setup screen asks, and nothing reads them. A removed member's hidden record keeps the statement until the household is deleted; a household put back after a deletion does not get it back; a full copy carries only your own.
 **2026-12-18:** re-reviewed against deleting a whole household that has adult athletes: each athlete 18 or older who is not an owner is now told the same day, as the other owners are, and can object; one with no sign-in to the household makes the request wait on the maintainer, and the asking owner's address is kept while it waits. Nothing new is stored. The settings screen is named as the app now names it, and the line on exporting says what an export before a deletion is for.
 **2026-12-21:** the notice now says "group" and "admin" where it said "household" and "owner", as the app's screens do. Nothing about what is stored, who can see it, how long it is kept or who may ask changed. The other dated lines in this section and the change history below keep the words they were written in.
+**2026-12-23:** re-reviewed against setting up one group by hand, for one invited adult, before the setup screen is there: that adult has no 13+ statement on record, as the maintainer's own group has none. The rule is the same for them: 18 or older themselves, and everyone they add 13 or older. No new kind of information is stored.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
@@ -593,6 +595,12 @@ direction of understating what the app protects.
 **This notice must be reviewed again when** a new company starts receiving data, a retention period
 changes, a new kind of information starts being stored, sign-in goes live, or anything is made
 publicly visible. The engineering triggers are in [data-inventory.md](./data-inventory.md).
+
+## What changed on 23 December 2026
+
+- **One group can be set up by hand before the setup screen is there,** for one invited adult. The
+  screen that asks for the 13+ statement does not exist yet, so that adult has none on record. "Who
+  it is for" now names that group beside the maintainer's own.
 
 ## What changed on 22 December 2026
 

@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-22. This is a beta."
+            "text": "Last updated: 2026-12-23. This is a beta."
           }
         ]
       }
@@ -171,7 +171,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " An adult in a group set up before the\nstatement existed: today that is only the maintainer's own. And an adult we add to an existing\ngroup by hand: they are not asked. That will include the admin who asked for a\ngroup to be deleted, once we can put a group back (\"What remains afterwards\")."
+              "text": " An adult in a group set up before the\nstatement existed: today that is the maintainer's own, and one group set up by hand before the\nsetup screen. And an adult we add to an existing group by hand: they are not asked. That\nwill include the admin who asked for a group to be deleted, once we can put a group back (\"What\nremains afterwards\")."
             }
           ]
         }
@@ -3751,6 +3751,19 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
+            "text": "2026-12-23:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " re-reviewed against setting up one group by hand, for one invited adult, before the setup screen is there: that adult has no 13+ statement on record, as the maintainer's own group has none. The rule is the same for them: 18 or older themselves, and everyone they add 13 or older. No new kind of information is stored.\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
             "text": "Previously re-reviewed 2026-11-03"
           }
         ]
@@ -3804,6 +3817,40 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "k": "text",
         "text": "."
       }
+    ]
+  },
+  {
+    "k": "h2",
+    "children": [
+      {
+        "k": "text",
+        "text": "What changed on 23 December 2026"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "One group can be set up by hand before the setup screen is there,"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " for one invited adult. The\nscreen that asks for the 13+ statement does not exist yet, so that adult has none on record. \"Who\nit is for\" now names that group beside the maintainer's own."
+            }
+          ]
+        }
+      ]
     ]
   },
   {
