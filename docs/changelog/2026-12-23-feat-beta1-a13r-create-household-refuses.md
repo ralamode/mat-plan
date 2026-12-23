@@ -11,5 +11,5 @@
   writer, and a comment can no longer hide a recorded tick from the scan that checks who records one.
 - **Not covered:** an adult bound to an existing group by hand (`household-claim`) still has no
   statement on record, as before; that gap closes with the join screen.
-- **Privacy:** no new data is held. The inventory and the notice say the by-hand path is gone.
+- **Privacy:** no new data is held and the notice is unchanged. The data inventory records that the by-hand path is gone.
 - **Roadmap:** nothing moves; this is the last 13+ step before the invite week (bar `a13r`).
