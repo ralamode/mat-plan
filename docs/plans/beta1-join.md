@@ -2,14 +2,16 @@
 
 > **Status: reviewed, round 1 reconciled (log at the end).** Backlog: [plan.md](../plan.md) →
 > `JOIN-1`. Decided in the [G1 spec](../specs/beta-1-g1-first-invited-family.md) § Delta 9 item 4
-> and § Delta 10 items 3–4 _(maintainer, 2026-12-16)_. One plan for six PRs. No code ships with it.
+> and § Delta 10 items 3–4 _(maintainer, 2026-12-16)_. One plan for seven PRs. No code ships with
+> it.
 
 ## Where this sits
 
 - **Pillar:** Beta 1, after the invite. **Milestone:** [beta-1.md](../milestones/beta-1.md), bar
   `join` ("Second adult joins - plan and 6 PRs"), which starts after `inv` and gates "Widen to 3–5".
-- **Waits on:** the Admit screen's PR 1 (the admit core as a runtime module) and PR 2 (the
-  recent-sign-in check). If this row starts first, it does that re-hosting instead (§ Shared work).
+- **Waits on:** the Admit screen's PR 1 (the admit core as a runtime module). If this row reaches
+  the core first, it does that re-hosting instead (§ Shared work). PR 0, the recent-sign-in check,
+  waits for nothing, and the Admit screen's PR 2 waits for it.
 - **Beside it:** `DEL-1` and the group rename share the Settings screen, so the three run there one
   after another.
 - _Roadmap alignment (2026-12-23): advances `MANUAL-1` row A3 and the invite half of `INVITE-1`;
@@ -220,8 +222,14 @@ expired by itself looks the same and needs the same thing, so no cancelled state
 
 ### J5. A recent sign-in to invite, shared with the Admit screen and `DEL-1`
 
-Sending asks the Admit plan's `hasRecentSignIn()`: `has({ reverification: 'strict' })`, a completed
-sign-in in the last 10 minutes, checked on the server, failing closed. One helper and one number.
+Sending asks `hasRecentSignIn(minutes)`, **built here, in PR 0,** and used by the Admit screen,
+`DEL-1` and gate 2, none of which builds its own _(desk, 2026-12-23)_. It asks
+`has({ reverification: 'strict' })`: a completed sign-in in the last 10 minutes, checked on the
+server, failing closed. Ten minutes is one constant; a caller may ask for a shorter time, through
+Clerk's object form (`{ level: 'second_factor', afterMinutes }`), since `'strict'` is fixed at ten.
+Clerk labels this option a public beta, "not recommended for production use". It is used because it
+fails closed. The operator can fall back to the command line; an admin whose check breaks cannot
+invite until it is fixed. An impersonated session (Clerk's `actor` claim) is never recent.
 
 The adult refreshes it by signing out and in again with Google, because Clerk's in-place dialog has
 no Google option. Clerk's guide: _"Users without any of the above factors cannot reverify."_
@@ -241,8 +249,9 @@ phone); a passkey or authenticator for admins (real protection, and set-up work 
 **Cancelling needs no recent sign-in** (decision 4). It only takes access away, and if Clerk changes
 its claim, sending should stop and cancelling should not. Joining and declining need none either.
 
-⚠️ **Unverified, for the Admit plan's PR 2 probe on the development instance.** The invite screen
-waits for all five:
+⚠️ **Unverified: PR 0's first task is a probe on the development instance,** with an account that
+has Google and no password. If the first answer is no, PR 0 stops and comes back to this plan. The
+invite screen waits for all five:
 
 1. A Google sign-in resets the age claim, and 11 minutes later the check fails.
 2. A Google-only session older than 10 minutes cannot refresh the claim, or add an address or
@@ -250,6 +259,10 @@ waits for all five:
 3. After signing out and in, Clerk returns the adult to a path we name.
 4. A new person with a pending invitation can go straight to `/sign-in`, or must open the email.
 5. What Clerk's account search matches: verified addresses only, or any.
+
+The Admit plan's one extra question joins the same probe: whether Clerk's `oidcPrompt` option makes
+Google ask for the password again. If it does, decision 1 has a better answer, and it goes back to
+the maintainer.
 
 The runbook's Clerk checklist then marks "Google only" as something the recent-sign-in check rests
 on.
@@ -450,10 +463,23 @@ with a live invite to `/p`.
 to two or three lines. A bordered invite row leaves 294px, and its one button fits on its own line.
 Every target is at least 44px tall.
 
-## The six PRs
+## The seven PRs
 
 Each is strict. Lens lists follow "Review by risk"; the screens' three-lens UX panel ran on this
 plan.
+
+### PR 0 — `feat(auth)`: a check for a recent sign-in, not used by any page yet
+
+No migration and no screen, and it waits for nothing, so it can go first.
+
+| Path                                        | Change | What & why                                                                                                                                                 |
+| ------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/lib/dal/session.ts`               | EDIT   | `hasRecentSignIn(minutes)`, J5: the one read of `has`. A throw, or a missing or malformed claim, is `false`. Fresh under the local-only test bypass        |
+| `apps/web/lib/dal/session.test.ts`          | EDIT   | Fresh, stale, absent and malformed claims; an `actor` claim; no session; `auth()` throwing; with a second factor, a fresh first factor alone is not enough |
+| `apps/web/test/bypass-is-contained.test.ts` | EDIT   | The bypass is still read in `session.ts` alone                                                                                                             |
+| `.github/SECURITY.md`, `docs/runbooks.md`   | EDIT   | What the check proves and what it doesn't, and that Clerk calls it a beta; "Google only" in the Clerk checklist; the probe's dated answers                 |
+
+The operator allowlist stays in the Admit screen's PR 2, which then uses this check.
 
 ### PR 1 — `db`: invites get a public id, a sender and one live row per address
 
@@ -603,10 +629,11 @@ _(maintainer, 2026-12-16.)_
 
 - **With the Admit screen** (`beta1-admit-screen.md`, a draft not yet on `main`): its PR 1 (port,
   lock; PR 3 here adds a mutex-only form of the lock) comes before this row's PR 1 and PR 3, since
-  all three edit `corrections/admit.ts` and its tests. Its PR 2 brings `hasRecentSignIn` and the
-  probe. If this row starts first it does that work, with § Delta 9 item 1's conditions: no address
-  in a log, an error keeps only its status and code.
-- **With `DEL-1`:** the recent-sign-in check, counted once, and J8's rule.
+  all three edit `corrections/admit.ts` and its tests. Its PR 2 uses PR 0's check, so PR 0 lands
+  before it; both plans' probes are PR 0's one probe. If this row reaches the core first it does
+  that work, with § Delta 9 item 1's conditions: no address in a log, an error keeps only its status
+  and code.
+- **With `DEL-1`:** PR 0's check, counted once, and J8's rule.
 - **With `PURGE-1`:** J4 changes the predicate it counts by, and nothing in its route.
 - **With gate 2:** its Member role changes `joinScope`'s one role and the confirm step's words.
 
@@ -712,19 +739,20 @@ PR 1's diff.
 
 Each lens read only the fixes to its findings. Everything else was closed or its rejection accepted.
 
-| #   | Lens          | What was still open                                                                       | Verdict      | Resolution                                                                             |
-| --- | ------------- | ----------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------- |
-| 38  | UX (blocking) | The 14-day line could name the group's founder                                            | **accepted** | § Screens: the earliest membership never counts                                        |
-| 39  | UX (blocking) | Inviting an address another admin invited showed the wrong sender and date                | **accepted** | J3: `already_invited`, and `ok` carries the row's expiry                               |
-| 40  | UX (blocking) | "You're already in a group" is false for a deleted one                                    | **accepted** | § Screens                                                                              |
-| 41  | UX            | Focus after "Keep", "Go back" and "Remove"; words after `unsure`, when full, when limited | **accepted** | § Screens, J3                                                                          |
-| 42  | Correctness   | How the app holds the lock across a Clerk call                                            | **accepted** | J3: the holder is a mutex only, a variant PR 3 adds; the remaining gap is written down |
-| 43  | Correctness   | A shared join fixture was missing from PR 1; `used_at`'s clock was unstated               | **accepted** | PR 1, J2 step 5                                                                        |
-| 44  | Security      | Removing an admin mid-send could leave an address at Clerk                                | **accepted** | J9                                                                                     |
-| 45  | Security      | A group's name could imitate the sender's address                                         | **accepted** | § Screens: the address first, the name quieter and apart                               |
-| 46  | Security      | An invite could replace the operator's own invitation                                     | **accepted** | J3's table                                                                             |
-| 47  | Security      | Cancel and invite in a loop sends a stranger 5 emails an hour                             | **filed**    | Tech debt, for the Pilot                                                               |
-| 48  | Privacy       | Events, the Clerk read and Clerk's email line were missing from the notice's list         | **accepted** | PR 6's list and gates; J1 fixes which address is shown                                 |
+| #   | Lens          | What was still open                                                                         | Verdict      | Resolution                                                                             |
+| --- | ------------- | ------------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------- |
+| 38  | UX (blocking) | The 14-day line could name the group's founder                                              | **accepted** | § Screens: the earliest membership never counts                                        |
+| 39  | UX (blocking) | Inviting an address another admin invited showed the wrong sender and date                  | **accepted** | J3: `already_invited`, and `ok` carries the row's expiry                               |
+| 40  | UX (blocking) | "You're already in a group" is false for a deleted one                                      | **accepted** | § Screens                                                                              |
+| 41  | UX            | Focus after "Keep", "Go back" and "Remove"; words after `unsure`, when full, when limited   | **accepted** | § Screens, J3                                                                          |
+| 42  | Correctness   | How the app holds the lock across a Clerk call                                              | **accepted** | J3: the holder is a mutex only, a variant PR 3 adds; the remaining gap is written down |
+| 43  | Correctness   | A shared join fixture was missing from PR 1; `used_at`'s clock was unstated                 | **accepted** | PR 1, J2 step 5                                                                        |
+| 44  | Security      | Removing an admin mid-send could leave an address at Clerk                                  | **accepted** | J9                                                                                     |
+| 45  | Security      | A group's name could imitate the sender's address                                           | **accepted** | § Screens: the address first, the name quieter and apart                               |
+| 46  | Security      | An invite could replace the operator's own invitation                                       | **accepted** | J3's table                                                                             |
+| 47  | Security      | Cancel and invite in a loop sends a stranger 5 emails an hour                               | **filed**    | Tech debt, for the Pilot                                                               |
+| 48  | Privacy       | Events, the Clerk read and Clerk's email line were missing from the notice's list           | **accepted** | PR 6's list and gates; J1 fixes which address is shown                                 |
+| 49  | Desk          | The recent-sign-in check needs one owner: this row, the Admit screen and `DEL-1` all use it | **accepted** | PR 0 builds and probes it; the others consume it                                       |
 
 NITs taken: distinct button names, name wrapping, the notice's true maximum, the encoded-address
 test, the counted rows, the tester guide's wording. Not taken: a list of refused addresses (J8).
