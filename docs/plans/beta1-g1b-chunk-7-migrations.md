@@ -8,8 +8,9 @@
 > the contract owner ([beta-1.md → Every builder](../milestones/beta-1.md#every-builder-its-files-and-its-guides)).
 > Mutations: `1015`–`1029`, assigned for these five letters (chunk 1's `772`–`777` and `783`–`788`
 > stay its own); (a) appends the block to the `migrations` entry in
-> `packages/shared/src/program/fixtures/lanes.ts`, marked `// 1015–1029: board, 2026-12-23`. No fixture ordinals and no test athletes: these letters write
-> no rows.
+> `packages/shared/src/program/fixtures/lanes.ts`, marked `// 1015–1029: board, 2026-12-23`. (a) appends two
+> library-fixture movements and two logged rows to the `every-type-once` day, in the contract's own
+> ordinals. No test athletes.
 
 ## Where this sits
 
@@ -59,6 +60,8 @@ left this open until (b) (§ What blocks the freeze, :862; :1327). A nullable `b
   - a fill, a copy and a target never cross a basis change: a number stored under one basis is never
     offered or stored under another, and L9 compares weights of the same basis only;
   - an amend, and a prescription saved in place, keep an unchanged weight's stamp, NULL included;
+  - the Delta also states two NULL cases (proposed: NULL matches no stated basis, so L9 does not
+    compare them; and a weight on an item whose `load_basis` is NULL is stamped NULL) _(CO-11)_;
   - an `added` weight states a basis only where its kind has one (a worn pair is one `total`, spec
     :1817); `held` or no label states none _(CO-7)_;
   - chunk 9 proves it with a regression case: a basis correction, then an empty ✓ whose source was
@@ -254,23 +257,23 @@ TRACKING_TYPES)` (:206) now covers nine, both ways; an insert of each new type i
   type label, prescribed text, field labels and extra fields equal a `distance` item's, and the same
   for `weight_time` and `time_sets`.
 
-  | File                                                                                                          | Owner          | Entry (a) adds                                                                                                                                                             |
-  | ------------------------------------------------------------------------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `packages/shared/src/movements.ts:45`, `:73`                                                                  | contract owner | the two members; their labels, `distance`'s and `time_sets`'s until chunk 9; `OFFERED_TRACKING_TYPES` (D2)                                                                 |
-  | `packages/shared/src/program/pieces.ts:289`                                                                   | contract owner | `weight_distance` = `distance`'s entry; `weight_time` = `time_sets`'s (K2: the measure stays where it is; the weight's slot is the shapes bar's)                           |
-  | `packages/shared/src/program/program-shapes.ts:609`                                                           | contract owner | `newItemSchema` takes `OFFERED_TRACKING_TYPES`; `:85` stays wide (D2)                                                                                                      |
-  | `packages/shared/src/program/prescribed-text.ts:65`                                                           | contract owner | the one-distance rule (`400 m`, not `1 × 400 m`) covers `weight_distance`; that text is stored (`log-row.ts:431`)                                                          |
-  | `packages/shared/src/catalog/fixture.ts`, `packages/shared/src/program/fixtures/index.ts:507`                 | contract owner | one item of each new type in `CATALOG_FIXTURE` (with its fixture ids) and in the `every-type-once` day                                                                     |
-  | `packages/shared/src/catalog/catalog.test.ts:413`, `program/fixtures/fixtures.test.ts:1556`                   | contract owner | stay on `TRACKING_TYPES`, met by the two new items                                                                                                                         |
-  | `packages/shared/src/program/shapes.test.ts:98`, `:110`, `:141`, `:204`; `program/prescribed-text.test.ts:34` | contract owner | the two members in each pinned list and map                                                                                                                                |
-  | `packages/shared/src/program/save-workout.test.ts:66`, `:144`, `:164`                                         | contract owner | the two members in each pinned list; a workout with one of each                                                                                                            |
-  | `apps/web/app/design/program/fakes.test.ts:167`, `preview-registry.test.ts:209`                               | contract owner | stay on `TRACKING_TYPES`, met by the two new items                                                                                                                         |
-  | `packages/shared/src/program/fixtures/build.ts:81`                                                            | contract owner | `PROTO_FIELD`: `dist` and `sec`                                                                                                                                            |
-  | `apps/web/components/program-builder/item-picker/item-picker.tsx:410`                                         | lane P         | the select maps `OFFERED_TRACKING_TYPES`                                                                                                                                   |
-  | `apps/web/components/program-builder/builder-text.ts:494`, `:252`                                             | lane P         | two examples (copy the UX lens reads with chunk 9, unseen until then); `QUANTITY_WORDS`, a `Partial` that `quantityLabel` reads, gives `weight_distance` `distance`'s word |
-  | `apps/web/components/program-builder/workout-editor-screen.test.tsx:881`                                      | lane P         | two entries                                                                                                                                                                |
-  | `apps/web/components/day/extra-values.ts:33`, `:52`                                                           | lane L         | two cases with `distance`'s and `time_sets`'s answers, in both switches (the second has a `default:`)                                                                      |
-  | `apps/web/components/day/row-parts.tsx:510`                                                                   | lane L         | `fixNoun` treats `weight_distance` as `distance`                                                                                                                           |
+  | File                                                                                                                                         | Owner          | Entry (a) adds                                                                                                                                                                                                                                                                              |
+  | -------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `packages/shared/src/movements.ts:45`, `:73`                                                                                                 | contract owner | the two members; their labels, `distance`'s and `time_sets`'s until chunk 9; `OFFERED_TRACKING_TYPES` (D2)                                                                                                                                                                                  |
+  | `packages/shared/src/program/pieces.ts:289`                                                                                                  | contract owner | `weight_distance` = `distance`'s entry; `weight_time` = `time_sets`'s (K2: the measure stays where it is; the weight's slot is the shapes bar's)                                                                                                                                            |
+  | `packages/shared/src/program/program-shapes.ts:609`                                                                                          | contract owner | `newItemSchema` takes `OFFERED_TRACKING_TYPES`; `:85` stays wide (D2)                                                                                                                                                                                                                       |
+  | `packages/shared/src/program/prescribed-text.ts:65`                                                                                          | contract owner | the one-distance rule (`400 m`, not `1 × 400 m`) covers `weight_distance`; that text is stored (`log-row.ts:431`)                                                                                                                                                                           |
+  | `packages/shared/src/catalog/fixture.ts`; the `every-type-once` day in `packages/shared/src/program/fixtures/index.ts` (its rows, `:586`)    | contract owner | one item of each new type, **appended** to `CATALOG_FIXTURE` (its ids are positional, `fixture.ts:344-346`). The day takes them through a catalog override that names their library slugs, as `:219-223` does: the item keys and `seedWorld()` are pinned to the prototype _(CO-13, CO-14)_ |
+  | `packages/shared/src/catalog/catalog.test.ts:413`, `program/fixtures/fixtures.test.ts:1556`, `program/fixtures/fixtures.snapshot.test.ts:59` | contract owner | the first two stay on `TRACKING_TYPES`, met by the new items; the second also gains two prescribed texts (`:1557`). The day's digest changes, with the reason written beside it as that file asks                                                                                           |
+  | `packages/shared/src/program/shapes.test.ts:98`, `:110`, `:141`, `:204`; `program/prescribed-text.test.ts:34`                                | contract owner | the two members in each pinned list and map                                                                                                                                                                                                                                                 |
+  | `packages/shared/src/program/save-workout.test.ts:66`, `:144`, `:164`                                                                        | contract owner | the two members in each pinned list; a workout with one of each                                                                                                                                                                                                                             |
+  | `apps/web/app/design/program/fakes.test.ts:167`, `preview-registry.test.ts:209`                                                              | contract owner | stay on `TRACKING_TYPES`, met by the two new items                                                                                                                                                                                                                                          |
+  | `packages/shared/src/program/fixtures/build.ts:81`                                                                                           | contract owner | `PROTO_FIELD`: `dist` and `sec`                                                                                                                                                                                                                                                             |
+  | `apps/web/components/program-builder/item-picker/item-picker.tsx:410`                                                                        | lane P         | the select maps `OFFERED_TRACKING_TYPES`                                                                                                                                                                                                                                                    |
+  | `apps/web/components/program-builder/builder-text.ts:494`, `:252`                                                                            | lane P         | two examples (copy the UX lens reads with chunk 9, unseen until then); `QUANTITY_WORDS`, a `Partial` that `quantityLabel` reads, gives `weight_distance` `distance`'s word                                                                                                                  |
+  | `apps/web/components/program-builder/workout-editor-screen.test.tsx:881`                                                                     | lane P         | two entries                                                                                                                                                                                                                                                                                 |
+  | `apps/web/components/day/extra-values.ts:33`, `:52`                                                                                          | lane L         | two cases with `distance`'s and `time_sets`'s answers, in both switches (the second has a `default:`)                                                                                                                                                                                       |
+  | `apps/web/components/day/row-parts.tsx:510`                                                                                                  | lane L         | `fixNoun` treats `weight_distance` as `distance`                                                                                                                                                                                                                                            |
 
   The list is dated, so before opening the builder repeats the audit on the then-current `main`:
   `TRACKING_TYPES`, `Record<TrackingType`, `TRACKING_TYPE.distance`, `TRACKING_TYPE.time_sets`, and
@@ -477,7 +480,8 @@ No restore branch is owed: no letter rewrites or backfills a row.
   leaves a clean tree; Squawk on the new file. CI runs the rest, including the `migrate-upgrade` job.
 - **After adding a verify block,** run `db:mutations` on every existing patch whose target file the
   block reads (Beta 1 lessons, #1083).
-- **(a):** the consumer audit, then typecheck across the four projects and the full suite; the
+- **(a):** the consumer audit, then typecheck across the four projects, the full suite and CI's `e2e`,
+  whose day-page spec walks `every-type-once`; the
   read-the-same test (§ (a)) covers the branches none of them would name; the `newItem`
   boundary test proves the server refuses the new types, and the offered-seven
   contract test and the picker's own test pin what is offered.
@@ -490,7 +494,7 @@ No restore branch is owed: no letter rewrites or backfills a row.
 | The new types are offered before a screen can log them            | D2's offered list; the picker test pins seven                                                         |
 | The build serves before its migration applies (`42703`)           | The promotion gate on (b), (c), (d); M10 confirms; Vercel rollback and re-dispatch if the apply fails |
 | (b) deadlocks against a ✓                                         | Lock order matches the ✓'s read-then-write order, cited from the writer in (b)'s header               |
-| A `vest`/`ankle`/`wrist` row reads as a second `added` later      | M11 before (b); any rows mapped first                                                                 |
+| A `vest`/`ankle`/`wrist` row reads as a second `added` later      | M11 before (b); a nonzero count is a chunk 9 reader rule                                              |
 | A catalog basis correction rewrites the meaning of logged weights | D1's per-row stamp                                                                                    |
 | (e) fails on a stray context and blocks the queue                 | M12 before (d) and again before (e); a correction is the retryable case                               |
 | Lock waits on hot tables                                          | `2s` lock timeouts, outside logging hours                                                             |
@@ -547,6 +551,14 @@ Counts: db-safety P1 0; privacy P1 1; correctness P1 1; no P0. Both P1s hold.
 | P2s: the `newItem` proof's runner; when fixtures widen; M11 on prescriptions; who owns `'detailed'` after an erasure; M11's posted counts; the rest of the re-checks | CO-9–12, PR-8–9, db-safety | folded   | Each in the section it names                                                            |
 
 Tech-debt: filed 0 · folded 9 · repeated 0.
+
+### Round 3 (fix-only re-checks at `1de6bb628`)
+
+Counts: privacy P0 0 · P1 0 · P2 0; correctness P0 0 · P1 0 · P2 4. Every round 2 finding is closed
+but CO-11, half open. The four P2s (CO-11, CO-13, CO-14, CO-15) are text corrections, folded in D1's
+Delta conditions, the header, § (a)'s file table and the risk table.
+
+Tech-debt: filed 0 · folded 4 · repeated 0.
 
 ### Answers folded in after round 2
 
