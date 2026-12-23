@@ -4263,7 +4263,7 @@ restating it.
 - **Admit a family's prerequisites:** your own machine, an interactive terminal, the production
   direct string read with `read -rs PROD_DB` (never typed on a command line; § "The fresh start"
   says why), and no other admit, remove or purge running. Steps 2, 5 and 7 can be days apart, so
-  each reads its own variables and step 2 unsets them all: a run that finds one unset refuses
+  each reads its own variables and unsets them after: a run that finds one unset refuses
   before acting (`… is not set; nothing done`, or `Set DATABASE_URL_UNPOOLED …`), and the fix is to
   read it again.
 
