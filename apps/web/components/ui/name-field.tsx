@@ -59,8 +59,13 @@ export function NameField({
   hint?: string;
   /** `words` for a name that becomes a permanent item, as the movement picker's search does. */
   autoCapitalize?: 'words';
-  /** What a phone's Enter key says: `done` (it closes the keyboard), or `next` (it moves on). */
-  enterKeyHint?: 'done' | 'next';
+  /**
+   * What a phone's Enter key says. It only labels the key: in a form with a submit button, Enter
+   * submits whatever this says, unless the form handles the key itself (the workout editor, the
+   * new-item form). `go` where Enter submits the form, `next` where it moves on, `done`
+   * where it only closes the keyboard. Never `go` with `multiline`, where Enter types a new line.
+   */
+  enterKeyHint?: 'done' | 'next' | 'go';
 }) {
   const counterId = `${id}-count`;
   const errorId = `${id}-error`;
