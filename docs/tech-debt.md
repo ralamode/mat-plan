@@ -15,6 +15,18 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### `create-household`'s Applied row says `pending` after it has run (added 2026-12-23, the by-hand group setup's review)
+
+- **What & why it's debt:** the corrections register's Applied column (`packages/db/scripts/corrections/README.md`,
+  § Applied) is a date, `pending`, or `standing — never dated`, and is "the only record". The
+  `create-household-2026-11-17` row still says `pending`, though the fresh start ran it, and the
+  by-hand group setup (runbooks.md) now runs it on request. A date there would publish the day one
+  family's group was made, so the runbook leaves the row alone.
+- **Impact:** the register claims a correction that has run has not.
+- **Proposed fix:** make the row `standing — never dated`, as the erasure rows are, and add "and no
+  date" to the paragraph under the table that says it records neither target nor count.
+- **Severity:** low (a stale record; no wrong write).
+
 ### Keeping an adult's 13+ statement after they leave is not weighed against "another adult can delete their own data" (added 2026-12-17, the 13+ statement plan's re-check)
 
 - **What & why it's debt:** D4 keeps the statement on a removed adult's hidden membership until the
