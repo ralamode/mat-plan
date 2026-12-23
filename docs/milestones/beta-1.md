@@ -719,13 +719,16 @@ gantt
   Lane P - the programs pages (4a)                     :active, p4, after ga lanes, 8d
   Lane O - documents and tests that need no contract   :active, o0, after lanes, 4d
   Lane O - the starter screen (5a)                     :        o5s, after o5, 4d
-  Chunk 6 - the invite week                            :crit,   iw, after w2s mlm l3 p4 o0 o5s hh a13c a13t a13r, 7d
+  Prescribed-weight check - the contract owner's shape :        pwc, after s2i, 1d
+  Chunk 9 - prescribed-weight check (P8, P9, P10)      :        pw, after pwc, 3d
+  Chunk 6 - the invite week                            :crit,   iw, after w2s mlm l3 p4 o0 o5s hh a13c a13t a13r pw, 7d
   Invite family 1                                      :milestone, inv, after iw ops3 clerk, 0d
 
   section After the invite - from MANUAL-1
   Admit screen - core, operator gate, screen (3 PRs)   :        adm, after inv, 4d
   Deletion asked in the app - DEL-1 (7 PRs)            :        del, after inv, 8d
-  Second adult joins - plan and 6 PRs (from G2)        :        join, after inv, 8d
+  JOIN-1 PR 0 - the recent-sign-in check               :        stu, after s2i, 1d
+  Second adult joins - JOIN-1 PRs 1 to 6 (from G2)     :        join, after inv stu, 8d
   Household rename, the name shown (2 PRs)             :        ren, after inv, 2d
   PURGE-1 PR 1 - the scheduler                         :        pg1, after inv, 2d
 
@@ -795,7 +798,11 @@ gantt
   queue, and its lane's e2e follows. So there is no integration bar at the end.
 - **The invite waits for every gate it has:** the writers, the migrations, all three lanes and lane
   O's documents, the 13+ direction's bars (spec § Delta 10), then the invite week, the `OPS-3`
-  drill and The Daily Five. ⚠️ _Changed
+  drill and The Daily Five. ⚠️ _Added 2026-12-23 (maintainer):_ it also waits for chunk 9's check on
+  a prescribed weight, taken ahead of the rest of G1b. Saving a weight, putting an athlete on a
+  program and restoring an archived athlete each ask the adult to confirm a weight far above that
+  athlete's usual; the last two also name an athlete with no history to compare. It needs the
+  contract owner's shape and none of chunk 7's columns, and its bar includes the writers behind it. ⚠️ _Changed
   2026-12-16:_ `PURGE-1`'s job left the invite's path; its PR 2 is dropped and PR 1 follows the
   invite (spec § Delta 9).
 - **"After the invite" is what `MANUAL-1` moved into Beta 1** (maintainer, 2026-12-16; spec
@@ -805,7 +812,10 @@ gantt
   screen and the join's screen share lane O's settings surface: they run there one after another,
   and the chart draws each at its earliest start. The
   first of the Admit screen and the join to start re-hosts the admit core that both need; the chart
-  cannot draw "whichever is first", so both start at the invite.
+  cannot draw "whichever is first", so both start at the invite. The join is
+  [`JOIN-1`](../plan.md#join-1), planned on 2026-12-23 in seven PRs ([plan](../plans/beta1-join.md)).
+  Its PR 0, the recent-sign-in check, goes first and waits for nothing; the chart draws it at the
+  next free slot. The Admit screen's PR 2 and `DEL-1` use the same check.
 - **G1b and G2 hold nothing of each other's** (spec § Delta 2). No G2 bar waits for a G1b bar, and
   none the other way: each is drawn at its own earliest start. Where chunk 9 and a G2 bar overlap on
   a surface they share, the order book runs them one after the other, whichever is ready first.
@@ -1114,8 +1124,8 @@ Every review still records its `Models:` line.
 
 #### G1b and G2 on the same surfaces
 
-G1b is built beside G2 and gates neither the invite nor G2 (spec § Delta 2). Their release gates
-stay independent. Their screens do not: both land on the day page, the programs pages and settings.
+G1b is built beside G2 and, apart from the prescribed-weight check (2026-12-23), gates neither the
+invite nor G2 (spec § Delta 2). Their release gates stay independent. Their screens do not: both land on the day page, the programs pages and settings.
 
 | Surface            | G1b (chunk 9)                                 | G2                             | Lane |
 | ------------------ | --------------------------------------------- | ------------------------------ | ---- |
@@ -1227,7 +1237,8 @@ its O5 checklist, the invite week, and the two weeks of use._
       spec holds that list; it is not copied here.
 - [ ] The maintainer's household has run the G1a build for a week (the spec's chunk 6).
 
-**Gate 1b, the weight work,** gates neither the invite nor gate 2 (spec § Delta 2). Its criteria are
+**Gate 1b, the weight work,** gates neither the invite nor gate 2 (spec § Delta 2), except its check
+on a prescribed weight, which the invite waits for (maintainer, 2026-12-23). Its other criteria are
 checked at its own release.
 
 **Gate 2. Widen to 3 to 5 groups when** every criterion in [its spec's § Acceptance](../specs/beta-1-g2-three-to-five-groups.md#acceptance)
