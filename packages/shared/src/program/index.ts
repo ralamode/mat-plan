@@ -28,6 +28,7 @@ export type {
   AddExtra,
   ChangeDays,
   ChangeDaysResult,
+  CheckProgramWeight,
   CheckWeight,
   CopyStarter,
   CopyStarterResult,

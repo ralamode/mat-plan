@@ -131,6 +131,9 @@ const HELD = new Set([
   // What the editor LOADS: its texts are `saveWorkoutSchema`'s, which the table holds.
   'workoutDraftSchema',
   'setupHouseholdSchema',
+  // Its one text is JSON the form carries: ids, words and numbers once read, never typed
+  // (`start-weights.test.ts` holds it).
+  'restoreAthleteSchema',
 ]);
 const takesText = (schema: z.ZodType) => inputHas(schema, isFreeText);
 

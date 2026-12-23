@@ -94,7 +94,13 @@ function PreviewScreen({ screen, fixture, failNext }: PreviewSelection) {
       const facts = isPendingView(fixture) ? pendingProgramFacts(fixture) : undefined;
       return (
         <ProgramsPreview
-          seed={{ ...BUILDER, programs: previewHouseholdOf(fixture, program), program, facts }}
+          seed={{
+            ...BUILDER,
+            programs: previewHouseholdOf(fixture, program),
+            program,
+            facts,
+            weights: EDITOR_WEIGHTS,
+          }}
           failNext={failNext}
         >
           {(state, actions) =>

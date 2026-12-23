@@ -10,6 +10,8 @@ import {
   copyDraftSchema,
   createProgramSchema,
   dayExtraSchema,
+  keptProgramWeightSchema,
+  keptProgramWeightsSchema,
   keptWeightSchema,
   liveWorkoutRefSchema,
   occurrenceSchema,
@@ -76,6 +78,7 @@ import {
   COPY_STARTER_RESULTS,
   EXTRA_RESULTS,
   MOVE_WORKOUT_RESULTS,
+  PUT_ON_RESULTS,
   ROW_RESULTS,
   SAVE_WORKOUT_RESULTS,
   SETUP_RESULTS,
@@ -85,6 +88,7 @@ import {
   addExtraSchema,
   changeDaysResultSchema,
   changeDaysSchema,
+  checkProgramWeightSchema,
   checkWeightSchema,
   copyStarterResultSchema,
   copyStarterSchema,
@@ -92,7 +96,9 @@ import {
   householdNameSchema,
   moveWorkoutResultSchema,
   moveWorkoutSchema,
+  putOnResultSchema,
   removeExtraSchema,
+  restoreAthleteSchema,
   restoreExtraSchema,
   saveWorkoutResultSchema,
   setupHouseholdSchema,
@@ -176,6 +182,14 @@ const aCard = present(heavyADraft.items[0], 'heavy-a-draft has no card');
 const aProgram = present(programsList[0], 'programs-list has no program');
 
 const A_QUANTITY = { slot: QUANTITY_SLOT.primary, unit: 'lb', value: 25 } as const;
+const aKeptWeight = {
+  prescriptionClientId: aCard.prescriptionClientId,
+  slot: QUANTITY_SLOT.primary,
+  value: 200,
+  unit: 'lb',
+  athletes: [{ profilePublicId: EXAMPLE.profile, last: { value: 25, unit: 'lb' } }],
+} as const;
+const aKeptProgramWeight = { ...aKeptWeight, workoutPublicId: EXAMPLE.workout };
 const AN_EXTRA = {
   itemPublicId: AN_ITEM,
   name: 'Grip',
@@ -249,6 +263,13 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
       from: A_DAY,
       weekdays: [...WEEKDAYS],
     },
+  },
+  {
+    name: 'restoreAthleteSchema',
+    schema: restoreAthleteSchema,
+    class: 'input',
+    // The list's own ids are held by `keptProgramWeightsSchema`: here they are inside JSON text.
+    example: { profileId: A_PROFILE, keptWeights: '[]' },
   },
   {
     name: 'takeOffSchema',
@@ -413,6 +434,12 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     class: 'result',
     example: SAVE_WORKOUT_RESULTS.checkWeights,
   },
+  {
+    name: 'putOnResultSchema',
+    schema: putOnResultSchema,
+    class: 'result',
+    example: PUT_ON_RESULTS.checkWeights,
+  },
 
   // Pieces
   { name: 'lowerCaseUuidSchema', schema: lowerCaseUuidSchema, class: 'piece', example: A_PROGRAM },
@@ -526,19 +553,31 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     name: 'keptWeightSchema',
     schema: keptWeightSchema,
     class: 'piece',
-    example: {
-      prescriptionClientId: aCard.prescriptionClientId,
-      slot: QUANTITY_SLOT.primary,
-      value: 200,
-      unit: 'lb',
-      athletes: [{ profilePublicId: EXAMPLE.profile, last: { value: 25, unit: 'lb' } }],
-    },
+    example: aKeptWeight,
+  },
+  {
+    name: 'keptProgramWeightSchema',
+    schema: keptProgramWeightSchema,
+    class: 'piece',
+    example: aKeptProgramWeight,
+  },
+  {
+    name: 'keptProgramWeightsSchema',
+    schema: keptProgramWeightsSchema,
+    class: 'piece',
+    example: [aKeptProgramWeight],
   },
   {
     name: 'checkWeightSchema',
     schema: checkWeightSchema,
     class: 'piece',
     example: SAVE_WORKOUT_RESULTS.checkWeights.weights[0],
+  },
+  {
+    name: 'checkProgramWeightSchema',
+    schema: checkProgramWeightSchema,
+    class: 'piece',
+    example: PUT_ON_RESULTS.checkWeights.weights[0],
   },
   { name: 'weekDaysSchema', schema: weekDaysSchema, class: 'piece', example: familyProgram.week },
   {
