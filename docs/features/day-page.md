@@ -167,7 +167,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     `textOf(item, unticked.values)` in its fields, once, at mount (a later refresh never overwrites
     the fields, so an un-tick another phone makes after this page opened is not filled in until a
     reload; tech-debt). No re-tick token survives a reload, so its ✓ is a new `logRow` of what the fields
-    hold: untouched, exactly the held numbers. 🔴 **A held load in a unit the item no longer has
+    hold: untouched, exactly the held numbers. The browser walk is `e2e/day-page.spec.ts` "Copied reps and held numbers on
+    real data" (L1-e), a copied set's held origin included. 🔴 **A held load in a unit the item no longer has
     is left out** (#962 E2, the frozen `rowWriteSchema` rule): `textOf` leaves that field blank,
     so it shows the prescription's placeholder and the ✓ stores the prescription's load in the
     item's unit (or is refused as `missing` where the prescription has no load); the row's own other-unit line names the load it dropped ("Logged as 25 pounds
@@ -651,7 +652,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       and up, it flows under the field and the row grows: a known exception, since inside it
       would grow upward over the number.
     - Tests: `set-rows.test.tsx` "L4: an empty reps field copies the set before",
-      `row-values.test.ts` "the copy from the set before".
+      `row-values.test.ts` "the copy from the set before"; on the live page, with the writer's copy
+      and a reload, `e2e/day-page.spec.ts` "Copied reps and held numbers on real data" (chunk 3a
+      L1-e, slice 1), which also walks L5's held number across a reload.
 
 ## Recorded differences from the prototype (v12)
 

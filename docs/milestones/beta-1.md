@@ -693,7 +693,7 @@ gantt
   Chunk 1 - migration (d), admissions                  :done,   md, after ma, 1d
   Chunk 1 - migration (b)                              :done,   mb, after md, 1d
   Chunk 1 - migration (c)                              :active, mc, after mb o5m priv3, 1d
-  Chunk 2 - the thin slice (slice 1)                   :active, ts, after ma, 2d
+  Chunk 2 - the thin slice (slice 1)                   :done,   ts, after ma, 2d
   Chunk 2w - household setup writer (slice 2)          :crit,   w2h, after ts md, 1d
   PURGE-1 plan - the scheduled purge                   :done,   pg1p, 2026-12-11, 1d
   Lane O - setup and not-linked-yet screens (5a)       :crit, active, o5, after ga lanes, 4d
