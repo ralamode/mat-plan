@@ -84,13 +84,22 @@ async function refuseBlankName(page: Page) {
   await expect(field).toBeFocused();
 }
 
-/** The fake's next write answers `retry`: the callout shows and takes focus. */
+/** Where the Create button sits in the document, so a scroll does not count as a move. */
+const createTop = (page: Page) =>
+  page
+    .getByRole('button', { name: COPY.create })
+    .evaluate((button) => button.getBoundingClientRect().top + window.scrollY);
+
+/** The fake's next write answers `retry`: the callout shows below the button and takes focus. */
 async function failOnce(page: Page) {
   await statementBox(page).check();
+  const before = await createTop(page);
   await page.getByRole('button', { name: COPY.create }).click();
-  const callout = page.getByText(COPY.retry, { exact: true });
+  const callout = page.getByRole('group', { name: COPY.retry, exact: true });
   await expect(callout).toBeVisible(RENDERED);
   await expect(callout).toBeFocused();
+  // The adult is about to tap Create again: the message must not have moved it.
+  expect(Math.abs((await createTop(page)) - before)).toBeLessThan(1);
 }
 
 for (const theme of ['light', 'dark'] as const) {

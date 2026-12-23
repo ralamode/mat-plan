@@ -499,6 +499,8 @@ const STATES = {
   'unhydrated-duplicate': null,
   'unhydrated-restored': seedArchivedAthlete,
   'unhydrated-restore-failed': seedArchivedAthlete,
+  // The setup screen after a save that failed: the message below Create (see INTERACTIONS).
+  'setup-save-failed': null,
 } as const;
 type StateName = keyof typeof STATES;
 
@@ -1336,6 +1338,15 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await page.getByLabel(AMEND_WEIGHT_FIELD).fill('93');
     await page.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel, exact: true }).click();
     await page.getByRole('group', { name: /^Check the number/ }).waitFor();
+  },
+  /**
+   * The setup screen's failed save, from `/design/program?screen=setup&fixture=setup-created&fail=next`:
+   * tick the statement, then Create, whose one armed write answers `retry`.
+   */
+  'setup-save-failed': async (page) => {
+    await page.getByRole('checkbox').check();
+    await page.getByRole('button', { name: ONBOARDING_COPY.setup.create, exact: true }).click();
+    await page.getByText(ONBOARDING_COPY.setup.retry, { exact: true }).waitFor();
   },
 };
 
