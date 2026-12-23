@@ -1,6 +1,6 @@
 # Beta 1 — the operator Admit screen (3 PRs)
 
-> **Status: reviewed, round 1 (six lenses, 2026-12-23).** Backlog: [plan.md](../plan.md) → `MANUAL-1`, "Decided for
+> **Status: reviewed (six lenses and one external read, 2026-12-23).** Backlog: [plan.md](../plan.md) → `MANUAL-1`, "Decided for
 > Beta 1"; decided in the [G1 spec](../specs/beta-1-g1-first-invited-family.md) § Delta 9 item 1.
 > One plan for three PRs. No code ships with it.
 
@@ -35,7 +35,7 @@ Done when:
 
 - An allowlisted, freshly signed-in operator admits a new address from a 360px screen, and the row
   and the invitation are the ones `admit --apply` would have made.
-- Anyone else signed in gets the app's ordinary not-found page, and the action answers `not_found`.
+- Anyone else signed in gets the app's ordinary not-found page, and the action answers `not_found` (or `retry`, past the app-wide limit every action shares: D8).
 - Two admits of one address at once, from two tabs or from a tab and the CLI, send one invitation.
 - A retry after any failure never sends a second email for an invitation that is still usable.
 - `admit.test.ts` passes on PR 1 with its expected output lines unedited.
@@ -78,11 +78,13 @@ the lock and losing the write are therefore the same event: there is no gap betw
   loses the lock and can write nothing.
 - **The deadline lives in the port.** The SDK's calls can't be aborted, so racing the whole core
   against a timer would leave it running, able to send after the lock is gone. Instead no Clerk call
-  _starts_ after 20 s, a read in flight is abandoned then, and a send in flight is awaited until 45 s.
+  _starts_ after 20 s, a read in flight is abandoned then, and a send in flight is awaited until 45 s, both measured from taking the lock.
   Once the holder ends, a `released` flag makes every later port call and write throw.
 - **What is left:** a send that Clerk accepts after 45 s of silence. A retry finds that invitation
-  and writes the admission, with no second email. A `--remove` in between would miss it; its
-  runbook read-back in Clerk's dashboard is what catches it.
+  and writes the admission, with no second email. A `--remove` in between can miss it, and so can its read-back in Clerk's
+  dashboard, if Clerk accepts the send after both. So PR 3's runbook edit adds a rule: when the last
+  answer for an address was `unsure`, a removal is not finished until Clerk's list is read again 15
+  minutes later. The person could not set up a group from such an invitation: it has no admission.
 - Cost: two of the pool's ten connections for a few seconds, a few times a month. PR 3 sets the
   route's `maxDuration` to 60 s.
 - `locks.ts`'s header says no transaction may span a Clerk call. PR 1 amends it to name this
@@ -111,8 +113,10 @@ line it prints today. The app maps each to a public word (D5).
 - **The port keeps what the correction keeps and drops the rest in the function:** an account's primary
   address and whether it is verified; an invitation's id, address, status and creation time. Clerk's
   whole records now arrive inside a Vercel function instead of on the maintainer's machine.
-- The app does not repeat the CLI's key-against-host check. A shell can pair any key with any
-  database; a deployment gets both from one environment, the pairing sign-in already relies on.
+- **The app never sends with a live key outside Production.** The CLI checks its key against its
+  database host, because a shell can pair any key with any database, and so can a developer's
+  `.env.local`. The app's port refuses to be built when the session bypass is armed, whatever key is
+  set, and when the key starts `sk_live_` and `VERCEL_ENV` is not `production`. The answer is `unsure`.
 
 ### D3. The allowlist: a server environment variable
 
@@ -156,7 +160,8 @@ An impersonated session (Clerk's `actor` claim) is never an operator, however fr
 - Clerk labels the `has({ reverification })` option a public beta, "not recommended for production
   use". The check is still used, because it fails closed and the CLI remains if it breaks.
 
-**What it proves, plainly:** someone completed a Google sign-in in this browser within 10 minutes. It
+**What it proves, plainly:** someone completed a Google sign-in in this browser within 10 minutes; or,
+once the operator has a second factor, passed that one within 10 minutes, however old the Google sign-in. It
 stops an old or stolen session. It does **not** stop a person holding the operator's unlocked phone,
 where Google may sign back in with one tap. That matters here too: athletes use an adult's session on
 a shared phone (SECURITY.md). Three things limit it: ten admits an hour (D8), a Sentry event on every
@@ -182,10 +187,10 @@ The date is the stored end date, shown in the browser's time zone.
 | An invitation that is accepted with no account, revoked, expired or too old; or several | `start_over`    | "An earlier invitation is in the way. Use the correction with --remove, then admit them again."                                                                    | Change address             |
 | Clerk failed or timed out, an unreadable invitation, a lost lock, a database failure    | `unsure`        | "Couldn't confirm this went through. Try again: it won't send a second email. If it says this again, check the address, then see "Admit a family" in the runbook." | Try again · Change address |
 | Another run holds the lock                                                              | `busy`          | "Another admit is running, maybe your last try. Try again in a minute."                                                                                            | Try again · Change address |
-| (transport) the hourly limit, or the limiter can't be reached                           | `retry`         | "Nothing was sent. Too many tries, or the limit couldn't be checked. Wait a few minutes and try again."                                                            | Try again · Change address |
+| (transport) the hourly limit, or the limiter can't be reached                           | `retry`         | "This try sent nothing. Too many tries, or the limit couldn't be checked. Wait a few minutes and try again."                                                       | Try again · Change address |
 | (transport) the address fails the shared check                                          | `invalid`       | "That isn't a full email address. Check it and try again."                                                                                                         | Back at the field          |
-| (transport) the sign-in is over 10 minutes old                                          | `confirm_again` | "Nothing was sent. Your sign-in is over 10 minutes old. Copy the address, then sign in again."                                                                     | Sign in again              |
-| (transport) no session, or not an operator                                              | `not_found`     | "This page isn't available for this sign-in. Nothing was sent."                                                                                                    | Sign in again              |
+| (transport) no sign-in proved within 10 minutes                                         | `confirm_again` | "This try sent nothing. We couldn't confirm a recent sign-in. Copy the address, then sign in again."                                                               | Sign in again              |
+| (transport) no session, or not an operator                                              | `not_found`     | "This page isn't available for this sign-in. This try sent nothing."                                                                                               | Sign in again              |
 
 - **A call that throws or never answers is shown as `unsure`.**
 - **An accepted invitation with no account is `start_over`, not `not_here`.** The spec collapses only
@@ -193,9 +198,10 @@ The date is the stored end date, shown in the browser's time zone.
   `--remove` then admit is what works. The runbook's table has no row for it; PR 3 adds one.
 - `not_here`'s join case answers before Clerk is called, so timing can still tell the two apart.
   Accepted: the only person who can measure it is the operator, who can run the correction.
-- **The address check is one helper in `packages/shared`,** used by the zod schema and the core:
-  printable ASCII, at most 254 characters, and a dot in the domain. The dot is new, and it stops
-  `ann@gmail` before Clerk rejects it on every retry.
+- **The address check is one helper in `packages/shared`,** used by the zod schema and by a plain
+  admit: printable ASCII, at most 254 characters, and a dot in the domain. The dot is new, and it stops
+  `ann@gmail` before Clerk rejects it on every retry. **`--remove`, `--recover` and `--fresh` keep
+  today's check without the dot,** so an address stored before the change can still be removed.
 
 ### D6. What leaves the server
 
@@ -216,10 +222,15 @@ one live create admission per email is already a unique index. A replay of a `se
 answers `standing`, not the identical first answer; its sentence says only that _this try_ sent no
 email. Storing an id would take a migration to turn one correct sentence into another.
 
+**One replay is not covered:** an admit whose reply was lost, then a `--remove`, then "Try again" on the
+old page. That sends a new invitation. It takes a deliberate tap by the person who just ran the removal,
+and step-up refuses it once the sign-in is 10 minutes old. The runbook's removal says to close the page first.
+
 ### D8. Ten admits an hour, and closed when the limiter is down
 
 `OPERATOR_ADMIT_RATE_LIMIT`, 10 per hour per user, with its own checker as the export limit has. The
-shared entry check still runs first with its usual budget. Unlike every other limit in the app this
+shared entry check still runs first with its usual budget, so anyone signed in who has used that up is
+answered `retry` before the allowlist is read. It is the same answer every action gives them. Unlike every other limit in the app this
 one **refuses** when Upstash errors or times out, or when it is not configured in production: each call
 can email a stranger, and the CLI is there if Upstash is down. Unconfigured on a developer's machine
 or in CI, it allows.
@@ -270,13 +281,14 @@ the write path). About 400 moved lines and 200 new ones.
 `clerkCall` throws a port error of its own instead of `CorrectionRefusal`; the script turns it back into
 today's line.
 
-**Tests.** `admit.test.ts` keeps every expected line; only its imports change, plus one new case for the
-dot in the domain. New:
+**Tests.** `admit.test.ts` keeps every expected line; only its imports change, plus two new cases: a plain admit refuses an address with no dot in its domain, and `--remove` still
+takes one. New:
 
 - **Every core answer** through `admitAddress` with a fake Clerk on PGlite, one `it.each`: the answer,
   the exact port calls, and the row count.
 - **The deadline:** the fake holds `listInvitations` open past it. After `unsure`, the gate opens; no
-  further port call happens and no row exists.
+  further port call happens and no row exists. Two more hold `createInvitation`: let go between 20 s and
+  45 s, `sent` and one row; held past 45 s, `unsure`, and no row once it lands.
 - **In `db:concurrency`** (two real connections; PGlite has one): a transaction holder refuses a session
   holder, and the reverse; a holder terminated during the Clerk calls gives `unsure`, no row, and a
   process that is still running.
@@ -335,17 +347,18 @@ the maintainer approves its `verifiers` run and merges it.
 These lines are true today and stop being true in PR 3. Each is edited there, with a dated re-read
 line in both files.
 
-| Document  | The line today                                                    | What changes                                                                                                |
-| --------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Notice    | The app reads an account at Clerk "while you have no group"       | An operator's admit also looks up whether the typed address has an account, members included                |
-| Notice    | "If you were invited": who holds the address                      | It also passes through Vercel when the maintainer types it                                                  |
-| Notice    | "One thing is sent on purpose" to Sentry                          | Three: that one, setup's outcome (already missing today), and the admit's outcome                           |
-| Notice    | "This app never asks you to type an email address"                | Re-read: still true for everyone who isn't an operator. It gains "except the maintainer, to invite someone" |
-| Inventory | `admissions`, and the admission-email retention row               | Written by the app as well as by the correction                                                             |
-| Inventory | "read by two things"                                              | A third reader                                                                                              |
-| Inventory | Clerk, at an invitation: "by the maintainer-run admit correction" | The app can send it. Clerk's whole records arrive in a Vercel function, and D2's fields are kept            |
-| Inventory | Clerk, read at setup: "never read for a member"                   | True of setup's read only; the admit's lookup is separate and can match a member                            |
-| Inventory | The Sentry row                                                    | The `admit_outcome` event                                                                                   |
+| Document  | The line today                                                                  | What changes                                                                                                                   |
+| --------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Notice    | The app reads an account at Clerk "while you have no group"                     | An operator's admit also looks up whether the typed address has an account, members included                                   |
+| Notice    | "If you were invited": who holds the address                                    | It also passes through Vercel when the maintainer types it                                                                     |
+| Notice    | "One thing is sent on purpose" to Sentry                                        | Three: that one, setup's outcome (already missing today), and the admit's outcome                                              |
+| Notice    | "This app never asks you to type an email address"                              | Re-read: still true for everyone who isn't an operator. It gains "except the maintainer, to invite someone"                    |
+| Inventory | `admissions`, and the admission-email retention row                             | Written by the app as well as by the correction                                                                                |
+| Inventory | "read by two things"                                                            | A third reader                                                                                                                 |
+| Inventory | Clerk, at an invitation: "by the maintainer-run admit correction"               | The app can send it. Clerk's whole records arrive in a Vercel function, and D2's fields are kept                               |
+| Inventory | Clerk, read at setup: "never read for a member"                                 | True of setup's read only; the admit's lookup is separate and can match a member                                               |
+| Inventory | The Sentry row                                                                  | The `admit_outcome` event                                                                                                      |
+| Both      | Upstash: three kinds of counter (inventory), which expire "in minutes" (notice) | A fourth, the hourly admit limit, for an operator only: it lasts an hour and shows that an operator admitted, and roughly when |
 
 ### The screen
 
@@ -363,15 +376,15 @@ athletes; it has the same Home link Settings has. The "Signed in as …" line sh
    `noValidate` on the form, and our own error under the field (`role="alert"`, `aria-invalid`).
    Button: "Continue".
 3. **Confirm.** The address as it will be sent (trimmed, lower case) on its own line, under "Check it
-   against their message, letter by letter." Then: "Clerk emails them an invitation now. It works for
-   14 days and lets them set up one group." Buttons: "Send invitation" and "Change address". An email
+   against their message, letter by letter." Then: "Clerk emails them an invitation now, unless an earlier one still works. A new one works for 14 days and lets them set up one group." Buttons: "Send invitation" and "Change address". An email
    can't be taken back, so this step earns its tap.
 4. **While it sends:** "Sending the invitation… this can take up to a minute", announced from a live
    region that was already on the page. Both buttons are `aria-disabled` and keep focus. A second send
    is ignored, and so is an answer that arrives after the screen has moved on.
-5. **The result** is D5's sentence with the address above it and D5's buttons below. On `sent`,
-   `completed`, `standing` and `unsure` it adds: "Wrong address? Run the correction with --remove now.
-   See "Sent to a wrong address" in the runbook." On `confirm_again` the address stays on screen, selectable.
+5. **The result** is D5's sentence with the address above it and D5's buttons below. On `sent` and `unsure` it adds:
+   "Wrong address? Run the correction with --remove now. See "Sent to a wrong address" in the runbook."
+   On `completed` and `standing` it adds instead: "If nobody should have been invited at this address, see
+   "Sent to a wrong address" in the runbook." There the address may be someone else's valid invitation. On `confirm_again` the address stays on screen, selectable.
 
 **Focus never falls to the page:**
 
@@ -380,6 +393,7 @@ athletes; it has the same Home link Settings has. The "Signed in as …" line sh
 | Continue                              | The confirm step's heading, described by the address. **Never "Send invitation"**                    |
 | Change address                        | The field, with its value kept                                                                       |
 | A result, the same one twice included | The result's text (`tabIndex={-1}`, from a counter effect, as setup does). No `role="alert"` as well |
+| Try again                             | Stays on that button, which stays in place, `aria-disabled`, while it sends; the old sentence clears |
 | Admit someone else                    | The field, empty                                                                                     |
 | `invalid`                             | The field, with its error                                                                            |
 
@@ -392,7 +406,8 @@ with `NAME_WRAP_CLASS`. Success does not use the green "done" token, which means
 The address is never put in the URL, the page title or browser storage. Published screenshots show an
 `example.com` address.
 
-**"Sent to a wrong address" (new runbook entry):** run `--remove` for it at once and read it back. If
+**"Sent to a wrong address" (new runbook entry):** first check that nobody was meant to be invited at
+that address. Then close the page, run `--remove` for it at once and read it back. If
 someone already made a Clerk account from it, follow "Before setup", steps 3 and 4. If they already set
 up a group, that is the household path.
 
@@ -405,11 +420,14 @@ up a group, that is the household path.
   with zero calls.
 - **Every word in D5** through `admitForOperator`, one `it.each` with a fake Clerk on PGlite: the word,
   the end date, the port calls and the row count.
+- **No live key outside Production:** the bypass armed with a live-shaped key, and a live-shaped key on a
+  developer's machine, each make zero Clerk calls.
 - **Replay:** the same address twice gives `sent` then `standing`, one invitation created and one row.
 - **The collapse:** an account and a join admission give byte-identical answers.
 - **The scrub:** a Clerk error whose message, `errors[].meta` and `cause` all hold the address, raised
   through the real action, wrapper and `beforeSend`. The address, plain or `%40`-encoded, is in no
-  event, breadcrumb or console call. Deleting `clerkCall`'s catch must turn it red. The same check runs
+  event, breadcrumb or console call, and the breadcrumb's URL is asserted whole, with no query, using a
+  long local part that holds a `+`: the mask alone can leave the start of one. Deleting `clerkCall`'s catch must turn it red. The same check runs
   on the `admit_outcome` event of a `sent` and a `not_here`, with request breadcrumbs that carry the
   address; it also holds no `user` and no `user_…` id.
 - **The page and form:** a non-operator gets not-found; each row of the focus table, with focus moved
@@ -420,7 +438,8 @@ up a group, that is the household path.
   pooled connection string, expecting one `busy`. CI's race cases run on plain Postgres, so this is the
   only check of the PgBouncer claim in D1.
 - **By hand after deploy:** one real admit on production by the maintainer, read back with the
-  correction's dry run.
+  correction's dry run, and in Clerk's dashboard: one pending invitation for that address. The dry run
+  alone never asks Clerk.
 
 ## What the other rows reuse
 
@@ -508,5 +527,23 @@ None for the maintainer. PR 2 opens with the probe in D4.
 - _Name who admitted in the Sentry event_ (security, also found): not added. There is one operator, and
   the event holds no identity on purpose. A second operator reopens it, with the notice (D3).
 
-**The external read** runs once, on this plan's PR at its pinned head. The table does not owe one for a
-plan; it runs because the screen will write to production.
+**The re-check.** Each lens re-read the fixes to its own findings: P0 0, P1 0, every P1 closed. The fixes
+themselves brought six P2s, all taken: "Nothing was sent" after a retry (UX 1 and UX 3), the wrong-address
+line on `standing` (UX 3), no focus row for "Try again" (UX 2), the Upstash line in the notice (privacy), a
+live key on a developer's machine (security), and the untested send in flight (correctness).
+
+**The external read,** once, by Codex on the plan at `a42c3f80a`. It isn't owed for a plan; it ran
+because the screen will write to production. P0 2 · P1 6 · P2 2 as raised.
+
+| Finding                                                              | Verdict                                                                                                                                                                      | What changed                         |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------ |
+| C1 (P0): the test bypass plus a live key sends real invitations      | holds at P1: it takes both misconfigurations on a developer's own machine, and a deployment can't arm the bypass                                                             | D2, and its test                     |
+| C2 (P0): a send can land after a removal was read back               | holds at P1: the invitation has no admission, so it opens nothing; D1's claim that the read-back catches it was false                                                        | D1's 15-minute second read           |
+| C3 (P1): a late "Try again" re-admits someone just removed           | held at P2: one deliberate tap, within 10 minutes of a sign-in                                                                                                               | D7; the runbook entry                |
+| C4 (P1): the stricter address check blocks `--remove`                | holds                                                                                                                                                                        | D5; PR 1's new case                  |
+| C5 (P1): a fresh second factor passes with an old Google sign-in     | held at P2: the check is the one intended, but two sentences overstated it                                                                                                   | D4; `confirm_again`                  |
+| C6 (P1): an unreadable answer to the send still writes the admission | rejected: Clerk accepted the send, so the email went. Writing with a computed date finishes it; refusing would strand the invitation. It is the correction's behaviour today | none                                 |
+| C7 (P1): the mask can leave the start of a long encoded address      | held at P2: queries are cut before the mask, which is the second defence                                                                                                     | The scrub test asserts the whole URL |
+| C8 (P1): a rate-limited stranger gets `retry`, not `not_found`       | held at P2: every action answers so, and it says nothing about operators                                                                                                     | Acceptance; D8                       |
+| C9 (P2): the confirm step promises an email that may not go          | holds                                                                                                                                                                        | Screen state 3                       |
+| C10 (P2): the production check never asks Clerk                      | holds                                                                                                                                                                        | The by-hand check                    |
