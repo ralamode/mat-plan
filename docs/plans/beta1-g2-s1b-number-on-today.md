@@ -6,21 +6,21 @@
 ## Goal
 
 An athlete opens Today and sees how many days in a row they have done what was asked. Today's work raises the number
-today, and a rest day does not break it. Before that, an Admin is asked once which time zone the group's days follow.
-Excusals, the calendar, stored results and the choice of rule come in S2.
+today, and a rest day does not break it. Before that, an Admin is asked which time zone the group's days follow.
+Excusals, the calendar, stored results, the choice of rule and changing the zone come in S2.
 
 ## Where this sits
 
 - **Pillar:** Beta 1. **Milestone:** [beta-1.md](../milestones/beta-1.md), bar `gs1`.
-- **Waits for:** part 1's A1 to A3 for the zone, and A6 and A2 for the number; the maintainer's yes to the prototype of
-  Today, the picker and the zone question; the invited family's two weeks.
-- **Next:** part 1's A10, the start; then S2.
+- **Waits for:** part 1, PR by PR as the table says; the maintainer's yes to the prototype of Today, the picker and the zone question; the
+  invited family's two weeks.
+- **Next:** part 1's A13 is run, the start; then S2.
 
 ## What `main` has today
 
 Read at `625fc1316`.
 
-- **Four places use another day than the athlete's:** the navigation floor (`dal/profiles.ts`, a UTC date), and
+- **Three places use another day than the athlete's:** the navigation floor (`dal/profiles.ts`, a UTC date), and
   `deviceToday()` in `day-screen.tsx` and `put-on-dialog.tsx`, which is the phone's own zone.
 - **No role check runs inside a transaction.**
 - **The owner check reads the role once per request** (`dal/household.ts`), so a demotion that commits meanwhile is not seen.
@@ -28,60 +28,86 @@ Read at `625fc1316`.
 
 ## The PRs
 
-| #   | PR                              | Holds                                                                                                                                               | Waits for               |
-| --- | ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------- |
-| B1  | Pages ask for the athlete's day | One reader, from the stored zones, with the cookie while a group has none. The UTC floor and `deviceToday()` go. AGENTS.md's Time rule changes here | A5                      |
-| B2  | `setTrainingZone`               | The writer and action, with the role read inside the transaction (Delta 1, item 23). A change captures under the old zone first                     | A7, B1                  |
-| B3  | The zone question               | Group setup, Home, and the words for everyone else. TD5. The notice changes first                                                                   | B2; the prototype's yes |
-| B4  | `streakFor`                     | The read, from captures and live facts; counters folded in one place                                                                                | A2, A6                  |
-| B5  | The number on Today             | `tracked`, `starts`, `needs_zone`; the current and longest; yesterday still open                                                                    | B4; the prototype's yes |
-| B6  | The number on the picker        | Beside the programs line, one read for the whole group                                                                                              | B5                      |
+| #   | PR                                   | Holds                                                                                                                                                                                                                    | Waits for                                     |
+| --- | ------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------- |
+| B1  | Pages ask for the athlete's day      | One reader, from the stored zone, with the cookie while a group has none. The UTC floor and `deviceToday()` go                                                                                                           | A5                                            |
+| B2  | The notice                           | What is kept about each ended day, the zone, the start, who sees the number, that it cannot be hidden yet, and what the export leaves out. The owner of `docs/privacy/` writes or agrees it; privacy and security lenses | A4 applied                                    |
+| B3  | `setTrainingZone`, a first zone only | The writer and action, with the role read inside the transaction (Delta 1, item 23)                                                                                                                                      | B1, B2; A9 to A12 in production, and the wait |
+| B4  | The zone question                    | Group setup, Home, and the words for everyone else, with a link to the notice's dated change. TD5                                                                                                                        | B3; the prototype's yes                       |
+| B5  | `streakFor`                          | The read, from captures and live facts; counters folded in one place                                                                                                                                                     | A2, A8, B1                                    |
+| B6  | The number on Today                  | `tracked`, `starts`, `needs_zone`; the current beside the longest; yesterday still open; ST2's and ST16's words                                                                                                          | B5; the prototype's yes                       |
+| B7  | The number on the picker             | Beside the programs line, one read for the whole group                                                                                                                                                                   | B6                                            |
 
 ## The hard parts
 
+### Only a first zone
+
+A change needs two things S1 does not have: the check that a person signed in recently, built by the second adult's join, and
+the audit row (GR5, GR6). So S1 sets a zone only when there is none.
+
+- **"None" is decided under the lock.** The writer takes the household `FOR NO KEY UPDATE`, then the caller's live membership `FOR SHARE`,
+  then looks for a zone. None: it writes. One already there: the same `clientId` answers `ok`, and anything else answers
+  `confirm_again` and writes nothing, whoever asks. Two first answers at once are a `db:concurrency` case.
+- **It takes no athlete.** The schema refuses an athlete's id. An athlete's own zone, a change of zone and their
+  capture under the old one come with S2, which also settles their lock order against an erasure.
+- **No athlete lock is needed.** With no zone there is nothing to capture, and a write already under way used the cookie's day.
+- **A wrong first zone** is fixed by the operator with part 1's `clear-day-records`, until S2 has the control. The
+  question shows the zone's name and the time there now, so a wrong one is easy to see.
+
 ### The role check
 
-`setTrainingZone` is the first owner's write that reads the role inside its own transaction: the household, then the live
-membership of this login, then the athletes. It returns its own scope type, which the writer requires, so passing the request's
-scope does not compile. The mutation removes the read and must go red. **A group's first zone asks for no recent sign-in; a
-change does** (D21), and answers `confirm_again`.
+The function that reads the role takes a transaction and nothing else, because a row lock outside one ends with its statement. It returns a
+type of its own, which the writer requires and a test forbids casting to. Three mutations must go red: the read removed, its
+`FOR SHARE` removed, and the live membership condition removed.
 
-### A zone change
+A refused member is counted through `reportAuthorityRefusal`, with its cap. `confirm_again` is an ordinary answer and reports nothing. The
+write runs inside `quietDbErrors`, because a database error's text holds the login and the zone.
 
-It takes the household `FOR NO KEY UPDATE`, reads the role under that lock, then takes every athlete without their own zone in id order,
-archived ones too. Each is captured under the old zone before the new one is stored.
+### The read
 
-### What S1 does not store
-
-No verdict is stored until S2. `streakFor` judges every tracked day on each read, from its capture. That is safe while
-nothing can change an old day, which is true until S3. It is bounded: B4 measures 60 days and 366 days for
-one athlete, and the picker for ten, on real Postgres.
+- **Scoped by group.** `streakFor` requires the request's group and takes public ids; every table joins through the group's athletes. The picker's form
+  takes no ids. A list with another group's athlete returns only one's own, and a mutation that drops the condition goes red.
+- **Judged on each read, until S2 stores verdicts.** That is safe while nothing can change an old day, which is true until S3.
+- **At most 366 days.** No start reaches that before S2, whose stored verdicts replace the limit; a test fails if a longer range is asked for. It is measured at 60 and
+  366 days for one athlete, and for ten on the picker, on real Postgres.
 
 ### Who sees the number
 
-Every adult in the group sees every athlete's number, as they see their training today. It is a plain count: no comparison, no
-ranking, and nothing on a rest day that urges training (ST19). Hiding it is S2's setting, and `streakFor` leaves room for it.
+Everyone who uses the group's app: every adult in it, and any athlete holding the phone, for all its athletes. It is a plain count: no
+comparison, no ranking, and nothing on a rest day that urges training. It cannot be hidden until S2, so **no second
+group gets a start before then.**
 
 ## Tests
 
-| Criterion                       | Where it is proved                                                                                  |
-| ------------------------------- | --------------------------------------------------------------------------------------------------- |
-| ST10                            | A generated year. S1 proves the read equals a judgment from captures alone; S2 adds the stored half |
-| GR4's case, on this writer      | `db:verify`: a demoted owner, and an ended owner row beside a live member row                       |
-| TD5                             | The e2e for the question: Yes, Pick another, Not now, and what a member sees                        |
-| Another group's athlete or zone | The boundary tests every action and read owes                                                       |
-| AX1, AX2, AX7                   | axe in both themes at 360px; the picker's description                                               |
+| Criterion                  | Where it is proved                                                                                                                                 |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ST2, ST3's `soFar`, ST16   | The read's fixtures and the e2e: unrelated activity on a missed day; the number before and after the day closes; the current ends, with its reason |
+| ST19                       | The copy, on a rest day                                                                                                                            |
+| GR1, GR2                   | The boundary tests: another group's athlete, a member calling the action, the action on the owner list                                             |
+| GR4's case, on this writer | `db:verify`: a demoted owner, and an ended owner row beside a live member row. `db:concurrency`: a demotion that commits while the write waits     |
+| Not a way round GR5        | A second zone from an old sign-in, and from a recent one, writes nothing                                                                           |
+| TD5                        | The e2e for the question: Yes, Pick another, Not now, and what a member sees                                                                       |
+| AX1, AX2, AX7              | axe in both themes at 360px; the picker's description                                                                                              |
 
 ## Rollout
 
-Dark until part 1's A10 sets a start: with none, Today and the picker look as they do now. The zone question is the one thing people see
-earlier.
+Dark until `set-tracking-start` runs: Today and the picker look as they do now. The zone question is the one thing people see
+earlier, and the notice changes before it.
 
 ## Open questions
 
-None yet.
+None.
 
 ## Review-response log
 
-_Filled after the panel. Lenses: `security-reviewer`, `privacy-reviewer`, `correctness-reviewer`, and `ux-reviewer` three times
-before B3 and B5 are built._
+**Round 1, 2026-12-23, on the draft at `df9ac75cd`.** Models: high-stakes migrations, the write path and access · database safety, security, privacy,
+correctness: Fable · external: none owed · second pass: each lens on its own blocking and SHOULD findings.
+
+| Lens        | Severity               | Finding                                                                                                                                                       | Verdict and answer                                          |
+| ----------- | ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------- |
+| Security    | BLOCKING               | S1 shipped a zone change with no sign-in check and no audit row                                                                                               | **Holds.** § Only a first zone; S2 ships the change         |
+| Privacy     | BLOCKING               | No PR owned the notice, and its scope was one line                                                                                                            | **Holds.** B2, before B3                                    |
+| Security    | SHOULD                 | An athlete's own zone had no owner; "first" was not decided under the lock; the role read's lock and proof; the read's scope; its cap; what a refusal reports | **Hold.** § Only a first zone, § The role check, § The read |
+| Privacy     | SHOULD                 | The number's audience was understated; zone history kept too long                                                                                             | **Hold.** § Who sees the number; one zone row until S2      |
+| Database    | SHOULD                 | The zone change took locks in the opposite order to an erasure                                                                                                | **Gone from S1:** no athlete is locked. S2 settles it       |
+| Correctness | SHOULD, smaller points | ST2, ST16 and `soFar` had no row; B5's dependencies; three places, not four                                                                                   | **Fixed**                                                   |
