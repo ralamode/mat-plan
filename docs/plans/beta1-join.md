@@ -1,8 +1,8 @@
 # Beta 1 — a second adult joins a group from the app
 
-> **Status: reviewed, round 1 reconciled (log at the end).** Backlog: [plan.md](../plan.md) → `JOIN-1`. Decided in the
-> [G1 spec](../specs/beta-1-g1-first-invited-family.md) § Delta 9 item 4 and § Delta 10 items 3–4
-> _(maintainer, 2026-12-16)_. One plan for six PRs. No code ships with it.
+> **Status: reviewed, round 1 reconciled (log at the end).** Backlog: [plan.md](../plan.md) →
+> `JOIN-1`. Decided in the [G1 spec](../specs/beta-1-g1-first-invited-family.md) § Delta 9 item 4
+> and § Delta 10 items 3–4 _(maintainer, 2026-12-16)_. One plan for six PRs. No code ships with it.
 
 ## Where this sits
 
@@ -18,19 +18,19 @@
 
 ## Goal
 
-An admin types another adult's Google address in Settings. That adult signs in, sees which group they
-are invited to, ticks the 13+ statement and joins. Today the operator does this by hand with the
-`household-claim` correction, and the adult ticks nothing.
+An admin types another adult's Google address in Settings. That adult signs in, sees which group
+they are invited to, ticks the 13+ statement and joins. Today the operator does this by hand with
+the `household-claim` correction, and the adult ticks nothing.
 
 ## Acceptance
 
-§ Delta 9 item 4, verbatim: _"**The second adult joins in the app,** in the first free slot after the
-invite: G2's last slice moves earlier. It brings joining, revoking a pending invite and step-up on
-invite, with their privacy rules: join admissions in the household's erasure graph with a proof,
+§ Delta 9 item 4, verbatim: _"**The second adult joins in the app,** in the first free slot after
+the invite: G2's last slice moves earlier. It brings joining, revoking a pending invite and step-up
+on invite, with their privacy rules: join admissions in the household's erasure graph with a proof,
 deleted with their invitations by a deletion request, which also blocks new invites; their own purge
 rule; the notice's "never asks you to type an email address" changed; and the invitee told who holds
-their address and why. Joiners stay owners (D17), and removing a member stays a correction, one still
-to be written (`MANUAL-1` A4)."_
+their address and why. Joiners stay owners (D17), and removing a member stays a correction, one
+still to be written (`MANUAL-1` A4)."_
 
 Done when:
 
@@ -75,9 +75,10 @@ The migration adds to `admissions`:
   UUIDv7, made by the app.
 - `invited_by_member_id bigint`, a foreign key to `household_members`, indexed. Set while a join is
   unused, cleared when it is used.
-- `admissions_join_shape_check`. Unused: `household_id`, `public_id` and `invited_by_member_id` are all
-  set or all NULL. Used: `invited_by_member_id` is NULL.
-- `uq_admissions_live_join`, unique on `(household_id, email)` where unused and `household_id` is set.
+- `admissions_join_shape_check`. Unused: `household_id`, `public_id` and `invited_by_member_id` are
+  all set or all NULL. Used: `invited_by_member_id` is NULL.
+- `uq_admissions_live_join`, unique on `(household_id, email)` where unused and `household_id` is
+  set.
 
 `public_id` stays after use, so **a used row with a public id was a join**. A replay reads that to
 answer `joined: true`, and no kind column is needed. Production should hold no join row; the
@@ -86,7 +87,8 @@ migration's header carries the count that proves it before it runs.
 **Why the sender is kept** (decision 3). The invited adult is asked to join only if they know who
 invited them, and most groups are called "Home", setup's default. Without the sender the screen asks
 for a check it gives no way to make. The row holds a membership id, never an address: the sender's
-address is read from Clerk when the join screen renders. If that read fails, the screen offers "Try
+address is read from Clerk when the join screen renders: their verified primary address only, never
+a name, a picture or a second address, pinned by a test. If that read fails, the screen offers "Try
 again" and no Join button.
 
 Rejected: a separate `invites` table (a second home for an invitee's address, with its own purge,
@@ -94,38 +96,41 @@ erasure and clean-up); a kind column (a second statement of what `household_id` 
 
 ### J2. Joining is its own action, answering in setup's words
 
-`joinHousehold({ clientId, inviteId, audienceStatement })` returns `setupResultSchema`. Setup's input
-keeps its three required keys.
+`joinHousehold({ clientId, inviteId, audienceStatement })` returns `setupResultSchema`. Setup's
+input keeps its three required keys.
 
-**A usable invite** is one predicate, `isUsableJoinAdmission(email)`: unused, `household_id` set, this
-address, `expires_at > clock_timestamp()`, a live household, and a sender who is still a live owner of
-it. So removing an admin ends the invites they sent.
+**A usable invite** is one predicate, `isUsableJoinAdmission(email)`: unused, `household_id` set,
+this address, `expires_at > clock_timestamp()`, a live household, and a sender who is still a live
+owner of it. So removing an admin ends the invites they sent.
 
 In order:
 
 1. **Replay:** a used row with this `clientId` **and** this `inviteId` as its `public_id`, whose
    household is among the caller's live memberships → `{ ok: true, existed: false, joined: true }`.
    Setup's replay gains `public_id IS NULL`, so neither action answers for the other.
-2. **A caller who already has a membership:** in the invite's household → `{ ok: true, existed: true }`;
-   in any other → `in_another_group`, a new public word. A membership in a soft-deleted household
-   counts here, because `uq_household_members_clerk_user` still holds it.
+2. **A caller who already has a membership:** in the invite's household →
+   `{ ok: true, existed: true }`; in any other → `in_another_group`, a new public word. A membership
+   in a soft-deleted household counts here, because `uq_household_members_clerk_user` still holds
+   it.
 3. **The statement:** not the current version → `statement_outdated`.
 4. **The invite:** none usable for this `inviteId` and address → `not_linked`, whatever the reason.
    Usable, but the `clientId` is already spent on another row → `not_found`, and the screen reloads
    for a new id (setup's rule, K13).
 5. **One transaction:** `SELECT … FOR SHARE` the invite's household; check it is live and has no
-   deletion pending; then `UPDATE admissions SET used_at, used_client_id, email = NULL,
-invited_by_member_id = NULL WHERE public_id = $invite AND household_id = $locked AND` the predicate,
-   `RETURNING household_id`; then `insertHouseholdMember` with `joinScope(id)`, whose one argument is
-   that returned id, role `owner`, and the ticked version.
+   deletion pending; then
+   `UPDATE admissions SET used_at, used_client_id, email = NULL, invited_by_member_id = NULL WHERE public_id = $invite AND household_id = $locked AND`
+   the predicate, `RETURNING household_id` (`used_at` is `now()`, as in setup, so it is never later
+   than the expiry it was checked against); then `insertHouseholdMember` with `joinScope(id)`, whose
+   one argument is that returned id, role `owner`, and the ticked version.
 
-No row, or a unique violation: roll back, then answer from steps 1, 2 and 4 again, as `setupHousehold`
-does. The household never comes from the request, and `inviteId` alone opens nothing: the verified
-primary address must match, read by `projectClerkUser` as in setup.
+No row, or a unique violation: roll back, then answer from steps 1, 2 and 4 again, as
+`setupHousehold` does. The household never comes from the request, and `inviteId` alone opens
+nothing: the verified primary address must match, read by `projectClerkUser` as in setup.
 
-**Lock order, for every writer here:** household, then admission. The erase and `DEL-1`'s request take
-the household first too, so the reverse order would deadlock. `FOR KEY SHARE` is not enough: it lets a
-soft delete through.
+**Lock order, for every writer here:** household, then admission. `DEL-1`'s request and the erase
+hold the household when they reach admissions, so the reverse order would deadlock. The erase also
+locks programs and profiles before the household; nothing here may lock either. `FOR KEY SHARE` is
+not enough: it lets a soft delete through.
 
 **`clock_timestamp()`, not `now()`.** `now()` is the transaction's start. A join that began before a
 cancel committed would compare against the earlier time and still succeed. Cancel also changes
@@ -137,60 +142,72 @@ clears it as Cancel does. A missing row answers success.
 ### J3. Sending: check, write the row, then ask Clerk
 
 `inviteAdult({ email })`, for an owner. A new entry point on the admit core's port and lock, never
-`admitAddress`. **The whole sequence holds the admit lock.**
+`admitAddress`. **The whole sequence holds the admit lock:** the Admit plan's `withAdmitLockTx`, a
+transaction-scoped lock on a connection of its own, kept open across the Clerk call while the writes
+commit on another. A session lock would not survive the pooler. Each write first checks that the
+lock is still held.
 
 1. **One transaction, before Clerk is asked anything about the address:** lock the household
-   `FOR UPDATE`; the caller is still a live owner of it; no deletion is pending; the group has room
-   (J7); then insert the row, expiring in 7 days. A live row for this address and group is left as it
-   is. An expired or cancelled one is replaced. The caller's own address is refused earlier, from the
-   one read of their own Clerk record.
+   `FOR UPDATE`; the caller is still a live owner of it; no deletion is pending; no live row stands
+   for this address and group (this admin's own: keep it and go to step 2; another admin's:
+   `already_invited`); the group has room (J7); then insert the row, expiring in 7 days. An expired
+   or cancelled one is replaced. The caller's own address is refused earlier, from the one read of
+   their own Clerk record.
 2. **Then Clerk:**
 
-| What Clerk holds for the address                                | What the core does                                   |
-| --------------------------------------------------------------- | ---------------------------------------------------- |
-| One account, whose verified primary address is this one         | Nothing. Clerk refuses to invite an existing account |
-| A pending invitation that lasts at least 7 more days            | Nothing                                              |
-| A pending invitation that ends sooner                           | Deletes it and creates one                           |
-| Neither, or the address is only a secondary one on some account | Creates one. "Already has an account" counts as done |
+| What Clerk holds for the address                               | What the core does                                                                              |
+| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| One account, whose verified primary address is this one        | Nothing. Clerk refuses to invite an existing account                                            |
+| A pending invitation that lasts at least 7 more days           | Nothing                                                                                         |
+| A pending invitation that ends sooner                          | Deletes it and creates one, **unless another unused admission holds the address: then nothing** |
+| Neither, or the address is only a secondary one on one account | Creates one. "Already has an account" counts as done                                            |
+
+Two or more accounts matching is `unsure`, and nothing is created, as the admit correction does.
+When another admission holds the address, its invitation may end before ours: a new person then has
+to be invited again. That is better than killing the link the operator sent.
 
 **The row comes first so that our database always knows what Clerk may hold.** The admit correction
-writes Clerk first, because an operator reads its output. Here nobody does: a crash after Clerk's call
-would leave a stranger's address there with nothing pointing to it. With the row first, a retry
+writes Clerk first, because an operator reads its output. Here nobody does: a crash after Clerk's
+call would leave a stranger's address there with nothing pointing to it. With the row first, a retry
 repeats step 2 and sends no second email.
 
-**The answers.** `ok`, the same bytes for every row of the table; `is_member` for the caller's own
-address; `group_full`; `deletion_pending`; `busy` when the lock is held; `unsure` when Clerk failed or
-timed out, with the row kept.
+**The answers.** `ok` with the row's own expiry, the same for every row of the table;
+`already_invited` with that invite's expiry, which Settings already shows; `is_member` for the
+caller's own address; `group_full`; `deletion_pending`; `busy` when the lock is held; `unsure` when
+Clerk failed or timed out, with the row kept.
 
 - **The admin is never told an address has an account,** which would let any admin test whether
   someone uses the app. Timing can differ by a Clerk call; accepted at J7's limits.
 - **Every Clerk invitation lasts `ADMIT_DAYS` (14), whoever sends it.** The core works out an
-  invitation's end from its creation date, and Clerk's type has no expiry field, so a second lifetime
-  would make that wrong. The 7 days live on our row, which is what decides.
-- **An address in another group** answers `ok`: that adult is not shown the invite and it expires. The
-  form says so to everyone (§ Screens).
-- **A create admission and an invite can stand together,** in either order. Today the operator's admit
-  refuses an address that holds a join, so any admin could block an admission; PR 3 lifts that.
+  invitation's end from its creation date, and Clerk's type has no expiry field, so a second
+  lifetime would make that wrong. The 7 days live on our row, which is what decides.
+- **An address in another group** answers `ok`: that adult is not shown the invite and it expires.
+  The form says so to everyone (§ Screens).
+- **A create admission and an invite can stand together,** in either order. Today the operator's
+  admit refuses an address that holds a join, so any admin could block an admission; PR 3 lifts
+  that.
 
-**There is no "Send again".** Cancelling and inviting again does the same, and a resend would need its
-own rules for a shared Clerk invitation, a repeated tap, an address that has since signed up, and an
-invited adult with the old screen open.
+**There is no "Send again".** Cancelling and inviting again does the same, and a resend would need
+its own rules for a shared Clerk invitation, a repeated tap, an address that has since signed up,
+and an invited adult with the old screen open.
 
 **Cancel** (`cancelInvite({ inviteId })`), any admin of the group:
 
-1. In one transaction: `expires_at = clock_timestamp()` and a new `public_id`, `WHERE used_at IS NULL`.
-   The invite is dead from this commit. Nothing matched → `not_found`, and the list reloads, showing
-   the new admin if they had already joined.
-2. Under the admit lock: re-read the row by its internal id; stop if it is gone or live again. Delete
-   Clerk's invitation **unless another unused admission holds the address**. Delete the row.
+1. In one transaction: `expires_at = clock_timestamp()` and a new `public_id`,
+   `WHERE used_at IS NULL`. The invite is dead from this commit. Nothing matched → `not_found`, and
+   the list reloads, showing the new admin if they had already joined.
+2. Under the admit lock: re-read the row by its internal id; stop if it is gone or live again.
+   Delete Clerk's invitation **unless another unused admission holds the address**. Delete the row,
+   `WHERE` it is still unused and ended.
 
 If step 2 fails, the row stays listed as ended with "Remove", which runs step 2 again. A row that
 expired by itself looks the same and needs the same thing, so no cancelled state is stored.
 
 ### J4. Seven days, and a purge of its own
 
-- `isPurgeDue` gains a join arm: due **7 days** after expiry, against 30 for a create. The 30 days let
-  the operator recover an admission. A join needs only long enough for the admin to see it ended.
+- `isPurgeDue` gains a join arm: due **7 days** after expiry, against 30 for a create. The 30 days
+  let the operator recover an admission. A join needs only long enough for the admin to see it
+  ended.
 - A person still deletes, weekly (option A). So an unused address is held for up to 7 days, then 7
   more, then until that week's run: **about three weeks at most, and the notice says that.**
 - `--show-due-addresses` lists creates only. It exists for the check of the operator's own messages,
@@ -201,16 +218,17 @@ expired by itself looks the same and needs the same thing, so no cancelled state
 Sending asks the Admit plan's `hasRecentSignIn()`: `has({ reverification: 'strict' })`, a completed
 sign-in in the last 10 minutes, checked on the server, failing closed. One helper and one number.
 
-The adult refreshes it by signing out and in again with Google, because Clerk's in-place dialog has no
-Google option. Clerk's guide: _"Users without any of the above factors cannot reverify."_
+The adult refreshes it by signing out and in again with Google, because Clerk's in-place dialog has
+no Google option. Clerk's guide: _"Users without any of the above factors cannot reverify."_
 
-**What it does not stop: someone holding an admin's unlocked phone,** an athlete included. Google may
-sign back in with one tap, and that person can invite their own second account. Nothing here prevents
-that. What this plan adds is that it is noticed:
+**What it does not stop: someone holding an admin's unlocked phone,** an athlete included. Google
+may sign back in with one tap, and that person can invite their own second account. Nothing here
+prevents that. What this plan adds is that it is noticed:
 
 - Settings lists each admin with the date they joined, from `household_members.created_at`.
 - For 14 days, `/p` tells the group: "A new admin joined on 24 December."
-- Each send, cancel and join reports one fixed Sentry event with public ids and no address.
+- Each send, cancel and join reports one fixed Sentry event with the group's and the invite's public
+  ids, and no address.
 
 Alternatives, for the maintainer (decision 1): email codes in Clerk (the code arrives on the same
 phone); a passkey or authenticator for admins (real protection, and set-up work for every family).
@@ -222,13 +240,14 @@ its claim, sending should stop and cancelling should not. Joining and declining 
 waits for all five:
 
 1. A Google sign-in resets the age claim, and 11 minutes later the check fails.
-2. A Google-only session older than 10 minutes cannot refresh the claim, or add an address or passkey,
-   without Google.
+2. A Google-only session older than 10 minutes cannot refresh the claim, or add an address or
+   passkey, without Google.
 3. After signing out and in, Clerk returns the adult to a path we name.
 4. A new person with a pending invitation can go straight to `/sign-in`, or must open the email.
 5. What Clerk's account search matches: verified addresses only, or any.
 
-The runbook's Clerk checklist then marks "Google only" as something the recent-sign-in check rests on.
+The runbook's Clerk checklist then marks "Google only" as something the recent-sign-in check rests
+on.
 
 ### J6. Which screen a signed-in adult in no group sees
 
@@ -238,34 +257,34 @@ create admission beside them offers both, and says each closes the other. Nothin
 automatically.
 
 **This changes one G1 rule:** § Delta 4 lets nothing about the target group reach a join-only adult.
-From this row the group's name and the sender's address do, to the matching verified address only. No
-athlete, count or other member does. PR 2 records that as a dated spec delta.
+From this row the group's name and the sender's address do, to the matching verified address only.
+No athlete, count or other member does. PR 2 records that as a dated spec delta.
 
 ### J7. Limits
 
-- **A group has room for 5 adults** (`MAX_GROUP_ADULTS`): live admins plus unexpired invites, counted
-  under the household lock. A joiner is an owner and can invite, so a per-adult limit alone would not
-  bound a group.
+- **A group has room for 5 adults** (`MAX_GROUP_ADULTS`): live admins plus unexpired invites,
+  counted under the household lock. A joiner is an owner and can invite, so a per-adult limit alone
+  would not bound a group.
 - `INVITE_RATE_LIMIT`: 5 sends an hour, counted per adult **and** per group. **It refuses when the
   limiter is unreachable,** unlike the logging limits: these calls email strangers, and Clerk allows
-  the whole instance 100 invitations an hour, shared with the operator's. The hour's window keeps the
-  key about 2 hours, so the notice's "Minutes" changes with it.
+  the whole instance 100 invitations an hour, shared with the operator's. The hour's window keeps
+  the key about 2 hours, so the notice's "Minutes" changes with it.
 - Joining, declining and cancelling use the shared mutation limit.
 
 ### J8. Erasure and deletion requests
 
-- **The erase refuses while the group has an unused invite,** with a count and no address. It holds the
-  household lock, and the row is written before Clerk is called, so no invite can slip past it.
-- **`admit --remove --household <public id>`** clears them: it finds the addresses itself, prints counts
-  only, and keeps an invitation another unused admission needs. The runbook runs it before the restore
-  branch is cut, so the held copy has no invitee's address.
-- **`DEL-1`'s request** makes every open invite dead in its own transaction (Cancel's step 1), blocks
-  new ones while it is pending, and clears Clerk after it commits (step 2). Whichever of `DEL-1` and
-  this row lands second wires it, with the test. Cancelling the deletion does not bring invites back.
-  ⚠️ Until then an admin can still invite during a deletion's 7 days, and the erase's refusal is what
-  catches it.
-- **An invitee who asks to be forgotten:** Decline, or `--remove` for their address. An admin can invite
-  them again. A list of refused addresses would itself keep the address, so none is made.
+- **The erase refuses while the group has an unused invite,** with a count and no address. It holds
+  the household lock, and the row is written before Clerk is called, so no invite can slip past it.
+- **`admit --remove --household <public id>`** clears them: it finds the addresses itself, prints
+  counts only, and keeps an invitation another unused admission needs. The runbook runs it before
+  the restore branch is cut, so the held copy has no invitee's address.
+- **`DEL-1`'s request** makes every open invite dead in its own transaction (Cancel's step 1),
+  blocks new ones while it is pending, and clears Clerk after it commits (step 2). Whichever of
+  `DEL-1` and this row lands second wires it, with the test. Cancelling the deletion does not bring
+  invites back. ⚠️ Until then an admin can still invite during a deletion's 7 days, and the erase's
+  refusal is what catches it.
+- **An invitee who asks to be forgotten:** Decline, or `--remove` for their address. An admin can
+  invite them again. A list of refused addresses would itself keep the address, so none is made.
 
 ### J9. What the removal gap costs
 
@@ -274,8 +293,9 @@ member-removal correction (`MANUAL-1` A4) has no plan. **This plan makes it a ga
 turns inviting on (decision 2). What this row needs from it:
 
 - It removes an adult at an admin's request, or a joiner at their own.
-- It locks the household first, ends every invite the removed adult sent, and cancels a deletion
-  request they made.
+- It locks the household first, ends every invite the removed adult sent, and runs Cancel's step 2
+  for each under the admit lock, so a send in progress leaves no address at Clerk. It cancels a
+  deletion request they made.
 - It has a written rule for two admins who each ask to remove the other. Proposed: the earlier
   membership is believed, and the other is told the same day.
 
@@ -307,27 +327,28 @@ sequenceDiagram
 
 ## Screens
 
-Words on screen are "group" and "admin" (§ Delta 10 item 6). Every screen is one column. Addresses and
-group names wrap anywhere (`NAME_WRAP_CLASS`), and full-width buttons use `CTA_CLASS`, which wraps at
-200% text.
+Words on screen are "group" and "admin" (§ Delta 10 item 6). Every screen is one column. Addresses
+and group names wrap anywhere (`NAME_WRAP_CLASS`), and full-width buttons use `CTA_CLASS`, which
+wraps at 200% text.
 
 ### Settings → "Adults in this group" (`<h2>`, after Athletes)
 
-1. **The admins,** a list: "You, joined 3 December", "Admin, joined 24 December". No address: showing
-   admins each other's address is a new disclosure this row does not need.
-2. **Open invites,** a list: the address, "Works until 30 December" or "Ended", and one button, "Cancel
-   invite" or "Remove", with the address in its accessible name. An ended row adds: "Check the
-   address, and that they aren't already in another group, before you invite them again."
-3. "Cancel invite" asks once: "Cancel this invite? They won't be able to join with it." Buttons: "Keep
-   invite" (focused) and "Cancel invite" (`destructive`). A second press from the same tap is ignored
-   (`isSameTap`). "Remove" does not ask.
-4. **"Invite an adult"**, a link to `/settings/invite`. With no room, a sentence replaces it: "A group
-   can have 5 adults, counting open invites."
+1. **The admins,** a list: "You, joined 3 December", "Admin, joined 24 December". No address:
+   showing admins each other's address is a new disclosure this row does not need.
+2. **Open invites,** a list: the address, "Works until 30 December" or "Ended", and one button,
+   "Cancel invite" or "Remove", with the address in its accessible name. An ended row adds: "Check
+   the address, and that they aren't already in another group, before you invite them again."
+3. "Cancel invite" asks once: "Cancel this invite? They won't be able to join with it." Buttons:
+   "Keep invite" (focused) and "Cancel invite" (`destructive`). A second press from the same tap is
+   ignored (`isSameTap`). "Remove" does not ask.
+4. **"Invite an adult"**, a link to `/settings/invite`. With no room, a sentence replaces it: "A
+   group can have 5 adults, counting open invites."
 5. "To take an adult out of the group, write to us from the address you sign in with. Until we do,
    they can still see everything." It links the notice's address.
 
-After a cancel, focus moves to the section's heading, which is announced with "Invite cancelled." The
-page keeps one live region: it is lifted out of `AthleteList` to the page.
+After a cancel or a remove, focus moves to the section's heading, and "Invite cancelled." or "Invite
+removed." is announced. "Keep invite" returns focus to the button that asked. The page keeps one
+live region: it is lifted out of `AthleteList` to the page.
 
 ### `/settings/invite`, its own page
 
@@ -339,11 +360,11 @@ header links "Group settings". One `<h1>` per step, focused when the step change
    returns here by a constant path (probe 3). If Clerk will not return here, the words say where the
    adult lands.
 2. **The form.** "For another adult, 18 or older. Athletes don't need an invite: they use a phone
-   you're signed in on." One field, "Their Google email address", hint: "The exact address they sign in
-   to Google with. If they're already in another mat-plan group, the invite won't work." `<form
-noValidate>`, `type="email"`, `autocomplete="off"`, `autocapitalize="none"`, `spellcheck="false"`,
-   `enterKeyHint="next"`. Error, tied to the field: "Enter a full email address, like name@gmail.com."
-   Button: "Continue".
+   you're signed in on." One field, "Their Google email address", hint: "The exact address they sign
+   in to Google with. If they're already in another mat-plan group, the invite won't work."
+   `<form noValidate>`, `type="email"`, `autocomplete="off"`, `autocapitalize="none"`,
+   `spellcheck="false"`, `enterKeyHint="next"`. Error, tied to the field: "Enter a full email
+   address, like name@gmail.com." Button: "Continue".
 3. **Confirm.** The address alone on its line, then:
    - "Check every letter. If it's someone else's address, that person can join."
    - "They'll be an admin, like you. They can see, change and download every athlete's training and
@@ -354,78 +375,90 @@ noValidate>`, `type="email"`, `autocomplete="off"`, `autocapitalize="none"`, `sp
 
    Buttons: "Send invite", "Change address" (focuses the field, address kept).
 
-4. **Sent.** "Invite ready for sam@example.com. It works until 30 December. Now send them this message,
-   so they know it's from you:" and the message, visible, with "Share message" (the phone's share
-   sheet, else copy): _"I've invited you to our group on mat-plan, Home. Go to www.mat-plan.dev and
-   sign in with Google as sam@example.com by 30 December. If you get an email invitation, open that
-   first."_ Probe 4 settles the last sentence. The message holds no secret: only that account can use it.
+4. **Sent.** "Invite ready for sam@example.com. It works until 30 December. Now send them this
+   message, so they know it's from you:" and the message, visible, with "Share message" (the phone's
+   share sheet, else copy): _"I've invited you to our group on mat-plan, Home. Go to
+   www.mat-plan.dev and sign in with Google as sam@example.com by 30 December. If you get an email
+   invitation, open that first. If you're already in another group on mat-plan, tell me: this invite
+   won't work."_ Probe 4 settles the sentence about the email. The message holds no secret: only
+   that account can use it.
 
-| Refusal            | Words (a focused callout; the typed address stays)                                                                                 |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `confirm_again`    | "Nothing was sent. It's been more than 10 minutes since you signed in. Copy the address, then sign in again." The button of step 1 |
-| `unsure`           | "We couldn't finish sending. Try again: they won't get two emails."                                                                |
-| `is_member`        | "That's your own address."                                                                                                         |
-| `group_full`       | "A group can have 5 adults, counting open invites. Cancel one first."                                                              |
-| `deletion_pending` | "This group is being deleted, so nobody new can be invited."                                                                       |
-| the hourly limit   | "That's 5 invites in an hour. Try again later."                                                                                    |
-| `busy`, `retry`    | "Try again in a minute."                                                                                                           |
+| Refusal                                          | Words (a focused callout; the typed address stays)                                                                                      |
+| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
+| `confirm_again`                                  | "Sign in again to finish this invite. It's been more than 10 minutes since you signed in. Copy the address first." The button of step 1 |
+| `unsure`                                         | "We couldn't finish sending. Try again: they won't get two emails."                                                                     |
+| `already_invited`                                | "Another admin already invited this address. That invite works until 30 December."                                                      |
+| `is_member`                                      | "That's your own address."                                                                                                              |
+| `group_full`                                     | "Your group has no room for another adult. It can have 5, counting open invites."                                                       |
+| `deletion_pending`                               | "This group is being deleted, so nobody new can be invited."                                                                            |
+| the hourly limit                                 | "That's 5 invites in an hour. Try again later."                                                                                         |
+| `busy`, `retry`, or the limiter can't be reached | "Try again in a minute."                                                                                                                |
 
 ### `/p`, signed in, in no group, with an invite
 
 1. `<h1>` "Join a group", with "Signed in as …" under it.
-2. "**parent@example.com** invited you to join their group, “Home”. If you don't know this address, or
-   weren't expecting this, decline." With several: a `<fieldset>`, "Which group do you want to join?",
-   each option "“Home”, invited by parent@example.com". Nothing is selected. Join or Decline with no
-   choice shows an error on the group and focuses the first option.
+2. "**parent@example.com** invited you to join their group, “Home”. If you don't know this address,
+   or weren't expecting this, decline." With several: a `<fieldset>`, "Which group do you want to
+   join?", each option the sender's address first, then the group's name on its own quieter line, in
+   quotes. The name is text another adult chose, so it never comes before the address or shares its
+   line. Nothing is selected. Join or Decline with no choice shows an error on the group and focuses
+   the first option.
 3. "You'll be an admin. You'll be able to see, change and download every athlete's training and
-   weigh-ins, invite other adults and ask to delete the group. Everyone using a phone signed in to this
-   group will see what you add, and the person who runs mat-plan can see everything in the database."
+   weigh-ins, invite other adults and ask to delete the group. Everyone using a phone signed in to
+   this group will see what you add, and the person who runs mat-plan can see everything in the
+   database."
 4. "That admin gave us your email address so you could join, and the group's admins can see it. We
-   delete our copy when you join or decline, or within about three weeks. Clerk, which runs sign-in,
-   keeps your email address, name and profile picture with your account. If you join, we keep which
-   version of the statement below you ticked, and when." With the notice's link.
-5. The 13+ checkbox, unticked, with the shared wording. Its error: "You can join only if this is true.
-   If it is, tick the box."
+   delete the copy kept with an invite when you join or decline it, or within about three weeks.
+   Clerk, which runs sign-in, keeps your email address, name and profile picture with your account.
+   If you join, we keep which version of the statement below you ticked, and when." With the
+   notice's link.
+5. The 13+ checkbox, unticked, with the shared wording. Its error: "You can join only if this is
+   true. If it is, tick the box."
 6. "You can be in one group at a time, and you can't leave or switch in the app yet."
 7. "Join group", then "Decline", quieter. Decline asks once, naming the group: "Decline this invite?
-   You'd need a new one to join." Buttons: "Go back" (focused), "Decline invite".
-8. With a create admission: "Set up my own group instead", a link to `/p?setup=1`, whose screen links
-   back to the invite and says: "If you set up your own group, you can't join Home afterwards."
+   You'd need a new one to join." Buttons: "Go back" (focused, and it returns focus to "Decline"),
+   "Decline invite".
+8. With a create admission: "Set up my own group instead", a link to `/p?setup=1`, whose screen
+   links back to the invite and says: "If you set up your own group, you can't join Home
+   afterwards."
 
-| Outcome                               | What the adult sees                                                                                                                                                      |
-| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Joined                                | `/p`, with a focused line that outlives the join screen: "You've joined Home. Tap an athlete to see or log their training. To log your own, add yourself as an athlete." |
-| Declined                              | The next invite, setup, or "No group for this account", its heading focused                                                                                              |
-| `not_linked`, `not_found`             | A callout in place of the form: "This invite has changed or ended." Button "Check for invites", a full load                                                              |
-| `in_another_group`                    | "You're already in a group, so you can't join this one. To switch, write to the address in the privacy notice."                                                          |
-| `statement_outdated`                  | A full load, as setup does                                                                                                                                               |
-| `retry`, or a sender Clerk can't name | "Try again in a minute." The tick is kept                                                                                                                                |
+| Outcome                               | What the adult sees                                                                                                                                                                                                            |
+| ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Joined                                | `/p`, with a focused line that outlives the join screen: "You've joined Home. Tap an athlete to see or log their training. To log your own, add yourself as an athlete." With no athletes yet, the middle sentence is left out |
+| Declined                              | The next invite, setup, or "No group for this account", its heading focused                                                                                                                                                    |
+| `not_linked`, `not_found`             | A callout in place of the form: "This invite has changed or ended." Button "Check for invites", a full load                                                                                                                    |
+| `in_another_group`                    | "This account is still linked to another group, which may have been deleted, so it can't join this one. To change that, write to the address in the privacy notice."                                                           |
+| `statement_outdated`                  | A full load, as setup does                                                                                                                                                                                                     |
+| `retry`, or a sender Clerk can't name | "Try again in a minute." The tick is kept                                                                                                                                                                                      |
 
-**For 14 days after a join, `/p` tells everyone in the group but the new admin:** "A new admin joined
-this group on 24 December. Not expecting it? See Settings." It is worked out on read and stores nothing.
+**For 14 days after a join, `/p` tells everyone in the group but the new admin:** "A new admin
+joined this group on 24 December. Not expecting it? See Settings." Two or more: "2 new admins joined
+this group, the latest on 24 December." The group's earliest membership never counts as a join. It
+is worked out on read and stores nothing.
 
 **"No group for this account"** changes one sentence to: "If someone invited you, ask which Google
 address they used, and when. An invite works for 7 days, and they can send a new one." The setup
 form's name hint adds "People you invite will see this name." `/settings` and `/p/new` send an adult
 with a live invite to `/p`.
 
-**At 360px** the shell leaves 328px. A radio option's text gets 276px, so a 60-character name wraps to
-two or three lines. A bordered invite row leaves 294px, and its one button fits on its own line. Every
-target is at least 44px tall.
+**At 360px** the shell leaves 328px. A radio option's text gets 276px, so a 60-character name wraps
+to two or three lines. A bordered invite row leaves 294px, and its one button fits on its own line.
+Every target is at least 44px tall.
 
 ## The six PRs
 
-Each is strict. Lens lists follow "Review by risk"; the screens' three-lens UX panel ran on this plan.
+Each is strict. Lens lists follow "Review by risk"; the screens' three-lens UX panel ran on this
+plan.
 
 ### PR 1 — `db`: invites get a public id, a sender and one live row per address
 
-| Path                                                                                           | Change | What & why                                                                                                                                                |
-| ---------------------------------------------------------------------------------------------- | ------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/db/src/schema.ts` + generated migration                                              | EDIT   | J1, with `lock_timeout`, the written Squawk reasons for the indexes, the CHECK and the FK, and the pre-flight count. The docblock's "No `public_id`" goes |
-| `packages/db/src/erasure/graph.ts`                                                             | EDIT   | Admissions are deleted before members, which they now reference                                                                                           |
-| `packages/db/scripts/verify/{setup,schema,admissions,erasure}.ts`, `corrections/admit.test.ts` | EDIT   | Every fixture that inserts an unused join gains the two values; the pinned column list; new proofs for each constraint                                    |
-| `packages/db/scripts/mutations/`                                                               | EDIT   | One patch per constraint; the patches whose context moved are cut again and still go red                                                                  |
-| `docs/privacy/data-inventory.md`, `docs/architecture.md`                                       | EDIT   | The two columns; the ERD                                                                                                                                  |
+| Path                                                                                                         | Change | What & why                                                                                                                                                                                             |
+| ------------------------------------------------------------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/db/src/schema.ts` + generated migration                                                            | EDIT   | J1, with `lock_timeout`, the written Squawk reasons for the indexes, the CHECK and the FK, and the pre-flight count. The docblock's "No `public_id`" goes                                              |
+| `packages/db/src/erasure/graph.ts`                                                                           | EDIT   | Admissions are deleted before members, which they now reference                                                                                                                                        |
+| `packages/db/scripts/verify/{setup,schema,admissions,erasure,test-database}.ts`, `corrections/admit.test.ts` | EDIT   | Every fixture that inserts an unused join gains the two values (`admitForCase` serves the web suite's case table, so it also seeds the sender); the pinned column list; new proofs for each constraint |
+| `packages/db/scripts/mutations/`                                                                             | EDIT   | One patch per constraint; the patches whose context moved are cut again and still go red                                                                                                               |
+| `docs/privacy/data-inventory.md`, `docs/architecture.md`                                                     | EDIT   | The two columns; the ERD                                                                                                                                                                               |
 
 ### PR 2 — `feat(db)`: joining and declining, with no screen
 
@@ -466,70 +499,79 @@ Live at once, and shown to nobody until an invite exists.
 
 ### PR 5 — `feat(web)`: Settings shows a group's adults and open invites
 
-| Path                                                                                   | Change   | What & why                                                          |
-| -------------------------------------------------------------------------------------- | -------- | ------------------------------------------------------------------- |
-| `apps/web/lib/dal/invites.ts`                                                          | NEW      | The list DTOs (join dates; id, address, expiry), owner only; cancel |
-| `apps/web/app/settings/{page,adults}.tsx`, `invite-actions.ts` + registry, copy, tests | EDIT/NEW | The section, without its invite link; the lifted live region        |
-| `apps/web/app/p/page.tsx`                                                              | EDIT     | The 14-day line                                                     |
-| `docs/privacy/{notice,data-inventory}.md`                                              | EDIT     | A group's members can see when each admin joined                    |
+| Path                                                                                   | Change   | What & why                                                                                                  |
+| -------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------- |
+| `apps/web/lib/dal/invites.ts`                                                          | NEW      | The list DTOs (join dates; id, address, expiry), owner only; cancel                                         |
+| `apps/web/app/settings/{page,adults}.tsx`, `invite-actions.ts` + registry, copy, tests | EDIT/NEW | The section, without its invite link; the lifted live region; preview-harness states at 360px and 200% text |
+| `apps/web/app/p/page.tsx`                                                              | EDIT     | The 14-day line                                                                                             |
+| `docs/privacy/{notice,data-inventory}.md`                                              | EDIT     | A group's members can see when each admin joined                                                            |
 
 ### PR 6 — `feat(web)`: an admin can invite an adult
 
 Turns inviting on. **Gates:** the member-removal correction on `main` (J9), the probe's five answers
-(J5), and the notice's edits in this PR.
+(J5), the notice's edits in this PR, and the line in Clerk's email, ticked off in the runbook's
+Clerk checklist.
 
-| Path                                                        | Change | What & why                                                                                                    |
-| ----------------------------------------------------------- | ------ | ------------------------------------------------------------------------------------------------------------- |
-| `apps/web/app/settings/invite/` + actions, copy, tests      | NEW    | § Screens. Order: Sentry wrapper, `enterMutation`, owner, recent sign-in, invite limit, zod, DAL              |
-| `apps/web/components/profiles/sign-out.tsx` + test, sign-in | EDIT   | The return path, a constant through `safeInternalPath`; shared with the Admit screen, which promises the same |
-| `apps/web/lib/rate-limit.ts`                                | EDIT   | J7                                                                                                            |
-| `docs/privacy/{notice,data-inventory}.md`, `SECURITY.md`    | EDIT   | The list below                                                                                                |
-| `docs/runbooks.md`, `docs/beta/tester-guide.md`, ADR 0010   | EDIT   | The by-hand step retired; how to invite; `confirm_again`, unless the Admit screen added it                    |
+| Path                                                        | Change | What & why                                                                                                                                                              |
+| ----------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/app/settings/invite/` + actions, copy, tests      | NEW    | § Screens. Every step and refusal in the preview harness, at 360px and 200% text. Order: Sentry wrapper, `enterMutation`, owner, recent sign-in, invite limit, zod, DAL |
+| `apps/web/components/profiles/sign-out.tsx` + test, sign-in | EDIT   | The return path, a constant through `safeInternalPath`; shared with the Admit screen, which promises the same                                                           |
+| `apps/web/lib/rate-limit.ts`                                | EDIT   | J7                                                                                                                                                                      |
+| `docs/privacy/{notice,data-inventory}.md`, `SECURITY.md`    | EDIT   | The list below                                                                                                                                                          |
+| `docs/runbooks.md`, `docs/beta/tester-guide.md`, ADR 0010   | EDIT   | The by-hand step retired; how to invite; `confirm_again`, unless the Admit screen added it                                                                              |
 
-**`household-claim` keeps one use: a restored group's owner.** § Delta 10 item 4 sends a second adult,
-a re-added member and an adult with a new Google account through an invite, so each ticks. The runbook
-says so, and `MANUAL-1` A3 closes.
+**`household-claim` keeps one use: a restored group's owner.** § Delta 10 item 4 sends a second
+adult, a re-added member and an adult with a new Google account through an invite, so each ticks.
+The runbook says so, and `MANUAL-1` A3 closes.
 
-**What the notice and inventory say today that this row makes false,** each edited in the PR that does
-it: "never asks you to type an email address"; the invited address kept "until you set up your group";
-"When the maintainer invites you" and its 30 days; Clerk holds it "from the invitation"; "no page shows
-your data to anyone outside your group" (an invited adult sees the sender's address and the group's
-name); the retention table; rate limiting's "Minutes"; "joining one is not built"; the deletion
-section. In the inventory: "an adult the maintainer invited", "no screen shows it", "never leaves the
-server". Clerk's invitation email gets one line, set by hand in its dashboard: who gave the address, for
-how long, and the notice's link.
+**What the notice and inventory say today that this row makes false,** each edited in the PR that
+does it: "never asks you to type an email address"; the invited address kept "until you set up your
+group"; "When the maintainer invites you" and its 30 days; Clerk holds it "from the invitation"; "no
+page shows your data to anyone outside your group" (an invited adult sees the sender's address and
+the group's name); the retention table; rate limiting's "Minutes"; "joining one is not built"; the
+deletion section. In the inventory: "an adult the maintainer invited", "no screen shows it", "never
+leaves the server". The notice's account of the Clerk read changes with PR 4: today it says the app
+uses only your own address, and only to compare. The sentence on error reports changes with PRs 2
+and 3, for J5's events, and the inventory's rate-limit row with PR 6.
+
+Clerk's invitation email gets one line, set by hand in its dashboard and true for the operator's
+invitations too: "Someone who runs or belongs to a mat-plan group gave us your address so you could
+join", with the notice's link. An address that already has an account gets no email, and the notice
+says so.
 
 ## Tests
 
 - **Boundary, each action:** no session; a signed-in non-owner (`member`, made by fixture); a stale
   sign-in (send); a bad body; an extra `householdId` key. No Clerk call and no write in each.
-- **Isolation:** another group's `inviteId` to cancel is `not_found`. Another address's `inviteId` to
-  join or decline changes nothing.
+- **Isolation:** another group's `inviteId` to cancel is `not_found`. Another address's `inviteId`
+  to join or decline changes nothing.
 - **One answer:** an address with an account, without one, with a pending invitation, and as a
   secondary address give byte-identical sends; unknown, cancelled, expired, used and mismatched
   invites give one answer at join.
-- **Join, in `db:verify`:** the membership is in the admission's household, an owner, with the version
-  and time; the address and sender are cleared; no household is made; a soft-deleted household, a
-  removed sender and a pending deletion each refuse; the same `clientId` with another `inviteId` is not
-  a replay; a spent `clientId` is `not_found`; setup's action does not answer for a join. One mutation
-  patch per conjunct.
-- **Races, in `db:concurrency`:** **a cancel that commits between the join's `BEGIN` and its `UPDATE`**
-  (ordering whole calls cannot fail on this); join against join; join against setup for an adult with
-  both; join against the household's soft delete; send against send at the last free place; send
-  against the sender's removal; send against the erase.
-- **Sending, with a fake Clerk:** each row of J3's table; every refusal asks Clerk nothing about the address; a crash or
-  timeout at Clerk, then a retry, sends one email and leaves one row; a cancel whose second half runs
-  after a new invite for the address leaves that invite alone; another unused admission keeps the
-  invitation; admit then invite, and invite then admit, both work.
+- **Join, in `db:verify`:** the membership is in the admission's household, an owner, with the
+  version and time; the address and sender are cleared; no household is made; a soft-deleted
+  household, a removed sender and a pending deletion each refuse; the same `clientId` with another
+  `inviteId` is not a replay; a spent `clientId` is `not_found`; setup's action does not answer for
+  a join. One mutation patch per conjunct.
+- **Races, in `db:concurrency`:** **a cancel that commits between the join's `BEGIN` and its
+  `UPDATE`** (ordering whole calls cannot fail on this); join against join; join against setup for
+  an adult with both; join against the household's soft delete; send against send at the last free
+  place; send against the sender's removal (a soft delete under the household lock, until the
+  correction exists); send against the erase.
+- **Sending, with a fake Clerk:** each row of J3's table; every refusal asks Clerk nothing about the
+  address; a crash or timeout at Clerk, then a retry, sends one email and leaves one row; a cancel
+  whose second half runs after a new invite for the address leaves that invite alone; another unused
+  admission keeps the invitation; admit then invite, and invite then admit, both work, and an invite
+  never moves a create admission's expiry or its invitation.
 - **Purge and erasure:** a join is due at 7 days and a create is not; a due join's address is never
   printed; the erase refuses with an open invite and passes after `--remove --household`; another
   group's invite to the same address stays.
-- **Privacy:** an address in a Clerk error, in the outgoing request's breadcrumb, URL-encoded, or in a
-  zod refusal reaches no event or log line.
-- **e2e:** the screens' states through the preview harness, and Settings with invites seeded into the
-  throwaway database. The full path needs a real Clerk session, and faking a verified address would
-  widen the test bypass in production code. So it is proved by the database suites and one real invite
-  on the development instance, before PR 6 merges.
+- **Privacy:** an address in a Clerk error, in the outgoing request's breadcrumb, URL-encoded, or in
+  a zod refusal reaches no event or log line.
+- **e2e:** the screens' states through the preview harness, and Settings with invites seeded into
+  the throwaway database. The full path needs a real Clerk session, and faking a verified address
+  would widen the test bypass in production code. So it is proved by the database suites and one
+  real invite on the development instance, before PR 6 merges.
 
 ## The gate 2 rules for an invite, one by one
 
@@ -553,10 +595,11 @@ _(maintainer, 2026-12-16.)_
 
 ## Shared work
 
-- **With the Admit screen** (`beta1-admit-screen.md`, a draft not yet on `main`): its PR 1 (port, lock)
-  comes before this row's PR 1 and PR 3, since all three edit `corrections/admit.ts` and its tests. Its
-  PR 2 brings `hasRecentSignIn` and the probe. If this row starts first it does that work, with
-  § Delta 9 item 1's conditions: no address in a log, an error keeps only its status and code.
+- **With the Admit screen** (`beta1-admit-screen.md`, a draft not yet on `main`): its PR 1 (port,
+  lock) comes before this row's PR 1 and PR 3, since all three edit `corrections/admit.ts` and its
+  tests. Its PR 2 brings `hasRecentSignIn` and the probe. If this row starts first it does that
+  work, with § Delta 9 item 1's conditions: no address in a log, an error keeps only its status and
+  code.
 - **With `DEL-1`:** the recent-sign-in check, counted once, and J8's rule.
 - **With `PURGE-1`:** J4 changes the predicate it counts by, and nothing in its route.
 - **With gate 2:** its Member role changes `joinScope`'s one role and the confirm step's words.
@@ -568,9 +611,10 @@ _(maintainer, 2026-12-16.)_
 - **An outsider joins through an admin's phone.** Noticed, not prevented (J5).
 - **One admit lock for the instance.** Two sends at once: the second is told to try again. Fine for
   3–5 families; the widening past that revisits it.
-- **The recent-sign-in claim changes in a Clerk update.** Sending stops. Cancelling and joining work.
-- **Rollback:** remove the invite route and nobody can invite. Open invites still work or expire. The
-  migration is additive and stays.
+- **The recent-sign-in claim changes in a Clerk update.** Sending stops. Cancelling and joining
+  work.
+- **Rollback:** remove the invite route and nobody can invite. Open invites still work or expire.
+  The migration is additive and stays.
 
 ## Out of scope
 
@@ -580,14 +624,16 @@ join (`INVITE-1`); a second group for one adult (`ID-1`); an athlete's own login
 
 ## Needs a decision
 
-1. **Is a fresh Google sign-in enough to invite an adult in Beta 1?** It does not stop someone holding
-   an admin's unlocked phone; the group would notice afterwards, not be protected beforehand.
-   Recommended: yes for Beta 1's few families, and revisit before the Pilot. Better needs a second
-   sign-in method for every admin.
-2. **Does the member-removal correction gate inviting?** Recommended: yes, as its own row before PR 6.
-3. **May an invited adult see the email address of the admin who invited them?** Recommended: yes, and
-   the admin is told before sending. The cost: a mistyped address shows it to a stranger. Without it,
-   the invited adult has only a group name, usually "Home". This one settles PR 1's migration.
+1. **Is a fresh Google sign-in enough to invite an adult in Beta 1?** It does not stop someone
+   holding an admin's unlocked phone; the group would notice afterwards, not be protected
+   beforehand. Recommended: yes for Beta 1's few families, and revisit before the Pilot. Better
+   needs a second sign-in method for every admin.
+2. **Does the member-removal correction gate inviting?** Recommended: yes, as its own row before
+   PR 6.
+3. **May an invited adult see the email address of the admin who invited them?** Recommended: yes,
+   and the admin is told before sending. The cost: a mistyped address shows it to a stranger.
+   Without it, the invited adult has only a group name, usually "Home". This one settles PR 1's
+   migration.
 4. **May an admin cancel an invite without a fresh sign-in?** Gate 2's rule covers an invite's whole
    life. Recommended: yes, since cancelling only takes access away.
 
@@ -605,15 +651,14 @@ join (`INVITE-1`); a second group for one adult (`ID-1`); an athlete's own login
 ## Review-response log (adversarial panel)
 
 Lenses: `ux-reviewer` ×3, `security-reviewer`, `privacy-reviewer`, `correctness-reviewer`, and one
-external read (another vendor's model, read-only, at `306442a04`). `db-safety-reviewer` is owed on PR
-1's diff.
+external read (another vendor's model, read-only, at `306442a04`). `db-safety-reviewer` is owed on
+PR 1's diff.
 
 ### Round 1
 
-> Panel cost: interaction 143k · 2m05s, accessibility 141k · 1m53s, trust 158k · 2m16s, security 175k ·
-> 8m32s, privacy 163k · 6m34s, correctness 184k · 8m57s.
-> Models: high-stakes auth, write path and privacy · security, privacy, correctness: fable; UX ×3:
-> frontmatter default.
+> Panel cost: interaction 143k · 2m05s, accessibility 141k · 1m53s, trust 158k · 2m16s, security
+> 175k · 8m32s, privacy 163k · 6m34s, correctness 184k · 8m57s. Models: high-stakes auth, write path
+> and privacy · security, privacy, correctness: fable; UX ×3: frontmatter default.
 
 | #   | Lens                                      | Critique (short)                                                                      | Verdict      | Resolution                                                                                                                                          |
 | --- | ----------------------------------------- | ------------------------------------------------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -655,5 +700,25 @@ external read (another vendor's model, read-only, at `306442a04`). `db-safety-re
 | 36  | Interaction                               | Gate inviting on showing and renaming the group                                       | **rejected** | The sender's address identifies the group; confirm shows the name                                                                                   |
 | 37  | Accessibility                             | Focus, announcements, confirm buttons, field errors, identical options, tested states | **accepted** | § Screens; PRs 4 and 5                                                                                                                              |
 
-NITs taken: distinct button names, name wrapping, the notice's true maximum, the encoded-address test,
-the counted rows, the tester guide's wording. Not taken: a list of refused addresses (J8).
+### Fix re-check
+
+> Panel cost: correctness 98k · 2m48s, security 78k · 1m50s, privacy 76k · 1m02s, UX 67k · 1m06s.
+
+Each lens read only the fixes to its findings. Everything else was closed or its rejection accepted.
+
+| #   | Lens          | What was still open                                                                       | Verdict      | Resolution                                               |
+| --- | ------------- | ----------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------- |
+| 38  | UX (blocking) | The 14-day line could name the group's founder                                            | **accepted** | § Screens: the earliest membership never counts          |
+| 39  | UX (blocking) | Inviting an address another admin invited showed the wrong sender and date                | **accepted** | J3: `already_invited`, and `ok` carries the row's expiry |
+| 40  | UX (blocking) | "You're already in a group" is false for a deleted one                                    | **accepted** | § Screens                                                |
+| 41  | UX            | Focus after "Keep", "Go back" and "Remove"; words after `unsure`, when full, when limited | **accepted** | § Screens, J3                                            |
+| 42  | Correctness   | How the app holds the lock across a Clerk call                                            | **accepted** | J3 names the Admit plan's holder transaction             |
+| 43  | Correctness   | A shared join fixture was missing from PR 1; `used_at`'s clock was unstated               | **accepted** | PR 1, J2 step 5                                          |
+| 44  | Security      | Removing an admin mid-send could leave an address at Clerk                                | **accepted** | J9                                                       |
+| 45  | Security      | A group's name could imitate the sender's address                                         | **accepted** | § Screens: the address first, the name quieter and apart |
+| 46  | Security      | An invite could replace the operator's own invitation                                     | **accepted** | J3's table                                               |
+| 47  | Security      | Cancel and invite in a loop sends a stranger 5 emails an hour                             | **filed**    | Tech debt, for the Pilot                                 |
+| 48  | Privacy       | Events, the Clerk read and Clerk's email line were missing from the notice's list         | **accepted** | PR 6's list and gates; J1 fixes which address is shown   |
+
+NITs taken: distinct button names, name wrapping, the notice's true maximum, the encoded-address
+test, the counted rows, the tester guide's wording. Not taken: a list of refused addresses (J8).
