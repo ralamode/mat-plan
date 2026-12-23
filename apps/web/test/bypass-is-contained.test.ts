@@ -127,16 +127,17 @@ describe('the test session bypass is contained (AUTH-1 1c-3a)', () => {
 
   it('the principal module reads it for three answers and no fourth', () => {
     // Who the user is, the athlete cap, and whether the sign-in is recent. The pin above cannot see
-    // a new effect added inside the one module it allows, so the reads are counted.
+    // a new effect added inside the one module it allows, so the symbol is counted: the import, then
+    // the three reads. The bare symbol, for the reason above.
     const src = code(join(WEB_DIR, READS_PREDICATE));
-    expect(src.match(/\bsessionBypassUserId\(\)/g) ?? []).toHaveLength(3);
+    expect(src.match(/\bsessionBypassUserId\b/g) ?? []).toHaveLength(1 + 3);
   });
 
   it('asks Clerk how old a sign-in is in the principal module alone (JOIN-1)', () => {
     // `hasRecentSignIn()` cuts the window, refuses impersonation and fails closed; a second read of
     // the claim would have to get all three right again.
     const namers = appSources()
-      .filter((f) => /\b(reverification|factorVerificationAge|fva)\b/i.test(code(f)))
+      .filter((f) => /reverification|factorVerificationAge|\bfva\b/i.test(code(f)))
       .map(relative);
     expect(namers).toEqual([READS_PREDICATE]);
   });

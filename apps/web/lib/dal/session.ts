@@ -200,18 +200,21 @@ export async function requireSession(): Promise<{ userId: string }> {
  *   alone is not enough.
  * - **The age is the one in the session token,** in whole minutes, and a token lives about a minute.
  *   So the real limit can run a minute or so past `minutes`.
- * - **An impersonated session (Clerk's `actor`) is never recent:** the person did not sign in.
+ * - **A session opened for the person is never recent:** impersonation (Clerk's `actor`) or an Agent
+ *   Task (`agent`). They did not sign in.
+ * - **It holds only while an old session cannot add a sign-in method or a second factor of its own**
+ *   (`docs/runbooks.md` → "Check the recent sign-in claim").
  *
  * ⚠️ What it proves is that someone completed a sign-in in this browser, not who holds the phone
  * (`.github/SECURITY.md` → Authorization). Clerk labels the option a public beta; it is used because
- * a changed or missing claim fails closed.
+ * a claim the SDK cannot read fails closed.
  */
 export async function hasRecentSignIn(minutes: number = RECENT_SIGN_IN_MINUTES): Promise<boolean> {
   // The local-only test login has no Clerk session to age, and the smoke must reach these forms.
   if (sessionBypassUserId()) return true;
 
   const session = await readAuth();
-  if (!session?.userId || session.actor) return false;
+  if (!session?.userId || session.actor || session.agent) return false;
 
   try {
     return session.has({

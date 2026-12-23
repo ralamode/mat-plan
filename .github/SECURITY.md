@@ -143,17 +143,21 @@ goes false the day a scope lands. Do not read the named exceptions below as perm
   No page uses it yet (`JOIN-1`, [plan](../docs/plans/beta1-join.md) J5). It asks Clerk whether a
   sign-in finished in the last 10 minutes; a caller may ask for less, never more.
   - **What it proves:** someone completed a sign-in in this browser that recently or, once the account
-    has a second factor, passed that factor. It stops an old or stolen session.
+    has a second factor, passed that factor, however old the sign-in. It stops an old or stolen
+    session only while that session cannot add a sign-in method or a second factor of its own.
   - 🔴 **What it does not prove: who is holding the phone.** Google may sign back in with one tap, so
     an athlete with an adult's unlocked phone can pass it. It is not an authorization either: the
     caller still checks the session, the role and the household.
   - **It fails closed.** No session, no keys, a throw, and a missing or malformed age are all "not
-    recent", and so is an impersonated session. Clerk calls this option a public beta, "not
-    recommended for production use"; it is used because a change in it refuses people instead of
-    letting them through. The tests run Clerk's own code on token claims, so an update that changes
-    the claim fails them.
-  - **It rests on Google being the only sign-in method.** Checking the claim, and what to do before
-    adding a method: [runbooks](../docs/runbooks.md) → "Check the recent sign-in claim".
+    recent", and so is a session opened by impersonation or by a Clerk Agent Task. Clerk calls this
+    option a public beta, "not recommended for production use"; it is used because a change in how the
+    SDK reads the claim refuses people instead of letting them through. The tests run Clerk's own code
+    on token claims, so an update that changes that fails them.
+  - ⚠️ **Clerk's server writes the age, and no test sees a change there.** Only the runbook's 11-minute
+    check does.
+  - **It rests on Google being the only sign-in method, with no second factor offered.** Checking the
+    claim, and what to do before adding either: [runbooks](../docs/runbooks.md) → "Check the recent
+    sign-in claim".
 - **The test session bypass is an authentication bypass in production code, contained three ways.**
   `E2E_SESSION_BYPASS_USER_ID` makes `getCurrentUser()` (`apps/web/lib/dal/session.ts`) return a
   synthetic principal before Clerk is asked, so the Playwright smoke and `screenshot:ephemeral` can

@@ -299,6 +299,11 @@ describe('hasRecentSignIn — true only on proof of a recent sign-in (JOIN-1)', 
     expect(await hasRecentSignIn()).toBe(false);
   });
 
+  it('🔴 a session a Clerk Agent Task opened is not a sign-in by that person', async () => {
+    signedInWith({ fva: [0, -1], agt: { id: 'agent_abc', tsk: 'task_abc' } });
+    expect(await hasRecentSignIn()).toBe(false);
+  });
+
   it('no session → false', async () => {
     auth.mockResolvedValue({ userId: null, has: () => true });
     expect(await hasRecentSignIn()).toBe(false);

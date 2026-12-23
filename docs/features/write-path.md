@@ -477,10 +477,15 @@ The shapes those lanes agree on, the fakes and the preview route are
      silently no-ops when it is off — which for an auth bypass means default-OPEN on a real
      deployment. It **refuses at module import**, so a mis-wired deployment fails its build rather
      than promoting and serving. `apps/web/test/bypass-is-contained.test.ts` pins one armer, one
-     reader, two injectors and one disarmer (`playwright.config.ts`, the signed-out e2e server's `''`,
+     reading module (three reads in it), two injectors and one disarmer (`playwright.config.ts`, the signed-out e2e server's `''`,
      `docs/plans/td-signed-out-e2e.md`); `lib/env-session-bypass.test.ts` pins the refusals — including the one
      OPS-1 deliberately allows and this does not (`ALLOW_LIVE_DB` + a remote database, i.e.
      `pnpm dev:prod`).
+   - 🔴 **`hasRecentSignIn()` is always true under that stand-in** (`JOIN-1`), so the smoke proves an
+     action asks it, never that it refuses; `lib/dal/session.test.ts` proves the refusals on Clerk's own
+     code. It shares the file's one `auth()` call with `getCurrentUser()` through the private
+     `readAuth()`, so the fail-closed branch exists once. It authorizes nothing: the caller still
+     checks the session, the role and the household.
    - 🔴 **A page NEVER calls `getHouseholdScope()`** (`AUTH-1` 1c-2). The picker needs to tell "no
      household" from "a household with no athletes yet" — `listProfiles` returns `[]` for both — and
      the obvious patch is to have `p/page.tsx` resolve the scope and branch on it. That puts a
