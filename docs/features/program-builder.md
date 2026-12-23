@@ -488,7 +488,8 @@ flowchart LR
     - **The button acts on the move it was made for** (`run` closes over it, with a `clientId`
       minted once per move); an answer that lands after a newer move refreshes and says nothing.
       **No Move back after a Move back**: its line names the day it left instead.
-    - **The lines say the same day the same way** (`move-copy.ts`): `moveDaySaid` gives "today",
+    - **The lines say the same day the same way** (`move-copy.ts`; the rule is
+      `lib/date.ts`'s `daySaid`, shared with the day page's move line): `moveDaySaid` gives "today",
       "tomorrow" or the date, and `onDaySaid` puts "on" before a date only, never "on today"; a
       line that keeps a workout where it is says "stays set for {day}". After a move home the
       button reads `moveToLabel`: the line's own "today"/"tomorrow", else the date's weekday,
