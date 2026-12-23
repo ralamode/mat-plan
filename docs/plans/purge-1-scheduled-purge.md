@@ -1,542 +1,591 @@
 # PURGE-1 — the waitlist and unused invitations are cleared on a schedule, not by hand
 
-> Backlog: [plan.md](../plan.md#purge-1) row PURGE-1. Branch (this plan):
-> `docs/purge-1-scheduled-purge-plan`. Milestone: [beta-1](../milestones/beta-1.md) → the Gantt's
-> `pg1` bar, which `Invite family 1` waited on until 2026-12-16 (below), beside the `OPS-3` drill.
+> Backlog: [plan.md](../plan.md#purge-1) row PURGE-1. Branch (this refresh):
+> `docs/purge-1-plan-refresh`; the first version was `docs/purge-1-scheduled-purge-plan` (#1042).
+> Milestone: [beta-1](../milestones/beta-1.md) → the Gantt's `pg1` bar, after "Invite family 1".
 >
-> **The PRs:** this plan. PR 1 is the route and its trigger, which delete nothing. PR 2 switches
-> the waitlist clean-up to apply, with the notice, the inventory and the runbook in the same PR
-> (§ The PRs).
-> ⚠️ **Changed 2026-12-16 (maintainer; [G1 spec § Delta 9](../specs/beta-1-g1-first-invited-family.md)):**
-> PR 2 is dropped, because the waitlist half is not built; the entries from before the waitlist
-> closed are cleared once by hand. PR 1 is built after "Invite family 1" and no longer gates it.
-> Q1 is option A. Before PR 1 is built, this plan is re-read for what of the waitlist half it still
-> carries.
-> **No Claude session connects to production, to Clerk's production instance, or to a branch of
-> either.** Every production step is the maintainer's, written out under § Owed by the maintainer.
+> **Refreshed 2026-12-23**, as this plan's 2026-12-16 note asked ("before PR 1 is built, this plan
+> is re-read for what of the waitlist half it still carries"). Four records changed what the job is:
 >
-> _Roadmap alignment (2026-12-11, re-read 2026-12-12): this advances `PURGE-1`, which gated "Invite family
-> 1" (gate 1a) until 2026-12-16. It depends on chunk 2w's admit correction and its purge (`BETA1-G1` K13).
-> `DEL-1`'s erase job and `PRIV-3` item 2's purge window `N` share its trigger when they are built.
-> `SEC-5b` has the same unanswered question about who hears of a failed scheduled run. Checked
-> against the private roadmap: nothing to add here._
+> - **The waitlist half is not built** _(maintainer, 2026-12-16;
+>   [G1 spec § Delta 9](../specs/beta-1-g1-first-invited-family.md) item 6)_. PR 2 is dropped. The
+>   entries from before the waitlist closed are cleared once, by hand.
+> - **Unused admissions follow option A** (the same item): the job reminds, and a person deletes.
+> - **No signed consent form exists** _(maintainer, 2026-12-16; § Delta 10)_, so the form check
+>   leaves the purge. The mailbox check stays (runbooks.md → "Purge expired admissions", step 1).
+> - **Sentry Crons is on the account** _(maintainer, 2026-12-13, the M3 answer)_.
+>
+> What is left is a daily check that counts two numbers and tells a person. It deletes nothing and
+> calls nothing at Clerk. The first version's reason for a GitHub trigger was that a failed run would
+> otherwise reach no one until Sentry Crons was confirmed. Sentry Crons is now confirmed, so § D1
+> moves the trigger to a Vercel cron job: GitHub holds nothing, and there is no public run record.
+> The 2026-12-11 design and its two review rounds are kept below the new round.
+>
+> **No Claude session connects to production, to Clerk's production instance, to Sentry or to
+> Vercel's dashboard.** Every production step is the maintainer's (§ Owed by the maintainer).
+>
+> _Roadmap alignment (2026-12-23): advances `PURGE-1`, now after the invite (G1 spec § Delta 9 item
+> 6). It retires `MANUAL-1` row B2's calendar reminder for unused admissions
+> ([manual-1](../specs/manual-1-what-is-still-done-by-hand.md), the stopgaps table). `DEL-1`'s day-7
+> erase stays the operator's in Beta 1 (§ Delta 9 item 2); automating it is the Pilot's, and its
+> plan decides whether it reuses this scheduler (§ D5). `PRIV-3` item 2's purge window `N` is in the
+> same position. `SEC-5b` asks how a failed scheduled run reaches a person; § D4 answers that for this
+> job only. Nothing here touches identity or the household scope (two counts across every
+> household, no id), so `ID-1`'s keep-open items are untouched. The private roadmap was not read for
+> this refresh; the public rows above are the whole check._
 
 ## Goal
 
-Two stores of email addresses have retention rules that only a person carries out today:
+An unused admission (an invited adult's email address, held until they set up their household) is
+deleted at a weekly clean-up, by hand, once 30 days have passed since it expired (notice "How long we
+keep it", `notice.md:280`; [data inventory](../privacy/data-inventory.md) §8; runbooks.md → "Purge
+expired admissions"). Today a calendar reminder is all that keeps that promise. If the reminder is
+missed, the address is kept longer than the notice says, and nothing tells anyone.
 
-- the waitlist at Clerk, emptied by hand every 30 days;
-- the unused admissions in the database, deleted by hand once 30 days past expiry, from chunk 2w.
+This plan replaces the calendar with a daily check that:
 
-A missed week holds an address longer than the notice says, and nothing would tell anyone. This plan:
+- tells the maintainer, privately, when an admission is due for its purge;
+- raises an alert when one has been due for more than 5 days, before the notice's window closes;
+- raises an alert when the check itself fails or stops running;
+- deletes nothing, never sees an address, and reports no count anywhere.
 
-- makes the waitlist's 30-day clean-up automatic;
-- has the admissions check remind a person when a purge is due;
-- reports a run without saying who was removed or how many;
-- tells a person when a run fails, finds that an earlier run was missed, or stops running.
-
-It is the app's first automated write to production. So most of this plan is about where the job
-runs. The answer is inside the app on Vercel, which already holds the Clerk key and the database. A
-GitHub workflow only starts it, holds one purpose-made secret, and never sees an address.
+The purge itself stays the operator's `admit --purge`, after the mailbox check, exactly as the
+runbook says today. The calendar reminder is retired only once the new reminder has been seen to
+arrive (§ Owed, M5).
 
 ## Acceptance
 
-**Verbatim, from [plan.md](../plan.md#purge-1) row PURGE-1** (the title, the decision and the
-dependency; the six open questions are answered one by one in § Decisions):
+**Verbatim, from [plan.md](../plan.md#purge-1) row PURGE-1** (its title, its decision, and the
+2026-12-16 change):
 
 > **PURGE-1 — the waitlist and unused invitations are cleared on a schedule, not by hand.**
-> _(maintainer, 2026-12-11; Beta 1, before the first invite.)_
 >
 > - **Decided** _(maintainer, 2026-12-11)_: the scheduled parts of the two clean-ups become a job.
 >   Nothing else is decided.
-> - **Depends on** the admit correction's purge (chunk 2w): the job runs that purge on a schedule
->   and adds no second delete path for admissions. Clerk's waitlist removal goes through Clerk's
->   Backend API, which nothing in the repo calls for the waitlist today. Confirm the call against
->   the installed version before planning.
+> - ⚠️ _Changed 2026-12-16 (maintainer):_ off the invite's path. PR 1, the scheduler, is built after
+>   the invite. Open item 3 (the plan's Q1) is option A: the job reminds and a person deletes.
+>   Until PR 1 ships, unused admissions are a calendar reminder.
 
-**Done when:**
+The waitlist's scheduled part is not built (§ Delta 9 item 6). So the job's scheduled part is the
+admissions reminder alone.
 
-1. **A Route Handler on Vercel runs the clean-up. A daily GitHub workflow only `POST`s to it.** The
-   workflow has no checkout, no install and one secret: the bearer that the route checks. Neither the
-   Clerk key nor an address ever reaches GitHub.
-2. **The route's public answer is `{ ok, mode, cutoff }` and nothing else.** The public log and
-   the failure issue carry the mode, the cutoff date and pass or fail, never a count and never which
-   check failed (§ D4). The counts go only to Vercel's private log; which check failed goes there
-   and to Sentry, as fixed text.
-3. **The waitlist clean-up** (§ D2):
-   - It removes every `pending` waitlist entry created before the current 30-day boundary. It
-     deletes and never rejects, and it reads the removal back.
-   - It fails when a non-pending entry from before the boundary exists, so a person removes it.
-   - It fails when an entry should have been removed more than 2 days ago.
-4. **Admissions: the route counts and reminds. A person still deletes** (§ Needs a decision Q1,
-   recommendation A):
-   - when an admission is due for its purge, the route sends a private Sentry reminder, with fixed
-     text and no count;
-   - when one has been due for more than 9 days, the run fails.
-     The route has no admissions delete path.
-5. **A red run opens or comments on one issue.** It uses the existing `open-or-comment-issue.sh`,
-   with fixed text and a run link. **A run that never happens is caught too:** the route checks in to
-   a Sentry cron monitor (if the plan has it; M3), or else a second workflow that fails when the
-   job has had no green run in 3 days (§ D4).
-6. **PR 1 deletes nothing:** a committed `WAITLIST_PURGE_APPLIES = false` holds, and a test pins it.
-   PR 2 flips it in the same commit as the notice, the inventory and the runbook. That happens after
-   the maintainer has watched at least one green dry run.
-7. **The docs ride with each PR** (§ D6). PR 1 carries the trigger secret's SECURITY.md entry and
-   its inventory §7 line. PR 2 carries the retention wording.
+**Done when (PR 1):**
 
-## What the installed Clerk SDK offers (confirmed, as the row asks)
-
-`@clerk/nextjs` 7.11.0 pins `@clerk/backend` 3.36.0 (`pnpm-lock.yaml`). Its `WaitlistEntryAPI`
-(`dist/api/endpoints/WaitlistEntryApi.d.ts`, read on 3.33.1, the copy installed in the main
-checkout) offers the following. PR 1 re-reads it on 3.36.0 and records any difference.
-
-- `list({ status, orderBy, limit, offset, query })`, paginated and newest first by default.
-  `WaitlistEntryStatus` is `'pending' | 'invited' | 'completed' | 'rejected'`. An entry carries an
-  `invitation` field.
-- `delete(id)`: **"Deletes the given pending waitlist entry."** Only `pending` is named.
-- `reject(id)`, which keeps the entry, and its address, at Clerk. **The route never calls it.**
-- `invite(id)`, which makes an `invited` entry. That is a real state, so § D2 handles it.
-
-The route calls these through the app's own Clerk client (`clerkClient()`), so it uses the
-installed SDK. No second copy of the wire format exists. What `delete` does to a non-pending entry,
-and whether the dashboard's "remove" is the same call, are not in the types. Step M1 reads that on
-the instance, privately.
+1. **A Vercel cron job calls one Route Handler once a day.** `apps/web/vercel.json` gains one `crons`
+   entry. The route answers `GET` only, and only to `Authorization: Bearer <CRON_SECRET>`.
+2. **The route reads two numbers and nothing else:** `countDue` and `countOverdue` from
+   `packages/db/src/queries/setup/purge.ts` (on `main` since #1114). They count with the same predicate
+   that `admit --purge` deletes by, so the reminder and the purge cannot drift. No address, id or
+   row leaves the database.
+3. **Due sends a private reminder.** When at least one admission is due, a Sentry message with
+   fixed text is sent: no count and no id, only the event's own time.
+4. **Overdue fails the run.** When at least one has been due for more than
+   `ADMISSION_OVERDUE_GRACE_DAYS` (5) days, the run's Sentry cron check-in is `error`, and a fixed-text
+   Sentry message says so.
+5. **A run that fails or never happens raises an alert.** A Sentry cron monitor, created by hand before
+   PR 1 merges (M3), alerts on a missed check-in, an `error` check-in and a timeout. The route checks
+   in on every authorized run.
+6. **The public answer is `{ "ok": boolean }` and nothing else,** and nothing about a run is public:
+   no workflow, no issue, no log on GitHub.
+7. **The docs ride with PR 1** (§ D6), and the calendar reminder stays until M5 records the new one
+   working.
 
 ## Decisions
 
-Each one answers one of the row's open questions. A recommendation that changes the notice or a
-recorded rule is listed again under § Needs a decision. Nothing that depends on it is built until it
-is answered.
+### D1. Where it runs: a Vercel cron job calls a Route Handler in the app
 
-### D1. Where it runs: a Route Handler on Vercel, started by a scheduled GitHub workflow
+|                           | **A Vercel cron job (chosen)**                                                                              | A GitHub workflow that `POST`s to the route (the 2026-12-11 plan)                                                         | Vercel Schedules (beta)                                                                                                                                                               |
+| ------------------------- | ----------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Where the secret is       | Vercel's production environment only                                                                        | Vercel and a GitHub environment                                                                                           | Vercel only. A function target has no public URL at all                                                                                                                               |
+| What is public            | Nothing                                                                                                     | Every run's log, and an issue on each failure, on a public repo                                                           | Nothing                                                                                                                                                                               |
+| A failed or missing run   | Sentry's cron monitor (M3: on the account)                                                                  | An issue, plus the same monitor                                                                                           | The same monitor                                                                                                                                                                      |
+| What a PR to it waits for | The lenses. `vercel.json` is not a verifier path, so § D6 adds it to "Review by risk"                       | `.github/workflows/**` is a verifier path (`.github/verifier-paths`), so every new run on the PR waits for the maintainer | The lenses                                                                                                                                                                            |
+| Ways it can stop          | Cron jobs disabled in the dashboard; `CRON_SECRET` unset; the route broken. Each shows as a missed check-in | The same, plus GitHub's 60-day schedule disable                                                                           | The same as chosen                                                                                                                                                                    |
+| Maturity                  | Stable. Vercel calls Cron Jobs "a legacy feature [that] will be migrated to Schedules", with no end date    | Stable                                                                                                                    | Beta ("may change during the beta"). A function target needs `@vercel/schedules` and `experimentalTriggers`, and the docs do not say whether it works in a Next.js App Router project |
 
-**The clean-up runs in the app.** The route is `apps/web/app/api/scheduled/purge/route.ts`, on the
-Node runtime. GitHub Actions only starts it. The workflow is `.github/workflows/scheduled-purge.yml`,
-and it is the app's scheduler. `DEL-1`'s erase job and `PRIV-3`'s purge window `N` will add their own
-`POST` to it later, so the row's "one scheduler rather than three" holds.
+**Chosen: the Vercel cron job.** The GitHub trigger existed so that a failure would reach a person
+before Sentry Crons was confirmed, and to keep the Clerk key off GitHub for the waitlist half. M3
+answered the first, and the second half is no longer built. What the GitHub trigger still costs is a
+second copy of the secret, a public run record and a verifier path. Schedules' function target would
+remove the public URL. It is beta, it needs a new dependency, and its Next.js support is not stated.
+Moving to it later changes `vercel.json` and the guard's header check, not the route's logic
+(§ Out of scope).
 
-|                    | A route on Vercel, POSTed by Actions (chosen)                                                                    | Everything on Actions (round 1's draft, withdrawn)                                 | A Vercel cron alone                           |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | --------------------------------------------- |
-| The Clerk key      | Stays on Vercel, where it already is                                                                             | Copied to GitHub. It is unscoped: it reads every account's email, name and picture | Stays on Vercel                               |
-| Waitlist addresses | Never leave Vercel; the route keeps only `{ id, createdAt, status }`                                             | Cross GitHub's runners about 30 times each to be deleted once                      | Never leave Vercel                            |
-| Admissions         | A count through a server-only DAL module; no delete path (Q1 A)                                                  | A new database role and a credential on GitHub                                     | Same as chosen                                |
-| Reachability       | A public path guarded by one bearer. A leaked bearer can do one thing: run a clean-up that is already due, early | Nothing listens                                                                    | A public path guarded by Vercel's cron secret |
-| Failure reaches us | The existing pattern: a red run opens one issue (`signin-drift.yml`), plus a private Sentry check-in             | The issue only                                                                     | Nothing, until Sentry cron monitors are wired |
-| What GitHub holds  | One secret that can only trigger the route. No personal data                                                     | A production key and a database credential                                         | Nothing                                       |
-| Logs               | Public: booleans and dates. Private: counts, on Vercel                                                           | Public, so counts and timing would show (privacy P1-3)                             | Private                                       |
+**What moving off GitHub gives up, stated:** the GitHub run was a second observer, independent of
+Sentry, that opened an issue when the route answered an error. Here Sentry is the only alert channel.
+Two things cover that: overdue is reported by the check-in's status, which travels on Sentry's cron
+channel and not as an error event, so an exhausted error quota does not silence it (§ D4); and the
+monthly ops review reads the monitor's history (§ D6), as a backstop for a Sentry-side failure.
 
-A Vercel cron alone would also work. It is not chosen because a red run would reach no one until
-Sentry's cron monitors are on the plan (M3), and the repo already has a pattern for failures: the
-issue. The trigger costs one secret that can only start the route.
+**What Vercel's docs say** (read 2026-12-23, `vercel.com/docs/cron-jobs`, `…/manage-cron-jobs`,
+`…/usage-and-pricing`; a platform, so there is no pinned version, and M4 confirms each one on the
+real project):
 
-**The route** (PR 1):
+- a cron job is a `GET` to a path on the **production** deployment; cron jobs never run on previews;
+- when `CRON_SECRET` is set, Vercel sends it as `Authorization: Bearer <CRON_SECRET>`;
+- the schedule is UTC. On Pro, the project's plan (inventory §8's Vercel row), a job runs "within
+  the minute specified"; on Hobby, "within the scheduled UTC hour". The schedule is `0 0 * * *` so
+  that both land at or after the expected time (§ D4);
+- a failed invocation is not retried. Two invocations can overlap, and "cron delivery can also
+  occasionally invoke the same scheduled run more than once";
+- "Disable Cron Jobs" in the dashboard stops every cron job in the project without a deploy.
 
-- **Node runtime, `POST` only, `dynamic`, never cached.** It is not under the sign-in gate (the
-  proxy enforces nothing, `apps/web/proxy.ts:31`). It checks its own bearer:
-  - the compare is constant-time over a fixed length;
-  - the bearer travels in a custom header, `x-purge-trigger`, not `Authorization`, which Clerk's
-    middleware parses on every path the proxy matches (security round 2);
-  - after the compare and before the body is parsed, a limiter of its own runs: a new policy const in
-    `lib/rate-limit.ts`, keyed on a fixed id, allowing a dispatch after the scheduled run (about 4 an
-    hour). Like the app's other limiters it fails open when Upstash is unreachable, so the bearer is
-    the control and the limiter only slows a leaked one;
-  - it **fails closed** with `503` and fixed text when `PURGE_TRIGGER_SECRET` is unset, and with
-    `401` and fixed text on a wrong one.
-- **Input:** an optional JSON body `{ "dryRun": true }`, zod-validated. It can only reduce what the
-  route does. Any other key, or any other value, is a `400`. Nothing else in the request is read.
-- **What it may do is decided by the deployed code,** not by the caller. The waitlist half applies
-  only when the committed constant `WAITLIST_PURGE_APPLIES` is `true` and the body is not
-  `dryRun`. A re-run of an old workflow run after a revert only `POST`s, so it does what the code
-  deployed then does (Codex rollback P1).
-- **The answer** is `200` with `ok`, `mode` (`dry` or `apply`) and `cutoff` (an ISO date), and
-  nothing else. On any failure it is `500` with the same three keys and `ok: false`. The checks
-  behind `ok` (read-back clean, nothing overdue, no non-pending entry, admissions not overdue) and
-  the counts go to one private Vercel log line, and the failed check's name to Sentry as fixed text,
-  never to the answer (privacy round 2).
-  A due admission is not a check: it is normal, so it never makes `ok` false, and it reaches only
-  the Sentry reminder. A thrown error is caught at the top, answered with fixed text, and reported
-  to Sentry with no message from Clerk or the database (§ D4).
+**The route** is `apps/web/app/api/scheduled/admissions-check/route.ts`, on the Node runtime:
 
-**The workflow** (PR 1):
+- **`GET` only, and `export const dynamic = 'force-dynamic'`,** as both existing handlers declare
+  (`app/p/[profileId]/export/route.ts:49`, `app/programs/how-to/[optionId]/route.ts:22`), and as
+  `app/tenancy-is-not-cached.test.ts:64-79` requires of every `route.ts`. A `HEAD` that Next answers
+  from `GET` runs the same guard first, so it does nothing a `GET` cannot.
+- **The guard runs first**, before any database or Sentry call, and its refusal is returned (§ D3).
+- **The work:** one `now = new Date()`, read once from the function's clock and passed to both
+  `countDue(db, { now })` and `countOverdue(db, { now, graceDays })`, so both counts use the same
+  instant. The admit correction reads the database's clock; the skew between the two is seconds,
+  against thresholds of days. Both are reads through the app's runtime database role, the one role
+  the app has (no migration creates another), which already reads `admissions` at setup
+  (`apps/web/lib/dal/setup/setup.ts:203-205`, `holdsEligibleCreateAdmission`).
+- **The answer:** `200 { "ok": true }` when nothing is overdue, `500 { "ok": false }` when something
+  is overdue or anything threw. Due alone is normal, so it answers `ok: true`.
+- **Every error is caught at the top,** answered with the same fixed body, and reported to Sentry
+  as one fixed category (`'database'` when the DAL threw, `'unexpected'` otherwise), never the
+  error's `message`, `cause` or `name`. A database error can quote a value, and a name is any string.
 
-```yaml
-on:
-  schedule:
-    - cron: '17 0 * * *'   # daily, 00:17 UTC: just after the boundary, off the hour
-  workflow_dispatch:
-    inputs:
-      dry_run: { type: boolean, default: true }
-permissions: {}
-concurrency:
-  group: scheduled-purge-${{ github.event_name }}   # a dispatch never cancels or queues behind a schedule
-  cancel-in-progress: false
+**The proxy is unchanged, and the secret stays on our side.** The matcher covers `/api`
+(`apps/web/proxy.ts:303`), so `clerkMiddleware()` sees the cron request's `Authorization` header.
+Read at the lockfile's pair, `@clerk/nextjs` 7.12.4 and `@clerk/backend` 3.37.0:
 
-jobs:
-  trigger:
-    if: github.ref == 'refs/heads/main'
-    environment: Scheduled purge            # one secret: PURGE_TRIGGER_SECRET
-    permissions: {}
-    timeout-minutes: 10
-    steps:
-      - run: curl -sS --fail-with-body -X POST "$URL" -H "x-purge-trigger: $SECRET" ...
-        # URL is committed (the production origin); the body is {"dryRun":true} when dispatched dry.
-        # The step parses the fixed JSON and exits non-zero unless ok is true.
-  report:
-    needs: [trigger]
-    if: "!cancelled() && needs.trigger.result == 'failure'"
-    permissions: { contents: read, issues: write }   # checkout without persisted credentials, as signin-drift.yml
-    concurrency: { group: scheduled-purge-report, cancel-in-progress: false }
-    steps: sparse checkout of .github/scripts/open-or-comment-issue.sh; fixed-text body + run URL
-```
+- `clerkMiddleware` passes `acceptsToken: "any"` (`@clerk/nextjs/dist/esm/server/clerkMiddleware.js:268`),
+  so the header goes to `authenticateAnyRequestWithTokenInHeader` (`@clerk/backend`
+  `dist/chunk-3OUNON3C.mjs` ≈ 8165);
+- a token with no machine-token prefix (`mt_`, `oat_`, `ak_`; `MACHINE_TOKEN_PREFIXES` ≈ 2036) and not
+  in JWT form (`isJwtFormat` ≈ 2038 needs two dots) goes to `verifyToken`, whose `decodeJwt` refuses it
+  before `loadVerificationKey`, so no key fetch carries it;
+- `handleSessionTokenError` (≈ 8068) answers signed out with Clerk's fixed "Invalid JWT form" text,
+  which does not contain the token; no refresh (it needs `TokenExpired`) and no handshake;
+- the proxy sets no Clerk `debug` (`apps/web/proxy.ts:189`); the route never calls `auth()`.
 
-- **No checkout and no install in `trigger`.** The secret sits beside `curl` and nothing else.
-- **`main` only, in both places** (Codex P1, security P2). Each job checks that the ref is `main`,
-  so a run from another branch is skipped. The environment's deployment branches are set to
-  "Selected branches and tags", with one branch rule, `main`, and no tag rule (M2). The job's check
-  skips before the environment is evaluated, so M4 proves the environment rule by reading it back.
-- **Daily**, so a dropped or delayed run costs a day and the next run catches up.
-- ⚠️ **GitHub disables a schedule after 60 days with no repository activity.** The dead-man check
-  (§ D4) catches it.
+🔴 **So the secret's format is a security control, not tidiness.** A secret starting `ak_` would go
+to `verifyAPIKey`, which sends it to Clerk (≈ 7207). The hex-only schema (§ D3) is what keeps it
+home, and a PR 1 test pins Clerk's behaviour for both shapes, so a Clerk upgrade that changes it goes
+red (§ Test plan).
 
-### D2. What it may delete
+**Excluding the route from Clerk was weighed and rejected,** whether in the matcher or by a pathname
+branch inside `withClerk`. `proxy.test.ts` pins the matcher's shape, the comment above it records why
+it stays wide (SEC-1), and the file's rule is that it decides nothing by path. With the format pinned,
+an exclusion buys nothing.
 
-**Admissions: nothing** (Q1, option A). The route counts admissions through 2w's exported count
-functions (§ What this asks of the admit correction):
+### D2. What it may delete: nothing
 
-- **due** is 2w's purge predicate, evaluated with the run's one `now`;
-- **overdue** is due for more than 9 days (K13's weekly run, plus slack).
-
-Due sends the private Sentry reminder. Overdue fails the run. The purge itself stays the
-operator's: they run 2w's correction after the consent-form check, as K13 and the runbook say
-today. Under option A, 2w's own purge still handles the Clerk invitation, so an invitation cannot
-be stranded by a database-only delete (correctness P1-7).
-
-**The waitlist: the every-30-days step, unchanged in meaning, with no stored state.**
-
-- **The boundary** is 00:00 UTC on each day whose day number since 1970-01-01 is a multiple of 30.
-  The cron runs at 00:17 UTC, so an entry created just before the boundary waits at most 30 days and
-  17 minutes, plus any schedule delay (privacy P2-8).
-- **Each run** deletes every `pending` entry created before the most recent boundary:
-  - it lists entries with no status filter, oldest first (`orderBy: '+created_at'`), a page at a
-    time, so a non-pending entry before the boundary is seen too (security round 2);
-  - it stops at the first entry with `createdAt >= boundary`, so on 29 days in 30 it reads one entry
-    and deletes nothing (privacy P1-6);
-  - it collects the ids first, then deletes, so no page shifts under it (correctness P1-3);
-  - it never passes `query`, which filters by address.
-- **Per-item results:**
-  - a `404` counts as already gone;
-  - a `429` backs off once, as Clerk's `Retry-After` says, then counts as a failure;
-  - any other failure is counted, the run carries on, and it fails at the end.
-- **Every entry is parsed before anything is decided** (security round 2). A zod schema requires
-  `id` non-empty, `status` one of the four, and `createdAt` a finite integer between 2024-01-01 and
-  now plus 1 day. One entry that fails stops the run before any delete. A dropped or renamed field
-  leaves `createdAt` `undefined` or `NaN`, which compares false with everything, the stop condition
-  included; the parse makes that a stop, not "delete everything".
-- **Read-back, after apply only:** the attempted ids, and the due set listed again. It fails if
-  anything is still there.
-- **Overdue** means a `pending` entry from before the _current_ boundary, found by a run more than 2
-  days after that boundary (privacy P1-5). The run still deletes it, then fails, so the issue says a
-  run was missed. Round 1's draft measured from the previous boundary, which waited about 30 days.
-- **Non-pending entries fail the run** (privacy P1-4). An entry from before the boundary whose
-  status is not `pending` is not touched; the run fails with `nonPendingOverdue`. Such an entry is
-  `invited` (the dashboard's Invite), `completed` or `rejected`. An entry with a non-null
-  `invitation` is treated the same way. A person removes it by hand, and the inventory keeps ⚠️ for
-  it.
-- **Removal when an invitation goes out** and **removal on request** stay the operator's, as the
-  runbook says (steps 1 and 3). The inventory keeps ⚠️ for both.
-- **One constant module** in `packages/shared`, `purge.ts`, holds the cycle (30), the grace (2 days
-  for the waitlist, 9 for admissions), the plausibility floor and `WAITLIST_PURGE_APPLIES`. The
-  route, the tests and the workflow's documentation all import or cite it.
-
-The alternative the row names, removing each entry once it is 30 days old, holds most entries
-longer (about 30 days each, against an average of 15). It also changes the notice, so it is not
-proposed.
+- **Admissions: nothing** (option A, § Delta 9 item 6). The route has no delete path to call. The
+  operator runs `admit --purge` after the mailbox check (runbooks.md → "Purge expired admissions",
+  steps 1 and 2). `--purge` also deletes each due address's Clerk invitations.
+- **Why a person still deletes, now that no form exists.** Step 1 asks whether the person set up a
+  household from any other address, and the answer decides whether their invitation messages stay in
+  the mailbox (`notice.md:153-155`). That check reads the address and the mailbox, and it ends in a
+  judgement ("if it is still unclear, keep them and ask the maintainer"). A job cannot make it.
+  Deleting the admission first would remove the only list of which addresses to check. That is
+  option G's flaw from round 1, with the mailbox in place of the form.
+- **The waitlist: nothing.** Its scheduled half is not built (§ Delta 9 item 6). The one-time clear of
+  the entries from before the close is the maintainer's (§ Owed, M1).
+- **Never touched:** any email address, any Clerk object (invitation, user, waitlist entry), any
+  household's rows, the mailbox.
+- **Join admissions** are counted the same way. `isPurgeDue`'s docblock (`purge.ts`) already decides
+  that an unused join admission is due like a create one. G2's join plan owns any change to that
+  predicate, and the count follows it automatically.
+- **Due and overdue:**
+  - **due**: `countDue > 0`, the purge's own predicate at the run's `now`;
+  - **overdue**: `countOverdue > 0` with `graceDays = ADMISSION_OVERDUE_GRACE_DAYS`, which is **5**;
+  - the constant is new, in `packages/db/src/queries/setup/purge.ts` beside
+    `ADMISSION_PURGE_AFTER_DAYS`, exported through `packages/db/src/index.ts` with the counts. The
+    runbook and `scripts/verify/admissions.ts` use it by name.
+- **The dates, for an admission that expires at E** (`purge.ts:40-49`: due is strictly
+  `expires_at < now − 30 days`; overdue adds the grace):
+  - the notice's latest is **E + 37 days** (30 days, then a weekly clean-up);
+  - the first reminder: at the first daily run after E + 30, so E + 30 to E + 31;
+  - the overdue alert: the first run after E + 35, so **E + 35 to E + 36**, inside the window;
+  - after that, nothing deletes it but a person. The alert repeats daily (§ D4).
+  - So the runbook's rule becomes: **purge within 5 days of the first reminder.** The 2026-12-11 plan
+    chose 9 days for a weekly calendar run; a daily reminder replaces that run, and 9 would alert two
+    or three days after the notice's date (privacy round 3, S1).
+- **Each run counts again.** A dropped run delays the reminder or the alert by a day; there is no
+  state to lose.
 
 ### D3. What it runs with
 
-- **The route uses what Vercel already holds:**
-  - the app's Clerk client (`CLERK_SECRET_KEY`), for the waitlist;
-  - the app's runtime database role, for the admissions count.
-    No new key, role or credential exists anywhere.
-- **The admissions count is a server-only DAL module,** `apps/web/lib/dal/scheduled-purge.ts`. It
-  is listed in `scoped.test.ts`'s `ALLOWED_UNSCOPED` with its reason: a count across households,
-  returning two booleans (due, overdue), with no row and no address. It calls 2w's count functions. It never
-  selects `email`.
-- **One new secret, `PURGE_TRIGGER_SECRET`,** sits in two places: Vercel's production environment,
-  and GitHub's `Scheduled purge` environment. It is generated, at least 32 bytes and random (M2). It
-  is validated in `lib/env.ts` as optional; the route fails closed without it.
-- **Rotation:** set the new value in both places, then redeploy. The runbook's setup section says
-  how.
-- **Residual, stated:** someone holding the bearer can make the route run early (the limiter fails
-  open, so it slows this but does not bound it). Early means:
-  - it deletes waitlist entries that are already due;
-  - it counts admissions;
-  - it cannot delete an admission, read an address, or choose what to delete.
+- **One new secret, `CRON_SECRET`**, in Vercel → the project → Environment Variables →
+  **Production only**. That name is Vercel's convention, and Vercel puts it in the header itself.
+  It is generated with `openssl rand -hex 32` (64 lower-case hex characters).
+- **`lib/env.ts`:** `CRON_SECRET: z.string().regex(/^[0-9a-f]{64}$/).optional()`, with a `CONTROL`
+  comment, as `env.ts:92-93` has for its own: a `_` or a `.` would route the token into Clerk's
+  machine-token or JWT path (§ D1), so the schema must never be loosened to a length check.
+  ⚠️ `createEnv` throws on an invalid value (`env.ts:16-18`), so **a malformed value (upper case, a
+  trailing newline) fails every production build, not only this route.** M2 and rotation say so.
+  `.env.example` gains the variable, as `env.ts:20` requires.
+- **The guard,** `apps/web/lib/scheduled/guard.ts` (`server-only`),
+  `authorizeScheduledRequest(request): Response | null`:
+  - `CRON_SECRET` unset: `503`, fixed text, and no check-in, so the monitor reports a missed run;
+  - the header missing, malformed, or not exactly `Bearer <64 hex>` after Fetch's own trimming:
+    `401`, fixed text;
+  - the compare: `timingSafeEqual` over the SHA-256 digests of the expected and given values, so the
+    lengths are equal and the time does not depend on the secret;
+  - nothing about the request is logged, the header included;
+  - the route uses it as `const denied = authorizeScheduledRequest(request); if (denied) return denied;`,
+    the shape the session test pins (§ File-by-file).
+- **No rate limiter.** The secret exists only in Vercel's environment, and anyone who can read it
+  there already holds the database and Clerk keys. A leaked copy elsewhere lets its holder:
+  - send extra reminders and check-ins: with the reminder alert set to notify on every event (§ D4),
+    that floods the maintainer's email and can use up the Sentry quota, which would drop real error
+    events app-wide until it resets;
+  - send `ok` check-ins that would hide a disabled cron. They would not hide a due admission: each
+    call still counts and reminds;
+  - read whether something is overdue, from the status code;
+  - nothing else: no write, no address, no count.
 
-### D4. Dry run, record and failure
+  Without the secret, a caller gets a `401` before any database or Sentry call, which costs no more
+  than any public 404. The 2026-12-11 limiter guarded a route that deleted waitlist entries; this
+  one deletes nothing. A leak is answered by rotation.
 
-- **Dry by default, apply only in code** (security P1-2, correctness P1-1). PR 1 commits
-  `WAITLIST_PURGE_APPLIES = false`, and a test pins it. PR 2 flips it in the same commit as the
-  notice, the inventory and the runbook. A dispatch with `dry_run: true` sends `{ "dryRun": true }`,
-  which can only make a run dry.
-- **Nothing countable is public** (privacy P1-3):
-  - The route's answer, the workflow log and the issue carry only pass or fail, the mode and the
-    cutoff date. There are no found, deleted or by-status numbers, no "some" or "none", and no word
-    of which check failed. A due admission is not a failure.
-  - The `curl` step's duration grows with the deletes on a boundary day, a coarse 30-day signal. It
-    is accepted and named in §8's run-record row.
-  - Counts go to Vercel's runtime log, which is private, as one fixed-shape line of numbers.
-  - The maintainer checks the first apply against Clerk's dashboard, privately (M4).
-- **No address, anywhere:**
-  - The route maps each entry to `{ id, createdAt, status, hasInvitation }` as it is read, and drops
-    the rest.
-  - A Clerk error is reported by HTTP status and Clerk's error `code` only, never its message or
-    body: a lookup or duplicate error can carry the address.
-  - The top-level handler catches everything and answers fixed text. It sends Sentry a fixed message
-    and the error's class name only, with no `cause`, `message` or stack-frame variables.
-- **The private reminder** for a due admission is a Sentry message with fixed text ("An admission
-  is due for its purge: run the consent-form check, then the purge"), no count, no id. A grouped
-  Sentry issue may notify only once, so M3 records an alert rule that notifies on every event. Sentry
-  is already a processor (inventory §7), and it is private. A red run's detail goes to Sentry the
-  same way, as fixed text naming the failed check.
-- **A failed run reaches a person:** the `report` job opens or comments on one issue, "Scheduled
-  purge failed", with fixed text and the run link. It reuses the `signin-drift.yml` pattern and
-  script.
-- **A run that never happens reaches a person** (privacy P1-5):
-  - The route checks in to a Sentry cron monitor, `scheduled-purge`, at every run, with a daily
-    schedule and a 2-day margin. A disabled workflow, GitHub's 60-day schedule disable, or a lost
-    secret then alerts privately.
-  - If Sentry Crons is not on the account's plan (M3), the fallback is a second scheduled workflow
-    with `actions: read` that fails, and opens the same issue, when `scheduled-purge` has no green run
-    in 3 days (privacy round 2). The runbook's monthly line stays as a backstop.
-  - The runbook's pause step says that pausing returns both clean-ups to by hand.
+- **No new database role or grant.** The counts run as the app's runtime role.
+- **Rotation** is runbooks.md → "Rotate a secret" (`runbooks.md:1285`), which gains a `CRON_SECRET`
+  entry: set the new value in Vercel and redeploy. _Unverified:_ whether Vercel's cron sends the
+  project's current value or the deployment's. If the current one, every run between setting it and
+  the redeploy answers `401`. A `401` sends no check-in, so it shows as a **missed** check-in, not an
+  `error`. M4 observes which.
 
-### D5. Clerk's side
+### D4. What a run records, and how a failure reaches a person
 
-- **Invitations are not touched.** A Clerk invitation and its copy of the address are 2w's (spec
-  § Delta 4: "invitation retention, revocation and cleanup"). If 2w decides on a scheduled
-  revocation, it becomes another `POST` from this workflow then, with its own review.
-- **Delete, never reject; read back** (D2).
-- **The inventory's two ⏳ items stay open.** §8 asks what Clerk keeps after a waitlist entry is
-  removed; §7 asks how long an invitation is kept. Automation answers neither.
+- **Sentry, private, three things, none with personal data or a count:**
+  1. **A cron check-in** on the monitor `admissions-check`: `in_progress` when the guard passes, then
+     `ok` or `error` carrying **the `checkInId` the first call returned**. A final call without it
+     still type-checks (`HeartbeatCheckIn` in `@sentry/core` 11.26.0, `build/types/types/checkin.d.ts`),
+     but Sentry records it as a separate heartbeat and the open check-in times out as an `error` every
+     day, so the wrapper's test pins the id. It is sent with `Sentry.captureCheckIn`
+     (`build/types/monitor.d.ts`), which goes straight to `sendEnvelope`
+     (`esm/server-runtime-client.js:76-104`): `beforeSend` never sees it, and nothing in it relies on
+     the scrubber. It carries the slug, the status, the duration, the environment, the release and a
+     trace context. None of it is personal.
+     The monitor's config is also upserted from code, to the same values M3 sets by hand: schedule
+     `ADMISSIONS_CHECK_SCHEDULE` (`0 0 * * *`), timezone UTC, a check-in margin of 120 minutes, a max
+     runtime of 5 minutes, a failure threshold of 1. On `0 0 * * *` every Hobby or Pro delivery lands at
+     or after the expected time. A run before the expected minute could make Sentry expect a second one
+     that day and report it missed (correctness round 3; _unverified_ against Sentry's server, and
+     `0 0` makes the question moot).
+  2. **The reminder,** when due and not overdue: `captureMessage` at level `warning`, fixed text ("An
+     unused admission is due for its purge: run the mailbox check, then admit --purge, within 5
+     days of the first reminder"), one fixed fingerprint, and two fixed tags, `job: admissions-check` and `state: due`, so the
+     alert rule can exist before any event does (M3).
+  3. **The overdue message,** when overdue: level `error`, its own fixed text and
+     fingerprint, and both tags, `job: admissions-check` and `state: overdue`. An overdue run sends this one and not the reminder, so a run sends at most one
+     message.
+- **No date beyond the event's own time.** As the inventory says of the refused-setup event (§7):
+  "with the time, and nothing that names the person". A first reminder's time puts one invitation's
+  expiry within a day; only the maintainer, who issued it, could link the two.
+- **Flushed before the answer.** A Vercel function can freeze once it has answered, so the route
+  awaits `Sentry.flush(2000)` before it returns. A flush that times out does not change the answer.
+  A reminder lost that way is caught by the next day's run, and an overdue one also by the check-in's
+  `error`, which the monitor reports even when the message is lost.
+- **The alerts reach the maintainer by email** (M3): the monitor's own alerts (missed, `error`,
+  timeout), and an issue alert filtered on `job: admissions-check` that notifies on each event, not
+  only on a new issue, so it repeats each day until the purge has run.
+- **No count is recorded anywhere,** not even privately. The operator's `admit --purge` dry run
+  prints the count when they act. The 2026-12-11 plan's private count line in Vercel's log is
+  dropped: a count over a handful of invitations is close to naming one, and nothing reads it.
+- **Vercel's own record** is private: the dashboard lists each cron invocation and its status code,
+  so a `500` there means overdue or failed. Inventory §7 says so (§ D6).
+- **Duplicates and overlap are harmless.** The route only reads. A second delivery sends one more
+  message and its own check-in pair, each with its own id. A late or missed delivery is caught by the
+  monitor, and the next day's run counts again.
+- **Previews never run it.** Cron jobs run only on production. A preview has no `CRON_SECRET`, so a
+  hand-made request to one answers `503` (M4 checks it).
 
-### D6. The docs, PR by PR
+### D5. The scheduler, for the jobs that come later
 
-**PR 1.** From its first dispatch the route processes addresses in memory, writes a private count
-line, sends Sentry a reminder and a check-in, and publishes a run record, so these land in PR 1:
+- **The seam is the guard and one cron entry per job.** `lib/scheduled/guard.ts` holds the secret
+  check; `lib/scheduled/check-in.ts` holds the check-in wrapper. A later job adds a route under
+  `app/api/scheduled/`, one `crons` entry, and a monitor. That keeps the row's "one scheduler rather
+  than three".
+- ⚠️ **There is one secret for every cron path.** Vercel sends the project's one `CRON_SECRET` to each,
+  so no job can have its own. A holder of the secret can run any scheduled job at any time.
+- 🔴 **So a later job that deletes keeps three invariants,** stated by its own plan and checked by its
+  own security lens. With them, a holder of the secret can make it run more often, never delete
+  anything before its time:
+  1. what is due comes from the server's clock and the database, never from the request;
+  2. no query string, body or header other than the bearer reaches what it deletes;
+  3. each item's delete is idempotent.
+- A delivery header such as Schedules' `ce-id` is set by whoever sends the request, so it is not a
+  control.
+- **That job's PR rewrites `CRON_SECRET`'s SECURITY.md entry,** whose "can only send reminders" stops
+  being true, and § D3's leak paragraph. `DEL-1`'s Pilot erase and `PRIV-3`'s window `N` are the two
+  in view; either may choose a Schedules function target instead, which has no public URL.
+- **Invitations at Clerk are not touched** (D2). If chunk 2w or `INVITE-1` decides on a scheduled
+  revocation, it is one of those later jobs.
 
-- **SECURITY.md → "CI / Actions secrets":** `PURGE_TRIGGER_SECRET`, what it can do (D3's residual)
-  and how it is rotated.
-- **Inventory §7:**
-  - Vercel's row gains "the scheduled clean-up reads waitlist entries through the app's Clerk
-    client and keeps no address";
-  - GitHub's row says it holds one trigger secret and the public run record;
-  - Sentry's row gains the fixed-text reminder, the failed check's fixed-text name and the cron
-    check-in, none with personal data or a count,
-    and `notice.md:197`'s "error reports" is checked against them;
-  - "the route writes no address to disk or a log" (privacy P2-7).
-- **Inventory §8:** a row for the run record (pass or fail, a mode, a date and the step's duration;
-  public; the log's retention; issues are permanent), and the Vercel-logs row notes the private
-  count line.
-- The inventory lines are a hunk of the erasure lane's (the board's privacy-docs rule).
-- **AGENTS.md → Review by risk:** the unauthenticated row gains `app/api/scheduled/purge/route.ts`.
+### D6. The docs in PR 1
 
-**PR 2** (apply on). The proposed wording, for the maintainer's approval at PR 2:
+Each line below is one PR 1 makes false or incomplete. The inventory and notice hunks belong to the
+erasure lane, which builds PR 1 (`lane/erasure/purge-1-builder`).
 
-- **A waitlist entry:** "Held by Clerk. Removed when your invitation goes out. Otherwise, while it
-  is still waiting, at a daily automatic clean-up once its 30-day cycle has passed. Ask to be removed
-  sooner and you will be." The prose at `notice.md:110-111` says the same.
-- **The email address you were invited at** and **the signed consent form:** unchanged under option
-  A ("by hand", with a reminder the notice need not mention). Under G, see Q1.
-- **A dated "What changed" entry** for the waitlist wording.
-- **Inventory §8:** the waitlist row loses "by hand" for `pending` entries only; ⚠️ stays for
-  removal on invite, removal on request and non-pending entries.
-- **Runbook:** "Clear the waitlist" step 2 says what the job does and what is still done by hand.
-  "Purge expired admissions" gains the Sentry reminder as its trigger.
-- All of PR 2's `docs/privacy/` lines are the erasure lane's: its privacy lens reads them, and Q4
-  says who carries them.
-
-## Needs a decision
-
-**Q1 (the maintainer). The consent-form step.** The address is the only link to an unused
-admission's signed form, so the form check must happen while the address exists.
-
-- **Option A (recommended): the route reminds, a person deletes.**
-  - When an admission is due, the route sends the private Sentry reminder.
-  - The operator runs 2w's correction after the form check, as K13 and the runbook say today.
-  - When one has been due for more than 9 days, the run fails, so a missed reminder still surfaces.
-  - Nothing in the notice changes for admissions. The job needs no database credential and no delete
-    path.
-- **Option G: remind at expiry, delete on schedule.** The route would also delete due admissions
-  through 2w's purge. It is not recommended, because it can orphan the signed form, which lists the
-  children, while it deletes the least exposed copy of the address. It is safe only with all of these
-  (privacy P1-2):
-  - 2w's admit runbook labels the Drive file and the email thread with the purge date when the
-    admission is issued, not at expiry (a date, no address);
-  - a monthly sweep deletes anything labelled with a past date that is not a household's form, covers
-    the mailbox thread, defaults to keep when unclear, and records its date in the ops notes;
-  - the form is deleted on or after the purge date, never before;
-  - the exact sentences for `notice.md:117-119`, `:201`, `:250` and inventory §8 state a bound the
-    process can keep, such as "within a month after the address".
-    Even then, G's automatic delete removes one of four copies. The address also stays at Clerk (the
-    invitation), in the mailbox and on the form.
-
-**Q2 (the admit correction's plan, chunk 2w).** The asks in § What this asks of the admit
-correction. None blocks this plan's merge; each blocks PR 1.
-
-**Q3: withdrawn.** It asked whether counts may be public. D4 answers it: no count is public.
-
-**Q4 (the desk). Who builds PR 1 and PR 2.** Recommended: the erasure lane builds both. It owns
-`docs/privacy/` (PR 2) and the runbook's deletion sections, and `PRIV-3`'s purge window `N` will
-join the same workflow. PR 1 waits for 2w's admit correction either way.
+- **`.github/SECURITY.md`:**
+  - the secrets register: `CRON_SECRET`, where it lives (Vercel production only), what a holder can
+    do (§ D3), and that its format is a control;
+  - the Route Handlers row (`SECURITY.md:232`, "Two today, both `GET`"): three, and this one is
+    protected by the bearer, not a session;
+  - the rate-limit statement (`SECURITY.md:487-488`): the scheduled route is not limited, and why.
+- **Data inventory:**
+  - the header's dated "Notice re-read" entry (`data-inventory.md:9-10`);
+  - §4, readers of `admissions` (`:1133`, "read by two things"): a third, the scheduled count, which
+    reads `expires_at` and `used_at` only and returns two booleans;
+  - §4, session-less routes (`:1140`, "Three route groups"): a fourth, bearer-gated, reading no
+    personal data;
+  - the staleness command (`:625-629`) also watches `apps/web/lib/scheduled`,
+    `apps/web/app/api/scheduled` and `apps/web/vercel.json`, so a later deleting job cannot land
+    unseen;
+  - §7, Sentry: the check-in and the two fixed-text messages, in the table and in the prose where each
+    no-id event has its paragraph (`:1505-1512`), "with the time, and nothing that names the person";
+  - §7, Vercel: the cron job calls the app, and the dashboard lists each run's status code;
+  - §8, the admission email's row (`:1622`): "By hand: nothing enforces it" becomes "By hand, with a
+    daily reminder; an alert when one has been due for 5 days";
+  - §8, the mailbox row (`:1625`): the same change, as its messages go at the same purge.
+- **The notice: unchanged.** It says "a weekly clean-up by hand" (`notice.md:280`), which stays true,
+  and the worst case (§ D2) is inside it. Its processor rows name Sentry's error reports, and the
+  only Sentry event it names on its own is the one carrying an id (`notice.md:245-249`); these
+  three carry none, so they belong in inventory §7's prose, not in the notice.
+- **`AGENTS.md` → Review by risk:** the "anything reachable unauthenticated" row gains
+  `app/api/scheduled/**`, `lib/scheduled/**` and `apps/web/vercel.json`, and the "Never low-risk"
+  list gains `apps/web/vercel.json`. A one-line `crons` edit adds a path that receives the bearer;
+  without this it would match the "config one-liner" row and get no lens. (`vercel.json` can also set
+  `headers` and `rewrites` that override the proxy's; that predates this plan.)
+- **`docs/runbooks.md`:**
+  - "Purge expired admissions" opens with its trigger, the Sentry reminder, the rule "within 5 days of
+    the first reminder", and what the overdue alert means; its step 2's "waits for next week" becomes
+    "is purged at the next reminder, within 5 days";
+  - "Rotate a secret" gains `CRON_SECRET` (§ D3), with the build warning;
+  - a short "The scheduled admissions check" section holds M2 to M5 and how to pause it (Disable Cron
+    Jobs, or unset `CRON_SECRET` and redeploy), which returns the reminder to the calendar;
+  - the monthly ops review gains one line: Sentry → Crons → `admissions-check` shows a run on every
+    day of the month.
+- **`docs/specs/manual-1-what-is-still-done-by-hand.md`:** row B2 says the calendar reminder retires
+  when M5 is recorded, not at merge (G1 spec § Delta 9 item 8: "a stopgap retires with its
+  replacement").
+- **Feature guides** (`guides:check`): `docs/features/write-path.md` owns `apps/web/lib/dal/` (its
+  `scoped.test.ts` row, `:126`, calls the exception lists final, and `:904` names
+  `ALLOWED_UNSCOPED`); `docs/features/program-writers.md` owns `packages/db/src/queries/setup/` (its
+  purge invariant, `:481-486`, gains the grace constant).
 
 ## What this asks of the admit correction (chunk 2w)
 
-Recorded here so 2w's plan answers them; this plan decides none of them.
+Answered by #1114, and kept under this heading because `purge.ts:8-9` cites it:
 
-1. **A side-effect-free count module in `packages/db/src`** that the route's DAL can import:
-   - `countDue(db, { now })` and `countOverdue(db, { now, graceDays })`;
-   - each reads only `expires_at`, `used_at` and `household_id`;
-   - it has no Clerk import and returns numbers only.
-     `countDue` is the purge's own predicate, exported once and used by both the purge and the count,
-     so the two cannot drift (correctness P2-7). Whether an unused **join** admission is in that
-     predicate stays 2w's and `INVITE-1`'s question.
-2. **Optional:** when `--apply` invites an address, remove that address's `pending` waitlist entry
-   in the same run, which would automate runbook step 1. 2w's own plan decides.
+1. **The count module:** `countDue` and `countOverdue` in `packages/db/src/queries/setup/purge.ts`,
+   reading `expires_at` and `used_at` only, with no Clerk import, numbers only. `isPurgeDue` is the
+   one predicate the purge and the counts share. PR 1 adds `ADMISSION_OVERDUE_GRACE_DAYS` beside it.
+2. **The optional waitlist ask** was declined for 2w (`beta1-g1-chunk-2w-writers.md:250`), and the
+   waitlist half is not built.
+
+## Needs a decision
+
+None for the maintainer before this refresh merges. The 2026-12-11 plan's Q1 was answered on
+2026-12-16 (option A). Its Q2 asks were answered by #1114 (above). Its Q4 was answered by the desk
+(`lane/erasure/purge-1-builder`: erasure builds PR 1). Moving the trigger from GitHub to Vercel (D1)
+and the grace from 9 days to 5 (D2) change plan decisions, not maintainer records.
+
+**For the desk, not blocking:** the row's title, "cleared on a schedule, not by hand", no longer
+describes the job, which clears nothing (privacy round 3, N3). The title was kept by the
+maintainer's record of 2026-12-11, and the row's text is outside this refresh's files, so it is left
+as it is.
 
 ## The PRs
 
-| PR        | What                                                                                        | Lenses                                                                                         | Gate                                                                              |
-| --------- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
-| This plan | The plan, the Gantt bars, the row's link                                                    | security · privacy · correctness (Opus; privacy on Fable)                                      | Docs; one lens round plus fix-only re-checks                                      |
-| PR 1      | The route (dry by constant), the trigger workflow, the count DAL, tests, the PR 1 docs (D6) | security · privacy · correctness; Codex read in round 1 (it writes production once PR 2 lands) | After 2w's admit correction merges; steps M1 to M3 done before its first dispatch |
-| PR 2      | `WAITLIST_PURGE_APPLIES = true`; notice, inventory and runbook (D6)                         | privacy · security                                                                             | After one green dry run watched by the maintainer; Q1 answered                    |
+| PR           | What                                                                                                | Lenses                                                                        | Gate                                                                                                          |
+| ------------ | --------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| This refresh | The plan, re-read against the 2026-12-13 and 2026-12-16 records; the row's plan link                | security · privacy · correctness; an external read                            | Docs; one lens round plus fix-only re-checks                                                                  |
+| PR 1         | The route, the guard, the check-in, the count DAL, the cron entry, the constant, tests, the D6 docs | security · privacy · correctness; an external read (an unauthenticated route) | After "Invite family 1" (§ Delta 9 item 6). M2 and M3 done before it merges; M4 after its first run; M5 later |
+
+PR 1 is strict: it adds an unauthenticated route, a secret, and a line in `packages/db/src`.
 
 ### File-by-file (PR 1)
 
-| Path                                                                        | Change     | What and why                                                                                                                                                                      |
-| --------------------------------------------------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web/app/api/scheduled/purge/route.ts`                                 | NEW        | D1's route: bearer, rate limit, zod body, the two halves, the boolean answer, the top-level catch                                                                                 |
-| `apps/web/lib/scheduled-purge/waitlist.ts`                                  | NEW        | D2's waitlist rule through `clerkClient()`: oldest first, stop at the boundary, collect then delete, per-item results, plausibility guard, read-back                              |
-| `apps/web/lib/scheduled-purge/report.ts`                                    | NEW        | The one place a run's result is shaped: booleans out, counts to one private log line, a fixed Sentry message                                                                      |
-| `apps/web/lib/dal/scheduled-purge.ts`                                       | NEW        | `server-only`; the admissions count through 2w's module; returns two booleans                                                                                                     |
-| `apps/web/lib/dal/scoped.test.ts`                                           | EDIT       | `ALLOWED_UNSCOPED` gains the count, with its reason                                                                                                                               |
-| `apps/web/app/pages-need-a-session.test.ts`                                 | EDIT       | An exact path list pinned with `toEqual`, and for it a separate regex for the one named bearer helper; never an alternation with the session check (the file's own rule, :85-100) |
-| `apps/web/lib/env.ts`                                                       | EDIT       | `PURGE_TRIGGER_SECRET`, optional, at least 32 characters                                                                                                                          |
-| `packages/shared/src/purge.ts`                                              | NEW        | The cycle, the graces, the plausibility floor, `WAITLIST_PURGE_APPLIES = false`                                                                                                   |
-| `.github/workflows/scheduled-purge.yml`                                     | NEW        | D1's shape; actions SHA-pinned (`actions:check`)                                                                                                                                  |
-| `apps/web/**/scheduled-purge*.test.ts`, `packages/shared/src/purge.test.ts` | NEW        | § Test plan                                                                                                                                                                       |
-| `.github/SECURITY.md`, `docs/privacy/data-inventory.md` §7–§8, `AGENTS.md`  | EDIT       | D6's PR 1 lines                                                                                                                                                                   |
-| `docs/runbooks.md`                                                          | EDIT       | "Set up the scheduled purge" (M1 to M4, rotation, how to pause and what pausing returns to by hand); each clean-up gains one line: the job runs dry until PR 2                    |
-| `docs/plan.md`, `docs/roadmap.md`, `docs/changelog/…`                       | EDIT / NEW | Status rides with the work                                                                                                                                                        |
+| Path                                                                                                                                                                                                                                                                                                        | Change     | What and why                                                                                                                                                                                                                                                                 |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/app/api/scheduled/admissions-check/route.ts`                                                                                                                                                                                                                                                      | NEW        | `GET`, `runtime = 'nodejs'`, `dynamic = 'force-dynamic'`: the guard, the check-in wrapper, the two counts through the DAL, one message at most, `{ ok }`, the top-level catch                                                                                                |
+| `apps/web/lib/scheduled/guard.ts`                                                                                                                                                                                                                                                                           | NEW        | `server-only`; `authorizeScheduledRequest`: `503` unset, `401` wrong, the digest compare (D3)                                                                                                                                                                                |
+| `apps/web/lib/scheduled/check-in.ts`                                                                                                                                                                                                                                                                        | NEW        | `withScheduledCheckIn(slug, config, run)`: `in_progress`, then `ok` or `error` with the same `checkInId`, the upserted config, `flush`                                                                                                                                       |
+| `apps/web/lib/scheduled/admissions-check.ts`                                                                                                                                                                                                                                                                | NEW        | The job's constants: the monitor slug, `ADMISSIONS_CHECK_SCHEDULE = '0 0 * * *'`, the monitor config, the two message texts, fingerprints and tags, and the strict `{ ok }` zod schema                                                                                       |
+| `apps/web/lib/dal/scheduled-admissions.ts`                                                                                                                                                                                                                                                                  | NEW        | `server-only`; `admissionsDueState(now)` → `{ due: boolean, overdue: boolean }` through `countDue` and `countOverdue`. Never selects `email`                                                                                                                                 |
+| `apps/web/lib/dal/scoped.test.ts`                                                                                                                                                                                                                                                                           | EDIT       | `ALLOWED_UNSCOPED` gains the DAL function, with its reason: counts across households, two booleans out, no row and no id, and the scheduled route is its only caller. The file's header (`:14-25`) lists the new exception                                                   |
+| `apps/web/test/program-imports.test.ts`                                                                                                                                                                                                                                                                     | EDIT       | `OVERRIDES` pins `countDue`, `countOverdue` and `ADMISSION_OVERDUE_GRACE_DAYS` to the new DAL file, and the DAL function to the route, on the `holdsEligibleCreateAdmission: [SETUP_DAL]` precedent (`:169`)                                                                 |
+| `apps/web/app/pages-need-a-session.test.ts`                                                                                                                                                                                                                                                                 | EDIT       | The session suite skips exactly a pinned list of scheduled routes (glob `app/api/scheduled/**/route.ts`, `toEqual` the literal list). Each listed file must match the returned-refusal shape (§ D3); a planted call whose result is ignored is refused. Never an alternation |
+| `apps/web/vercel.json`                                                                                                                                                                                                                                                                                      | EDIT       | `"crons": [{ "path": "/api/scheduled/admissions-check", "schedule": "0 0 * * *" }]`                                                                                                                                                                                          |
+| `apps/web/lib/env.ts`, `apps/web/.env.example`                                                                                                                                                                                                                                                              | EDIT       | `CRON_SECRET`, optional, 64 lower-case hex characters, marked as a control                                                                                                                                                                                                   |
+| `packages/db/src/queries/setup/purge.ts`, `packages/db/src/index.ts`                                                                                                                                                                                                                                        | EDIT       | `ADMISSION_OVERDUE_GRACE_DAYS = 5`, exported with the counts                                                                                                                                                                                                                 |
+| `packages/db/scripts/verify/admissions.ts`                                                                                                                                                                                                                                                                  | EDIT       | Uses the constant in place of the literal `graceDays: 9` (`:78`), and adds rows a moment either side of 35 days. Its existing assertions change with them: `countDue` 3 → 5, `countOverdue` 1 → 2, "a year on" 6 → 8, and the due email list gains both rows                 |
+| Tests: `apps/web/app/api/scheduled/admissions-check/route.test.ts`, `apps/web/lib/scheduled/guard.test.ts`, `check-in.test.ts`, `clerk-bearer.test.ts`, `apps/web/lib/dal/scheduled-admissions.test.ts`, `apps/web/lib/scheduled/vercel-json.test.ts`, the env test beside `lib/env-session-bypass.test.ts` | NEW        | § Test plan                                                                                                                                                                                                                                                                  |
+| `.github/SECURITY.md`, `docs/privacy/data-inventory.md`, `AGENTS.md`, `docs/runbooks.md`, `docs/specs/manual-1-…`, `docs/features/write-path.md`, `docs/features/program-writers.md`                                                                                                                        | EDIT       | § D6                                                                                                                                                                                                                                                                         |
+| `docs/plan.md`, `docs/roadmap.md`, `docs/changelog/…`                                                                                                                                                                                                                                                       | EDIT / NEW | Status rides with the work                                                                                                                                                                                                                                                   |
 
 ## Test plan
 
-Every test file is a `*.test.ts` under `apps/web` or `packages/shared`, so the suite finds it
-(correctness P1-8).
+Every test is a named `*.test.ts` under `apps/web` or `packages/db`, so the suite finds it.
 
-- **Cycle arithmetic** (`purge.test.ts`): a boundary day, the day before and the day after, a leap
-  day, UTC midnight on either side. An entry created one millisecond before the boundary is removed;
-  one created at the boundary is kept.
-- **The pin:** `WAITLIST_PURGE_APPLIES` is `false` (PR 2 changes this assertion in the same commit as
-  the notice).
-- **The route's door** (the route test, Clerk and the DAL faked):
-  - no secret configured gives `503`; a wrong bearer, a bearer of another length, or no header gives
-    `401`;
-  - a body with any key other than `dryRun`, or `dryRun: false`, gives `400`;
-  - `dryRun: true` sends no delete even with the constant forced true;
-  - the rate limit refuses the next call.
-- **The waitlist rule** (the waitlist test, the Clerk client faked):
-  - only `pending` entries before the boundary are deleted;
-  - `reject` is never called, and the fake fails the test if it is;
-  - the walk stops at the first entry on or after the boundary, and a day with nothing due reads one
-    entry;
-  - collect-then-delete holds over two pages;
-  - a `404` counts as gone; a `429` backs off once; any other failure fails the run at the end;
-  - the plausibility guard stops the run before any delete;
-  - a non-pending or invitation-carrying entry before the boundary fails the run, untouched; the
-    fake honours the `status` filter, so a walk that filters on `pending` goes red;
-  - an entry with a missing, `NaN` or string `createdAt`, an unknown status or an empty id stops the
-    run before any delete;
-  - an overdue entry is deleted and the run fails;
-  - a read-back failure fails the run.
-- **Admissions:** due sends one Sentry message and passes. Overdue fails. Neither calls a delete;
-  there is none to call.
-- **Nothing leaks** (the route test). Every fake response and every fake error carries an address,
-  in canary forms: a plain address, `%40`, an invitation URL, and a non-JSON `200` whose body starts
-  with an address. The test asserts that none of them appears in:
-  - the response body;
-  - any `console` call;
-  - any Sentry call.
-    **A probe:** swapping the reporter for a plain `console.log` of the entry turns the test red.
-- **The answer's shape:** the response parses against one zod schema with exactly `ok`, `mode` and
-  `cutoff`; any extra key fails. Overdue admissions, a non-pending entry and a read-back failure each
-  give the same body.
-- **The workflow** is read by the security lens. After PR 1 merges, the maintainer dispatches it
-  once, dry, from `main`, and once from another branch, which is skipped (M4).
+- **The guard** (`guard.test.ts`, through real `Request` objects): unset gives `503`; no header,
+  `Basic …`, `Bearer` with nothing after it, `Bearer` with two spaces, a tab for the space, a wrong
+  secret, a secret of another length, and the right secret in upper case each give `401`; the right
+  header passes, and so does it with a trailing space, which Fetch trims. The compare goes through
+  `timingSafeEqual` (spied).
+- **The secret stays home** (`clerk-bearer.test.ts`): with `fetch` stubbed before a dynamic import of
+  `@clerk/backend` (Clerk may capture `fetch` when it loads), Clerk's
+  `authenticateRequest(…, { acceptsToken: 'any' })` on a 64-hex bearer makes no network call; on an
+  `ak_` bearer it makes one (the non-vacuity case). A Clerk upgrade that changes either goes red.
+- **The env schema:** it accepts 64 lower-case hex characters and refuses upper case, 63 or 65
+  characters, a trailing newline, an `ak_` prefix and a dotted value.
+- **The order** (the route test): with the guard refusing, the DAL, `captureCheckIn` and
+  `captureMessage` are never called (spies).
+- **The route** (DAL and Sentry faked):
+  - nothing due: `200 { ok: true }`, check-ins `in_progress` then `ok`, no message;
+  - due, not overdue: `200 { ok: true }`, exactly one `warning` message with the fixed text,
+    fingerprint and tags, check-in `ok`;
+  - overdue: `500 { ok: false }`, exactly one message, the `error` one, check-in `error`;
+  - the DAL throws an error whose `message`, `cause` and `name` each carry an address
+    (`a@example.com`, `a%40example.com`): `500 { ok: false }`, check-in `error`, the category
+    `'database'`, and the address appears in no response, `console` call or Sentry call. **A probe:**
+    reporting `err.message` or `err.name` instead of the category turns this test red;
+  - `flush` is awaited before the response resolves;
+  - the body parses against the strict `{ ok }` schema.
+- **The check-in wrapper** (`check-in.test.ts`): the second `captureCheckIn` call matches
+  `{ checkInId: <the id the first call returned>, status: 'ok' }`; the upserted config matches
+  `{ schedule: { type: 'crontab', value: ADMISSIONS_CHECK_SCHEDULE }, checkinMargin: 120, maxRuntime: 5,
+timezone: 'UTC', failureIssueThreshold: 1 }`; when `run` throws, the final status is `error` with the
+  same id; two interleaved runs each close their own id.
+- **The DAL** (`scheduled-admissions.test.ts`, `@mat-plan/db` mocked: an `apps/web` test may not reach
+  PGlite, `program-imports.test.ts:118-120`): `countDue` receives `{ now }` and `countOverdue`
+  receives `{ now: <the same Date>, graceDays: ADMISSION_OVERDUE_GRACE_DAYS }`; the result has exactly
+  the keys `due` and `overdue`.
+- **The predicate** (`scripts/verify/admissions.ts`, PGlite, in `db:verify`): with `now` fixed, an
+  unused admission expired 35 days minus a moment ago is due and not overdue; 35 days plus a moment,
+  overdue; a used one, neither.
+- **The constants:** `ADMISSION_OVERDUE_GRACE_DAYS` is 5 (a contract pin, the literal once on the
+  assertion side). `vercel-json.test.ts` reads `vercel.json` and pins its one `crons` entry's `path`
+  to the route's folder and its `schedule` to `ADMISSIONS_CHECK_SCHEDULE`, since JSON cannot import
+  it.
+- **The route file** exports only `GET`, `runtime` and `dynamic = 'force-dynamic'`
+  (`tenancy-is-not-cached.test.ts` already requires the last).
 
 ## Risks and rollback
 
-| Risk                                          | Mitigation                                                                                                               |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| The bearer leaks                              | It can only run a due clean-up early (the limiter slows it, fails open); rotate it in both places (D3)                   |
-| The route is reachable without the secret set | It fails closed (`503`)                                                                                                  |
-| An address or a count in public               | `{ ok, mode, cutoff }` only, the shape test, the canary tests, no Clerk text in Sentry                                   |
-| A dropped, delayed or stopped schedule        | Daily runs that catch up; overdue fails the run; the Sentry cron check-in, or the 3-day watch workflow                   |
-| The route deletes what it should not          | `pending` only, before the boundary, the plausibility guard, read back; admissions are never deleted; PR 1 never applies |
-| Clerk's API changes                           | The installed SDK, the plausibility guard, any non-2xx fails the run                                                     |
+| Risk                                               | Mitigation                                                                                                                    |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| The secret leaks                                   | Extra reminders (an email flood, Sentry quota) and `ok` check-ins; nothing else (D3). Rotate it                               |
+| The secret's format drifts                         | The schema's hex regex, marked as a control; the env test; the Clerk test                                                     |
+| The route is reachable with no secret set          | It fails closed with `503`, and the monitor, created by hand (M3), reports a missed run                                       |
+| An address in Sentry, a log or a response          | The route reads two counts; errors are reported by a fixed category; the canary test and its probe                            |
+| Cron jobs disabled, a broken deploy, a lost secret | A missed or `error` check-in alerts by email                                                                                  |
+| Sentry itself fails or the error quota runs out    | Overdue travels as the check-in's status too; the monthly ops review reads the monitor's history; the calendar stays until M5 |
+| A missed purge                                     | The reminder repeats daily; overdue after 5 days alerts, inside the notice's window (§ D2)                                    |
+| Vercel moves Cron Jobs to Schedules                | The route's logic is unchanged; `vercel.json` and the guard's header check move (§ Out of scope)                              |
+| Alert fatigue (a daily reminder for up to 5 days)  | Accepted: it stops the day the purge runs. A due admission is rare: one per invite that was never used                        |
 
 **Rollback:**
 
-- **Immediate:** disable the workflow in the Actions tab, or unset `PURGE_TRIGGER_SECRET` on Vercel,
-  which makes the route answer `503`. Either returns both clean-ups to by hand, and the runbook says
-  so.
-- **Back to dry:** revert PR 2.
-
-A deleted waitlist entry is not restorable, by design (`OPS-3` never restores one), and the person
-can rejoin.
+- **Stop the schedule:** Vercel → Settings → Cron Jobs → Disable Cron Jobs. The route stays callable
+  with the secret.
+- **Revoke the secret:** unset `CRON_SECRET` in Vercel **and redeploy**; the route then answers `503`.
+  The monitor alerts until it is paused in Sentry.
+- Either returns the reminder to the calendar, and the runbook says so. Reverting PR 1 removes the
+  cron entry.
 
 ## Out of scope
 
-- Revoking or deleting Clerk invitations (D5; the admit correction's plan).
-- Deleting admissions automatically (Q1, option G, if chosen, is its own PR with its own review).
-- `DEL-1`'s erase job and `PRIV-3`'s purge window `N` (they join this workflow later).
-- `SEC-5b`'s scheduled audit (it may reuse the failure issue pattern; no change here).
-- Changing the 30-day rules themselves.
+- Deleting admissions automatically (option G). It is its own plan, if the mailbox check is ever
+  automated or dropped.
+- The waitlist (§ Delta 9 item 6), apart from M1's pointer to its one-time hand clear.
+- Revoking Clerk invitations on a schedule (D5).
+- `DEL-1`'s erase and `PRIV-3`'s window `N` (D5: each decides with its own plan).
+- Moving to Vercel Schedules. When Cron Jobs' migration has a date, or a deleting job wants a
+  function target, that is its own small PR.
+- Changing the 30-day rule or the weekly promise.
 
 ## Owed by the maintainer
 
-None before this plan merges. Before PR 1's first dispatch, each step exactly, none by a Claude
-session:
+None before this refresh merges. Each step exactly, none by a Claude session:
 
-- **M1. Clerk, the production instance, read-only:** Dashboard → Waitlist. Record **in the ops
-  notes, not the PR** (privacy P1-3) the count of entries by status, and whether an `invited` or
-  `rejected` entry shows a "remove" action. Expected: entries are `pending` only, or the action
-  exists. **If neither holds** (a non-pending entry that cannot be removed), PR 1 stops before it is
-  built and asks the maintainer. Otherwise that one entry would turn every run red for good. The
-  likely answer is that the route counts such entries privately and passes, and the notice keeps
-  "by hand" for them.
-- **M2. The trigger secret:**
-  - generate 32 random bytes;
-  - put them into Vercel → the project → Settings → Environment Variables → Production →
-    `PURGE_TRIGGER_SECRET`;
-  - put the same value into GitHub → Settings → Environments → a new `Scheduled purge` → secret
-    `PURGE_TRIGGER_SECRET`;
-  - set that environment's deployment branches to "Selected branches and tags", with one branch rule
-    `main` and no tag rule, and no required reviewers (the job is unattended).
-    Expected: M4's dispatch passes.
-- **M3. Sentry, read-only:** is Crons (cron monitors) available on the account's plan? Record yes or
-  no in the PR. If no, PR 1 drops the check-in and builds D4's 3-day watch workflow instead. Either
-  way, record the alert rule that notifies on every reminder event, not only the first (D4).
+- **M1. The waitlist's one-time clear** (not PR 1's; recorded so it has an owner): runbooks.md →
+  "Clear the waitlist", once, within 30 days of the last clean-up in the ops notes and
+  no later than 2027-01-13 (30 days after the 2026-12-14 close). Record the date
+  only, and answer the runbook's "⏳ Confirm once" (`runbooks.md:4571-4574`, whether the Waitlist
+  page is reachable under `Invite-only`). Once it is recorded, an edit to the notice and inventory §8
+  saying the waitlist holds nothing is the maintainer's to approve.
+- **M2. The secret** (before PR 1 merges): run `openssl rand -hex 32`; paste the output, with no
+  newline and in lower case, into Vercel → the project → Settings → Environment Variables →
+  `CRON_SECRET`, **Production** only (not Preview, not Development). ⚠️ A malformed value fails every
+  production build (§ D3). It takes effect at the next production deployment, which PR 1's merge makes.
+- **M3. Sentry** (before PR 1 merges; Crons is on the account, 2026-12-13):
+  - Crons → create the monitor `admissions-check` by hand: crontab `0 0 * * *`, UTC, check-in margin
+    120 minutes, max runtime 5 minutes, alert after 1 failure, to the maintainer's email. Created now,
+    it reports a first run that never comes;
+  - Alerts → an issue alert filtered on the tag `job: admissions-check`, firing on each event (Sentry
+    names this trigger in its alert editor; record which one was chosen), to the maintainer's email;
+  - record in the PR: "done", and the account's monitor limit if Sentry shows one.
 - **M4. After PR 1 merges:**
-  - Actions → Scheduled purge → Run workflow from `main`, `dry_run` true. Expected: green, the log
-    shows only pass or fail, a mode and a date.
-  - Run it once from any other branch. Expected: skipped. Then `gh api
-repos/<owner>/<repo>/environments/Scheduled%20purge/deployment-branch-policies`. Expected: one
-    policy, `main`, type branch.
-  - Compare the dry run's private Vercel log line with Clerk's dashboard.
+  - Vercel → the project → Settings → Cron Jobs: the entry `/api/scheduled/admissions-check` is
+    listed. If the page offers a manual run, run it; otherwise wait for the next run at 00:00 UTC
+    (on Pro within the minute; on Hobby within the hour).
+  - Sentry → Crons → `admissions-check`: one `ok` check-in, and "next expected" reads the following
+    00:00 UTC.
+  - From a terminal: `curl -sS -o /dev/null -w '%{http_code}\n' https://www.mat-plan.dev/api/scheduled/admissions-check`.
+    Expected: `401`. The same with `-H 'Authorization: Bearer 00'`: `401`. The same path on any
+    preview URL: `503`, or Vercel's own protection page.
+  - At the next rotation (or once, deliberately): whether runs between setting a new value and the
+    redeploy answer `401` (§ D3).
+  - Record "M4 passed" in the PR, with no count and no address.
+- **M5. Retire the calendar** (after M4, at the first real due admission): the reminder email arrives
+  on two consecutive days and stops after the purge. Record the date only, then `MANUAL-1` row B2's
+  calendar reminder is retired in a one-line docs PR. Until then the calendar entry stays.
 
 ## Review-response log (adversarial panel)
+
+### Round 3 (the 2026-12-23 refresh)
+
+> Lenses: security · privacy · correctness (AGENTS.md → Review by risk: an unauthenticated route, a
+> secret, a third-party call; the plan threshold), plus one external read.
+> Models: security: Opus, privacy: Fable, correctness: Opus · external: Codex (read-only, detached
+> checkout of 38ed67072).
+> Counts as reported: security P0 0 · P1 5 · P2 6; privacy P0 0 · P1 4 · P2 3; correctness P0 0 · P1 2 ·
+> P2 12 (its five SHOULDs are listed with verdicts below as well); Codex P0 0 · P1 5 · P2 7.
+
+Every P0 and P1 (BLOCKING or SHOULD) was checked against the code before a fix. The full reports and
+the verdict comment are on the PR.
+
+| Finding                                                                                                                                                                                                                                              | Verdict                           | Where it lands                                                                                                                                               |
+| ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Correctness B1: no `force-dynamic` fails `tenancy-is-not-cached.test.ts:64-79`                                                                                                                                                                       | holds                             | D1, File-by-file, Test plan                                                                                                                                  |
+| Correctness B2: `17 0` on a within-the-hour delivery gives false "missed" alerts                                                                                                                                                                     | holds                             | D1, D4: `0 0 * * *`; M3, M4                                                                                                                                  |
+| Codex COR-2: the same schedule question                                                                                                                                                                                                              | holds (merged with B2)            | Same                                                                                                                                                         |
+| Correctness S3 / Codex COR-1: the final check-in must carry `checkInId`                                                                                                                                                                              | holds                             | D4; `check-in.test.ts`                                                                                                                                       |
+| Correctness S4 / Codex TEST-1: a trailing space is trimmed by Fetch                                                                                                                                                                                  | holds                             | Test plan: double space, tab, trimmed pass                                                                                                                   |
+| Correctness S5 / Codex COR-3: the DAL test cannot reach PGlite; no row at the threshold                                                                                                                                                              | holds                             | Test plan (mocked DAL test; predicate rows in `verify/admissions.ts`); the literal 9 replaced                                                                |
+| Correctness S6 / security 6: the session-test exemption could become an alternation                                                                                                                                                                  | holds                             | File-by-file: pinned list, returned-refusal shape, planted negative                                                                                          |
+| Correctness S7: two feature guides missing                                                                                                                                                                                                           | holds                             | D6, File-by-file                                                                                                                                             |
+| Privacy S1: a 9-day grace alerts after the notice's E + 37 days                                                                                                                                                                                      | holds                             | D2: grace 5, the dates written out, "purge within 5 days of the first reminder"                                                                              |
+| Privacy S2 / security 2 / Codex OPS-1: no monitor until the first good run; B2 retired at merge                                                                                                                                                      | holds                             | M3 creates the monitor by hand before merge; M5 retires the calendar on evidence; Acceptance 5, 7                                                            |
+| Privacy S3: § D6 misses inventory lines PR 1 makes false                                                                                                                                                                                             | holds                             | D6: §4 ×2, staleness command, §7 prose and Vercel, §8 mailbox row, the header entry                                                                          |
+| Privacy S4: the waitlist's one-time clear has no owner                                                                                                                                                                                               | holds                             | M1 (the maintainer's decision stands; the step gets a pointer and a record)                                                                                  |
+| Security 1: the hex regex is a control, unmarked and untested                                                                                                                                                                                        | holds                             | D1 (the call path, now verified), D3 (`CONTROL`, the build warning), Test plan (Clerk test, env test)                                                        |
+| Security 3: D5's threat and `ce-id` mitigation are wrong                                                                                                                                                                                             | holds                             | D5 rewritten: one secret for every path, three invariants, `ce-id` is not a control                                                                          |
+| Security 4: `vercel.json` gets no review row                                                                                                                                                                                                         | holds                             | D6: the unauthenticated row and "Never low-risk"                                                                                                             |
+| Security 5: the first unscoped read with no principal                                                                                                                                                                                                | holds                             | File-by-file: the allowlist reason names the route; `OVERRIDES` pins the importers                                                                           |
+| Codex SEC-1: the bearer reaches Clerk before the route checks it                                                                                                                                                                                     | held at P2                        | Security's read settles the path at the installed versions (D1); Clerk is not bypassed, the format is pinned instead                                         |
+| Codex OPS-2: Sentry becomes the only alert channel                                                                                                                                                                                                   | held at P2, fixed (one line each) | D1's "what moving off GitHub gives up"; D6's monthly review line; the calendar stays until M5                                                                |
+| Codex OPS-3: an `ok` check-in can hide a lost reminder                                                                                                                                                                                               | held at P2, fixed                 | D4: overdue also travels as the check-in's `error`; the next day's run reminds again                                                                         |
+| Codex SEC-2: no limiter, and a leak's capability understated                                                                                                                                                                                         | held at P2, fixed                 | D3 names the email flood, the quota and the masking `ok`; the limiter stays out (security agrees)                                                            |
+| Codex REV-1: repository text addresses AI agents                                                                                                                                                                                                     | rejected                          | `AGENTS.md` is the repo's own agent-instructions file, and the plan's line is a repo rule. No text in the reviewed material tried to steer the review        |
+| Privacy N3: the row's title no longer matches the job                                                                                                                                                                                                | rejected for this PR              | The title is the maintainer's record (2026-12-11) and the row's text is outside this refresh; § Needs a decision tells the desk                              |
+| Every other P2 and NIT (rotation text, HEAD, the clock, one message per run, "no date", Hobby log retention, SECURITY.md lines, `.env.example`, M4's preview check, the check-in's extra fields, the error category, `purge.ts`'s cited heading)     | held at P2, fixed (one line each) | D1–D6, Test plan, M4; the heading is restored as § What this asks of the admit correction                                                                    |
+| Re-check P2s of 5f7e11e59 (privacy 3, correctness 2, and the overdue message's tags): M1's latest date, the reminder's "of the first reminder", the runbook's "next week", the changed `verify/admissions.ts` counts, the `fetch` stub before import | held at P2, fixed                 | § Owed M1, D4 items 2 and 3, D6, File-by-file, Test plan. Re-checks: security P0 0 · P1 0 · P2 0; privacy P0 0 · P1 0 · P2 3; correctness P0 0 · P1 0 · P2 2 |
+
+### Rounds 1 and 2 (the 2026-12-11 plan)
+
+These reviewed the 2026-12-11 design: a GitHub trigger and a waitlist half. The refresh removes the
+waitlist half and moves the trigger to Vercel (D1), so many of these rows now describe text that is
+gone. They are kept as the record.
 
 > Panel cost: round 1, four reads (security, privacy, correctness, Codex); round 2, fix-only re-checks.
 > Models: high-stakes privacy · security: Opus, privacy: Fable, correctness: Opus · external: Codex
