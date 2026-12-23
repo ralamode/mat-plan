@@ -2,7 +2,8 @@
 # Label a pull request that changes a verifier (verifier-label.yml, pull_request_target).
 # Runs from main's copy, checked out into verifiers/; the pull request is read only through the API,
 # its file names as data, and matched with main's verifier-paths.mjs against main's list. If anything
-# matches, or the API returned fewer files than the pull request has, one fixed POST adds the label.
+# matches, or the file list may be cut (shorter than the pull request's count, or at the API's
+# maximum), one fixed POST adds the label.
 # CI never removes the label. Any failure fails the job.
 #
 # Inputs (env, from the workflow): GITHUB_REPOSITORY, PR_NUMBER, GH_TOKEN.
@@ -16,6 +17,8 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 # The label. Pinned by verifier-label.test.sh to VERIFIER_LABEL in verifier-paths.mjs.
 LABEL='verifier-change'
+# The files API's maximum. Pinned the same way, to FILES_API_MAX.
+FILES_API_MAX=3000
 
 exec 2>&1
 verifier_window_open
@@ -40,6 +43,9 @@ names="$(printf '%s\n' "$rows" | jq -c 'select(type == "array") | .[] | select(.
 
 if [ "$listed" -lt "$total" ]; then
   echo "verifier-label: the API listed $listed of $total files; labelling"
+  match=true
+elif [ "$listed" -ge "$FILES_API_MAX" ]; then
+  echo "verifier-label: the API listed $listed files, its maximum, so the list may be cut; labelling"
   match=true
 else
   match="$( { [ -z "$names" ] || printf '%s\n' "$names"; } | node "$here/verifier-paths.mjs" "$here/../verifier-paths" --json)" ||

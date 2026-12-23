@@ -46,11 +46,12 @@ Roadmap alignment (2026-12-22): advances no `docs/plan.md` row; ops work (`tech-
   `verifier-change` and the run waits for the maintainer, as for any failed `detect`. A cancelled `label`
   leaves the PR unlabelled, as a failed one does today; the local hook reads the changed files itself,
   with the same 3000-file rule.
-- **The approval wait does not count.** GitHub's limits page lists gate approval time (30 days) apart from
+- **The limit does not end a job that is waiting for approval.** GitHub's limits page lists gate approval time (30 days) apart from
   job execution time, and one of our runs shows it: in run 50382057072 the `verifiers` job, under the
   default limit of 360 minutes, waited about 88 hours on `verifier-change`, with no runner and no steps,
-  and ended only when the approval was rejected. The first verifier PR approved after 10 minutes
-  confirms it for this limit. If it went red instead, the fix is a PR that removes the line under
+  and ended only when the approval was rejected. That job never
+  reached a runner, so the first verifier PR approved after 10 minutes confirms that the clock starts
+  when a runner picks the job up. If it went red instead, the fix is a PR that removes the line under
   `verifiers`, its lint count and its probe, approved within 10 minutes.
 - **The trigger scan is text, not YAML.** Only whole-line comments are dropped; any other mention fails,
   so a flow sequence, a quoted key and a trailing comment are all caught. It reads every entry in the
@@ -65,8 +66,8 @@ Roadmap alignment (2026-12-22): advances no `docs/plan.md` row; ops work (`tech-
   unless the workflow declares `cache-mode: write` or `write-only`. The rule "no cache" stays: a restore
   is still a way in, and `cache-mode` would reopen the write. Both lints are allowlists, so `cache-mode`
   is already a breach; one probe in each pins that. `cache-mode: none` would also refuse the restore. It is
-  declined: nothing in these jobs restores a cache, and a key that has never run here, in a workflow that
-  only runs from `main`, could not be tried before the merge.
+  declined: nothing in these jobs restores a cache, the default is already
+  read-only, and a key new to this repo is not worth a throwaway-repository probe.
 - **SECURITY.md's `claude-review.yml` residual has the same stale note.** That workflow runs only on
   `issue_comment`, which the page also names as read-only, so its installer can no longer poison what
   `migrate.yml` restores. Corrected in the same edit. `signin-drift.yml` runs on a schedule, which can
@@ -124,6 +125,9 @@ Lenses (AGENTS.md → Review by risk, the CI row; workflow changes): `correctnes
 | S2     | Security, P2               | Better evidence for the wait                                                         | **accepted** | As C1                                                                             |
 | S3     | Security, P2               | The scan is worded as a stronger control than it is                                  | **accepted** | Design says it catches an omission                                                |
 | S4     | Security, P2               | A shell glob skips dotfiles and `.yaml`                                              | **accepted** | `find`, with probes                                                               |
-| S5     | Security, P2               | Set `cache-mode: none`                                                               | **rejected** | Nothing restores a cache, and it could not be tried before the merge              |
+| S5     | Security, P2               | Set `cache-mode: none`                                                               | **rejected** | Nothing restores a cache; not worth a throwaway-repository probe                  |
 | S6     | Security, P2               | The `claude-review.yml` residual is stale the same way                               | **accepted** | Same edit                                                                         |
 | S7     | Security, outside the diff | `quality` runs `hold-the-bar.mjs` with no limit                                      | **filed**    | Tech-debt row                                                                     |
+
+Re-check of the P1 fixes (fb1b447f8): correctness P0 0 · P1 0 · P2 1, security P0 0 · P1 0 · P2 1. Both P2s
+were wording (what the 88-hour run proves; why `cache-mode: none` is declined), fixed here.

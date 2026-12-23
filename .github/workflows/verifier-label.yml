@@ -14,7 +14,7 @@
 # it as an allowlist.
 #
 # GitHub blocks `pull_request_target` on public repositories by default (since 2026-12-02): this runs
-# nothing until an Actions policy allows the trigger for this file (SECURITY.md → Supply chain).
+# because an Actions policy allows the trigger for this file by name (SECURITY.md → Supply chain).
 #
 # A label added with GITHUB_TOKEN starts no workflow run, so `labeled` is not a trigger and there is
 # no loop. `cancel-in-progress: true` is safe: nothing here waits, and the POST is idempotent.
@@ -31,6 +31,7 @@ jobs:
   label:
     name: label
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: write

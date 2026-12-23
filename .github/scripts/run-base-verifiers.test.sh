@@ -429,7 +429,7 @@ LINT_KEYS=' name on pull_request_target branches types permissions contents pull
   group cancel-in-progress jobs detect verifiers runs-on outputs changed skip_feature_map skip_changelog
   unbuildable steps uses with path persist-credentials id env run needs if environment GH_TOKEN
   PR_NUMBER PR_HEAD_SHA STATUS_BRANCH SKIP_FEATURE_MAP SKIP_CHANGELOG DETECT_SKIP_FEATURE_MAP
-  DETECT_SKIP_CHANGELOG DETECT_UNBUILDABLE '
+  DETECT_SKIP_CHANGELOG DETECT_UNBUILDABLE timeout-minutes '
 LINT_EXPR_LINES="$(cat <<'LINES'
   group: verifiers-${{ github.event.pull_request.number }}
       changed: ${{ steps.detect.outputs.changed }}
@@ -495,6 +495,12 @@ permissions: {}
   [ "$(grep -cxF '      pull-requests: read' <<<"$s")" -eq 2 ] || echo "pull-requests: read is not on both jobs"
   [ "$(grep -cE '^      [a-z-]+: [a-z]+$' <<<"$(sed -n '/^    permissions:/,/^    [a-z]/p' <<<"$s")")" -eq 4 ] ||
     echo "a job grants a permission beyond contents and pull-requests"
+  # Each job has the one time limit, at job level (a step's would leave the checkout unbounded).
+  for key in detect verifiers; do
+    [ "$(awk -v job="  $key:" '/^  [^ ]/ { on = ($0 == job) } on' <<<"$s" | grep -cxF '    timeout-minutes: 10')" -eq 1 ] ||
+      echo "$key does not set timeout-minutes: 10"
+  done
+  [ "$(grep -c 'timeout-minutes' <<<"$s")" -eq 2 ] || echo "timeout-minutes is set somewhere else"
   # Every checkout keeps no credentials and checks out main's own copy into verifiers/.
   [ "$(grep -cE 'uses: ' <<<"$s")" -eq "$(grep -cxF '          persist-credentials: false' <<<"$s")" ] ||
     echo "a checkout keeps its credentials"
@@ -579,6 +585,45 @@ probe_yml "a third job, block steps" append '  changed:
       - run: bash verifiers/.github/scripts/verifier-detect.sh'
 probe_yml "an alias as a value" 's/^    runs-on: ubuntu-latest$/    runs-on: *runner/'
 probe_yml "a quoted value" 's/^      contents: read$/      contents: "read"/'
+probe_yml "no time limit on detect" '/^  detect:/,/^  verifiers:/{/timeout-minutes/d;}'
+probe_yml "no time limit on verifiers" '/^  verifiers:/,${/timeout-minutes/d;}'
+probe_yml "a longer time limit" 's/timeout-minutes: 10$/timeout-minutes: 100/'
+probe_yml "a time limit on a step as well" append '        timeout-minutes: 10'
+probe_yml "cache-mode: write" 's/^permissions: {}/permissions: {}\
+cache-mode: write/'
+
+# ── only two workflows use pull_request_target (docs/plans/dx-verifier-policy-followups.md) ─────────
+# The Actions policy names these two; whether GitHub still blocks the event for any other file is not
+# documented. Text, not YAML: any mention outside a whole-line comment counts, in anything in the
+# folder that is not a directory (a dotfile, a .yaml, a symlink). It catches an omission, not a
+# disguise (a key spelled with YAML escapes).
+target_users() { # <workflows dir>: the files that mention the event, sorted
+  find "$1" -mindepth 1 -maxdepth 1 ! -type d | sort | while IFS= read -r f; do
+    grep -v '^[[:space:]]*#' "$f" | grep -q pull_request_target && basename "$f"
+  done
+}
+TARGET_USERS="$(printf 'verifier-label.yml\nverifiers.yml')"
+got="$(target_users "$here/../workflows")"
+check "only verifiers.yml and verifier-label.yml use pull_request_target" \
+  "$([ "$got" = "$TARGET_USERS" ] && echo 0 || echo 1)" "$got"
+probe_target() { # <name> <file> <text>: a workflow added to a copy must change the answer
+  n=$((n + 1))
+  cp -R "$here/../workflows" "$tmp/wf$n"
+  printf '%s\n' "$3" >"$tmp/wf$n/$2"
+  got="$(target_users "$tmp/wf$n")"
+  check "trigger probe: $1 is caught" "$([ "$got" != "$TARGET_USERS" ] && echo 0 || echo 1)" "$got"
+}
+probe_target "a third workflow" x.yml 'on:
+  pull_request_target:'
+probe_target "a .yaml file" x.yaml 'on: pull_request_target'
+probe_target "a dot-named file" .x.yml 'on: pull_request_target'
+probe_target "a flow sequence" x.yml 'on: [push, pull_request_target]'
+probe_target "a quoted key with a trailing comment" x.yml '"on": { "pull_request_target": {} } # x'
+probe_target "verifiers.yml losing its trigger" verifiers.yml '# pull_request_target'
+n=$((n + 1))
+cp -R "$here/../workflows" "$tmp/wf$n" && printf '  # pull_request_target\n' >"$tmp/wf$n/x.yml"
+got="$(target_users "$tmp/wf$n")"
+check "a whole-line comment is not a use" "$([ "$got" = "$TARGET_USERS" ] && echo 0 || echo 1)" "$got"
 
 # ── what main's checkers and the verifier scripts may run (security review S3) ───────────────────
 # "No file from the PR is executed" lives in the checkers and these scripts, not in the workflow, so
