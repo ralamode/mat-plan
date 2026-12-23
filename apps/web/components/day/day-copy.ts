@@ -6,7 +6,7 @@ import {
   type RowRefusal,
 } from '@mat-plan/shared';
 
-import { formatDayShort, weekdayName } from '@/lib/date';
+import { daySaid, onDaySaid, onDayText, weekdayName } from '@/lib/date';
 import {
   ATHLETE_SWITCHER_LABEL,
   NOT_SAVED_RELOAD,
@@ -15,20 +15,9 @@ import {
   UNDO_LABEL,
   VALUE_JOINER,
 } from '@/lib/constants';
-import { onDayText } from '@/lib/date';
 import { formatList, plural } from '@/lib/i18n/plural';
 
 import type { RowWriteKind, TypedProblem } from './row-values';
-
-/** A day inside the move line's sentences: "today", "tomorrow", or the date. */
-function daySaid(day: string, today: string): string {
-  return day === addDays(today, 1) ? 'tomorrow' : day === today ? 'today' : formatDayShort(day);
-}
-
-/** `daySaid` where a sentence puts "on" before a date only: "today", "tomorrow", "on Tue, Dec 15". */
-function onDaySaid(day: string, today: string): string {
-  return day === addDays(today, 1) ? 'tomorrow' : onDayText(day, today);
-}
 
 /** P2's Move back, which its accessible name starts with. */
 const MOVE_BACK = 'Move back';
@@ -191,16 +180,16 @@ export const DAY_COPY = {
     moved: (workout: string, from: string, to: string, today: string) =>
       `Moved ${workout} from ${daySaid(from, today)} to ${daySaid(to, today)}.`,
     back: (workout: string, day: string, today: string) =>
-      `${workout} is back ${onDaySaid(day, today)}.`,
+      `${workout} is back ${onDaySaid(daySaid(day, today))}.`,
     already: (workout: string, day: string, today: string) =>
       `${workout} is already set for ${daySaid(day, today)}. Nothing changed.`,
     reasonNotSaved: 'The reason wasn’t saved.',
     failed: 'Couldn’t move it back. Check the connection and try again.',
     /** A started day is today or a past day (only those log): "set for" would read as a booking. */
     started: (workout: string, day: string, today: string) =>
-      `${workout} has been started, so it stays ${day < today ? onDaySaid(day, today) : `set for ${daySaid(day, today)}`}.`,
+      `${workout} has been started, so it stays ${day < today ? onDaySaid(daySaid(day, today)) : `set for ${daySaid(day, today)}`}.`,
     notDue: (workout: string, home: string, day: string, today: string) =>
-      `${workout} isn’t due ${onDaySaid(home, today)} any more, so it stays set for ${daySaid(day, today)}.`,
+      `${workout} isn’t due ${onDaySaid(daySaid(home, today))} any more, so it stays set for ${daySaid(day, today)}.`,
     changed: 'The week changed somewhere else. It now shows the latest; nothing was moved.',
     /** A Move back whose answer was lost, once a re-read shows it can't be offered: it may have landed. */
     unconfirmed: 'Couldn’t confirm the move back. The page now shows where it is.',

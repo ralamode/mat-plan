@@ -172,6 +172,56 @@ describe('Copy to a program (FAM-1 10b)', () => {
     expect(vi.mocked(all.copyWorkout).mock.calls[1]![0].name).toBe(copyName(heavyA.name));
   });
 
+  it('each name refusal focuses the Name field, even when the next frame comes before it renders', async () => {
+    // A frame callback that runs at once is the worst case of a loaded machine: before React has
+    // rendered the field. Focus has to wait for the field itself, not for a frame.
+    vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => {
+      run(0);
+      return 0;
+    });
+    try {
+      const all = page({
+        copyWorkout: vi.fn().mockResolvedValue({ ok: false, reason: PROGRAM_REFUSAL.name_taken }),
+      });
+      openCopy();
+      fireEvent.change(to(), { target: { value: adultsOwn!.programPublicId } });
+      fireEvent.click(copyButton());
+      const name = await within(dialog()).findByLabelText(/^Name/);
+      await waitFor(() => expect(document.activeElement).toBe(name));
+
+      // Refused again, with focus moved away first so that staying put cannot pass.
+      copyButton().focus();
+      expect(document.activeElement).not.toBe(name);
+      fireEvent.click(copyButton());
+      await waitFor(() => expect(document.activeElement).toBe(name));
+      expect(all.copyWorkout).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('the same name refused twice is a new alert each time', async () => {
+    page({
+      copyWorkout: vi.fn().mockResolvedValue({ ok: false, reason: PROGRAM_REFUSAL.name_taken }),
+    });
+    openCopy();
+    fireEvent.change(to(), { target: { value: adultsOwn!.programPublicId } });
+    fireEvent.click(copyButton());
+    const first = await within(dialog()).findByText(/already has/);
+    const again = copyName(heavyA.name);
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(first.isConnected).toBe(false));
+    expect(
+      await within(dialog()).findByText(copyTakenElsewhereText(adultsOwn!.name, again)),
+    ).toBeTruthy();
+    const second = within(dialog()).getByText(copyTakenElsewhereText(adultsOwn!.name, again));
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(second.isConnected).toBe(false));
+    expect(
+      await within(dialog()).findByText(copyTakenElsewhereText(adultsOwn!.name, again)),
+    ).toBeTruthy();
+  });
+
   it('a label prefilled from this program does not follow the copy to another one', () => {
     page();
     openCopy();

@@ -2077,6 +2077,8 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   [docs/plans/beta1-g1-p2b-move-back.md](./plans/beta1-g1-p2b-move-back.md).
   Chunk 2w's plan (the contract owner's G1a writers, in thirteen PRs):
   [docs/plans/beta1-g1-chunk-2w-writers.md](./plans/beta1-g1-chunk-2w-writers.md).
+  Chunk 7's plan (the G1b migrations, in five PRs):
+  [docs/plans/beta1-g1b-chunk-7-migrations.md](./plans/beta1-g1b-chunk-7-migrations.md).
 
 <a id="invite-1"></a>
 
@@ -2848,7 +2850,7 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     invites) keep their own plans.
   - **Decided for Beta 1** _(maintainer, 2026-12-16;
     [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md))_: after the first invite, Beta 1
-    builds an operator Admit screen (3 PRs), deletion asked in the app (`DEL-1`, 7 PRs), the
+    builds an operator Admit screen (3 PRs, [plan](./plans/beta1-admit-screen.md)), deletion asked in the app (`DEL-1`, 7 PRs), the
     household rename with the name shown (2 PRs) and the second adult's in-app join, moved earlier
     from gate 2. Consent is superseded by the 13+ direction
     ([G1 spec § Delta 10](./specs/beta-1-g1-first-invited-family.md)). Each stopgap retires with its replacement (the inventory names the pairs). The other
@@ -3023,9 +3025,9 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     option A: the job reminds and a person deletes.
     Until PR 1 ships, unused admissions are a calendar reminder. **It owes its own plan before it is built:** where the
     job runs, its secrets and its permissions, so the security and privacy lenses apply.
-  - **Plan:** [purge-1-scheduled-purge.md](./plans/purge-1-scheduled-purge.md) (2026-12-11): a route on
-    Vercel clears the waitlist and counts admissions due, started daily by a GitHub workflow that holds
-    one trigger secret; dry until its second PR.
+  - **Plan:** [purge-1-scheduled-purge.md](./plans/purge-1-scheduled-purge.md) (2026-12-11, refreshed
+    2026-12-23): a Vercel cron job calls a route that counts the admissions due and overdue and tells
+    a person through Sentry; it deletes nothing, and its cron monitor reports a failed or missed run.
   - **Owes when it is planned:** a plan with its panel (a runner that writes production: the plan
     threshold, the security and privacy lenses, and a Codex read in round 1). The notice and the
     [data inventory](./privacy/data-inventory.md) are updated in the same PR as the behaviour. The

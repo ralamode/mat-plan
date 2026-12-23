@@ -172,10 +172,12 @@ async function starterStates(page: Page, label: string, after?: () => Promise<un
   await openStarter(page, STARTER_EXISTED);
   await after?.();
   await copyTap(page);
-  await expect(
-    page.getByRole('status').filter({ hasText: ONBOARDING_COPY.alreadyHave }),
-  ).toBeVisible(RENDERED);
-  const open = page.getByRole('link', { name: STARTER.openCopy, exact: true });
+  await expect(page.getByText(ONBOARDING_COPY.alreadyHave, { exact: true })).toBeVisible(RENDERED);
+  // The line is part of the link's name, so focus on the link is what gets it heard.
+  const open = page.getByRole('link', {
+    name: `${ONBOARDING_COPY.alreadyHave} ${STARTER.openCopy}`,
+    exact: true,
+  });
   // Review round 1's P1: the way to the copy takes the button's place, focused and on screen.
   await expect(open).toBeFocused();
   await expect(open).toBeInViewport();

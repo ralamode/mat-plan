@@ -19,7 +19,8 @@ import { starterWorkoutLine } from './starter-text';
 
 /**
  * COMPONENT TIER for the starter screen (lane O's plan § O-8): the read-only page, then one case per
- * `CopyStarterResult` with its next step and announcement, the double tap and a lost response.
+ * `CopyStarterResult` with its next step and announcement, the double tap, a lost response, an answer
+ * that lands after the screen is gone, and a refusal repeated on a second tap.
  * Layout, contrast, 44px targets and 360px are the preview route's a11y walk.
  */
 
@@ -131,23 +132,28 @@ describe('StarterScreen: each CopyStarterResult and its next step', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith(programPath(COPY_ID)));
   });
 
-  it('existed: "You already have a copy" is announced above "Open your copy", which replaces the button and takes focus', async () => {
+  it('existed: "You already have a copy" shows above "Open your copy", whose name says both, and which replaces the button and takes focus', async () => {
     mount(answering(COPY_STARTER_RESULTS.existed));
-    const region = screen.getByRole('status');
-    expect(region.textContent).toBe('');
+    expect(screen.queryByText(ONBOARDING_COPY.alreadyHave)).toBeNull();
     fireEvent.click(button());
-    await waitFor(() => expect(region.textContent).toBe(ONBOARDING_COPY.alreadyHave));
+    const line = await screen.findByText(ONBOARDING_COPY.alreadyHave);
     expect(push).not.toHaveBeenCalled();
     // The copy button is gone: the one action now opens the copy.
     expect(screen.queryByRole('button')).toBeNull();
-    const link = screen.getByRole('link', { name: COPY.openCopy });
+    const link = screen.getByRole('link', {
+      name: `${ONBOARDING_COPY.alreadyHave} ${COPY.openCopy}`,
+    });
+    expect(link.textContent).toBe(COPY.openCopy);
     expect(link.getAttribute('href')).toBe(programPath(COPY_ID));
-    expect(link.getAttribute('aria-describedby')).toBe(region.id);
+    // Heard once: focus reads the name, so neither a description nor a live region repeats the line.
+    expect(link.getAttribute('aria-describedby')).toBeNull();
+    expect(line.closest('[role="status"], [role="alert"], [aria-live]')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
     // Focus moves in an effect that runs after the render that shows the line, and a loaded runner
     // can yield between the two, so the claim waits for focus itself (as the setup screen's does).
     await waitFor(() => expect(document.activeElement).toBe(link));
     // The line comes first, as in the prototype, so it is seen with the action under the thumb.
-    expect(region.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(takeArrival(COPY_ID)).toBeNull();
     fireEvent.click(link);
     // Nothing was copied (K11), so the program page does not say "copied".
@@ -192,6 +198,39 @@ describe('StarterScreen: each CopyStarterResult and its next step', () => {
     expect(copyStarter).toHaveBeenCalledTimes(1);
     await act(async () => answer.resolve(COPY_STARTER_RESULTS.created));
     expect(copyStarter).toHaveBeenCalledTimes(1);
+  });
+
+  it('an answer that lands after leaving the screen opens nothing and notes no arrival', async () => {
+    const answer = deferred<CopyStarterResult>();
+    const { copyStarter, view } = mount(() => answer.promise);
+    fireEvent.click(button());
+    expect(copyStarter).toHaveBeenCalledTimes(1);
+    view.unmount();
+    await act(async () => answer.resolve(COPY_STARTER_RESULTS.created));
+    // The person has moved on: a late first copy must not pull them to it, nor leave a note
+    // that a later visit to the program page would read as "copied".
+    expect(push).not.toHaveBeenCalled();
+    expect(takeArrival(COPY_ID)).toBeNull();
+  });
+
+  it('a second tap after a refusal clears the alert while it is out, so the same refusal is read again', async () => {
+    const second = deferred<CopyStarterResult>();
+    const { copyStarter } = mount(
+      vi
+        .fn<(input: { clientId: string }) => Promise<CopyStarterResult>>()
+        .mockResolvedValueOnce(COPY_STARTER_RESULTS.refused)
+        .mockReturnValueOnce(second.promise),
+    );
+    fireEvent.click(button());
+    await waitFor(() => expect(alert().textContent).toBe(COPY.failed));
+    fireEvent.click(button());
+    expect(copyStarter).toHaveBeenCalledTimes(2);
+    // Pending: the old refusal is gone and the button no longer names it.
+    expect(button().textContent).toBe(COPY.copying);
+    expect(alert().textContent).toBe('');
+    expect(button().getAttribute('aria-describedby')?.split(' ')).not.toContain(alert().id);
+    await act(async () => second.resolve(COPY_STARTER_RESULTS.refused));
+    expect(alert().textContent).toBe(COPY.failed);
   });
 
   it('an unknown reason word is retry (the result is typed, not parsed)', () => {
