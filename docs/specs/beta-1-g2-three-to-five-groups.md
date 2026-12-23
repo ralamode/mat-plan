@@ -286,8 +286,8 @@ the zone confirmation for groups made later. It is never earlier than the next d
 
 ### Excusals
 
-`excuseDays({ clientId, profilePublicId, fromDay, toDay, reason })`,
-`changeExcusal({ clientId, excusalPublicId, fromDay, toDay, reason })` and
+`excuseDays({ clientId, profilePublicId, fromDay, toDay, excusalReason })`,
+`changeExcusal({ clientId, excusalPublicId, fromDay, toDay, excusalReason })` and
 `revokeExcusal({ clientId, excusalPublicId })`. An excusal is one row, plus one row per day it covers.
 
 - At most **31 days**, starting at most **31 days** ahead. That covers a long trip and leaves nothing
@@ -418,7 +418,7 @@ kept beside the thing it saved), **state** (already so, answered with the same r
 - **Replacing a workout** is allowed on today and yesterday, with any live workout of the group. The
   original stays on the page, marked. Until a set is confirmed it can be cancelled; after that, un-tick
   first. A replaced workout cannot be moved, and a moved one can be replaced where it now is.
-- **Archiving a program** keeps `RETIRE-1`'s staged panel: it lists everyone on it, archived athletes included, and any moved workout due today or later and not done, which stays owed on its day. One write ends the assignments the
+- **Archiving a program** keeps `RETIRE-1`'s staged panel: it lists everyone on it, archived athletes included, and any moved workout due today or later and not done. For someone whose assignment it ends, one due today stays owed today, and the panel says that one on a later day will not be asked for. One write ends the assignments the
   person ticked and archives. If the open set changed meanwhile it answers `in_use` with the new list.
   If someone's last day is today, nobody new can be put on it from now, and it moves to Archived
   tomorrow.
@@ -495,28 +495,28 @@ One Delta to it, in F0:
 
 A sketch for the migration plans, not DDL. Every timestamp is UTC and every reference has an index.
 
-| Table or column                      | One row per (key)                                                           | Links, and what deleting the other side does                              |
-| ------------------------------------ | --------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| `household_training_zones`           | household and start instant                                                 | household: erased with it                                                 |
-| `athlete_training_zones`             | athlete and start instant; zone may be "the household's"                    | athlete: erased with them. No household id                                |
-| `tracking_periods`                   | athlete and from day; one open                                              | athlete                                                                   |
-| `day_captures`                       | athlete and day                                                             | athlete                                                                   |
-| `captured_occurrences`               | the K14 identity                                                            | athlete; assignment and workout **set null**, identity kept as opaque ids |
-| `captured_rows`                      | captured occurrence and position                                            | occurrence; prescription **set null**                                     |
-| `day_verdicts`                       | athlete, day and revision                                                   | athlete                                                                   |
-| `streak_policies`                    | athlete and start day                                                       | athlete                                                                   |
-| `day_excusals`; `excused_days`       | excusal; athlete and day, **where not revoked**                             | athlete; its excusal                                                      |
-| `audit_events`                       | operation id and phase                                                      | household; athlete (a real `profile_id`)                                  |
-| `rotation_slots`; `rotation_anchors` | program and position, live; assignment and from day                         | workout; assignment                                                       |
-| `workout_replacements`               | the replaced occurrence, live                                               | session; workout **set null**                                             |
-| `item_notes`                         | athlete, session and item                                                   | session                                                                   |
-| `prescription_target_quantities`     | target and slot                                                             | target                                                                    |
-| `program_blocks`                     | gains mode, archive day, copied-from id                                     | copied-from **set null**; no name kept                                    |
-| `workouts`, `prescriptions`          | gain counting and `editVersion`; optional                                   | —                                                                         |
-| `movements`                          | gains archived time, `withdrawn_on` and reason                              | —                                                                         |
-| `entries`, `sessions`                | gain late-record mark and the login that deleted it, set only while deleted | not a reference: cleared by the account's deletion                        |
+| Table or column                      | One row per (key)                                                                           | Links, and what deleting the other side does                              |
+| ------------------------------------ | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| `household_training_zones`           | household and start instant                                                                 | household: erased with it                                                 |
+| `athlete_training_zones`             | athlete and start instant; zone may be "the household's"                                    | athlete: erased with them. No household id                                |
+| `tracking_periods`                   | athlete and from day; one open                                                              | athlete                                                                   |
+| `day_captures`                       | athlete and day                                                                             | athlete                                                                   |
+| `captured_occurrences`               | the K14 identity                                                                            | athlete; assignment and workout **set null**, identity kept as opaque ids |
+| `captured_rows`                      | captured occurrence and position                                                            | occurrence; prescription **set null**                                     |
+| `day_verdicts`                       | athlete, day and revision                                                                   | athlete                                                                   |
+| `streak_policies`                    | `clientId`; the newest row for an athlete and start day applies                             | athlete                                                                   |
+| `day_excusals`; `excused_days`       | excusal; athlete and day, **where not revoked**                                             | athlete; its excusal                                                      |
+| `audit_events`                       | operation id and phase                                                                      | household; athlete (a real `profile_id`)                                  |
+| `rotation_slots`; `rotation_anchors` | program and position, live; assignment and from day                                         | workout; assignment                                                       |
+| `workout_replacements`               | the replaced occurrence, live                                                               | session; workout **set null**                                             |
+| `item_notes`                         | athlete, session and item                                                                   | session                                                                   |
+| `prescription_target_quantities`     | target and slot                                                                             | target                                                                    |
+| `program_blocks`                     | gains mode, when the rotation was last saved and by which save, archive day, copied-from id | copied-from **set null**; no name kept                                    |
+| `workouts`, `prescriptions`          | gain counting, and the last save's id and time (Delta 1, item 5); optional                  | —                                                                         |
+| `movements`                          | gains archived time, `withdrawn_on` and reason                                              | —                                                                         |
+| `entries`, `sessions`                | gain late-record mark and the login that deleted it, set only while deleted                 | not a reference: cleared by the account's deletion                        |
 
-- **One use of a confirmation** is one `UPDATE … WHERE used_at IS NULL … RETURNING` in the effect's own
+- **One use of an export request** is one `UPDATE … WHERE used_at IS NULL … RETURNING` in the effect's own
   transaction. **The last owner** is counted after `FOR NO KEY UPDATE` on the household row.
 - **Every set-null link** is a new non-aborting edge in the erasure graph and owes its guard letter,
   pre-flight and mutation (`erasure.md` invariant 8).
@@ -539,7 +539,7 @@ it.
   what they can do after. It guards against a wrong tap. It is a screen, not a field the server checks:
   the app stores no name for an adult, so a typed one would have nothing to be compared with.
 - **The group sees it.** For 14 days every adult is told that someone was made an Admin, was made a Member or
-  was removed, with the day, beside the line the join shows for a new adult.
+  was removed, with the day, beside the line the join shows for a new adult. The person removed is no longer in the group to read it: what they get is their own screen, which says they were removed, the day, and who to write to; the operator has the audit row.
 - **What it protects against** is an old session left open. **What it does not:** for about 11 minutes after any
   sign-in, including one made for something else, that session can take any number of protected actions on
   anyone, so a script in the page could take them silently. One sign-in is enough to invite someone, make them an Admin once
@@ -547,7 +547,7 @@ it.
   does an Admin who means harm. The screens never claim otherwise. _(Accepted: maintainer, 2026-12-23.)_
 - **If the account test fails,** the protected actions of G2 stop and the question goes to the
   maintainer. No protected action ships with a check that can't be met or can be skipped.
-- **Coming back from signing in** returns the person to the page and the step they left. Today it lands on
+- **Coming back from signing in** returns the person to the page and the step they left, through `safeInternalPath`. The address carries the page and a fixed word for the step, never what was typed. Today it lands on
   Home, which is being fixed on its own; S2 needs that fix.
 
 ## Roles and membership
@@ -565,7 +565,7 @@ it.
   that coming back takes a new invitation. Afterwards that person sees that they are no longer in the
   group, not that they may have used the wrong account.
 - **What stays about them:** the ended membership with its login id and 13+ statement, until the group
-  is deleted or they delete their account; their audit rows for the audit's own 90 days; and their login on a record they deleted, until
+  is deleted or they delete their account; their audit rows for the audit's own 90 days, two weeks of them as the line the group sees, with no name; and their login on a record they deleted, until
   that record is restored, or erased by the purge that follows its 30 days. Deleting
   an account reaches every row that names the login, as actor or as target, and has its own proof.
 - **Tiles are not a lock.** Anyone holding a signed-in phone acts as that adult.
@@ -585,8 +585,7 @@ any other target's kind and opaque id, the phase, the outcome and a UTC time.
 - **Not here:** a deletion asked for, cancelled or done. The deletion record already holds those, on the
   clock the notice publishes. Logging, moves and program edits are not audited.
 - **A refusal is not a row.** It is one fixed Sentry message with the action and the reason word.
-- **Never in a row:** a name, an email, a note, an excusal reason, a weight, a token, a request body, or
-  an old or new value. The columns are typed, with no free-form one, and a test pins the column list.
+- **Never in a row:** a name, an email, a note, an excusal reason, a weight, a token, a request body, or an old or new value. The columns are typed, with no free-form one, and a test pins the column list. **One stated exception, in the event's name:** a role change is one of two events, made an Admin or made a Member. The group's 14-day line reads the kind and day of those two and of a removal, and nothing else.
 - Kept 90 days (provisional, D17), then purged by the scheduler.
 
 ## The export
@@ -659,6 +658,7 @@ means the race harness (`db:concurrency`), with a mutation that must turn it red
 | PG12 | **When** a replacement is picked and not done, the original **shall** still be owed; **when** it is done, the original **shall** be credited once and the movements actually done **shall** get the history                                                                                                                                                                               |
 | PG13 | **When** `setTarget` carries a weight far above that athlete's logged weights, it **shall** answer `check_weights` with their last weight and its day, and save nothing; sent again as kept, it **shall** save the number as typed; with the number changed since, it **shall** ask again. On `setTarget`, an athlete with no logged weight for the movement **shall not** be asked about |
 | PG14 | Every write that gives an athlete a prescribed weight **shall** be in the list of roads, and each road marked as asking **shall** pass PG13's cases; each D29 road **shall** also name an athlete with no logged weight for an exercise and save nothing until the person goes on; a writer missing from the list **shall** turn the test red                                             |
+| PG15 | At 100 programs, archived ones included, every way to make one **shall** answer `limit_reached` and write nothing; at 99, on two connections, exactly one **shall** succeed. S6 builds it, for the ways that exist today too                                                                                                                                                              |
 
 ### Logging (LG)
 
@@ -710,20 +710,20 @@ means the race harness (`db:concurrency`), with a mutation that must turn it red
 
 ### Groups (GR)
 
-| Id   | Criterion                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GR1  | For every new route, action and export, another group's ids **shall** give the existing 404 or refusal                                                                                                                                                                                                                                                                                                                                                                                                   |
-| GR2  | For every action in one exported list of owner actions, a member calling it directly **shall** get `not_owner`; every other new action **shall** be allowed. An action in neither list **shall** fail the test                                                                                                                                                                                                                                                                                           |
-| GR3  | **When** two owners demote, remove or leave at once, on two connections, at least one **shall** remain, and neither request **shall** end in a deadlock                                                                                                                                                                                                                                                                                                                                                  |
-| GR4  | A Member who asks for a full copy **shall** get their own record and no excusal reason, group record or other adult's login; an owner's copy **shall** leave out every other athlete 18 or older, their deleted records included. The list of a person's own deletions **shall** name no athlete. On two connections, a removal or demotion that commits after a request read its role and before its write **shall** refuse the write. A removed person's next request **shall** read and write nothing |
-| GR5  | **If** the sign-in is older than 10 minutes, or its age is missing or cannot be read, **then** every action in the list of owner actions that needs it **shall** answer `confirm_again` and write nothing. **When** a role changes or an adult is removed, every adult in the group **shall** see it, with its day, for 14 days                                                                                                                                                                          |
-| GR6  | **When** an audited write commits, one row for that phase **shall** exist; **if** the insert fails, **then** the effect **shall not** happen; a repeat **shall** add none                                                                                                                                                                                                                                                                                                                                |
-| GR7  | The join **shall** pass the list in § Roles and membership, including wrong email, reuse, expiry, revoke, two accepts at once, a sixth pending invitation, and one whose sender was removed                                                                                                                                                                                                                                                                                                              |
-| GR8  | A deletion **shall** be asked for only with a recent sign-in, **shall** be cancelled without one, and **shall** be reported done only after the erase is verified                                                                                                                                                                                                                                                                                                                                        |
-| GR9  | **When** a backup is restored in the drill, no removed person **shall** get in and no invitation from before it **shall** work. The drill covers both cases in § Launch and rollback: the database as it was just before the restore can be read, and it cannot. Its fixtures include an invitation revoked since, an owner removed since, and one owner who handed over to another; no group **shall** open without an owner. Erasures are re-applied from the deletion ledger, as today                |
-| GR10 | After each kind of erasure (athlete, household, account), no audit, verdict, capture, excusal, zone, period, policy, rotation anchor, export request or deleted record **shall** carry the erased id; a planted row **shall** turn the proof red                                                                                                                                                                                                                                                         |
-| GR11 | **If** the write answers `confirm_again`, or the person gives up signing in, **then** nothing **shall** be written and the screen **shall** offer to sign in again and say who to write to. What was typed **shall** still be there after the trip, in that tab only, except an excusal reason, which is asked for again                                                                                                                                                                                 |
-| GR12 | Before a removal or a leave is confirmed, the screen **shall** say what § Roles and membership lists and, for an owner, that the invitations they sent are cancelled                                                                                                                                                                                                                                                                                                                                     |
+| Id   | Criterion                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GR1  | For every new route, action and export, another group's ids **shall** give the existing 404 or refusal                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| GR2  | For every action in one exported list of owner actions, a member calling it directly **shall** get `not_owner`; every other new action **shall** be allowed. An action in neither list **shall** fail the test                                                                                                                                                                                                                                                                                                                                                     |
+| GR3  | **When** two owners demote, remove or leave at once, on two connections, at least one **shall** remain, and neither request **shall** end in a deadlock                                                                                                                                                                                                                                                                                                                                                                                                            |
+| GR4  | A Member who asks for a full copy **shall** get their own record and no excusal reason, group record or other adult's login; an owner's copy **shall** leave out every other athlete 18 or older, their deleted records included. The list of a person's own deletions **shall** name no athlete. On two connections, a removal or demotion that commits after a request read its role and before its write **shall** refuse the write; so **shall** an ended owner row beside a live member row. A removed person's next request **shall** read and write nothing |
+| GR5  | **If** the sign-in is older than 10 minutes, or its age is missing or cannot be read, **then** every action whose Confirm column in § Writes says "recent", leaving a group included, **shall** answer `confirm_again` and write nothing. **When** a role changes or an adult is removed, every adult in the group **shall** see it, with its day, for 14 days                                                                                                                                                                                                     |
+| GR6  | **When** an audited write commits, one row for that phase **shall** exist; **if** the insert fails, **then** the effect **shall not** happen; a repeat **shall** add none                                                                                                                                                                                                                                                                                                                                                                                          |
+| GR7  | The join **shall** pass the list in § Roles and membership, including wrong email, reuse, expiry, revoke, two accepts at once, a sixth pending invitation, and one whose sender was removed                                                                                                                                                                                                                                                                                                                                                                        |
+| GR8  | A deletion **shall** be asked for only with a recent sign-in, **shall** be cancelled without one, and **shall** be reported done only after the erase is verified                                                                                                                                                                                                                                                                                                                                                                                                  |
+| GR9  | **When** a backup is restored in the drill, no removed person **shall** get in and no invitation from before it **shall** work. The drill covers both cases in § Launch and rollback: the database as it was just before the restore can be read, and it cannot. Its fixtures include an invitation revoked since, an owner removed since, and one owner who handed over to another; no group **shall** open without an owner. Erasures are re-applied from the deletion ledger, as today                                                                          |
+| GR10 | After each kind of erasure (athlete, household, account), no audit, verdict, capture, excusal, zone, period, policy, rotation anchor, export request or deleted record **shall** carry the erased id, or the public id of an erased membership; a planted row **shall** turn the proof red                                                                                                                                                                                                                                                                         |
+| GR11 | **If** the write answers `confirm_again`, or the person gives up signing in, **then** nothing **shall** be written and the screen **shall** offer to sign in again and say who to write to. What was typed **shall** still be there after the trip, in that tab only and for the same login only, except an excusal reason, which is asked for again. It **shall** be gone once the write succeeds or is cancelled, at a sign-in by anyone else, and after 15 minutes                                                                                              |
+| GR12 | Before a removal or a leave is confirmed, the screen **shall** say what § Roles and membership lists and, for an owner, that the invitations they sent are cancelled                                                                                                                                                                                                                                                                                                                                                                                               |
 
 ### Every screen (AX)
 
@@ -917,21 +917,23 @@ a per-workout tracking type and swapping a movement in place stay unplaced, for 
 Each line is an obligation of the PR that starts the storage: its inventory row, its place in the
 erasure graph and in the export, and the notice, **before** the first row is written (D22).
 
-| New data                                                 | Who sees it                                                                             | Kept                                                                                                   | Erased with                                      | Leaves in                                                   |
-| -------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------ | ----------------------------------------------------------- |
-| Captures, verdicts and their revisions, tracking periods | The group                                                                               | While the athlete exists                                                                               | The athlete                                      | The report                                                  |
-| Excusal, revoked ones included                           | The group; the reason, owners only                                                      | While the athlete exists                                                                               | The athlete                                      | The report, without the reason; the full copy               |
-| Streak policy, hide counters                             | The group                                                                               | While the athlete exists                                                                               | The athlete                                      | The full copy                                               |
-| Household zone; athlete zone                             | The group                                                                               | Until no unsettled day needs the row; the newest always                                                | The household; the athlete                       | The full copy                                               |
-| Unplanned sessions, new activity types, replacements     | The group                                                                               | As any log                                                                                             | The athlete                                      | The export                                                  |
-| Late-record mark                                         | The group                                                                               | As the record it is on                                                                                 | The athlete                                      | The full copy                                               |
-| Which login deleted a record                             | Owners                                                                                  | Until the record is restored, or erased by the purge that follows its 30 days                          | The athlete; cleared when the account is deleted | An owner's full copy; that adult's own, without the athlete |
-| Item note                                                | The group, siblings and later members included                                          | Until removed, then gone at once; with a deleted session, erased by the purge that follows its 30 days | The athlete                                      | The export                                                  |
-| Typed targets                                            | The group                                                                               | While the athlete is on that row                                                                       | The athlete                                      | The export                                                  |
-| Copy source of a program                                 | The group                                                                               | While both programs exist                                                                              | Either program                                   | —                                                           |
-| Audit rows                                               | The operator; for 14 days the group sees the kind and day of a role change or a removal | 90 days                                                                                                | The household, the athlete, or the login named   | That adult's full copy                                      |
-| Export ids, with the login and session that asked        | Nobody                                                                                  | 24 hours                                                                                               | The household, or the login                      | —                                                           |
-| Browser error reports                                    | The operator, at **Sentry**                                                             | 30 days                                                                                                | Not linked to anyone                             | —                                                           |
+| New data                                                                | Who sees it                                                                             | Kept                                                                                                   | Erased with                                      | Leaves in                                                   |
+| ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------ | ----------------------------------------------------------- |
+| Captures, verdicts and their revisions, tracking periods                | The group                                                                               | While the athlete exists                                                                               | The athlete                                      | The report                                                  |
+| Excusal, revoked ones included                                          | The group; the reason, owners only                                                      | While the athlete exists                                                                               | The athlete                                      | The report, without the reason; the full copy               |
+| Streak policy, hide counters                                            | The group                                                                               | While the athlete exists                                                                               | The athlete                                      | The full copy                                               |
+| Household zone; athlete zone                                            | The group                                                                               | Until no unsettled day needs the row; the newest always                                                | The household; the athlete                       | The full copy                                               |
+| Unplanned sessions, new activity types, replacements                    | The group                                                                               | As any log                                                                                             | The athlete                                      | The export                                                  |
+| Late-record mark                                                        | The group                                                                               | As the record it is on                                                                                 | The athlete                                      | The full copy                                               |
+| Which login deleted a record                                            | Owners                                                                                  | Until the record is restored, or erased by the purge that follows its 30 days                          | The athlete; cleared when the account is deleted | An owner's full copy; that adult's own, without the athlete |
+| Item note                                                               | The group, siblings and later members included                                          | Until removed, then gone at once; with a deleted session, erased by the purge that follows its 30 days | The athlete                                      | The export                                                  |
+| Typed targets                                                           | The group                                                                               | While the athlete is on that row                                                                       | The athlete                                      | The export                                                  |
+| Copy source of a program                                                | The group                                                                               | While both programs exist                                                                              | Either program                                   | —                                                           |
+| Audit rows                                                              | The operator; for 14 days the group sees the kind and day of a role change or a removal | 90 days                                                                                                | The household, the athlete, or the login named   | That adult's full copy                                      |
+| Export ids, with the login and session that asked                       | Nobody                                                                                  | 24 hours                                                                                               | The household, or the login                      | —                                                           |
+| A form kept in the browser through a trip to sign in                    | The same login, in the same tab                                                         | Until saved or cancelled, 15 minutes at most                                                           | It never reaches the server                      | —                                                           |
+| The id of the last save of a workout, rotation, target, note or excusal | Nobody: no read returns it. It shows when the save was made                             | Until the next save                                                                                    | With the thing saved                             | —                                                           |
+| Browser error reports                                                   | The operator, at **Sentry**                                                             | 30 days                                                                                                | Not linked to anyone                             | —                                                           |
 
 - **The note's field never asks about health.**
 - **An excusal reason can suggest something about a person's family.** It is shown only when an owner
@@ -1070,13 +1072,13 @@ place. **Where the rest and the text above disagree, this wins.**
    named word carries it. A screen reads the data after checking `reason`, so a word without data stays as
    it is today.
 
-   | Word            | Answered by                                                        | Carries                                                                                                                                                            |
-   | --------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-   | `settled`       | `excuseDays`, `changeExcusal`, `revokeExcusal`                     | `firstAllowedDay`: the earliest day from which that day and every later one is open. An open day can sit before a settled one, so this is not "the first open day" |
-   | `overlaps`      | `excuseDays`, `changeExcusal`                                      | the excusal in the way: its public id and its two days, never its reason                                                                                           |
-   | `in_use`        | `archiveProgram`                                                   | the people on it now, in the panel's own row shape                                                                                                                 |
-   | `stale`         | `saveWorkout`, `saveRotation`                                      | the saved draft as it is now, with its `editVersion`                                                                                                               |
-   | `check_weights` | the asking roads (§ A weight an athlete was never checked against) | G1b's `weights`, one shape, never a second one                                                                                                                     |
+   | Word            | Answered by                                                        | Carries                                                                                                                                                   |
+   | --------------- | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | `settled`       | `excuseDays`, `changeExcusal`, `revokeExcusal`                     | `firstAllowedDay`: the day after the last settled one. A day that is not settled can sit before a settled one, so this is not "the first day not settled" |
+   | `overlaps`      | `excuseDays`, `changeExcusal`                                      | the excusal in the way: its public id and its two days, never its reason                                                                                  |
+   | `in_use`        | `archiveProgram`                                                   | the people on it now, in the panel's own row shape                                                                                                        |
+   | `stale`         | `saveWorkout`, `saveRotation`                                      | the saved draft as it is now, with its `editVersion`                                                                                                      |
+   | `check_weights` | the asking roads (§ A weight an athlete was never checked against) | G1b's `weights`, one shape, never a second one                                                                                                            |
 
    **What a refusal carries is as private as a read:** names, a draft, dates and weights go to no log and no
    error report. Only `reason` does. `resultOf` exports each word's keys, so a slice's test can assert it. The two
@@ -1084,7 +1086,7 @@ place. **Where the rest and the text above disagree, this wins.**
    a difference reloads the page.
 
 2. **Only the three excusal writes answer `settled`.** `excuseDays` does when any day it names is settled;
-   `changeExcusal` when it would newly cover one; `revokeExcusal` when no day is left to revoke. Otherwise the settled days of an
+   `changeExcusal` when it would newly cover one; `revokeExcusal` when every day it covers is settled. A repeat of a revoke is known by the excusal's revoked mark and answers `ok`. Otherwise the settled days of an
    excusal are kept and the rest changes (ST13). Every other write that reaches a past day has a
    window that shuts before the day can settle, and keeps the word it has: `closed_day` for a forgotten
    set, `out_of_window` for a move. That holds for a set that arrives late from an offline client too. A
@@ -1101,13 +1103,15 @@ place. **Where the rest and the text above disagree, this wins.**
 ### Saves
 
 5. **`saveWorkout`** gains two fields, optional at first. `saveClientId` is one save attempt: the same id as the
-   last save answers `ok`, before `stale` is judged. `editVersion` is the one the editor read. It is an opaque
-   string made from the row's `updated_at` at full precision, **which the writer on `main` already moves on every
-   save,** so a save by the previous deploy changes it too, and no counter column is added. A save without it
+   last save answers `ok`, before `stale` is judged. `editVersion` is the one the editor read, in the same statement as the rows or before them. It is the
+   workout's `updated_at` in the form a hide token has (`hiddenAtSchema`: UTC text, six digits), compared as text and never
+   cast. **The writer on `main` already moves that column on every save,** so a save by the previous deploy changes it
+   too, and no counter column is added. The new writer sets it from `clock_timestamp()`, so two saves in one
+   transaction differ, and every writer that changes what the editor shows moves it, held beside ST17's guard. A repeat of the last save is recognized only while
+   `updated_at` is still what that save wrote. A save without it
    keeps today's rule, the last change wins, so a page opened before the deploy still saves. **That ends:** a
-   later pull request of S6, at least a day after the first and past the host's skew window, requires
-   `editVersion` and the kept-weights list, and a save without them answers `stale`. PG9 and PG14 hold in full from then.
-   `saveRotation` is new, so both are required on it from the start. A rotation slot names a workout of its own program.
+   later pull request of S6, at least a day after the first and past the host's skew window, requires `editVersion` and the kept-weights list, and a save without them answers `stale`, as do Put on and an athlete's restore without the list. PG9 and PG14 hold in full from then.
+   `saveRotation` is new, so both are required on it from the start; its version is a saved time of its own, because a rename moves the program's. A rotation slot names a workout of its own program.
 6. **Each thing saved with Repeat "last"** keeps that save's id beside it, which the table sketch leaves out:
    workouts, the rotation, targets, item notes and excusals. No read returns it, `stale`'s draft included. A
    policy change is one row per `clientId`, and the newest one for a start day applies, so a late repeat of an
@@ -1136,8 +1140,7 @@ place. **Where the rest and the text above disagree, this wins.**
 12. **The item note is online only in G2.** The last save wins, and no time is taken from the phone.
 13. **Corrections that had no home.** `amendUnplannedSet` corrects a set outside a program, an extra included;
     `amendActivity` corrects an activity. Deleting and restoring are `hideEntriesSchema` and
-    `restoreHiddenSchema`, widened, for every kind and any age. **Restore all** answers `expired` once its
-    records are purged.
+    `restoreHiddenSchema`, widened, for every kind and any age. **`expired`** is judged from the day in the token itself, for one record or all of a day, so it is the same before and after the purge runs.
 14. **The day read** changes with them, by optional keys, so an old fixture still parses: the session's public
     id, activities, item notes, the late mark, `canAddForgotten` for the day and `canCorrect` for each record;
     and later the replaced mark and optional and withdrawn rows. `writable` keeps its meaning, a ✓ today or
@@ -1149,7 +1152,7 @@ place. **Where the rest and the text above disagree, this wins.**
     and the assignment it replaces still covers the day, as a move does in Amendment 6. Archiving is not
     removing: it does not end one. If its workout is removed before then with no set logged, the original is
     owed again. **Once captured, the captured rows stand,** whatever is removed later: that edit captured the
-    day first. While a replacement is live, the original's own rows take no ✓ (`program_changed`); cancel first.
+    day first. While a replacement counts, the original's own rows take no ✓ (`program_changed`) and the day read shows none; cancel first. Once it no longer counts, they take one again. If its workout is removed with a set already logged, the set and the replacement stand, as a logged move does.
 16. **`replaceWorkout` answers `already_on_day`** when the workout it picks is on that day in any way. If a
     program edit or a change of days later puts it there as well, the day lists it once and its sets count for both.
 
@@ -1162,9 +1165,7 @@ place. **Where the rest and the text above disagree, this wins.**
 19. **The table sketch misses one row:** `export_requests`, one per ask (login, session, expiry, used time). It
     is used up by one `UPDATE … WHERE used_at IS NULL … RETURNING` in the release's transaction, erased with the household
     or the login, and purged after 24 hours by the scheduler. No other confirmation is stored.
-20. **Three reads were missing.** `excusalsOf(profile)`, owner only. `groupPeople()`, in two forms: every adult
-    gets the adults (membership public id, role, day joined, "you") and the last 14 days' role changes and removals, by kind and day; an
-    owner also gets the pending invitations with their addresses. `streakSettings(profile)`, any adult: the
+20. **Three reads were missing.** `excusalsOf(profile)`, owner only. `groupPeople()`, in two forms: every adult gets the adults (role, day joined, "you", and the public id of their own membership only) and the last 14 days' role changes and removals, by kind and day; an owner also gets every adult's membership public id and the pending invitations with their addresses. `streakSettings(profile)`, any adult: the
     policy, the zone and whether counters are hidden. **While counters are hidden, `streakFor` leaves the numbers out,**
     rather than sending them with a flag.
 21. **The key is `excusalReason`,** not `reason`, in the excusal writes and in `excusalsOf`. `reason` is already the
@@ -1180,22 +1181,21 @@ place. **Where the rest and the text above disagree, this wins.**
     writer requires; the request's own owner scope is not enough. GR4 gains that case. S1 builds it, for
     `setTrainingZone`, the first owner's write, and S7 moves the two owner writers on `main` onto it.
 24. **The caller words and the list of owner actions are defined once,** with group 1's shapes: `not_owner`, and
-    `confirm_again`, the word the join, `DEL-1` and the Admit screen already use. A test holds that every action
-    on GR2's list can answer the first, and the second where a sign-in is asked for.
+    `confirm_again`, the word the join, `DEL-1` and the Admit screen already use. A test holds that every action on GR2's list can answer the first, and every action whose Confirm column says "recent", `leaveHousehold` included, the second.
 25. **A word joins an existing list when a writer first answers it,** in its slice. F0 puts a new word only in the
     results of new actions, so no screen or writer on `main` changes for a rule nobody enforces yet.
 26. **`soFar` is never `missed` for today.** It is left out instead, so no read can say it (vector 27).
-27. **Taking someone off a program ends what was moved ahead on it,** as Amendment 6 has it. The old day stays neutral, and putting them back on does
-    not bring the moved workout back. D5 is about a move alone; this is accepted.
+27. **Taking someone off a program ends what was moved past their last day,** as ADR 0007 Amendment 6 has it (§ 4, signed 2026-12-01). The old day stays neutral, and putting them back on does
+    not bring the moved workout back. Archiving a program ends assignments the same way, so § Writes now says the same.
 
 ### Limits
 
-| Writes                                                                                      | Limit                                                                                                                                                                               |
-| ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `addForgottenSets`, `logUnplannedSet`, `logActivity`                                        | The row writes' (`ROW_WRITE_RATE_LIMIT`)                                                                                                                                            |
-| `askForExport`                                                                              | The export's (`EXPORT_RATE_LIMIT`), at the ask; the download uses up its id                                                                                                         |
-| Everything else                                                                             | The ordinary one (`MUTATION_RATE_LIMIT`)                                                                                                                                            |
-| Every way to make a program: `createProgram`, `copyStarter`, `copyProgram`, `copyAndSwitch` | The ordinary one, **and at most 100 programs in a group** (`MAX_HOUSEHOLD_PROGRAMS`), archived ones included, counted under the household's lock and answered `limit_reached` (D30) |
+| Writes                                                                                      | Limit                                                                                                                                                                                                |
+| ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `addForgottenSets`, `logUnplannedSet`, `logActivity`                                        | The row writes' (`ROW_WRITE_RATE_LIMIT`)                                                                                                                                                             |
+| `askForExport`                                                                              | The export's (`EXPORT_RATE_LIMIT`), at the ask; the download uses up its id                                                                                                                          |
+| Everything else                                                                             | The ordinary one (`MUTATION_RATE_LIMIT`)                                                                                                                                                             |
+| Every way to make a program: `createProgram`, `copyStarter`, `copyProgram`, `copyAndSwitch` | The ordinary one, **and at most 100 programs in a group** (`MAX_HOUSEHOLD_PROGRAMS`), archived ones included, counted under an advisory lock, as the items cap is and answered `limit_reached` (D30) |
 
 The limiter lets a write through when its store is down, so the cap, not the limiter, is what bounds programs,
 which nobody can delete. Revoked excusals have no cap: only an owner makes them, 31 days at a time, and they

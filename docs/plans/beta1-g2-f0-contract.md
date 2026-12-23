@@ -97,20 +97,20 @@ chunk 2w PR that makes it false.
 
 ### PR 1: what Amendment 7 records
 
-The spec's § What this replaces lists the positions. The amendment says each as a rule, and settles nine
-cases, which S6 turns into tests:
+The spec's § What this replaces lists the positions. The amendment says each as a rule, and settles ten cases, which S6 turns into tests:
 
-| Case                                                                                        | Answer                                            |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| A replacement from a program the athlete is not on                                          | Accepted. Due for that athlete on that day only   |
-| Its workout is removed from its program with no set logged, and the day is not captured yet | The original is owed again                        |
-| The same, once the day is captured                                                          | The captured replacement stands                   |
-| Its program is archived                                                                     | It stands                                         |
-| A move puts workout W on a day where W already stands in for another                        | `already_on_day`                                  |
-| A program edit or a change of days makes W due on a day where W already stands in           | The day lists W once; its sets count for both     |
-| A rotation holds W twice, and Wednesday's W is moved to Friday, whose own slot is W         | `already_on_day`                                  |
-| ✓ on the original's own row while a replacement is live                                     | `program_changed`; cancel the replacement first   |
-| A workout is moved ahead, then the athlete is taken off and put on again                    | It is owed nowhere, and the old day stays neutral |
+| Case                                                                                                 | Answer                                            |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| A replacement from a program the athlete is not on                                                   | Accepted. Due for that athlete on that day only   |
+| Its workout is removed from its program with no set logged, and the day is not captured yet          | The original is owed again                        |
+| The same, once the day is captured                                                                   | The captured replacement stands                   |
+| Its program is archived                                                                              | It stands                                         |
+| A move puts workout W on a day where W already stands in for another                                 | `already_on_day`                                  |
+| A program edit or a change of days makes W due on a day where W already stands in                    | The day lists W once; its sets count for both     |
+| A rotation holds W twice, and Wednesday's W is moved to Friday, whose own slot is W                  | `already_on_day`                                  |
+| ✓ on the original's own row while a replacement counts                                               | `program_changed`; cancel the replacement first   |
+| Its workout is removed from its program with a set already logged                                    | The set and the replacement stand                 |
+| A workout is moved past what becomes the last day, by Take off or by archiving, even if put on again | It is owed nowhere, and the old day stays neutral |
 
 It also states the household zone change's locks (Delta 1, item 17) and that `settled` belongs to
 excusals only.
@@ -203,19 +203,20 @@ the web's word for § 6's `forbidden`, with `confirm_again` beside it.
 
 ## Test plan
 
-| Claim                                                      | Held by                                                           | Must go red when                                                                                                       |
-| ---------------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
-| Every contract schema is registered                        | `read-shapes.test.ts`, walking the folder                         | a module with a schema is added and not listed                                                                         |
-| Each named word carries exactly its data                   | A parse test per action: with, without, and on the wrong word     | `settled` parses with no `firstAllowedDay`, or a word without data keeps an extra key in the parsed output             |
-| The kept-weights list is required on the four              | One parse test over the four schemas                              | any of them parses without it                                                                                          |
-| An old page still saves                                    | `saveWorkoutSchema` parses today's fixture unchanged              | `editVersion` becomes required                                                                                         |
-| No read but `excusalsOf` can hold an excusal's reason      | The property walk, by name and by the five values                 | `excusalReason`, or `reason` with those values, is added to the calendar                                               |
-| A member's form has no invited address and no deleter      | The same walk, over both forms                                    | either key is added to a member's form                                                                                 |
-| Every owner action can refuse a member, and an old sign-in | One test over the list of owner actions                           | an action on it has no `confirm_again`                                                                                 |
-| No fixture holds a login id                                | The value scan                                                    | a string shaped like one is planted                                                                                    |
-| Every fixture parses, and older ones are unchanged         | `fixtures.test.ts`, `fixtures.snapshot.test.ts`                   | a digest moves                                                                                                         |
-| The vectors are whole                                      | The form test: 28, both policies, every `because`                 | a row or a policy is dropped                                                                                           |
-| The guards read both specs                                 | `check-feature-guides.test.sh`; `lane-imports.test.ts`'s controls | a path in lane L is planted in lane H; the lane count is not five; an empty lane is not named, or a named one has code |
+| Claim                                                                          | Held by                                                           | Must go red when                                                                                                       |
+| ------------------------------------------------------------------------------ | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Every contract schema is registered                                            | `read-shapes.test.ts`, walking the folder                         | a module with a schema is added and not listed                                                                         |
+| Each named word carries exactly its data                                       | A parse test per action: with, without, and on the wrong word     | `settled` parses with no `firstAllowedDay`, or a word without data keeps an extra key in the parsed output             |
+| The kept-weights list is required on the four                                  | One parse test over the four schemas                              | any of them parses without it                                                                                          |
+| An old page still saves                                                        | `saveWorkoutSchema` parses today's fixture unchanged              | `editVersion` becomes required                                                                                         |
+| No read but `excusalsOf` can hold an excusal's reason                          | The property walk, by name and by the five values                 | `excusalReason`, or `reason` with those values, is added to the calendar                                               |
+| A member's form has no invited address and no deleter                          | The same walk, over both forms                                    | either key is added to a member's form                                                                                 |
+| Every owner action can refuse a member, and every confirmed one an old sign-in | One test over both lists, with leaving a group on the second      | `leaveHousehold` has no `confirm_again`                                                                                |
+| No fixture holds a login id                                                    | The value scan                                                    | a string shaped like one is planted                                                                                    |
+| No read or result returns a save's id                                          | The same walk, for `saveClientId` and `sessionClientId`           | either is added to `stale`'s draft                                                                                     |
+| Every fixture parses, and older ones are unchanged                             | `fixtures.test.ts`, `fixtures.snapshot.test.ts`                   | a digest moves                                                                                                         |
+| The vectors are whole                                                          | The form test: 28, both policies, every `because`                 | a row or a policy is dropped                                                                                           |
+| The guards read both specs                                                     | `check-feature-guides.test.sh`; `lane-imports.test.ts`'s controls | a path in lane L is planted in lane H; the lane count is not five; an empty lane is not named, or a named one has code |
 
 Two connections, `db:verify` and end-to-end tests are owed by the slices: F0 has no writer, table or
 route.
@@ -244,11 +245,9 @@ Answered _(maintainer, 2026-12-23)_ and folded into the spec: a role change or a
 Google sign-in within 10 minutes and a step showing who and what, with the group told for 14 days (D21); and
 a group has at most 100 programs, archived ones included (D30).
 
-1. **How does an Admin tell two adults apart?** (Maintainer; holds S7's screens, not F0.) The app stores no name, and the
-   join chose not to show Admins each other's address, so each is "Admin, joined 24 December". Two who
-   joined on one day look alike, on the screen that removes one of them. **Recommended:** show each adult's
-   sign-in address to Admins, read when the page is drawn and never stored, with the notice changed first.
-   It would be an added key in `groupPeople`'s owner form, so PR 10 does not wait.
+1. **How does an Admin tell two adults apart?** Open, for S7; it does not hold F0. The app stores no name, so each is
+   "Admin, joined 24 December", and two who joined on one day look alike on the step that removes one. The question is
+   with the maintainer. Any answer is an added key later.
 
 ## Review-response log
 
@@ -284,6 +283,21 @@ as they now stand.
 | Security, privacy, correctness                   | Smaller points: leaving names a membership; the program keeps its copied-from id; `stale` on a copy; where last-save ids live; two policy changes in a day; numbers left out while hidden; the privacy lens on PRs 4, 8 and 10; PR 7 before S1 | **Fixed**, each in its item                                                                                           |
 | Security                                         | Revoked excusals have no cap                                                                                                                                                                                                                   | **Declined.** Only an owner makes them, and they go with the athlete (§ Limits)                                       |
 | Correctness                                      | A permanent fault that answers `retry` invites a loop                                                                                                                                                                                          | **Declined.** It is the spec's rule for every old day, it is reported, and nothing is written                         |
+
+**Re-check, 2026-12-23, on `d8b0c678f`.** The same three lenses read the fixes only. Every round 1 finding is closed.
+The fixes had opened these:
+
+| Raised by   | Finding                                                                                                                                                                                                                                                                                            | Verdict and answer                                                                                                                                                |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Security    | The 14-day line never reaches an Admin who was removed                                                                                                                                                                                                                                             | **Holds.** Said in § Confirm it's you, with what they do see                                                                                                      |
+| Security    | Leaving a group had no test for its sign-in                                                                                                                                                                                                                                                        | **Holds.** GR5 and 24 follow the Confirm column                                                                                                                   |
+| Privacy     | What was typed would be the first group data kept in a browser, with no rule                                                                                                                                                                                                                       | **Holds.** GR11 and a Privacy row: same login, same tab, 15 minutes                                                                                               |
+| Privacy     | "Made an Admin" cannot come from rows that hold no new value                                                                                                                                                                                                                                       | **Holds.** Two event names, a stated exception in § Audit                                                                                                         |
+| Correctness | A version read from `now()` cannot differ inside one transaction, and a rotation had no source                                                                                                                                                                                                     | **Holds.** 5                                                                                                                                                      |
+| Correctness | 27 disagreed with the archive panel                                                                                                                                                                                                                                                                | **Holds.** ADR 0007's signed rule stands, and § Writes says the same. This narrows a line of the approved spec, so the contract owner's read is asked to check it |
+| Correctness | A replacement that no longer counts still blocked the original                                                                                                                                                                                                                                     | **Holds.** 15                                                                                                                                                     |
+| Correctness | The table sketch still showed the old columns and key                                                                                                                                                                                                                                              | **Holds.** Edited in place                                                                                                                                        |
+| All three   | Nits: the return address; a cap criterion (PG15) and its lock; the member's form without others' ids; last-save ids in the walk and the Privacy table; erased membership ids; "open" for "not settled"; repeats of a revoke and of an overwritten save; when `expired` starts; the word for Put on | **Fixed**                                                                                                                                                         |
 
 **`ID-1`'s six keep-open items, for what F0 freezes:** (1) no shape ties a login to an athlete. (2) A write's role check
 lives in the scope module (item 23). (3) Only the resolver relies on one household per person. (4) No key joins an
