@@ -5,7 +5,8 @@
   component tests and in the database checks, but no test drove them through a real browser on the
   real page.
 - The new journey builds its own athlete and program, logs set 1 with reps that differ from the
-  plan, checks that the next sets show those reps muted and say where they came from, ticks set 2
-  untouched and checks it stored set 1's reps, also after a reload; then un-ticks a typed set,
-  reloads, and checks its field still holds the number and that a tick stores it.
+  plan, checks that the next sets show those reps as their placeholder and say where they came from,
+  ticks set 2 untouched and checks it stored set 1's reps, also after a reload; then un-ticks set 2
+  and a typed set, reloads, and checks each field still holds its number, and that a tick stores it
+  (set 2 still saying it came from set 1).
 - No product code changed.

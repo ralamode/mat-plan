@@ -1,5 +1,11 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { addDays, DEFAULT_BODYWEIGHT_UNIT, localWeekday, PROFILE_KIND } from '@mat-plan/shared';
+import {
+  addDays,
+  DEFAULT_BODYWEIGHT_UNIT,
+  localWeekday,
+  PROFILE_KIND,
+  TRACKING_TYPE,
+} from '@mat-plan/shared';
 import {
   familyProgram,
   heavyASupersets,
@@ -611,12 +617,17 @@ test.describe('Change on real data', () => {
 
 /** The fixture's Heavy A: the workout with a weight × reps item, whose items run three sets or more. */
 const heavy = heavyASupersets.workouts.find((w) =>
-  w.items.some((i) => i.trackingType === 'weight_reps'),
+  w.items.some((i) => i.trackingType === TRACKING_TYPE.weight_reps),
 )!;
 /** A reps field's spoken unit, as the field's name ends ("… set 2, in reps"). */
 const REPS_SPOKEN = DAY_COPY.reps.toLowerCase();
-/** "as set 1", whose space before the number the cell keeps as a non-breaking one. */
-const asSet = (n: number) => new RegExp(escapeRegExp(DAY_COPY.asSet(n)).replace(/ /g, '\\s'));
+/**
+ * A logged set's description that names "as set n" as its own sentence, never inside an unlogged
+ * field's hint ("12 reps, as set 1") or "as set 10". The cell keeps the space before the number as a
+ * non-breaking one, and Playwright does not normalise text for a regex.
+ */
+const asSet = (n: number) =>
+  new RegExp(`(^|\\s)${escapeRegExp(DAY_COPY.asSet(n)).replace(/ /g, '\\s')}($|\\s)`);
 
 test.describe('Copied reps and held numbers on real data', () => {
   test.use({ viewport: NARROW_VIEWPORT });
@@ -649,7 +660,8 @@ test.describe('Copied reps and held numbers on real data', () => {
     const dayPage = page.url();
     await page.goto(programPage);
     await putOnFromToday(page, program, athlete);
-    await page.goto(dayPage);
+    // Pinned to today's date, so a run that crosses midnight reloads the day it logged.
+    await page.goto(`${dayPage}?d=${today()}`);
 
     // 2. The first item with a reps field on sets 1 to 3, by its field's name ("<item> set 1, in reps").
     const workout = page.getByRole('region', { name: heavy.name, exact: true });
@@ -682,10 +694,11 @@ test.describe('Copied reps and held numbers on real data', () => {
     }
     expect(item, `an item of ${heavy.name} with three sets of reps`).not.toBe('');
 
-    // 3. L4: set 1 logged with reps that differ from the prescription's; sets 2 on show them muted.
-    const target = Number(await reps(item, 2).getAttribute('placeholder'));
-    expect(Number.isInteger(target), `set 2's placeholder is the prescription's reps`).toBe(true);
-    const typed = target + 2;
+    // 3. L4: set 1 logged with reps that differ from the prescription's; sets 2 on show them as
+    //    their placeholder, described by the hint, with the copy line.
+    const placeholder = await reps(item, 2).getAttribute('placeholder');
+    expect(placeholder, `set 2's placeholder is the prescription's reps`).toMatch(/^\d+$/);
+    const typed = Number(placeholder) + 2;
     await reps(item, 1).fill(String(typed));
     await tickOf(item, 1).click();
     await settled(tickOf(item, 1), true);
@@ -708,6 +721,23 @@ test.describe('Copied reps and held numbers on real data', () => {
       await expect(reps(item, 2), `${when}: and says so`).toHaveAccessibleDescription(asSet(1));
       if (when === 'after the ✓') await page.reload();
     }
+
+    // 4b. L5 with L4: set 2, a copied set, un-ticked and reloaded holds set 1's reps; ✓'d untouched
+    //     it still says "as set 1", so the held origin went back with it.
+    await tickOf(item, 2).click();
+    await settled(tickOf(item, 2), false);
+    await page.reload();
+    await expect(tickOf(item, 2), 'set 2: the un-tick was saved').toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    await expect(reps(item, 2), 'set 2: the held copy').toHaveValue(String(typed));
+    await tickOf(item, 2).click();
+    await settled(tickOf(item, 2), true);
+    await page.reload();
+    await expect(reps(item, 2), 'set 2: re-ticked, still copied').toHaveAccessibleDescription(
+      asSet(1),
+    );
 
     // 5. L5: set 3 typed, ✓, un-ticked; after a reload its field holds what it held, and a ✓ with
     //    the field untouched stores that number.
