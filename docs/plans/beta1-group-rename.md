@@ -35,7 +35,7 @@ and the name is shown there, in two PRs."_
 5. If the name changed since the form was opened, nothing is written until the admin has seen the
    current name and tapped "Save anyway". Pressing Enter never overwrites it.
 6. The name still appears on no other screen, in no page title, header, filename, export, log or
-   Sentry event. (The join's invite and `DEL-1`'s confirmation show it under their own plans.)
+   Sentry event. (The join's invite and `DEL-1`'s confirmation show it under their own plans, as plain text and never a link: § Privacy.)
 7. The published notice and the inventory are true on the day the screen ships.
 8. No message says a name was not saved when it may have been.
 
@@ -276,7 +276,7 @@ seenName` alone would protect the other row and hide a lost household scope; in 
   parts it is made of (`NameField`, `useAttempt`, `focusField`) are shared and used here.
 - **The section after Archived, or before Help.** Fewer pixels above Athletes, but a page about "your
   group" would name it last. One row keeps the cost to about 116px with its gap.
-- **Cancel during a save closes the form,** as the program builder does. It would show the old name for a write that may still land. The wait ends with the request.
+- **Cancel during a save closes the form,** as the program builder does. It would show the old name for a write that may still land. The wait ends with the request. If long waits turn up in use, Cancel becomes a full load of the page after about 10 seconds.
 - **Last write wins.** Cheaper by one field, and silently undoes the other admin's rename.
 
 ## Risks / rollback
@@ -371,5 +371,5 @@ trust); the read's proof could not fail while both names matched (security); the
 login (correctness).
 
 NITs taken: the shared field's label and Go key, one bound for both names, the no-`clientId`
-exception. Not taken: naming the old name in the saved message, which only a screen reader would hear;
+exception. Not taken: telling an admin that the changed name in a `stale` answer may be their own lost save, which "Save anyway" recovers; naming the old name in the saved message, which only a screen reader would hear;
 and rewording the refusal event's message, which would silence the alert that filters on it.
