@@ -597,9 +597,10 @@ cache-mode: write/'
 # documented. Text, not YAML: any mention outside a whole-line comment counts, in anything in the
 # folder that is not a directory (a dotfile, a .yaml, a symlink). It catches an omission, not a
 # disguise (a key spelled with YAML escapes).
+# One grep, no pipe: under pipefail, `grep -v … | grep -q` loses a match near the top of a large file.
 target_users() { # <workflows dir>: the files that mention the event, sorted
   find "$1" -mindepth 1 -maxdepth 1 ! -type d | sort | while IFS= read -r f; do
-    grep -v '^[[:space:]]*#' "$f" | grep -q pull_request_target && basename "$f"
+    grep -qE '^[[:space:]]*([^#[:space:]].*)?pull_request_target' "$f" && basename "$f"
   done
 }
 TARGET_USERS="$(printf 'verifier-label.yml\nverifiers.yml')"
@@ -619,6 +620,8 @@ probe_target "a .yaml file" x.yaml 'on: pull_request_target'
 probe_target "a dot-named file" .x.yml 'on: pull_request_target'
 probe_target "a flow sequence" x.yml 'on: [push, pull_request_target]'
 probe_target "a quoted key with a trailing comment" x.yml '"on": { "pull_request_target": {} } # x'
+probe_target "a match at the top of a large file" x.yml "on: pull_request_target
+$(awk 'BEGIN { for (i = 0; i < 5000; i++) print "      - run: echo a line of an ordinary job" }')"
 probe_target "verifiers.yml losing its trigger" verifiers.yml '# pull_request_target'
 n=$((n + 1))
 cp -R "$here/../workflows" "$tmp/wf$n" && printf '  # pull_request_target\n' >"$tmp/wf$n/x.yml"

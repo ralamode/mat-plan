@@ -131,3 +131,13 @@ Lenses (AGENTS.md → Review by risk, the CI row; workflow changes): `correctnes
 
 Re-check of the P1 fixes (fb1b447f8): correctness P0 0 · P1 0 · P2 1, security P0 0 · P1 0 · P2 1. Both P2s
 were wording (what the 88-hour run proves; why `cache-mode: none` is declined), fixed here.
+
+### Round 2 (the diff at 164b1a440): correctness P0 0 · P1 1 · P2 0, security P0 0 · P1 1 · P2 1
+
+> Models: correctness: opus, security: opus
+
+| #      | Lens         | Critique (short)                                                                                       | Verdict      | Resolution                                                                  |
+| ------ | ------------ | ------------------------------------------------------------------------------------------------------ | ------------ | --------------------------------------------------------------------------- |
+| C1, S1 | Both, P1     | Under `pipefail`, `grep -v … \| grep -q` loses a match near the top of a large file, `ci.yml` included | **accepted** | One `grep`, no pipe; a probe with a large file, which fails on the old line |
+| S2     | Security, P2 | "Cannot reach" the cache says more than GitHub's page: a restore is possible                           | **accepted** | "Cannot write to", and a job's own `cache-mode` is named                    |
+| C+     | Correctness  | The integrity plan still gives the old cache behaviour                                                 | **accepted** | A dated note there                                                          |

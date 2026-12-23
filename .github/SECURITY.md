@@ -335,10 +335,10 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   committed sha256 and passes `path_to_claude_code_executable`; that closes it only if the CLI also
   does not update itself at run time (unverified at the pinned SHA: check at activation, runbook step
   6). The installer runs only while the workflow is active (the `gate` job skips it while dormant). It
-  cannot reach the pnpm cache `migrate.yml` restores (the chain the `signin-drift.yml` residual below
+  cannot write to the pnpm cache `migrate.yml` restores (the chain the `signin-drift.yml` residual below
   spells out): the workflow runs only on `issue_comment`, and GitHub
   [gives that event read-only access](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)
-  to `main`'s Actions cache unless the workflow sets a writing `cache-mode`. A `claude-code-action` bump is its own PR and
+  to `main`'s Actions cache unless the workflow or a job sets a writing `cache-mode`. A `claude-code-action` bump is its own PR and
   is re-verified by hand ([runbooks.md](../docs/runbooks.md) → `CLAUDE_CODE_OAUTH_TOKEN`, step 6):
   before merge while the workflow is active; while it is dormant (no secret set), at activation,
   across every pin since the last one read (the runbook's carve-out).
