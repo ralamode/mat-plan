@@ -730,7 +730,8 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
   /** Beta 1 O-8 — from `/design/program?screen=starter&fixture=starter-existed`: tap the copy button. */
   'starter-have-copy': async (page) => {
     await page.getByRole('button', { name: ONBOARDING_COPY.makeCopy, exact: true }).click();
-    await page.getByRole('link', { name: ONBOARDING_COPY.starter.openCopy, exact: true }).waitFor();
+    // The link's name starts with the line above it (starter-copy.tsx), so match the end of it.
+    await page.getByRole('link', { name: ONBOARDING_COPY.starter.openCopy }).waitFor();
   },
   /** Beta 1 13+ PR 5 — from `/design/program?screen=setup&fixture=setup-created`: Create, unticked. */
   'setup-statement-refused': async (page) => {

@@ -132,23 +132,28 @@ describe('StarterScreen: each CopyStarterResult and its next step', () => {
     await waitFor(() => expect(push).toHaveBeenCalledWith(programPath(COPY_ID)));
   });
 
-  it('existed: "You already have a copy" is announced above "Open your copy", which replaces the button and takes focus', async () => {
+  it('existed: "You already have a copy" shows above "Open your copy", whose name says both, and which replaces the button and takes focus', async () => {
     mount(answering(COPY_STARTER_RESULTS.existed));
-    const region = screen.getByRole('status');
-    expect(region.textContent).toBe('');
+    expect(screen.queryByText(ONBOARDING_COPY.alreadyHave)).toBeNull();
     fireEvent.click(button());
-    await waitFor(() => expect(region.textContent).toBe(ONBOARDING_COPY.alreadyHave));
+    const line = await screen.findByText(ONBOARDING_COPY.alreadyHave);
     expect(push).not.toHaveBeenCalled();
     // The copy button is gone: the one action now opens the copy.
     expect(screen.queryByRole('button')).toBeNull();
-    const link = screen.getByRole('link', { name: COPY.openCopy });
+    const link = screen.getByRole('link', {
+      name: `${ONBOARDING_COPY.alreadyHave} ${COPY.openCopy}`,
+    });
+    expect(link.textContent).toBe(COPY.openCopy);
     expect(link.getAttribute('href')).toBe(programPath(COPY_ID));
-    expect(link.getAttribute('aria-describedby')).toBe(region.id);
+    // Heard once: focus reads the name, so neither a description nor a live region repeats the line.
+    expect(link.getAttribute('aria-describedby')).toBeNull();
+    expect(line.closest('[role="status"], [role="alert"], [aria-live]')).toBeNull();
+    expect(screen.queryByRole('status')).toBeNull();
     // Focus moves in an effect that runs after the render that shows the line, and a loaded runner
     // can yield between the two, so the claim waits for focus itself (as the setup screen's does).
     await waitFor(() => expect(document.activeElement).toBe(link));
     // The line comes first, as in the prototype, so it is seen with the action under the thumb.
-    expect(region.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(takeArrival(COPY_ID)).toBeNull();
     fireEvent.click(link);
     // Nothing was copied (K11), so the program page does not say "copied".
