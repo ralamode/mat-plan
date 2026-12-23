@@ -119,6 +119,8 @@ describe('SetupScreen', () => {
     expect(input.getAttribute('maxlength')).toBe(String(HOUSEHOLD_NAME_MAX));
     expect(input.getAttribute('autocapitalize')).toBe('words');
     expect(input.getAttribute('spellcheck')).toBe('false');
+    // Enter submits this form, so the phone's key says so.
+    expect(input.getAttribute('enterkeyhint')).toBe('go');
     expect(describedBy(input)).toContain(COPY.nameHint);
   });
 
