@@ -1825,7 +1825,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "Until you set up your group, when it is removed. If we set it up by hand, until we delete it by hand soon after. If neither happens, at a weekly clean-up by hand once 30 days have passed since the invitation expired."
+            "text": "Until you set up your group, when it is removed. If we set it up by hand, until we delete it by hand once you have added yourself. If neither happens, at a weekly clean-up by hand once 30 days have passed since the invitation expired."
           }
         ]
       },
