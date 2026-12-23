@@ -110,6 +110,9 @@ export const ONBOARDING_COPY = {
     nameInvalid: 'Give the group a name.',
     /** The day page's words for a write that did not land (`day-copy.ts`), with the way forward. */
     retry: 'Couldn’t save. Try again.',
+    /** From the second failure in a row: the count makes each one differ, seen and heard. */
+    retryAgain: (tries: number) =>
+      `Couldn’t save after ${tries} tries. Check the connection and try again.`,
   },
   /**
    * O-6: household settings' Help section (the prototype's "Help → Feedback", O5). 🔴 **Never the
