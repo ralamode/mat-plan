@@ -10,7 +10,8 @@ import {
 } from '@mat-plan/shared/values';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { useId, useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 
 import { Announcer } from '@/components/ui/announcer';
 import { Button } from '@/components/ui/button';
@@ -78,8 +79,8 @@ type Failure = { tries: number; say: boolean };
 
 /**
  * Whether focus is still where the send left it, so moving it interrupts nobody. `from` is what had
- * focus at the send. ⚠️ Never assume that was the button: Safari does not focus a tapped button and
- * may focus the nearest focusable ancestor instead, which is the shell's `<main>`.
+ * focus at the send, which need not be the button (Safari does not focus a tapped one). `<body>` and
+ * the shell's `<main>` count as nowhere: closing a phone's keyboard or tapping blank page lands there.
  */
 function focusStayed(from: Element | null): boolean {
   const at = document.activeElement;
@@ -106,11 +107,11 @@ function focusStayed(from: Element | null): boolean {
  *   record of "tapped Create" would not be a tick. The wording beside the box and the version sent
  *   are read by the same const, so the record names what was on screen; the text is never sent. Its
  *   error has no `role`: focus lands on the box, which reads it, and the name's is the one alert.
- * - **A failed save says so below the button**, so nothing the adult is about to tap moves. Focus goes
- *   to the message only if the adult has not moved on (`focusStayed`, and no edit since the send);
- *   otherwise it stays put and a live region speaks the same words, never both. The message stays up
- *   while a retry is pending, and a repeat failure counts the tries, so it never looks like nothing
- *   happened.
+ * - **A failed save says so below the button**, so the message never pushes the button down. Focus
+ *   goes to it only if the adult has not moved on (`focusStayed`, and no edit since the send), and the
+ *   page scrolls only as far as it takes to show it. Otherwise focus and scroll stay put and a live
+ *   region speaks the same words, never both. The message stays up while a retry is pending, and a
+ *   repeat failure counts the tries, so its words change each time.
  *
  * Synchronous, with no server-only import: the preview's harness, a client component, imports it.
  */
@@ -135,15 +136,8 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
   const [ticked, setTicked] = useState(false);
   // Its own state: only the box clears it, so typing a name never hides why Create refused.
   const [statementError, setStatementError] = useState(false);
-  // A new object per failure, so the effect below runs for each one, after the render that shows it.
-  // A frame callback could run before that render, find no callout and focus nothing (it did, under
-  // CI load).
   const [failure, setFailure] = useState<Failure | null>(null);
   const [pending, setPending] = useState(false);
-
-  useEffect(() => {
-    if (failure && !failure.say) calloutRef.current?.focus();
-  }, [failure]);
 
   const failureText = !failure
     ? ''
@@ -197,12 +191,22 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
         return refuseName();
       case 'retry': {
         sending.current = false;
-        setPending(false);
         // Focusing the callout when it already has focus reads nothing out, so that is spoken too.
         const onCallout =
           calloutRef.current !== null && document.activeElement === calloutRef.current;
         const say = edited.current || onCallout || !focusStayed(from);
-        setFailure((last) => ({ tries: (last?.tries ?? 0) + 1, say }));
+        // Rendered at once, so the callout exists to focus and no keystroke lands between the
+        // decision and the focus move. A frame callback ran before the render under CI load.
+        flushSync(() => {
+          setPending(false);
+          setFailure((last) => ({ tries: (last?.tries ?? 0) + 1, say }));
+        });
+        if (!say) {
+          // Not a plain `focus()`: that may scroll further than showing the message needs, which
+          // moves the button the adult is about to tap.
+          calloutRef.current?.focus({ preventScroll: true });
+          calloutRef.current?.scrollIntoView?.({ block: 'nearest' });
+        }
         return;
       }
     }

@@ -241,7 +241,6 @@ describe('SetupScreen', () => {
     }
   });
 
-  // Pins behaviour the old code also had when it won the race; it guards the effect's key.
   it('a second retry in a row moves focus back to the callout', async () => {
     mount(() => Promise.resolve(SETUP_RESULTS.retry));
     fireEvent.change(field(), { target: { value: 'Home team' } });
@@ -325,7 +324,7 @@ describe('SetupScreen — a save that fails', () => {
     expect(spoken()).toBe('');
   });
 
-  it('moves focus from the page’s main, where Safari may leave it after a tap', async () => {
+  it('moves focus from the page’s main, where a tap on blank page after the send leaves it', async () => {
     const main = document.createElement('main');
     main.id = MAIN_CONTENT_ID;
     main.tabIndex = -1;
@@ -333,7 +332,6 @@ describe('SetupScreen — a save that fails', () => {
     try {
       const { answer } = held();
       send();
-      // After the send: the case an "is it what had focus at the send" check alone would miss.
       main.focus();
       await answer();
       expect(document.activeElement).toBe(callout());
@@ -349,6 +347,53 @@ describe('SetupScreen — a save that fails', () => {
     fireEvent.submit(field().closest('form')!);
     await answer();
     expect(document.activeElement).toBe(callout());
+  });
+
+  it('moves focus when closing the keyboard has left it on the body', async () => {
+    const { answer } = held();
+    fireEvent.click(box());
+    field().focus();
+    fireEvent.submit(field().closest('form')!);
+    field().blur();
+    await answer();
+    expect(document.activeElement).toBe(callout());
+  });
+
+  it('shows and focuses the message in one step, so no keystroke lands in between', async () => {
+    const pending = deferred<SetupResult>();
+    mount(() => pending.promise);
+    send();
+    // Outside `act`, React renders on its own schedule, as in a browser: a few microtasks are
+    // enough for the answer to arrive and not for a scheduled render.
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
+    try {
+      pending.resolve(SETUP_RESULTS.retry);
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+      expect(document.activeElement).toBe(callout());
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('scrolls only as far as the message needs, and not at all when focus is left alone', async () => {
+    const scrolled = vi.fn();
+    // jsdom has no `scrollIntoView`.
+    Element.prototype.scrollIntoView = scrolled;
+    const focused = vi.spyOn(HTMLElement.prototype, 'focus');
+    try {
+      const { answer } = held();
+      send();
+      await answer();
+      expect(focused).toHaveBeenLastCalledWith({ preventScroll: true });
+      expect(scrolled.mock.calls).toEqual([[{ block: 'nearest' }]]);
+      send();
+      fireEvent.change(field(), { target: { value: 'Home team' } });
+      await answer();
+      expect(scrolled).toHaveBeenCalledTimes(1);
+    } finally {
+      focused.mockRestore();
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
   });
 
   it('leaves someone typing in the name where they are, and speaks instead', async () => {
@@ -386,7 +431,7 @@ describe('SetupScreen — a save that fails', () => {
     const { answer } = held();
     send();
     await answer();
-    // Focus is still on the message, as after a tap in Safari: focusing it again would say nothing.
+    // Focus is still on the message, so focusing it again would say nothing.
     send();
     expect(callout()).toBeTruthy();
     const creating = screen.getByRole('button', { name: COPY.creating });
