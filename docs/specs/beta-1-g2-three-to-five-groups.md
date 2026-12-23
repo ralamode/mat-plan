@@ -1052,6 +1052,109 @@ write path, delete and restore, erasure, programs, movement catalog and picker; 
 above; the schema, writers, reads and actions behind § What `main` has today; and the sign-in provider's
 public documentation on reverification, read on 2026-12-23.
 
+## Delta 1 (2026-12-23): details settled before the freeze
+
+From [F0's plan](../plans/beta1-g2-f0-contract.md), which settles what the contract owner's read and the
+two re-checks left open. **Where this and the text above disagree, this wins.** It changes no decision
+(D1 to D29).
+
+### Results and refusals
+
+1. **A refusal may carry data.** Each action whose refusal does has its own result schema, and only the
+   named word carries it. A screen reads the data after checking `reason`, so a word without data stays as
+   it is today.
+
+   | Word            | Answered by                                                        | Carries                                                                  |
+   | --------------- | ------------------------------------------------------------------ | ------------------------------------------------------------------------ |
+   | `settled`       | `excuseDays`, `changeExcusal`, `revokeExcusal`                     | `firstAllowedDay`                                                        |
+   | `overlaps`      | `excuseDays`, `changeExcusal`                                      | the excusal in the way: its public id and its two days, never its reason |
+   | `in_use`        | `archiveProgram`                                                   | the people on it now, in the panel's own row shape                       |
+   | `stale`         | `saveWorkout`, `saveRotation`, `copyAndSwitch`                     | the saved draft as it is now, with its `editVersion`                     |
+   | `check_weights` | the asking roads (§ A weight an athlete was never checked against) | G1b's `weights`, one shape, never a second one                           |
+
+2. **Only the three excusal writes answer `settled`.** Every other write that reaches a past day has a
+   window that shuts before the day can settle, and keeps the word it has: `closed_day` for a forgotten
+   set, `out_of_window` for a move. That holds for a set that arrives late from an offline client too. A
+   settled day found behind an open window is a defect: the write rolls back, answers `retry` and is
+   reported. A correction, a delete or a restore is never refused for age.
+3. **A save on a settled day says so.** The success of a correction, an un-tick, a delete or a restore
+   carries `dayFinal: true` when its day is settled, and nothing otherwise. ST8 needs it, and no shape
+   above held it.
+4. **`moveWorkout` answers `already_on_day`** when the workout already stands in on the target day as a
+   replacement.
+
+### Saves
+
+5. **`saveWorkout`** gains two optional fields. `saveClientId` is one save attempt: the same id as the
+   last save answers `ok`, before `stale` is judged. `editVersion` is the one the editor read: **a save
+   without it keeps today's rule, the last change wins,** so a page opened before the deploy still saves.
+   Every save raises the version. `saveRotation` is new, so both are required on it.
+6. **`program_blocks`** also gains the rotation's `editVersion` and last save id. It does **not** gain a
+   copied-from id: nothing in G2 reads one, and a copy is recognized by its own `clientId`.
+7. **The kept-weights list is required** on `setTarget`, `removeTarget`, `replaceWorkout` and
+   `copyAndSwitch`, and may be empty. These actions have no older caller to stay compatible with, so
+   leaving it out is a refusal, never a skipped check. It stays optional where G1b shipped it.
+8. **"No history" means G1b's `no_history`:** no logged weight that can be compared. D29 and PG14 read
+   that way.
+
+### Logging
+
+9. **`addExtra` stays** as it is: one item beside a program, today only.
+10. **`startUnplanned` becomes `logUnplannedSet`.** Its first set makes the session, and later sets name
+    the same `sessionClientId`, so there is never a session with nothing in it. The entry's `clientId`
+    is what a repeat is known by.
+11. **`logActivity` replaces `logPracticeSchema`** in the pull request that moves the practice onto its
+    own `clientId`. Until then the practice form stays as it is. Minutes are optional: a walk nobody
+    timed still counts.
+12. **The item note is online only in G2.** The last save wins, and no client time is stored.
+
+### Replacements
+
+13. **A replacement counts only while its own workout and program are live** and the assignment it
+    replaces still covers the day, as a move does in Amendment 6. Archiving the program it came from does
+    not end it. If its workout is removed before a set is logged, the original is owed again.
+14. **`replaceWorkout` answers `already_on_day`** when the workout it picks is on that day in any way. If a
+    program edit later puts it there as well, the day lists it once and its sets count for both.
+
+### Groups
+
+15. **A zone change for the household** locks every athlete with no zone of their own, archived ones
+    included, in id order, and brings each up to date before it is stored.
+16. **`changeRole` and `removeMember` name a membership by its public id,** never a login.
+17. **The table sketch misses one row:** `confirmations`, one per request (login, session, action, target,
+    values shown, expiry, used time). An export's operation id is a row of it.
+18. **Three reads were missing.** `excusalsOf(profile)`, owner only, holds the reason, so no other read
+    has a key for it. `groupPeople()` holds the adults, their roles and the pending invitations.
+    `streakSettings(profile)` holds the policy, the zone and whether counters are hidden.
+19. **The role check inside a write is the scope module's.** One function there reads the role in the
+    transaction, so `ID-1`'s rule that every access decision has one home still holds.
+
+### Limits
+
+| Writes                                               | Limit                                                                                              |
+| ---------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `addForgottenSets`, `logUnplannedSet`, `logActivity` | The row writes' (`ROW_WRITE_RATE_LIMIT`)                                                           |
+| `askForExport`                                       | The export's (`EXPORT_RATE_LIMIT`), at the ask; the download uses up its id                        |
+| Everything else, a request to confirm included       | The ordinary one (`MUTATION_RATE_LIMIT`). One open request per session, so it cannot pile up       |
+| `copyProgram`, `copyAndSwitch`                       | The ordinary one, **and a cap on a group's programs**, archived included, answered `limit_reached` |
+
+The limiter lets a write through when its store is down, so a cap, not the limiter, is what bounds rows
+nobody can delete. Guessing an emailed code is the sign-in provider's to limit.
+
+### Still open
+
+- **The exact confirmation has no builder.** § Confirm it's you says the join builds it. The join's plan
+  builds the recent sign-in alone, and `DEL-1` was decided on that plus a typed name, with no
+  confirmation to cancel _(maintainer, 2026-12-23)_, which D21 and GR8 above still contradict.
+- **"Recent" is 5 minutes here and 10 in the join and `DEL-1`.**
+
+Both are question 1 of F0's plan. The shapes of `changeRole`, `removeMember` and the `confirmations` row wait
+for the answer.
+
+**An accepted risk, tracked:** a workout copied into a program someone is on brings its weights with no
+far-weight question (D29). It has its own tech-debt row, "A workout copied into a program someone is on brings
+its weights with no far-weight question".
+
 ## Review-response log
 
 **Round 1, 2026-12-23, on `147ca10f9`.** Ten lenses (correctness, architecture, database safety,

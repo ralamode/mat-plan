@@ -2080,6 +2080,14 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   Chunk 7's plan (the G1b migrations, in five PRs):
   [docs/plans/beta1-g1b-chunk-7-migrations.md](./plans/beta1-g1b-chunk-7-migrations.md).
 
+<a id="beta1-g2"></a>
+
+- **BETA1-G2 — three to five invited groups.** _(maintainer, 2026-12-23.)_ The engineering spec is
+  [docs/specs/beta-1-g2-three-to-five-groups.md](./specs/beta-1-g2-three-to-five-groups.md): streaks,
+  history, progress, programs that rotate, and roles, in nine chunks. It covers `MOT-1`, `V1-16`, `CLONE-1`,
+  `RETIRE-1`, `TGT-1` and the roles half of `INVITE-1`. Chunk F0's plan (the contract and the prototype):
+  [docs/plans/beta1-g2-f0-contract.md](./plans/beta1-g2-f0-contract.md).
+
 <a id="invite-1"></a>
 
 - **INVITE-1 — a way for a stranger to ask in, instead of a door that only refuses.**
