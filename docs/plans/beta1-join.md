@@ -142,10 +142,15 @@ clears it as Cancel does. A missing row answers success.
 ### J3. Sending: check, write the row, then ask Clerk
 
 `inviteAdult({ email })`, for an owner. A new entry point on the admit core's port and lock, never
-`admitAddress`. **The whole sequence holds the admit lock:** the Admit plan's `withAdmitLockTx`, a
-transaction-scoped lock on a connection of its own, kept open across the Clerk call while the writes
-commit on another. A session lock would not survive the pooler. Each write first checks that the
-lock is still held.
+`admitAddress`. **The whole sequence holds the admit lock:** the Admit plan's transaction-scoped
+lock on a connection of its own, kept open across the Clerk call, since a session lock would not
+survive the pooler. That plan writes its admission on the holder itself. Here the row must commit
+before Clerk is called, so the holder is **a mutex only** and the writes commit on a second
+connection, each after checking the lock is still held. PR 3 adds that variant to `lock.ts`.
+**Accepted gap:** if the holder is lost (its 60-second idle limit, or a database restart) between a
+check and a Clerk call, a cancel and a new invite for one address can cross, leaving a live invite
+whose email link is dead. Cancel's guarded delete keeps the row, nobody gains access, and cancelling
+and inviting again repairs it.
 
 1. **One transaction, before Clerk is asked anything about the address:** lock the household
    `FOR UPDATE`; the caller is still a live owner of it; no deletion is pending; no live row stands
@@ -155,12 +160,12 @@ lock is still held.
    their own Clerk record.
 2. **Then Clerk:**
 
-| What Clerk holds for the address                               | What the core does                                                                              |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
-| One account, whose verified primary address is this one        | Nothing. Clerk refuses to invite an existing account                                            |
-| A pending invitation that lasts at least 7 more days           | Nothing                                                                                         |
-| A pending invitation that ends sooner                          | Deletes it and creates one, **unless another unused admission holds the address: then nothing** |
-| Neither, or the address is only a secondary one on one account | Creates one. "Already has an account" counts as done                                            |
+| What Clerk holds for the address                               | What the core does                                                                                              |
+| -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| One account, whose verified primary address is this one        | Nothing. Clerk refuses to invite an existing account                                                            |
+| A pending invitation that lasts at least 7 more days           | Nothing                                                                                                         |
+| A pending invitation that ends sooner                          | Deletes it and creates one, **unless another unused admission holds the address, expired or not: then nothing** |
+| Neither, or the address is only a secondary one on one account | Creates one. "Already has an account" counts as done                                                            |
 
 Two or more accounts matching is `unsure`, and nothing is created, as the admit correction does.
 When another admission holds the address, its invitation may end before ours: a new person then has
@@ -383,16 +388,16 @@ header links "Group settings". One `<h1>` per step, focused when the step change
    won't work."_ Probe 4 settles the sentence about the email. The message holds no secret: only
    that account can use it.
 
-| Refusal                                          | Words (a focused callout; the typed address stays)                                                                                      |
-| ------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------- |
-| `confirm_again`                                  | "Sign in again to finish this invite. It's been more than 10 minutes since you signed in. Copy the address first." The button of step 1 |
-| `unsure`                                         | "We couldn't finish sending. Try again: they won't get two emails."                                                                     |
-| `already_invited`                                | "Another admin already invited this address. That invite works until 30 December."                                                      |
-| `is_member`                                      | "That's your own address."                                                                                                              |
-| `group_full`                                     | "Your group has no room for another adult. It can have 5, counting open invites."                                                       |
-| `deletion_pending`                               | "This group is being deleted, so nobody new can be invited."                                                                            |
-| the hourly limit                                 | "That's 5 invites in an hour. Try again later."                                                                                         |
-| `busy`, `retry`, or the limiter can't be reached | "Try again in a minute."                                                                                                                |
+| Refusal                                          | Words (a focused callout; the typed address stays)                                                                                       |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `confirm_again`                                  | "Sign in again to finish this invite. It's been more than 10 minutes since you signed in. Copy the address first." The button of step 1  |
+| `unsure`                                         | "We couldn't finish sending. Try again: they won't get two emails. If this keeps happening, write to the address in the privacy notice." |
+| `already_invited`                                | "Another admin already invited this address. That invite works until 30 December."                                                       |
+| `is_member`                                      | "That's your own address."                                                                                                               |
+| `group_full`                                     | "Your group has no room for another adult. It can have 5, counting open invites."                                                        |
+| `deletion_pending`                               | "This group is being deleted, so nobody new can be invited."                                                                             |
+| the hourly limit                                 | "Too many invites in the last hour. Try again later."                                                                                    |
+| `busy`, `retry`, or the limiter can't be reached | "Try again in a minute."                                                                                                                 |
 
 ### `/p`, signed in, in no group, with an invite
 
@@ -433,8 +438,8 @@ header links "Group settings". One `<h1>` per step, focused when the step change
 
 **For 14 days after a join, `/p` tells everyone in the group but the new admin:** "A new admin
 joined this group on 24 December. Not expecting it? See Settings." Two or more: "2 new admins joined
-this group, the latest on 24 December." The group's earliest membership never counts as a join. It
-is worked out on read and stores nothing.
+this group, the latest on 24 December." The group's earliest membership never counts as a join, and
+a reader's own is left out of the count and the date. It is worked out on read and stores nothing.
 
 **"No group for this account"** changes one sentence to: "If someone invited you, ask which Google
 address they used, and when. An invite works for 7 days, and they can send a new one." The setup
@@ -488,14 +493,14 @@ plan.
 
 Live at once, and shown to nobody until an invite exists.
 
-| Path                                                                            | Change | What & why                                                                          |
-| ------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------- |
-| `apps/web/lib/dal/setup/setup.ts`                                               | EDIT   | The resolver returns J6's shape; the sender's address from Clerk; join and decline  |
-| `apps/web/app/setup-actions.ts` + `test/{server-actions.json,action-matrix.ts}` | EDIT   | Two actions; the result builder carries `joined`                                    |
-| `apps/web/components/onboarding/join-screen.tsx` + copy, test                   | NEW    | § Screens. Actions come in as props, so the preview harness can render every state  |
-| `apps/web/app/p/{page,new/page}.tsx`, `app/settings/page.tsx`                   | EDIT   | The third branch and its title; the joined line; the two redirects                  |
-| `app/design/program/preview-harness.tsx`, `e2e/onboarding.a11y.spec.ts`         | EDIT   | One, several and long-named invites and each refusal: light, dark, 360px, 200% text |
-| `docs/privacy/{notice,data-inventory}.md`, `docs/plan.md` (`INVITE-1`)          | EDIT   | The invited adult's half; `INVITE-1` hands over "join with your invite"             |
+| Path                                                                            | Change | What & why                                                                                                                         |
+| ------------------------------------------------------------------------------- | ------ | ---------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web/lib/dal/setup/setup.ts`                                               | EDIT   | The resolver returns J6's shape; the sender's address from Clerk; join and decline                                                 |
+| `apps/web/app/setup-actions.ts` + `test/{server-actions.json,action-matrix.ts}` | EDIT   | Two actions; the result builder carries `joined`                                                                                   |
+| `apps/web/components/onboarding/join-screen.tsx` + copy, test                   | NEW    | § Screens. Actions come in as props, so the preview harness can render every state                                                 |
+| `apps/web/app/p/{page,new/page}.tsx`, `app/settings/page.tsx`                   | EDIT   | The third branch and its title; the joined line; the two redirects                                                                 |
+| `app/design/program/preview-harness.tsx`, `e2e/onboarding.a11y.spec.ts`         | EDIT   | One, several and long-named invites, a group name written to look like an address, and each refusal: light, dark, 360px, 200% text |
+| `docs/privacy/{notice,data-inventory}.md`, `docs/plan.md` (`INVITE-1`)          | EDIT   | The invited adult's half; `INVITE-1` hands over "join with your invite"                                                            |
 
 ### PR 5 — `feat(web)`: Settings shows a group's adults and open invites
 
@@ -596,10 +601,10 @@ _(maintainer, 2026-12-16.)_
 ## Shared work
 
 - **With the Admit screen** (`beta1-admit-screen.md`, a draft not yet on `main`): its PR 1 (port,
-  lock) comes before this row's PR 1 and PR 3, since all three edit `corrections/admit.ts` and its
-  tests. Its PR 2 brings `hasRecentSignIn` and the probe. If this row starts first it does that
-  work, with § Delta 9 item 1's conditions: no address in a log, an error keeps only its status and
-  code.
+  lock; PR 3 here adds a mutex-only form of the lock) comes before this row's PR 1 and PR 3, since
+  all three edit `corrections/admit.ts` and its tests. Its PR 2 brings `hasRecentSignIn` and the
+  probe. If this row starts first it does that work, with § Delta 9 item 1's conditions: no address
+  in a log, an error keeps only its status and code.
 - **With `DEL-1`:** the recent-sign-in check, counted once, and J8's rule.
 - **With `PURGE-1`:** J4 changes the predicate it counts by, and nothing in its route.
 - **With gate 2:** its Member role changes `joinScope`'s one role and the confirm step's words.
@@ -692,7 +697,7 @@ PR 1's diff.
 | 28  | Privacy                                   | An invitee who never signs in, or is in another group, is never told                  | **partly**   | Clerk's email gets a line. Not taken: telling an adult in another group, which would show them a group they cannot join; the notice says how to ask |
 | 29  | Interaction                               | The admin has to write the real invitation from memory                                | **accepted** | "Share message"                                                                                                                                     |
 | 30  | Interaction, trust                        | Joining and setting up are each one-way, and nothing says so                          | **accepted** | § Screens, `/p` items 6 and 8                                                                                                                       |
-| 31  | Interaction, trust                        | An adult in another group is a silent dead end                                        | **accepted** | The form's hint and the ended row                                                                                                                   |
+| 31  | Interaction, trust                        | An adult in another group is a silent dead end                                        | **accepted** | The form's hint, the shared message and the ended row                                                                                               |
 | 32  | Interaction                               | Joining ends on "tap your name", which is not there                                   | **accepted** | The joined line                                                                                                                                     |
 | 33  | Trust                                     | Confirm leaves out that it cannot be undone; join says less than confirm              | **accepted** | Both texts                                                                                                                                          |
 | 34  | Trust                                     | Add a short code the admin passes on                                                  | **rejected** | The sender's address answers "who is this", with no extra field, attempt limit or lost code                                                         |
@@ -706,19 +711,19 @@ PR 1's diff.
 
 Each lens read only the fixes to its findings. Everything else was closed or its rejection accepted.
 
-| #   | Lens          | What was still open                                                                       | Verdict      | Resolution                                               |
-| --- | ------------- | ----------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------- |
-| 38  | UX (blocking) | The 14-day line could name the group's founder                                            | **accepted** | § Screens: the earliest membership never counts          |
-| 39  | UX (blocking) | Inviting an address another admin invited showed the wrong sender and date                | **accepted** | J3: `already_invited`, and `ok` carries the row's expiry |
-| 40  | UX (blocking) | "You're already in a group" is false for a deleted one                                    | **accepted** | § Screens                                                |
-| 41  | UX            | Focus after "Keep", "Go back" and "Remove"; words after `unsure`, when full, when limited | **accepted** | § Screens, J3                                            |
-| 42  | Correctness   | How the app holds the lock across a Clerk call                                            | **accepted** | J3 names the Admit plan's holder transaction             |
-| 43  | Correctness   | A shared join fixture was missing from PR 1; `used_at`'s clock was unstated               | **accepted** | PR 1, J2 step 5                                          |
-| 44  | Security      | Removing an admin mid-send could leave an address at Clerk                                | **accepted** | J9                                                       |
-| 45  | Security      | A group's name could imitate the sender's address                                         | **accepted** | § Screens: the address first, the name quieter and apart |
-| 46  | Security      | An invite could replace the operator's own invitation                                     | **accepted** | J3's table                                               |
-| 47  | Security      | Cancel and invite in a loop sends a stranger 5 emails an hour                             | **filed**    | Tech debt, for the Pilot                                 |
-| 48  | Privacy       | Events, the Clerk read and Clerk's email line were missing from the notice's list         | **accepted** | PR 6's list and gates; J1 fixes which address is shown   |
+| #   | Lens          | What was still open                                                                       | Verdict      | Resolution                                                                             |
+| --- | ------------- | ----------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------------------------------- |
+| 38  | UX (blocking) | The 14-day line could name the group's founder                                            | **accepted** | § Screens: the earliest membership never counts                                        |
+| 39  | UX (blocking) | Inviting an address another admin invited showed the wrong sender and date                | **accepted** | J3: `already_invited`, and `ok` carries the row's expiry                               |
+| 40  | UX (blocking) | "You're already in a group" is false for a deleted one                                    | **accepted** | § Screens                                                                              |
+| 41  | UX            | Focus after "Keep", "Go back" and "Remove"; words after `unsure`, when full, when limited | **accepted** | § Screens, J3                                                                          |
+| 42  | Correctness   | How the app holds the lock across a Clerk call                                            | **accepted** | J3: the holder is a mutex only, a variant PR 3 adds; the remaining gap is written down |
+| 43  | Correctness   | A shared join fixture was missing from PR 1; `used_at`'s clock was unstated               | **accepted** | PR 1, J2 step 5                                                                        |
+| 44  | Security      | Removing an admin mid-send could leave an address at Clerk                                | **accepted** | J9                                                                                     |
+| 45  | Security      | A group's name could imitate the sender's address                                         | **accepted** | § Screens: the address first, the name quieter and apart                               |
+| 46  | Security      | An invite could replace the operator's own invitation                                     | **accepted** | J3's table                                                                             |
+| 47  | Security      | Cancel and invite in a loop sends a stranger 5 emails an hour                             | **filed**    | Tech debt, for the Pilot                                                               |
+| 48  | Privacy       | Events, the Clerk read and Clerk's email line were missing from the notice's list         | **accepted** | PR 6's list and gates; J1 fixes which address is shown                                 |
 
 NITs taken: distinct button names, name wrapping, the notice's true maximum, the encoded-address
 test, the counted rows, the tester guide's wording. Not taken: a list of refused addresses (J8).
