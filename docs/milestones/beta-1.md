@@ -743,7 +743,7 @@ gantt
   G2 spec                                              :done,    g2s, 2026-12-23, 1d
   F0 - the contract and the prototype (11-12 PRs)      :        gf0, after g2s, 4d
   S1 - a streak number on Today (13-16 PRs)            :        gs1, after gf0 use, 5d
-  S2 - excuse, settle, explain (12-14 PRs)             :        gs2, after gs1, 5d
+  S2 - excuse, settle, explain (12-14 PRs)             :        gs2, after gs1 stu, 5d
   S3 - History and corrections (15-20 PRs)             :        gs3, after gs2, 6d
   S4 - Progress (8-11 PRs)                             :        gs4, after gs2, 4d
   S5 - Last time and the note (5-7 PRs)                :        gs5, after gs2, 3d
@@ -823,8 +823,8 @@ gantt
   dependency here.
 - **G2's bars are the chunks of [its spec](../specs/beta-1-g2-three-to-five-groups.md#chunks-and-order),** approved at 103 to 130 PRs
   _(maintainer, 2026-12-23)_. F0, the contract, may start before the invite. Building starts at S1,
-  after the invited family's two weeks of use and an explicit decision to widen. S2 also needs the
-  join's recent-sign-in check, and S7 needs the join and `DEL-1`. Each bar is drawn at its earliest
+  after the invited family's two weeks of use and an explicit decision to widen. S2 also needs
+  `JOIN-1`'s recent-sign-in check, and S7 needs the join and `DEL-1`. Each bar is drawn at its earliest
   start and about three PRs a day. About two thirds of the PRs share the contract owner's queue or
   the migrations', so where bars overlap the dates are the earliest possible, not a forecast of
   both. S4 is drawn whole after S2, which its report needs; the rest of it can start sooner.
