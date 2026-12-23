@@ -1,5 +1,5 @@
-import { MONDAY_FIRST } from '@mat-plan/shared';
-import { describe, expect, it } from 'vitest';
+import { addDays, MONDAY_FIRST } from '@mat-plan/shared';
+import { describe, expect, expectTypeOf, it } from 'vitest';
 
 import {
   daySaid,
@@ -12,6 +12,7 @@ import {
   minutesToClock,
   onDaySaid,
   onDayText,
+  type SaidDay,
   weekdayName,
 } from './date';
 
@@ -209,6 +210,22 @@ describe('daySaid and onDaySaid', () => {
   ])('%s: "on" goes before a date only', (_when, day, said, onSaid) => {
     expect(daySaid(day, today)).toBe(said);
     expect(onDaySaid(daySaid(day, today))).toBe(onSaid);
+  });
+
+  // `tsc` checks this one: "Today" or a plain string is refused, not turned into "on Today".
+  it('onDaySaid refuses "Today" and a plain string', () => {
+    expectTypeOf(onDaySaid).parameter(0).toEqualTypeOf<SaidDay>();
+    expectTypeOf(daySaid).returns.toEqualTypeOf<SaidDay>();
+    expectTypeOf<'Today'>().not.toExtend<SaidDay>();
+    expectTypeOf<'Today, Sat, Nov 14'>().not.toExtend<SaidDay>();
+    expectTypeOf<string>().not.toExtend<SaidDay>();
+  });
+
+  // `daySaid` asserts the type for a date, so its shape is pinned here for every weekday.
+  it.each([1, 2, 3, 4, 5, 6, 7])('a date %i days back has the shape SaidDay names', (back) => {
+    expect(daySaid(addDays(today, -back), today)).toMatch(
+      /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat), \S+ \d+$/,
+    );
   });
 });
 

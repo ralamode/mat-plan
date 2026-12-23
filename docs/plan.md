@@ -2912,7 +2912,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
 
 - **DEL-1 — the household owner deletes the household from the app, with 7 days to cancel.**
   _(maintainer, 2026-12-10; ⚠️ placed 2026-12-16: Beta 1, after the first invite and before the
-  widening, in 7 PRs, [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md).)_ Today a family asks by email:
+  widening, in 7 PRs, [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md).)_
+  **Plan:** [del-1-delete-from-the-app.md](./plans/del-1-delete-from-the-app.md). Today a family asks by email:
   the maintainer confirms on the consent-form thread, waits out a 7-day pause, then runs `PRIV-3`'s
   guarded scripts ([runbooks.md](./runbooks.md) → "Delete a household and everyone in it";
   [notice.md](./privacy/notice.md) → "Deleting your data"). ⚠️ _Changed 2026-12-16 (maintainer):_

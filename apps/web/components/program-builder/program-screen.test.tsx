@@ -23,6 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh }) }));
 
+import type { SaidDay } from '@/lib/date';
 import { athletePath, SAVING_LABEL } from '@/lib/constants';
 
 import {
@@ -617,7 +618,7 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
   const moveBack = () =>
     screen.queryByRole('button', { name: /^(Move back|Moving back|Move to|Moving to) / });
   const heading = () => screen.getByRole('heading', { name: BUILDER_COPY.whosOnIt });
-  const said = (athlete: { name: string }, workout: string, from: string, to: string) => ({
+  const said = (athlete: { name: string }, workout: string, from: string, to: SaidDay) => ({
     name: athlete.name,
     workout,
     from,
@@ -774,7 +775,7 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     workout: 'Conditioning',
     to: 'today',
     on: 'tomorrow',
-  };
+  } as const;
   it.each([
     ['limit_reached', MOVE_BACK_REFUSAL_COPY.limit_reached(refusalContext), false],
     ['already_on_day', MOVE_BACK_REFUSAL_COPY.already_on_day(refusalContext), false],
