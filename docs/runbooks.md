@@ -2792,7 +2792,7 @@ inside the window would otherwise quietly resurrect deleted rows, and replaying 
 makes a deletion stick.
 
 **Where it lives: outside git, and outside the restorable database** — with the operational
-credentials. It must not go in `docs/`, in the corrections **Applied** table, or anywhere else in this
+credentials, as a plain text file outside any synced or backed-up folder. It must not go in `docs/`, in the corrections **Applied** table, or anywhere else in this
 repository: _"household X asked to be deleted on date Y"_ is personal data about an identifiable
 household, and this repo is public and permanent.
 
@@ -4116,7 +4116,7 @@ timing, but the entry stays `held: maintainer` throughout, since `refused: asked
 household's own rows refer to it. A second "wait" at that last question is not settled: take it to
 the maintainer. A `withdrawn` entry is deleted then. **An entry holding a
 `clear the name` answer that has not run** is kept until the name is cleared, that copy is
-removed, the answer is withdrawn or the household is erased (§ "The deletion ledger" → Retention).
+removed, the answer is withdrawn or the household is erased (kept on if it is put back: § "The deletion ledger" → Retention).
 An entry an athlete erasure's step 1 opened is marked `follows an athlete erasure` with that request's date, and holds nothing of the athlete's (never the profile's `public_id`). **Never who was on the program
 or trained on it** (reports (1) and (2) are told, not answered): that is the record the removal deletes.
 No names, no `profile_id`, no Clerk ids.
