@@ -374,7 +374,8 @@ path and **creating** the deliberate one.
     as a line above All movements, because the status region is read aloud only and "Use as typed"
     is the only visible no-match sign elsewhere (UX P1-1, the prototype's "No item matches.").
     On a phone, Enter with nothing to pick puts the keyboard away even with nothing listed, so the
-    tree beneath shows. Tests: `movement-picker.test.tsx`, "existingOnly".
+    tree beneath shows; with a mouse, focus stays in the search. Tests: `movement-picker.test.tsx`,
+    "existingOnly", the Search key on both pointers included.
 
 ## Traps
 
