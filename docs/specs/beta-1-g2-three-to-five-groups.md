@@ -20,7 +20,7 @@ lane-r-progress:
 # Beta 1, gate 2: three to five invited groups
 
 > **Status: draft, 2026-12-23. Not signed off.** Nothing here is built, and this spec authorizes no
-> migration. It pins `main` at `da7a9377a`. The three product questions are answered (D25 to D27);
+> migration. It pins `main` at `da7a9377a`. This spec's three product questions are answered (D25 to D27);
 > the size and the sign-off are with the maintainer.
 
 _Roadmap alignment (2026-12-23): advances `MOT-1`, `V1-16`, `CLONE-1`, `RETIRE-1`, `TGT-1` and the
@@ -87,6 +87,7 @@ Attributed _(maintainer, 2026-12-16)_ unless another date is given.
 | D25 | A workout that was due on a day with nothing logged may be logged up to seven days later, dated its due day _(maintainer, 2026-12-23)_. This widens D9, which needed something recorded that day                                                                                                                        |
 | D26 | A deleted record stores which login deleted it. Owners see what is waiting to be erased, with Restore _(maintainer, 2026-12-23)_                                                                                                                                                                                        |
 | D27 | For G2, an emailed code that arrives on the same unlocked phone is accepted. It is a known limit, written down in § Confirm it's you _(maintainer, 2026-12-23)_                                                                                                                                                         |
+| D28 | A prescribed weight far above what an athlete has logged is confirmed when it is saved. The app never suggests, changes or lowers it _(maintainer, 2026-12-23)_                                                                                                                                                         |
 
 ### This spec's readings
 
@@ -100,7 +101,10 @@ Each fills room a decision left, and says what changes if it is wrong.
 
 ### Open questions
 
-None on the product. Two things are with the maintainer: the size (§ Sizing) and approving this spec.
+One, asked with G1b's weights plan (#1165) and still with the maintainer: whether D28's check also runs
+when an athlete is put on a program, and on copies. § A weight an athlete was never checked against is
+written so that either answer only changes which writes call the check. The size (§ Sizing) and
+approving this spec are with the maintainer too.
 
 ## What this replaces
 
@@ -374,7 +378,7 @@ kept beside the thing it saved), **state** (already so, answered with the same r
 | `setItemNote`, `removeItemNote`                                     | any   | —                          | last; state      | `not_started`                          |
 | `saveWorkout`, `saveRotation`                                       | any   | —                          | last             | `stale`                                |
 | `setStartingSlot`                                                   | any   | —                          | state            | `started`                              |
-| `setTarget`, `removeTarget`                                         | any   | —                          | last; state      | `bad_value`                            |
+| `setTarget`, `removeTarget`                                         | any   | —                          | last; state      | `bad_value`, `check_weights`           |
 | `copyProgram`, `copyAndSwitch`                                      | any   | —                          | row              | `name_taken`, `stale`                  |
 | `archiveProgram`, `restoreProgram`                                  | any   | —                          | state            | `in_use`                               |
 | `archiveMovement`, `restoreMovement`                                | any   | —                          | state            | —                                      |
@@ -420,6 +424,37 @@ kept beside the thing it saved), **state** (already so, answered with the same r
   person ticked and archives. If the open set changed meanwhile it answers `in_use` with the new list.
   If someone's last day is today, nobody new can be put on it from now, and it moves to Archived
   tomorrow.
+
+### A weight an athlete was never checked against
+
+G1b's weights plan (#1165) builds the check as one server rule: which weights to ask about, for which
+athletes, against which logged set. G2 calls it and writes no second one. When a weight is far above,
+the write answers `check_weights` with the weight, the athlete, and their last weight and its day, and
+**saves nothing**. The person fixes the number, or keeps it, and the next call carries what was kept. The
+server checks again. This matters at the save because nothing later catches it: the note while logging
+takes the target as its reference, and an empty ✓ logs the target.
+
+Every way a prescribed weight can reach an athlete in G2:
+
+| Write                                                  | Whose weights, against whom                                                    | The check                     |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------ | ----------------------------- |
+| `saveWorkout`                                          | each new or changed weight, against everyone on the program                    | **Asks**, from G1b            |
+| `setTarget`                                            | the target, against that athlete                                               | **Asks** (D28)                |
+| `replaceWorkout`                                       | the replacement's weights, against that athlete, who may not be on its program | As Put on                     |
+| `copyAndSwitch`                                        | the copy's weights and any target taken along, against the athlete switched    | As Put on                     |
+| Put on; restoring an athlete who is still on a program | the program's weights, against that athlete                                    | The open question             |
+| `removeTarget`                                         | the program's own weight, which applies again, against that athlete            | As Put on                     |
+| `copyProgram`, and copying a workout into a program    | the copied weights, against that program's athletes; a new copy has none       | The open question, for copies |
+
+- **Either answer only adds callers.** On a yes, each "As Put on" row answers `check_weights` in the same
+  shape as `setTarget`. On a no, those rows stay unchecked and § Risks says so.
+- `restoreProgram` puts nobody back on, and `saveRotation` and `setStartingSlot` bring no new weight and
+  no new athlete, so none of the three is a road.
+- **One const lists the roads,** with which of them ask. A test fails when a writer gives an athlete a prescribed
+  weight and is not on it.
+- These are planning writes, online only, so ADR 0010's rule that a soft note never becomes a late
+  refusal, which is about logging, still holds.
+- The names and weights in the answer go to no log and no error report.
 
 ### Reads
 
@@ -606,20 +641,22 @@ means the race harness (`db:concurrency`), with a mutation that must turn it red
 
 ### Programs (PG)
 
-| Id   | Criterion                                                                                                                                                                                                                                                                                                                                                          |
-| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| PG1  | Two athletes on one four-slot rotation holding the same workout twice, with different days and starting slots, **shall** each follow their own order                                                                                                                                                                                                               |
-| PG2  | **When** a rotation day is skipped, moved, excused, replaced or given extras, every later slot **shall** be unchanged                                                                                                                                                                                                                                              |
-| PG3  | **When** weekdays or the list change, the next scheduled day **shall** get the slot after the latest one already due, started or moved. One fixture moves Wednesday's workout to Thursday, then changes the days. Another logs Wednesday's workout, then reorders the list, holding one workout twice: Wednesday **shall** still ask for what was logged, and earn |
-| PG4  | The day page, the writers' check, the preview and the capture **shall** give the same workouts and rows for every fixture day                                                                                                                                                                                                                                      |
-| PG5  | **When** a workout moved away from an ended day is edited or removed from the program, the day it was moved to **shall** show, and accept sets for, the rows it was captured with                                                                                                                                                                                  |
-| PG6  | A copy **shall** have new ids throughout, keep the optional, counting, grouping and rotation settings and the coach's notes on items, and carry no log, item note, assignment, move, excusal or anchor                                                                                                                                                             |
-| PG7  | A copy **shall** carry no target unless the person selected it, and then only for the same athlete and a matching measure                                                                                                                                                                                                                                          |
-| PG8  | **If** any part of copy-and-switch fails, **then** neither the copy nor the switch **shall** exist; a repeat **shall** make no second program                                                                                                                                                                                                                      |
-| PG9  | **If** a workout or rotation save carries an old `editVersion`, **then** it **shall** answer `stale` and the screen **shall** keep the draft; a repeat of a save that succeeded **shall** answer `ok`. Two people editing two workouts of one program **shall** both save                                                                                          |
-| PG10 | On two connections, archive against put on **shall** never leave an archived program assigned. **If** the people on it changed since the panel opened, **then** archiving **shall** answer `in_use` with the new list                                                                                                                                              |
-| PG11 | **When** a program is archived and restored, its history, export, bests and streaks **shall** be unchanged, and nobody **shall** be put back on it                                                                                                                                                                                                                 |
-| PG12 | **When** a replacement is picked and not done, the original **shall** still be owed; **when** it is done, the original **shall** be credited once and the movements actually done **shall** get the history                                                                                                                                                        |
+| Id   | Criterion                                                                                                                                                                                                                                                                                                                                                                 |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PG1  | Two athletes on one four-slot rotation holding the same workout twice, with different days and starting slots, **shall** each follow their own order                                                                                                                                                                                                                      |
+| PG2  | **When** a rotation day is skipped, moved, excused, replaced or given extras, every later slot **shall** be unchanged                                                                                                                                                                                                                                                     |
+| PG3  | **When** weekdays or the list change, the next scheduled day **shall** get the slot after the latest one already due, started or moved. One fixture moves Wednesday's workout to Thursday, then changes the days. Another logs Wednesday's workout, then reorders the list, holding one workout twice: Wednesday **shall** still ask for what was logged, and earn        |
+| PG4  | The day page, the writers' check, the preview and the capture **shall** give the same workouts and rows for every fixture day                                                                                                                                                                                                                                             |
+| PG5  | **When** a workout moved away from an ended day is edited or removed from the program, the day it was moved to **shall** show, and accept sets for, the rows it was captured with                                                                                                                                                                                         |
+| PG6  | A copy **shall** have new ids throughout, keep the optional, counting, grouping and rotation settings and the coach's notes on items, and carry no log, item note, assignment, move, excusal or anchor                                                                                                                                                                    |
+| PG7  | A copy **shall** carry no target unless the person selected it, and then only for the same athlete and a matching measure                                                                                                                                                                                                                                                 |
+| PG8  | **If** any part of copy-and-switch fails, **then** neither the copy nor the switch **shall** exist; a repeat **shall** make no second program                                                                                                                                                                                                                             |
+| PG9  | **If** a workout or rotation save carries an old `editVersion`, **then** it **shall** answer `stale` and the screen **shall** keep the draft; a repeat of a save that succeeded **shall** answer `ok`. Two people editing two workouts of one program **shall** both save                                                                                                 |
+| PG10 | On two connections, archive against put on **shall** never leave an archived program assigned. **If** the people on it changed since the panel opened, **then** archiving **shall** answer `in_use` with the new list                                                                                                                                                     |
+| PG11 | **When** a program is archived and restored, its history, export, bests and streaks **shall** be unchanged, and nobody **shall** be put back on it                                                                                                                                                                                                                        |
+| PG12 | **When** a replacement is picked and not done, the original **shall** still be owed; **when** it is done, the original **shall** be credited once and the movements actually done **shall** get the history                                                                                                                                                               |
+| PG13 | **When** `setTarget` carries a weight far above that athlete's logged weights, it **shall** answer `check_weights` with their last weight and its day, and save nothing; sent again as kept, it **shall** save the number as typed; with the number changed since, it **shall** ask again. An athlete with no logged weight for the movement **shall not** be asked about |
+| PG14 | Every write that gives an athlete a prescribed weight **shall** be in the list of roads, and each road marked as asking **shall** pass PG13's cases; a writer missing from the list **shall** turn the test red                                                                                                                                                           |
 
 ### Logging (LG)
 
@@ -973,22 +1010,22 @@ field; the automatic day-7 erase; deletion for inactivity.
 
 ## Risks
 
-| Risk                                                                             | Met by                                                                                                                                                  |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A program edit rewrites what a past day asked for                                | ST6, ST17                                                                                                                                               |
-| A day settles while something could still change it                              | ST7, ST11; the formula reads the windows                                                                                                                |
-| The page and the stored verdict disagree                                         | ST10; one evaluator                                                                                                                                     |
-| The streak stops someone logging                                                 | ST18; the locks in § Capture and settle                                                                                                                 |
-| A number changes and nobody knows why                                            | ST8, ST16                                                                                                                                               |
-| A streak pushes someone to train tired                                           | ST19; excusals without a cap; hide counters                                                                                                             |
-| A zone change duplicates or loses a day                                          | TD1 to TD4                                                                                                                                              |
-| A protected action ships with a check nobody can pass, or anyone can             | The prerequisite of S2; GR5, GR11                                                                                                                       |
-| Someone holding an unlocked phone receives the emailed code and passes the check | Accepted for G2 (D27); the audit row still records the action                                                                                           |
-| A removed person keeps access                                                    | GR4, GR7                                                                                                                                                |
-| A member deletes or rewrites someone's history                                   | LG7 and the 30 days (D26). A correction is not reviewed and leaves no name: accepted, on this spec's approval, for groups of people who know each other |
-| Personal data leaves in an error report                                          | CD3, CD4                                                                                                                                                |
-| The two serial queues hold everyone up                                           | H and R start from fixtures; S1 is the short path; § Sizing names what could move out                                                                   |
-| Loads                                                                            | D20; a copied value is always one a person confirmed                                                                                                    |
+| Risk                                                                             | Met by                                                                                                                                                                         |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| A program edit rewrites what a past day asked for                                | ST6, ST17                                                                                                                                                                      |
+| A day settles while something could still change it                              | ST7, ST11; the formula reads the windows                                                                                                                                       |
+| The page and the stored verdict disagree                                         | ST10; one evaluator                                                                                                                                                            |
+| The streak stops someone logging                                                 | ST18; the locks in § Capture and settle                                                                                                                                        |
+| A number changes and nobody knows why                                            | ST8, ST16                                                                                                                                                                      |
+| A streak pushes someone to train tired                                           | ST19; excusals without a cap; hide counters                                                                                                                                    |
+| A zone change duplicates or loses a day                                          | TD1 to TD4                                                                                                                                                                     |
+| A protected action ships with a check nobody can pass, or anyone can             | The prerequisite of S2; GR5, GR11                                                                                                                                              |
+| Someone holding an unlocked phone receives the emailed code and passes the check | Accepted for G2 (D27); the audit row still records the action                                                                                                                  |
+| A removed person keeps access                                                    | GR4, GR7                                                                                                                                                                       |
+| A member deletes or rewrites someone's history                                   | LG7 and the 30 days (D26). A correction is not reviewed and leaves no name: accepted, on this spec's approval, for groups of people who know each other                        |
+| Personal data leaves in an error report                                          | CD3, CD4                                                                                                                                                                       |
+| The two serial queues hold everyone up                                           | H and R start from fixtures; S1 is the short path; § Sizing names what could move out                                                                                          |
+| Loads                                                                            | D20, D28; PG13 and PG14. Until the open question is answered yes, the roads marked "As Put on" and the copies can bring an athlete a weight nobody compared with their history |
 
 ## Launch and rollback
 
@@ -1077,6 +1114,10 @@ check on the prototype, and chunk totals that were not the sum of their items (9
 
 A privacy re-check of that change found three points, all fixed: what deletes a session and its notes,
 "30 days at most" where the purge runs after day 30, and what an owner sees as the name of who deleted.
+
+**The contract owner's read, 2026-12-23, on `428581f0d`.** One P1: `setTarget` and `replaceWorkout` could
+put a far weight in front of an athlete with no check. It holds. Every road is now listed, `setTarget`
+asks, and the rest follow the answer for Put on. Seven smaller points are filed for F0.
 
 **Not taken, and why:**
 
