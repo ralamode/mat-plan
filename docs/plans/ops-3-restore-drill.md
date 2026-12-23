@@ -349,7 +349,7 @@ flowchart LR
    and total check first), this time with its step 6 as written, which deletes the second account: it
    has no live membership elsewhere. Check the real household again; only then delete **both held
    branches** (the restore's source and the one the second erasure cut) and confirm each is gone;
-   delete the ledger export. The drill's ledger entries are **not** purged at the sitting: like every
+   make no copy of the ledger and never delete it (runbooks.md → The sitting, steps 3 and 7). The drill's ledger entries are **not** purged at the sitting: like every
    entry they are kept 7 days and 6 hours after the second apply (§4), since a branch cut later from
    a point before that apply could still hold the household. Before `unset`,
    `fc -l 1 | grep -c -- "$RESTORE_HOUSEHOLD_PUBLIC_ID"` prints 0; `unset` every variable including
