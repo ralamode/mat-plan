@@ -1,7 +1,7 @@
 # The setup screen asks for the 13+ statement, and a group is made only with the tick
 
-- **Who it affects:** an invited adult setting up their group. No page shows the setup screen yet, so
-  nobody sees this today.
+- **Who it affects:** an invited adult setting up their group. No route in the app opens
+  setup yet, so nobody sets up a group this way today.
 - **What changed:** the screen shows "I'm 18 or older, and everyone I add will be 13 or older" beside an
   unticked box. Create without the tick makes nothing and says why. With it, the version ticked and
   the time are stored on the adult's membership of the group.

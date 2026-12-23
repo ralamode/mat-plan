@@ -4270,9 +4270,8 @@ restating it.
 
 **What this path does not do,** said plainly so nobody reads more into it:
 
-- **No 13+ statement is recorded.** The setup screen asks for the tick, but no page shows it yet, so
-  the adult's membership
-  keeps `audience_statement_version` and `audience_statement_at` NULL. The rule still holds: the
+- **No 13+ statement is recorded.** The setup screen asks for the tick, but no route opens setup
+  yet, so the adult's membership keeps `audience_statement_version` and `audience_statement_at` NULL. The rule still holds: the
   account holder is 18 or older, and everyone they add is 13 or older: step 5 asks them by message
   instead, and that reply is not a statement on record. The gap closes when the setup screen ships
   with the tick.

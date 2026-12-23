@@ -289,7 +289,7 @@ describe('setupHouseholdAction — the input', () => {
   it.each([
     ['no name', bodyWithout('name')],
     ['no 13+ statement (the box was never ticked)', bodyWithout('audienceStatement')],
-    ['a 13+ statement that is not listed', body({ audienceStatement: 'v2' })],
+    ['a 13+ statement that is not listed', body({ audienceStatement: 'v0' })],
     ['a 13+ statement sent as a bare tick', body({ audienceStatement: true })],
     ['a blank name', body({ name: '   ' })],
     ['a name with a line break inside', body({ name: 'The\nOnes' })],

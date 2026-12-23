@@ -584,7 +584,7 @@ the fresh start, covering every re-review above.
 **2026-12-18:** re-reviewed against where the 13+ statement is kept: two fields on each adult's membership of a household. Nothing in the app writes them until the setup screen asks, and nothing reads them. A removed member's hidden record keeps the statement until the household is deleted; a household put back after a deletion does not get it back; a full copy carries only your own.
 **2026-12-18:** re-reviewed against deleting a whole household that has adult athletes: each athlete 18 or older who is not an owner is now told the same day, as the other owners are, and can object; one with no sign-in to the household makes the request wait on the maintainer, and the asking owner's address is kept while it waits. Nothing new is stored. The settings screen is named as the app now names it, and the line on exporting says what an export before a deletion is for.
 **2026-12-21:** the notice now says "group" and "admin" where it said "household" and "owner", as the app's screens do. Nothing about what is stored, who can see it, how long it is kept or who may ask changed. The other dated lines in this section and the change history below keep the words they were written in.
-**2026-12-23:** re-reviewed against the setup screen asking for the 13+ statement: setting up a group now needs the tick, and which version was ticked, and when, is stored in the two fields that were already there for it. Nobody can reach that screen yet. No new kind of information is stored.
+**2026-12-23:** re-reviewed against the setup screen asking for the 13+ statement: the setup screen now makes a group only with the tick, and which version was ticked, and when, is stored in the two fields that were already there for it. Setting up a group in the app is not open yet, so no tick has been stored. No new kind of information is stored.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
@@ -599,7 +599,7 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
 
 - **The setup screen now asks for the 13+ statement,** and makes no group without the tick. It stores
   which version you ticked, and when, as this notice already said it would. Setting up a group in
-  the app is not open yet, so nobody has been asked.
+  the app is not open yet, so no tick has been stored.
 
 ## What changed on 22 December 2026
 

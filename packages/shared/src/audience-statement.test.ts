@@ -31,8 +31,8 @@ describe('the 13+ statement versions', () => {
 });
 
 describe('isCurrentAudienceStatement', () => {
-  /** A later wording, as a cast: the list has one member until there is one. */
-  const LATER = 'v2' as AudienceStatementVersion;
+  /** Another version, as a cast: an id no wording will ever have, so it stays unlisted. */
+  const OTHER = 'v0' as AudienceStatementVersion;
 
   it('takes the current version', () => {
     expect(isCurrentAudienceStatement(CURRENT_AUDIENCE_STATEMENT_VERSION)).toBe(true);
@@ -40,12 +40,12 @@ describe('isCurrentAudienceStatement', () => {
 
   it('refuses a listed version once another is current (list membership is not enough)', () => {
     expect(AUDIENCE_STATEMENT_VERSIONS).toContain('v1');
-    expect(isCurrentAudienceStatement('v1', LATER)).toBe(false);
-    expect(isCurrentAudienceStatement(LATER, LATER)).toBe(true);
+    expect(isCurrentAudienceStatement('v1', OTHER)).toBe(false);
+    expect(isCurrentAudienceStatement(OTHER, OTHER)).toBe(true);
   });
 
   it('refuses an unlisted version and no version', () => {
-    expect(isCurrentAudienceStatement(LATER)).toBe(false);
+    expect(isCurrentAudienceStatement(OTHER)).toBe(false);
     expect(isCurrentAudienceStatement(undefined as never)).toBe(false);
   });
 });

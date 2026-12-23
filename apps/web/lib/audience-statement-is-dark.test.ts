@@ -22,7 +22,8 @@ import { code } from '../../../packages/shared/src/test-support/source-graph';
  * ⚠️ **`ownership.ts` is allowed for that function's body only**, pinned below, so a reader added
  * beside it still fails. Do not add a reader to the allowlist; a reader is a notice change first.
  * `kind: 'byHand'`, the "nobody ticked" case, is pinned to operator scripts: a deployed caller that
- * passed it would make a member whose missing statement nobody notices.
+ * passed it would make a member whose missing statement nobody notices. `kind: 'ticked'` is pinned to
+ * setup's writer: a script that passed it would record a tick nobody made. The join writer adds itself.
  *
  * ⚠️ A name scan cannot see a bare `.select()` from `householdMembers`, which expands to every column.
  * Every deployed membership read names its columns today; one that stops doing so is a review
@@ -100,5 +101,18 @@ describe("the adult's 13+ statement has one writer and no reader", () => {
     expect(namers).toEqual([WRITER]);
     const declared = code(join(REPO, WRITER)).match(new RegExp(BY_HAND, 'g'));
     expect(declared).toHaveLength(1);
+  });
+
+  it("only setup records a tick (`kind: 'ticked'`)", () => {
+    const TICKED = /\bkind:\s*'ticked'/;
+    const namers = sources.filter((f) => codeMentions(join(REPO, f), TICKED)).sort();
+    expect(
+      namers,
+      'Only a writer whose caller ticked the statement records one. A script binds by hand.',
+    ).toEqual([
+      'packages/db/scripts/verify/setup.ts',
+      WRITER,
+      'packages/db/src/writers/setup/setup-household.ts',
+    ]);
   });
 });

@@ -103,7 +103,7 @@ describe('setupHouseholdSchema (K13)', () => {
 
   it('refuses a setup with no tick, and a version nobody was shown', () => {
     expect(setupHouseholdSchema.safeParse(without('audienceStatement')).success).toBe(false);
-    for (const audienceStatement of [null, '', true, 'v2', 'V1', ' v1']) {
+    for (const audienceStatement of [null, '', true, 'v0', 'V1', ' v1']) {
       expect(
         setupHouseholdSchema.safeParse({ ...valid, audienceStatement }).success,
         JSON.stringify(audienceStatement),

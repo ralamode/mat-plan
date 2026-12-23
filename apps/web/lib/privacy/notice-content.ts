@@ -3757,7 +3757,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " re-reviewed against the setup screen asking for the 13+ statement: setting up a group now needs the tick, and which version was ticked, and when, is stored in the two fields that were already there for it. Nobody can reach that screen yet. No new kind of information is stored.\n"
+        "text": " re-reviewed against the setup screen asking for the 13+ statement: the setup screen now makes a group only with the tick, and which version was ticked, and when, is stored in the two fields that were already there for it. Setting up a group in the app is not open yet, so no tick has been stored. No new kind of information is stored.\n"
       },
       {
         "k": "strong",
@@ -3846,7 +3846,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " and makes no group without the tick. It stores\nwhich version you ticked, and when, as this notice already said it would. Setting up a group in\nthe app is not open yet, so nobody has been asked."
+              "text": " and makes no group without the tick. It stores\nwhich version you ticked, and when, as this notice already said it would. Setting up a group in\nthe app is not open yet, so no tick has been stored."
             }
           ]
         }
