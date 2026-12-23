@@ -743,13 +743,14 @@ async function verifyCatalogCorrections(): Promise<void> {
     const identityBefore = await identityOf();
     const roleRowsBefore = await roleRowIds();
 
-    let counts!: Awaited<ReturnType<typeof seedReference>>;
+    // `seedCatalog` itself, not `seedReference`: what the seed prints around it when a household holds a
+    // library slug is TEN-2b's to prove, and a leak there must fail that proof (mutations 507, 514).
+    let counts!: Awaited<ReturnType<typeof seedCatalog>>;
     const printed = await captureOutput(async () => {
-      counts = await seedReference(asDb(tx), { library: { entries: library } }).catch(
-        (e: unknown) =>
-          assert.fail(`CAT-3 A3 E6: a seed with four changed entries resolves (${String(e)})`),
+      counts = await seedCatalog(asDb(tx), library).catch((e: unknown) =>
+        assert.fail(`CAT-3 A3 E6: a seed with four changed entries resolves (${String(e)})`),
       );
-      reportSeed(counts);
+      reportSeed({ ...counts, householdRowsOnSeedSlugs: 0, householdRowsOnCatalogSlugs: 1 });
     });
 
     const after = await rowImages(tx);
