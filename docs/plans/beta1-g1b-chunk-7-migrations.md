@@ -330,7 +330,7 @@ ALTER TABLE prescription_quantities
   `added`, stated in chunk 9's plan, so one set never shows two `added` values.
 - **Lock timeout `'2s'`:** both tables are on the ✓ and the builder save. Promotion gate, and the
   merge checklist adds "no household or athlete erasure runs during the apply".
-- **Schema:** the two columns on both tables, each CHECK's literals mirroring `WEIGHT_KINDS` and
+- **Schema:** the two columns on both tables, each CHECK's literals mirroring `WEIGHT_KINDS` (new) and
   `LOAD_BASES` (`packages/shared/src/quantity-slots.ts`, with zod enums and types; `LOAD_BASES`' array
   and type are already there, D6's amendment).
 - **Proofs:** `columnsOf` for the four columns; `assertCheckCoversConst` for the four member CHECKs
