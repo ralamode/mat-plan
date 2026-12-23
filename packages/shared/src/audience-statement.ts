@@ -19,6 +19,20 @@ export type AudienceStatementVersion = (typeof AUDIENCE_STATEMENT_VERSIONS)[numb
 /** The version the setup and join screens show and send. Always a member of the list above. */
 export const CURRENT_AUDIENCE_STATEMENT_VERSION: AudienceStatementVersion = 'v1';
 
+/**
+ * Whether `version` is the one the screens show today. A version can be listed and not current (an
+ * old page, between the two deploys above), and a membership is only ever written with the current
+ * one. Called by the setup writer, its membership insert and the preview's fake, and later by the join
+ * writer, so the rule is one function. `current` is a parameter only so its test can prove
+ * "listed but not current" while the list has one member; no caller passes it.
+ */
+export function isCurrentAudienceStatement(
+  version: AudienceStatementVersion,
+  current: AudienceStatementVersion = CURRENT_AUDIENCE_STATEMENT_VERSION,
+): boolean {
+  return version === current;
+}
+
 /** Each version's wording and the date it was approved (the maintainer's, ISO `YYYY-MM-DD`). */
 export const AUDIENCE_STATEMENT_WORDING = {
   v1: {

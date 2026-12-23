@@ -1050,11 +1050,16 @@ const householdClaim: Correction = {
     const line = `claim household ${householdPublicId} for ${clerkUserId} as ${HOUSEHOLD_ROLE.owner}`;
     if (!apply) return [line];
 
-    await insertHouseholdMember(db, scope, {
-      publicId: newId(),
-      clerkUserId,
-      role: HOUSEHOLD_ROLE.owner,
-    });
+    await insertHouseholdMember(
+      db,
+      scope,
+      {
+        publicId: newId(),
+        clerkUserId,
+        role: HOUSEHOLD_ROLE.owner,
+      },
+      { kind: 'byHand' },
+    );
     return [line];
   },
 };
@@ -1167,11 +1172,16 @@ const createHousehold: Correction = {
           .returning({ id: schema.households.id });
         const scope = householdScopeForScript(household!.id);
         for (const clerkUserId of ids) {
-          await insertHouseholdMember(tx, scope, {
-            publicId: newId(),
-            clerkUserId,
-            role: HOUSEHOLD_ROLE.owner,
-          });
+          await insertHouseholdMember(
+            tx,
+            scope,
+            {
+              publicId: newId(),
+              clerkUserId,
+              role: HOUSEHOLD_ROLE.owner,
+            },
+            { kind: 'byHand' },
+          );
         }
         return [line('created')];
       });

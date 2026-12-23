@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { CURRENT_AUDIENCE_STATEMENT_VERSION } from '../audience-statement';
 import { HOUSEHOLD_DEFAULT_NAME } from '../enums';
 import { foldName } from '../text';
 
@@ -77,18 +78,21 @@ describe('a required name is not made only of characters that fold away', () => 
   it('so do the write schemas that hold a name', () => {
     const id = '019826b4-0000-7000-8000-000000000001';
     const draft = (name: string) => ({ ...heavyADraft, name });
+    const setup = (name: string) => ({
+      clientId: id,
+      name,
+      audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
+    });
     // The controls: with a name that can be read, each of these parses.
     expect(createProgramSchema.safeParse({ clientId: id, name: 'Strength' }).success).toBe(true);
     expect(renameProgramSchema.safeParse({ programPublicId: id, name: 'Strength' }).success).toBe(
       true,
     );
     expect(saveWorkoutSchema.safeParse(draft('Heavy A')).success).toBe(true);
-    expect(
-      setupHouseholdSchema.safeParse({ clientId: id, name: HOUSEHOLD_DEFAULT_NAME }).success,
-    ).toBe(true);
+    expect(setupHouseholdSchema.safeParse(setup(HOUSEHOLD_DEFAULT_NAME)).success).toBe(true);
     for (const name of INVISIBLE) {
       const shown = JSON.stringify(name);
-      expect(setupHouseholdSchema.safeParse({ clientId: id, name }).success, shown).toBe(false);
+      expect(setupHouseholdSchema.safeParse(setup(name)).success, shown).toBe(false);
       expect(createProgramSchema.safeParse({ clientId: id, name }).success, shown).toBe(false);
       expect(renameProgramSchema.safeParse({ programPublicId: id, name }).success, shown).toBe(
         false,

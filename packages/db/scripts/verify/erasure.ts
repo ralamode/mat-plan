@@ -523,11 +523,16 @@ export async function populateEveryGraphTable(
   plant(schema.households, householdId);
 
   const memberPublicId = newId();
-  await insertHouseholdMember(exec, scope, {
-    publicId: memberPublicId,
-    clerkUserId: `verify_${label}_${memberPublicId}`,
-    role: HOUSEHOLD_ROLE.member,
-  });
+  await insertHouseholdMember(
+    exec,
+    scope,
+    {
+      publicId: memberPublicId,
+      clerkUserId: `verify_${label}_${memberPublicId}`,
+      role: HOUSEHOLD_ROLE.member,
+    },
+    { kind: 'byHand' },
+  );
   const [member] = await tx
     .select({ id: schema.householdMembers.id })
     .from(schema.householdMembers)
@@ -4562,11 +4567,16 @@ async function verifyOneShotErasure(): Promise<void> {
       .where(eq(schema.households.publicId, SEED_HOUSEHOLD_PUBLIC_ID));
     assert.ok(seedRow, 'CAT-3 R0: the seeded household is in the verify database');
     const SEED_SCOPE = householdScopeForScript(seedRow.id);
-    await insertHouseholdMember(asTx(tx), SEED_SCOPE, {
-      publicId: newId(),
-      clerkUserId: 'user_verifyR0seedmember',
-      role: HOUSEHOLD_ROLE.owner,
-    });
+    await insertHouseholdMember(
+      asTx(tx),
+      SEED_SCOPE,
+      {
+        publicId: newId(),
+        clerkUserId: 'user_verifyR0seedmember',
+        role: HOUSEHOLD_ROLE.owner,
+      },
+      { kind: 'byHand' },
+    );
 
     // The other-households line must count, not only print: one hidden and one live non-seed
     // household are planted, and the line must read the baseline plus one each.
@@ -4805,11 +4815,16 @@ async function verifyAccountRecheck(): Promise<void> {
       [L_SCOPE, ids.hiddenOnly],
       [G_SCOPE, ids.liveInHidden],
     ] as const) {
-      await insertHouseholdMember(asTx(tx), scope, {
-        publicId: newId(),
-        clerkUserId,
-        role: HOUSEHOLD_ROLE.member,
-      });
+      await insertHouseholdMember(
+        asTx(tx),
+        scope,
+        {
+          publicId: newId(),
+          clerkUserId,
+          role: HOUSEHOLD_ROLE.member,
+        },
+        { kind: 'byHand' },
+      );
     }
     await tx
       .update(schema.householdMembers)
@@ -5034,25 +5049,40 @@ async function verifyHouseholdErasure(): Promise<void> {
     const H_SCOPE = householdScopeForScript(hRow.id);
     await mkKid(tx, hRow.id, 'erase-2b-kid');
     const K_SCOPE = householdScopeForScript(await newHousehold(tx, 'erase-2b-k'));
-    await insertHouseholdMember(asTx(tx), H_SCOPE, {
-      publicId: newId(),
-      clerkUserId: 'user_verify2bLive',
-      role: HOUSEHOLD_ROLE.owner,
-    });
-    await insertHouseholdMember(asTx(tx), H_SCOPE, {
-      publicId: newId(),
-      clerkUserId: 'user_verify2bMoved',
-      role: HOUSEHOLD_ROLE.member,
-    });
+    await insertHouseholdMember(
+      asTx(tx),
+      H_SCOPE,
+      {
+        publicId: newId(),
+        clerkUserId: 'user_verify2bLive',
+        role: HOUSEHOLD_ROLE.owner,
+      },
+      { kind: 'byHand' },
+    );
+    await insertHouseholdMember(
+      asTx(tx),
+      H_SCOPE,
+      {
+        publicId: newId(),
+        clerkUserId: 'user_verify2bMoved',
+        role: HOUSEHOLD_ROLE.member,
+      },
+      { kind: 'byHand' },
+    );
     await tx
       .update(schema.householdMembers)
       .set({ deletedAt: sql`now()` })
       .where(eq(schema.householdMembers.clerkUserId, 'user_verify2bMoved'));
-    await insertHouseholdMember(asTx(tx), K_SCOPE, {
-      publicId: newId(),
-      clerkUserId: 'user_verify2bMoved',
-      role: HOUSEHOLD_ROLE.member,
-    });
+    await insertHouseholdMember(
+      asTx(tx),
+      K_SCOPE,
+      {
+        publicId: newId(),
+        clerkUserId: 'user_verify2bMoved',
+        role: HOUSEHOLD_ROLE.member,
+      },
+      { kind: 'byHand' },
+    );
     const target = { [ERASURE_TARGET_ENV.household]: hPublicId };
 
     // The input: unset, malformed, and two targets refuse, echoing nothing.
