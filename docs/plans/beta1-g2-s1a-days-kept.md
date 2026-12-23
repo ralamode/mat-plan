@@ -6,8 +6,7 @@
 ## Goal
 
 When a day ends, the app keeps what that day asked for, so that editing a program later cannot change whether the day
-was done. "When a day ends" is read from a time zone the group confirmed, not from whichever phone is open. Nothing a
-person sees changes in this part.
+was done. "When a day ends" is read from a time zone the group confirmed, not from whichever phone is open. A person sees one thing change in this part: once a group has a zone, an ended day's page keeps what that day asked for.
 
 **Why two plans.** S1 touches stored data, access and screens, which owe more reviewers than one plan may have. Part 1 is the
 tables, the pure rules and the writers. Part 2 is who may do what, the reads and the screens.
@@ -48,7 +47,7 @@ Read at `625fc1316`.
 | --- | ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
 | A1  | `trainingDay`, a pure rule                       | `packages/shared/src/training-day.ts`; `localDayIso` and the time zone check (`isIanaTimeZone`) move beside it; TD1 and TD2                                                      | F0 4                                          |
 | A2  | `judgeDay` and `settlesOn`, pure rules           | Held to the 28 vectors, which someone else approved                                                                                                                              | F0 5                                          |
-| A3  | Migration: zones, starts and periods             | `household_training_zones`, `household_tracking_starts`, `tracking_periods`, with their erasure edges and inventory rows                                                         | F0 1, 4; the queue                            |
+| A3  | Migration: zones, starts and periods             | `household_training_zones`, `household_tracking`, `tracking_periods`, with their erasure edges and inventory rows                                                                | F0 1, 4; the queue                            |
 | A4  | Migration: captures                              | `day_captures`, `captured_occurrences`, `captured_rows`; the set-null links, each in the erasure graph; the exact columns below                                                  | A3 applied                                    |
 | A5  | Program row writers read the day inside the lock | One query for an athlete's day, which falls back to the day the action passes while a group has no zone; clear day and its restore. AGENTS.md's Time rule changes here. TD3, TD4 | A1, A3 applied; chunk 2w                      |
 | A6  | The older forms do too                           | Weigh-in and practice, saved or corrected: the athlete `FOR SHARE`, then the day                                                                                                 | A5                                            |
@@ -78,8 +77,9 @@ second step. `lockAthletes` skips archived athletes and refuses when one is miss
   waited past midnight would think the day had not ended. A source pin holds it, and a mutation to `now()` must go red.
 - **A save now waits for a ✓ by an athlete on that program, and the other way round.** Until S2's nightly job, a save also
   catches up every day since the last one. **The limit:** ten athletes, each 90 days behind, in under 2 seconds on real
-  Postgres, with rows inserted in batches. Past it, the catch-up commits first in its own short transactions, oldest first, and the save
-  then captures only what is left.
+  Postgres, with rows inserted in batches. **Above 300 athlete-days behind,** counted before any lock, the save first catches up in short transactions of its own, one athlete at a time under that athlete's lock and oldest first. It then takes its locks and captures what is left.
+- **One day for the whole transaction.** The zone is read once, after the lock, and that day is passed to `bringUpToDate` and to the write. Read twice,
+  a zone confirmed between the two would give one save two todays. A race case commits a zone in between.
 - **A lock wait that times out answers `retry`,** never the error page. A race case holds the lock and checks the ✓'s answer.
 - **`saveWorkout` inserts through a helper that reads the program `FOR SHARE`.** The stronger lock is already
   held by then, and must stay first.
@@ -100,13 +100,15 @@ the helpers called only from a writer that captures. The test reads `src/writers
 
 ### Tracking periods
 
-- **The group's start is a stored day.** With none, no writer opens a period, so archiving and restoring in the weeks before the start leave nothing
-  behind. `set-tracking-start` stores it and opens a period for every athlete not archived.
-- **Adding an athlete** to a group with a start opens a period from the later of that day and tomorrow.
-- **Archiving closes at the day before,** so archiving at 9pm never leaves that evening's workout as missed. A period that
-  has not begun, or began today, is deleted.
-- **Restoring opens a period from tomorrow,** as a new start does. Undo on the same day puts back the period that was closed or
-  deleted, exactly. Archive, Undo, archive, Undo on one day is a `db:verify` case.
+- **The group's start is a stored day.** With none, no writer opens a period, so archiving and restoring in the weeks before leave nothing
+  behind. `set-tracking-start` stores it and opens a period, from that day, for every athlete not archived.
+- **Adding or restoring an athlete** opens a period from the later of the group's start and tomorrow.
+- **Archiving closes at the day before,** so archiving at 9pm never leaves that evening's workout as missed. The row is never deleted: it also
+  keeps the day it was closed. A period that had not begun, or began today, then covers no day.
+- **Undo on the day it was closed** clears both, and the period is exactly what it was. A later restore that would start on the same day as a closed row reopens that row.
+- **`db:verify` cases:** archive, Undo, archive, Undo on one day; a period that began today; a restore before the group's start.
+- **Both scripts and `createProfile` take the same advisory lock** (`householdAthletes`), and the start is read after it. Archive and restore read it
+  after the athlete's lock, which the scripts take for archived athletes too. So nobody is added or restored without a period.
 - **A start set by the zone question, for groups made later, comes with S2.** Until counters can be hidden, only the maintainer's group has one.
 
 ### An ended day is read from its capture
@@ -115,27 +117,37 @@ Monday's missed workout is moved to Wednesday, and on Tuesday someone adds a row
 row, so Wednesday must not ask for it. If someone removes a row instead, the capture still asks for it, so Wednesday must show it and
 accept the ✓. Today both follow the live program. A12 makes the page and the writers agree with the verdict.
 
+**A workout removed on request is different.** Where it still stands on today or a later day, A11 deletes its capture, because nobody
+could finish a workout that has no name. On a day that has ended, the outcome stays and the name goes.
+
 ### The way back
 
-`clear-day-records` deletes a group's zone, start, periods and captures, and refuses once any verdict is stored (S2). It serves three
-cases: a zone confirmed by mistake, a group that asks for this to stop, and a rollback. **After rolling the app back past A9, it runs
-before the newer app returns,** because the older app edits days without capturing them. The group is then asked for its zone again, and a
-new start is set. No log is touched. The Instant Rollback procedure in the runbook gains this step.
+`clear-day-records` deletes a group's zone, start, periods and captures, and touches no log. It serves three cases:
 
-Both scripts follow the corrections' rules: dry run by default, the target from the environment, the writers' lock order, and
-output that is counts only. `set-tracking-start` refuses a group with no zone, a zone confirmed before A9 to A12 were live, and a
-missing date for when its adults were told.
+- **A zone confirmed by mistake.** The group is asked again.
+- **A group that asks for this to stop.** The script leaves the stop mark, and the question stays away until an Admin asks for it back. The
+  runbook tells each adult athlete first and offers them a copy, as the other removals do. Restoring a backup must not
+  bring the records back, so the stop is noted where the restore procedure reads it. The deletion ledger's entries are read by a
+  script that expects an erased group, so A13 settles the form with that script's owner.
+- **A rollback to any build older than A12's.** Those builds edit days without capturing all of them. It runs before the newer app returns, and the Instant Rollback
+  procedure in the runbook gains that step.
+
+It refuses once any verdict is stored, so **S2 owes its own way back.**
+
+Both scripts are standing corrections: dry run by default, the target and the told-date from the environment, output that is counts
+only, and **never a dated entry in the repo,** which is public and would show that a group objected. They take the household first, then the advisory lock, then the
+athletes in id order. `set-tracking-start` refuses a group with no zone or with no told-date, and, until S2, a second group.
 
 ## Data, export, erasure and privacy
 
-| Table                       | Holds                                                                                                  | Erased with | Exported    |
-| --------------------------- | ------------------------------------------------------------------------------------------------------ | ----------- | ----------- |
-| `household_training_zones`  | A time zone, which says roughly where a family is, and when it was confirmed. **Not who confirmed it** | The group   | Not yet: S4 |
-| `household_tracking_starts` | The day a group's streak starts                                                                        | The group   | Not yet: S4 |
-| `tracking_periods`          | An athlete's from and to days                                                                          | The athlete | Not yet: S4 |
-| `day_captures`              | An athlete, a day, and whether it was a planned rest day                                               | The athlete | Not yet: S4 |
-| `captured_occurrences`      | The day first due, whether it counts, **the workout's name**; links to the assignment and workout      | The athlete | Not yet: S4 |
-| `captured_rows`             | Position, number of sets, measure, optional; links to the prescription and its item                    | The athlete | Not yet: S4 |
+| Table                      | Holds                                                                                                               | Erased with | Exported    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------- | ----------- |
+| `household_training_zones` | A time zone, which says roughly where a family is, and when it was confirmed. **Not who confirmed it**              | The group   | Not yet: S4 |
+| `household_tracking`       | One row for a group: the day its streak starts, the day its adults were told, and whether it asked for this to stop | The group   | Not yet: S4 |
+| `tracking_periods`         | An athlete's from and to days, and the day it was closed                                                            | The athlete | Not yet: S4 |
+| `day_captures`             | An athlete, a day, and whether it was a planned rest day                                                            | The athlete | Not yet: S4 |
+| `captured_occurrences`     | The day first due, whether it counts, **the workout's name**; links to the assignment and workout                   | The athlete | Not yet: S4 |
+| `captured_rows`            | Position, number of sets, measure, optional; links to the prescription and its item                                 | The athlete | Not yet: S4 |
 
 - **The workout's name is the only typed text copied.** Instructions, notes, a typed movement's name, loads and an athlete's own numbers are not. A
   removed item leaves its row with no name.
@@ -143,22 +155,22 @@ missing date for when its adults were told.
   before the start can still be done after it (ST5), and S3's History reads what was planned. The inventory gives that purpose.
 - **Kept while the athlete exists.** One zone row per group in S1, so nothing needs pruning until S2 allows a change.
 - **The inventory row rides in each migration's PR,** agreed with the lane that owns `docs/privacy/`. The notice is part 2's B2.
-- **Errors and reports carry ids and reason words,** never a name or a zone. A test checks the thrown error.
+- **Errors and reports carry a reason word and nothing that names a person or a group:** no name, zone, group id or login. A test checks the thrown error.
 
 ## Tests
 
-| Criterion            | Where it is proved                                                                                                                                                   |
-| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| ST1, and ST3's count | The vectors, both rules; a property test that a day adds at most one                                                                                                 |
-| ST4, ST5             | `db:verify` on the named fixtures; a removed row still accepted on a moved workout's new day (A12)                                                                   |
-| ST6                  | A rest day that gains a workout, and an athlete whose last day was yesterday. The two fixtures with a counting switch and a replacement are S6's, with their writers |
-| ST10                 | A generated year of edits, moves and logs: after each write, every ended day's verdict is what it was before, except the days that write may change                  |
-| ST11                 | `db:concurrency`: the save waits, and the instant it reads is later than the other's commit. The settle half is S2's                                                 |
-| ST17, ST18           | The guard and its two mutations; a ✓ while `bringUpToDate` throws                                                                                                    |
-| TD1, TD2             | A unit table: both clock changes, −11 to +14 and back, two changes an hour apart                                                                                     |
-| TD3                  | Each of the six actions, and every program row writer, with a cookie two zones west                                                                                  |
-| TD4                  | A zone row committed by the test while a write waits. No control changes a zone until S2                                                                             |
-| Assumptions 3 and 4  | A9's timed save; A8's timed catch-up of one athlete's year                                                                                                           |
+| Criterion            | Where it is proved                                                                                                                                                               |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ST1, and ST3's count | The vectors, both rules; a property test that a day adds at most one                                                                                                             |
+| ST4, ST5             | `db:verify` on the named fixtures; a removed row still accepted on a moved workout's new day (A12)                                                                               |
+| ST6                  | A rest day that gains a workout, and an athlete whose last day was yesterday. The two fixtures with a counting switch and a replacement are S6's, with their writers             |
+| ST10                 | A generated year of edits, moves and logs: after each write, every ended day's verdict is what it was before, except the days a hand-written table allows for that kind of write |
+| ST11                 | `db:concurrency`: the save waits, and the instant it reads is later than the other's commit. The settle half is S2's                                                             |
+| ST17, ST18           | The guard and its two mutations; a ✓ while `bringUpToDate` throws                                                                                                                |
+| TD1, TD2             | A unit table: both clock changes, −11 to +14 and back, two changes an hour apart                                                                                                 |
+| TD3                  | Each of the six actions, and every program row writer, with a cookie zones to the west and to the east                                                                           |
+| TD4                  | A zone row committed by the test while a write waits. No control changes a zone until S2                                                                                         |
+| Assumptions 3 and 4  | A9's timed save; A8's timed catch-up of one athlete's year                                                                                                                       |
 
 ## Rollout
 
@@ -187,3 +199,13 @@ correctness: Fable · external: none owed · second pass: each lens on its own b
 | Database, correctness | SHOULD   | The clock was unnamed; the guard proved a call, not its place; the catch-up had no limit; a timeout reached the error page; archive and Undo on one day; two proofs could not fail | **Hold.** § Locks, § The guard, § Tracking periods, Tests                                         |
 | Privacy               | SHOULD   | The columns were not listed; untracked days had no stated purpose; no way back from a zone; conditions on Open question 1                                                          | **Hold.** § Data and § The way back                                                               |
 | All                   | NIT      | The number of links; `applied` on A7; `settlesOn`'s owner; chunk 2w's loader; the Time rule's PR; what the scripts print                                                           | **Fixed**                                                                                         |
+
+**Re-check of `602a67e4a`, 2026-12-23.** Every blocking finding closed.
+
+| Lens                  | Severity | Finding                                                                                                                                               | Verdict and answer                                     |
+| --------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
+| Database, correctness | SHOULD   | Undo could not restore a deleted period; a restore could start before the group; the rollback rule stopped at A9; the spec still named the old script | **Hold.** § Tracking periods, § The way back, the spec |
+| Database              | SHOULD   | The catch-up limit had no rule in the app; an athlete added during a script; two todays in one save; no way back after S2                             | **Hold.** § Locks, § Tracking periods, § The way back  |
+| Correctness           | SHOULD   | A removed workout still owed on a later day could not be finished                                                                                     | **Holds.** § An ended day is read from its capture     |
+| Privacy, security     | SHOULD   | A stop that did not last; an adult athlete not told; a public dated record of who objected                                                            | **Hold.** § The way back                               |
+| All                   | NIT      | East as well as west; the generated year's own table; what an error may carry; the scripts' locks; where the told-date lives                          | **Fixed**                                              |

@@ -277,8 +277,7 @@ row, with an audit row, and the calendar says the day was corrected. There is no
 
 ### Tracking periods
 
-A period is `(athlete, from day, to day or none)`. It opens when the group's tracking start arrives,
-when an athlete is added after it, and when an athlete is restored, from the next day each time. It closes when an athlete is
+A period is `(athlete, from day, to day or none)`. It opens on the group's tracking start. Once a group has a start, adding or restoring an athlete opens one from the later of that start and the next day. It closes when an athlete is
 archived, at the day before, so archiving in the evening never leaves that day's workout as missed. Undo on the
 same day puts the period back as it was. Days outside are `untracked`, so archived months are never missed ones.
 
@@ -501,7 +500,7 @@ A sketch for the migration plans, not DDL. Every timestamp is UTC and every refe
 | `household_training_zones`           | household and start instant                                                 | household: erased with it                                                 |
 | `athlete_training_zones`             | athlete and start instant; zone may be "the household's"                    | athlete: erased with them. No household id                                |
 | `tracking_periods`                   | athlete and from day; one open                                              | athlete                                                                   |
-| `household_tracking_starts`          | household                                                                   | household: erased with it                                                 |
+| `household_tracking`                 | household                                                                   | household: erased with it                                                 |
 | `day_captures`                       | athlete and day                                                             | athlete                                                                   |
 | `captured_occurrences`               | the K14 identity                                                            | athlete; assignment and workout **set null**, identity kept as opaque ids |
 | `captured_rows`                      | captured occurrence and position                                            | occurrence; prescription and its item **set null**                        |
@@ -1039,8 +1038,10 @@ field; the automatic day-7 erase; deletion for inactivity.
 - **To widen:** every criterion above has evidence; the recovery, removal, erasure and correction
   runbooks have been walked; the notice, inventory and processors are approved; the invited family's
   feedback has been read.
-- **Rolling back the streak:** a guarded correction, `clear-tracking-start`, first captures every ended day, then ends each of the group's tracking periods on its last settled day, or removes one that has none, so no unsettled day is left inside one. It runs **before** any older app is deployed, because an older app edits programs without capturing. Days outside a period read as untracked whatever is stored for them. Tracking restarts
-  from a later day.
+- **Rolling back the streak in S1:** a guarded correction, `clear-day-records`, deletes the group's zone, start, periods and captures. No log is touched. It runs after a
+  rollback to any app that does not capture every edit, and **before** the newer app returns. The group is asked for its zone again and gets a new start.
+- **From S2,** when verdicts are stored, that correction refuses. S2 ships its own way back with its first stored verdict, and it must leave no unsettled day inside a period
+  that an app without capture can edit.
 - **Rolling back the app:** one deploy back is supported (CD5), with three limits. Once a group uses a rotation, an archived program or an optional row, or any movement is withdrawn, an app from before S6 would misread it. Once unplanned training or a new activity type is logged, so would one from before S3. Once the old practice index is dropped, an app from before that loses its double-tap
   guard. Once roles are in use, an app from before S7 treats a Member's owner actions by the older check, and lets new people join as owners. Past each of those, the answer is to fix forward.
 - **Restoring the database** brings back people who were removed since. The runbook gains a step before the app is re-enabled. First a branch is cut of the database as it is, and after the restore every membership's role and ended state is set to what that branch says. A group that would have no owner stays closed. The branch is deleted once that is checked, and within 7 days at most, like every other copy. If it can't be read, every group stays closed until the operator has gone through its list of people with **every** owner the restored list names, and for as long as they disagree. Either way, all open invitations are cancelled and none is sent again for anyone: a current owner invites by hand. No copy of this list is kept anywhere else.
