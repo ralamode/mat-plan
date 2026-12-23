@@ -11,11 +11,12 @@ import { MAX_HOUSEHOLD_ATHLETES } from '@mat-plan/shared';
 
 import { clerkIsConfigured } from '@/lib/clerk';
 import { sessionBypassUserId } from '@/lib/env';
-import { E2E_HOUSEHOLD_ATHLETES, SIGN_IN_PATH } from '@/lib/constants';
+import { E2E_HOUSEHOLD_ATHLETES, RECENT_SIGN_IN_MINUTES, SIGN_IN_PATH } from '@/lib/constants';
 
 /**
- * THE principal for this request, and the two refusals built on it (AUTH-1 1c-1); plus
- * `householdAthleteCap()`, the one other thing the test session bypass decides (below).
+ * THE principal for this request, and the two refusals built on it (AUTH-1 1c-1); whether that
+ * principal signed in recently, `hasRecentSignIn()` (JOIN-1); plus `householdAthleteCap()`, which
+ * the test session bypass also decides (below).
  *
  * Landed dark and alone in `1c-1`, so the fail-closed contract below could be reviewed and tested on
  * its own rather than inside the diff that moved the boundary. **Live since `1c-3b`**, which switched
@@ -84,24 +85,16 @@ export function householdAthleteCap(): number {
 /** Module-level: the capture below fires once per process, not once per probe. */
 let authUnavailableReported = false;
 
-export const getCurrentUser = cache(async (): Promise<{ userId: string } | null> => {
-  // AUTH-1 1c-3a — the test session seam, and the ONLY read of it in the repo
-  // (`apps/web/test/bypass-is-contained.test.ts` fails the build on a second one).
-  //
-  // Ahead of `clerkIsConfigured()` deliberately: the harness runs with no Clerk keys, which is the
-  // property `e2e/theme.spec.ts` asserts one-way, so there is nothing to fall through to.
-  // `lib/env.ts` owns the arming decision and REFUSES AT BOOT if the variable is set anywhere that
-  // is not a local throwaway database — so by the time this runs, a non-null answer has already been
-  // proved safe. Nothing is re-checked here, because a second predicate is a second thing to get
-  // wrong.
-  const bypassUserId = sessionBypassUserId();
-  if (bypassUserId) return { userId: bypassUserId };
-
+/**
+ * The ONE `auth()` call, and the one fail-closed branch around it: Clerk's answer, or `null` when
+ * there are no keys or `auth()` threw. Both readers below go through it, so neither can write that
+ * branch differently.
+ */
+const readAuth = cache(async (): Promise<Awaited<ReturnType<typeof auth>> | null> => {
   if (!clerkIsConfigured()) return null;
 
   try {
-    const { userId } = await auth();
-    return userId ? { userId } : null;
+    return await auth();
   } catch (error) {
     // 🔴 NOT every throw means "no session", and swallowing the two that don't is a correctness bug
     // with a long fuse. The installed `@clerk/nextjs`'s `buildRequestLike` (re-read at 7.10.10)
@@ -148,6 +141,23 @@ export const getCurrentUser = cache(async (): Promise<{ userId: string } | null>
   }
 });
 
+export const getCurrentUser = cache(async (): Promise<{ userId: string } | null> => {
+  // AUTH-1 1c-3a — the test session seam. Only this module may read it
+  // (`apps/web/test/bypass-is-contained.test.ts` fails the build on a second one).
+  //
+  // Ahead of `clerkIsConfigured()` deliberately: the harness runs with no Clerk keys, which is the
+  // property `e2e/theme.spec.ts` asserts one-way, so there is nothing to fall through to.
+  // `lib/env.ts` owns the arming decision and REFUSES AT BOOT if the variable is set anywhere that
+  // is not a local throwaway database — so by the time this runs, a non-null answer has already been
+  // proved safe. Nothing is re-checked here, because a second predicate is a second thing to get
+  // wrong.
+  const bypassUserId = sessionBypassUserId();
+  if (bypassUserId) return { userId: bypassUserId };
+
+  const session = await readAuth();
+  return session?.userId ? { userId: session.userId } : null;
+});
+
 /**
  * The principal, or `null` — for the **seven Server Actions**, which must return their typed refusal
  * envelope rather than redirect.
@@ -173,4 +183,45 @@ export async function requireSession(): Promise<{ userId: string }> {
   const user = await getCurrentUser();
   if (!user) redirect(SIGN_IN_PATH);
   return user;
+}
+
+/**
+ * Did this session complete a sign-in within the last `minutes`? For an act that should not rest on
+ * an old session alone: inviting an adult (JOIN-1), admitting a family, asking for a deletion.
+ * Callers use this one and build none of their own (`docs/plans/beta1-join.md` J5).
+ *
+ * 🔴 **Only ever `true` on proof.** No session, no keys, `auth()` throwing, and a missing or
+ * malformed age claim are all `false`. It is NOT an authorization: a caller still checks who this is
+ * and what they may do.
+ *
+ * - **`minutes` can only shorten the window.** Anything above `RECENT_SIGN_IN_MINUTES` is cut to it.
+ * - **Clerk's `second_factor` level** is what its `'strict'` preset uses: with no second factor
+ *   enrolled, the first factor must be fresh; with one, the second must be, and a fresh first factor
+ *   alone is not enough.
+ * - **The age is the one in the session token,** in whole minutes, and a token lives about a minute.
+ *   So the real limit can run a minute or so past `minutes`.
+ * - **An impersonated session (Clerk's `actor`) is never recent:** the person did not sign in.
+ *
+ * ⚠️ What it proves is that someone completed a sign-in in this browser, not who holds the phone
+ * (`.github/SECURITY.md` → Authorization). Clerk labels the option a public beta; it is used because
+ * a changed or missing claim fails closed.
+ */
+export async function hasRecentSignIn(minutes: number = RECENT_SIGN_IN_MINUTES): Promise<boolean> {
+  // The local-only test login has no Clerk session to age, and the smoke must reach these forms.
+  if (sessionBypassUserId()) return true;
+
+  const session = await readAuth();
+  if (!session?.userId || session.actor) return false;
+
+  try {
+    return session.has({
+      reverification: {
+        level: 'second_factor',
+        afterMinutes: Math.min(minutes, RECENT_SIGN_IN_MINUTES),
+      },
+    });
+  } catch {
+    // A claim Clerk cannot read is not proof. The caller asks for a new sign-in.
+    return false;
+  }
 }

@@ -138,6 +138,22 @@ goes false the day a scope lands. Do not read the named exceptions below as perm
 - Public/URL/API IDs are **UUIDv7** (non-enumerable → anti-IDOR).
 - **Middleware is NOT the auth boundary** (CVE-2025-29927) — the real checks live in the DAL, on
   every read and write. Keep Next.js patched.
+- **A recent sign-in is one check, `hasRecentSignIn()`** (`apps/web/lib/dal/session.ts`), for acts an
+  old session should not be enough for: inviting an adult, admitting a family, asking for a deletion.
+  No page uses it yet (`JOIN-1`, [plan](../docs/plans/beta1-join.md) J5). It asks Clerk whether a
+  sign-in finished in the last 10 minutes; a caller may ask for less, never more.
+  - **What it proves:** someone completed a sign-in in this browser that recently or, once the account
+    has a second factor, passed that factor. It stops an old or stolen session.
+  - 🔴 **What it does not prove: who is holding the phone.** Google may sign back in with one tap, so
+    an athlete with an adult's unlocked phone can pass it. It is not an authorization either: the
+    caller still checks the session, the role and the household.
+  - **It fails closed.** No session, no keys, a throw, and a missing or malformed age are all "not
+    recent", and so is an impersonated session. Clerk calls this option a public beta, "not
+    recommended for production use"; it is used because a change in it refuses people instead of
+    letting them through. The tests run Clerk's own code on token claims, so an update that changes
+    the claim fails them.
+  - **It rests on Google being the only sign-in method.** Checking the claim, and what to do before
+    adding a method: [runbooks](../docs/runbooks.md) → "Check the recent sign-in claim".
 - **The test session bypass is an authentication bypass in production code, contained three ways.**
   `E2E_SESSION_BYPASS_USER_ID` makes `getCurrentUser()` (`apps/web/lib/dal/session.ts`) return a
   synthetic principal before Clerk is asked, so the Playwright smoke and `screenshot:ephemeral` can
@@ -169,7 +185,10 @@ goes false the day a scope lands. Do not read the named exceptions below as perm
   ⚠️ **What the pin does not see:** what the Playwright step around that one line does. A workflow
   change to that step is reviewed as a security change.
 
-  4. **Its one other effect: the household athlete cap.** While armed, `householdAthleteCap()`
+  4. **It also makes every sign-in count as recent** (`hasRecentSignIn()`, above), since a test login
+     has no Clerk session to age. The same test pins that `lib/dal/session.ts` reads the bypass
+     exactly three times.
+  5. **Its last effect: the household athlete cap.** While armed, `householdAthleteCap()`
      (`lib/dal/session.ts`) raises the cap `createAthlete` passes to the writer from
      `MAX_HOUSEHOLD_ATHLETES` (25) to `E2E_HOUSEHOLD_ATHLETES` (100), so the e2e household has room
      for retries (`docs/plans/td-e2e-athlete-slots.md`). It rides the containment above, adding no

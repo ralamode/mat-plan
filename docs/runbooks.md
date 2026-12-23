@@ -1121,6 +1121,37 @@ in **our** wiring (step 1–3), not Clerk's.
 our app and not Clerk — an anonymous fetch cannot get past it, so curl-based checks of a preview test
 nothing until you are signed in to Vercel in that browser.
 
+## Check the recent sign-in claim (JOIN-1)
+
+`hasRecentSignIn()` (`apps/web/lib/dal/session.ts`) lets a sensitive act go ahead only when the
+session token says a sign-in finished in the last 10 minutes. Clerk writes that age into the token
+(`fva`) and calls the option a public beta, so run this again after adding a sign-in method, or when
+someone who has just signed in is told to sign in again.
+
+**Where:** `pnpm dev` in a checkout whose `apps/web/.env.local` holds the **development** keys (the
+section above says how to tell), signed in with Google, in the browser console. It prints two ages in
+minutes, first factor then second, where `-1` means never used. It prints no address and no id.
+
+```js
+JSON.parse(
+  atob(
+    (await Clerk.session.getToken({ skipCache: true }))
+      .split('.')[1]
+      .replace(/-/g, '+')
+      .replace(/_/g, '/'),
+  ),
+).fva;
+```
+
+| When                                      | Expected              | If not                                                                       |
+| ----------------------------------------- | --------------------- | ---------------------------------------------------------------------------- |
+| Just after signing out and in with Google | `[0, -1]`             | The check refuses everyone, however recently they signed in. Fix it first    |
+| 11 minutes later, without signing in      | `[11, -1]`, or higher | The age is refreshed by something other than a sign-in. Stop using the check |
+
+**Answers so far.** Development and production had the same sign-in methods on 2026-12-23: Google
+only, with no email code, phone code, password or passkey (read from each instance's public
+`/v1/environment`). The two ages above: _not yet run_.
+
 ## The fresh start (`CAT-3` R2) — ONE TIME
 
 > 🔴 **One time.** This section runs once, on the maintainer's go (spec R5: _"the fresh start runs
@@ -4740,6 +4771,10 @@ moves them, so treat a path that does not resolve as a renamed page, not a missi
       **Path (verified 2026-10-21):** **SSO connections → Add connection → For all users → Google.**
       Disable email/password and every other strategy in the same pass; the point of the box is that
       invite-only governs one door only if there is one door.
+      🔴 **The recent-sign-in check rests on this box too** (`hasRecentSignIn()`). Every method added
+      here, or offered by Clerk's own "verify it's you" dialog, is one more way to make an old session
+      count as recent. Before adding one, read
+      [Check the recent sign-in claim](#check-the-recent-sign-in-claim-join-1) and run it again.
 - [x] **Sign-up restricted to invited emails.** 🔴 **The 2026-10-21 verification was on the
       DEVELOPMENT instance, and production stayed `Open` until 2026-10-29** — proven, not suspected:
       two accounts self-created from two Google addresses with no invitation, 20 minutes apart, while
