@@ -106,6 +106,13 @@ export const PRIVACY_PATH = '/privacy';
 export const SIGN_IN_PATH = '/sign-in';
 
 /**
+ * How recent a sign-in must be for `hasRecentSignIn()` (`lib/dal/session.ts`): the default, and the
+ * longest a caller may ask for. A page may ask for less than the action behind it, so a form that
+ * opens has time left to be sent.
+ */
+export const RECENT_SIGN_IN_MINUTES = 10;
+
+/**
  * The request header `proxy.ts` sets to this request's CSP nonce, which the layouts read: the root
  * for the theme script, `ClerkRoot` for Clerk's scripts. One name, so the writer and the readers
  * cannot drift.
