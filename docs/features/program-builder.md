@@ -336,7 +336,7 @@ flowchart LR
       ticked, prefilled from this program's week only when the copy stays in it. Someone on both
       programs who already does the workout on a picked day is named, and heard. **A Name field**
       (C15) shows for a copy into this program, and for another program once it answers
-      `name_taken`; it is prefilled with the shared `copyName` ("Heavy A (copy)", within
+      `name_taken` (and takes focus on each such refusal, from an effect); it is prefilled with the shared `copyName` ("Heavy A (copy)", within
       `WORKOUT_NAME_MAX`), and a name already in this program is said on it before anything is
       sent. A label typed by the person stays when To changes; only the prefill follows it. One
       `clientId` per opening, reused on a retry. "Put them on it
