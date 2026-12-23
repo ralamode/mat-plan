@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { isDeepStrictEqual } from 'node:util';
 
 import {
   ACTIVITY_CATEGORY_ROWS,
@@ -22,6 +23,7 @@ import { graphTableName, HOUSEHOLD_GRAPH, REFERENCE_TABLES } from '../../src/era
 import { assertSeedOwnsDatabase, seed } from '../../src/seed';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
 import { insertMovementOwnedBy } from '../../src/writers/ownership';
+import { catalogStateOn, joinRowsOf, storedFieldsOf } from './catalog';
 import {
   asDb,
   assertRefTableMatches,
@@ -143,61 +145,90 @@ async function householdTableCounts(exec: Exec): Promise<Record<string, string>>
   return out;
 }
 
-/** The global movements' slugs, and a digest of those rows and their join rows. */
-interface GlobalSnapshot {
-  readonly slugs: ReadonlySet<string>;
-  readonly digest: string;
+/** One global movement as stored: its whole row, and its join rows with their ids. */
+interface GlobalRow {
+  readonly row: Readonly<Record<string, unknown>>;
+  readonly joins: string;
 }
 
-/** A digest of the global movements on `slugs` (every one when omitted) and of their join rows. */
-async function globalDigest(exec: Exec, slugs?: readonly string[]): Promise<string> {
-  if (slugs && slugs.length === 0) return 'none';
-  const on = (col: ReturnType<typeof sql>) =>
-    slugs
-      ? sql` AND ${col} IN (${sql.join(
-          slugs.map((s) => sql`${s}`),
-          sql`, `,
-        )})`
-      : sql``;
+/** The global movements by slug. */
+type GlobalSnapshot = ReadonlyMap<string, GlobalRow>;
+
+/** A digest of every global movement and of their join rows. */
+async function globalDigest(exec: Exec): Promise<string> {
   const parts: string[] = [];
   for (const query of [
-    sql`SELECT md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), '')) AS d FROM movements t WHERE t.household_id IS NULL${on(sql`t.slug`)}`,
-    sql`SELECT md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), '')) AS d FROM movement_equipment t JOIN movements m ON m.id = t.movement_id WHERE m.household_id IS NULL${on(sql`m.slug`)}`,
-    sql`SELECT md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), '')) AS d FROM movement_muscles t JOIN movements m ON m.id = t.movement_id WHERE m.household_id IS NULL${on(sql`m.slug`)}`,
+    sql`SELECT md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), '')) AS d FROM movements t WHERE t.household_id IS NULL`,
+    sql`SELECT md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), '')) AS d FROM movement_equipment t JOIN movements m ON m.id = t.movement_id WHERE m.household_id IS NULL`,
+    sql`SELECT md5(coalesce(string_agg(t::text, '|' ORDER BY t::text), '')) AS d FROM movement_muscles t JOIN movements m ON m.id = t.movement_id WHERE m.household_id IS NULL`,
   ]) {
     parts.push(rowsOf<{ d: string }>(await exec.execute(query))[0].d);
   }
   return parts.join(':');
 }
 
-/** What `assertOnlyLibraryRowsAdded` compares across a seed. */
+/** What `assertOnlyLibraryRowsChanged` compares across a seed. */
 async function globalSnapshot(exec: Exec): Promise<GlobalSnapshot> {
-  return {
-    slugs: new Set(
-      (await keysOf(exec, schema.movements, sql`slug`, sql`household_id IS NULL`)).map((r) => r.k),
-    ),
-    digest: await globalDigest(exec),
-  };
+  const rows = rowsOf<{ slug: string; row: Record<string, unknown>; joins: string }>(
+    await exec.execute(sql`
+      SELECT m.slug, to_jsonb(m) AS row,
+             (SELECT coalesce(string_agg(e::text, '|' ORDER BY e.id), '') FROM movement_equipment e WHERE e.movement_id = m.id)
+             || '#' ||
+             (SELECT coalesce(string_agg(u::text, '|' ORDER BY u.id), '') FROM movement_muscles u WHERE u.movement_id = m.id) AS joins
+        FROM movements m WHERE m.household_id IS NULL`),
+  );
+  return new Map(rows.map(({ slug, row, joins }) => [slug, { row, joins }]));
 }
 
+/** The columns a correction may change (CAT-3 A3). Every other column of a stored row is fixed. */
+const CORRECTABLE = new Set([
+  'name',
+  'modality',
+  'pattern',
+  'unit_default',
+  'is_bodyweight',
+  'updated_at',
+]);
+
 /**
- * CAT-3 A2-ii (A10): the only global rows production's seed added are library rows, each on a
- * `CATALOG_MOVEMENTS` slug and carrying a modality. The household digest above no longer sees global
- * rows, so this is what keeps a seed from adding any other kind of global row unnoticed.
+ * CAT-3 A2-ii (A10), A3: the only global rows production's seed adds are library rows, each on a
+ * `CATALOG_MOVEMENTS` slug and carrying a modality, and **an existing global row changes only where its
+ * entry changed**. The household digest above sees no global row, so this is what keeps a seed from
+ * adding or rewriting any other kind unnoticed. The fixtures database shares some slugs with the real
+ * library under different entries, so a production seed over it does correct rows.
  */
-async function assertOnlyLibraryRowsAdded(
+async function assertOnlyLibraryRowsChanged(
   tx: VerifyTx,
   before: GlobalSnapshot,
   what: string,
 ): Promise<void> {
-  // E2: every global row that was there before, and its join rows, is exactly as it was. Production
-  // keeps its 35 legacy rows until R2, so this is what catches a seed that rewrites one.
-  assert.equal(
-    await globalDigest(tx, [...before.slugs]),
-    before.digest,
-    `CAT-3 A2-ii ${what}: production’s seed leaves every global row it found, and its join rows, unchanged`,
-  );
-  const added = [...(await globalSnapshot(tx)).slugs].filter((slug) => !before.slugs.has(slug));
+  const after = await globalSnapshot(tx);
+  const state = await catalogStateOn(tx);
+  for (const [slug, was] of before) {
+    const is = after.get(slug);
+    const label = `CAT-3 A3 ${what}: production’s seed`;
+    assert.ok(is, `${label} deletes no global row (${slug})`);
+    if (isDeepStrictEqual(is, was)) continue;
+    const entry = LIBRARY_BY_SLUG.get(slug);
+    const stored = state.get(slug);
+    assert.ok(
+      entry && stored && was.row.modality !== null,
+      `${label} changes no global row that is not a library row (${slug})`,
+    );
+    assert.deepEqual(
+      Object.keys(was.row).filter(
+        (column) => !CORRECTABLE.has(column) && was.row[column] !== is.row[column],
+      ),
+      [],
+      `${label} changes only the correctable columns of a library row (${slug})`,
+    );
+    assert.deepEqual(
+      [stored.stored, { equipment: stored.equipment, muscles: stored.muscles }],
+      [storedFieldsOf(entry), joinRowsOf(entry)],
+      `${label} changes a library row only to its entry (${slug})`,
+    );
+  }
+  const added = [...after.keys()].filter((slug) => !before.has(slug));
   const stray = added.filter((slug) => !CATALOG_SLUGS.has(slug));
   assert.deepEqual(stray, [], `CAT-3 A2-ii ${what}: production’s seed adds only library slugs`);
   if (added.length > 0) {
@@ -250,8 +281,7 @@ export async function verifySeedOnAFreshDatabase(): Promise<void> {
       const digest = await globalDigest(tx);
       const all = `${await countOf(tx, schema.movements)}:${await countOf(tx, schema.movementEquipment)}:${await countOf(tx, schema.movementMuscles)}:${digest}`;
       if (afterFirst === undefined) afterFirst = all;
-      else
-        assert.equal(all, afterFirst, 'CAT-3 A2-ii A1: a second production seed inserts nothing');
+      else assert.equal(all, afterFirst, 'CAT-3 A2-ii A1: a second production seed writes nothing');
     }
 
     // CAT-3 A2-ii, E4 (A1): production's seed writes the approved library and no legacy row. Checked
@@ -404,7 +434,7 @@ export async function verifySeedLeavesHouseholdsAlone(ctx: VerifyContext): Promi
       tx,
       'OPS-2 B1: with another household, seed({ fixtures: false }) resolves',
     );
-    await assertOnlyLibraryRowsAdded(tx, globalBefore, 'B1');
+    await assertOnlyLibraryRowsChanged(tx, globalBefore, 'B1');
     assert.deepEqual(
       await householdTableCounts(tx),
       before,
@@ -426,7 +456,7 @@ export async function verifySeedLeavesHouseholdsAlone(ctx: VerifyContext): Promi
       tx,
       'OPS-2 B2: with no live household, seed({ fixtures: false }) resolves',
     );
-    await assertOnlyLibraryRowsAdded(tx, globalBefore, 'B2');
+    await assertOnlyLibraryRowsChanged(tx, globalBefore, 'B2');
     assert.deepEqual(
       await householdTableCounts(tx),
       before,
@@ -444,7 +474,7 @@ export async function verifySeedLeavesHouseholdsAlone(ctx: VerifyContext): Promi
       tx,
       'OPS-2 B3: with only a foreign household live, seed({ fixtures: false }) resolves',
     );
-    await assertOnlyLibraryRowsAdded(tx, globalBefore, 'B3');
+    await assertOnlyLibraryRowsChanged(tx, globalBefore, 'B3');
     assert.deepEqual(
       await householdTableCounts(tx),
       before,
@@ -499,7 +529,7 @@ export async function verifySeedLeavesHouseholdsAlone(ctx: VerifyContext): Promi
       tx,
       'OPS-2 B5: with the seed household soft-deleted, seed({ fixtures: false }) resolves',
     );
-    await assertOnlyLibraryRowsAdded(tx, globalBefore, 'B5');
+    await assertOnlyLibraryRowsChanged(tx, globalBefore, 'B5');
     assert.deepEqual(
       await householdTableCounts(tx),
       before,
