@@ -4195,6 +4195,9 @@ logged.`) and **duplicates** — have unit coverage (`bodyweight-section.test.ts
 
   - **MOT-1 — streaks.** Consecutive days logged, per athlete, surfaced as a **badge in BOTH places**
     (Ray, 2026-09-28): beside the name on the **picker tile**, and on the athlete's **Today** screen.
+    📐 **Draft spec (2026-12-23), not signed off:**
+    [Beta 1, gate 2](./specs/beta-1-g2-three-to-five-groups.md) holds the current rules for what counts
+    and when a day is final.
 
     That is two different jobs, not one feature rendered twice. On the picker the streak is a
     **pre-commitment cue** — you see it _before_ choosing, and the kid with 12 days is looking at what
