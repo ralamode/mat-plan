@@ -4,6 +4,7 @@ import type {
   CopyStarterResult,
   ExtraResult,
   MoveWorkoutResult,
+  SaveWorkoutResult,
   SetupResult,
 } from '../writes';
 import { deepFreeze } from './build';
@@ -87,6 +88,57 @@ export const CHANGE_DAYS_RESULTS = deepFreeze({
   changed: { ok: true, added: [], dropped: [5], from: TOMORROW },
   refused: { ok: false, reason: 'already_on_day' },
 } satisfies Record<string, ChangeDaysResult>);
+
+/**
+ * Save a workout (chunk 9 plan R19): saved; Heavy A's DB bench press typed as 200 lb and its Goblet
+ * squat as 80, far above what the two athletes last lifted (one in kilograms, one with nothing to
+ * compare); and a refusal.
+ */
+export const SAVE_WORKOUT_RESULTS = deepFreeze({
+  saved: { ok: true, workoutPublicId: fixtureIds.workout('w2') },
+  checkWeights: {
+    ok: false,
+    reason: 'check_weights',
+    weights: [
+      {
+        prescriptionClientId: fixtureIds.prescriptionClient('w2', 'dbbench'),
+        slot: 'primary',
+        athletes: [
+          {
+            outcome: 'far',
+            profilePublicId: fixtureIds.athlete('a1'),
+            name: 'Athlete One',
+            last: { value: 25, unit: 'lb', day: YESTERDAY },
+          },
+          {
+            outcome: 'far',
+            profilePublicId: fixtureIds.athlete('a2'),
+            name: 'Athlete Two',
+            last: { value: 10, unit: 'kg', day: '2026-11-11', inTargetUnit: 22 },
+          },
+        ],
+      },
+      {
+        prescriptionClientId: fixtureIds.prescriptionClient('w2', 'goblet'),
+        slot: 'primary',
+        athletes: [
+          {
+            outcome: 'far',
+            profilePublicId: fixtureIds.athlete('a1'),
+            name: 'Athlete One',
+            last: { value: 30, unit: 'lb', day: YESTERDAY },
+          },
+          {
+            outcome: 'no_history',
+            profilePublicId: fixtureIds.athlete('a2'),
+            name: 'Athlete Two',
+          },
+        ],
+      },
+    ],
+  },
+  refused: { ok: false, reason: 'name_taken' },
+} satisfies Record<string, SaveWorkoutResult>);
 
 /**
  * A replay whose row has since been amended (K5; `rowResultSchema`'s docblock): `unticked-set`'s

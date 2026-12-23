@@ -7,20 +7,24 @@ import { movementNameKey } from '../movement-search';
 import { movementLabelSchema, movementNameSchema, trackingTypeSchema } from '../movements';
 import { MAX_HOUSEHOLD_ATHLETES } from '../profiles';
 import { MAX_WORKOUT_ITEMS } from '../programming';
+import { quantitySlotSchema } from '../quantity-slots';
 import { MAX_SETS_PER_MOVEMENT } from '../strength-session';
 import { hasControlChar } from '../text';
+import { MASS_UNITS } from '../units';
 import {
   athleteLabelSchema,
   fillRowValues,
   hasSetRows,
   itemUnit,
   lowerCaseUuidSchema,
+  MAX_QUANTITIES,
   moveReasonSchema,
   TRACKING_TYPE_FIELDS,
   nullableNoteSchema,
   prescribedQuantitiesSchema,
   prescribedTarget,
   programNameSchema,
+  quantityValueSchema,
   slotQuantity,
   unitsForTrackingType,
   slotLabelSchema,
@@ -120,6 +124,30 @@ export const workoutDraftSchema = z.object({
 export type WorkoutDraft = z.infer<typeof workoutDraftSchema>;
 
 /**
+ * **One prescribed weight a person was asked about and kept** (chunk 9 plan R19), as the note that
+ * asked showed it: the card and slot, the number and unit they kept, and every athlete the note
+ * named, each with the last weight it showed, or `null` for "nothing to compare with". The write
+ * checks again and asks again when the number, an athlete or a last weight is no longer the one
+ * shown (`weightsToCheck`, `./weight-check`). Put on's and Restore's lists (R20) hold the same entry.
+ */
+export const keptWeightSchema = z.object({
+  prescriptionClientId: lowerCaseUuidSchema,
+  slot: quantitySlotSchema,
+  value: quantityValueSchema,
+  unit: z.enum(MASS_UNITS),
+  athletes: z
+    .array(
+      z.object({
+        profilePublicId: lowerCaseUuidSchema,
+        last: z.object({ value: quantityValueSchema, unit: z.enum(MASS_UNITS) }).nullable(),
+      }),
+    )
+    .max(MAX_HOUSEHOLD_ATHLETES)
+    .refine((athletes) => distinct(athletes.map((a) => a.profilePublicId))),
+});
+export type KeptWeight = z.infer<typeof keptWeightSchema>;
+
+/**
  * `saveWorkout`'s input: the same draft, held to three rules a loaded draft is not.
  *
  * - **A name.** An empty name is refused here.
@@ -141,13 +169,27 @@ export type WorkoutDraft = z.infer<typeof workoutDraftSchema>;
  *   **And a target, when there is one, is a number an empty ✓ can store**: the rule asks
  *   `fillRowValues` itself, which refuses a value over its unit's ceiling (`quantityCeiling`).
  *
+ * **And one key a loaded draft never has: `keptWeights`** (chunk 9 plan R19), the weights the person
+ * was asked about and kept, empty on a first save. **Absent means "do not check"**, so a page opened
+ * before the check shipped still saves; every later client sends the list. An entry for a card that
+ * is no longer in the draft covers nothing and is not refused.
+ *
  * `workoutDraftSchema` stays tolerant of all three, because the editor loads a draft mid-edit: a card
  * whose type was just chosen has no set count and no unit yet. The rule is checked against the `trackingType`
  * the draft carries, which is display; the writer still re-reads the item's real type and answers
  * `invalid` if the two disagree.
  */
 export const saveWorkoutSchema = workoutDraftSchema
-  .extend({ name: workoutNameSchema })
+  .extend({
+    name: workoutNameSchema,
+    keptWeights: z
+      .array(keptWeightSchema)
+      .max(MAX_WORKOUT_ITEMS * MAX_QUANTITIES)
+      .refine((kept) => distinct(kept.map((k) => `${k.prescriptionClientId} ${k.slot}`)), {
+        message: 'a weight is kept once',
+      })
+      .optional(),
+  })
   .superRefine((draft, ctx) => {
     draft.items.forEach((item, index) => {
       const setBased = hasSetRows(item.trackingType);
@@ -206,6 +248,8 @@ export const saveWorkoutSchema = workoutDraftSchema
       }
     });
   });
+/** What `saveWorkout` takes: a `WorkoutDraft` is one, with no list and so with no check. */
+export type SaveWorkout = z.infer<typeof saveWorkoutSchema>;
 
 /**
  * **How much one household may make** (contract change C35; maintainer, 2026-11-18: "Approve 500 /

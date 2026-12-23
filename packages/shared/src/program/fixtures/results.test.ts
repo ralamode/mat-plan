@@ -7,6 +7,7 @@ import {
   copyStarterResultSchema,
   extraResultSchema,
   moveWorkoutResultSchema,
+  saveWorkoutResultSchema,
   setupResultSchema,
 } from '../writes';
 import {
@@ -15,6 +16,7 @@ import {
   EXTRA_RESULTS,
   MOVE_WORKOUT_RESULTS,
   ROW_RESULTS,
+  SAVE_WORKOUT_RESULTS,
   SETUP_RESULTS,
 } from './pending';
 
@@ -29,6 +31,7 @@ const RESULTS: ReadonlyArray<[string, Record<string, unknown>, z.ZodType]> = [
   ['MOVE_WORKOUT_RESULTS', MOVE_WORKOUT_RESULTS, moveWorkoutResultSchema],
   ['CHANGE_DAYS_RESULTS', CHANGE_DAYS_RESULTS, changeDaysResultSchema],
   ['ROW_RESULTS', ROW_RESULTS, rowResultSchema],
+  ['SAVE_WORKOUT_RESULTS', SAVE_WORKOUT_RESULTS, saveWorkoutResultSchema],
 ];
 
 describe('every named result parses by its schema', () => {

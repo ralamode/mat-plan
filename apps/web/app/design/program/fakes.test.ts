@@ -1,4 +1,5 @@
 import {
+  CHECK_WEIGHTS,
   CURRENT_AUDIENCE_STATEMENT_VERSION,
   addDays,
   dayPlanSchema,
@@ -17,8 +18,10 @@ import {
   TRACKING_TYPES,
   WORKOUT_NAME_MAX,
   type DayPlan,
+  type KeptWeight,
   type RowResult,
   type RowWrite,
+  type SaveWorkoutResult,
   type Weekday,
   WEEKDAYS,
   type AssignDraft,
@@ -64,6 +67,7 @@ import {
   pendingDaySeed,
   pendingProgramFacts,
   ROW_RESULTS,
+  SAVE_WORKOUT_RESULTS,
   SETUP_RESULTS,
 } from '@mat-plan/shared/program/fixtures/pending';
 import { describe, expect, it } from 'vitest';
@@ -79,6 +83,7 @@ import {
   type FakeSetupState,
 } from './fakes';
 import { catalogPickerOptions, pickerOptions } from './picker-options';
+import { EDITOR_WEIGHTS } from './preview-seeds';
 
 /**
  * A library row for a test, under another name. 🔴 **Spread from a real one, never written out**:
@@ -1186,6 +1191,104 @@ describe('the fake ProgramActions: workouts and the week', () => {
     // The same cards with the rule kept still save.
     const fixed = { ...check, sets: null };
     expect((await actions.saveWorkout({ ...heavyADraft, items: [fixed, ...rest] })).ok).toBe(true);
+  });
+
+  describe('🔴 a far weight is asked about before anything is saved (chunk 9 plan R19)', () => {
+    /** Heavy A with these primary weights, by item name. */
+    const heavyAWith = (weights: Record<string, number>, unit: 'lb' | 'kg' = 'lb') => ({
+      ...heavyADraft,
+      items: heavyADraft.items.map((item) =>
+        item.itemName in weights
+          ? {
+              ...item,
+              quantities: [{ slot: 'primary' as const, unit, value: weights[item.itemName]! }],
+            }
+          : item,
+      ),
+    });
+    const far = heavyAWith({ 'DB bench press': 200, 'Goblet squat': 80 });
+    /** What a person who keeps every weight asked about sends back. */
+    const keepAll = (draft: typeof far, result: SaveWorkoutResult): KeptWeight[] => {
+      if (result.ok || result.reason !== CHECK_WEIGHTS) throw new Error('the save did not ask');
+      return result.weights.map(({ prescriptionClientId, slot, athletes }) => {
+        const card = draft.items.find((i) => i.prescriptionClientId === prescriptionClientId)!;
+        const { value, unit } = card.quantities.find((q) => q.slot === slot)!;
+        return {
+          prescriptionClientId,
+          slot,
+          value: value!,
+          unit: unit as KeptWeight['unit'],
+          athletes: athletes.map((a) => ({
+            profilePublicId: a.profilePublicId,
+            last: a.outcome === 'far' ? { value: a.last.value, unit: a.last.unit } : null,
+          })),
+        };
+      });
+    };
+
+    it('answers the weights and saves nothing, then saves once they are kept', async () => {
+      const { actions, state } = builder({ weights: EDITOR_WEIGHTS });
+      const before = state();
+      const asked = await actions.saveWorkout({ ...far, keptWeights: [] });
+      expect(asked).toEqual(SAVE_WORKOUT_RESULTS.checkWeights);
+      expect(state()).toBe(before);
+
+      const keptWeights = keepAll(far, asked);
+      // One of the two kept: only the other is asked about again.
+      expect(await actions.saveWorkout({ ...far, keptWeights: keptWeights.slice(0, 1) })).toEqual({
+        ...SAVE_WORKOUT_RESULTS.checkWeights,
+        weights: SAVE_WORKOUT_RESULTS.checkWeights.weights.slice(1),
+      });
+      expect(await actions.saveWorkout({ ...far, keptWeights })).toEqual(
+        SAVE_WORKOUT_RESULTS.saved,
+      );
+      // The kept weights are stored now, so saving them again changes none and asks nothing.
+      expect(await actions.saveWorkout({ ...far, keptWeights: [] })).toEqual(
+        SAVE_WORKOUT_RESULTS.saved,
+      );
+    });
+
+    it('a save without the list is not checked, and neither is a fake with no weights', async () => {
+      const seeded = builder({ weights: EDITOR_WEIGHTS });
+      expect(await seeded.actions.saveWorkout(far)).toEqual(SAVE_WORKOUT_RESULTS.saved);
+      const bare = builder();
+      expect(await bare.actions.saveWorkout({ ...far, keptWeights: [] })).toEqual(
+        SAVE_WORKOUT_RESULTS.saved,
+      );
+    });
+
+    it('a save that changes no weight never asks, however far a stored one is', async () => {
+      const weights = { ...EDITOR_WEIGHTS, stored: [far] };
+      const { actions } = builder({ weights });
+      const renamed = { ...far, description: 'Heavier now', keptWeights: [] };
+      expect((await actions.saveWorkout(renamed)).ok).toBe(true);
+      // The same number in another unit is a changed weight.
+      const inKg = heavyAWith({ 'DB bench press': 200 }, 'kg');
+      expect(await actions.saveWorkout({ ...inKg, keptWeights: [] })).toMatchObject({
+        reason: CHECK_WEIGHTS,
+      });
+    });
+
+    it('is the last refusal: a taken name is said first', async () => {
+      const { actions } = builder({ weights: EDITOR_WEIGHTS });
+      expect(
+        await actions.saveWorkout({ ...far, name: conditioning.name, keptWeights: [] }),
+      ).toEqual(SAVE_WORKOUT_RESULTS.refused);
+    });
+
+    it('compares nobody whose last day has passed, and someone whose last day is today', async () => {
+      const onUntil = (lastDay: string) => {
+        const program = structuredClone(familyProgram);
+        for (const athlete of program.athletes) athlete.lastDay = lastDay;
+        return builder({ program, weights: EDITOR_WEIGHTS });
+      };
+      const draft = { ...far, keptWeights: [] };
+      const yesterday = addDays(familyProgram.today, -1);
+      expect((await onUntil(yesterday).actions.saveWorkout(draft)).ok).toBe(true);
+      expect(await onUntil(familyProgram.today).actions.saveWorkout(draft)).toEqual(
+        SAVE_WORKOUT_RESULTS.checkWeights,
+      );
+    });
   });
 
   it('saves a week, and each workout says which days use it, Monday first', async () => {
