@@ -81,16 +81,16 @@ export const ONBOARDING_COPY = {
        */
       'The app keeps what your group enters: names, whether each athlete is 13–17 or 18 or older, programs, what was logged and weigh-ins. Clerk, which runs sign-in, keeps your email address, name and profile picture from your Google account. The app also keeps which version of the statement below you ticked, and when.',
       /**
-       * "Athletes aged 13–17": "a teen tapping a tile is a teen using the app"; "Who can see it".
-       * "Everyone using it" is the decided wording (13+ item 5).
-       */
-      /**
        * "If you were invited" and the retention table's "The email address you were invited at":
        * setup clears the admission's address in the write that makes the group
        * (`packages/db/src/writers/setup/setup-household.ts`). "The app’s copy", because Clerk keeps
        * the invitation, with the address, after setup (the notice's "Your invitation at Clerk").
        */
       'Creating the group deletes the app’s copy of the address you were invited at.',
+      /**
+       * "Athletes aged 13–17": "a teen tapping a tile is a teen using the app"; "Who can see it".
+       * "Everyone using it" is the decided wording (13+ item 5).
+       */
       'Everyone using a phone signed in to this group can see every athlete’s history, each other’s weigh-ins too.',
       /** "Who can see it" → "The maintainer" (never a person's name: the repo is public). */
       `The person who runs ${APP_NAME} can also see everything in the database.`,

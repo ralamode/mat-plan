@@ -20,7 +20,7 @@ only way a notice about minors' health data is worth anything.
 > their call. **§4 re-read: still no reader**; `audience-statement-is-dark.test.ts` now allows the one
 > writer, inside that function's body only, and lets only operator scripts bind without a tick. §6 is
 > unchanged. A setup refused for an old version is not reported to Sentry, so §7's words are
-> unchanged. **No route mounts setup yet**, so no row carries a statement from a person; the PR that
+> unchanged. **No route mounted setup when this was written** (`/p` does since 2w3, above), so no row carried a statement from a person; the PR that
 > mounts it (chunk 2w's integration) takes "is not open yet" out of the notice. Owed by 13+ PR 5b:
 > `create-household`'s refusal.
 > 🔴 **Notice re-read 2026-12-18 for deleting a household that has adult athletes** (`PRIV-3`;

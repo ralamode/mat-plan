@@ -4244,7 +4244,7 @@ before those messages are deleted.
 
 ## Set up one group by hand, before the setup screen
 
-**When:** an invited adult is to have their own group before the setup screen ships, and the
+**When:** an invited adult is to have their own group set up by hand instead of on the setup screen, and the
 maintainer has decided to set it up for them by hand _(maintainer, 2026-12-23)_. It stitches three
 existing pieces in order: [Admit a family](#admit-a-family-beta1-g1-k13), the
 `create-household-2026-11-17` correction, and
@@ -4273,8 +4273,8 @@ restating it.
 - **No 13+ statement is recorded.** The setup screen asks for the tick, but this path skips the
   screen, so the adult's membership keeps `audience_statement_version` and `audience_statement_at` NULL. The rule still holds: the
   account holder is 18 or older, and everyone they add is 13 or older: step 5 asks them by message
-  instead, and that reply is not a statement on record. The gap closes when the setup screen ships
-  with the tick.
+  instead, and that reply is not a statement on record. The gap closes when `create-household`
+  refuses (13+ PR 5b, below).
 - **The group is named "Home"** (`HOUSEHOLD_DEFAULT_NAME`), and there is no rename yet ("A tester
   reports a wrong entry", step 3).
 - **One group, one adult.** It makes a new group; it never adds an adult to an existing one (that is
