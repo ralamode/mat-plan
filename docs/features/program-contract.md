@@ -845,7 +845,8 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
     - **It asks on `far` only.** An athlete with nothing to compare (`no_history`) is named beside a
       far one and never asked about alone; Put on and Restore (R20) ask on both.
     - **A kept weight covers what the note showed:** that card, slot, number and unit, and each
-      athlete with the last weight shown. Any of them changed: asked again.
+      athlete with the last weight shown. It is asked again when the number changed, or when an
+      athlete the write asks about is not in the entry with the last weight they have now.
     - **What a weight counts is `LOAD_BASES`** (`quantity-slots.ts`). No stored row says it yet, so
       both predicates of `FAR_WEIGHT` ask, and the answer carries no basis.
     - **The answer names athletes and what they lifted**, so it goes to no log or error report.

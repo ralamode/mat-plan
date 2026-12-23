@@ -92,7 +92,8 @@ export const CHANGE_DAYS_RESULTS = deepFreeze({
 /**
  * Save a workout (chunk 9 plan R19): saved; Heavy A's DB bench press typed as 200 lb and its Goblet
  * squat as 80, far above what the two athletes last lifted (one in kilograms, one with nothing to
- * compare); and a refusal.
+ * compare); and a refusal. ⚠️ The last weights are the preview seed's (`EDITOR_WEIGHTS`), not the
+ * fixture world's logged sets: they are picked to show every line a note can have.
  */
 export const SAVE_WORKOUT_RESULTS = deepFreeze({
   saved: { ok: true, workoutPublicId: fixtureIds.workout('w2') },

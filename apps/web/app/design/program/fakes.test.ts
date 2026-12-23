@@ -1248,6 +1248,26 @@ describe('the fake ProgramActions: workouts and the week', () => {
       );
     });
 
+    it('a new workout’s first save asks, asks again when sent again, and saves once kept', async () => {
+      const { actions } = builder({ weights: EDITOR_WEIGHTS });
+      const fresh = {
+        ...far,
+        workoutPublicId: null,
+        workoutClientId: newId(),
+        name: 'Heavy C',
+        items: far.items.map((item) => ({ ...item, prescriptionClientId: newId() })),
+      };
+      const asked = await actions.saveWorkout({ ...fresh, keptWeights: [] });
+      expect(asked).toMatchObject({ ok: false, reason: CHECK_WEIGHTS });
+      // Nothing was stored or minted by asking: the same save asks the same.
+      expect(await actions.saveWorkout({ ...fresh, keptWeights: [] })).toEqual(asked);
+
+      const saved = await actions.saveWorkout({ ...fresh, keptWeights: keepAll(fresh, asked) });
+      expect(saved.ok).toBe(true);
+      // The replay changes no weight, so it answers the same workout and asks nothing.
+      expect(await actions.saveWorkout({ ...fresh, keptWeights: [] })).toEqual(saved);
+    });
+
     it('a save without the list is not checked, and neither is a fake with no weights', async () => {
       const seeded = builder({ weights: EDITOR_WEIGHTS });
       expect(await seeded.actions.saveWorkout(far)).toEqual(SAVE_WORKOUT_RESULTS.saved);

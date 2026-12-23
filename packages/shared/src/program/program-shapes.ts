@@ -127,8 +127,9 @@ export type WorkoutDraft = z.infer<typeof workoutDraftSchema>;
  * **One prescribed weight a person was asked about and kept** (chunk 9 plan R19), as the note that
  * asked showed it: the card and slot, the number and unit they kept, and every athlete the note
  * named, each with the last weight it showed, or `null` for "nothing to compare with". The write
- * checks again and asks again when the number, an athlete or a last weight is no longer the one
- * shown (`weightsToCheck`, `./weight-check`). Put on's and Restore's lists (R20) hold the same entry.
+ * checks again and asks again when the number is not the one kept, or when an athlete it asks about
+ * is not named here with the last weight they have now (`weightsToCheck`, `./weight-check`). A card's
+ * id is unique within one workout only, so Put on's and Restore's lists (R20) add the workout.
  */
 export const keptWeightSchema = z.object({
   prescriptionClientId: lowerCaseUuidSchema,
