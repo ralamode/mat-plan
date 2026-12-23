@@ -83,8 +83,8 @@ The migration adds to `admissions`:
   set.
 
 `public_id` stays after use, so **a used row with a public id was a join**. A replay reads that to
-answer `joined: true`, and no kind column is needed. Production should hold no join row; the
-migration's header carries the count that proves it before it runs.
+answer `joined: true`, and no kind column is needed. Production should hold no unused join row, and
+the CHECK's scan fails if it does, so that count is a merge gate (PR 1).
 
 **Why the sender is kept** (decision 3). The invited adult is asked to join only if they know who
 invited them, and most groups are called "Home", setup's default. Without the sender the screen asks
@@ -118,21 +118,24 @@ In order:
 4. **The invite:** none usable for this `inviteId` and address → `not_linked`, whatever the reason.
    Usable, but the `clientId` is already spent on another row → `not_found`, and the screen reloads
    for a new id (setup's rule, K13).
-5. **One transaction:** `SELECT … FOR SHARE` the invite's household; check it is live and has no
-   deletion pending; then
+5. **One transaction:** `SELECT … FOR SHARE` the invite's household; check no deletion is pending;
+   then
    `UPDATE admissions SET used_at, used_client_id, email = NULL, invited_by_member_id = NULL WHERE public_id = $invite AND household_id = $locked AND`
    the predicate, `RETURNING household_id` (`used_at` is `now()`, as in setup, so it is never later
    than the expiry it was checked against); then `insertHouseholdMember` with `joinScope(id)`, whose
    one argument is that returned id, role `owner`, and the ticked version.
 
 No row, or a unique violation: roll back, then answer from steps 1, 2 and 4 again, as
-`setupHousehold` does. The household never comes from the request, and `inviteId` alone opens
+`setupHousehold` does. The predicate alone checks that the household is live, under the lock, so one
+proof can fail on it. The household never comes from the request, and `inviteId` alone opens
 nothing: the verified primary address must match, read by `projectClerkUser` as in setup.
 
-**Lock order, for every writer here:** household, then admission. `DEL-1`'s request and the erase
-hold the household when they reach admissions, so the reverse order would deadlock. The erase also
-locks programs and profiles before the household; nothing here may lock either. `FOR KEY SHARE` is
-not enough: it lets a soft delete through.
+**Lock order, for every writer here:** the admit lock, then the household, then the admission. **The
+admit lock is only ever tried, never waited for** (`busy`), and nobody asks for it while holding a
+household: Postgres could not see that wait as a deadlock, because the holder's connection is idle.
+`DEL-1`'s request and the erase hold the household when they reach admissions, so the reverse order
+would deadlock. The erase also locks programs and profiles before the household; nothing here may
+lock either. `FOR KEY SHARE` is not enough: it lets a soft delete through.
 
 **`clock_timestamp()`, not `now()`.** `now()` is the transaction's start. A join that began before a
 cancel committed would compare against the earlier time and still succeed. Cancel also changes
@@ -148,18 +151,22 @@ clears it as Cancel does. A missing row answers success.
 lock on a connection of its own, kept open across the Clerk call, since a session lock would not
 survive the pooler. That plan writes its admission on the holder itself. Here the row must commit
 before Clerk is called, so the holder is **a mutex only** and the writes commit on a second
-connection, each after checking the lock is still held. PR 3 adds that variant to `lock.ts`.
+connection, each after checking, inside its own transaction, that the holder's backend id still
+holds the lock in `pg_locks`. A failed try-lock would only prove that somebody holds it. The Clerk
+calls together get a time limit under the holder's idle limit. PR 3 adds that variant to `lock.ts`.
 **Accepted gap:** if the holder is lost (its 60-second idle limit, or a database restart) between a
 check and a Clerk call, a cancel and a new invite for one address can cross, leaving a live invite
 whose email link is dead. Cancel's guarded delete keeps the row, nobody gains access, and cancelling
 and inviting again repairs it.
 
 1. **One transaction, before Clerk is asked anything about the address:** lock the household
-   `FOR UPDATE`; the caller is still a live owner of it; no deletion is pending; no live row stands
-   for this address and group (this admin's own: keep it and go to step 2; another admin's:
-   `already_invited`); the group has room (J7); then insert the row, expiring in 7 days. An expired
-   or cancelled one is replaced. The caller's own address is refused earlier, from the one read of
-   their own Clerk record.
+   `FOR UPDATE`; the caller is still a live owner of it; no deletion is pending; the unused row for
+   this address and group, if there is one, is **kept** when it is usable (J2) and this admin's own
+   (go to step 2), **refused** when it is usable and another admin's (`already_invited`), and
+   **replaced** in every other case; the group has room (J7); then insert the row, expiring in 7
+   days. Those three cases cover every row `uq_admissions_live_join` can hold, an invite whose
+   sender was since removed included, so the insert cannot collide. The caller's own address is
+   refused earlier, from the one read of their own Clerk record.
 2. **Then Clerk:**
 
 | What Clerk holds for the address                               | What the core does                                                                                              |
@@ -291,11 +298,15 @@ No athlete, count or other member does. PR 2 records that as a dated spec delta.
 
 ### J8. Erasure and deletion requests
 
-- **The erase refuses while the group has an unused invite,** with a count and no address. It holds
-  the household lock, and the row is written before Clerk is called, so no invite can slip past it.
-- **`admit --remove --household <public id>`** clears them: it finds the addresses itself, prints
-  counts only, and keeps an invitation another unused admission needs. The runbook runs it before
-  the restore branch is cut, so the held copy has no invitee's address.
+- **The erase refuses while an unused invite names the group or was sent by one of its members,**
+  with a count and no address. No writer makes an invite whose sender is in another group, but the
+  schema allows one, and without this the erase would stop at a foreign key with no explanation. It
+  holds the household lock, and the row is written before Clerk is called, so no invite can slip
+  past it.
+- **`admit --remove --household <public id>`** clears both kinds, including one that names another
+  group: it finds the addresses itself, prints counts only, and keeps an invitation another unused
+  admission needs. The runbook runs it before the restore branch is cut, so the held copy has no
+  invitee's address.
 - **`DEL-1`'s request** makes every open invite dead in its own transaction (Cancel's step 1),
   blocks new ones while it is pending, and clears Clerk after it commits (step 2). Whichever of
   `DEL-1` and this row lands second wires it, with the test. Cancelling the deletion does not bring
@@ -311,8 +322,9 @@ member-removal correction (`MANUAL-1` A4) has no plan. **This plan makes it a ga
 turns inviting on (decision 2). What this row needs from it:
 
 - It removes an adult at an admin's request, or a joiner at their own.
-- It locks the household first, ends every invite the removed adult sent, and runs Cancel's step 2
-  for each under the admit lock, so a send in progress leaves no address at Clerk. It cancels a
+- It locks the household first, ends every invite the removed adult sent (Cancel's step 1, new id
+  included), and commits. **Then,** holding no household, it runs Cancel's step 2 for each, trying
+  the admit lock again if it is busy, so a send in progress leaves no address at Clerk. It cancels a
   deletion request they made.
 - It has a written rule for two admins who each ask to remove the other. Proposed: the earlier
   membership is believed, and the other is told the same day.
@@ -485,24 +497,39 @@ The operator allowlist stays in the Admit screen's PR 2, which then uses this ch
 
 | Path                                                                                                         | Change | What & why                                                                                                                                                                                             |
 | ------------------------------------------------------------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `packages/db/src/schema.ts` + generated migration                                                            | EDIT   | J1, with `lock_timeout`, the written Squawk reasons for the indexes, the CHECK and the FK, and the pre-flight count. The docblock's "No `public_id`" goes                                              |
-| `packages/db/src/erasure/graph.ts`                                                                           | EDIT   | Admissions are deleted before members, which they now reference                                                                                                                                        |
+| `packages/db/src/schema.ts` + generated migration                                                            | EDIT   | J1, with `lock_timeout` and the Squawk reasons below. All three indexes are declared as indexes (`uniqueIndex`, not `.unique()`, which trips one more rule). The docblock's "No `public_id`" goes      |
+| `packages/db/src/erasure/graph.ts`                                                                           | EDIT   | Admissions are deleted before members, which they now reference. The runbook's delete list (row 13a) and `verify/restore.ts` say the same                                                              |
 | `packages/db/scripts/verify/{setup,schema,admissions,erasure,test-database}.ts`, `corrections/admit.test.ts` | EDIT   | Every fixture that inserts an unused join gains the two values (`admitForCase` serves the web suite's case table, so it also seeds the sender); the pinned column list; new proofs for each constraint |
 | `packages/db/scripts/mutations/`                                                                             | EDIT   | One patch per constraint; the patches whose context moved are cut again and still go red                                                                                                               |
 | `docs/privacy/data-inventory.md`, `docs/architecture.md`                                                     | EDIT   | The two columns; the ERD                                                                                                                                                                               |
 
+**Merge gate.** On the day, on production and on preview, the count of unused rows with a
+`household_id` is 0. Unlike 0037's, this CHECK reads a column that already exists, so its scan can
+fail: the `squawk-ignore` reason cites that dated count and the table's size, not "every value is
+NULL". The indexes and the foreign key cite the size; the key's column is new and empty. No
+`NOT VALID` split is needed at this size. **If it fails** (`23514`), the whole file rolls back and
+every later migration waits behind it: `admit --remove <address>` for the row, then run the
+migration workflow again.
+
+**Deploy window.** The code live during the migration keeps working: setup and the admit correction
+write only rows the CHECK accepts, name their columns, and never select every column. A new scan
+test pins that for `admissions`. Nobody runs `admit` between the merge and a green `migrate.yml`,
+because the new checkout names columns the database does not have yet (`42703`). **PR 2 merges only
+after a green `migrate.yml` run that contains PR 1,** since its replay names `public_id` on every
+setup submit.
+
 ### PR 2 — `feat(db)`: joining and declining, with no screen
 
-| Path                                                                     | Change | What & why                                                                                                         |
-| ------------------------------------------------------------------------ | ------ | ------------------------------------------------------------------------------------------------------------------ |
-| `packages/shared/src/setup-shapes.ts`                                    | EDIT   | `joinHouseholdSchema`, `declineInviteSchema` (strict objects), `in_another_group`. Agreed with the contract's lane |
-| `packages/db/src/queries/setup/admission.ts`                             | EDIT   | `isUsableJoinAdmission`, `usableInvitesFor`                                                                        |
-| `packages/db/src/writers/setup/join-household.ts`                        | NEW    | J2                                                                                                                 |
-| `packages/db/src/writers/setup/{setup-household,scope}.ts`               | EDIT   | The replay's `public_id IS NULL`; `joinScope`, pinned to one caller                                                |
-| `packages/db/src/queries/setup/purge.ts`, `scripts/corrections/admit.ts` | EDIT   | J4: the join arm, the count's wording, the address list                                                            |
-| `packages/db/scripts/{verify,concurrency}/`, `mutations/`                | EDIT   | § Tests; the proof that a join is due at 30 days is rewritten                                                      |
-| G1 spec, K13 and § Delta 4; ADR 0010's replay table                      | EDIT   | Dated deltas: the join row is built, its replay key, the new word, what a join-only adult sees (J6)                |
-| `docs/privacy/data-inventory.md`, `docs/runbooks.md`                     | EDIT   | The join's retention; the purge steps                                                                              |
+| Path                                                                     | Change | What & why                                                                                                              |
+| ------------------------------------------------------------------------ | ------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `packages/shared/src/setup-shapes.ts`                                    | EDIT   | `joinHouseholdSchema`, `declineInviteSchema` (strict objects), `in_another_group`. Agreed with the contract's lane      |
+| `packages/db/src/queries/setup/admission.ts`                             | EDIT   | `isUsableJoinAdmission`, `usableInvitesFor`                                                                             |
+| `packages/db/src/writers/setup/join-household.ts`                        | NEW    | J2                                                                                                                      |
+| `packages/db/src/writers/setup/{setup-household,scope}.ts`               | EDIT   | The replay's `public_id IS NULL`; `joinScope`, pinned to one caller                                                     |
+| `packages/db/src/queries/setup/purge.ts`, `scripts/corrections/admit.ts` | EDIT   | J4: the join arm, with `extraDays` guarded against each arm's own number of days; the count's wording; the address list |
+| `packages/db/scripts/{verify,concurrency}/`, `mutations/`                | EDIT   | § Tests; the proof that a join is due at 30 days is rewritten                                                           |
+| G1 spec, K13 and § Delta 4; ADR 0010's replay table                      | EDIT   | Dated deltas: the join row is built, its replay key, the new word, what a join-only adult sees (J6)                     |
+| `docs/privacy/data-inventory.md`, `docs/runbooks.md`                     | EDIT   | The join's retention; the purge steps                                                                                   |
 
 ### PR 3 — `feat(db)`: sending and cancelling, with no screen
 
@@ -512,7 +539,7 @@ The operator allowlist stays in the Admit screen's PR 2, which then uses this ch
 | `packages/db/src/admit/invite.ts`                                                   | NEW    | J3 over the Admit plan's port and lock                                                                                                                                                          |
 | `packages/db/src/admit/lock.ts`                                                     | EDIT   | The mutex-only form of the lock (J3)                                                                                                                                                            |
 | `packages/db/src/admit/core.ts`, `scripts/corrections/admit.ts`                     | EDIT   | A join no longer blocks a create; `--remove --household` (J8)                                                                                                                                   |
-| The household erasure's pre-flight                                                  | EDIT   | Refuses while an unused invite names the group                                                                                                                                                  |
+| `packages/db/src/erasure/preflight.ts`                                              | EDIT   | A new letter in `PREFLIGHT_CHECKS`: J8's refusal, both halves, with a row in the runbook's list                                                                                                 |
 | `packages/db/scripts/{verify,concurrency}/`, `mutations/`                           | EDIT   | § Tests                                                                                                                                                                                         |
 | `docs/features/write-path.md`, `docs/runbooks.md`, `docs/privacy/data-inventory.md` | EDIT   | The lock's new user; the erase's new step and its row in the store table; Clerk is called by the app with an address an admin typed, and nothing else (no metadata, no redirect naming a group) |
 
@@ -584,20 +611,27 @@ says so.
   version and time; the address and sender are cleared; no household is made; a soft-deleted
   household, a removed sender and a pending deletion each refuse; the same `clientId` with another
   `inviteId` is not a replay; a spent `clientId` is `not_found`; setup's action does not answer for
-  a join. One mutation patch per conjunct.
+  a join. One mutation patch per conjunct. **The clock has its own proof,** since Cancel's new id
+  hides it: in one transaction, an invite set to end 50 ms after `now()`, a wait of 100 ms
+  (`pg_sleep`, or in the test itself if PGlite lacks it), then a join that must refuse. `FOR SHARE`
+  is pinned from the source, as the erasure pins its lock: weakening it changes no final state a
+  race can show.
 - **Races, in `db:concurrency`:** **a cancel that commits between the join's `BEGIN` and its
-  `UPDATE`** (ordering whole calls cannot fail on this); join against join; join against setup for
-  an adult with both; join against the household's soft delete; send against send at the last free
-  place; send against the sender's removal (a soft delete under the household lock, until the
-  correction exists); send against the erase.
+  `UPDATE`** (ordering whole calls cannot fail on this), once as Cancel does it, and once ending the
+  invite without changing its id, which is the case only the clock catches; join against join; join
+  against setup for an adult with both; join against the household's soft delete; send against send
+  at the last free place; send against the sender's removal (a soft delete under the household lock,
+  until the correction exists); send against the erase; the lock's holder killed between two writes,
+  and the second refuses.
 - **Sending, with a fake Clerk:** each row of J3's table; every refusal asks Clerk nothing about the
   address; a crash or timeout at Clerk, then a retry, sends one email and leaves one row; a cancel
   whose second half runs after a new invite for the address leaves that invite alone; another unused
-  admission keeps the invitation; admit then invite, and invite then admit, both work, and an invite
-  never moves a create admission's expiry or its invitation.
+  admission keeps the invitation; an unexpired row whose sender was removed is replaced; admit then
+  invite, and invite then admit, both work, and an invite never moves a create admission's expiry or
+  its invitation.
 - **Purge and erasure:** a join is due at 7 days and a create is not; a due join's address is never
-  printed; the erase refuses with an open invite and passes after `--remove --household`; another
-  group's invite to the same address stays.
+  printed; the erase refuses with an open invite, and with one sent by its member for another group,
+  and passes after `--remove --household`; another group's invite to the same address stays.
 - **Privacy:** an address in a Clerk error, in the outgoing request's breadcrumb, URL-encoded, or in
   a zod refusal reaches no event or log line.
 - **e2e:** the screens' states through the preview harness, and Settings with invites seeded into
@@ -683,9 +717,12 @@ join (`INVITE-1`); a second group for one adult (`ID-1`); an athlete's own login
 
 ## Review-response log (adversarial panel)
 
-Lenses: `ux-reviewer` ×3, `security-reviewer`, `privacy-reviewer`, `correctness-reviewer`, and one
-external read (another vendor's model, read-only, at `306442a04`). `db-safety-reviewer` is owed on
-PR 1's diff.
+Lenses: `ux-reviewer` ×3, `security-reviewer`, `privacy-reviewer`, `correctness-reviewer`, one
+external read (another vendor's model, read-only, at `306442a04`), and `db-safety-reviewer`, which
+read the reconciled plan at `aa870ca55`. A migration owes that lens, and with it the engineering
+lenses number four: the three that count are db-safety, privacy and security, and correctness is the
+one the cap drops. It had already run, so its findings stay. PR 1 still owes `db-safety-reviewer` on
+its diff.
 
 ### Round 1
 
@@ -753,6 +790,22 @@ Each lens read only the fixes to its findings. Everything else was closed or its
 | 47  | Security      | Cancel and invite in a loop sends a stranger 5 emails an hour                               | **filed**    | Tech debt, for the Pilot                                                               |
 | 48  | Privacy       | Events, the Clerk read and Clerk's email line were missing from the notice's list           | **accepted** | PR 6's list and gates; J1 fixes which address is shown                                 |
 | 49  | Desk          | The recent-sign-in check needs one owner: this row, the Admit screen and `DEL-1` all use it | **accepted** | PR 0 builds and probes it; the others consume it                                       |
+
+### Database safety
+
+> Panel cost: db-safety 161k · 5m41s. Model: fable (migration).
+
+No blocking finding. The migration applies over production's rows as designed.
+
+| #   | Critique (short)                                                                           | Verdict      | Resolution                                                                                                                                   |
+| --- | ------------------------------------------------------------------------------------------ | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| 50  | The CHECK reads an existing column, so its scan can fail and hold up every later migration | **accepted** | PR 1: a dated count as a merge gate, and what to do if it fails                                                                              |
+| 51  | No deploy window, and nothing makes PR 2 wait for PR 1's migration                         | **accepted** | PR 1                                                                                                                                         |
+| 52  | The lock order left out the admit lock, and the member removal took it in reverse          | **accepted** | J2, J3, J9                                                                                                                                   |
+| 53  | Three proofs could not fail, because a second guard covers each                            | **accepted** | J2 step 5, § Tests                                                                                                                           |
+| 54  | An invite can name a sender from another group, and the erase would stop without a reason  | **accepted** | J8: the refusal covers it. A two-column foreign key was the alternative; it adds a constraint to the members table for a row no writer makes |
+| 55  | The unique index holds rows sending did not classify                                       | **accepted** | J3 step 1                                                                                                                                    |
+| 56  | NITs: copies of the delete order, index declarations, the purge's day guard                | **accepted** | PRs 1 to 3                                                                                                                                   |
 
 NITs taken: distinct button names, name wrapping, the notice's true maximum, the encoded-address
 test, the counted rows, the tester guide's wording. Not taken: a list of refused addresses (J8).
