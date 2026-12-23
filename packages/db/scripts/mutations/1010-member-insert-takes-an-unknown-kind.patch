@@ -1,0 +1,14 @@
+diff --git a/packages/db/src/writers/ownership.ts b/packages/db/src/writers/ownership.ts
+index 2498ef527..a2761b35c 100644
+--- a/packages/db/src/writers/ownership.ts
++++ b/packages/db/src/writers/ownership.ts
+@@ -377,9 +377,6 @@ export async function insertHouseholdMember(
+ ): Promise<void> {
+   // Only `byHand` means "nobody ticked". A kind the type does not list (reachable only through a
+   // cast) would otherwise bind a member with no statement and no error (13+ PR 5b).
+-  if (statement.kind !== 'ticked' && statement.kind !== 'byHand') {
+-    throw new Error('insertHouseholdMember: the 13+ statement kind is neither ticked nor by hand');
+-  }
+   if (statement.kind === 'ticked' && !isCurrentAudienceStatement(statement.version)) {
+     throw new Error('insertHouseholdMember: the 13+ statement version is not the current one');
+   }

@@ -1,0 +1,13 @@
+diff --git a/packages/db/scripts/corrections/registry.ts b/packages/db/scripts/corrections/registry.ts
+index 67a41ce3e..88e76ee8b 100644
+--- a/packages/db/scripts/corrections/registry.ts
++++ b/packages/db/scripts/corrections/registry.ts
+@@ -1082,7 +1082,7 @@ const createHousehold: Correction = {
+   what: 'the fresh start erased the seeded household, and the app could not create one for its accounts (retired: setup does now)',
+   issue: 'PRIV-3',
+   async run() {
+-    throw new CorrectionRefusal(CREATE_HOUSEHOLD_RETIRED);
++    return ['would create 1 household'];
+   },
+ };
+ 
