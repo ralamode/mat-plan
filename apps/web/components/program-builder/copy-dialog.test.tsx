@@ -4,6 +4,7 @@ import {
   MAX_DAY_SLOTS,
   MONDAY_FIRST,
   PROGRAM_REFUSAL,
+  SLOT_LABEL_SUGGESTIONS,
   WORKOUT_NAME_MAX,
   type ProgramActions,
   type ProgramView,
@@ -202,7 +203,8 @@ describe('Copy to a program (FAM-1 10b)', () => {
       expect(enter(label)).toBe(true);
       // Every other key, and Enter on a button (a suggested label), is left alone.
       expect(fireEvent.keyDown(nameField(), { key: 'a' })).toBe(true);
-      expect(enter(within(dialog()).getByRole('button', { name: 'Cancel' }))).toBe(true);
+      const suggested = within(dialog()).getByRole('button', { name: SLOT_LABEL_SUGGESTIONS[0] });
+      expect(enter(suggested)).toBe(true);
     });
   });
 
