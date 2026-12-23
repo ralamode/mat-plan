@@ -8,8 +8,9 @@
 
 - **Pillar:** Beta 1, after the invite. **Milestone:** [beta-1.md](../milestones/beta-1.md), bar
   `adm`, which starts after `inv` (the first invite) and gates "Widen to 3–5".
-- **Beside it:** the second adult's join and `DEL-1`. The join needs PR 1's core, and both need
-  PR 2's step-up helper (§ What the other rows reuse).
+- **Beside it:** the second adult's join and `DEL-1`. The join needs PR 1's core.
+- **Waits on:** the step-up helper, `hasRecentSignIn`, before PR 2. The join plan's PR 0 builds it
+  once for all three ([#1172](https://github.com/ralamode/mat-plan/pull/1172), not yet on `main`; D4).
 - _Roadmap alignment (2026-12-23), against the public rows: advances `MANUAL-1` row A1; gates the
   widening; `ID-1`'s six keep-open items are answered in § `ID-1`. No roadmap item moves._
 
@@ -140,6 +141,11 @@ schema off. It returns a `Set`, so membership is an exact match, never a substri
 
 ### D4. Step-up: a sign-in within the last 10 minutes
 
+**The helper is not built here.** `hasRecentSignIn` in `lib/dal/session.ts`, and the probe of a
+Google-only account, are the join plan's PR 0 ([#1172](https://github.com/ralamode/mat-plan/pull/1172)): a PR of its own, built before whichever
+of the join, `DEL-1` or this plan's PR 2 needs it first. This section says what the Admit page needs
+from it.
+
 The server asks `has({ reverification: 'strict' })`. At `@clerk/shared` 4.53.0
 (`authorization.mjs`, `checkReverificationAuthorization`) this passes when the first factor was
 verified under 10 minutes ago and no second factor exists; with a second factor, that one must be
@@ -149,7 +155,8 @@ operator enrolls a second factor.
 **The page asks for 5 minutes and the action for 10** (`{ level: 'second_factor', afterMinutes: 5 }`
 is the same check with another age). So a form that opens has at least five minutes left to be sent.
 
-An impersonated session (Clerk's `actor` claim) is never an operator, however fresh.
+An impersonated session (Clerk's `actor` claim) is never an operator, however fresh. PR 2's allowlist
+check refuses it itself, whatever the helper does.
 
 **To refresh it, the operator signs out and signs in again with Google.** Clerk's in-place dialog
 (`useReverification`) is not used:
@@ -168,11 +175,16 @@ where Google may sign back in with one tap. That matters here too: athletes use 
 a shared phone (SECURITY.md). Three things limit it: ten admits an hour (D8), a Sentry event on every
 admit (D6), and an admission opens only a new, empty group, never an existing one.
 
-⚠️ **Unverified, and PR 2's first task:** that a Google sign-in resets the age claim (`fva`).
-Probe on the development instance: read the claim just after signing in, and again 11 minutes later.
-If it does not reset, PR 2 stops and comes back to this plan. The same probe tries two more things:
-whether Clerk's `oidcPrompt` option makes Google ask for the password again (if so, PR 2 uses it), and
-whether `/sign-in` returns to a `redirect_url` ahead of the provider's fallback path (PR 3 needs it).
+⚠️ **Unverified until PR 0's probe:** that a Google sign-in resets the age claim (`fva`). If it does
+not, PR 2 does not start and D4 is planned again. This page needs four things from PR 0:
+
+- an age it can choose (5 and 10 minutes), with a missing claim, a malformed one or a throw read as
+  not recent, each tested; and read as recent under the local-only test login, so the smoke can reach
+  the form;
+- the `fva` answer, read just after a sign-in and again 11 minutes later;
+- whether Clerk's `oidcPrompt` option makes Google ask for the password again; if so, the page's button uses it;
+- whether `/sign-in` returns to a `redirect_url` ahead of the provider's fallback path. PR 3 needs
+  this one, and tries it first if PR 0 did not.
 
 ### D5. What the operator is told
 
@@ -297,20 +309,21 @@ takes one. New:
   The exclusion case must go red.
 - `fake-clerk.ts` answers as the real port does for each invitation status in D5, checked row by row.
 
-## PR 2 — the operator gate and step-up
+## PR 2 — the operator allowlist
 
-`feat(auth): an operator allowlist and a recent sign-in check, not used by any page yet`. Strict (auth).
+`feat(auth): a list of who may open operator pages, not used by any page yet`. Strict (auth). Starts
+after the join plan's PR 0 (D4).
 
-| Path                                          | Change   | What & why                                                                                                                                                                          |
-| --------------------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web/lib/env.ts`                         | EDIT     | `operatorUserIds()`: read outside zod, exact-match `Set`, throws on a malformed id, empty on Preview (D3)                                                                           |
-| `apps/web/lib/dal/session.ts`                 | EDIT     | `hasRecentSignIn(minutes)`: the one read of `has`; an `actor` session is never recent. Any throw or missing claim is `false`. Fresh under the local-only test bypass                |
-| `apps/web/lib/dal/operator.ts`                | NEW      | `operatorOrNull()` returns a branded `OperatorPrincipal`, which PR 3's DAL call requires by type                                                                                    |
-| `apps/web/lib/dal/{session,operator}.test.ts` | EDIT/NEW | Unset, empty, listed, unlisted, no session; claim fresh, stale, absent, malformed; an `actor` claim; `auth()` throwing; the variable on Preview, and with `SKIP_ENV_VALIDATION` set |
-| `apps/web/test/bypass-is-contained.test.ts`   | EDIT     | The bypass is still read in `session.ts` alone, which gains `sessionIsBypassed()` for PR 3's port                                                                                   |
-| `.github/SECURITY.md`                         | EDIT     | The operator: who, how they are listed, what step-up proves and what it doesn't (D4)                                                                                                |
-| `docs/runbooks.md`                            | EDIT     | "Add or remove an operator": the variable, Production only, redeploy, read back; a placeholder id only, and the notice rule (D3)                                                    |
-| `docs/privacy/data-inventory.md`              | EDIT     | The allowlist: an operator's Clerk user id, held in Vercel's environment settings, until removed                                                                                    |
+| Path                                          | Change   | What & why                                                                                                                                                                     |
+| --------------------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/web/lib/env.ts`                         | EDIT     | `operatorUserIds()`: read outside zod, exact-match `Set`, throws on a malformed id, empty on Preview (D3)                                                                      |
+| `apps/web/lib/dal/session.ts`                 | EDIT     | `sessionIsBypassed()`, for PR 3's port (D2). `hasRecentSignIn` is already there, from PR 0                                                                                     |
+| `apps/web/lib/dal/operator.ts`                | NEW      | `operatorOrNull()` refuses an `actor` session and returns a branded `OperatorPrincipal`, which PR 3's DAL call requires by type                                                |
+| `apps/web/lib/dal/{session,operator}.test.ts` | EDIT/NEW | Unset, empty, listed, unlisted, no session; an `actor` claim; `auth()` throwing; the variable on Preview, and with `SKIP_ENV_VALIDATION` set; `sessionIsBypassed()` on and off |
+| `apps/web/test/bypass-is-contained.test.ts`   | EDIT     | The bypass is still read in `session.ts` alone, which gains `sessionIsBypassed()` for PR 3's port                                                                              |
+| `.github/SECURITY.md`                         | EDIT     | The operator: who, how they are listed, and what step-up does and doesn't prove for this page (D4)                                                                             |
+| `docs/runbooks.md`                            | EDIT     | "Add or remove an operator": the variable, Production only, redeploy, read back; a placeholder id only, and the notice rule (D3)                                               |
+| `docs/privacy/data-inventory.md`              | EDIT     | The allowlist: an operator's Clerk user id, held in Vercel's environment settings, until removed                                                                               |
 
 `getHouseholdScope()` is not involved: the gate opens no household's data.
 
@@ -448,8 +461,6 @@ up a group, that is the household path.
 - **The join:** PR 1's port and lock. Its admission carries a household id, so it needs its own entry
   point in the core, not `admitAddress`. [beta-1.md](../milestones/beta-1.md) says whichever of the
   two starts first does the re-hosting; if the join does, PR 1 here shrinks to `admitAddress`.
-- **The join and `DEL-1`:** `hasRecentSignIn(minutes)`. ⚠️ Their users share phones with their children, so
-  D4's limit matters more there. Each plan decides whether a fresh Google sign-in is enough.
 - **A stranded invitation** (sent, but no admission written) is a gap the data inventory already
   records: once expired it is neither counted nor deleted. This screen can make one through `unsure`, so that
   sentence asks for a retry, which finishes it.
@@ -489,7 +500,7 @@ the app's menus (one user, a few times a month: the runbook gives its address).
 
 ## Open questions
 
-None for the maintainer. PR 2 opens with the probe in D4.
+None for the maintainer. D4's unverified point is settled by the join plan's PR 0.
 
 ## Review-response log (adversarial panel)
 
@@ -499,28 +510,28 @@ None for the maintainer. PR 2 opens with the probe in D4.
 > UX lenses 1–3 · opus. About 770k subagent tokens. P0 0 · P1 23 · P2 27, before duplicates. Every P1
 > was checked against the code; all 23 hold.
 
-| Finding                                                                        | Verdict | What changed                                                                                                                                |
-| ------------------------------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| Security P1-1: the send runs on the 120-per-5-minutes budget, which fails open | holds   | D8                                                                                                                                          |
-| Security P1-2: a third unscoped DAL function, not named                        | holds   | PR 3's `scoped.test.ts` row; `ID-1` item 2                                                                                                  |
-| Security P1-3: the allowlist check rests on zod, which can be switched off     | holds   | D3. Pushed back in part: a developer's machine may list an operator, or the probe and the by-hand checks can't run. Preview is always empty |
-| Privacy P1-1: no edit to the notice                                            | holds   | § What the privacy documents must say                                                                                                       |
-| Privacy P1-2: the inventory row covers two of eight places                     | holds   | Same section; D2 names the fields kept                                                                                                      |
-| Privacy P1-3: the `admit_outcome` event has no scrub test                      | holds   | Tests, the scrub                                                                                                                            |
-| Correctness P1-1: the deadline drops the lock while the core can still send    | holds   | D1: the deadline is in the port; the `released` flag; PR 1's deadline test                                                                  |
-| Correctness P1-2: a terminated holder is an uncaught exception                 | holds   | D1: own client and listener; the race case asserts the process survives                                                                     |
-| Correctness P1-3: most answers and the lock have no test that can fail         | holds   | PR 1's and PR 3's `it.each`, the replay case, the mutation patch                                                                            |
-| UX 1 P1-1 and UX 2 P1-1: "Sign in again" has no provider and no way back       | holds   | The layout and button rows; screen state 1; D4's probe                                                                                      |
-| UX 1 P1-2: a sign-in that goes stale mid-flow has no screen                    | holds   | D4's 5 and 10 minutes; `confirm_again` keeps the address on screen                                                                          |
-| UX 1 P1-3 and UX 2 P1-5: no waiting state                                      | holds   | Screen state 4                                                                                                                              |
-| UX 1 P1-4 and UX 3 F4: `standing` can say nothing was sent after an email went | holds   | D2 records whether this run sent; both sentences                                                                                            |
-| UX 1 P1-5: the end date is never shown                                         | holds   | D2's `expiresAt`; D5                                                                                                                        |
-| UX 2 P1-2: focus is lost between steps                                         | holds   | The focus table                                                                                                                             |
-| UX 2 P1-3: a double tap or held Enter can send                                 | holds   | Screen, "A double tap cannot send"                                                                                                          |
-| UX 2 P1-4: refusals have no button, four answers have no words                 | holds   | D5's last column and transport rows                                                                                                         |
-| UX 3 F1: undoing a wrong address is one vague line on one state                | holds   | Screen state 5; the runbook entry                                                                                                           |
-| UX 3 F2: `unsure` says "try again" for failures that never clear               | holds   | D5: the sentence, and the dot in the domain                                                                                                 |
-| UX 3 F3: two refusals name a command that then refuses                         | holds   | D5: `expired`, `not_here`, and accepted-with-no-account moves to `start_over`                                                               |
+| Finding                                                                        | Verdict | What changed                                                                                                                  |
+| ------------------------------------------------------------------------------ | ------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| Security P1-1: the send runs on the 120-per-5-minutes budget, which fails open | holds   | D8                                                                                                                            |
+| Security P1-2: a third unscoped DAL function, not named                        | holds   | PR 3's `scoped.test.ts` row; `ID-1` item 2                                                                                    |
+| Security P1-3: the allowlist check rests on zod, which can be switched off     | holds   | D3. Pushed back in part: a developer's machine may list an operator, or the by-hand checks can't run. Preview is always empty |
+| Privacy P1-1: no edit to the notice                                            | holds   | § What the privacy documents must say                                                                                         |
+| Privacy P1-2: the inventory row covers two of eight places                     | holds   | Same section; D2 names the fields kept                                                                                        |
+| Privacy P1-3: the `admit_outcome` event has no scrub test                      | holds   | Tests, the scrub                                                                                                              |
+| Correctness P1-1: the deadline drops the lock while the core can still send    | holds   | D1: the deadline is in the port; the `released` flag; PR 1's deadline test                                                    |
+| Correctness P1-2: a terminated holder is an uncaught exception                 | holds   | D1: own client and listener; the race case asserts the process survives                                                       |
+| Correctness P1-3: most answers and the lock have no test that can fail         | holds   | PR 1's and PR 3's `it.each`, the replay case, the mutation patch                                                              |
+| UX 1 P1-1 and UX 2 P1-1: "Sign in again" has no provider and no way back       | holds   | The layout and button rows; screen state 1; PR 0's probe                                                                      |
+| UX 1 P1-2: a sign-in that goes stale mid-flow has no screen                    | holds   | D4's 5 and 10 minutes; `confirm_again` keeps the address on screen                                                            |
+| UX 1 P1-3 and UX 2 P1-5: no waiting state                                      | holds   | Screen state 4                                                                                                                |
+| UX 1 P1-4 and UX 3 F4: `standing` can say nothing was sent after an email went | holds   | D2 records whether this run sent; both sentences                                                                              |
+| UX 1 P1-5: the end date is never shown                                         | holds   | D2's `expiresAt`; D5                                                                                                          |
+| UX 2 P1-2: focus is lost between steps                                         | holds   | The focus table                                                                                                               |
+| UX 2 P1-3: a double tap or held Enter can send                                 | holds   | Screen, "A double tap cannot send"                                                                                            |
+| UX 2 P1-4: refusals have no button, four answers have no words                 | holds   | D5's last column and transport rows                                                                                           |
+| UX 3 F1: undoing a wrong address is one vague line on one state                | holds   | Screen state 5; the runbook entry                                                                                             |
+| UX 3 F2: `unsure` says "try again" for failures that never clear               | holds   | D5: the sentence, and the dot in the domain                                                                                   |
+| UX 3 F3: two refusals name a command that then refuses                         | holds   | D5: `expired`, `not_here`, and accepted-with-no-account moves to `start_over`                                                 |
 
 **P2s.** All taken in the plan except these:
 
@@ -549,3 +560,8 @@ because the screen will write to production. P0 2 · P1 6 · P2 2 as raised.
 | C8 (P1): a rate-limited stranger gets `retry`, not `not_found`       | held at P2: every action answers so, and it says nothing about operators                                                                                                                                                             | Acceptance; D8                       |
 | C9 (P2): the confirm step promises an email that may not go          | holds                                                                                                                                                                                                                                | Screen state 3                       |
 | C10 (P2): the production check never asks Clerk                      | holds                                                                                                                                                                                                                                | The by-hand check                    |
+
+### After the reviews, 2026-12-23
+
+The step-up helper and its probe moved out of PR 2 to the join plan's PR 0 ([#1172](https://github.com/ralamode/mat-plan/pull/1172)), so that three
+plans share one. What the lenses checked is kept as D4's four needs. The `actor` refusal stays here, in the allowlist check.
