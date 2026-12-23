@@ -77,15 +77,20 @@ export const ONBOARDING_COPY = {
        * account id). "Your … from your Google account" so no one reads the picture as a child's.
        * No reasons for moving a workout: nothing stores one, and the notice does not list one.
        * Owed back, with the notice's line, by the first writer of `workout_moves.reason` (chunk 1
-       * migration (c)). ⚠️ Before setup the app also holds the address the reader was invited at
-       * (notice → "If you were invited"); nothing writes it yet. Chunk 2w's admit correction
-       * re-reads this line. The 13+ statement's version and time: "Who it is for".
+       * migration (c)). The 13+ statement's version and time: "Who it is for".
        */
       'The app keeps what your group enters: names, whether each athlete is 13–17 or 18 or older, programs, what was logged and weigh-ins. Clerk, which runs sign-in, keeps your email address, name and profile picture from your Google account. The app also keeps which version of the statement below you ticked, and when.',
       /**
        * "Athletes aged 13–17": "a teen tapping a tile is a teen using the app"; "Who can see it".
        * "Everyone using it" is the decided wording (13+ item 5).
        */
+      /**
+       * "If you were invited" and the retention table's "The email address you were invited at":
+       * setup clears the admission's address in the write that makes the group
+       * (`packages/db/src/writers/setup/setup-household.ts`). "The app’s copy", because Clerk keeps
+       * the invitation, with the address, after setup (the notice's "Your invitation at Clerk").
+       */
+      'Creating the group deletes the app’s copy of the address you were invited at.',
       'Everyone using a phone signed in to this group can see every athlete’s history, each other’s weigh-ins too.',
       /** "Who can see it" → "The maintainer" (never a person's name: the repo is public). */
       `The person who runs ${APP_NAME} can also see everything in the database.`,

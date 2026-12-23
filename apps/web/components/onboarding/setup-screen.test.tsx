@@ -96,6 +96,7 @@ describe('SetupScreen', () => {
   it('the privacy lines say weigh-ins and everyone on a signed-in phone, and never that only the group can see', () => {
     const lines = COPY.privacy.join(' ').toLowerCase();
     expect(lines).toContain('weigh-ins');
+    expect(lines).toContain('the app’s copy of the address you were invited at');
     expect(lines).toContain('everyone using a phone signed in to this group');
     expect(lines).not.toMatch(/only (your|the) (household|group)/);
   });
