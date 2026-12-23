@@ -1148,10 +1148,10 @@ JSON.parse(
 ).fva;
 ```
 
-| When                                      | Expected              | If not                                                                                                                                                                          |
-| ----------------------------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Just after signing out and in with Google | `[0, -1]`             | The check refuses everyone, however recently they signed in. Fix it first; until then, a deletion request comes by the email route in the [privacy notice](./privacy/notice.md) |
-| 11 minutes later, without signing in      | `[11, -1]`, or higher | The age is refreshed by something other than a sign-in. Stop using the check                                                                                                    |
+| When                                      | Expected                                       | If not                                                                                                                                                                                                                                                                               |
+| ----------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Just after signing out and in with Google | `[0, -1]`, or `[1, -1]` if a minute has passed | A missing claim, `[-1, -1]`, or a first age of 10 or more: the check refuses people who just signed in. Any other pair: find out why before relying on the check. Fix it first; until then, a deletion request comes by the email route in the [privacy notice](./privacy/notice.md) |
+| 11 minutes later, without signing in      | `[11, -1]`, or higher                          | The age is refreshed by something other than a sign-in. Stop using the check                                                                                                                                                                                                         |
 
 **Answers so far (2026-12-23).**
 

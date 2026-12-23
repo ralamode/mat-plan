@@ -252,6 +252,7 @@ describe('hasRecentSignIn — true only on proof of a recent sign-in (JOIN-1)', 
   // `fva` is [first factor's age, second factor's age] in minutes; -1 means "never verified".
   it.each([
     ['just signed in', [0, -1], true],
+    ['half a minute ago, if Clerk ever sends a fraction', [0.5, -1], true],
     ['nine minutes ago', [9, -1], true],
     ['ten minutes ago', [10, -1], false],
     ['yesterday', [1440, -1], false],

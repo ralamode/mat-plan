@@ -481,8 +481,9 @@ The shapes those lanes agree on, the fakes and the preview route are
      `docs/plans/td-signed-out-e2e.md`); `lib/env-session-bypass.test.ts` pins the refusals — including the one
      OPS-1 deliberately allows and this does not (`ALLOW_LIVE_DB` + a remote database, i.e.
      `pnpm dev:prod`).
-   - 🔴 **`hasRecentSignIn()` is always true under that stand-in** (`JOIN-1`), so the smoke proves an
-     action asks it, never that it refuses; `lib/dal/session.test.ts` proves the refusals on Clerk's own
+   - 🔴 **`hasRecentSignIn()` is always true under that stand-in** (`JOIN-1`), so the smoke
+     cannot tell whether an action asks it. Each action that needs it owes its own test that a `false`
+     answer refuses before any write. `lib/dal/session.test.ts` proves the check itself on Clerk's own
      code. It shares the file's one `auth()` call with `getCurrentUser()` through the private
      `readAuth()`, so the fail-closed branch exists once. It authorizes nothing: the caller still
      checks the session, the role and the household.

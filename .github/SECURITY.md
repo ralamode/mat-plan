@@ -142,8 +142,8 @@ goes false the day a scope lands. Do not read the named exceptions below as perm
   old session should not be enough for: inviting an adult, admitting a family, asking for a deletion.
   No page uses it yet (`JOIN-1`, [plan](../docs/plans/beta1-join.md) J5). It asks Clerk whether a
   sign-in finished in the last 10 minutes; a caller may ask for less, never more.
-  - **What it proves:** someone completed a sign-in in this browser that recently or, once the account
-    has a second factor, passed that factor, however old the sign-in. It stops an old or stolen
+  - **What it proves:** someone completed a sign-in in this browser that recently or, once the session
+    records a second factor, passed that factor, however old the sign-in. It stops an old or stolen
     session only while that session cannot add a sign-in method or a second factor of its own.
   - 🔴 **What it does not prove: who is holding the phone.** Google may sign back in with one tap, so
     an athlete with an adult's unlocked phone can pass it. It is not an authorization either: the

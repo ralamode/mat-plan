@@ -195,10 +195,10 @@ export async function requireSession(): Promise<{ userId: string }> {
  * and what they may do.
  *
  * - **`minutes` can only shorten the window.** Anything above `RECENT_SIGN_IN_MINUTES` is cut to it.
- * - **Clerk's `second_factor` level** is what its `'strict'` preset uses: with no second factor
- *   enrolled, the first factor must be fresh; with one, the second must be, and a fresh first factor
- *   alone is not enough.
- * - **The age is the one in the session token,** in whole minutes, and a token lives about a minute.
+ * - **Clerk's `second_factor` level** is what its `'strict'` preset uses: with no second-factor age
+ *   in the token (`-1`), the first factor must be fresh; with one, the second must be, and a fresh
+ *   first factor alone is not enough. Clerk reads the ages, not whether a factor is enrolled.
+ * - **The age is the one in the session token,** in minutes, and a token lives about a minute.
  *   So the real limit can run a minute or so past `minutes`.
  * - **A session opened for the person is never recent:** impersonation (Clerk's `actor`) or an Agent
  *   Task (`agent`). They did not sign in.
