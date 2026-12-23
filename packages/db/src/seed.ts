@@ -226,7 +226,8 @@ export function resolveSeedOptions(
  *
  * 🔴 **With fixtures, ownership is checked before ANY write** (plan D2). The fixture library is global
  * reference data, shown to every household: written into a database the seed does not own and then
- * refused, it would stay, and on a shared slug production's next seed would keep it (E2). ⚠️ The check
+ * refused, its own slugs would stay (since A3 production's next seed corrects a shared slug, unless the
+ * tracking type differs). ⚠️ The check
  * cannot tell production from a fixtures database before the fresh start: production's family
  * household still carries the seed's `public_id` (migration 0001; erased at R2). There, only the URL
  * allowlist (`assertFixturesTargetAllowed`) and the operator stand in the way.

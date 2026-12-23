@@ -488,7 +488,7 @@ re-dispatch.
 
 ---
 
-## The seed skips a library entry, or fails on the movement library (`CAT-3` A3)
+## The seed fails on the movement library, or skips an entry (`CAT-3` A3)
 
 **When:** `migrate.yml` is green and its `db:seed` step logs `seed: catalog: N skipped (…)` with N above 0; or the step
 is red on `movements`, `movement_equipment` or `movement_muscles`.
@@ -500,11 +500,11 @@ is red on `movements`, `movement_equipment` or `movement_muscles`.
     correction with its own plan.
   - _an unknown code_: a reference table lacks a unit, equipment or muscle code. Read the seed's own
     reference step first.
-  - _the database would refuse_: the entry breaks a `CHECK`. Correct it in
+  - _the database would refuse_: the entry breaks a `CHECK`, or repeats an equipment or muscle code. Correct it in
     `packages/shared/src/catalog/data/` in a PR.
   - _gone before the update_: the row changed under the seed. Re-dispatch `migrate.yml`.
-- **To see which entry,** compare the library with `movements` from your own console, never in a
-  workflow step, whose log is public.
+- **To see which entry,** compare the library with the `household_id IS NULL` rows of `movements` from your
+  own console, never in a workflow step, whose log is public. Paste none of it.
 - **A red step leaves nothing behind:** the library is written in one transaction. `db:migrate` ran
   first, in the same job, so a red run may still have applied its migrations; read the log's migrate
   step before the next migration is merged (AGENTS.md → Queue).

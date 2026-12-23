@@ -118,7 +118,7 @@ async function countOf(exec: Exec, table: PgTable, where?: ReturnType<typeof sql
  * 🔴 **Household-owned rows only, in the three tables that also hold global ones** (CAT-3 A2-ii, plan
  * D3). Production's seed now writes the movement library, which is global reference data, into
  * `movements` and its two join tables; a whole-table digest would call that a household write.
- * `assertOnlyLibraryRowsAdded` is the other half: the global rows a seed adds are library rows.
+ * `assertOnlyLibraryRowsChanged` is the other half: the global rows a seed adds or corrects are library rows.
  */
 const OWNED_ONLY = new Map<PgTable, ReturnType<typeof sql>>([
   [schema.movements, sql`t.household_id IS NOT NULL`],

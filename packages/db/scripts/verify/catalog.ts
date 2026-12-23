@@ -642,7 +642,7 @@ async function plantHouseholdRowOn(tx: VerifyTx, entry: CatalogMovement): Promis
 
 /**
  * CAT-3 A3 (E6), chunk 8's C4: a changed entry changes its stored row and join rows, and nothing else.
- * The whole library is seeded, two entries of a copy are changed, and the copy is seeded.
+ * The whole library is seeded, four entries of a copy are changed, and the copy is seeded.
  *
  * 🔴 The proof runs in one transaction, where `now()` never moves, so an `updated_at` read before and
  * after would match even if every row were rewritten. Every library row is first given a fixed past
@@ -681,9 +681,23 @@ async function verifyCatalogCorrections(): Promise<void> {
     // A second entry whose equipment alone changes: no column of its row differs.
     const oldKit = CATALOG_MOVEMENTS.find((e) => e.slug !== old.slug && e.equipment.length === 1)!;
     const kit: CatalogMovement = { ...oldKit, equipment: [] };
-    const library = CATALOG_MOVEMENTS.map((e) =>
-      e.slug === old.slug ? corrected : e.slug === kit.slug ? kit : e,
-    );
+    // Two entries whose new primary is a muscle the row does not hold: the old one dropped, then kept
+    // as a secondary. Both free the one-primary index before the insert (mutations 1036 and 1037).
+    const taken = [old.slug, oldKit.slug];
+    const [oldDrop, oldKeep] = CATALOG_MOVEMENTS.filter(
+      (e) => !taken.includes(e.slug) && e.primaryMuscle !== null,
+    ) as [CatalogMovement, CatalogMovement];
+    const unheldMuscleOf = (e: CatalogMovement) =>
+      MUSCLES.find((m) => m !== e.primaryMuscle && !e.secondaryMuscles.includes(m))!;
+    const drop: CatalogMovement = { ...oldDrop, primaryMuscle: unheldMuscleOf(oldDrop) };
+    const keep: CatalogMovement = {
+      ...oldKeep,
+      primaryMuscle: unheldMuscleOf(oldKeep),
+      secondaryMuscles: [...oldKeep.secondaryMuscles, oldKeep.primaryMuscle!],
+    };
+    const changed = new Map([corrected, kit, drop, keep].map((e) => [e.slug, e]));
+    assert.equal(changed.size, 4, 'CAT-3 A3 anti-vacuity: four different entries are changed');
+    const library = CATALOG_MOVEMENTS.map((e) => changed.get(e.slug) ?? e);
 
     const ownId = await plantHouseholdRowOn(tx, old);
     await tx
@@ -698,7 +712,7 @@ async function verifyCatalogCorrections(): Promise<void> {
           .where(movementIsCatalog())
       ).map((r) => [r.slug, r.id]),
     );
-    const changedIds = [idBySlug.get(old.slug)!, idBySlug.get(kit.slug)!];
+    const changedIds = [...changed.keys()].map((slug) => idBySlug.get(slug)!);
     const identityOf = () =>
       tx
         .select({
@@ -733,7 +747,7 @@ async function verifyCatalogCorrections(): Promise<void> {
     const printed = await captureOutput(async () => {
       counts = await seedReference(asDb(tx), { library: { entries: library } }).catch(
         (e: unknown) =>
-          assert.fail(`CAT-3 A3 E6: a seed with two changed entries resolves (${String(e)})`),
+          assert.fail(`CAT-3 A3 E6: a seed with four changed entries resolves (${String(e)})`),
       );
       reportSeed(counts);
     });
@@ -756,7 +770,7 @@ async function verifyCatalogCorrections(): Promise<void> {
       "CAT-3 A3 E3: a household's own row on the corrected slug, and its join rows, do not move",
     );
     const state = await catalogStateOn(tx);
-    for (const entry of [corrected, kit]) {
+    for (const entry of changed.values()) {
       const row = state.get(entry.slug)!;
       assert.deepEqual(
         [row.stored, { equipment: row.equipment, muscles: row.muscles }],
@@ -790,12 +804,13 @@ async function verifyCatalogCorrections(): Promise<void> {
       'CAT-3 A3 E6: a muscle whose role changes keeps its row (updated in place)',
     );
     // Dropped: one equipment and one muscle of `old`, one equipment of `kit`. Added: one of each on
-    // `old`. Two roles changed.
+    // `old`. Two roles changed. Then `drop`'s old and new primary, and `keep`'s new primary and the
+    // demoted old one.
     const droppedMuscles = old.secondaryMuscles.length - 1;
     assert.equal(
       movedIn(before.equipment, after.equipment).length +
         movedIn(before.muscles, after.muscles).length,
-      3 + droppedMuscles + 1 + 2,
+      3 + droppedMuscles + 1 + 2 + 2 + 2,
       'CAT-3 A3 E6: no other join row is written, removed or replaced',
     );
     assert.deepEqual(
@@ -810,17 +825,17 @@ async function verifyCatalogCorrections(): Promise<void> {
       },
       {
         inserted: 0,
-        updated: 2,
-        present: CATALOG_MOVEMENTS.length - 2,
-        added: 2,
-        removed: 2 + droppedMuscles,
-        roles: 2,
+        updated: 4,
+        present: CATALOG_MOVEMENTS.length - 4,
+        added: 4,
+        removed: 3 + droppedMuscles,
+        roles: 3,
         ...NO_SKIPS,
       },
-      'CAT-3 A3: the counts say what was written: two rows, and their join rows',
+      'CAT-3 A3: the counts say what was written: four rows, and their join rows',
     );
     assert.ok(
-      /0 inserted, 2 updated \(join rows: 2 added, \d+ removed, 2 role\(s\) changed\)/.test(
+      /0 inserted, 4 updated \(join rows: 4 added, \d+ removed, 3 role\(s\) changed\)/.test(
         printed,
       ) && /seed: catalog: 0 skipped /.test(printed),
       'CAT-3 A3: the report prints the updated rows, the join rows and the skips',
