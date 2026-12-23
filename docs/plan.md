@@ -3023,9 +3023,9 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     option A: the job reminds and a person deletes.
     Until PR 1 ships, unused admissions are a calendar reminder. **It owes its own plan before it is built:** where the
     job runs, its secrets and its permissions, so the security and privacy lenses apply.
-  - **Plan:** [purge-1-scheduled-purge.md](./plans/purge-1-scheduled-purge.md) (2026-12-11): a route on
-    Vercel clears the waitlist and counts admissions due, started daily by a GitHub workflow that holds
-    one trigger secret; dry until its second PR.
+  - **Plan:** [purge-1-scheduled-purge.md](./plans/purge-1-scheduled-purge.md) (2026-12-11, refreshed
+    2026-12-23): a Vercel cron job calls a route that counts the admissions due and overdue and tells
+    a person through Sentry; it deletes nothing, and its cron monitor reports a failed or missed run.
   - **Owes when it is planned:** a plan with its panel (a runner that writes production: the plan
     threshold, the security and privacy lenses, and a Codex read in round 1). The notice and the
     [data inventory](./privacy/data-inventory.md) are updated in the same PR as the behaviour. The
