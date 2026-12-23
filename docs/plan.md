@@ -2990,8 +2990,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
 
 <a id="purge-1"></a>
 
-- **PURGE-1 — the waitlist and unused invitations are cleared on a schedule, not by hand.**
-  _(maintainer, 2026-12-11; ⚠️ changed 2026-12-16: PR 2 dropped, and PR 1 follows the first invite,
+- **PURGE-1 — a daily check reminds a person about unused invitations.**
+  _(maintainer, 2026-12-11; retitled 2026-12-23; ⚠️ changed 2026-12-16: PR 2 dropped, and PR 1 follows the first invite,
   [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md).)_ Two stores of email addresses, from people waiting to be
   invited and from invited adults who never set up, have retention rules that only a person carries
   out. The published notice says so ("a clean-up we run by hand"):

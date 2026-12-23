@@ -203,6 +203,7 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
           value={name}
           max={HOUSEHOLD_NAME_MAX}
           autoCapitalize="words"
+          enterKeyHint="go"
           onChange={(value) => {
             setName(value);
             setError(null);
