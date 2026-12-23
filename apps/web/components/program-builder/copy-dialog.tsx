@@ -15,7 +15,7 @@ import {
   type Weekday,
 } from '@mat-plan/shared';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type RefObject } from 'react';
 
 import { Announcer } from '@/components/ui/announcer';
 import { Sheet } from '@/components/ui/sheet';
@@ -102,6 +102,10 @@ export function CopyWorkout({
   const [nameError, setNameError] = useState<string | null>(null);
   // The other program that refused this copy's name: the Name field shows for it from then on.
   const [refusedIn, setRefusedIn] = useState<string | null>(null);
+  // Counts the server's name refusals; the effect below focuses the Name field after the render that
+  // adds it (a frame callback could run first and find no field). A counter, because a repeat
+  // refusal leaves `refusedIn` as it was, and `nameError` is also set by the checks made here.
+  const [nameRefusals, setNameRefusals] = useState(0);
   const [message, setMessage] = useState('');
   // A `limit_reached` is said on To (the program, or a day of it, is full), as well as in the footer.
   const [toRefused, setToRefused] = useState(false);
@@ -116,6 +120,10 @@ export function CopyWorkout({
   const ids = useId();
   const messageId = `${ids}-message`;
   const peopleId = `${ids}-people`;
+
+  useEffect(() => {
+    if (nameRefusals > 0) focusField(document.getElementById(NAME_ID));
+  }, [nameRefusals]);
 
   /** The label for a program: this program's slot label, or none (another program's slots differ). */
   const prefillFor = (programId: string) =>
@@ -226,6 +234,8 @@ export function CopyWorkout({
     const mine = begin();
     setPending(true);
     setMessage('');
+    // Cleared, so the same refusal again is a new alert and is heard again.
+    setNameError(null);
     setToRefused(false);
     const result = await attempt({
       clientId,
@@ -256,7 +266,7 @@ export function CopyWorkout({
         // The field shows, prefilled, with what was refused said on it; Copy is pressed again.
         if (!same) setRefusedIn(target.programPublicId);
         setNameError(same ? copyTakenText(copyAs) : copyTakenElsewhereText(target.name, copyAs));
-        requestAnimationFrame(() => focusField(document.getElementById(NAME_ID)));
+        setNameRefusals((n) => n + 1);
         return;
       }
       said.current = { text: COPY_COPY.stale, focus: null };
