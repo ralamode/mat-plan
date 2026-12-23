@@ -128,11 +128,30 @@ describe('nothing from a request can become the way back after sign-in (JOIN-1)'
     ]);
   });
 
-  it('🔴 only the helper writes the parameter, so its list cannot be bypassed', () => {
-    const writers = sources.filter(({ src }) =>
-      /\bSIGN_IN_RETURN_PARAM\b|\bredirect_url\b/.test(src),
+  /** Every way to hand Clerk a return address: its parameter, its props and its redirect helpers. */
+  const RETURN_ADDRESS_RE =
+    /SIGN_IN_RETURN_PARAM|redirect_?url|returnBackUrl|after_?sign_?(?:in|up)_?url|redirectToSignIn|\bauth\.protect\(/i;
+
+  it('🔴 only the helper hands Clerk a way back, beside the constant default', () => {
+    const writers = [...sources, { file: 'proxy.ts', src: code(join(WEB_DIR, 'proxy.ts')) }].filter(
+      ({ src }) => RETURN_ADDRESS_RE.test(src),
     );
-    expect(writers.map(({ file }) => file)).toEqual(['lib/sign-in-return.ts']);
+    expect(writers.map(({ file }) => file).sort()).toEqual([
+      'components/layout/clerk-root.tsx', // the default, `APP_HOME_PATH`
+      'lib/sign-in-return.ts',
+    ]);
+  });
+
+  it.each([
+    '`/sign-in?redirect_url=${next}`',
+    '`/sign-in?sign_in_force_redirect_url=${next}`',
+    'void signOut({ redirectUrl: next });',
+    'await auth.protect();',
+    'return redirectToSignIn();',
+    '<RedirectToSignIn />',
+    '<SignInButton forceRedirectUrl={athletePath(id)} />',
+  ])('🔴 sees %s', (src) => {
+    expect(src).toMatch(RETURN_ADDRESS_RE);
   });
 });
 

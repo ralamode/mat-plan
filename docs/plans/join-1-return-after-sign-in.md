@@ -70,13 +70,13 @@ that page checks the session and the membership itself.
 
 **A loop?** `/settings` signed out on the server and signed in for Clerk's script would bounce, as
 `/p` can today. By the time the script leaves `/sign-in` it has written the cookies, which is how the
-default `/p` works now. Checked on development after the fix.
+default `/p` works now. The maintainer's first check confirms it.
 
 ## Privacy
 
-No new data is stored. Clerk's sign-in now receives `/settings` as the destination where it received
+No new data is stored. Clerk's sign-in screen now reads `/settings` as the destination where it received
 the default `/p`: one fact about a signed-out person, with no id. The notice stays true. The inventory
-owes one sentence, which goes to the privacy docs' owner with this PR.
+gains one sentence in this PR.
 
 ## Files
 
@@ -88,6 +88,7 @@ owes one sentence, which goes to the privacy docs' owner with this PR.
 | `apps/web/app/pages-need-a-session.test.ts` | EDIT   | The call-shape scan, with planted bad calls                                                           |
 | `apps/web/e2e/landing.spec.ts`              | EDIT   | The signed-out sweep compares only the path today; it also checks the exact query, driven by the list |
 | `docs/features/write-path.md`               | EDIT   | One line beside the session notes                                                                     |
+| `docs/privacy/data-inventory.md`            | EDIT   | One sentence: what Clerk's sign-in receives                                                           |
 
 ## Acceptance
 
@@ -98,7 +99,8 @@ owes one sentence, which goes to the privacy docs' owner with this PR.
 **The maintainer's checks, on development, with a real Google account:**
 
 - [ ] Sign in from `/sign-in?redirect_url=/settings`: it ends on `/settings`. In the Network panel, note
-      whether the first request for `/settings` is a page load.
+      whether the first request for `/settings` is a page load, and what the sign-in request sends Clerk as the
+      destination.
 - [ ] With Settings open, sign out in another tab and sign in as a second person: only their group
       shows, and Back does not show the first person's list.
 - [ ] Sign in from `/sign-in?redirect_url=https://example.org/`: it stays on this site.
@@ -114,8 +116,18 @@ Plan reviewed at `9d0aca832` by the security and privacy lenses (2026-12-23): BL
 | 3   | Security, SHOULD               | Later callers arrive signed in and would build the address themselves  | **accepted**            | D1: one shared helper                                                               |
 | 4   | Security, NIT; Privacy, SHOULD | The list's test refuses a few shapes, so an id could pass              | **accepted**            | D3: each entry is a real protected page with no dynamic segment                     |
 | 5   | Security, NIT                  | The browser sweep drops the query                                      | **accepted**            | Exact query, driven by the list                                                     |
-| 6   | Security, outside the diff     | Whether Clerk refuses an off-site `redirect_url` is unconfirmed        | **accepted** as a check | The third maintainer check; its result goes in SECURITY.md                          |
-| 7   | Privacy, SHOULD                | The inventory owes a sentence                                          | **accepted**            | "Privacy"; `docs/privacy/` is edited by its owner                                   |
+| 6   | Security, outside the diff     | Whether Clerk refuses an off-site `redirect_url` is unconfirmed        | **accepted** as a check | The third maintainer check; its result goes in SECURITY.md in this PR               |
+| 7   | Privacy, SHOULD                | The inventory owes a sentence                                          | **accepted**            | The sentence is in this PR                                                          |
 | 8   | Privacy, NIT                   | The shared-device case rests on Clerk's internals                      | **accepted**            | The second maintainer check, and "a place, not an identity"                         |
 | 9   | Privacy, NIT                   | "Nothing about a person" is too wide                                   | **accepted**            | D3's wording                                                                        |
 | 10  | Privacy, aside                 | Someone with no group lands on Settings, not `/p`                      | **no change**           | That screen already links back to `/p`                                              |
+
+The diff was read at `257f65e19` by the same two lenses (2026-12-23): P0 0 · P1 0. The findings above
+are closed. Their P2s:
+
+| #   | Lens              | Finding                                                                                                       | Verdict      | What changed                                                                                  |
+| --- | ----------------- | ------------------------------------------------------------------------------------------------------------- | ------------ | --------------------------------------------------------------------------------------------- |
+| 11  | Security; Privacy | The scan for hand-written return addresses missed Clerk's other parameters, props and helpers, and `proxy.ts` | **fixed**    | One wider pattern, with a planted case for each                                               |
+| 12  | Security          | Two sentences stated an inference as fact                                                                     | **fixed**    | "A loop?" here, and the PR description                                                        |
+| 13  | Security          | The off-site check's result has nowhere to land                                                               | **accepted** | One dated line in SECURITY.md once the check has run, or a tech-debt row if this merges first |
+| 14  | Privacy           | The inventory sentence lacked a date, its test, an unread mark and a header entry                             | **fixed**    | The lens's wording                                                                            |
