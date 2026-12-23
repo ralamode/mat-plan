@@ -153,6 +153,26 @@ export function onDayText(day: string, today: string): string {
   return day === today ? 'today' : `on ${formatDayShort(day)}`;
 }
 
+export const TODAY_SAID = 'today';
+export const TOMORROW_SAID = 'tomorrow';
+
+/**
+ * A day inside a move's sentences: "today", "tomorrow", or the date. The day page's move line and
+ * the program page's both say it with this.
+ */
+export function daySaid(day: string, today: string): string {
+  if (day === today) return TODAY_SAID;
+  if (day === addDays(today, 1)) return TOMORROW_SAID;
+  return formatDayShort(day);
+}
+
+/**
+ * A said day where English puts "on" before a date only: "is back today", "is back on Tue, Nov 17"
+ * (never "on today"). Takes `daySaid`'s answer, since most lines get their days already said.
+ */
+export const onDaySaid = (said: string) =>
+  said === TODAY_SAID || said === TOMORROW_SAID ? said : `on ${said}`;
+
 /**
  * Human-readable long date from a `YYYY-MM-DD` calendar date.
  *
