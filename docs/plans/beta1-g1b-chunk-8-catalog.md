@@ -20,7 +20,9 @@
   made.
 - **Before it:** chunk 7's (a) for the retype, (b) and (c) for the load map. The other PRs wait on
   neither.
-- **After it:** chunk 9, the weight screens and their writers.
+- **After it:** chunk 9, the weight screens and their writers. Its first PR that reads a type or class
+  for a weight waits for **chunk 9's gate**: 8.3's correction applied in production, a green
+  `migrate.yml` run of 8.4 after it, and no library row without a class (§ Maintainer steps).
 - _Roadmap alignment (2026-12-23, against the public rows): advances `BETA1-G1` chunk 8; delivers
   `CAT-3` A3 and `MOV-1`'s rename; gates chunk 9. `CAT-4`'s later in-app edits still never change a
   type. `ID-1`'s six items stay open (§ Review-response log)._
@@ -35,14 +37,14 @@ group's own renames.
 
 ## The PRs, in order
 
-| PR  | What                                                             | Waits for                                                                | Lenses on the PR (AGENTS.md → "Review by risk")                                                                                                 |
-| --- | ---------------------------------------------------------------- | ------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
-| 8.1 | `CAT-3` A3: the seed updates library rows that differ (C4)       | The maintainer's rehearsal and go. No part of chunk 7                    | Seed row: db-safety, privacy, correctness; external read                                                                                        |
-| 8.2 | The append-only check: a dated exception, and the load file (C3) | The maintainer's yes to the retype list; their verifier approval         | CI and guards row: correctness                                                                                                                  |
-| 8.3 | The retype: source, correction and its inverse (C2)              | 8.1 and 8.2 on `main`; 7(a) seen applied                                 | Correction row: db-safety, privacy, correctness; external read                                                                                  |
-| 8.4 | The reviewed load class and basis for all 626 (C1)               | 8.1–8.3 on `main`; 7(b) on `main`; 7(c) seen applied; the reviewed sheet | Seed row: db-safety, privacy, correctness; external read                                                                                        |
-| 8.5 | `MOV-1`, packages: the rename writer, its schema and reads (C5)  | Nothing                                                                  | Write path and contract-shape row, correctness and architecture; external read. Privacy too, as it changes what an old typed name shows (three) |
-| 8.6 | `MOV-1`, web: the screen and its action (C5)                     | 8.5; the maintainer's verifier approval                                  | Screen row: `ux-reviewer` three times before building. Action row: correctness, architecture; plus security for the DAL; external read          |
+| PR  | What                                                             | Waits for                                                                                     | Lenses on the PR (AGENTS.md → "Review by risk")                                                                                                 |
+| --- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 8.1 | `CAT-3` A3: the seed updates library rows that differ (C4)       | The maintainer's rehearsal and go. No part of chunk 7                                         | Seed row: db-safety, privacy, correctness; external read                                                                                        |
+| 8.2 | The append-only check: a dated exception, and the load file (C3) | The maintainer's verifier approval                                                            | CI and guards row: correctness                                                                                                                  |
+| 8.3 | The retype: source, correction and its inverse (C2)              | 8.1 and 8.2 on `main`; 7(a) seen applied                                                      | Correction row: db-safety, privacy, correctness; external read                                                                                  |
+| 8.4 | The reviewed load class and basis for all 626 (C1)               | 8.3's correction applied in production; 7(b) on `main`; 7(c) seen applied; the reviewed sheet | Seed row: db-safety, privacy, correctness; external read                                                                                        |
+| 8.5 | `MOV-1`, packages: the rename writer, its schema and reads (C5)  | Nothing                                                                                       | Write path and contract-shape row, correctness and architecture; external read. Privacy too, as it changes what an old typed name shows (three) |
+| 8.6 | `MOV-1`, web: the screen and its action (C5)                     | 8.5; the maintainer's verifier approval                                                       | Screen row: `ux-reviewer` three times before building. Action row: correctness, architecture; plus security for the DAL; external read          |
 
 8.6 also matches the DAL row, which names security and privacy. The cap is three engineering
 lenses, and privacy and security are never dropped, so 8.6 drops architecture, which 8.5 has already
@@ -59,7 +61,7 @@ movements would carry a class their type forbids, and the check would need a tem
 them. The retype also needs only 7(a), so it need not wait for 7(c). No reader uses a class until
 chunk 9, so the order is invisible to people.
 
-**D2 — The retype list is 17 movements** _(proposed; the maintainer approves it before 8.2 opens)_:
+**D2 — The retype list is 17 movements** _(maintainer, 2026-12-23)_:
 
 | From → to                      | Movements                                                                                                                                                                                                  | Count |
 | ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
@@ -69,16 +71,20 @@ chunk 9, so the order is invisible to people.
 Each needs a weight to be the movement its name says. **Left alone, on purpose:** `partner_carry`
 (the load is a person), `band-resisted_sprint` and `pallof_hold` (a band has no weight to type),
 `spanish_squat`, `wall_sit` (unloaded as written) and `walk` (a duration, and no type holds a weight
-with a duration). Weight can still be added to these from the ⋯ More menu in chunk 9 (spec D1).
+with a duration). `bag_flip` is not on the list either: the bag is the equipment, and its weight is not
+chosen set by set. Weight can still be added to these from the ⋯ More menu in chunk 9 (spec D1).
 Changes from `reps` to `weight_reps` are out of scope: the spec names only the two new types, and
-those movements already have weighted twins.
+most of those already have a weighted twin.
 
 **D3 — The exception lives in the check itself**, as a constant list of dated records, each
 `{ date, file, slug, field, from, to }`. It passes only that exact change on that exact slug.
 
-- The check is a verifier path, so widening the exception always needs the maintainer.
-- `verifiers` runs `main`'s copy of the check, so the list must be on `main` before the PR that uses
-  it. That is why 8.2 is its own PR.
+- The check is a verifier path, and the maintainer merges a PR that touches one. That rule is what
+  holds the list today. `verifiers` is not a required check yet, and `quality` runs the PR's own copy
+  of the script, so no required check stops a PR that adds a record and uses it at once. That closes
+  when "Protect Main" names `verifiers`.
+- `verifiers` runs `main`'s copy of the check, so it passes 8.3 only if the list is already on `main`.
+  That is why 8.2 is its own PR.
 - Once `main` holds the new type the record can never match again, and the reverse change is not
   listed, so it fails.
 - _Rejected: a JSON list beside the data._ The same PR could then add its own exception.
@@ -98,11 +104,11 @@ slug → `{ "class": …, "basis": … | null }`.
 **D5 — The seed owns `load_class` and `load_basis` on library rows,** as A3 makes it own the name and
 the rest: insert them with a new row, and update a row that differs. The seed never updates the type.
 A row whose stored type differs from the source is skipped whole and counted, so between 8.3's merge
-and the correction the seed's log shows 17 skipped rows. That is expected, and 8.3's runbook text says
-so. If 8.4 merges in that window, those 17 get their class on the first push after the correction.
+and the correction the seed's log shows exactly 17 rows skipped for their type. 8.3's runbook text
+says so. 8.4 waits for the correction, so no row is skipped when the classes arrive.
 
-**D6 — The rename follows `MOV-1`'s plan, minus the merge** (C5 asks for the rename only). What `main`
-changed under that plan is in § PRs 8.5 and 8.6.
+**D6 — The rename follows `MOV-1`'s plan, minus the merge** (C5 asks for the rename only), with
+its D5 (no transaction, no lock) replaced. What `main` changed under that plan is in § PRs 8.5 and 8.6.
 
 ## PR 8.1 — `CAT-3` A3: library corrections reach a database that already has the row
 
@@ -113,19 +119,36 @@ written. What this plan adds or changes:
 - **The plan's line numbers date from a 587-entry library.** The builder finds each place by symbol
   (`seedCatalog`, `movementIsCatalog`, `assertOnlyLibraryRowsAdded`), and re-lists the false
   documentation lines of its point 9 from `main` before editing them.
-- **The rows it compares are read in one query, by slug, inside the transaction.** An update names
-  the row by id and repeats `household_id IS NULL AND modality IS NOT NULL` in its `WHERE`.
+- **The rows it compares are read in one query inside the transaction,** by slug and
+  `movementIsCatalog()`, so a group's own row on the same slug is never picked up. An update names the
+  row by id and repeats `household_id IS NULL AND modality IS NOT NULL` in its `WHERE`. An update that
+  matches no row is a counted skip reason, never silent and never a throw.
 - **C4's test** (§ Delta 1): seed a database, change a copy of the library in memory (a name, the
   equipment, the primary muscle), seed again, and compare every library row and join row. The changed
-  entry's row matches, and every other row's `updated_at` has not moved.
+  entry has a group's own row on the same slug, which must not move.
+- **How "wrote nothing" is proved,** here and in 8.3 and 8.4. The proofs run in one transaction, where
+  `now()` never changes, so comparing `updated_at` before and after passes even if every row was
+  rewritten ([lessons](../lessons.md)). Instead: after the first seed, set `updated_at` to a fixed past
+  date on every library row. After the second, the changed rows differ from that date, every other row
+  still equals it and keeps its `ctid`, and the join rows keep their ids.
+- **The single-household restore must still work.** `db:restore-household` compares each referenced
+  library movement's equipment and muscles on the held branch and on production, and refuses if they
+  differ. Until now nothing changed those rows. After 8.1 a correction inside a 7-day hold would block
+  the restore. So the remedy for a catalog mismatch becomes: cut a child of the held branch, run
+  `db:migrate`, then the reference-only `db:seed` from the same checkout, and restore from the child.
+  8.1 writes it in the runbook and in [OPS-3's plan](./ops-3-restore-drill.md), whose "nothing else
+  writes the catalog" stops being true. A `verify/restore.ts` case corrects one referenced movement's
+  muscle on the target, sees the copy refuse, seeds the source, and sees it succeed.
+- **Seen applied:** the run's log shows 0 rows skipped, for any reason.
 - **`migrate.yml`'s header comment is false after this PR.** It is a workflow file and a verifier
   path. If the edit would hold the PR up, it goes in 8.2, which waits for the maintainer anyway.
 - **Timing:** the maintainer's answer to Q5 there was "after the trial week". The board confirms the
   week has ended, or gets the maintainer's earlier go, before the merge.
 - **Files:** `packages/db/src/seed.ts`, `seed.test.ts`, `scripts/seed.ts`,
-  `scripts/verify/catalog.ts`, `scripts/verify/seed.ts`, mutations `1030`–`1035` and the re-cut
+  `scripts/verify/catalog.ts`, `scripts/verify/seed.ts`, `scripts/verify/restore.ts`, mutations `1030`–`1035` and the re-cut
   `505` and `510`, `docs/features/movement-catalog.md` (invariants 4 and 6), `catalog-data.md`,
-  `docs/lessons.md`, `docs/runbooks.md`, `AGENTS.md`'s seed line, and two docblocks.
+  `docs/lessons.md`, `docs/runbooks.md`, `docs/plans/ops-3-restore-drill.md`, `AGENTS.md`'s seed line,
+  and two docblocks.
 
 ## PR 8.2 — the append-only check learns two things
 
@@ -134,23 +157,25 @@ written. What this plan adds or changes:
 1. **`FILES` gains `load.json`.** A file absent from both the base and the head is skipped today, so
    this is inert until 8.4 adds the file. `load.json` is compared like the other two: a slug's class
    and basis cannot change once shipped, and new slugs may be added.
-2. **`DATED_CHANGES`**, the 17 records of D2, dated the day the maintainer approves them.
+2. **`DATED_CHANGES`**, the 17 records of D2, dated 2026-12-23.
    `appendOnlyIssues` stays a pure comparison; `main()` drops an issue only when a record matches its
    file, path, old value and new value exactly. To make that possible the function returns the path
-   and both values beside the message.
+   and both values beside the message. The list is used whole or not at all: a diff that matches some
+   of the 17 and not the rest fails, because the correction moves all 17 together.
 
 Tests, in `packages/shared/src/catalog/approvals.test.ts`, which already runs the script against a
 scratch repository:
 
 - a listed change passes; the same slug to a third type fails; the reverse change fails; an unlisted
-  slug fails; a listed slug removed fails;
+  slug fails; a listed slug removed fails; 16 of the 17 fails;
 - a listed change in `approved.json` fails, because a record names its file;
-- a class changed in `load.json` fails, a new slug passes;
-- the list is exactly the 17 slugs, 12 and 5, and each `from` is the type `shipped.json` holds or,
-  after 8.3, its `to`.
+- in `load.json`, a changed class fails, a changed basis fails, a basis going from null to a value
+  fails, a removed line fails, and a new slug passes;
+- the list is exactly the 17 slugs, 12 and 5, and `shipped.json` holds every `from` or, after 8.3,
+  every `to`, never a mix.
 
-`.github/scripts/changed-scopes.test.sh` pins the data directory to this script's file list, and its
-expectation gains the new file. The PR amends the approved A3 plan's point 5 with a dated note: a real
+`READS_DATA` in `.github/scripts/changed-scopes.mjs` gains `load.json`, with a case in its test, so a
+database file that reads it by name runs the mutation proof. The PR amends the approved A3 plan's point 5 with a dated note: a real
 type change is a new movement, **except** the dated list (C3).
 
 ## PR 8.3 — the retype
@@ -164,58 +189,72 @@ all 17 and stays null: which weight unit a new carry starts with is chunk 9's.
 `{ slug, from, to }` for the correction. A test compares it with the check's `DATED_CHANGES` and with
 the entries' current types, so the three cannot disagree.
 
-**The correction,** `retype-loaded-carries-and-holds`, copies `deleteLegacyMovements`' structure:
+**The correction,** `retype-loaded-carries-and-holds`, has `deleteLegacyMovements`' structure. `CAT-3`'s
+PR 3 removes that correction; if it lands first, the builder reads it from history and writes the few
+helpers 8.3 needs beside the new one.
 
 - **Dry run** prints how many library rows sit at the old type and at the new one, per type, how many
   stored weights it found (below), and the exact `EXPECT_…` line. It prints counts only.
-- **`--apply`** reads `DATABASE_URL_UNPOOLED` only, through `correctionTargetUrl`. In one transaction,
-  with local timeouts, it:
+- **`--apply`** reads `DATABASE_URL_UNPOOLED` only, through `correctionTargetUrl({ kind: 'erasure' })`;
+  the bare call falls back to `DATABASE_URL`. In one transaction, with local timeouts, it:
   1. checks that `movements_tracking_type_check` admits both new types, and refuses if not (7(a) has
      not been applied);
-  2. selects the rows `FOR NO KEY UPDATE`: slug in the list, `household_id IS NULL`,
-     `modality IS NOT NULL`, `deleted_at IS NULL`. This lock does not block a ✓, whose foreign key
-     takes only a key-share lock on the movement;
+  2. selects the rows `FOR UPDATE`, ordered by id: slug in the list, `household_id IS NULL`,
+     `modality IS NOT NULL`, `deleted_at IS NULL`. A ✓ in flight reads the movement `FOR KEY SHARE`, so
+     it finishes first and step 4 sees what it wrote; a later ✓ waits, then reads the new type;
   3. compares the locked rows with `EXPECT_RETYPE_DISTANCE=12` and `EXPECT_RETYPE_TIME_SETS=5`;
-  4. refuses if any set or prescription of these movements, hidden ones included, already stores a
-     weight in `primary` or `load`. No current writer stores one there for these types, so the count
-     should be 0. If one exists, the retype would change what it means, which C2 forbids;
+  4. refuses if any set or prescription of these movements, hidden ones included, stores a weight in
+     **any** slot. No current writer stores one for these types, so the count should be 0. If one
+     exists, the retype would change what it means, which C2 forbids;
   5. updates by locked id, with the old type repeated in the `WHERE`, sets `updated_at = now()`, and
      checks the number written.
 - **All or nothing.** All 17 at the old type: apply. All 17 at the new type: refuse with "already
   applied" (C2: "a second run shall be refused"). Anything else, a missing row included: refuse and
   print the counts.
-- **Its departure from the corrections rules** is written in their README, as `deleteLegacyMovements`
-  did: it targets by slug within the library, not by `public_id`, because each database mints its own
-  ids for library rows.
+- **Its departures from the corrections rules** are written in their README: it targets by slug within
+  the library, not by `public_id`, because each database mints its own ids for library rows (rule 3);
+  a second run is a refusal, not a no-op (rule 2); and its guard reads hidden rows too (rule 5).
 
-**The inverse,** `undo-retype-loaded-carries-and-holds`, ships in the same PR. It has the same
-structure with `from` and `to` exchanged, and refuses once any set or prescription of the 17 stores a
-weight in `primary`, `load` or `added`, since the old types have no field for it. In practice it can
-be used until chunk 9's writers ship. It changes the database only. The source keeps the new type, and
-the seed skips and counts the 17, which is harmless because every reader takes the type from the row
-(`day-plan.ts`, `workout.ts`, `row-steps.ts`, `movement-options.ts`, `catalog-arm-option.ts`).
+**The inverse,** `undo-retype-loaded-carries-and-holds`, ships in the same PR, with the same structure
+and lock, `from` and `to` exchanged, and the same refusal on a stored weight.
+
+- **It also sets `load_class` and `load_basis` to null** on the 17, in the same update, when the columns
+  exist. Otherwise a carry would keep a class its old type forbids, and the seed, which skips the row,
+  could never clear it. Proved before and after the load map: undo, seed (17 skipped), re-apply, seed,
+  and every class is back.
+- **It is only for the time before chunk 9.** The program editor reads a movement's type without a
+  lock, so once writers can store a weight on these types no lock here is enough. Chunk 9's first PR
+  that stores one deletes the inverse and its runbook text. From then on the way back is a fix forward.
+- **It changes the database only.** The source keeps the new type, and the seed skips and counts
+  all 17. That is harmless because every reader takes the type from the row: `day-plan.ts`,
+  `workout.ts`, `row-steps.ts`, `movement-options.ts` and `catalog-arm-option.ts`.
 
 **Proof that nothing logged changes** (C2, § Delta 1), in `scripts/verify/catalog.ts`. On a database
 seeded with the old types, log sets against a `distance` item and a `time_sets` item from the list,
 with a prescription for each and one hidden entry. Read the day, the last-time values, the workout and
 the month's export. Run the correction. Read again. Everything is equal except the type itself: the
-slots, units, values, origins, prescribed text and export bytes. This rests on chunk 7's rule that a
+slots, units, values, bases (null on both sides), origins, prescribed text and export bytes. This rests on chunk 7's rule that a
 new type reads exactly as its old one until chunk 9.
 
 **The other proofs:** a household's own item with a listed slug is untouched; a soft-deleted library
 row makes the correction refuse; a second `--apply` refuses; a planted weight makes it refuse; the
 inverse restores every row, and refuses after a weight is written. Mutations `1036`–`1040`: the
-household conjunct dropped; the old-type conjunct dropped; the stored-weight check dropped; the
-inverse's check dropped; the count gate dropped.
+household conjunct dropped; the `deleted_at` conjunct dropped; the stored-weight check dropped; the
+inverse's check dropped; the count gate dropped. The lock is proved on two connections in
+`db:concurrency`: a ✓ in flight holds the correction back, and its set is seen by the check.
+
+**Text that goes stale,** fixed in the same PR: `catalog-data.md`'s line on a timed hold with a plate, the
+docblock of `catalog/approvals.ts`, the batch files' headers, and the check's failure message.
 
 **What a person may notice.** A program builder page that was open during the correction is refused on
 save, because `save-workout.ts` compares the draft's type with the stored one. A reload fixes it. The
 runbook text therefore says to run it when nobody is editing a program.
 
 **After it is applied, the app must not be rolled back past 7(a).** An older build does not know the
-new types, and fails on any day that shows one of the 17. If such a rollback is needed, run the
-inverse first. The PR adds both sentences to the runbook, with one more: a database restored from a
-backup older than the correction needs it run again.
+new types. It fails on any day that shows one of the 17, and in every group's movement picker, which
+parses each library row. If such a rollback is needed before chunk 9, run the inverse first. The PR
+adds this to the runbook, with one more: a database restored from a backup older than the correction
+needs it run again, after `db:migrate` and before the app is re-enabled or any household is copied.
 
 ## PR 8.4 — load class and basis for every library movement
 
@@ -244,11 +283,16 @@ library already has. Basis does not, for dumbbells and kettlebells.
 - **80 use dumbbells or kettlebells, and need a person's answer:** one implement or two, and so
   `total` or `each_hand`. Nothing stored says which. A wrong answer doubles or halves how a weight
   reads.
-- **The review sheet** is a comment on the PR with one row for each of the 80, giving the proposed
-  basis and the reason from the movement's own steps, then a short list of oddities:
+- **Each of the 214 has a stated answer.** The other 134 fall under the `total` list above, except 13 it
+  does not name: 6 with any weight, 6 with a medicine ball, and `weighted_hanging_leg_raise` (ankle
+  weights, a pair). All 13 are proposed as `total`.
+- **The review sheet** is a comment on the PR. It has one row for each of the 80, giving the proposed
+  basis and the reason from the movement's own steps; one row for each of the 13; and one row per
+  equipment group for the rest, naming its movements. Then a short list of oddities:
   `machine-assisted_pull-up` (its weight is help, not load), `uneven_carry` (two different weights;
-  proposed `total`) and `front-rack_carry` (one or two bells). The derived classes are listed below,
-  by group. The PR merges only when every row reads "lgtm", as a library batch does (`CAT-3` K9).
+  proposed `total`), `front-rack_carry` (one or two bells), `cable_fly` (two stacks) and the ankle
+  weights. The derived classes are listed below, by group. The PR merges only when every row reads
+  "lgtm", as a library batch does (`CAT-3` K9).
 
 **Code:**
 
@@ -257,17 +301,27 @@ library already has. Basis does not, for dumbbells and kettlebells.
 - `packages/shared/src/catalog/load.ts`: the strict zod schema over `LOAD_CLASSES` and `LOAD_BASES`,
   and `loadIssues(entries, load)`. It reports an entry with no line, a line with no entry, a class
   the type does not allow, a loaded class with no basis, and a basis on an unloaded one.
-- **Which classes a type allows** is one constant in `packages/shared/src/movements.ts`, beside
-  `LOAD_CLASSES`, taken from K10's table: chunk 9's "+ New item" reads the same one.
+- **Which classes a library type allows** is its own constant in `packages/shared/src/movements.ts`,
+  beside `LOAD_CLASSES`: `weight_reps` allows `loaded_strength` and `often_loaded`, `weight_distance`
+  only `loaded_carry`, `weight_time` only `loaded_time`, and every other type the four unloaded
+  classes. **It is not K10's table.** K10 gives one class per answer in "+ New item" and is frozen; 192
+  library movements fall outside it, all 17 `duration` ones included. A test holds every K10 row
+  inside this constant.
 - **C1's test:** `loadIssues` is empty for the real library and for the test library, and each of its
-  five reports is shown to fire on a planted bad line.
+  five reports is shown to fire on a planted bad line. A second test holds `load.json`'s classes to the
+  table above plus a named list of exceptions (`handstand_walk`, `foam_rolling`), so a strength movement
+  filed as mobility fails.
 - The seed's library type gains `load`, so both libraries bring theirs. The test library's is a
   constant in `catalog/fixture.ts`, so chunk 9's tests have classes to read.
-- `seedCatalog` inserts both columns, and compares and updates them with the rest.
+- `seedCatalog` inserts both columns, and compares and updates them with the rest. A null basis equals a
+  stored null. The first run changes all 626 rows, so class and basis go in one `UPDATE … FROM (VALUES
+…)`, not a statement per row. The 8.1 rehearsal is not repeated.
+- **Seen applied:** the log shows 626 updated and 0 skipped, and the next push shows 0 updated.
 - **Proofs** in `verify/catalog.ts`: a fresh seed leaves no library row without a class; a database
-  seeded before this PR has every class after one more run, and a third run writes nothing; a
-  household's row keeps NULL. Mutations `1041`–`1043`: the class left out of the insert; left out of
-  the comparison; the update reaching a household's row.
+  seeded before this PR has every class after one more run, and a third run writes nothing
+  (8.1's method); a household's row keeps NULL. Mutations `1041`–`1044`: the class left out of the
+  insert; left out of the comparison; the update reaching a household's row; a comparison that always
+  finds a difference.
 - **`docs/features/catalog-data.md`:** a new batch now adds its lines to `load.json` too.
 
 The classes among unloaded movements are low stakes. All four behave the same in G1b (a weight only
@@ -278,23 +332,40 @@ from ⋯ More), and one can be corrected under D4.
 [`MOV-1`'s plan](./mov-1-rename-movement.md) stands, with its decisions D1–D8 and acceptance M1–M11,
 except where a row here says otherwise. It was written on 2026-10-23, and `main` has moved:
 
-| That plan says                                                               | On `main` now                                                                                                                                                                  | So                                                                                                                                                              |
-| ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Write `isUniqueViolationOn`                                                  | `packages/db/src/writers/unique-violation.ts` has it                                                                                                                           | Import it                                                                                                                                                       |
-| Wait for `movementNameSchema`, `movementNameKey`, `/settings`, session gates | All shipped                                                                                                                                                                    | No gate is left                                                                                                                                                 |
-| Compare names with the old seed list                                         | The library is 626 reviewed entries with aliases                                                                                                                               | `catalog_name` compares against names **and aliases**, as `newItem` does, so the two answers agree                                                              |
-| MOV-1a2: the day label reads the current name, in its own PR                 | Live program items already do. Three reads still show the name as typed: a removed item (`day-plan.ts`), the day's hidden list (`hidden-entries.ts`), and `lib/dal/entries.ts` | The first two move to 8.5 and the third to 8.6. One rule: the group's own item shows its current name; a library item shows what was logged. MOV-1a2 is dropped |
-| `app/p/movement-actions.ts`, registered in `mutating-actions.ts`             | Actions are pinned in `apps/web/test/server-actions.json` and the action matrix                                                                                                | Both change in 8.6. They are verifier paths, so 8.6 needs the maintainer's approval                                                                             |
-| Screen words "household"                                                     | Screens say "group"                                                                                                                                                            | All copy says group                                                                                                                                             |
-| The export must stay byte-faithful                                           | [ADR 0009](../decisions/0009-retire-the-byte-faithful-csv-contract.md) retired that                                                                                            | A renamed item's past export rows show the new name, as the maintainer decided (2026-10-23). The hint on the screen still says so                               |
-| MOV-1c, a merge                                                              | Not built                                                                                                                                                                      | Stays out. A name that already exists is refused, with the existing item named                                                                                  |
+| That plan says                                                               | On `main` now                                                                                                                                                                                                  | So                                                                                                                                                                                                                                                                                               |
+| ---------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Write `isUniqueViolationOn`                                                  | `packages/db/src/writers/unique-violation.ts` has it                                                                                                                                                           | Import it                                                                                                                                                                                                                                                                                        |
+| Wait for `movementNameSchema`, `movementNameKey`, `/settings`, session gates | All shipped                                                                                                                                                                                                    | No gate is left                                                                                                                                                                                                                                                                                  |
+| Compare names with the old seed list                                         | The library is 626 reviewed entries with aliases                                                                                                                                                               | One helper: `existingItem` over `movementOptions` without this row, then the slug check `newItem` makes for rows the picker does not list. It covers aliases and short forms ("db row"). A new name with the item's own slug stays allowed. `PRIV-3` 3c-iii's `rename-item` uses the same helper |
+| MOV-1a2: the day label reads the current name, in its own PR                 | Live program items already do. Three reads still show the name as typed: a removed item (`day-plan.ts`), the day's hidden list (`hidden-entries.ts`, read only by `db:verify` today), and `lib/dal/entries.ts` | The first two move to 8.5 and the third to 8.6. One rule: the group's own item shows its current name; a library item, or an item another group owns, shows what was logged. MOV-1a2 is dropped                                                                                                  |
+| `app/p/movement-actions.ts`, registered in `mutating-actions.ts`             | Actions are pinned in `apps/web/test/server-actions.json` and the action matrix                                                                                                                                | Both change in 8.6. They are verifier paths, so 8.6 needs the maintainer's approval                                                                                                                                                                                                              |
+| Screen words "household"                                                     | Screens say "group"                                                                                                                                                                                            | All copy says group                                                                                                                                                                                                                                                                              |
+| The export must stay byte-faithful                                           | [ADR 0009](../decisions/0009-retire-the-byte-faithful-csv-contract.md) retired that                                                                                                                            | A renamed item's past export rows show the new name, as the maintainer decided (2026-10-23). The hint on the screen still says so                                                                                                                                                                |
+| D5: checks first, then one guarded `UPDATE`, no transaction and no lock      | `newItem` takes the household-items lock, a ✓ reads the movement `FOR KEY SHARE`, and the runbook's rename takes both locks                                                                                    | Replaced: see "The rename's transaction" below                                                                                                                                                                                                                                                   |
+| MOV-1c, a merge                                                              | Not built                                                                                                                                                                                                      | Stays out. A name that already exists is refused, with the existing item named                                                                                                                                                                                                                   |
 
 **8.5, packages.** `movementRenameSchema` and a zod response in the `rowResultSchema` form (AGENTS.md →
-Server conventions); `renameHouseholdMovement`, one guarded `UPDATE` whose `WHERE` holds the public
-id, `movementInHousehold(scope)`, `deleted_at IS NULL` and the name the person saw; the list of a
-group's own items with their use counts; the two day reads. It records its check against
-[ADR 0010](../decisions/0010-api-transports.md). Mutations `1044`–`1046`: the household conjunct
-dropped; the seen-name conjunct dropped; a library item's as-typed name replaced.
+Server conventions); `renameHouseholdMovement`; the list of a group's own items with their use counts;
+the two day reads. It records its check against [ADR 0010](../decisions/0010-api-transports.md). It puts
+a dated banner on `MOV-1`'s plan pointing here, links this plan from the `MOV-1` row, and adds the
+question in item 4 of the `ID-1` table below to the `ID-1` row.
+
+**The rename's transaction.** Two names can read as the same movement and still have different slugs
+("Push ups", "Pushups"), and the unique index sees only slugs. So the checks and the write hold the
+lock that `newItem` holds, in its order:
+
+1. `setLocalLockTimeout`, then the household row `FOR KEY SHARE` with the household-items advisory lock;
+2. the movement `FOR UPDATE`, by public id, `movementInHousehold(scope)` and `deleted_at IS NULL`. A ✓ in
+   flight commits first, so invariant 34 in `day-writers.md` stays true. No `movement_name` is rewritten;
+3. the name the person saw against the stored one (`stale`), then the name helper;
+4. the `UPDATE`, with `isUniqueViolationOn` kept as the last guard.
+
+**Proofs.** `db:concurrency`: a rename against `newItem`, and a rename against a rename, with names that
+read the same; one wins and the other is told the item exists. `db:verify`: a log in group B that names
+group A's item still shows B the logged name after A renames it. B's export prints A's current slug, as
+the inventory already records for that fault; the test pins it. Mutations `1045`–`1049`: the household
+conjunct dropped; the advisory lock dropped (a race patch); the `stale` check dropped; a library item's
+as-typed name replaced; another group's item shown by its current name.
 
 A rename changes the item's slug. A listed library slug is refused as `catalog_name`, so a group's
 rename can never put its own row in the way of a library movement.
@@ -304,57 +375,76 @@ the plan's screen section (D7) against today's settings page and runs `ux-review
 this is a new screen. Boundary tests: signed out, another group's item, a library item, a bad body, a
 stale name, a replay.
 
-**Privacy.** A rename overwrites the name and slug on the movement. The text first typed stays on each
-logged entry until the athlete or the group is deleted, though the app no longer shows it. A person who
-renames an item to remove something private would expect otherwise. So 8.5 adds this to the data
-inventory and states it in the notice's "Movement names" passage, and 8.6's hint says it on the
-screen. The erasure lane owns `docs/privacy/` and reads both lines.
+**Privacy.** A rename overwrites the name and slug on the movement. Each logged entry keeps the name the
+item had on the day it was logged. Someone who renames an item to remove something private would expect
+otherwise. Every `docs/privacy/` edit, and the notice text generated from it, is in **8.6**, the PR that
+makes a rename possible, so the notice is never ahead of the app or behind it:
+
+- **The notice** stops saying a typed item "can't be renamed" (:83), and says beside the workout-rename
+  sentence (:92-94) that an item's rename does change the name shown on past days. "Movement names"
+  (:532) says: each log keeps the name the item had when it was logged; the app shows the current name;
+  the old text is in a full copy and not in the export; ask, and it is replaced on your group's logs, as
+  the deletion section already offers (:336). The list of what the export leaves out (:358) gains the
+  old name.
+- **The inventory:** §1a (`entries`, `movements`), §5, the §8 row on a group's own movement names, and
+  that another group's item can now change after it was logged.
+- **The runbook's** name-replacement procedure gains one line: if the item was already renamed in the
+  app, its current name is the new name.
+- **The screen's hint** says in one line that past logs keep the old text until you ask.
+
+The maintainer approves the notice's words. The erasure lane owns `docs/privacy/` and reads the edits.
 
 ## Privacy, for the rest
 
 - **8.1 to 8.4 store nothing about a person.** They write library rows, which belong to no group. The
   `movements.load_class` and `load_basis` inventory lines are written by 7(c); these PRs write neither
   column on a group's own item.
-- **8.1 changes a library name on past logs and in exports** when an entry's name was corrected. The
-  PR records that the inventory and the notice's words on movement names were re-read.
+- **What 8.1 changes in past days.** A corrected library name shows on a past day only where the exercise
+  is still in the workout. Logs keep the name they were logged with, and exports print the slug, which
+  a library correction never changes. The PR records that the inventory and the notice's words on
+  movement names were re-read.
 - **Nothing printed can identify a group.** The seed and both corrections print counts. The number of
   stored weights is reported in a PR as "0" or "nonzero" only.
-- **Copies of production.** 8.1's rehearsal branch is deleted in the same sitting. 8.3's restore
-  branch is deleted when its result has been checked, with the date in the ledger.
+- **Copies of production.** Each is recorded in two comments on its PR, dates only, never in the deletion
+  ledger, and its PR adds the instance to the inventory's §8 row. 8.1's rehearsal branch is cut and
+  deleted in the same sitting. 8.3's restore branch is deleted once its result is checked, at most 7
+  days after it was cut: `restore branch cut <date>; to be deleted by <date + 7 days>`, then
+  `restore branch deleted <date>`.
 
 ## Maintainer steps
 
 Each is asked for through the board.
 
-| When                                                    | What                                                                                                                                                                                    |
-| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Before 8.2 opens                                        | Approve or edit D2's 17 movements                                                                                                                                                       |
-| Before 8.1 merges                                       | Run the seed from the PR's head on a child branch of production, twice. The second run changes nothing. Then give the go                                                                |
-| 8.2, 8.6                                                | Approve the verifier change                                                                                                                                                             |
-| Before 8.4 merges                                       | Read the review sheet: 80 basis answers and the oddities                                                                                                                                |
-| After 8.3 merges, and 7(a)'s build has served for a day | At a time nobody is editing a program: dry run; cut a restore branch, for reading only; `--apply` with the printed counts; run it again and see it refused; open a day that has a carry |
+| When                                                    | What                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Before 8.1 merges                                       | Run the seed from the PR's head on a child branch of production, twice. The second run changes nothing. Then give the go                                                                                                                                                                                                                                        |
+| 8.2, 8.6                                                | Approve the verifier change                                                                                                                                                                                                                                                                                                                                     |
+| Before 8.4 merges                                       | Read the review sheet: 80 single answers, the 13, the equipment groups and the oddities                                                                                                                                                                                                                                                                         |
+| Before 8.6 merges                                       | Approve the notice's words                                                                                                                                                                                                                                                                                                                                      |
+| After 8.3 merges, and 7(a)'s build has served for a day | First: merges frozen, the newest `migrate.yml` run green and nothing queued, and production's current deployment contains 7(a) with no rollback active. Then, at a time nobody is editing a program: dry run; cut a restore branch, for reading only; `--apply` with the printed counts; run it again and see it refused; open a day that has a carry; unfreeze |
+| After 8.4 merges                                        | See its run green with 626 updated and 0 skipped, and the count of library rows with no class at 0. This opens chunk 9                                                                                                                                                                                                                                          |
 
 ## Test plan
 
 Each PR lists its own proofs above. `db:verify` runs on PGlite with one connection, so the
-correction's lock is held by a pin on its source, as `deleteLegacyMovements`' is. The mutation proof
+locks of 8.3 and 8.5 are proved in `db:concurrency`, on two connections. The mutation proof
 and the full suite run in CI. 8.6 adds its page to the accessibility scan at the narrow width, and
 one rename spec.
 
 ## Risks / rollback
 
-| Risk                                                                        | What holds it                                                                                |
-| --------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| The first run of the upsert changes many rows at once                       | The rehearsal, counts in the log, and a skip in place of a throw                             |
-| A bad library edit reaches every group on the next push                     | Batch review and its approval hash. The fix is another edit                                  |
-| The retype changes the meaning of something logged                          | K1 keeps every value in its slot; the before-and-after proof; the refusal on a stored weight |
-| The correction runs before 7(a), or on a build that does not know the types | It reads the constraint and refuses; the maintainer step waits a day after that build        |
-| An app rollback after the retype                                            | The runbook: inverse first                                                                   |
-| A wrong basis ships                                                         | The person's review of all 80. A later fix never touches logged weights (chunk 7 D1)         |
-| The exception is used to retype something else                              | Exact from and to per slug, in a file only the maintainer can release                        |
+| Risk                                                                        | What holds it                                                                                                |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| The first run of the upsert changes many rows at once                       | The rehearsal, counts in the log, and a skip in place of a throw                                             |
+| A bad library edit reaches every group on the next push                     | Batch review and its approval hash. The fix is another edit                                                  |
+| The retype changes the meaning of something logged                          | K1 keeps every value in its slot; the before-and-after proof; the refusal on a stored weight                 |
+| The correction runs before 7(a), or on a build that does not know the types | It reads the constraint and refuses; the maintainer step checks the deployment that is serving               |
+| An app rollback after the retype                                            | The runbook: inverse first, until chunk 9 stores a weight; after that, fix forward                           |
+| A wrong basis ships                                                         | The person's review of all 214, 80 of them one by one. A later fix never touches logged weights (chunk 7 D1) |
+| The exception is used to retype something else                              | Exact from and to per slug, all 17 or none, in a file the maintainer merges (D3)                             |
 
 Rollback is by PR. 8.1, 8.2 and 8.4: revert; the rows keep their last values, and nothing reads the
-new columns before chunk 9. 8.3: the inverse correction. 8.5 and 8.6: revert; a renamed item keeps its
+new columns before chunk 9. 8.3: the inverse correction, until chunk 9 stores a weight. 8.5 and 8.6: revert; a renamed item keeps its
 new name.
 
 ## Out of scope
@@ -366,23 +456,43 @@ new name.
 
 ## Open questions
 
-1. **D2's list** (the maintainer): the 17 as proposed, or edited?
+None. The one question, D2's list, was answered by the maintainer on 2026-12-23: the 17 as proposed.
 
 ## Review-response log (adversarial panel)
 
-_Round 1 pending: db-safety, privacy and correctness, and one external read, on this text. The rows
-that owe them: a seed and a correction (db-safety, privacy, correctness, external); the write path and
-a contract shape (correctness, architecture, external); a guard (correctness). Architecture is over
-the cap of three for this plan and runs on 8.5's diff. 8.6's UX passes run on its refreshed screen
-section, before it is built._
+**Round 1 (2026-12-23):** db-safety, privacy, correctness and one external read, on `79c745ccc`. No P0, 13
+P1s (10 distinct), 18 P2s. All held, and all are answered in this text. The full reviews and the
+verdicts are comments on the plan's PR.
+
+| Finding                | What changed                                                                                                |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------- |
+| DB-1                   | 8.1 carries the restore's new remedy and its proof                                                          |
+| DB-2, CX-3, CO-8       | 8.4 waits for the correction; chunk 9 has a named gate; the weight check reads every slot                   |
+| DB-3                   | One method for "wrote nothing", with a mutation that always differs                                         |
+| PR-1, PR-2             | Every notice and inventory edit is in 8.6, with the right sentences named; the words are the maintainer's   |
+| PR-3                   | Copies of production: two PR comments, at most 7 days                                                       |
+| CO-1, CX-5             | The allowed classes are their own constant, not K10's table; the derivation is tested                       |
+| CO-2, CX-4, CO-3       | The rename runs in one transaction under `newItem`'s lock, with one shared name helper and race proofs      |
+| CX-1, DB-5             | The inverse clears class and basis                                                                          |
+| CX-2, DB-4             | Both corrections lock `FOR UPDATE`; the inverse retires when chunk 9 first stores a weight                  |
+| CX-6, CO-4, CO-5       | The exception is all 17 or none; what holds it today is stated plainly; the right scope pattern is named    |
+| CX-7, CO-7             | The sheet covers all 214                                                                                    |
+| CO-6, DB-6, DB-7, DB-8 | A killable mutation; the sitting's preconditions; a 0-row update is counted; one statement for the load map |
+| CX-8, PR-6             | 8.1's line on past days and exports is corrected                                                            |
+| PR-4, PR-5, PR-7       | Another group's item shows the logged name; `ID-1` item 4; 8.5 updates `MOV-1`'s plan and row               |
+
+Rows that owe these lenses: a seed and a correction (db-safety, privacy, correctness, external); the
+write path and a contract shape (correctness, architecture, external); a guard (correctness).
+Architecture is over the cap of three for this plan and runs on 8.5's diff. 8.6's UX passes run on its
+refreshed screen section, before it is built.
 
 ### `ID-1`'s six keep-open items
 
-| #   | Item                                                 | Verdict                                                                                                        |
-| --- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| 1   | The principal is a login, never a profile            | Holds: no column names either                                                                                  |
-| 2   | Every access decision via `getHouseholdScope()`      | Holds: the rename resolves its scope there                                                                     |
-| 3   | Two memberships is a Beta 0 invariant, not the model | Holds: the rename takes a scope, and assumes nothing about how many a person has                               |
-| 4   | Nothing pins an athlete to a household               | Holds: no new key. An athlete's entries keep the name as typed, so a history that moves later still has a name |
-| 5   | No age-based permission logic                        | Holds: none                                                                                                    |
-| 6   | Household roles stay a shared const plus a CHECK     | Holds: any adult in the group may rename, as any may create                                                    |
+| #   | Item                                                 | Verdict                                                                                                                         |
+| --- | ---------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | The principal is a login, never a profile            | Holds: no column names either                                                                                                   |
+| 2   | Every access decision via `getHouseholdScope()`      | Holds: the rename resolves its scope there                                                                                      |
+| 3   | Two memberships is a Beta 0 invariant, not the model | Holds: the rename takes a scope, and assumes nothing about how many a person has                                                |
+| 4   | Nothing pins an athlete to a household               | Holds: no new key. After a rename the logged name is the old one, so `ID-1`'s move must decide which name a moved history shows |
+| 5   | No age-based permission logic                        | Holds: none                                                                                                                     |
+| 6   | Household roles stay a shared const plus a CHECK     | Holds: any adult in the group may rename, as any may create                                                                     |
