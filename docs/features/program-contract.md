@@ -105,7 +105,7 @@ flowchart LR
 | `packages/shared/src/program/schedule.ts`              | A move's limits and reasons, zod-free (K6, K14): `LOOK_AHEAD_DAYS` (the day page's, moved here; `apps/web/lib/constants.ts` re-exports it), `MOVE_AHEAD_DAYS` (that value, never a second one), `MISSED_MOVE_WINDOW_DAYS`, `MAX_MOVED_ONTO_DAY`, `MOVE_REASONS` and each one's label, `MOVE_REASON_LABELS` (R11). Values only: where a workout is due is `dueness.ts`, whether a move is allowed `schedule-rules.ts`. `@mat-plan/shared/values` re-exports them.                                                                                                    |
 | `packages/shared/src/program/dueness.ts`               | Where a workout is due, written once (K14, invariant 42): `ScheduleFacts`, one athlete's facts across their programs, and `assignmentOn`, `assignmentsOn`, `regularlyDueOn`, `isActiveMove`, `activeMove`, `workoutDueOn`, `occurrencesOn`, `occurrenceStarted`, `inMoveWindow`, `inMoveHorizon` (the move horizon's one spelling), `movableOccurrences`. Pure; its own subpath, `/program/dueness`, never the barrel. The fixture builder reads it through `factsOf`.                                                                                              |
 | `packages/shared/src/program/schedule-rules.ts`        | What a schedule write does and what a read may offer (K6, K7, K14; invariant 44): `decideMove` (steps 4 to 8 of the move order) and `applyMove`, `moveHorizonRefusal`, `canMoveBack`, `changeDaysFrom`, `decideChangeDays` and `applyChangeDays`, and `scheduleKeys`, the one derivation of the G1 schedule keys, which the builder and the fakes call. Pure; its own subpath, `/program/schedule-rules`, never the barrel.                                                                                                                                         |
-| `packages/shared/src/program/weight-check.ts`          | The check on a prescribed weight (invariant 46): `isFarWeight`, `lastComparableWeight`, `prescribedWeights`, `changedWeights`, `SAVE_ASKS_ON` and `weightsToCheck`. Pure; its own subpath, `/program/weight-check`, never the barrel.                                                                                                                                                                                                                                                                                                                               |
+| `packages/shared/src/program/weight-check.ts`          | The check on a prescribed weight (invariant 46): `isFarWeight`, `lastComparableWeight`, `prescribedWeights`, `changedWeights`, `SAVE_ASKS_ON` and `weightsToCheck`; for Put on and Restore, `START_ASKS_ON` and `programWeightsToCheck`. Pure; its own subpath, `/program/weight-check`, never the barrel.                                                                                                                                                                                                                                                          |
 | `packages/shared/src/soft-notes.ts`                    | The soft notes' two graces, zod-free (K8, L6): `SURE_GRACE_MS`, `LATE_GRACE_MS`. Judged only on a tap that survived `TICK_DOUBLE_TAP_MS` (its docblock). `FAR_WEIGHT`: when a weight is far above the last one (invariant 46).                                                                                                                                                                                                                                                                                                                                      |
 | `packages/shared/src/bodyweight.ts`                    | The weigh-in's shapes and bounds; Beta 1 adds `BODYWEIGHT_SOFT_CHANGE` (K8, the weigh-in's soft note) beside `BODYWEIGHT_BOUNDS`. Chunk 0 PR 9 adds L17's `CHILD_WEIGH_IN_EXCLUDED_WORDS` and its matcher `excludedWordsIn`, read by `components/day/weigh-in-copy.test.ts`. G1b's contexts and modes are not here yet (chunk 0 plan P10).                                                                                                                                                                                                                          |
 | `packages/shared/src/program/actions.ts`               | `ProgramActions` and `DayActions`: the only way a screen writes. `WEIGHT_OUTCOMES` and `CHECK_WEIGHTS`, the workout save's own word (invariant 46).                                                                                                                                                                                                                                                                                                                                                                                                                 |
@@ -843,16 +843,30 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
     - **A save without the list is not checked**, so a page from before the check still saves. The
       first Save of a client that shows the notes sends `[]`.
     - **It asks on `far` only.** An athlete with nothing to compare (`no_history`) is named beside a
-      far one and never asked about alone; Put on and Restore (R20) ask on both.
+      far one and never asked about alone.
     - **A kept weight covers what the note showed:** that card, slot, number and unit, and each
       athlete with the last weight shown. It is asked again when the number or unit changed, or when an
       athlete the write asks about is not in the entry with the last weight they have now.
     - **What a weight counts is `LOAD_BASES`** (`quantity-slots.ts`). No stored row says it yet, so
       both predicates of `FAR_WEIGHT` ask, and the answer carries no basis.
     - **The answer names athletes and what they lifted**, so it goes to no log or error report.
+    - **Put on and Restore ask too** (R20), before anyone starts: `programWeightsToCheck` takes every
+      weight of the program, for the athletes Put on would newly start, or of every program a
+      restored athlete is still on. They ask on `no_history` alone as well (`START_ASKS_ON`), so a
+      weight nobody can compare is named and kept like a far one.
+      - Their entries add the workout, because a card's id is unique in one workout only, and its
+        names, because the person is not in that workout's editor (`checkProgramWeightSchema`,
+        `keptProgramWeightSchema`).
+      - Without the list they are not checked, which is what Undo after Archive sends.
+      - `keptProgramWeightsSchema` bounds the list by entries and by entry-and-athlete pairs, so the
+        longest one still fits a Server Action's request.
+      - Restore's list is JSON text in its form (`restoreAthleteSchema`), and its answer is
+        `ActionState`'s `checkWeights`: they are still archived.
+    - **`keptWeight` and `keptProgramWeight`** (`program/actions.ts`) turn what the answer showed
+      into the entry that keeps it. A screen never builds one by hand.
     - The rule decides which numbers to ask about and never suggests or changes one. In `apps/web`
-      only `fakes.ts` imports it (`program-imports.test.ts`). **The real writer does not check yet**
-      (R19's second PR): it ignores the list and never answers `check_weights`.
+      only `fakes.ts` imports it (`program-imports.test.ts`). **The real writers do not check yet**
+      (R19's and R20's second PRs): they ignore the list and never answer `check_weights`.
 
 ## Traps
 
