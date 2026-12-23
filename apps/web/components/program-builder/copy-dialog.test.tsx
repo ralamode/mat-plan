@@ -128,9 +128,11 @@ describe('Copy to a program (FAM-1 10b)', () => {
     const name = within(dialog()).getByLabelText(/^Name/) as HTMLInputElement;
     expect(name.value).toBe(copyName(heavyA.name));
     fireEvent.click(day(1));
-    expect((within(dialog()).getByLabelText(/^Label/) as HTMLInputElement).value).toBe(
-      'After school',
-    );
+    const label = within(dialog()).getByLabelText(/^Label/) as HTMLInputElement;
+    expect(label.value).toBe('After school');
+    // Enter copies from either field, so a phone's key must not read "done".
+    expect(name.getAttribute('enterkeyhint')).toBe('go');
+    expect(label.getAttribute('enterkeyhint')).toBe('go');
     fireEvent.click(copyButton());
     expect(within(dialog()).getByText(copyTakenText(copyName(heavyA.name)))).toBeTruthy();
     expect(document.activeElement).toBe(name);

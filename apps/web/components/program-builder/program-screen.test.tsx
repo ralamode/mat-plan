@@ -364,6 +364,8 @@ describe('ProgramScreen (FAM-1 8a)', () => {
     const field = screen.getByLabelText(BUILDER_COPY.programName) as HTMLInputElement;
     expect(field.value).toBe(familyProgram.name);
     expect(field.maxLength).toBe(PROGRAM_NAME_MAX);
+    // Enter saves, so a phone's key must not read "done".
+    expect(field.getAttribute('enterkeyhint')).toBe('go');
     expect(document.getElementById(field.getAttribute('aria-describedby')!)!.textContent).toBe(
       `${familyProgram.name.length}/${PROGRAM_NAME_MAX}`,
     );
