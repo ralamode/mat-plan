@@ -46,15 +46,32 @@ this chunk writes a value into a new column; chunk 9's writers do.
 `ALTER` as `kind`.
 
 - **Who sets it:** the server, never the request (ADR 0010 §5 rule 1: no origin taken from the
-  client). On the built-in weight column it is copied from `movements.load_basis` at write time; on
-  `added` it is `total` (spec D2, :1806: "ankle + wrist as one total"). `kind` is the person's label,
-  from the request.
+  client). `kind` is the person's label, from the request. The basis follows the number, never the
+  moment of arrival, so a stored weight always means what it meant where it came from
+  _(correctness CO-6)_:
+  - **a typed weight**, and a target saved in the builder, take `movements.load_basis` at write time;
+  - **a filled weight** (L2's `copied`, `prescribed` or `last`) takes the basis of the row it was
+    filled from, so a ✓ after a catalog correction never stores an old number under the new basis.
+    L9's reference is compared only on the same basis; a source with no basis (NULL, every row before chunk 9) gives NULL, never today's movement basis. Where the source's basis differs from the
+    movement's, chunk 9 decides whether the ✓ asks first; either way it owes a regression case: a
+    basis correction, then an empty ✓ that copies across it _(Codex)_;
+  - **an `added` weight** is `total` for a worn kind (`pack`, `vest`, `ankle`, `wrist`,
+    `ankle_wrist`; spec :1817, "ankle + wrist as one total"), and NULL for `held` or no label, which
+    states nothing _(CO-7)_.
+
+  ADR 0010 §5's main clause, that a write keeps the value it showed (`docs/decisions/0010-api-transports.md:147-153`),
+  is why an outbox may later carry the basis that was shown. That is chunk 9's and the API's to
+  settle; the column holds it either way.
+
 - **NULL means "not stated"**, on every row written before chunk 9's writers and on any non-mass
   quantity. A reader never guesses a basis for a NULL row from today's movement.
 - **Why stamp:** chunk 8's reviewed map will hold errors, and `CAT-4` corrects catalog fields later.
   If basis lives only on the movement, correcting a dumbbell row from `total` to `each_hand` silently
   halves or doubles every weight already logged against it, in the day page, in progress and in the
-  export. A stamp keeps what the person meant when they logged it. It costs nothing in (b)'s
+  export. A stamp keeps what the person meant when they logged it. The export already names the
+  slot of a worn weight (`packages/shared/src/csv/load.ts:72-75` writes `+8 (vest)`), so **chunk 9's
+  first writer that stores `kind` or `basis` does not merge without both in the export**, with the
+  inventory's §6 and the notice's export lines updated in the same PR _(privacy PR-2)_. It costs nothing in (b)'s
   `ALTER`, which already scans both tables for `kind`. Added later, it has no reliable backfill: the
   movement's basis at the time of each old row is not recorded anywhere.
 - **Alternative rejected:** basis on the movement only, with "a basis change is a new movement"
@@ -62,35 +79,61 @@ this chunk writes a value into a new column; chunk 9's writers do.
   and `CAT-4`'s corrections are exactly the edits that would not.
 - **The maintainer decides** before (b) opens: it is a data-model call on logged history. It is in
   this PR's `## Needs a decision`. If the answer is "movement only", (b) drops the `basis` column and
-  its two CHECKs, and nothing else in this plan moves.
+  its two CHECKs, `LOAD_BASES` moves to (c), and nothing else in this plan moves.
 
-**D2 — (a) stores the two new types; a named offered list keeps them out of the picker until chunk 9.**
+**D2 — (a) stores the two new types; a named offered list keeps them out of every way in until chunk 9.**
 `TRACKING_TYPES` is enumerated by the "+ New item" type select
 (`apps/web/components/program-builder/item-picker/item-picker.tsx:410`) and validated by
-`newItemSchema` through `trackingTypeSchema` (`packages/shared/src/program/program-shapes.ts:85`).
+`newItemSchema` through `trackingTypeSchema` (`packages/shared/src/program/program-shapes.ts:609`),
+which the public `newItem` action parses (`apps/web/app/programs/actions.ts:159`) before
+`findOrCreateTypedMovement` stores the type (`packages/db/src/writers/program/new-item.ts:77`).
 Widening it in (a) would offer `weight_distance` and `weight_time` at once, before any screen can log
 them. So (a) adds `OFFERED_TRACKING_TYPES` (the seven of today) beside `TRACKING_TYPES` in
-`packages/shared/src/movements.ts`, and both consumers switch to it. Chunk 9's K10 PR deletes it.
-_Alternative rejected:_ keep `TRACKING_TYPES` at seven and widen only the CHECK. The CHECK's parity
-proof (`verify/schema.ts:206`) pins it to the const both ways, and a second "stored" list beside it
-is the drift that proof exists to prevent.
+`packages/shared/src/movements.ts`. Chunk 9's K10 PR deletes it.
+
+- **What follows which list** _(db-safety DB-1, correctness CO-1, CO-3)_. What a person can create,
+  and what a fixture shows them, follows `OFFERED_TRACKING_TYPES`: the select, `newItemSchema`
+  (`:609`), and the fixtures and their "covers every type" tests (`CATALOG_FIXTURE`,
+  `packages/shared/src/catalog/catalog.test.ts:413`, which also feeds the fixture databases' pickers
+  through `apps/web/lib/dal/catalog-library.ts:21`; `everyTypeOnce`,
+  `packages/shared/src/program/fixtures/fixtures.test.ts:1556`; the design fakes,
+  `apps/web/app/design/program/fakes.test.ts:167`, `preview-registry.test.ts:209`). What can be
+  **stored or read** follows `TRACKING_TYPES`: the CHECK, the read shapes, and
+  `workoutDraftItemSchema.trackingType` (`program-shapes.ts:85`), which stays wide because after
+  chunk 8's retype a saved workout holds `weight_distance` items, and narrowing it would refuse that
+  save. The tests that iterate every stored type (`packages/shared/src/program/shapes.test.ts:98`,
+  `:204`, `:210`; `packages/db/src/writers/program/save-workout.test.ts:66`, `:144`) keep
+  `TRACKING_TYPES` and gain the two new rows.
+- **Proof on the server, not only the screen:** a `newItem` boundary test per new type (zod refusal,
+  no movement row), and a mutation that puts `newItemSchema` back on `trackingTypeSchema` (the test
+  goes red). K10's PR moves each "offered" consumer back to `TRACKING_TYPES` when it deletes the list,
+  so no test is narrowed for longer than the list exists.
+  _Alternative rejected:_ keep `TRACKING_TYPES` at seven and widen only the CHECK. The CHECK's parity
+  proof (`verify/schema.ts:206`) pins it to the const both ways, and a second "stored" list beside it
+  is the drift that proof exists to prevent.
 
 **D3 — `kind` and `basis` may be non-NULL only on a mass quantity.** `dimension` is a column of both
-quantity tables (`schema.ts:791`, `:1747`), so each table gets, per column, a member CHECK and a
+quantity tables (`schema.ts:792`, `:1748`), so each table gets, per column, a member CHECK and a
 dimension CHECK (`kind IS NULL OR dimension = 'mass'`). Two CHECKs, not one combined predicate, so
 `assertCheckCoversConst` reads the member list alone.
 
 **D4 — The weigh-in mode is a household column:** `households.weigh_ins_mode text NOT NULL DEFAULT
 'simple'` with a member CHECK from `WEIGH_INS_MODES` (K8). A constant default on PG 11+ is
 metadata-only, so no rewrite. It is a display setting (Simple shows one weigh-in a day, Detailed the
-four contexts), never an access rule, and never read with athlete kind or age (`ID-1` item 5).
-Whether it is a §1a personal column is the privacy lens's ruling (§ Privacy, below).
+four contexts), never an access rule, and never a permission input with athlete kind or age (`ID-1`
+item 5); L17 reads `profiles.kind` only to choose wording. It is the household-default half of
+`ID-1` item 4 (`docs/plan.md:387`: a per-athlete setting sits on the athlete with a household
+default): a later per-athlete override on `profiles` is additive, because (d) puts no key or index on
+the column _(privacy PR-5)_. It is personal (§ Privacy).
 
 **D5 — The weigh-in context CHECK is scoped to bodyweight rows.** `entries.context` is a general
 qualifier (`schema.ts:570`: "warmup/working/amrap"), so the CHECK is `metric_key IS DISTINCT FROM
 'bodyweight' OR context IS NULL OR context IN ('morning','pre-practice','post-practice','bedtime')`,
 literals in SQL (a const renders as `$1` in DDL; `schema.ts:653`). The unique index on
 `coalesce(context, 'morning')` (`schema.ts:657`) is unchanged: a new context is a new slot of it.
+Because the predicate also quotes `'bodyweight'`, `assertCheckCoversConst` (which reads every quoted
+token as a member, `packages/db/scripts/verify/harness.ts:303-308`) cannot pin it; § (d) names the
+proof that can _(DB-2, CO-4)_.
 
 **D6 — Each constant lands in the letter whose CHECK pins it**, never earlier, so the parity proof
 and the const always change together: `TRACKING_TYPES` and `OFFERED_TRACKING_TYPES` in (a);
@@ -105,15 +148,18 @@ assertion needs the writer that could break it.
 ## The shapes bar (sized here, built by the contract owner)
 
 The milestone (:1124–1128) asks this plan to size the step that hands lanes L and P their G1b
-fixtures. **About two PRs, the contract owner's, after (b) is seen applied and before chunk 9's
-first screen:**
+fixtures. **About two PRs, the contract owner's, before chunk 9's first screen,** each waiting for
+the letter whose constants it uses _(Codex P2)_:
 
-1. `builtInWeightSlot` in `TRACKING_TYPE_FIELDS` (K2: `primary` for `weight_reps`,
-   `weight_distance`, `distance`, `reps`; `load` for `weight_time`, `time_sets`, `duration`, `count`;
-   none for `check`), `DayItem`'s weight-column fields (`kind`, `basis`), and K8's thresholds.
-2. K10's new-item shape and its frozen map (:1199–1210), and the fixtures lanes L and P build on.
+1. **After (b) is seen applied:** `builtInWeightSlot` in `TRACKING_TYPE_FIELDS` (K2: `primary` for
+   `weight_reps`, `weight_distance`, `distance`, `reps`; `load` for `weight_time`, `time_sets`,
+   `duration`, `count`; none for `check`), `DayItem`'s weight-column fields (`kind`, `basis`), and
+   K8's thresholds.
+2. **After (d) is seen applied** (so (c)'s `LOAD_CLASSES` and (d)'s contexts and `WEIGH_INS_MODES`
+   exist): K10's new-item shape and its frozen map (:1199–1210), the weigh-in context and mode
+   fixtures, and the fixtures lanes L and P build on.
 
-Neither is a migration, so neither is in the queue; (c) does not wait for them.
+Neither is a migration, so neither is in the queue, and no letter waits for them.
 
 ## The queue
 
@@ -173,6 +219,8 @@ ALTER TABLE movements ADD CONSTRAINT movements_tracking_type_check CHECK (tracki
   ('check','count','reps','weight_reps','duration','time_sets','distance','weight_distance','weight_time'));
 ```
 
+- **Seen applied (M10):** the constraint keeps its name and stays valid, so M10 reads its text:
+  `pg_get_constraintdef` contains `weight_time` _(DB-5)_.
 - **Precedent:** `0032_cat3_a1_catalog_tables.sql:59-67`, the same drop-and-re-add under one lock
   with the same ignore and reason. Lock timeout `'2s'`: the day page reads `movements`.
 - **No `42703` window, no gate:** no column changes. The build may serve before the apply, because
@@ -181,23 +229,41 @@ ALTER TABLE movements ADD CONSTRAINT movements_tracking_type_check CHECK (tracki
 - **Proofs (`verify/schema.ts`):** the existing `assertCheckCoversConst('movements_tracking_type_check',
 TRACKING_TYPES)` (:206) now covers nine, both ways; an insert of each new type is accepted; the
   existing per-type loops (`verify/schema.ts:2024`, `verify/day.ts:257`) then cover them too.
-- **Mutations:** one drops `weight_time` from the CHECK (parity goes red); one keeps the old seven in
-  `schema.ts` (the drift guard and parity go red).
+- **Mutations** (each patches the migration SQL, as patches 43 and 44 do, because `db:verify` builds
+  from the migrations, never from `schema.ts`; _CO-5_): one drops `weight_time` from the CHECK
+  (parity goes red); one puts `newItemSchema` back on `trackingTypeSchema` (D2's `newItem` boundary
+  test goes red).
 - **Outside the queue's files, each a seam request through the board** (as chunk 1 (a) did for
-  `owed.test.ts`). A `Record<TrackingType, …>` or an exhaustive switch fails to compile without its
-  two new entries, found by `git grep` at `da7a9377`:
+  `owed.test.ts`). Three kinds, found by `git grep` at `da7a9377` and by the panel: a
+  `Record<TrackingType, …>` or exhaustive switch that fails to compile without its two entries; a
+  branch on one type that compiles and silently reads a retyped item differently _(CO-2)_; and a test
+  that compares a fixture with `TRACKING_TYPES` at runtime, which typecheck never names _(CO-1)_.
 
-  | File                                                                  | Owner          | Entry (a) adds                                                                                                                                   |
-  | --------------------------------------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
-  | `packages/shared/src/movements.ts:45`, `:73`                          | contract owner | the two members; their labels; `OFFERED_TRACKING_TYPES` (D2)                                                                                     |
-  | `packages/shared/src/program/pieces.ts:289`                           | contract owner | `weight_distance` = `distance`'s entry; `weight_time` = `time_sets`'s (K2: the measure stays where it is; the weight's slot is the shapes bar's) |
-  | `packages/shared/src/program/program-shapes.ts:85`                    | contract owner | `newItemSchema` takes `OFFERED_TRACKING_TYPES`                                                                                                   |
-  | `packages/shared/src/program/fixtures/build.ts:81`                    | contract owner | `PROTO_FIELD`: `dist` and `sec`                                                                                                                  |
-  | `apps/web/components/program-builder/item-picker/item-picker.tsx:410` | lane P         | the select maps `OFFERED_TRACKING_TYPES`                                                                                                         |
-  | `apps/web/components/program-builder/builder-text.ts:494`             | lane P         | two examples, copy the UX lens reads with chunk 9 (unseen until then)                                                                            |
-  | `apps/web/components/day/extra-values.ts:33`                          | lane L         | two cases, `distance`'s and `time_sets`'s answers                                                                                                |
+  **The rule for the new types until chunk 9:** `weight_distance` reads and stores exactly as
+  `distance` does, and `weight_time` as `time_sets`, so chunk 8's retype changes nothing a person sees
+  (C2, RG17: "read the same after the retype"). (a) adds a test that a `weight_distance` item's
+  prescribed text, field labels and extra fields equal a `distance` item's, and the same for
+  `weight_time` and `time_sets`.
 
-  If `pnpm typecheck` names another, (a) lists it in its PR and asks the board before editing it.
+  | File                                                                                                                                                                           | Owner          | Entry (a) adds                                                                                                                                   |
+  | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+  | `packages/shared/src/movements.ts:45`, `:73`                                                                                                                                   | contract owner | the two members; their labels; `OFFERED_TRACKING_TYPES` (D2)                                                                                     |
+  | `packages/shared/src/program/pieces.ts:289`                                                                                                                                    | contract owner | `weight_distance` = `distance`'s entry; `weight_time` = `time_sets`'s (K2: the measure stays where it is; the weight's slot is the shapes bar's) |
+  | `packages/shared/src/program/program-shapes.ts:609`                                                                                                                            | contract owner | `newItemSchema` takes `OFFERED_TRACKING_TYPES`; `:85` stays wide (D2)                                                                            |
+  | `packages/shared/src/program/prescribed-text.ts:65`                                                                                                                            | contract owner | the one-distance rule (`400 m`, not `1 × 400 m`) covers `weight_distance`; that text is stored (`log-row.ts:431`)                                |
+  | `packages/shared/src/catalog/catalog.test.ts:413`, `program/fixtures/fixtures.test.ts:1556`, `program/shapes.test.ts:98`, `:204`, `:210`, `program/prescribed-text.test.ts:34` | contract owner | per D2: fixture coverage follows `OFFERED_TRACKING_TYPES`; shape tests keep `TRACKING_TYPES` and gain two rows                                   |
+  | `packages/db/src/writers/program/save-workout.test.ts:66`, `:144`                                                                                                              | contract owner | two rows each                                                                                                                                    |
+  | `apps/web/app/design/program/fakes.test.ts:167`, `preview-registry.test.ts:209`                                                                                                | contract owner | follow `OFFERED_TRACKING_TYPES` (D2)                                                                                                             |
+  | `packages/shared/src/program/fixtures/build.ts:81`                                                                                                                             | contract owner | `PROTO_FIELD`: `dist` and `sec`                                                                                                                  |
+  | `apps/web/components/program-builder/item-picker/item-picker.tsx:410`                                                                                                          | lane P         | the select maps `OFFERED_TRACKING_TYPES`                                                                                                         |
+  | `apps/web/components/program-builder/builder-text.ts:494`, `:252`                                                                                                              | lane P         | two examples (copy the UX lens reads with chunk 9, unseen until then); `QUANTITY_WORDS` gives `weight_distance` `distance`'s word                |
+  | `apps/web/components/program-builder/workout-editor-screen.test.tsx:881`                                                                                                       | lane P         | two entries                                                                                                                                      |
+  | `apps/web/components/day/extra-values.ts:33`, `:52`                                                                                                                            | lane L         | two cases with `distance`'s and `time_sets`'s answers, in both switches (the second has a `default:`)                                            |
+  | `apps/web/components/day/row-parts.tsx:510`                                                                                                                                    | lane L         | `fixNoun` treats `weight_distance` as `distance`                                                                                                 |
+
+  If typecheck or the suite names another, (a) lists it in its PR and asks the board before editing
+  it. Before opening, the builder greps `TRACKING_TYPE.distance`, `TRACKING_TYPE.time_sets` and
+  `TRACKING_TYPES` again on the then-current `main`, since this list is dated.
   Each owner's guide (`program-contract.md`, `program-builder.md`, `day-page.md`) is touched only if
   `guides:check` asks.
 
@@ -205,8 +271,10 @@ TRACKING_TYPES)` (:206) now covers nine, both ways; an insert of each new type i
 
 ```sql
 -- Lock order: prescription_quantities, then entry_set_quantities. The ✓ reads the prescription's
--- quantities before it writes the set's (the builder cites the line in the writer at build time),
--- so this order cannot deadlock against a ✓ in flight.
+-- quantities (row-steps.ts:173-184, from log-row.ts:316) before it writes the set's (log-row.ts:604),
+-- and Change does the same (amend-row.ts:90, then :112), so this order cannot deadlock against
+-- either. Household erasure takes them in the other order (erasure/graph.ts:347, :383): no erasure
+-- runs during this apply (merge checklist).
 LOCK TABLE prescription_quantities, entry_set_quantities IN ACCESS EXCLUSIVE MODE;
 ALTER TABLE prescription_quantities
   ADD COLUMN kind text,
@@ -216,39 +284,51 @@ ALTER TABLE prescription_quantities
   ADD CONSTRAINT prescription_quantities_kind_mass_check CHECK (kind IS NULL OR dimension = 'mass'),
   ADD CONSTRAINT prescription_quantities_basis_check CHECK (basis IN ('total','each_hand','each_side')),
   ADD CONSTRAINT prescription_quantities_basis_mass_check CHECK (basis IS NULL OR dimension = 'mass');
--- …and the same four on entry_set_quantities.
+-- …and the same four on entry_set_quantities. Each ADD CONSTRAINT carries, directly above it:
+-- Every row is NULL in the column it checks, scanned under the lock above.
+-- squawk-ignore constraint-missing-not-valid
 ```
 
 - **Nullable, no default.** Every existing row, and every insert from G1a's writers, stores NULL,
   which passes each CHECK. Each CHECK scans a column that is NULL on every row (M13's sizes), under the
-  lock, so no NOT VALID step is needed (Squawk may still ask; the ignore and its reason as in (a)).
+  lock, so no NOT VALID step is needed (precedent `0033`'s columns on the same tables, `:43-52`).
 - **The slots need no DDL.** `load` and `added` are appended to `QUANTITY_SLOT_CODES`
   (`packages/shared/src/quantity-slots.ts:26`), at the end (array order ranks fields, `workout.ts:103`),
   with `mass` only in `QUANTITY_SLOT_DIMENSIONS_BY_CODE` (:55) and labels in `QUANTITY_SLOT_LABELS`
   (:35). The seed inserts the two `quantity_slots` rows `ON CONFLICT DO NOTHING` (`seed.ts:349`), on
   the same push, after the migrate. `MAX_QUANTITIES` (`pieces.ts:202`) follows the array, five to
-  seven.
+  seven. **Seen applied** also reads `SELECT count(*) FROM quantity_slots WHERE code IN
+('load','added');` = 2, after `db:seed` (`.github/workflows/migrate.yml:105-106`), which M10's
+  catalog read does not see _(DB-5)_.
 - **Inert until chunk 9:** both writers' pairing checks refuse a slot that is not the type's
-  (`writers/program/save-workout.ts:59`, `writers/day/row-steps.ts:98`), so no request can store
-  `load`, `added`, `kind` or `basis` yet.
-- **A1 (M11) first.** No app writer writes `vest`, `ankle` or `wrist` (only `verify.ts` fixtures do),
-  so the count is expected to be 0. If it isn't, (b)'s PR maps those rows (a guarded correction, its
-  own PR, before (b) merges) so no set later shows two `added` values.
-- **Lock timeout `'2s'`:** both tables are on the ✓ and the builder save. Promotion gate.
+  (the request guard `packages/shared/src/program/pieces.ts:497-498` and
+  `writers/program/save-workout.ts:59-65`), so no request can store `load`, `added`, `kind` or
+  `basis` yet.
+- **A1 (M11) before (b) opens.** No app writer writes `vest`, `ankle` or `wrist` (only `verify.ts`
+  fixtures do), so the counts are expected to be 0. K2 leaves the old slots as they are, and a mapping
+  could not run before (b) anyway (it needs the `added` slot and `kind`; _DB-4, CO-8_). So a nonzero
+  count is not a correction: it becomes a reader rule chunk 9 owes before its first reader of
+  `added`, stated in chunk 9's plan, so one set never shows two `added` values.
+- **Lock timeout `'2s'`:** both tables are on the ✓ and the builder save. Promotion gate, and the
+  merge checklist adds "no household or athlete erasure runs during the apply".
 - **Schema:** the two columns on both tables, each CHECK's literals mirroring `WEIGHT_KINDS` and
   `LOAD_BASES` (new, `packages/shared/src/quantity-slots.ts`, with zod enums and types).
 - **Proofs:** `columnsOf` for the four columns; `assertCheckCoversConst` for the four member CHECKs
   against their consts; `expectRejectedBy` for an unknown kind, an unknown basis, and a `kind` and a
   `basis` on a `length` quantity, on each table; an insert that omits both stores NULL; the two new
   `quantity_slots` rows exist with `mass` only.
-- **Mutations:** one drops a member from `entry_set_quantities_kind_check` (parity red); one drops
-  `prescription_quantities_basis_mass_check` (a basis on a length is accepted); one gives `added` a
-  `length` dimension in the const (the seed's slot rows and the slot proof go red).
+- **Mutations** (migration SQL or the const, never `schema.ts` alone): one drops a member from
+  `entry_set_quantities_kind_check` (parity red); one drops `prescription_quantities_basis_mass_check`
+  (a basis on a length is accepted); one gives `added` a `length` dimension in the const (the slot
+  proof goes red).
 
 ### (c) `beta1_g1b_7c_load_class_basis` — `movements.load_class` and `movements.load_basis` (K3)
 
 ```sql
 LOCK TABLE movements IN ACCESS EXCLUSIVE MODE;
+-- Both CHECKs scan columns that are NULL on every row, under the lock above (a few hundred rows, M13).
+-- Each ADD CONSTRAINT is split into its own statement in the generated file, with this directly above:
+-- squawk-ignore constraint-missing-not-valid
 ALTER TABLE movements
   ADD COLUMN load_class text,
   ADD COLUMN load_basis text,
@@ -264,17 +344,23 @@ ALTER TABLE movements
 - **Set once, like a type** (spec :1327). The append-only check that enforces it on the catalog is
   chunk 8's (C3), not this letter's.
 - **Lock timeout `'2s'`; promotion gate** (`42703` on `findOrCreateTypedMovement` in the window).
+  M13 is re-run before (c) opens.
 - **Schema / consts:** `LOAD_CLASSES` (new, `packages/shared/src/movements.ts`); the basis CHECK reuses
   `LOAD_BASES` from (b).
 - **Proofs:** `columnsOf`; both CHECKs' parity; an unknown class and basis refused; an insert that
   omits both stores NULL.
-- **Mutations:** one drops a member from `movements_load_class_check`; one adds a `DEFAULT` in
-  `schema.ts` (only the insert-omits proof sees it).
+- **Mutations:** one drops a member from `movements_load_class_check` in the migration (parity red);
+  one adds `DEFAULT 'calisthenics'` to `load_class` in the migration (the `columnCatalogShape` proof
+  of a NULL default goes red; a `schema.ts`-only default would be invisible, since drizzle sends
+  `default` for an omitted column, _CO-5_).
 
 ### (d) `beta1_g1b_7d_weigh_in_contexts` — the context CHECK, NOT VALID, and the household mode (K8)
 
 ```sql
--- Lock order: households, then entries (a weigh-in's writer reads its household scope first).
+-- Lock order: households, then entries, the order household erasure takes them
+-- (erasure/erase.ts:484-489). The weigh-in writer locks neither table explicitly.
+-- The households CHECK scans a handful of rows, under the lock above.
+-- squawk-ignore constraint-missing-not-valid
 LOCK TABLE households, entries IN ACCESS EXCLUSIVE MODE;
 ALTER TABLE households ADD COLUMN weigh_ins_mode text NOT NULL DEFAULT 'simple'
   CONSTRAINT households_weigh_ins_mode_check CHECK (weigh_ins_mode IN ('simple','detailed'));
@@ -288,17 +374,32 @@ ALTER TABLE entries ADD CONSTRAINT entries_bodyweight_context_check CHECK (
 - **The constant default** on `households` is metadata-only (PG 11+), and the CHECK it carries scans a
   handful of rows.
 - **Consts:** `BODYWEIGHT_CONTEXTS` (`packages/shared/src/bodyweight.ts:27`) gains `pre-practice`,
-  `post-practice` and `bedtime`, V1-32's spelling, which the CSV's `context` column already writes.
+  `post-practice` and `bedtime`, V1-32's spelling (the export writes `context` empty today,
+  `packages/shared/src/csv/bodyweight.ts:40`).
   Only its own test reads it today, so the widening offers nothing. `DEFAULT_BODYWEIGHT_CONTEXT` stays
   `'morning'`. `WEIGH_INS_MODES` (new, same file).
 - **The seed never names `weigh_ins_mode`:** the default sets it, as `synthetic`'s rule has it
   (`schema.ts:164`).
-- **Lock timeout `'2s'`; promotion gate** (`42703` on a household insert in the window).
-- **Proofs:** `columnsOf` for the mode (NOT NULL, default `'simple'`); both CHECKs' member parity;
-  a bodyweight row with `context = 'evening'` refused by name; a non-bodyweight row with any context
-  accepted; `convalidated = false` on the new CHECK (the catalog state (e) flips).
-- **Mutations:** one drops `bedtime` from the CHECK (parity red); one drops the `metric_key` arm (a
-  `warmup` on a set row is refused, so the accept proof goes red).
+- **Lock timeout `'2s'`; promotion gate** (`42703` on a household insert in the window). M13 is
+  re-run before (d) opens.
+- **Existing proofs that insert the row (d) forbids** _(DB-3)_: `packages/db/scripts/verify.ts:2792`
+  and `:3039`, and `packages/db/scripts/verify/single-values.ts:393`, write a bodyweight row with
+  `context: 'evening'`. A NOT VALID CHECK checks new rows, so each moves to `'bedtime'` in (d)
+  (`verify/single-values.ts` is a seam request).
+- **Proofs:** `columnCatalogShape` for the mode (text, NOT NULL, default `'simple'`; `columnsOf` reads
+  names and types only, _Codex P2_); the mode CHECK's parity with
+  `assertCheckCoversConst`; the context CHECK's member parity read from its `ARRAY[…]` list alone, by a text
+  sibling of `assertCheckCoversIntConst` (`packages/db/scripts/verify/schema.ts:451`, the queue's own
+  file), and `'bodyweight'` pinned separately against `SEED_METRIC_KEYS.bodyweight`, plus each context
+  accepted on a bodyweight row by behaviour _(DB-2, CO-4, Codex)_; a bodyweight row with `context = 'noon'` refused by name; a
+  non-bodyweight row with any context accepted; `convalidated = false` on the new CHECK.
+- **Mutations** (migration SQL): one drops `bedtime` from the CHECK (parity and the accept proof go
+  red); one drops the `metric_key` arm (a `warmup` on a set row is refused, so its accept proof goes
+  red); one adds `'evening'` to the migration's member list (the array parity goes red).
+- **Dark until chunk 9** _(privacy PR-1)_: `weigh_ins_mode` is never read into `HouseholdScope`, a
+  Sentry tag or Clerk metadata. (d) adds a dark test beside `apps/web/lib/household-synthetic-is-dark.test.ts`
+  (`household-weigh-ins-mode-is-dark.test.ts`, a seam request) that fails on any reader outside the
+  schema; chunk 9's settings PR narrows it to its one reader.
 
 ### (e) `beta1_g1b_7e_validate_weigh_in_contexts` — its VALIDATE
 
@@ -315,34 +416,43 @@ ALTER TABLE entries VALIDATE CONSTRAINT entries_bodyweight_context_check;
 ## Privacy
 
 Each new column on a `HOUSEHOLD_GRAPH` table must appear in `docs/privacy/data-inventory.md` §1a,
-because O4's test (`packages/db/src/privacy-inventory.test.ts`) admits only surrogate and structural
-keys to its non-personal list. `docs/privacy/` is the erasure lane's, so each line is a seam request
-through the board, landing in the letter's own PR:
+because O4's test (`packages/db/src/privacy-inventory.test.ts:180-195`) admits only surrogate and
+structural keys to its non-personal list; all four tables are in the graph
+(`packages/db/src/erasure/graph.ts:347`, `:383`, `:414`, `:420`). The privacy lens ruled every column
+personal. A column no writer stores yet is registered as chunk 1 registered its own
+(`beta1-g1-chunk-1-migrations.md:424-426`): a §1a line, a §2 row, a §6 line, and a re-review trigger
+3 entry naming what the first writer owes _(PR-4)_. `docs/privacy/` is the erasure lane's, so each
+is a seam request through the board, landing in the letter's own PR:
 
-| Letter | Columns                                 | Proposed §1a reading (the privacy lens rules)                                                                                  |
-| ------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
-| (b)    | `kind`, `basis` on both quantity tables | Part of the logged or prescribed weight: how a load was carried. Same row as the quantity's value; erased and exported with it |
-| (c)    | `movements.load_class`, `load_basis`    | On a household's own item, part of what the household wrote about it. Catalog rows are not household data                      |
-| (d)    | `households.weigh_ins_mode`             | A household setting. Whether "Detailed" says something about an athlete's weight cut is the lens's call                        |
+| Letter | Columns                                 | Proposed §1a reading (the privacy lens rules)                                                                                                                                                                                                                                                                                                                                                |
+| ------ | --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| (b)    | `kind`, `basis` on both quantity tables | Part of the logged or prescribed weight: how a load was carried. Same row as the quantity's value, erased with it. Trigger 3: the first writer adds both to the export (D1)                                                                                                                                                                                                                  |
+| (c)    | `movements.load_class`, `load_basis`    | On a household's own item, part of what the household wrote about it (low sensitivity). Catalog rows are not household data                                                                                                                                                                                                                                                                  |
+| (d)    | `households.weigh_ins_mode`             | Whether the group logs weigh-ins around practice and at bedtime. In a group with one 13–17 athlete it is about that athlete, and it stays on the household after that athlete's erasure. A §2 row and the dark test, as `households.synthetic` has (`data-inventory.md:1022`, `:827`)                                                                                                        |
+| (d)    | `entries.context`, three new values     | Already a §1a column, so O4 does not see the change. Several weigh-ins a day around practice and sleep make a 13–17's within-day change derivable, which the notice does not say today (`docs/privacy/notice.md:55`, `:168-174`). Trigger 3 names what chunk 9 owes the notice before a second context is stored; `V1-32`'s youth-safety item (`docs/plan.md:3552-3555`) is the row _(PR-3)_ |
 
-- **Nothing new leaves the app.** No export reads a new column in this chunk. `export-month.ts`
-  reads quantities; whether `kind` and `basis` join the export is decided by chunk 9's writer PR,
-  which stores the first value. Nothing stored here before then.
+- **Nothing new leaves the app.** No export reads a new column in this chunk, and no new column
+  holds a value before chunk 9. A failed insert in a `42703` window reaches Sentry without values
+  (`apps/web/lib/sentry-scrub.ts:26-31`, `:107`). Chunk 9's first writer of `kind` or `basis` carries
+  both into the export (D1).
+- **L17** holds by vacuity: no weigh-in words are added here. The new contexts' labels go to the copy
+  deck under L17's test in chunk 9, never into `packages/shared/src/bodyweight.ts` _(PR-6)_.
 - **Erasure:** no new table. Every new column sits on a row the erasure graph already deletes.
 
 ## Maintainer steps (routed through the board)
 
 Read-only against production. **Prerequisites:** `psql` 15 or later (`brew install libpq`, then
 `export PATH="/opt/homebrew/opt/libpq/bin:$PATH"`), and the direct production string from the
-password manager entry the runbooks name. Each statement ends with `;`. Results go in the PR named,
-counts only.
+password manager entry the runbooks name. Each statement ends with `;`. Results go in the PR named:
+M11 and M12 as counts (expected 0), M13 as magnitudes only ("under 1,000"), never exact production
+row counts, which in a public repo describe one family's logging.
 
-| Id  | When                                    | What                                                                                                                                                                                                                                                                                                                                                                                                            |
-| --- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| M10 | After every apply                       | Chunk 1's catalog read, for the letter's column or constraint (`information_schema.columns`, `pg_constraint` with `convalidated`)                                                                                                                                                                                                                                                                               |
-| M11 | Before (b) opens (assumption A1)        | `SELECT 'entry_set_quantities' AS t, slot, count(*) AS all_rows, count(*) FILTER (WHERE deleted_at IS NULL) AS live FROM entry_set_quantities WHERE slot IN ('vest','ankle','wrist') GROUP BY slot UNION ALL SELECT 'prescription_quantities', slot, count(*), count(*) FILTER (WHERE deleted_at IS NULL) FROM prescription_quantities WHERE slot IN ('vest','ankle','wrist') GROUP BY slot;` Expected: no rows |
-| M12 | Before (d) opens, and before (e) merges | `SELECT count(*) FROM entries WHERE metric_key = 'bodyweight' AND context IS NOT NULL AND context NOT IN ('morning','pre-practice','post-practice','bedtime');` Expected: 0                                                                                                                                                                                                                                     |
-| M13 | Before (a) opens; re-run before (b)     | `SELECT (SELECT count(*) FROM movements) AS movements, (SELECT count(*) FROM entry_set_quantities) AS quantities, (SELECT count(*) FROM prescription_quantities) AS prescribed, (SELECT count(*) FROM entries) AS entries, (SELECT count(*) FROM households) AS households;` The lock estimates above rest on these                                                                                             |
+| Id  | When                                          | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| --- | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| M10 | After every apply                             | Chunk 1's catalog read, for the letter's column or constraint (`information_schema.columns`, `pg_constraint` with `convalidated`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| M11 | Before (b) opens (assumption A1)              | `SELECT 'entry_set_quantities' AS t, slot, count(*) AS all_rows, count(*) FILTER (WHERE deleted_at IS NULL) AS live FROM entry_set_quantities WHERE slot IN ('vest','ankle','wrist') GROUP BY slot UNION ALL SELECT 'prescription_quantities', slot, count(*), count(*) FILTER (WHERE deleted_at IS NULL) FROM prescription_quantities WHERE slot IN ('vest','ankle','wrist') GROUP BY slot;` Expected: no rows. Then the hazard itself: `SELECT count(*) FROM (SELECT entry_set_id FROM entry_set_quantities WHERE slot IN ('vest','ankle','wrist') AND deleted_at IS NULL GROUP BY entry_set_id HAVING count(*) > 1) s;` Expected: 0 |
+| M12 | Before (d) opens, and before (e) merges       | `SELECT count(*) FROM entries WHERE metric_key = 'bodyweight' AND context IS NOT NULL AND context NOT IN ('morning','pre-practice','post-practice','bedtime');` Expected: 0                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| M13 | Before (a) opens; re-run before (b), (c), (d) | `SELECT (SELECT count(*) FROM movements) AS movements, (SELECT count(*) FROM entry_set_quantities) AS quantities, (SELECT count(*) FROM prescription_quantities) AS prescribed, (SELECT count(*) FROM entries) AS entries, (SELECT count(*) FROM households) AS households;` The lock estimates above rest on these                                                                                                                                                                                                                                                                                                                    |
 
 No restore branch is owed: no letter rewrites or backfills a row.
 
@@ -353,8 +463,10 @@ No restore branch is owed: no letter rewrites or backfills a row.
   leaves a clean tree; Squawk on the new file. CI runs the rest, including the `migrate-upgrade` job.
 - **After adding a verify block,** run `db:mutations` on every existing patch whose target file the
   block reads (Beta 1 lessons, #1083).
-- **(a):** `pnpm typecheck` across the four projects proves the seam list complete; the picker's own
-  test proves the select still offers seven.
+- **(a):** typecheck across the four projects and the full suite find the seam list's compile and
+  runtime members; the read-the-same test (§ (a)) covers the branches neither would; the `newItem`
+  boundary test proves the server refuses the new types, and the picker's own test that the select
+  offers seven.
 - **No writer behaviour is tested here.** Chunk 9's writers test what they store.
 
 ## Risks / rollback
@@ -388,16 +500,34 @@ row uses it. (e) is undone by a forward migration dropping the CHECK.
 
 ## Review-response log (adversarial panel)
 
-_Filled in by the panel round: db-safety, privacy and correctness on Fable, and one Codex read on
-the plan text (board rule/codex-reviews), each finding with its verdict._
+### Round 1 (at `c5300e88`): db-safety, privacy and correctness on Fable, and one Codex read
+
+Counts: db-safety P0 0 · P1 3 · P2 4; privacy P0 0 · P1 2 · P2 4; correctness P0 0 · P1 6 · P2 2;
+Codex P0 0 · P1 6 · P2 4. Every P1 was checked against `main` before a fix; each holds. Several were
+raised by more than one reader, shown on one row.
+
+| Finding                                                                                                                                                                                                                                                                   | Raised by                           | Verdict  | Where it is fixed                                                                   |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- | -------- | ----------------------------------------------------------------------------------- |
+| D2 named `workoutDraftItemSchema` (`:85`), not `newItemSchema` (`:609`); a UI test was its only proof                                                                                                                                                                     | DB-1, CO-3, Codex 1                 | holds P1 | D2: what follows which list; the `newItem` boundary test and its mutation           |
+| The context CHECK quotes `'bodyweight'`, so the parity helper cannot pass                                                                                                                                                                                                 | DB-2, CO-4, Codex 2                 | holds P1 | D5, § (d) proofs: a text sibling of `assertCheckCoversIntConst`                     |
+| Three proofs insert `context: 'evening'`, which (d) forbids                                                                                                                                                                                                               | DB-3, Codex 3                       | holds P1 | § (d): moved to `'bedtime'`                                                         |
+| `'detailed'` is personal and needs a dark column's handling                                                                                                                                                                                                               | PR-1                                | holds P1 | § Privacy, § (d): §1a wording, §2 row, trigger 3, the dark test                     |
+| The table promised an export the plan deferred; the CSV already names the slot                                                                                                                                                                                            | PR-2                                | holds P1 | D1: chunk 9's first writer carries both into the export                             |
+| Runtime tests compare fixtures with `TRACKING_TYPES`; typecheck cannot find them                                                                                                                                                                                          | CO-1, Codex 5                       | holds P1 | D2's list rule; § (a) seam table                                                    |
+| Branches on one type silently read a retyped carry differently                                                                                                                                                                                                            | CO-2                                | holds P1 | § (a): the read-the-same rule, its test, four more rows                             |
+| Two mutations edit only `schema.ts`, which `db:verify` never reads                                                                                                                                                                                                        | CO-5, Codex 4                       | holds P1 | § (a), (c) mutations patch the migration SQL                                        |
+| A filled weight stamped from the movement changes meaning after a correction                                                                                                                                                                                              | CO-6, Codex 6                       | holds P1 | D1: the basis follows the number; NULL sources stay NULL; chunk 9's regression case |
+| P2s: A1's remedy order; M10 for (a) and (b); lock-order reasons; window list, Squawk reasons, cites; `entries.context` row; §2/§6/trigger 3; `ID-1` item 4; L17; `added` basis; per-set hazard count; `columnCatalogShape`; the shapes bar's dependencies; M13 magnitudes | DB-4–7, PR-3–6, CO-7–8, Codex P2 ×4 | folded   | Each in the section it names; re-checked with the P1 fixes                          |
+
+Tech-debt: filed 0 · folded 14 · repeated 0.
 
 ### `ID-1`'s six keep-open items
 
-| #   | Item                                                 | Verdict                                                                                                  |
-| --- | ---------------------------------------------------- | -------------------------------------------------------------------------------------------------------- |
-| 1   | The principal is a login, never a profile            | Holds: no column names a login or a profile                                                              |
-| 2   | Every access decision via `getHouseholdScope()`      | Holds: no DAL here                                                                                       |
-| 3   | Two memberships is a Beta 0 invariant, not the model | Holds: nothing relies on one household per person                                                        |
-| 4   | Nothing pins an athlete to a household               | Holds: no new household-keyed athlete data; the weigh-in mode is on the household, keyed by nothing else |
-| 5   | No age-based permission logic                        | Holds: the mode is never read with athlete kind or age                                                   |
-| 6   | Household roles stay a shared const plus a CHECK     | Holds: no role is added                                                                                  |
+| #   | Item                                                 | Verdict                                                                                                                                                                                                               |
+| --- | ---------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | The principal is a login, never a profile            | Holds: no column names a login or a profile                                                                                                                                                                           |
+| 2   | Every access decision via `getHouseholdScope()`      | Holds: no DAL here                                                                                                                                                                                                    |
+| 3   | Two memberships is a Beta 0 invariant, not the model | Holds: nothing relies on one household per person                                                                                                                                                                     |
+| 4   | Nothing pins an athlete to a household               | Holds: no new household-keyed athlete data. The weigh-in mode is the household-default half of a per-athlete setting (`docs/plan.md:387`); a `profiles` override later is additive, as (d) puts no key or index on it |
+| 5   | No age-based permission logic                        | Holds: the mode is no permission input; L17 reads `profiles.kind` for wording only (chunk 9)                                                                                                                          |
+| 6   | Household roles stay a shared const plus a CHECK     | Holds: no role is added                                                                                                                                                                                               |
