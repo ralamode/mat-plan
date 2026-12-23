@@ -4285,9 +4285,12 @@ that adds that refusal retires or rewrites this section.
 ### Steps
 
 1. **Pull `main`** in the main checkout (`git pull --ff-only origin main && pnpm install`), so the
-   corrections you run are the merged ones. Do it again at the start of steps 5 and 7, and check this
-   section is still on `main`: if `create-household` refuses by then, this path has ended.
-2. **Admit the address.** Read the database string, the address and the Clerk key, one line each:
+   corrections you run are the merged ones. Do it again at the start of steps 5 and 7. At step 5,
+   check this section is still on `main`: if `create-household` refuses by then, this path has
+   ended. Step 7 runs whenever step 5 printed `created`, since its own section stays.
+2. **Admit the address.** Read the database string, the address and the Clerk key. Paste these
+   **one line at a time**, pressing Enter after each, then the value at the blank prompt: pasted as
+   a block, `read -s` reads nothing and the variable stays empty.
 
    ```bash
    read -rs PROD_DB
@@ -4322,6 +4325,7 @@ that adds that refusal retires or rewrites this section.
 
    Check the `target:` line names production's direct host before `--apply`. The output is counts and
    positions only, never the id, so the check that it is the right account is yours, at step 4.
+   Then `unset ids PROD_DB`: step 6 waits on the adult.
 
    | The line says                                                                                                | It means, and next                                                                                                                                                  |
    | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
