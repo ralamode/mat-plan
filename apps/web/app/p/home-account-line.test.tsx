@@ -50,6 +50,10 @@ vi.mock('@/components/theme/theme-toggle', () => ({ ThemeToggle: () => null }));
 vi.mock('./add-athlete-tile', () => ({ AddAthleteTile: () => null }));
 
 import { HOUSEHOLD_DEFAULT_NAME, PROFILE_KIND } from '@mat-plan/shared';
+import {
+  AUDIENCE_STATEMENT_WORDING,
+  CURRENT_AUDIENCE_STATEMENT_VERSION,
+} from '@mat-plan/shared/values';
 import { setupHouseholdSchema } from '@mat-plan/shared/program/writes';
 
 import { NO_HOUSEHOLD_COPY, ONBOARDING_COPY } from '@/components/onboarding/onboarding-copy';
@@ -148,15 +152,20 @@ describe('Home shows household setup only to an invited adult with no group', ()
     expect((await generateMetadata()).title).toBe(ONBOARDING_COPY.setup.heading);
   });
 
-  it('Create sends the page’s own clientId and the name to the real action', async () => {
+  it('Create sends the page’s own clientId, the name and the ticked 13+ statement to the real action', async () => {
     setupHouseholdAction.mockResolvedValueOnce({ ok: true, existed: false });
     await home({ address: LIVE_ADDRESS, eligible: true });
+    const statement = AUDIENCE_STATEMENT_WORDING[CURRENT_AUDIENCE_STATEMENT_VERSION].text;
+    fireEvent.click(screen.getByRole('checkbox', { name: statement }));
     fireEvent.click(screen.getByRole('button', { name: ONBOARDING_COPY.setup.create }));
     await waitFor(() => expect(replace).toHaveBeenCalledWith(ADD_ATHLETE_PATH));
     expect(setupHouseholdAction).toHaveBeenCalledTimes(1);
     const sent: unknown = setupHouseholdAction.mock.calls[0]?.[0];
     expect(setupHouseholdSchema.safeParse(sent).success).toBe(true);
-    expect(sent).toMatchObject({ name: HOUSEHOLD_DEFAULT_NAME });
+    expect(sent).toMatchObject({
+      name: HOUSEHOLD_DEFAULT_NAME,
+      audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
+    });
   });
 
   it('no group and no eligible invitation: the no-group state, with no setup form', async () => {

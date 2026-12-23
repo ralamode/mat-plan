@@ -158,11 +158,11 @@ describe('SetupScreen', () => {
     });
   });
 
-  it('not linked navigates home, where the page says no household and offers Sign out', async () => {
+  it('not linked is a full load home, where the page says no household and offers Sign out', async () => {
     mount(answering(SETUP_RESULTS.notLinked));
     send();
-    await waitFor(() => expect(replace).toHaveBeenCalledWith(APP_HOME_PATH));
-    expect(fullLoad).not.toHaveBeenCalled();
+    await waitFor(() => expect(fullLoad).toHaveBeenCalledWith(APP_HOME_PATH));
+    expect(replace).not.toHaveBeenCalled();
   });
 
   it('not found is a full load, and the button stays pending so that clientId is never sent again', async () => {
