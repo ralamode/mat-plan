@@ -11,7 +11,8 @@ import { MAX_HOUSEHOLD_ATHLETES } from '@mat-plan/shared';
 
 import { clerkIsConfigured } from '@/lib/clerk';
 import { sessionBypassUserId } from '@/lib/env';
-import { E2E_HOUSEHOLD_ATHLETES, SIGN_IN_PATH } from '@/lib/constants';
+import { E2E_HOUSEHOLD_ATHLETES } from '@/lib/constants';
+import { signInPathReturningTo, type SignInReturnPath } from '@/lib/sign-in-return';
 
 /**
  * THE principal for this request, and the two refusals built on it (AUTH-1 1c-1); plus
@@ -168,9 +169,12 @@ export async function sessionUserOrNull(): Promise<{ userId: string } | null> {
  * It mirrored `requireGatedPage()`'s shape exactly, which is what made `1c-3` a symbol swap at the
  * call sites rather than a reshaping of them, and `1d` a deletion rather than a rewrite. ✅ Both have
  * happened; that helper no longer exists.
+ *
+ * `returnTo` brings the person back to this page after they sign in. Pass a constant from
+ * `SIGN_IN_RETURN_PATHS` (`lib/sign-in-return.ts`), never anything from the request.
  */
-export async function requireSession(): Promise<{ userId: string }> {
+export async function requireSession(returnTo?: SignInReturnPath): Promise<{ userId: string }> {
   const user = await getCurrentUser();
-  if (!user) redirect(SIGN_IN_PATH);
+  if (!user) redirect(signInPathReturningTo(returnTo));
   return user;
 }
