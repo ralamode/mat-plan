@@ -2077,6 +2077,8 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   [docs/plans/beta1-g1-p2b-move-back.md](./plans/beta1-g1-p2b-move-back.md).
   Chunk 2w's plan (the contract owner's G1a writers, in thirteen PRs):
   [docs/plans/beta1-g1-chunk-2w-writers.md](./plans/beta1-g1-chunk-2w-writers.md).
+  Chunk 9's plan (lanes L and P, the G1b weights screens):
+  [docs/plans/beta1-g1b-chunk-9-weights-screens.md](./plans/beta1-g1b-chunk-9-weights-screens.md).
 
 <a id="invite-1"></a>
 
