@@ -2,6 +2,7 @@ import { MONDAY_FIRST } from '@mat-plan/shared';
 import { describe, expect, it } from 'vitest';
 
 import {
+  daySaid,
   formatDayLong,
   lastDayText,
   isIanaTimeZone,
@@ -9,6 +10,7 @@ import {
   localMinutesSinceMidnight,
   localWeekStartIso,
   minutesToClock,
+  onDaySaid,
   onDayText,
   weekdayName,
 } from './date';
@@ -193,6 +195,20 @@ describe('onDayText', () => {
     expect(onDayText('2026-11-14', '2026-11-14')).toBe('today');
     // 2026-11-10 is a Tuesday; the runtime's zone never enters (UTC-anchored).
     expect(onDayText('2026-11-10', '2026-11-14')).toBe('on Tue, Nov 10');
+  });
+});
+
+describe('daySaid and onDaySaid', () => {
+  // Year's end, so tomorrow is the next calendar day and not the next number in the month.
+  const today = '2026-12-31';
+  it.each([
+    ['today', '2026-12-31', 'today', 'today'],
+    ['tomorrow', '2027-01-01', 'tomorrow', 'tomorrow'],
+    ['yesterday', '2026-12-30', 'Wed, Dec 30', 'on Wed, Dec 30'],
+    ['two days ahead', '2027-01-02', 'Sat, Jan 2', 'on Sat, Jan 2'],
+  ])('%s: "on" goes before a date only', (_when, day, said, onSaid) => {
+    expect(daySaid(day, today)).toBe(said);
+    expect(onDaySaid(daySaid(day, today))).toBe(onSaid);
   });
 });
 
