@@ -7,7 +7,14 @@ import {
   type MoveWorkoutRefusal,
 } from '@mat-plan/shared';
 
-import { formatDayShort, weekdayName } from '@/lib/date';
+import {
+  daySaid as moveDaySaid,
+  formatDayShort,
+  onDaySaid,
+  TODAY_SAID,
+  TOMORROW_SAID,
+  weekdayName,
+} from '@/lib/date';
 import { formatList } from '@/lib/i18n/plural';
 
 import { startingNamesText } from './builder-text';
@@ -82,22 +89,8 @@ export function moveDayLabel(day: string, today: string): string {
   return formatDayShort(day);
 }
 
-const TODAY_SAID = 'today';
-const TOMORROW_SAID = 'tomorrow';
-
-/** A day inside a sentence: "today", "tomorrow", or the date. */
-export function moveDaySaid(day: string, today: string): string {
-  if (day === today) return TODAY_SAID;
-  if (day === addDays(today, 1)) return TOMORROW_SAID;
-  return formatDayShort(day);
-}
-
-/**
- * A said day where English puts "on" before a date only: "is back today", "is back on Tue, Nov 17"
- * (never "on today"). Takes `moveDaySaid`'s answer, since most lines get their days already said.
- */
-export const onDaySaid = (said: string) =>
-  said === TODAY_SAID || said === TOMORROW_SAID ? said : `on ${said}`;
+/** How a move's lines say a day: `lib/date.ts`'s one rule, shared with the day page's move line. */
+export { moveDaySaid, onDaySaid };
 
 /** The sheet's fixed words (the accepted prototype's `move.*`, adapted to a two-week window). */
 export const MOVE_SHEET_COPY = {
