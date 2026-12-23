@@ -50,6 +50,7 @@ import {
   type ProgramView,
   type RowRefusal,
   type RowResult,
+  isCurrentAudienceStatement,
   type SetupActions,
   type TrackingType,
   type SetupRefusal,
@@ -1410,6 +1411,11 @@ export type FakeSetupState = {
   admission: 'create' | SetupRefusal;
   /** `clientId`s another household's setup used. */
   usedElsewhere?: readonly string[];
+  /**
+   * The page is older than the 13+ statement's wording: setup answers `statement_outdated`. A seeded
+   * state, because the one listed version is the current one, so no parsed input can reach it.
+   */
+  statementOutdated?: true;
 };
 
 export type FakeSetup = { actions: SetupActions; failNext(): void };
@@ -1417,7 +1423,8 @@ export type FakeSetup = { actions: SetupActions; failNext(): void };
 /**
  * `SetupActions` over the caller's state (P61), answering `setupHousehold` by the table in
  * `setupResultSchema`'s docblock, in its order: the same `clientId` first (the identical first
- * result), a member (`existed: true`), another household's `clientId` (`not_found` with a create
+ * result), a member (`existed: true`), a 13+ statement that is not the current one
+ * (`statement_outdated`, whatever the admission is), another household's `clientId` (`not_found` with a create
  * admission, else `not_linked`, and the admission is left as it was), then the admission: a create
  * one makes the household, any other is its public word (`publicSetupRefusal`).
  */
@@ -1432,9 +1439,12 @@ export function createFakeSetupActions(seed: FakeSetupState): FakeSetup {
         if (failed()) return { ok: false, reason: SETUP_PUBLIC_REFUSAL.retry };
         const parsed = setupHouseholdSchema.safeParse(input);
         if (!parsed.success) return { ok: false, reason: SETUP_PUBLIC_REFUSAL.invalid };
-        const { clientId } = parsed.data;
+        const { clientId, audienceStatement } = parsed.data;
         if (made.of(clientId) === 'same') return { ok: true, existed: false };
         if (state.member) return { ok: true, existed: true };
+        if (state.statementOutdated || !isCurrentAudienceStatement(audienceStatement)) {
+          return { ok: false, reason: SETUP_PUBLIC_REFUSAL.statement_outdated };
+        }
         if (state.usedElsewhere?.includes(clientId)) {
           const reason =
             state.admission === 'create'

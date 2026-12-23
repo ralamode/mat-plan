@@ -35,6 +35,11 @@ export const SETUP_SEEDS = {
     clientId: seedClientId(4),
     state: { member: false, admission: 'create', usedElsewhere: [seedClientId(4)] },
   },
+  /** A page older than the 13+ statement's wording: Create loads the page again. */
+  'setup-statement-outdated': {
+    clientId: seedClientId(5),
+    state: { member: false, admission: 'create', statementOutdated: true },
+  },
 } as const satisfies Record<string, { clientId: string; state: FakeSetupState }>;
 
 export const STARTER_SEEDS = {
