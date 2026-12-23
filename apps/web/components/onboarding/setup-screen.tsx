@@ -1,5 +1,4 @@
 'use client';
-// pending-screen: setup
 
 import type { SetupActions, SetupResult } from '@mat-plan/shared';
 import {
@@ -47,8 +46,9 @@ export type SetupOutcome =
  *   calling again (a second device) goes home, never to Add an athlete, so no duplicate is added.
  *   § Delta 4's reserved `joined` arrives later without a change here (and is routed as `existed`
  *   says until `INVITE-1` changes it, as `setupResultSchema`'s docblock records).
- * - `not_linked` is a navigation home: `/p` renders its no-household branch, with its `<h1>` and
- *   Sign out, and Next's route announcer reads the title.
+ * - `not_linked` is a full load home: `/p` renders its no-household branch, with its `<h1>` and
+ *   Sign out. A soft navigation to the page already open can render this screen again, still
+ *   mounted and still reading "Creating…", when the page finds the adult eligible once more.
  * - 🔴 **`not_found` is a full load** (`setup-shapes.ts`, `SETUP_PUBLIC_REFUSALS`): the `clientId` was
  *   another household's, so it must never be sent again. A soft navigation can keep this component
  *   mounted with the old id in its ref; a full load makes the server mint a new one. It is also the
@@ -61,7 +61,6 @@ export function setupOutcome(result: SetupResult): SetupOutcome {
   if (result.ok) return { kind: 'route', to: result.existed ? APP_HOME_PATH : ADD_ATHLETE_PATH };
   switch (result.reason) {
     case SETUP_PUBLIC_REFUSAL.not_linked:
-      return { kind: 'route', to: APP_HOME_PATH };
     case SETUP_PUBLIC_REFUSAL.not_found:
     case SETUP_PUBLIC_REFUSAL.statement_outdated:
       return { kind: 'reload', to: APP_HOME_PATH };

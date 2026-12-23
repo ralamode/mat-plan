@@ -82,21 +82,21 @@ since every concurrency proof needs two connections, and the e2e admission seam 
 the test-session bypass and is the milestone's own `seam` bar. Approved (Decided 6). Four of the
 thirteen are small (2w0, 2w3 and 2w11 are harness or integration PRs, 2w7 is one writer step).
 
-| PR   | Slice | What it does                                                                | Waits for                                      | Goes live in it                            |
-| ---- | ----- | --------------------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------ |
-| 2w0  | —     | A real-Postgres runner for concurrency proofs, two connections              | nothing                                        | Nothing (a test harness and its CI step)   |
-| 2w1  | 2     | `setupHousehold`: the writer, the DAL, the action module                    | 2w0; (d) applied (done)                        | Nothing: the screen is still pending       |
-| 2w2  | 2     | The admit correction: admit, recover, fresh, remove and purge, with Clerk   | 2w0, 2w1 (the shared eligibility predicate)    | Nothing in the app                         |
-| 2w2b | 2     | The e2e admission seam: a second committed principal with no membership     | 2w1                                            | Nothing (test-only)                        |
-| 2w3  | 2     | Slice 2's integration: the setup screen goes live                           | 2w1, 2w2, 2w2b, 2c merged (Gate B), lane O's   | Setup and "not linked yet"                 |
-| 2w4  | 3     | Dated weekdays; the ✓ checks weekdays; logging writes join the lock domain  | (b) applied (#1073)                            | Nothing visible (every row is all seven)   |
-| 2w5  | 3     | The day and program reads fill the moves fields from `workout_moves`        | (c) applied                                    | Nothing visible (the table is empty)       |
-| 2w6  | 3     | `moveWorkout`, wired on both pages; the ✓ becomes move-aware                | 2w4, 2w5                                       | Move day, the missed sheet, Move back      |
-| 2w7  | 4\*   | Change records `amended`; an amended replay answers `applied: false` (P79)  | nothing                                        | Nothing visible                            |
-| 2w8  | 4     | `addExtra`, `removeExtra`, `restoreExtra`, wired                            | nothing after (a)                              | Extras on the day page                     |
-| 2w9  | 3     | `changeDays` and Put on with chosen days; the all-seven check deleted (P27) | (h)–(i) applied, so (e), (f) and (g) before it | The day chooser, the Change days sheet     |
-| 2w10 | 5     | `copyStarter` and The Daily Five constant                                   | (e) applied; The Daily Five confirmed          | Nothing: the screen is still pending       |
-| 2w11 | 5     | Slice 5's integration: the starter screen goes live                         | 2w10                                           | "Try the starter", "Make an editable copy" |
+| PR   | Slice | What it does                                                                | Waits for                                        | Goes live in it                            |
+| ---- | ----- | --------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------ |
+| 2w0  | —     | A real-Postgres runner for concurrency proofs, two connections              | nothing                                          | Nothing (a test harness and its CI step)   |
+| 2w1  | 2     | `setupHousehold`: the writer, the DAL, the action module                    | 2w0; (d) applied (done)                          | Nothing: the screen is still pending       |
+| 2w2  | 2     | The admit correction: admit, recover, fresh, remove and purge, with Clerk   | 2w0, 2w1 (the shared eligibility predicate)      | Nothing in the app                         |
+| 2w2b | 2     | The e2e admission seam: a second committed principal with no membership     | 2w1                                              | Nothing (test-only)                        |
+| 2w3  | 2     | Slice 2's integration: the setup screen goes live                           | 2w1, 2w2, 2c merged (Gate B), lane O's, 13+ PR 5 | Setup and "not linked yet"                 |
+| 2w4  | 3     | Dated weekdays; the ✓ checks weekdays; logging writes join the lock domain  | (b) applied (#1073)                              | Nothing visible (every row is all seven)   |
+| 2w5  | 3     | The day and program reads fill the moves fields from `workout_moves`        | (c) applied                                      | Nothing visible (the table is empty)       |
+| 2w6  | 3     | `moveWorkout`, wired on both pages; the ✓ becomes move-aware                | 2w4, 2w5                                         | Move day, the missed sheet, Move back      |
+| 2w7  | 4\*   | Change records `amended`; an amended replay answers `applied: false` (P79)  | nothing                                          | Nothing visible                            |
+| 2w8  | 4     | `addExtra`, `removeExtra`, `restoreExtra`, wired                            | nothing after (a)                                | Extras on the day page                     |
+| 2w9  | 3     | `changeDays` and Put on with chosen days; the all-seven check deleted (P27) | (h)–(i) applied, so (e), (f) and (g) before it   | The day chooser, the Change days sheet     |
+| 2w10 | 5     | `copyStarter` and The Daily Five constant                                   | (e) applied; The Daily Five confirmed            | Nothing: the screen is still pending       |
+| 2w11 | 5     | Slice 5's integration: the starter screen goes live                         | 2w10                                             | "Try the starter", "Make an editable copy" |
 
 \* 2w7 belongs to no slice; it fills the queue's wait while (f) to (i) apply.
 
@@ -418,6 +418,50 @@ real `SetupActions`. Lane O's e2e over the live screens follows in its own file 
 `s2e`), on 2w2b's principal. `notice.md:26` ("named Home for now") is checked against the live
 screen. Screenshots at three widths.
 
+**Addendum (2026-12-23), written before the panel read it.** Main is `b3d83ea49`. A local draft of
+the page change exists; it follows the panel, not the reverse.
+
+_Roadmap alignment (2026-12-23): advances `BETA1-G1` slice 2; the `ID-1` answers above are unchanged
+(this PR adds no column, scope or identity)._
+
+- **Order.** Merges after 13+ PR 5 (the tick), so the live screen never creates a group without the
+  13+ statement. 2w1 (#1103) and 2w2 (#1114) are on `main`. 2w2b is not, and does not hold this PR:
+  the milestone chart, newer than the table above, makes only lane O's e2e (`s2e`) wait for it.
+- **`app/p/page.tsx`, one branch.** No household and `getSetupEligibility().eligible` → `SetupScreen`
+  replaces the page's header and `NoHouseholdState`. Everyone else sees what they see today. The title
+  follows the same answer. The resolver is `cache()`d, so the title and the page share one Clerk read,
+  and a member costs none. Clerk failing, or no keys, is ineligible: "not linked yet", never setup.
+- **Which account.** `SetupScreen` has its own `<h1>` and no slot for the account line, so the line
+  moves beside Sign out, which stays described by it.
+- **`clientId`.** The page mints one per render and the screen holds the first in a ref, so a refresh
+  cannot swap it under a retry. `not_found` is already a full load, which mints a new one
+  (`lane O § O-6`). The screen is **not keyed**: a key would drop a typed name on any refresh.
+- **Known edge.** If the write answers `not_linked` while the next render still reads eligible, the
+  screen stays mounted with its button on "Creating…" until a reload (the panel reproduced it). The
+  fix is `not_linked` as a full load in `setup-screen.tsx`, outside this PR's grant: asked
+  (contract-shapes-22).
+- **The action's importer.** `app/p/page.tsx` becomes the one importer of `app/setup-actions.ts`; both
+  pins (`setup-actions.test.ts`, `test/program-imports.test.ts`) go from "none" to exactly that file.
+- **Not touched:** `setupHouseholdSchema`, `setup-shapes.ts`, `writers/setup/**`, `ownership.ts`. In
+  `setup-screen.tsx`, only the `// pending-screen: setup` line goes.
+- **Docs.** The notice says what the group's name is, that no screen shows it, that the export omits
+  it and who can change it; its free-text, export and Sentry paragraphs follow; `privacy:generate`.
+  The maintainer approves that wording. The inventory: header, trigger 3, §1a, §3, §4, §6, §7, §8.
+  `program-writers.md`, `program-contract.md`, the runbook's "A tester can't get in", the tester guide.
+- **Tests.** `/p`: eligible → setup alone, one `<h1>`, the account line beside Sign out, the title, and
+  Create sends a UUID `clientId` and the name to the real action prop; not eligible → today's state; a
+  member → the resolver is not asked. Probes, one each: remove the branch; ignore `.eligible`; drop
+  the `noHousehold` guard. `home-nav.test.tsx` and `home-programs.test.tsx` mock the two new imports.
+- **Screenshots** only under `screenshot:ephemeral`, which blanks Clerk's keys so the example address
+  stands in, with `householdState` and eligibility patched locally and not committed. Never a real
+  sign-in: the page shows its address, and the repo is public.
+- **What nothing here proves.** No harness can sign in as an adult with no household and an admission
+  until 2w2b, so no e2e reaches live setup, and this PR does not close slice 2. Owed before any
+  invite, on a preview (seed-only database), and by `s2e`: an uninvited account sees no form; an
+  invited one makes one group; a repeated submit answers the same group.
+- **Rollback:** revert. The action loses its importer and `/p` returns to "not linked yet"; groups
+  already created keep working.
+
 ### 2w4 · Each athlete's weekdays are dated, and logging joins the lock domain (P1's read half)
 
 | File                                                                                                                      | Change                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
@@ -713,3 +757,21 @@ P1 open. **P2s, taken** (one line each, no re-check): `mutations-total`'s wait o
 concurrency report's own kind, a harness patch so the set is never empty, a database per race patch,
 the mutation half scoped by `run_mutations` (db-safety, § 2w0); an `accepted` invitation with no
 account fails closed, and `--fresh` wins over an old pending invitation (correctness, D7 step 3).
+
+### 2w3's addendum (2026-12-23): UX, correctness, security (Opus), privacy (Fable)
+
+| #   | Finding (raised by)                                                                 | Verdict    | Fix                                                                                                      |
+| --- | ----------------------------------------------------------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------- |
+| 1   | Two `/p` test files stop loading once the page imports setup (correctness)          | P1 holds   | Both mock the two imports                                                                                |
+| 2   | Screenshots taken with a real sign-in would publish its address (security, privacy) | P1 holds   | Keyless harness only                                                                                     |
+| 3   | "After the tick" is prose; the chart allows the other order (security)              | P1 holds   | `s2i` waits on `a13t` in the chart; the table row                                                        |
+| 4   | The proposed notice sentence leaves out display, export and rename (privacy)        | P1 holds   | Rewritten                                                                                                |
+| 5   | Four more notice lines go false or incomplete (privacy)                             | P1 holds   | Edited                                                                                                   |
+| 6   | Inventory §3, §4, §6, §8 and header owed (privacy)                                  | P1 holds   | Added                                                                                                    |
+| 7   | The setup screen never says the app holds the invited address (privacy)             | P1 holds   | Asked, contract-shapes-22: another lane's file; before the shipit                                        |
+| 8   | A Clerk outage reads as "not linked yet" (UX)                                       | Held at P2 | Failing to ineligible is decided (5a item 5); the runbook names the cause; a "Check again" link is filed |
+| 9   | Create to Add an athlete might lose its navigation (UX)                             | Rejected   | 28 of 28 runs of the real screen on Next 16.5.1 arrived, slow page and slow CPU included                 |
+
+**P2s, taken:** one probe per test, the wiring assertion, the stale order in the table (correctness);
+"your device made", the second Sentry report, the tester guide (privacy, UX); the live walk's three
+cases (security). **Asked:** the dead button. **Filed:** the rest.

@@ -26,7 +26,7 @@ says so rather than leaving you to find out.
 - **Each adult ticks one statement when they set up a group or join one:** "I'm 18 or older,
   and everyone I add will be 13 or older." We store which version of that statement you ticked, and
   when. We do not ask for anyone's age or date of birth. The setup screen asks for this tick before it
-  makes a group. Setting up a group in the app is not open yet, and joining one is not built.
+  makes a group. Joining a group in the app is not built yet.
 - **Two kinds of adult have no statement on record.** An adult in a group set up before the
   statement existed: today that is only the maintainer's own. And an adult we add to an existing
   group by hand: they are not asked. That will include the admin who asked for a
@@ -43,8 +43,11 @@ below. Nothing is bought, imported or inferred.
 ### About the people in your group
 
 - A **name** for each athlete. Whatever you type — a first name, a nickname, "Athlete 1". It is up to you
-  how identifying that is. The group itself is named "Home" for now; you will be able to name it
-  once the setup screen asks for it.
+  how identifying that is.
+- The group's **name**, typed when it is set up. The box starts filled in with "Home", and that is
+  enough: a family name is not needed. A group we set up by hand is named "Home". No screen shows
+  the name yet and it is not in the export. It can't be changed in the app: ask and we change it. It
+  is kept until the group is deleted.
 - Whether each athlete is **13–17 or 18 or older**. That is all; there is no age and no date of
   birth.
   _(The database has an unused column for a date of birth. Nothing writes to it and the app never asks
@@ -90,15 +93,15 @@ below. Nothing is bought, imported or inferred.
   (exercises done together), are kept with the session, so renaming or deleting the workout later
   does not change what was logged.
 
-**The text boxes have no filter.** An **athlete's name**; and, in the program builder, a program's name, a workout's name and
+**The text boxes have no filter.** The **group's name**; an **athlete's name**; and, in the program builder, a program's name, a workout's name and
 description, each exercise's instructions and rest note, the name of a superset, the label
 of a workout on a day (in the week and when copying), and the name of a movement you add with
 "+ New item". Whatever goes in is stored exactly as typed — and a name is now typed when an athlete is **created**, not only when one is renamed, so it
-is the first thing the app asks for. A first name or a nickname is enough; the app never needs a legal
+is the first thing the app asks about an athlete. A first name or a nickname is enough; the app never needs a legal
 name, and does not ask for a birthdate.
 Worth knowing, because of who is usually typing. A typed movement appears in your export only
 through something logged with it, and a workout's name only once an athlete logs that workout; "How
-it felt" does not, the athlete's name field does not (the export is filed under an id, not a name),
+it felt" does not, the athlete's name field does not (the export is filed under an id, not a name), the group's name does not,
 and nothing else typed into the program builder does.
 
 **Technical bits**: a sign-in cookie, a cookie holding your timezone, your theme choice in the
@@ -135,7 +138,7 @@ See "What changed on 1 November 2026".
   maintainer invites you, that address is stored in the database with the date the invitation
   expires, so that signing in with it for the first time takes you to setup. Setting up your
   group removes the address in the same step; what stays is when the invitation was made, when it
-  expired and when it was used, which group it set up, and the random-looking code your device made for that step. If you never set up, the address is deleted at a clean-up we run by
+  expired and when it was used, which group it set up, and the random-looking code made for that step. If you never set up, the address is deleted at a clean-up we run by
   hand each week, once 30 days have passed since the invitation expired. It is never in an export,
   and it is only ever an invited adult's.
 - **Clerk holds it too, from the invitation.** The invitation is made at Clerk, which runs the
@@ -248,6 +251,11 @@ id and whether it belongs to another group. The id is a random-looking code that
 the item was created. The event carries no name and nothing that was logged. This is how an attempt
 to reach another group's data gets noticed.
 
+The app also sends Sentry a report on purpose when setting up a group is refused, or when Clerk
+cannot be reached to check an invitation. It has one fixed word saying which, the time, and the
+technical details every report has (which page, which version of the app). It is built and tested to
+carry no id, name or address.
+
 **No tracking.** No advertising network, no analytics product, no social buttons, no third-party
 fonts. ✅ **New in this version: opened directly, before you sign in, the home page and this page
 load no Clerk code.** Your browser talks to this app, which runs on Vercel (above), and nothing else.
@@ -347,7 +355,7 @@ name typed into any of them goes with it. One change is made on the way out: a v
 =, +, -, @ or a tab gets a leading apostrophe, so a spreadsheet shows it as text instead of running it
 as a formula.
 
-**What the export does not yet include**, so you are not surprised: the daily readiness colour, the "how it felt" notes, the per-athlete prescribed
+**What the export does not yet include**, so you are not surprised: the group's name, the daily readiness colour, the "how it felt" notes, the per-athlete prescribed
 targets, the programs you build and who is on which program (only a workout's name and the targets of
 an exercise an athlete logged, in the "prescribed" column, go out), and whether each logged number was
 typed, filled in or copied. The export covers your logged training; it is not yet a complete copy.
@@ -584,7 +592,8 @@ the fresh start, covering every re-review above.
 **2026-12-18:** re-reviewed against where the 13+ statement is kept: two fields on each adult's membership of a household. Nothing in the app writes them until the setup screen asks, and nothing reads them. A removed member's hidden record keeps the statement until the household is deleted; a household put back after a deletion does not get it back; a full copy carries only your own.
 **2026-12-18:** re-reviewed against deleting a whole household that has adult athletes: each athlete 18 or older who is not an owner is now told the same day, as the other owners are, and can object; one with no sign-in to the household makes the request wait on the maintainer, and the asking owner's address is kept while it waits. Nothing new is stored. The settings screen is named as the app now names it, and the line on exporting says what an export before a deletion is for.
 **2026-12-21:** the notice now says "group" and "admin" where it said "household" and "owner", as the app's screens do. Nothing about what is stored, who can see it, how long it is kept or who may ask changed. The other dated lines in this section and the change history below keep the words they were written in.
-**2026-12-23:** re-reviewed against the setup screen asking for the 13+ statement: the setup screen now makes a group only with the tick, and which version was ticked, and when, is stored in the two fields that were already there for it. Setting up a group in the app is not open yet, so no tick has been stored. No new kind of information is stored.
+**2026-12-23:** re-reviewed against the setup screen asking for the 13+ statement: the setup screen now makes a group only with the tick, and which version was ticked, and when, is stored in the two fields that were already there for it. No new kind of information is stored.
+**2026-12-23:** re-reviewed against the setup screen going live: an invited adult now types the group's name, which no screen shows, the export leaves out and only we can change; and a refused setup, or a failed check with Clerk, sends Sentry a report with one fixed word.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
@@ -597,9 +606,10 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
 
 ## What changed on 23 December 2026
 
+- **An invited adult can now set up their group in the app,** and types its name. The name is stored
+  until the group is deleted. No screen shows it yet, and the export leaves it out.
 - **The setup screen now asks for the 13+ statement,** and makes no group without the tick. It stores
-  which version you ticked, and when, as this notice already said it would. Setting up a group in
-  the app is not open yet, so no tick has been stored.
+  which version you ticked, and when, as this notice already said it would.
 
 ## What changed on 22 December 2026
 

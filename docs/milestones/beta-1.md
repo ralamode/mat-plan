@@ -697,7 +697,7 @@ gantt
   Chunk 2w - household setup writer (slice 2)          :crit,   w2h, after ts md, 1d
   PURGE-1 plan - the scheduled purge                   :done,   pg1p, 2026-12-11, 1d
   Lane O - setup and not-linked-yet screens (5a)       :crit, active, o5, after ga lanes, 4d
-  Slice 2 - the contract owner's integration PR        :crit,   s2i, after w2h o5, 12h
+  Slice 2 - the contract owner's integration PR        :crit,   s2i, after w2h o5 a13t, 12h
   Contract owner - e2e admission seam (lane O's O-7)   :crit,   seam, after w2h, 12h
   Lane O - O3's test                                   :active, o3t, after lanes, 1d
   Slice 2 - lane O's e2e over the live screens         :crit,   s2e, after s2i seam, 12h
