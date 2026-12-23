@@ -143,7 +143,9 @@ describe('StarterScreen: each CopyStarterResult and its next step', () => {
     const link = screen.getByRole('link', { name: COPY.openCopy });
     expect(link.getAttribute('href')).toBe(programPath(COPY_ID));
     expect(link.getAttribute('aria-describedby')).toBe(region.id);
-    expect(document.activeElement).toBe(link);
+    // Focus moves in an effect that runs after the render that shows the line, and a loaded runner
+    // can yield between the two, so the claim waits for focus itself (as the setup screen's does).
+    await waitFor(() => expect(document.activeElement).toBe(link));
     // The line comes first, as in the prototype, so it is seen with the action under the thumb.
     expect(region.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(takeArrival(COPY_ID)).toBeNull();
