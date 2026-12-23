@@ -714,7 +714,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " When the\nmaintainer invites you, that address is stored in the database with the date the invitation\nexpires, so that signing in with it for the first time takes you to setup. Setting up your\ngroup removes the address in the same step; what stays is when the invitation was made, when it\nexpired and when it was used, which group it set up, and the random-looking code your device made for that step. If you never set up, the address is deleted at a clean-up we run by\nhand each week, once 30 days have passed since the invitation expired. It is never in an export,\nand it is only ever an invited adult's."
+              "text": " When the\nmaintainer invites you, that address is stored in the database with the date the invitation\nexpires, so that signing in with it for the first time takes you to setup. Setting up your\ngroup removes the address in the same step; what stays is when the invitation was made, when it\nexpired and when it was used, which group it set up, and the random-looking code your device made for that step. If we set your group up by hand, the address is not removed in\nthat step: we delete it by hand, with the record of the invitation, once you have signed in and\nadded yourself. If you never set up, the address is deleted at a clean-up we run by\nhand each week, once 30 days have passed since the invitation expired. It is never in an export,\nand it is only ever an invited adult's."
             }
           ]
         }
@@ -734,7 +734,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " The invitation is made at Clerk, which runs the\nsign-in, so Clerk has your address before you have an account, whether or not you ever sign in.\nIf you never set up your group, the invitation is deleted at Clerk with the address here, at\nthe same weekly clean-up, or at once if you ask. A sign-in account made from an invitation you never\nused stays at Clerk until you ask us to delete it."
+              "text": " The invitation is made at Clerk, which runs the\nsign-in, so Clerk has your address before you have an account, whether or not you ever sign in.\nIf you never set up your group, the invitation is deleted at Clerk with the address here, at\nthe same weekly clean-up, or at once if you ask. If we set your group up by hand, it is deleted\nwhen we delete the address here. A sign-in account made from an invitation you never\nused stays at Clerk until you ask us to delete it."
             }
           ]
         }
@@ -1825,7 +1825,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "Until you set up your group, when it is removed. If you never do, at a weekly clean-up by hand once 30 days have passed since the invitation expired."
+            "text": "Until you set up your group, when it is removed. If we set it up by hand, until we delete it by hand soon after. If neither happens, at a weekly clean-up by hand once 30 days have passed since the invitation expired."
           }
         ]
       },
@@ -1881,7 +1881,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "desc": [
           {
             "k": "text",
-            "text": "Held by Clerk. If you never set up your group, deleted with the address you were invited at; ask and it is deleted at once. Once you have set up, Clerk's own setting decides — ask and you will be told."
+            "text": "Held by Clerk. If you never set up your group, or we set it up by hand, deleted with the address you were invited at; ask and it is deleted at once. Once you have set up, Clerk's own setting decides — ask and you will be told."
           }
         ]
       },
@@ -3846,7 +3846,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " for one invited adult. The\nscreen that asks for the 13+ statement does not exist yet, so that adult has none on record. \"Who\nit is for\" now names that group beside the maintainer's own."
+              "text": " for one invited adult. The\nscreen that asks for the 13+ statement does not exist yet, so that adult has none on record. \"Who\nit is for\" now names that group beside the maintainer's own. The address that adult was invited\nat, and the invitation at Clerk, are deleted by hand after the group is set up, not in the same step."
             }
           ]
         }
