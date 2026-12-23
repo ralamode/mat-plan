@@ -1,7 +1,9 @@
 import { and, eq, isNotNull, sql, type SQL } from 'drizzle-orm';
 
 import {
+  type AudienceStatementVersion,
   HOUSEHOLD_ROLE,
+  isCurrentAudienceStatement,
   newId,
   SETUP_PUBLIC_REFUSAL,
   SETUP_REFUSAL,
@@ -31,13 +33,20 @@ import { setupScope } from './scope';
  * might set one up. No Clerk code in this package: the DAL hands in the verified primary email.
  *
  * The answer is the writer's own: an admission word (`SETUP_REFUSALS`, internal, also the Sentry
- * tag) or `not_found`; the DAL maps a word to the public `not_linked` with `publicSetupRefusal`.
+ * tag), `not_found` or `statement_outdated`; the DAL maps an admission word to the public
+ * `not_linked` with `publicSetupRefusal`.
  */
 
 /** What the writer answers (K13's table, before the DAL maps the admission words to `not_linked`). */
 export type SetupHouseholdOutcome =
   | { ok: true; existed: boolean }
-  | { ok: false; reason: SetupRefusal | typeof SETUP_PUBLIC_REFUSAL.not_found };
+  | {
+      ok: false;
+      reason:
+        | SetupRefusal
+        | typeof SETUP_PUBLIC_REFUSAL.not_found
+        | typeof SETUP_PUBLIC_REFUSAL.statement_outdated;
+    };
 
 type Caller = { clerkUserId: string; clientId: string };
 
@@ -79,6 +88,7 @@ export async function setupAnswerWithoutClerk(
  * `setupHouseholdSchema` parsed it (trimmed, at most `HOUSEHOLD_NAME_MAX`); `verifiedPrimaryEmail`
  * is the address of the caller's primary email object when that same object is verified, else
  * `null` (5a item 1). `clientId` is this attempt, recorded as the admission's `used_client_id`.
+ * `audienceStatement` is the version of the 13+ statement the adult ticked (13+ PR 5).
  *
  * ## The order, and why it is not the 5a list's word for word
  *
@@ -86,17 +96,22 @@ export async function setupAnswerWithoutClerk(
  *
  * 1. **The two answers again** ({@link setupAnswerWithoutClerk}): the DAL asked them before Clerk,
  *    and a submit in another tab may have committed since.
- * 2. **The decision, before any write:** a `clientId` another household's setup used answers by the
+ * 2. **The 13+ statement:** a version that is not the current one is `statement_outdated`, and
+ *    nothing is written. After step 1, so a replay across a wording change keeps its first answer;
+ *    before step 3, so the answer is the same whatever the caller's admission is and tells nothing
+ *    about it (mutations 751, 752, 753).
+ * 3. **The decision, before any write:** a `clientId` another household's setup used answers by the
  *    caller's admission: an eligible one → `not_found`, nothing written, the admission still unused
  *    (ADR 0010 §6, § Delta 6); none → its refusal word. Otherwise an eligible admission
  *    (`isEligibleCreateAdmission`, D8's one predicate) goes on; an expired one is
  *    `admission_expired`; none, a join admission only (RG48), or no verified address is
  *    `no_admission`. A refusal writes nothing.
- * 3. **The household** (`INSERT … RETURNING id`, a UUIDv7 `public_id`, the name as given).
- * 4. **The admission, consumed and completed in ONE conditional statement:**
+ * 4. **The household** (`INSERT … RETURNING id`, a UUIDv7 `public_id`, the name as given).
+ * 5. **The admission, consumed and completed in ONE conditional statement:**
  *    `UPDATE admissions SET used_at = now(), used_client_id = $c, household_id = $h, email = NULL
  *    WHERE <the predicate> RETURNING id`, by the database's clock.
- * 5. **The owner membership**, through `insertHouseholdMember` with {@link setupScope} of step 3's id.
+ * 6. **The owner membership**, through `insertHouseholdMember` with {@link setupScope} of step 4's id,
+ *    carrying the ticked version and the time (mutation 750).
  *
  * 🔴 **Why the household comes BEFORE the admission's update** (5a item 2.4 lists the update first,
  * then the household, then "the admission completed" as a second write). The table's CHECKs make
@@ -106,7 +121,7 @@ export async function setupAnswerWithoutClerk(
  * the household, and the household must exist first. **The update is still the one consuming
  * statement and still conditional:** when it returns no row, a concurrent setup consumed the
  * admission first, and the transaction is rolled back (the sentinel `LostAdmission`), which removes
- * step 3's household. A rolled-back insert costs an identity value, nothing else.
+ * step 4's household. A rolled-back insert costs an identity value, nothing else.
  *
  * ## A race lost, and a `23505`
  *
@@ -121,8 +136,8 @@ export async function setupAnswerWithoutClerk(
  * replay and membership checks AGAIN (spec `:1140-1145`), so the loser answers the winner's result
  * (`existed: false` for the same `clientId`) or `existed: true` (mutations 932, 938). Then an
  * empty update answers `admission_used` (the admission it saw eligible went to a setup the caller
- * is not a member of), and a `23505` answers by step 2 (`not_found` with the admission still
- * unused, mutation 937); a `23505` step 2 cannot explain is thrown.
+ * is not a member of), and a `23505` answers by step 3 (`not_found` with the admission still
+ * unused, mutation 937); a `23505` step 3 cannot explain is thrown.
  *
  * Correct on a bare `db` or inside a caller's transaction.
  */
@@ -133,6 +148,7 @@ export async function setupHousehold(
     verifiedPrimaryEmail: string | null;
     clientId: string;
     name: string;
+    audienceStatement: AudienceStatementVersion;
   },
 ): Promise<SetupHouseholdOutcome> {
   const caller: Caller = {
@@ -151,10 +167,13 @@ export async function setupHousehold(
       await setLocalLockTimeout(tx);
       const known = await setupAnswerWithoutClerk(tx, caller);
       if (known) return known;
+      if (!isCurrentAudienceStatement(input.audienceStatement)) {
+        return { ok: false, reason: SETUP_PUBLIC_REFUSAL.statement_outdated };
+      }
       const refusal = await refusalBeforeWriting(tx, caller, email);
       if (refusal) return refusal;
       // `refusalBeforeWriting` answers a null email, so an eligible admission has an address.
-      await makeHousehold(tx, caller, email!, input.name);
+      await makeHousehold(tx, caller, email!, input.name, input.audienceStatement);
       return { ok: true, existed: false };
     });
   } catch (e) {
@@ -185,7 +204,7 @@ const LOST_RACE_INDEXES = [
 class LostAdmission extends Error {}
 
 /**
- * Step 2: the answer when nothing may be written, or `null` when the caller may set up a household.
+ * Step 3: the answer when nothing may be written, or `null` when the caller may set up a household.
  * Also the re-read's answer after a `23505` (an empty update answers `admission_used` before it).
  *
  * 🔴 **A refusal is confirmed before it is answered.** The admission and `clientId` reads run after
@@ -205,7 +224,7 @@ async function refusalBeforeWriting(
   return (await setupAnswerWithoutClerk(exec, caller)) ?? refusal;
 }
 
-/** Step 2's two reads: what the caller's admission and the `clientId` alone would answer. */
+/** Step 3's two reads: what the caller's admission and the `clientId` alone would answer. */
 async function refusalByAdmission(
   exec: Executor,
   clientId: string,
@@ -224,12 +243,13 @@ async function refusalByAdmission(
   };
 }
 
-/** Steps 3 to 5 (the docblock above): the household, the admission consumed, the owner. */
+/** Steps 4 to 6 (the docblock above): the household, the admission consumed, the owner. */
 async function makeHousehold(
   tx: Executor,
   caller: Caller,
   email: string,
   name: string,
+  audienceStatement: AudienceStatementVersion,
 ): Promise<void> {
   const [household] = await tx
     .insert(schema.households)
@@ -247,11 +267,16 @@ async function makeHousehold(
     .where(isEligibleCreateAdmission(email))
     .returning({ id: schema.admissions.id });
   if (!used) throw new LostAdmission();
-  await insertHouseholdMember(tx, setupScope(household!.id), {
-    publicId: newId(),
-    clerkUserId: caller.clerkUserId,
-    role: HOUSEHOLD_ROLE.owner,
-  });
+  await insertHouseholdMember(
+    tx,
+    setupScope(household!.id),
+    {
+      publicId: newId(),
+      clerkUserId: caller.clerkUserId,
+      role: HOUSEHOLD_ROLE.owner,
+    },
+    { kind: 'ticked', version: audienceStatement },
+  );
 }
 
 /**

@@ -5898,11 +5898,16 @@ console.log(
   // `db:mutations` caught it STAYING GREEN. Household B is the only id that distinguishes "used the
   // capability" from "guessed the only household there is".
   const PUBLIC_A = newId();
-  await insertHouseholdMember(asPg, B_SCOPE, {
-    publicId: PUBLIC_A,
-    clerkUserId: CLERK_A,
-    role: HOUSEHOLD_ROLE.owner,
-  });
+  await insertHouseholdMember(
+    asPg,
+    B_SCOPE,
+    {
+      publicId: PUBLIC_A,
+      clerkUserId: CLERK_A,
+      role: HOUSEHOLD_ROLE.owner,
+    },
+    { kind: 'byHand' },
+  );
   assert.equal(
     (await membershipHousehold(asPg, CLERK_A))[0]?.householdId,
     verifyHh.id,
@@ -5921,18 +5926,28 @@ console.log(
 
   // (3) The four rejections. Each names the constraint 1c will depend on.
   await expectRejectedBy('household_members_role_check', async () =>
-    insertHouseholdMember(asPg, B_SCOPE, {
-      publicId: newId(),
-      clerkUserId: 'user_bad_role',
-      role: 'coach' as never, // COACH-1 is a cross-household grant, not a role string
-    }),
+    insertHouseholdMember(
+      asPg,
+      B_SCOPE,
+      {
+        publicId: newId(),
+        clerkUserId: 'user_bad_role',
+        role: 'coach' as never, // COACH-1 is a cross-household grant, not a role string
+      },
+      { kind: 'byHand' },
+    ),
   );
   await expectRejectedBy('uq_household_members_clerk_user', async () =>
-    insertHouseholdMember(asPg, B_SCOPE, {
-      publicId: newId(),
-      clerkUserId: CLERK_A, // state D: one live household per Clerk account
-      role: HOUSEHOLD_ROLE.owner,
-    }),
+    insertHouseholdMember(
+      asPg,
+      B_SCOPE,
+      {
+        publicId: newId(),
+        clerkUserId: CLERK_A, // state D: one live household per Clerk account
+        role: HOUSEHOLD_ROLE.owner,
+      },
+      { kind: 'byHand' },
+    ),
   );
   await expectRejectedBy('household_members_public_id_unique', async () =>
     db.insert(schema.householdMembers).values({
@@ -5962,11 +5977,16 @@ console.log(
     0,
     'AUTH-1 1b: a soft-deleted membership resolves to null — 1c must land such a user in state C',
   );
-  await insertHouseholdMember(asPg, B_SCOPE, {
-    publicId: newId(),
-    clerkUserId: CLERK_A,
-    role: HOUSEHOLD_ROLE.owner,
-  });
+  await insertHouseholdMember(
+    asPg,
+    B_SCOPE,
+    {
+      publicId: newId(),
+      clerkUserId: CLERK_A,
+      role: HOUSEHOLD_ROLE.owner,
+    },
+    { kind: 'byHand' },
+  );
   assert.equal(
     (await membershipHousehold(asPg, CLERK_A))[0]?.householdId,
     verifyHh.id,
