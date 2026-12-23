@@ -859,9 +859,9 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
         `keptProgramWeightSchema`).
       - Without the list they are not checked, which is what Undo after Archive sends.
       - `keptProgramWeightsSchema` bounds the list by entries and by entry-and-athlete pairs, so the
-        longest one still fits a Server Action's request.
-        The answer has no bound, so a screen counts it before sending and says to start fewer
-        athletes at a time.
+        longest one still fits Put on's Server Action request. The answer has no bound, so a screen
+        counts it before sending and says to start fewer athletes at a time. ⚠️ A form on
+        `useActionState` also sends back the last answer, which that bound does not count.
       - 🔴 **When any weight asks, the answer is every one that would, the kept ones included.** One
         button keeps the whole list, so what is shown is always the whole next request.
       - Restore's form sends the list as JSON text, which `keptWeightsFromForm` reads; the contract

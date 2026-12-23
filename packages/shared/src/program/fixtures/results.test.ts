@@ -49,6 +49,10 @@ describe('every named result parses by its schema', () => {
     expect(schema.parse(value)).toEqual(value);
   });
 
+  it('names at least one value in every group', () => {
+    expect(RESULTS.filter(([, values]) => Object.keys(values).length === 0)).toEqual([]);
+  });
+
   it('is frozen all the way down', () => {
     expect(Object.isFrozen(CHANGE_DAYS_RESULTS.changed.dropped)).toBe(true);
     expect(Object.isFrozen(ROW_RESULTS.replayed.values.quantities)).toBe(true);

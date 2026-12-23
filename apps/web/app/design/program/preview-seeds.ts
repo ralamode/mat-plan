@@ -72,7 +72,8 @@ const logged = (
  * never logged a Goblet squat, so 200 lb there and on the DB bench press shows every line a note has
  * (`SAVE_WORKOUT_RESULTS.checkWeights`). **Adult One is for Put on** (R20): not on the Family program,
  * with a light DB bench press logged and no Goblet squat, so starting them asks about both
- * (`PUT_ON_RESULTS.checkWeights`).
+ * (`PUT_ON_RESULTS.checkWeights`). ⚠️ Only Heavy A's weights are here, so the preview's Put on asks
+ * about no other workout's, a copied program's included.
  */
 export const EDITOR_WEIGHTS: NonNullable<FakeProgramState['weights']> = {
   stored: [heavyADraft],
