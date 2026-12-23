@@ -651,7 +651,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       and up, it flows under the field and the row grows: a known exception, since inside it
       would grow upward over the number.
     - Tests: `set-rows.test.tsx` "L4: an empty reps field copies the set before",
-      `row-values.test.ts` "the copy from the set before".
+      `row-values.test.ts` "the copy from the set before"; on the live page, with the writer's copy
+      and a reload, `e2e/day-page.spec.ts` "Copied reps and held numbers on real data" (chunk 3a
+      L1-e, slice 1), which also walks L5's held number across a reload.
 
 ## Recorded differences from the prototype (v12)
 

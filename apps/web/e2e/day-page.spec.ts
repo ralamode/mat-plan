@@ -1,6 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { addDays, DEFAULT_BODYWEIGHT_UNIT, localWeekday, PROFILE_KIND } from '@mat-plan/shared';
-import { familyProgram, todayTwoPrograms } from '@mat-plan/shared/program/fixtures';
+import {
+  familyProgram,
+  heavyASupersets,
+  todayTwoPrograms,
+} from '@mat-plan/shared/program/fixtures';
 
 import { PREVIEW_DAY_PLANS, previewHref } from '../app/design/program/preview-registry';
 import { DAY_COPY, EXTRA_COPY, PROGRAM_COPY } from '../components/day/day-copy';
@@ -594,6 +598,133 @@ test.describe('Change on real data', () => {
     // What was stored, not only what the field shows: nothing was sent.
     await page.reload();
     await expect(repsField(page, partner), `${partner}: a blank changed nothing`).toHaveValue(reps);
+  });
+});
+
+// ── The set before's reps, and an un-ticked set's numbers (BETA1-G1 slice 1: L4, L5) ─────────────
+//
+// Chunk 3a's L1-e, slice 1's e2e over the live page, now that 2c's writer copies (#1144). On this
+// run's own athlete and program, as Program order's journey is: every ✓ and un-tick here changes
+// what a later visit to the day shows, so it never touches a seeded athlete. The program holds the
+// fixture's Heavy A on every weekday, so the run passes whatever day it is. The item is found on the
+// page, not by the fixture's name: the copy takes the household's own items (CAT-3 F1-i).
+
+/** The fixture's Heavy A: the workout with a weight × reps item, whose items run three sets or more. */
+const heavy = heavyASupersets.workouts.find((w) =>
+  w.items.some((i) => i.trackingType === 'weight_reps'),
+)!;
+/** A reps field's spoken unit, as the field's name ends ("… set 2, in reps"). */
+const REPS_SPOKEN = DAY_COPY.reps.toLowerCase();
+/** "as set 1", whose space before the number the cell keeps as a non-breaking one. */
+const asSet = (n: number) => new RegExp(escapeRegExp(DAY_COPY.asSet(n)).replace(/ /g, '\\s'));
+
+test.describe('Copied reps and held numbers on real data', () => {
+  test.use({ viewport: NARROW_VIEWPORT });
+
+  const added: string[] = [];
+  test.afterEach(async ({ page }) => {
+    test.setTimeout(60_000);
+    await archiveAdded(page, added.splice(0));
+  });
+
+  test('an empty reps field takes the set before’s (L4), and an un-ticked set keeps its numbers (L5), across a reload', async ({
+    page,
+  }, info) => {
+    test.setTimeout(180_000);
+    const stamp = `${Date.now().toString(36)}${info.workerIndex}`;
+    const athlete = `E2E copy athlete ${stamp}`;
+    const program = `E2E copy ${stamp}`;
+
+    // 1. A program with Heavy A on every weekday; a new athlete on it from today.
+    await openPrograms(page);
+    await createProgram(page, program);
+    const programPage = new URL(page.url()).pathname;
+    await copyOntoEveryWeekday(page, {
+      from: familyProgram.name,
+      workout: heavy.name,
+      to: program,
+    });
+    await addAthlete(page, athlete, PROFILE_KIND.kid, added);
+    await expect(page.getByRole('heading', { name: athlete, level: 1 })).toBeVisible();
+    const dayPage = page.url();
+    await page.goto(programPage);
+    await putOnFromToday(page, program, athlete);
+    await page.goto(dayPage);
+
+    // 2. The first item with a reps field on sets 1 to 3, by its field's name ("<item> set 1, in reps").
+    const workout = page.getByRole('region', { name: heavy.name, exact: true });
+    await expect(workout).toBeVisible();
+    const setOneSuffix = DAY_COPY.fieldLabel(DAY_COPY.setLabel('', 1), REPS_SPOKEN);
+    const setOneReps = workout.getByRole('textbox', {
+      name: new RegExp(`${escapeRegExp(setOneSuffix)}$`),
+    });
+    await expect(setOneReps.first()).toBeVisible();
+    const names = await setOneReps.evaluateAll((fields) =>
+      fields.map((f) => f.getAttribute('aria-label') ?? ''),
+    );
+    const reps = (item: string, set: number) =>
+      workout.getByRole('textbox', {
+        name: DAY_COPY.fieldLabel(DAY_COPY.setLabel(item, set), REPS_SPOKEN),
+        exact: true,
+      });
+    const tickOf = (item: string, set: number) =>
+      workout.getByRole('button', {
+        name: DAY_COPY.logLabel(DAY_COPY.setLabel(item, set)),
+        exact: true,
+      });
+    let item = '';
+    for (const name of names) {
+      const candidate = name.slice(0, -setOneSuffix.length);
+      if ((await reps(candidate, 3).count()) === 1) {
+        item = candidate;
+        break;
+      }
+    }
+    expect(item, `an item of ${heavy.name} with three sets of reps`).not.toBe('');
+
+    // 3. L4: set 1 logged with reps that differ from the prescription's; sets 2 on show them muted.
+    const target = Number(await reps(item, 2).getAttribute('placeholder'));
+    expect(Number.isInteger(target), `set 2's placeholder is the prescription's reps`).toBe(true);
+    const typed = target + 2;
+    await reps(item, 1).fill(String(typed));
+    await tickOf(item, 1).click();
+    await settled(tickOf(item, 1), true);
+    for (const set of [2, 3]) {
+      await expect(reps(item, set), `set ${set} shows the copy, not a value`).toHaveValue('');
+      await expect(reps(item, set)).toHaveAttribute('placeholder', String(typed));
+      await expect(reps(item, set)).toHaveAccessibleDescription(DAY_COPY.repsHint(typed, 1));
+    }
+    let sets = 3;
+    while ((await reps(item, sets + 1).count()) === 1) sets += 1;
+    await expect(workout.getByText(DAY_COPY.copyLine(2, sets, 1, String(typed)))).toBeVisible();
+    await expectNoAxeViolations(page, 'copied reps, muted, 360px');
+    await expectNoHorizontalOverflow(page, 'copied reps, muted');
+
+    // 4. ✓ set 2 untouched: it stores set 1's reps, "as set 1", and a reload keeps both.
+    await tickOf(item, 2).click();
+    await settled(tickOf(item, 2), true);
+    for (const when of ['after the ✓', 'after a reload']) {
+      await expect(reps(item, 2), `${when}: set 2 holds set 1's reps`).toHaveValue(String(typed));
+      await expect(reps(item, 2), `${when}: and says so`).toHaveAccessibleDescription(asSet(1));
+      if (when === 'after the ✓') await page.reload();
+    }
+
+    // 5. L5: set 3 typed, ✓, un-ticked; after a reload its field holds what it held, and a ✓ with
+    //    the field untouched stores that number.
+    const held = String(typed + 1);
+    await reps(item, 3).fill(held);
+    await tickOf(item, 3).click();
+    await settled(tickOf(item, 3), true);
+    await tickOf(item, 3).click();
+    await settled(tickOf(item, 3), false);
+    await page.reload();
+    await expect(tickOf(item, 3), 'the un-tick was saved').toHaveAttribute('aria-pressed', 'false');
+    await expect(reps(item, 3), 'the un-ticked set keeps its number').toHaveValue(held);
+    await tickOf(item, 3).click();
+    await settled(tickOf(item, 3), true);
+    await page.reload();
+    await expect(tickOf(item, 3), 'the re-tick was saved').toHaveAttribute('aria-pressed', 'true');
+    await expect(reps(item, 3), 'with the number it held').toHaveValue(held);
   });
 });
 
