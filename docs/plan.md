@@ -2863,6 +2863,20 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     [plan](./plans/beta1-a13t-setup-tick.md)), on a screen no route mounts yet; the join's tick comes
     with the join screen, and `create-household`'s refusal is 13+ PR 5b. Withdrawing is a deletion request (`DEL-1`).
 
+<a id="group-1"></a>
+
+- **GROUP-1 — the group's name is shown in Group settings, and an admin can change it there.**
+  _(maintainer, 2026-12-16: Beta 1, after the first invite,
+  [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md) item 3; `MANUAL-1` row E1.)_ No
+  screen shows the name typed at setup, and a mistyped one takes an operator correction that is not
+  written yet. 2 PRs: the write, then the screen with its notice change:
+  [plan](./plans/beta1-group-rename.md).
+  - **Acceptance:** everyone in the group sees the name in Group settings; an admin changes it there; a
+    request reaches only the caller's own group; a change made from an out-of-date name is refused; the
+    notice is true the day the screen ships.
+  - **Waits on:** the first invite, and its turn in Settings beside `JOIN-1` and `DEL-1`. **Gates:**
+    nothing.
+
 <a id="join-1"></a>
 
 - **JOIN-1 — a second adult joins a group from the app.** _(maintainer, 2026-12-16: Beta 1, in the
