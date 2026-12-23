@@ -4257,7 +4257,8 @@ restating it.
   requires (Delete a household → Precondition 1). This path is for that adult only.
 - **The published words cover it, on `main`.** Do not start step 1 until the notice's
   "Two kinds of adult have no statement on record" line (`docs/privacy/notice.md`, "Who it is for")
-  and the data inventory's matching lines name a group set up by hand before the setup screen.
+  and the data inventory's matching lines name a group set up by hand before the setup screen, and
+  cover this one: they name one group, so a second needs its own wording first.
   Until they do, the notice says the maintainer's own group is the only one set up without the
   statement, and step 6 makes that false. Check it again before step 6's `--apply`.
 - **Admit a family's prerequisites:** your own machine, an interactive terminal, the production
@@ -4313,8 +4314,8 @@ that adds that refusal retires or rewrites this section.
    user pool, and its id never signs in to production (§ "Before chunk 1c of AUTH-1" → 2). The id is
    personal data: never paste it into a PR, an issue, a commit or the corrections Applied table.
    Leave `create-household-2026-11-17`'s Applied row as it is, with no date for this run: a date
-   there would publish the day one family's group was made, and the register already records
-   neither target nor count for it (`packages/db/scripts/corrections/README.md`, under the table).
+   there would publish the day one family's group was made. Its `pending` is already out of date
+   (the fresh start ran it), and its wording is a tech-debt row.
 5. **Tell them the rule and where the notice is, and wait for their yes.** The setup screen would
    show both, and this path skips it. On the verified channel, send the privacy notice's link
    (`https://www.mat-plan.dev/privacy`) and the rule in the statement's own words: "I'm 18 or older,
@@ -4407,7 +4408,7 @@ invited adult, after the notice names it _(maintainer, 2026-12-23)_; such a grou
 admission, so for its adult skip cause 2's admit and check `household_members` instead. Otherwise
 never, because the
 adults it binds have no statement on record, and the notice's "Who it is for" names which groups'
-adults have none: the maintainer's own, and the one group set up by hand once it says so. A new household comes in through setup; 13+ PR 5 makes the correction refuse.
+adults have none: the maintainer's own, and any group set up by hand once it says so. A new household comes in through setup; 13+ PR 5 makes the correction refuse.
 
 **Where to look.** The Sentry tag `scope_outcome: no_membership` counts signed-in adults with no
 membership; [A cross-household scope miss](#a-cross-household-scope-miss-the-ten-1-alert) → Triage
