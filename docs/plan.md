@@ -2861,6 +2861,23 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     [plan](./plans/beta1-a13t-setup-tick.md)), on a screen no route mounts yet; the join's tick comes
     with the join screen, and `create-household`'s refusal is 13+ PR 5b. Withdrawing is a deletion request (`DEL-1`).
 
+<a id="join-1"></a>
+
+- **JOIN-1 — a second adult joins a group from the app.** _(maintainer, 2026-12-16: Beta 1, in the
+  first free slot after the first invite, [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md)
+  item 4.)_ Today a co-parent is bound by hand with `household-claim` and ticks no 13+ statement
+  (`MANUAL-1` row A3). An admin invites an address from Settings; that adult signs in, sees the group's
+  name, ticks the statement and joins as an owner (D17). The plan and 6 PRs:
+  [plan](./plans/beta1-join.md).
+  - **Acceptance:** a second adult joins by invitation; the invite is for one address, works once and
+    expires after 7 days; an admin can send it again or cancel it; sending and cancelling need a recent
+    sign-in, shared with `DEL-1`; the joiner's statement is stored with their membership; erasing the
+    group leaves no invite here or at Clerk.
+  - **Waits on:** the first invite, the Admit screen's core and recent-sign-in check.
+    **Gates:** "Widen to 3–5".
+  - **Not here:** the Member role, removing or leaving in the app and the audit record (gate 2); a
+    stranger asking to join (`INVITE-1`); a second group for one adult (`ID-1`).
+
 <a id="del-1"></a>
 
 - **DEL-1 — the household owner deletes the household from the app, with 7 days to cancel.**
