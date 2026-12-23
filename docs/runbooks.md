@@ -4259,7 +4259,7 @@ how a stranger joins a family's household. Work through the causes in order:
 2. **An admission that is missing, expired or used.** Run § "Admit a family"'s dry run with their
    address (its prerequisites first). It reads the admission's state and never prints the address:
    `already stands` means the admission is fine and the cause is another one (if Clerk could not be reached
-   when they opened the app, Sentry shows `setup_outcome: clerk_unavailable`, and a reload fixes it); `has expired` is
+   when they opened the app, Sentry may show `setup_outcome: clerk_unavailable`, sent once per server process, so no event rules nothing out; ask for a reload once Clerk answers); `has expired` is
    re-issued with `--fresh`, and `--apply would ask Clerk` (none stands) with a plain admit, each
    only after re-confirming on the verified channel; a join refusal is cause 3. A **used** one has had its email cleared, so it is found through `household_members` and
    the Clerk dashboard instead: a household was made with it, and this is step 4.
@@ -4287,7 +4287,7 @@ adults it binds have no statement on record and the notice names only the mainta
 among those. A new household comes in through setup; 13+ PR 5 makes the correction refuse.
 
 **Where to look.** The Sentry tag `scope_outcome: no_membership` counts signed-in adults with no
-membership; [A cross-household scope miss](#a-cross-household-scope-miss-the-ten-1-alert) → Triage
+membership, an invited adult opening the app before setup included (expected); [A cross-household scope miss](#a-cross-household-scope-miss-the-ten-1-alert) → Triage
 has its table. Neither that tag nor setup's refusal tag carries an email or an id, by design, so the
 person's own answer to step 1 is the only link between an event and a person. If you cannot tell the
 cause, ask; do not read more data.

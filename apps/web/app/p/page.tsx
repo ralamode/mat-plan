@@ -61,8 +61,8 @@ const SETUP_ACTIONS: SetupActions = { setupHousehold: setupHouseholdAction };
 /**
  * Whether this render shows household setup: a signed-in adult with no group who holds an
  * eligible invitation (`getSetupEligibility`, `cache()`d, so the metadata and the page share one
- * Clerk read). A member, or anyone else, never reaches the Clerk read: the resolver asks for a
- * membership first.
+ * Clerk read). A member never reaches that read, because the resolver asks for a membership first;
+ * any signed-in adult with no group makes one per page load.
  */
 async function showsSetup(noHousehold: boolean): Promise<boolean> {
   return noHousehold && (await getSetupEligibility()).eligible;

@@ -33,6 +33,8 @@ add is 13 or older.
 - What you enter: names, whether each athlete is 13–17 or 18 or older, programs, what was logged and
   weigh-ins.
 - Clerk, which runs sign-in, keeps the email you sign in with.
+- Until you set up your group, the app also holds the address you were invited at. Setting up removes
+  it.
 - Anyone using a phone signed in to your household, every athlete included, can see every
   athlete's history, each other's weigh-ins too.
 - The person who runs mat-plan can also see everything in the database.

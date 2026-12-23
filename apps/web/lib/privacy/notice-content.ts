@@ -1619,7 +1619,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "children": [
       {
         "k": "text",
-        "text": "A second thing is sent on purpose: when setting up a group is refused, or Clerk cannot be reached to\ncheck an invitation, the app sends Sentry one fixed word saying which, and the time. No id, name or\naddress goes with it."
+        "text": "The app also sends Sentry a report on purpose when setting up a group is refused, or when Clerk\ncannot be reached to check an invitation. It has one fixed word saying which, the time, and the\ntechnical details every report has (which page, which version of the app). It is built and tested to\ncarry no id, name or address."
       }
     ]
   },
@@ -3803,7 +3803,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " re-reviewed against the setup screen going live: an invited adult now types the group's name, which no screen shows, the export leaves out and only we can change; and a refused setup, or a failed check with Clerk, sends Sentry one fixed word.\n"
+        "text": " re-reviewed against the setup screen going live: an invited adult now types the group's name, which no screen shows, the export leaves out and only we can change; and a refused setup, or a failed check with Clerk, sends Sentry a report with one fixed word.\n"
       },
       {
         "k": "strong",

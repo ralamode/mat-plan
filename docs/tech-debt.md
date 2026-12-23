@@ -172,6 +172,15 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Proposed fix:** 13+ PR 4 (screen copy), as the inventory's 2026-12-17 entry lists.
 - **Severity:** low.
 
+### "Nobody can set up or join a household in the app" holds only while the tick ships first (added 2026-12-17, the 13+ notice's review)
+
+- **What & why it's debt:** the notice's "Who it is for" says so, and it is true today. The
+  milestone chart lets the setup screen go live (chunk 2w's integration) without waiting for the
+  tick (13+ PR 5).
+- **Proposed fix:** that integration PR ships the tick or re-reads the section first (recorded in
+  the inventory's 2026-12-17 entry); or the chart makes it wait on the tick.
+- **Severity:** medium (a published sentence that a merge order can make false).
+
 ### The notice does not say the first outside deletion waits on the restore drill (added 2026-12-17, the 13+ notice's review)
 
 - **What & why it's debt:** both erasure runbooks make `OPS-3`'s drill a precondition of the first
