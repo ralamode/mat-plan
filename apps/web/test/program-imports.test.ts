@@ -82,8 +82,9 @@ const DAY_DAL = 'apps/web/lib/dal/day/';
 const ENTRIES_DAL = 'apps/web/lib/dal/entries.ts';
 /** Household setup's DAL (chunk 2w 2w1): the one app caller of the setup writer and predicate. */
 const SETUP_DAL = 'apps/web/lib/dal/setup/';
-/** Household setup's Server Action module (2w1): no importer until the setup screen (2w3). */
+/** Household setup's Server Action module (2w1), and the one page that imports it (2w3). */
 const SETUP_ACTIONS = 'apps/web/app/setup-actions.ts';
+const SETUP_PAGE = 'apps/web/app/p/page.tsx';
 const WEB = 'apps/web/';
 const WEB_TEST = 'apps/web/test/';
 const DAY_PAGE = 'apps/web/app/p/[profileId]/page.tsx';
@@ -253,9 +254,10 @@ const MODULES: readonly ModuleRule[] = [
       /^apps\/web\/app\/programs\/actions(?:\.contract)?\.ts$/.test(f),
   },
   {
-    // Chunk 2w 2w1: setup's action lands before its screen; 2w3 names the page that mounts it.
+    // Chunk 2w: setup's action landed before its screen (2w1); the landing that mounts the screen
+    // is its one importer (2w3), and hands the action to the screen as a prop.
     files: [SETUP_ACTIONS],
-    may: () => false,
+    may: (f) => f === SETUP_PAGE,
   },
   {
     files: ['apps/web/app/p/[profileId]/row-actions.ts'],
