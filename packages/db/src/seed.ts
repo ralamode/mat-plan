@@ -634,7 +634,7 @@ export async function seedCatalog(
 
     const toInsert: CatalogMovement[] = [];
     const equipmentRows: { movementId: number; equipmentCode: string }[] = [];
-    const muscleRows: { movementId: number; muscleCode: string; role: string }[] = [];
+    const muscleRows: { role: string; movementId: number; muscleCode: string }[] = [];
     const equipmentGone: number[] = [];
     const musclesGone: number[] = [];
     const demoted: number[] = [];

@@ -616,7 +616,8 @@ async function plantHouseholdRowOn(tx: VerifyTx, entry: CatalogMovement): Promis
     .values({ publicId: newId(), name: 'verify CAT-3 A3' })
     .returning({ id: schema.households.id });
   const publicId = newId();
-  await insertMovementOwnedBy(asTx(tx), householdScopeForScript(household!.id), {
+  const scope = householdScopeForScript(household!.id);
+  await insertMovementOwnedBy(asTx(tx), scope, {
     publicId,
     slug: entry.slug,
     name: 'CAT-3 A3 household item',

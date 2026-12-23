@@ -1096,7 +1096,7 @@ file; this is where to find it.
   block (`parseFixtureId`; an id minted in a lane's own test or seed file is a review);
   `packages/db/scripts/mutations-readme.test.ts` holds every patch number to one block from 640, and
   the older numbers to their runs. The contract's block gained `930`–`999` for chunk 2w's writers
-  (2w0, 2026-12-15); a race patch there names its gate in a `.runner` file (`db:concurrency`, the
+  (2w0, 2026-12-15), and lane A's gained `1030`–`1049` for G1b chunk 8 (2026-12-23); a race patch there names its gate in a `.runner` file (`db:concurrency`, the
   two-connection runner in `packages/db/scripts/concurrency/`), and the same test holds every
   `.runner` file to a patch.
 - **The pending-screen marker:** a screen built against a pending fixture starts with
