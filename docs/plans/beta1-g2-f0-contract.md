@@ -9,13 +9,13 @@
 
 Every G2 slice reads the same shapes, rules and pictures. F0 writes them down once, so that the slices
 after it can run beside each other: three decision records, the write and read shapes with a named example
-of each, the 26 expected streak results, two guards that read both specs, and a prototype the maintainer
+of each, the 28 expected streak results, two guards that read both specs, and a prototype the maintainer
 says yes to before each slice's first screen. Nothing a person using the app sees changes in F0.
 
 ## Where this sits
 
 - **Pillar:** Beta 1. **Milestone:** [beta-1.md](../milestones/beta-1.md), bar `gf0`.
-- **Comes after:** the approved spec. **Next:** S1, a streak number on Today, which needs PRs 1 to 5 here,
+- **Comes after:** the approved spec. **Next:** S1, a streak number on Today, which needs PRs 1 to 5 and 7 here,
   chunk 2w's move and change-days writers, and the invited family's two weeks of use.
 - _Roadmap alignment (2026-12-23): advances `MOT-1`; walks `BLOCK-1`, `TIMER-1`, `SWAP-1`, `ID-1` and
   `HIST-1` below; gates every G2 slice. No roadmap item moves. Checked against the public rows; this session
@@ -25,7 +25,7 @@ says yes to before each slice's first screen. Nothing a person using the app see
 
 1. Each action and read in the spec's § Writes and § Reads, as Delta 1 corrects them, has a zod schema, a
    registered example and at least one named fixture. A read with an owner's and a member's form has two.
-2. The 26 vectors are JSON, each with both policies, and were approved by someone who builds none of
+2. The 28 vectors are JSON, each with both policies, and were approved by someone who builds none of
    `judgeDay`.
 3. ADR 0007 Amendment 7 and ADR 0008 Amendment 3 are signed by the maintainer. ADR 0010 has its Delta.
 4. Both lane guards read both specs, and each fails on a planted crossing between them.
@@ -41,14 +41,18 @@ Read at `a76e8b995`. Only what a PR below would otherwise get wrong.
 - **The registry has a hole.** `read-shapes.test.ts` proves only the modules in its own hand-kept list,
   and checks only that `./program/*` subpaths are on it. `hide.ts`, `practice-shapes.ts` and
   `clear-day-shapes.ts` export contract schemas that no proof sees. A new `streak/` folder would join them
-  silently.
-- **`hideEntriesSchema` and `restoreHiddenSchema` have no consumer.** Widening them breaks nobody.
+  silently. All three are also in the root barrel, which the same file bars registered inputs and results from.
+- **A new word in an existing refusal list is a compile break** in the day page (`use-row.ts`), its test and
+  the ✓'s writer (`log-row.ts`): each must say what the word means there.
+- **`hideEntriesSchema` and `restoreHiddenSchema` have no consumer.** Widening them breaks nobody. Their word
+  list has: `hide.ts` says not to add `expired` before the purge exists.
 - **The two dated-schedule docblocks in `schema.ts` are still true:** they say no writer stores those columns
   yet, and none does. They become false when chunk 2w's writers land.
 - **`lane-imports.test.ts` fails on a lane that holds no code,** and lanes H and R hold none yet.
 - **No golden vector exists** anywhere in the tree.
 - **`household_members.public_id` exists,** so a membership can be named without a login.
 - **A group's programs have no cap,** and nothing can delete one.
+- **`saveWorkout` moves `workouts.updated_at` on every save,** so a version can be read from it.
 
 ## The gate before the freeze
 
@@ -56,14 +60,14 @@ Walked against [plan.md](../plan.md) at `a76e8b995`. None of `BLOCK-1`, `TIMER-1
 spec. **No row is a conflict, and none needs a column now.** PR 1 runs
 `git diff a76e8b995 origin/main -- docs/plan.md` and walks again any of these rows that changed.
 
-| Later work | Walked                                                                                                                                                                                                                             | Class                                                                                                                                                         |
-| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `BLOCK-1`  | A workout moves from week 3 to week 4. The move keeps its first due day, and week 3's set count is in the capture if week 3 has ended. Odd and even weeks follow the calendar, where a rotation counts scheduled days              | **Additive later:** a third `mode` and a week on the program's rows. `mode` is text with a CHECK, never a two-way flag                                        |
-| `TIMER-1`  | A timer confirms four sets and is abandoned. Four sets are recorded, and the row is not done                                                                                                                                       | **Compatible.** The timer calls the ordinary ✓. Where its format is stored is its own question                                                                |
-| `SWAP-1`   | Inside a replaced workout, one exercise is swapped. The original, the replacement and what was done stay apart. The swap needs "which row this stood in for", and a required row must be able to count as done by another movement | **Additive later:** one nullable reference on the entry, and one more branch of "done". A reason such as an injury is health data and its own review          |
-| `ID-1`     | An athlete moves to another household. Captures, verdicts, excusals and an athlete's zone follow the athlete. Audit rows hold both ids, and neither is part of a key. An athlete with no zone of their own loses the old group's   | **Small change now:** the role check goes in the scope module (Delta 1, item 19). The move writes the old zone as the athlete's own, which `ID-1` can do then |
-| `HIST-1`   | A past week's full layout is asked for. Captures hold every row of each day from the day the zone was confirmed; earlier weeks have assignment dates and logged sets only                                                          | **Compatible,** with a limit that no G2 column removes                                                                                                        |
-| Insight v1 | Two athletes' work is compared. `bests` returns its group (movement, measure, unit, basis, assistance) as data                                                                                                                     | **Compatible.** It has no backlog row, so it was walked against the spec's line only                                                                          |
+| Later work | Walked                                                                                                                                                                                                                             | Class                                                                                                                                                                                                                                                                                                                                              |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `BLOCK-1`  | A workout moves from week 3 to week 4. The move keeps its first due day, and week 3's set count is in the capture if week 3 has ended. Odd and even weeks follow the calendar, where a rotation counts scheduled days              | **Additive later:** a third `mode` and a week on the program's rows. `mode` is text with a CHECK, never a two-way flag                                                                                                                                                                                                                             |
+| `TIMER-1`  | A timer confirms four sets and is abandoned. Four sets are recorded, and the row is not done                                                                                                                                       | **Compatible.** The timer calls the ordinary ✓. Where its format is stored is its own question                                                                                                                                                                                                                                                     |
+| `SWAP-1`   | Inside a replaced workout, one exercise is swapped. The original, the replacement and what was done stay apart. The swap needs "which row this stood in for", and a required row must be able to count as done by another movement | **Additive later:** one nullable reference on the entry, and one more branch of "done". A reason such as an injury is health data and its own review                                                                                                                                                                                               |
+| `ID-1`     | An athlete moves to another household. Captures, verdicts, excusals and an athlete's zone follow the athlete. Audit rows hold both ids, and neither is part of a key. An athlete with no zone of their own loses the old group's   | **Small change now:** the role check goes in the scope module, built in S1 (Delta 1, item 23). What the new household may read of excusal reasons, captured names, item notes and who deleted a record is `ID-1`'s to decide, and the log below answers its six items. The move writes the old zone as the athlete's own, which `ID-1` can do then |
+| `HIST-1`   | A past week's full layout is asked for. Captures hold every row of each day from the day the zone was confirmed; earlier weeks have assignment dates and logged sets only                                                          | **Compatible,** with a limit that no G2 column removes                                                                                                                                                                                                                                                                                             |
+| Insight v1 | Two athletes' work is compared. `bests` returns its group (movement, measure, unit, basis, assistance) as data                                                                                                                     | **Compatible.** It has no backlog row, so it was walked against the spec's line only                                                                                                                                                                                                                                                               |
 
 ## The PRs
 
@@ -72,18 +76,19 @@ spec. **No row is a conflict, and none needs a column now.** PR 1 runs
 | 1   | ADR 0007 Amendment 7, and a pointer in ADR 0005 | Rotation by scheduled days; capture and settle; the two new branches of due; the locks; the header that calls Amendment 6 unsigned; ADR 0005 § 7's dead link | The maintainer's signature                   | ~250  |
 | 2   | Prototype: Today, the picker, the zone question | `docs/prototypes/beta-1/g2/`                                                                                                                                 | UX panel, then the maintainer's yes          | ~900  |
 | 3   | Lane guards read both specs                     | `check-feature-guides.mjs`, its self-test, `lane-imports.test.ts`                                                                                            | The maintainer (a verifier path)             | ~150  |
-| 4   | Shapes: the streak and the training day         | The registry's hole closed first; § Shape group 1                                                                                                            | 1                                            | ~450  |
-| 5   | The 26 vectors                                  | JSON, and the test that holds its form                                                                                                                       | 4; an approver who is not a builder          | ~350  |
+| 4   | Shapes: the streak and the training day         | The registry's hole closed first; § Shape group 1                                                                                                            | 1; the privacy lens                          | ~450  |
+| 5   | The 28 vectors                                  | JSON, and the test that holds its form                                                                                                                       | 4; an approver who is not a builder          | ~350  |
 | 6   | ADR 0008 Amendment 3                            | Corrections and deletes at any age; restore for 30 days, then purge; who deleted it                                                                          | The maintainer's signature; the privacy lens | ~120  |
 | 7   | ADR 0010 Delta, and `RETIRE-1`'s plan amended   | § ADR 0010; Restore brings back the program only                                                                                                             | 1                                            | ~150  |
-| 8   | Shapes: History, Last time and Progress         | § Shape group 2                                                                                                                                              | 4, 6                                         | ~400  |
+| 8   | Shapes: History, Last time and Progress         | § Shape group 2                                                                                                                                              | 4, 6; the privacy lens                       | ~400  |
 | 9   | Shapes: programs                                | § Shape group 3                                                                                                                                              | 4, 7; G1b's R19 (a) and R20 (a) on `main`    | ~450  |
-| 10  | Shapes: groups, audit and export                | § Shape group 4                                                                                                                                              | 4, 7; question 1                             | ~350  |
+| 10  | Shapes: groups, audit and export                | § Shape group 4                                                                                                                                              | 4, 7; the privacy lens                       | ~350  |
 | 11  | Prototype: every later slice's screens          | One section per slice, S2 to S7                                                                                                                              | 2; UX panel and a yes **per slice**          | ~1500 |
 
-**Order, and why.** 1 to 5 come first because S1 needs exactly those. 1, 2 and 3 share no file and can
+**Order, and why.** 1 to 5 and 7 come first because S1 needs exactly those: 7 settles where the day's zone comes
+from, which S1's training day builds on. 1, 2 and 3 share no file and can
 run together. 8, 9 and 10 each edit the registry and the fixture index, so they land one at a time, and
-the contract owner orders them with G1b's own shape PRs. **Nothing after 5 holds S1.** 11 may land in parts: a
+the contract owner orders them with G1b's own shape PRs. **6 and 8 to 11 do not hold S1.** 11 may land in parts: a
 slice waits only for its own section.
 
 **The spec's twelfth PR is not needed.** Its stale text is fixed where the file is already open: ADR 0007's
@@ -92,19 +97,22 @@ chunk 2w PR that makes it false.
 
 ### PR 1: what Amendment 7 records
 
-The spec's § What this replaces lists the positions. The amendment says each as a rule, and settles six
+The spec's § What this replaces lists the positions. The amendment says each as a rule, and settles nine
 cases, which S6 turns into tests:
 
-| Case                                                                                | Answer                                          |
-| ----------------------------------------------------------------------------------- | ----------------------------------------------- |
-| A replacement from a program the athlete is not on                                  | Accepted. Due for that athlete on that day only |
-| Its workout is removed from its program before a set is logged                      | The original is owed again                      |
-| Its program is archived                                                             | It stands                                       |
-| A move puts workout W on a day where W already stands in for another                | `already_on_day`                                |
-| A program edit makes W due on a day where W already stands in                       | The day lists W once; its sets count for both   |
-| A rotation holds W twice, and Wednesday's W is moved to Friday, whose own slot is W | `already_on_day`                                |
+| Case                                                                                        | Answer                                            |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------- |
+| A replacement from a program the athlete is not on                                          | Accepted. Due for that athlete on that day only   |
+| Its workout is removed from its program with no set logged, and the day is not captured yet | The original is owed again                        |
+| The same, once the day is captured                                                          | The captured replacement stands                   |
+| Its program is archived                                                                     | It stands                                         |
+| A move puts workout W on a day where W already stands in for another                        | `already_on_day`                                  |
+| A program edit or a change of days makes W due on a day where W already stands in           | The day lists W once; its sets count for both     |
+| A rotation holds W twice, and Wednesday's W is moved to Friday, whose own slot is W         | `already_on_day`                                  |
+| ✓ on the original's own row while a replacement is live                                     | `program_changed`; cancel the replacement first   |
+| A workout is moved ahead, then the athlete is taken off and put on again                    | It is owed nowhere, and the old day stays neutral |
 
-It also states the household zone change's locks (Delta 1, item 15) and that `settled` belongs to
+It also states the household zone change's locks (Delta 1, item 17) and that `settled` belongs to
 excusals only.
 
 ### PR 3: the guards
@@ -114,34 +122,47 @@ excusals only.
   (`cat-3-movement-library.md`) do not run beside these and stay apart.
 - **`lane-imports.test.ts`** reads both specs and expects five lanes. An empty lane is allowed only by
   name (H and R), and the list is checked both ways: a named lane that has gained code fails until its name
-  is removed, so the exemption cannot outlive its reason.
+  is removed, so the exemption cannot outlive its reason. This file is not on the verifier list, so the
+  maintainer's wait is for the other two.
 
 ### PRs 4, 8, 9 and 10: the shape groups
 
 **First, in PR 4, the registry's hole.** The test walks `packages/shared/src`, and any module that exports a
-zod schema must be in `CONTRACT_MODULES` or in a short list of names with a reason. `hide.ts`,
-`practice-shapes.ts` and `clear-day-shapes.ts` are registered in the same PR. If that takes PR 4 past about
+zod schema must be in `CONTRACT_MODULES` or in a named list with a reason each (about twenty at the start:
+catalogs, enums, text). `hide.ts`, `practice-shapes.ts` and `clear-day-shapes.ts` are registered in the same
+PR, and their names join the frozen list of what the root barrel already ships, as FAM-1's did. **Every new module gets its
+own package subpath and stays out of the barrel.** If that takes PR 4 past about
 500 lines, it becomes a PR of its own, before it.
+
+**No existing word list changes in F0** (Delta 1, item 25). `not_started`, `withdrawn`, `expired`, `replaced` and
+`archived` appear only in new actions' own results; each joins an existing list in the slice whose writer
+answers it, with the edits to `use-row.ts` and `log-row.ts` that needs.
 
 **One helper for results.** `resultOf(success, words, carries)` builds a result schema from its success, its
 refusal words and what each word carries, so the five data-carrying words are written one way. It starts
 in PR 4 with `settled` and `overlaps`.
 
-| Group | Module (`packages/shared/src/`)                          | Holds                                                                                                                                                                                                                                                                                                           |
-| ----- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | `streak/shapes.ts`, `streak/facts.ts`                    | `DayFacts`, outcome, finality and the ten `because` words, one per line of the verdict table; `streakFor`, `streakCalendar`, `streakSettings`; `setTrainingZone`, `setStreakPolicy`, `setHideCounters`; the three excusal writes and `excusalsOf`; `dayFinal` on the row, extra, practice and clear-day results |
-| 2     | `history-shapes.ts`, `progress-shapes.ts`                | `historyPage`, `lastTime`, `movementHistory`, `bests`, `weightSeries`, `deletedRecords`; `addForgottenSets`, `logUnplannedSet`, `logActivity`; the item note; hide and restore widened, and `expired`                                                                                                           |
-| 3     | `program/library-writes.ts`, `program/library-shapes.ts` | `programLibrary`; copy, copy-and-switch, archive and restore; rotation, its slots and the starting slot; `editVersion` and `saveClientId`; counting and optional; targets; replacement; movement archive and withdrawal                                                                                         |
-| 4     | `group-shapes.ts`                                        | `GROUP_REFUSALS`, with `not_owner`, `last_owner` and `step_up_required`; roles, removal and leaving; `groupPeople`; audit event names and their typed columns; asking for an export                                                                                                                             |
+| Group | Module (`packages/shared/src/`)                          | Holds                                                                                                                                                                                                                                                                                                                                                                       |
+| ----- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1     | `streak/shapes.ts`, `streak/facts.ts`                    | `DayFacts`, outcome, finality and the ten `because` words, one per line of the verdict table; `streakFor`, `streakCalendar`, `streakSettings`; `setTrainingZone`, `setStreakPolicy`, `setHideCounters`; the three excusal writes and `excusalsOf`; `not_owner`, `confirm_again` and the list of owner actions; `dayFinal` on the row, extra, practice and clear-day results |
+| 2     | `history-shapes.ts`, `progress-shapes.ts`                | `historyPage`, `lastTime`, `movementHistory`, `bests`, `weightSeries`, `deletedRecords`; `addForgottenSets`, `logUnplannedSet`, `logActivity`, `amendUnplannedSet`, `amendActivity`; the day read's keys for these (Delta 1, item 14); the item note; hide and restore widened                                                                                              |
+| 3     | `program/library-writes.ts`, `program/library-shapes.ts` | `programLibrary`; copy, copy-and-switch, archive and restore; rotation, its slots and the starting slot; `editVersion` and `saveClientId`; counting and optional; targets; replacement; movement archive and withdrawal; the day read's replaced, optional and withdrawn marks; Put on and an athlete's restore, with `check_weights`; `cancelReplacement`                  |
+| 4     | `group-shapes.ts`                                        | `GROUP_REFUSALS`, with `last_owner`; roles, removal and leaving; `groupPeople`; `confirm_again` on athlete archive and restore; audit event names and their typed columns; asking for an export                                                                                                                                                                             |
 
 - **F0 ships shapes, not rules.** `judgeDay`, `settlesOn` and `trainingDay` are S1's; the rotation and
   replacement branches of `dueness.ts`, with the facts they read, are S6's. A type field that no function
   reads would look built, so none is added.
-- **Private values have one place.** The excusal's reason has a key only in `excusalsOf` and the excusal
-  writes. A login id has no key anywhere. A test walks every registered read and asserts both, by property
-  name, as the banned-key test does today. `revision` and `confirmed` stay banned.
-- **What a viewer may do** is one flag per action on each read. The owner's and the member's forms are two
-  fixtures.
+- **Private values have one place.** Four of them: an excusal's reason, whose key is `excusalReason` and
+  nothing else; a login id, which has no key anywhere; an invited adult's address; and who deleted a record. A
+  test walks every registered schema, results and pieces included, and holds which may name each. It also holds that
+  no read but the known holders of a move has a property typed as those five reasons under any name. A second
+  test reads every fixture's **values** for anything shaped like the sign-in provider's ids. A name walk proves the
+  name only: ST14's and LG7's database proofs hold the value. The audit's columns are a list of names, never a
+  schema. `revision` and `confirmed` stay banned.
+- **Fixtures are invented, all of them,** and the PR says so: people from the existing fixture world, addresses at
+  `example.com`, no real weigh-in or load series.
+- **What a viewer may do** is one flag per action on each read. Where an owner sees more, the two forms are two
+  schemas and two fixtures: the member's has no key for it, not an optional one.
 - **Fakes come with the screen that needs them,** in its slice.
 - **`dayFinal` is `true` or absent,** as `endsToday` is, so today's fixtures do not change and no digest is
   re-recorded.
@@ -150,7 +171,7 @@ in PR 4 with `settled` and `overlaps`.
 
 `packages/shared/src/streak/vectors.json`: per row its number, the situation, the facts, and for each policy
 the outcome, the `because` word, and `soFar` when pending. Its test parses every row with `DayFacts`, pins
-the count at 26, and checks that every `because` word is reached at least once. It runs no evaluator.
+the count at 28, and checks that every `because` word is reached at least once. It runs no evaluator.
 
 **Who approves:** the session that builds `judgeDay` neither writes nor approves them. The contract owner
 reads each row against the spec's two tables and records it on the PR. S1's evaluator then has to match, and
@@ -177,21 +198,24 @@ output in the PR.
 
 PR 7's Delta follows the spec's § Checked against ADR 0010, with four changes from Delta 1: a late set
 answers `closed_day`, not `settled`; the item note is online only; a refusal's data travels as extension
-members beside `reason` in the error body, as § 6 carries `reason` itself; and `not_owner` is the web's word for § 6's
-`forbidden`.
+members beside `reason` in the error body, and **only `reason` may ever be logged or reported**; and `not_owner` is
+the web's word for § 6's `forbidden`, with `confirm_again` beside it.
 
 ## Test plan
 
-| Claim                                              | Held by                                                           | Must go red when                                        |
-| -------------------------------------------------- | ----------------------------------------------------------------- | ------------------------------------------------------- |
-| Every contract schema is registered                | `read-shapes.test.ts`, walking the folder                         | a module with a schema is added and not listed          |
-| Each named word carries exactly its data           | A parse test per action: with, without, and on the wrong word     | `settled` parses with no `firstAllowedDay`              |
-| The kept-weights list is required on the four      | One parse test over the four schemas                              | any of them parses without it                           |
-| An old page still saves                            | `saveWorkoutSchema` parses today's fixture unchanged              | `editVersion` becomes required                          |
-| No read but `excusalsOf` can hold a reason         | The property walk                                                 | the key is added to the calendar                        |
-| Every fixture parses, and older ones are unchanged | `fixtures.test.ts`, `fixtures.snapshot.test.ts`                   | a digest moves                                          |
-| The vectors are whole                              | The form test: 26, both policies, every `because`                 | a row or a policy is dropped                            |
-| The guards read both specs                         | `check-feature-guides.test.sh`; `lane-imports.test.ts`'s controls | a path in lane L is planted in lane H; H imports from L |
+| Claim                                                      | Held by                                                           | Must go red when                                                                                                       |
+| ---------------------------------------------------------- | ----------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| Every contract schema is registered                        | `read-shapes.test.ts`, walking the folder                         | a module with a schema is added and not listed                                                                         |
+| Each named word carries exactly its data                   | A parse test per action: with, without, and on the wrong word     | `settled` parses with no `firstAllowedDay`, or a word without data keeps an extra key in the parsed output             |
+| The kept-weights list is required on the four              | One parse test over the four schemas                              | any of them parses without it                                                                                          |
+| An old page still saves                                    | `saveWorkoutSchema` parses today's fixture unchanged              | `editVersion` becomes required                                                                                         |
+| No read but `excusalsOf` can hold an excusal's reason      | The property walk, by name and by the five values                 | `excusalReason`, or `reason` with those values, is added to the calendar                                               |
+| A member's form has no invited address and no deleter      | The same walk, over both forms                                    | either key is added to a member's form                                                                                 |
+| Every owner action can refuse a member, and an old sign-in | One test over the list of owner actions                           | an action on it has no `confirm_again`                                                                                 |
+| No fixture holds a login id                                | The value scan                                                    | a string shaped like one is planted                                                                                    |
+| Every fixture parses, and older ones are unchanged         | `fixtures.test.ts`, `fixtures.snapshot.test.ts`                   | a digest moves                                                                                                         |
+| The vectors are whole                                      | The form test: 28, both policies, every `because`                 | a row or a policy is dropped                                                                                           |
+| The guards read both specs                                 | `check-feature-guides.test.sh`; `lane-imports.test.ts`'s controls | a path in lane L is planted in lane H; the lane count is not five; an empty lane is not named, or a named one has code |
 
 Two connections, `db:verify` and end-to-end tests are owed by the slices: F0 has no writer, table or
 route.
@@ -216,17 +240,54 @@ them first. `docs/privacy/` has its own owner.
 
 ## Open questions
 
-1. **What does an owner do to change a role or remove another owner?** (Maintainer. Holds PR 10 and S7.) The
-   spec asks for an "exact" confirmation: asked for this action, on this person, and verified afterwards. No
-   plan builds it. The sign-in provider reports whole minutes, so proving "afterwards" could mean up to a minute's
-   wait. For deleting a group, the maintainer has since chosen a sign-in within 10 minutes plus typing the
-   name, and nothing extra to cancel.
-   **Recommended:** the same for roles and owner removal, 10 minutes everywhere, and D21, GR5 and GR8
-   reworded to match. It drops one mechanism and one table. What is lost: one fresh sign-in could then cover two
-   such actions in a row.
-2. **How many programs may a group have, archived ones included?** (Maintainer; holds PR 9.)
-   **Recommended:** 100. The other caps (500 items, 50 workouts, 30 slots) are the maintainer's numbers.
+Answered _(maintainer, 2026-12-23)_ and folded into the spec: a role change or an owner's removal needs a
+Google sign-in within 10 minutes and a step showing who and what, with the group told for 14 days (D21); and
+a group has at most 100 programs, archived ones included (D30).
+
+1. **How does an Admin tell two adults apart?** (Maintainer; holds S7's screens, not F0.) The app stores no name, and the
+   join chose not to show Admins each other's address, so each is "Admin, joined 24 December". Two who
+   joined on one day look alike, on the screen that removes one of them. **Recommended:** show each adult's
+   sign-in address to Admins, read when the page is drawn and never stored, with the notice changed first.
+   It would be an added key in `groupPeople`'s owner form, so PR 10 does not wait.
 
 ## Review-response log
 
-_Filled by the panel._
+**Round 1, 2026-12-23, on `74f2d1509`:** the plan and the spec's Delta 1. Three lenses. Item numbers are Delta 1's
+as they now stand.
+
+| Raised by                                        | Finding                                                                                                                                                                                                                                        | Verdict and answer                                                                                                    |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Privacy (**BLOCKING**), correctness              | The test for the excusal's reason could not fail: `reason` is a move's key too, with the same values                                                                                                                                           | **Holds.** `excusalReason` (21); the walk covers every schema and the five values; the database proofs hold the value |
+| Security (**BLOCKING**, for the question's text) | The plan understated what the simpler confirmation gives up                                                                                                                                                                                    | **Holds.** Restated in the question the maintainer answered, and in the spec's § Confirm it's you and risks           |
+| Security                                         | A typed name had nothing to be compared with                                                                                                                                                                                                   | **Holds.** Dropped: the step is a screen, not a field                                                                 |
+| Security                                         | Dropping the confirmation row would drop the export's single use                                                                                                                                                                               | **Holds.** `export_requests` (19)                                                                                     |
+| Security                                         | The in-transaction role read had no predicate, type or slice                                                                                                                                                                                   | **Holds.** 23                                                                                                         |
+| Security                                         | PR 4's owner actions had no word for an old sign-in                                                                                                                                                                                            | **Holds.** 24, and `confirm_again` replaces `step_up_required`                                                        |
+| Security, correctness                            | The cap left the existing ways to make a program out                                                                                                                                                                                           | **Holds.** Every way is counted (D30)                                                                                 |
+| Security                                         | The order of checks had no step for a target in another group                                                                                                                                                                                  | **Holds.** Added in the spec's § Writes                                                                               |
+| Security, correctness                            | A save without a version or a kept-weights list stayed unchecked for good, and the old deploy never raised the version                                                                                                                         | **Holds.** 5: the version comes from `updated_at`, and both become required in S6                                     |
+| Privacy                                          | The invited address and the deleter had no "one place"; `groupPeople` had no audience                                                                                                                                                          | **Holds.** 20, and two schemas where an owner sees more                                                               |
+| Privacy                                          | An adult row would need a name the app does not hold                                                                                                                                                                                           | **Holds.** 22, and open question 1                                                                                    |
+| Privacy                                          | What the confirmation row keeps was not said                                                                                                                                                                                                   | **Holds, and mostly gone** with the row. 19 covers what is left                                                       |
+| Privacy                                          | `ID-1`'s reach was not answered                                                                                                                                                                                                                | **Holds.** The gate table, and the six answers below                                                                  |
+| Privacy                                          | Only one of the data-carrying words was barred from logs                                                                                                                                                                                       | **Holds.** 1, and PR 7                                                                                                |
+| Privacy                                          | No rule for what a fixture may hold                                                                                                                                                                                                            | **Holds.** § The shape groups                                                                                         |
+| Correctness                                      | One `firstAllowedDay` does not describe settled days with an open one between them; two actions' use of `settled` was undefined                                                                                                                | **Holds.** 1 and 2                                                                                                    |
+| Correctness                                      | `cancelReplacement` had no day limit, so it could reach a settled day                                                                                                                                                                          | **Holds.** 2, and `replaced` in 4                                                                                     |
+| Correctness                                      | A removed replacement on a captured day had two answers                                                                                                                                                                                        | **Holds.** 15                                                                                                         |
+| Correctness                                      | A second phone could not continue an unplanned session; forgotten sets shared one id                                                                                                                                                           | **Holds.** 10                                                                                                         |
+| Correctness                                      | Blank minutes would delete an untimed walk                                                                                                                                                                                                     | **Holds.** 11                                                                                                         |
+| Correctness                                      | The day read and several corrections had no shape group                                                                                                                                                                                        | **Holds.** 13, 14 and the table                                                                                       |
+| Correctness                                      | PR 4 would fail the barrel proof, and new words would break the day page                                                                                                                                                                       | **Holds.** 25, and § PRs 4, 8, 9 and 10                                                                               |
+| Correctness                                      | Three verdict questions had no vector or case                                                                                                                                                                                                  | **Holds.** Vectors 27 and 28; the original's rows take no ✓ while replaced (15); taking off ends a move (27)          |
+| Correctness, outside the diff                    | ST7 and LG2 could not both pass for a workout pulled forward                                                                                                                                                                                   | **Holds.** 2                                                                                                          |
+| Security, privacy, correctness                   | Smaller points: leaving names a membership; the program keeps its copied-from id; `stale` on a copy; where last-save ids live; two policy changes in a day; numbers left out while hidden; the privacy lens on PRs 4, 8 and 10; PR 7 before S1 | **Fixed**, each in its item                                                                                           |
+| Security                                         | Revoked excusals have no cap                                                                                                                                                                                                                   | **Declined.** Only an owner makes them, and they go with the athlete (§ Limits)                                       |
+| Correctness                                      | A permanent fault that answers `retry` invites a loop                                                                                                                                                                                          | **Declined.** It is the spec's rule for every old day, it is reported, and nothing is written                         |
+
+**`ID-1`'s six keep-open items, for what F0 freezes:** (1) no shape ties a login to an athlete. (2) A write's role check
+lives in the scope module (item 23). (3) Only the resolver relies on one household per person. (4) No key joins an
+athlete to a household. (5) No shape reads an age. (6) Permissions are one flag per action.
+
+Models: correctness, privacy and security on Fable. **Dropped lens:** architecture, under the cap of three; the
+contract owner's read covers it.
