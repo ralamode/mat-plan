@@ -6301,8 +6301,8 @@ console.log(
   // (6h) 🔴 13+ PR 5b: `create-household-…` is RETIRED. A new household has one way in, setup, with
   // the 13+ tick (statement plan D3). On a local target, which every guard it had would allow, the
   // dry run and --apply both refuse with the retirement's own words, and nothing is written
-  // (`corrections/accounts.test.ts` proves it reads neither its old variable nor the database). Its earlier proofs ((6h)–(6n):
-  // the counts, the second-run refusal, the fixture, preview, shape and repeat refusals, and the
+  // (`corrections/accounts.test.ts` proves it reads neither its old variable nor the database). Its
+  // earlier proofs ((6h)–(6n): the counts, the second-run refusal, the fixture, preview, shape and repeat refusals, and the
   // no-id output) went with its body; the mutations README lists the retired patches.
   const create = CORRECTIONS.find((c) => c.name === CREATE_HOUSEHOLD_NAME);
   assert.ok(create, '13+ PR 5b: the retired create-household is still in the registry (rule 6)');

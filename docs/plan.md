@@ -2860,7 +2860,7 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     and only adults hold accounts, so no signed form exists. Each adult ticks a 13+ statement in
     the app instead, its version and time stored as two columns on the adult's membership (migration
     `0037`, [plan](./plans/beta1-audience-13-plus-statement.md)). Setup writes them (13+ PR 5,
-    [plan](./plans/beta1-a13t-setup-tick.md)), on a screen no route mounts yet; the join's tick comes
+    [plan](./plans/beta1-a13t-setup-tick.md)), on the screen `/p` mounts; the join's tick comes
     with the join screen, and `create-household` refuses every run since 13+ PR 5b, so setup is a new household's one way in. Withdrawing is a deletion request (`DEL-1`).
 
 <a id="del-1"></a>

@@ -436,8 +436,8 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   under 13. The rule since 2026-12-16 is that only adults hold accounts and every athlete is 13 or
   older. Whether that rule is enough is for a legal read, which is pending; this file does not
   claim compliance.
-- **The 13+ statement: decided 2026-12-16; setup writes it since 2026-12-23 (13+ PR 5), but no route
-  mounts setup yet** (Beta 1 gate 1;
+- **The 13+ statement: decided 2026-12-16; setup writes it since 2026-12-23 (13+ PR 5), and `/p` mounts
+  setup since the same day (chunk 2w PR 2w3)** (Beta 1 gate 1;
   the spec's D18 and Delta 10, which replaced the signed consent form). An adult who sets up a
   household ticks "I'm 18 or older, and everyone I add will be 13 or older"; without the tick nothing
   is made. The version ticked and the time are stored on the adult's membership
