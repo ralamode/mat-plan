@@ -1,42 +1,47 @@
 ---
 # The lanes that run at the same time after F0, read by `pnpm guides:check`
 # (.claude/skills/write-spec/SKILL.md → Lanes). Lanes L, P and O keep the file lists in
-# beta-1-g1-first-invited-family.md; they are not repeated here, so a change has one home.
+# beta-1-g1-first-invited-family.md; they are not repeated here, so a change has one home. The guard
+# compares the lanes of one document only: F0 extends it to read both.
 # Not a lane, owned by the contract owner: the paths that spec's frontmatter comment lists, plus
-# `packages/shared/src/streak/`, `packages/shared/src/insight/` and `packages/engine/src/streak/`.
+# `packages/shared/src/streak/`, the nav rail, and the picker tile.
 lane-h-history:
+  - apps/web/app/p/[profileId]/history/
   - apps/web/components/history/
   - apps/web/e2e/history.spec.ts
+  - docs/features/history.md
 lane-r-progress:
+  - apps/web/app/p/[profileId]/progress/
   - apps/web/components/progress/
   - apps/web/e2e/progress.spec.ts
+  - docs/features/progress.md
 ---
 
 # Beta 1, gate 2: three to five invited groups
 
 > **Status: draft, 2026-12-23. Not signed off.** Nothing here is built, and this spec authorizes no
-> migration. It pins `main` at `da7a9377a`. Two readings wait for the maintainer and are marked
-> **provisional** (§ Readings to confirm).
+> migration. It pins `main` at `da7a9377a`. Three product questions are open (§ Open questions).
 
 _Roadmap alignment (2026-12-23): advances `MOT-1`, `V1-16`, `CLONE-1`, `RETIRE-1`, `TGT-1` and the
 roles half of `INVITE-1`; places every row the milestone lists as "placed by nothing yet"
 (§ Scope register); keeps `ID-1`'s six keep-open items; `BLOCK-1`, `TIMER-1` and `SWAP-1` are
-reconciled at a gate before the contract freezes; `HIST-1` stays deferred. Checked against the
+walked at a gate before the contract freezes; `HIST-1` stays deferred. Checked against the
 private roadmap through a public-safe brief._
 
 ## Goal
 
 Gate 2 takes the app from one invited family to three to five invited groups.
 
-- Every athlete has a streak that a planned rest day never breaks, and that training without a
-  program can also earn. An Admin can excuse a day.
+- Every athlete has a streak. Under the default policy a planned rest day never breaks it, and
+  training without a program can earn it too. An Admin can excuse a day.
 - Every athlete has a **History** of past training and a **Progress** page of plain numbers.
 - While logging, a person can see what was done last time and leave a note.
 - Programs can be copied, archived and restored, and can rotate through workouts on each athlete's
   own days.
 - A second adult is a Member or an Admin, and can be removed.
-- Removing people's data, exporting it or changing who belongs asks the person to confirm it's them,
-  and leaves a record that holds no values.
+- Inviting, removing, changing a role, excusing a day, changing the streak policy or time zone,
+  exporting, and archiving, restoring or erasing an athlete ask the person to confirm it's them, and
+  leave a record that holds no values.
 
 On screen a household is a **Group** and an owner is an **Admin**. Code, tables and the `'owner'`
 value keep their names, and this spec uses the code words.
@@ -45,64 +50,77 @@ value keep their names, and this spec uses the code words.
 smallest complete form, on foundations later work extends without a rewrite.
 
 **Entry.** Building starts after G1a passes with the invited family, its two weeks of use, and an
-explicit decision to widen. Contract work and the prototype may run earlier. G1b and G2 do not gate
-each other.
+explicit decision to widen. Contract work and the prototype may run earlier. G1b's features and G2's
+do not wait for each other; their migrations share one queue and their writers one rule (§ Chunks).
 
 ## Decisions already made
 
 Attributed _(maintainer, 2026-12-16)_ unless another date is given.
 
-| #   | Decision                                                                                                                                                                                                       |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| D1  | Two roles, owner and member. A group may have several owners; the last one cannot be removed, demoted or leave                                                                                                 |
-| D2  | A member does all ordinary training administration. Only an owner invites, removes, changes a role, exports, erases, archives or restores an athlete, excuses a day, or changes the streak policy or time zone |
-| D3  | One streak per athlete, across every program. It counts forward from G2's tracking start; no day before it gets a verdict                                                                                      |
-| D4  | Two streak policies, set per athlete: **schedule-based** (default) and **daily activity**                                                                                                                      |
-| D5  | A move is not an excuse _(maintainer, 2026-12-01)_. The destination owes the workout                                                                                                                           |
-| D6  | An excusal has one of five reasons (Rest, Competition, Travel, Family, Other), no free text and no health category. Only owners see the reason                                                                 |
-| D7  | A time zone is stored per household, with an optional per-athlete override. A device never changes it                                                                                                          |
-| D8  | A closed day is **provisional** until it is **settled**. After that, only an explicit, traced repair changes it                                                                                                |
-| D9  | Work that was done but not logged can be added to an existing workout up to seven days back                                                                                                                    |
-| D10 | Every logged record can be corrected or deleted in the app at any age. A deleted one can be restored for 30 days, then is purged                                                                               |
-| D11 | Rotation counts scheduled days, never completed ones. Each assignment has its own phase, and a weekday change carries on                                                                                       |
-| D12 | Archive is reversible and never deletes. There is no program delete                                                                                                                                            |
-| D13 | A person may replace one whole workout with another. Finer swaps are `SWAP-1`'s                                                                                                                                |
-| D14 | The item note is optional, visible to the group, and never shown on Progress                                                                                                                                   |
-| D15 | The current CSV files do not change. A separate, versioned consistency report is added                                                                                                                         |
-| D16 | A library movement can be marked withdrawn for safety. A group can archive only its own movements                                                                                                              |
-| D17 | Ordinary audit rows are kept 90 days, provisionally. The owner-facing audit screen is later                                                                                                                    |
-| D18 | Browser error reporting ships only with proof that no personal data leaves. Without it, widening needs an explicit exception                                                                                   |
-| D19 | The 13+ tick replaced signed consent. Consent records and consent withdrawal are not built                                                                                                                     |
-| D20 | No model authors a load, a target, a verdict or a completion                                                                                                                                                   |
+| #   | Decision                                                                                                                                                                                                            |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | Two roles, owner and member. A group may have several owners; the last one cannot be removed, demoted or leave                                                                                                      |
+| D2  | A member does all ordinary training administration. Only an owner invites, removes, changes a role, exports, erases, archives or restores an athlete, excuses a day, or changes the streak policy or time zone      |
+| D3  | One streak per athlete, across every program. It counts forward from the tracking start; no day before it gets a verdict                                                                                            |
+| D4  | Two streak policies, set per athlete: **schedule-based** (default) and **daily activity**, where a planned rest day with no activity counts as missed                                                               |
+| D5  | A move is not an excuse _(maintainer, 2026-12-01)_. The destination owes the workout                                                                                                                                |
+| D6  | An excusal has one of five reasons, no free text and no health category. Only owners see the reason                                                                                                                 |
+| D7  | A time zone is stored per household, with an optional per-athlete override. A device never changes it                                                                                                               |
+| D8  | A closed day is **provisional** until it is **settled**. After that, only an explicit, traced repair changes it                                                                                                     |
+| D9  | Work that was done but not logged can be added to an existing workout up to seven days back                                                                                                                         |
+| D10 | Every logged record can be corrected or deleted in the app at any age. A deleted one can be restored for 30 days, then is purged                                                                                    |
+| D11 | Rotation counts scheduled days, never completed ones. Each assignment has its own place in it, and a weekday change carries on                                                                                      |
+| D12 | Archive is reversible and never deletes. There is no program delete                                                                                                                                                 |
+| D13 | A person may replace one whole workout with another. Finer swaps are `SWAP-1`'s                                                                                                                                     |
+| D14 | The item note is optional, visible to the group, and never shown on Progress                                                                                                                                        |
+| D15 | The current CSV files do not change. A separate, versioned consistency report is added                                                                                                                              |
+| D16 | A library movement can be marked withdrawn for safety. A group can archive only its own movements                                                                                                                   |
+| D17 | Ordinary audit rows are kept 90 days, provisionally. The owner-facing audit screen is later                                                                                                                         |
+| D18 | Browser error reporting ships only with proof that no personal data leaves. Without it, widening needs an explicit exception                                                                                        |
+| D19 | The 13+ tick replaced signed consent. Consent records and consent withdrawal are not built                                                                                                                          |
+| D20 | No model authors a load, a target, a verdict or a completion                                                                                                                                                        |
+| D21 | Confirming it's you, and an audit row, cover excusals, the policy, the zone, archiving or restoring an athlete, and cancelling a deletion, as well as the actions on people                                         |
+| D22 | A changed privacy notice does not ask existing adults to acknowledge it again in the app. The notice, the inventory and the privacy review are done **before** the new processing starts _(maintainer, 2026-12-23)_ |
+| D23 | Invitations sent once roles ship join as Member, always. Making someone an Admin is a separate, deliberate step. Adults who joined earlier stay owners _(maintainer, 2026-12-23)_                                   |
+| D24 | A day on no program with no activity is missed, under both policies. This changes the 2026-11-14 rule that a day with nothing counting due is neutral                                                               |
 
-### Readings to confirm
+### This spec's readings
 
-The first two are product questions. The rest are this spec's readings of a decision that left room;
-each says what changes if it is wrong.
+Each fills room a decision left, and says what changes if it is wrong.
 
-| #   | Reading used here                                                                                                                                                                                   | If it is wrong                                                             |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
-| Q1  | **Provisional.** A material change to the privacy notice does not ask existing adults to acknowledge it again in the app. The privacy review and the notice update still come before the processing | One column on the membership, one screen, and a gate on the new processing |
-| Q2  | **Provisional.** Invitations sent once roles ship default to Member. Adults who joined earlier stay owners                                                                                          | One default in the invite form                                             |
-| Q3  | "An existing workout" in D9 means one with at least one set recorded on that day, un-ticked ones included. A workout nobody logged at all cannot be started on a day older than yesterday           | `addForgottenSets` also accepts a workout that was due that day            |
-| Q4  | "Recognized rest" is a day when the athlete is on at least one program that schedules a counting workout on some day, and none of their programs schedules anything on this one                     | The rest rule in the evaluator, and its vectors                            |
-| Q5  | Confirming it's you uses an emailed code when Google-only accounts cannot be asked again by the provider (§ Confirm it's you)                                                                       | Signing out and in again replaces it, with no code                         |
+| #   | Reading                                                                                                                                                                                                                                   | If it is wrong                                |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------- |
+| R1  | **Recognized rest** is a day when the athlete is on at least one program that schedules a counting workout on some day, and no counting workout is regularly due on this one. Optional or non-counting work on that day does not spoil it | The rest fact in the capture, and its vectors |
+| R2  | Confirming it's you may use an emailed code when a Google-only account cannot be asked again by the provider                                                                                                                              | § Confirm it's you                            |
+| R3  | A move's reason is seen by the group, as in G1. An excusal's reason is not. Each form says who sees it                                                                                                                                    | One DAL read                                  |
+
+### Open questions
+
+With the maintainer. Each has a recommendation, and F0's shapes assume it.
+
+| #   | Question                                                                                                                                                                | Recommended                                                                                                               | If the answer is the other one                                                                   |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Q1  | Can a workout that was due on a day, with nothing recorded, be filled in up to seven days back? D9 as decided needs something recorded that day                         | **Yes.** Otherwise a person who forgot the whole workout is refused, and moving it to today with a false date is accepted | `addForgottenSets` refuses with `not_started`, and the screen offers "Ask an Admin to excuse it" |
+| Q2  | Store which login deleted a record, and show owners what is waiting to be purged, with Restore? A member can otherwise delete a history that is then gone after 30 days | **Yes**                                                                                                                   | The column and the list are dropped, and the risk is recorded as accepted                        |
+| Q3  | Accept that an emailed code arrives on the same unlocked phone, so the check does not stop someone holding it?                                                          | **Yes, for G2**                                                                                                           | The step-up slice needs a second factor that is not on the phone                                 |
 
 ## What this replaces
 
-| Older position                                                                                       | Now                                                                   | Recorded in                                                                     |
-| ---------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| ADR 0007 decision 2: one rotation anchor on the program, indexed by calendar days                    | A phase per assignment, counted in scheduled days                     | ADR 0007 Amendment 7 (F0)                                                       |
-| ADR 0007 decision 5 and Amendment 6 point 8, which left the snapshot and settle mechanism to `MOT-1` | § The streak contract                                                 | Amendment 7                                                                     |
-| Amendment 6 point 6: a program edit is outside the athlete lock                                      | A program edit locks every athlete assigned to it, before the program | Amendment 7                                                                     |
-| Amendment 6 point 8: a day a workout was moved off "has nothing due, which is neutral"               | Neutral under the schedule-based policy only                          | Amendment 7                                                                     |
-| ADR 0008 Amendment 1: restore only while the day is open; the purge window undecided                 | Restore for 30 days, then purge                                       | ADR 0008 Amendment 2, with `PRIV-3` and the notice, in one PR                   |
-| Drafts of `MOT-1`: anyone excuses, only practice counts, nothing due is neutral                      | D2, D4 and the verdict table                                          | This spec                                                                       |
-| The byte-faithful CSV contract                                                                       | Already retired by ADR 0009; not recreated                            | —                                                                               |
-| `RETIRE-1`'s Undo of an archive together with its assignments                                        | Restore brings back the program only                                  | [`RETIRE-1`'s plan](../plans/retire-1-archive-program.md), amended by its slice |
-| The Last time sheet has no link to the day (older prototype)                                         | It has one link, to that day's page                                   | This spec, criterion LT4                                                        |
-| A 12-month audit                                                                                     | D17                                                                   | This spec                                                                       |
-| The estimate of 45 to 74 PRs, and a later one of 33 to 37                                            | § Sizing                                                              | This spec                                                                       |
+| Older position                                                                                                                  | Now                                                                                                                                                          | Recorded in                                            |
+| ------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| ADR 0007 decision 2 and ADR 0005 decision 7: one rotation anchor, indexed by calendar days                                      | A dated place per assignment, counted in scheduled days. Athletes on one program may therefore be on different workouts; each screen names the athlete's own | ADR 0007 Amendment 7 (F0); a pointer in ADR 0005       |
+| ADR 0007 decision 5: settle inside the athlete's next log                                                                       | Logging today or yesterday never captures or settles, so it cannot fail because of it                                                                        | Amendment 7                                            |
+| ADR 0007's 2026-11-14 notes: no counting workout due is neutral; an adult excuses their own day; a reason category "considered" | D24, D2 and D6                                                                                                                                               | Amendment 7                                            |
+| Amendment 6 point 4: `workoutDueOn` has two branches                                                                            | A third, for a rotation. It stays the one eligibility function                                                                                               | Amendment 7                                            |
+| Amendment 6 point 6: a program edit is outside the athlete lock                                                                 | A program edit locks the program, then the athletes it must capture                                                                                          | Amendment 7                                            |
+| Amendment 6 point 8: a day a workout was moved off is neutral                                                                   | Under the schedule-based policy only                                                                                                                         | Amendment 7                                            |
+| ADR 0008 Amendment 1: days before yesterday are read-only; restore only while the day is open                                   | D9 and D10; restore for 30 days, then purge                                                                                                                  | ADR 0008 **Amendment 3**, with `PRIV-3` and the notice |
+| `docs/features/programming.md`, `day-writers.md` invariant 8, `day-page.md` invariant 12, on the same three points              | The rows above                                                                                                                                               | Each guide, in the PR that changes the code            |
+| [`RETIRE-1`'s plan](../plans/retire-1-archive-program.md): Undo of an archive with its assignments                              | Its staged panel stays; Restore brings back the program only                                                                                                 | That plan, amended in F0                               |
+| `CRUD-1`'s program editor: the last change wins                                                                                 | A workout or a rotation saved over a newer one is refused as `stale`. The week, names and order keep "last change wins"                                      | `program-builder.md`, in S6                            |
+| The notice: anyone in the group can restore an athlete; the app does not record who did what                                    | D2; the audit rows                                                                                                                                           | The notice, before the first of them ships             |
+| The Last time sheet has no link to the day (older prototype)                                                                    | It has one link, to that day's page                                                                                                                          | LT4                                                    |
+| A 12-month audit; estimates of 45 to 74 and of 33 to 37 PRs                                                                     | D17; § Sizing                                                                                                                                                | This spec                                              |
 
 **Stale text found on `main`, to fix in F0:** ADR 0007's header still calls Amendment 6 unsigned,
 though its signature line records 2026-12-01; two docblocks in `packages/db/src/schema.ts` describe
@@ -116,60 +134,78 @@ Only what a chunk below would otherwise get wrong.
 - **The G1 writers this depends on are not all there.** `moveWorkout`, `changeDays`, `addExtra`,
   `removeExtra`, `restoreExtra` and `copyStarter` are shapes with fakes. No code writes
   `workout_moves`, and no writer sets a weekday row's `effective_from`. They are BETA1-G1 chunk 2w's.
-- **The day page does not use the dated rules yet.** `workoutDueOn`
-  (`packages/shared/src/program/dueness.ts`) is pure and has no database caller.
+- **The day page does not use the dated rules yet.** `workoutDueOn` and `occurrencesOn`
+  (`packages/shared/src/program/dueness.ts`) are pure and have no database caller.
 - **A program's week is undated.** `saveWeek` rewrites it in place, so a past day's due list changes
   with it.
+- **Every program writer locks the program first, then its athletes in id order**
+  (`writers/program/assign.ts`, `take-off.ts`, `erasure/erase.ts`; `program-writers.md` invariant 12).
+  `lockAthletes` skips archived athletes and refuses if any is missing, so capture needs its own.
+- **`logRow`, amend and hide take no athlete lock.** Only `clearDay` takes `FOR SHARE`.
+- **The owner check trusts the request.** `getHouseholdScope()` reads the role once per request, and
+  `isOwnerOf` binds that value. A demotion that commits meanwhile is not seen.
+- **`revision` and `confirmed` are banned contract keys** (`program/read-shapes.test.ts`): ADR 0010 § 5
+  reserves them.
 - **No row on `main` is optional, archived or rotating:** `prescriptions`, `workouts`,
   `program_blocks` and `movements` have no such column, and `movements` has no withdrawn state.
-- **A target is text** (`prescription_targets.load`, `.reps`) and no writer sets it.
-- **Strength needs a program.** Every session `logRow` creates carries a workout. Practice is the
-  only activity logged on its own, once per day; conditioning has a type and no writer.
+- **A target is text** (`prescription_targets.load`, `.reps`). The seed writes them; no screen does.
+- **Strength needs a program.** `sessions.workout_id` is nullable, but every session `logRow` creates
+  carries one. One live practice per athlete and day is a **unique index**
+  (`uq_entries_profile_day_practice`) that two writers rely on. Conditioning has a type and no writer;
+  competition, mobility and walking are not types yet.
 - **The day comes from a cookie,** then falls back to Pacific time
   (`apps/web/lib/active-timezone.ts`).
 - **`member` is allowed by the CHECK and written by nothing.** No writer changes or removes a
   membership.
-- **There is no** audit table, step-up code, charting library, browser error reporting, purge of
-  hidden rows, or note field on a strength row.
-- **The export** is owner-only and builds the whole zip in memory.
+- **There is no** audit table, step-up code, charting library, browser error reporting or purge of
+  hidden rows. A set has a note column (`entries.notes`, exported); a performed item has none.
+- **The export** is an owner-only `GET` that builds the whole zip in memory.
 
 ## The streak contract
 
-The rules are pure functions in `packages/engine/src/streak/`, with language-agnostic golden vectors.
-Shapes and constants live in `packages/shared/src/streak/`.
+The rules are pure functions in `packages/shared/src/streak/`, beside `program/dueness.ts` whose
+facts they read, with golden vectors in JSON.
 
 ### Words
 
 - **Occurrence:** `(profile, assignment, workout, first_due_day)`, unchanged from Amendment 6.
-- **Commitment:** an occurrence of a workout that counts, on the day it is now due.
-- **Required row:** a prescribed row that is not optional.
-- **Qualifying activity:** recorded strength, conditioning, practice, competition, mobility, walking
-  or an equivalent. One shared map from activity type to yes or no holds the list, and a type absent
-  from it fails to compile. Weigh-ins, notes, moves, replacements picked and excusals are not in it.
+- **Counting workout:** its counting switch is on and it has at least one required row.
+- **Commitment:** an occurrence of a counting workout, on the day it is now due.
+- **Required row:** a prescribed row that is neither optional nor withdrawn on that day.
+- **Ended day:** before the athlete's today. **Open day:** one that ordinary logging still accepts,
+  which is today and yesterday. Yesterday has ended and is still open.
+- **Qualifying activity:** recorded strength, conditioning, practice, competition, mobility or
+  walking. `QUALIFIES`, a `Record<ActivityTypeKey, boolean>`, holds the list, so a new type does not
+  compile until it is placed. Weigh-ins, notes, moves, picked replacements and excusals are not
+  activity.
 
 ### The verdict
 
-`judgeDay(facts) → { outcome, finality }` is the only place a verdict is computed. It takes the first
-line that applies:
+`judgeDay(facts) → { outcome, finality, because }` is the only place a verdict is computed. The facts
+are the day, whether it is tracked, open or settled, the policy in force, the rest fact, each
+occurrence first due or now due that day with its rows and what was confirmed, any excusal, and any
+qualifying activity. It takes the first line that applies, and `because` names the line:
 
-| #   | Condition                                                                        | Outcome     |
-| --- | -------------------------------------------------------------------------------- | ----------- |
-| 1   | The day is before the tracking start, or never occurred because of a zone change | `untracked` |
-| 2   | The day is still open                                                            | `pending`   |
-| 3   | At least one commitment is left after safety withdrawals, and every one is done  | `earned`    |
-| 4   | No commitment is left, and there is qualifying activity                          | `earned`    |
-| 5   | An excusal covers the day                                                        | `excused`   |
-| 6   | Any commitment is left                                                           | `missed`    |
-| 7   | The only commitments were removed by a safety withdrawal                         | `neutral`   |
-| 8   | Schedule-based, and every counting commitment was moved away                     | `neutral`   |
-| 9   | Schedule-based, and the day is recognized rest (Q4)                              | `neutral`   |
-| 10  | Anything else                                                                    | `missed`    |
+| #   | Condition                                                                            | Outcome     |
+| --- | ------------------------------------------------------------------------------------ | ----------- |
+| 1   | The day is outside every tracking period, or never occurred because of a zone change | `untracked` |
+| 2   | The day is still open                                                                | `pending`   |
+| 3   | At least one commitment is left after safety withdrawals, and every one is done      | `earned`    |
+| 4   | No commitment is left, and there is qualifying activity                              | `earned`    |
+| 5   | An excusal covers the day                                                            | `excused`   |
+| 6   | Any commitment is left                                                               | `missed`    |
+| 7   | At least one commitment was removed by a safety withdrawal                           | `neutral`   |
+| 8   | Schedule-based, and at least one counting occurrence was moved away                  | `neutral`   |
+| 9   | Schedule-based, and the day is recognized rest (R1)                                  | `neutral`   |
+| 10  | Anything else                                                                        | `missed`    |
 
-- **Done** means every required row of the commitment has its confirmed sets. Lighter or fewer than
-  asked still counts. A withdrawn row is not required. A commitment met by a replacement is done when
-  the replacement's required rows are.
-- **A workout with no required rows** is treated as one that does not count.
+- **A pending day also carries `soFar`,** the outcome it would have if it closed now. Today can say
+  "done", and it never says "missed".
+- **Done** means every required row has all of its prescribed sets confirmed. Lighter loads or fewer
+  reps still count; a missing set does not. A replacement stands in for the original: it is done when
+  its own required rows are, or, if it has none, when it has at least one confirmed set.
 - **Line 3 before line 4** is what stops extra work covering an open commitment.
+- **An excusal covers the day,** whatever is moved onto it.
 - **The streak:** `current` is the number of earned days since the last missed one; `longest` is the
   longest such run. Neutral, excused, untracked and pending days neither add nor break. A day adds at
   most one. No counter is stored: both are folded from the verdicts.
@@ -178,472 +214,611 @@ line that applies:
 
 Two facts are stored, at two times.
 
-- **Capture** freezes what a closed day asked for: its commitments and their required rows. Every
-  writer that could change a closed day's commitments captures first, in the same transaction.
-- **Settle** stores the final verdict.
+**Capture** freezes what an ended day asked for, before anything can rewrite it:
 
-**When a day settles.** Not after a fixed number of days. A workout first due Thursday and moved onto
-Monday can still be moved off Monday until a week after Thursday. So:
+- one row per athlete and day, **even when nothing was due**, holding whether it was recognized rest;
+- one row per occurrence, taken when the first of its two days ends (the day it was first due, or the
+  day it was moved to), holding its name, whether it counts, and **every** prescribed row with its
+  sets, measure and optional flag.
+
+An occurrence moved away is captured with the day it left. Moves themselves are not captured: they
+stay live facts, applied over the capture, until the day settles. The policy, the tracking periods
+and a withdrawal are dated rows, so a day reads the one in force on it. A capture is never updated (`ON CONFLICT DO NOTHING`). Captures begin the day a group's zone is confirmed, tracked or not, so a workout first due just before tracking starts has one.
+
+**From then on every consumer reads the capture,** never the program: the verdict, the day page of
+the day a workout was moved to, Move day's list, History and the report. A set is accepted against a
+captured row even if a later edit removed it from the program.
+
+**Settle** stores the final verdict. Not after a fixed number of days: a workout first due Thursday
+and pulled forward to Monday can be moved off Monday until a week after Thursday. So:
 
 ```
-settlesOn(day) = max(day, the latest first_due_day among the occurrences on that day)
+settlesOn(day) = max(day, the latest first_due_day among the occurrences now on that day)
                  + max(MISSED_MOVE_WINDOW_DAYS, FORGOTTEN_WORK_DAYS) + 1
 ```
 
-With both windows at 7 and the look-ahead at 6, that is 8 to 14 days after the day. The formula reads
-the constants, so widening either window moves it.
+With both windows at 7 and `MOVE_AHEAD_DAYS` at 6, that is 8 to 14 days after the day. **A day is
+settled once its date has come, whether or not the row is stored yet,** and never opens again. Moving
+a workout home may bring the date forward, even to today: nothing could have changed that day
+afterwards. Every writer that could change a settled day answers `settled`.
 
-**One function, `bringUpToDate(tx, profile, today)`,** settles every day whose time has come and
-captures every closed day not yet captured, oldest first. These call it before their own write:
+**`bringUpToDate(tx, profile, today)`** stores what is due, oldest first: captures for ended days,
+then verdicts for settled ones. It runs before the write in:
 
-- every schedule write: put on, take off, change days, move, excuse, policy and zone;
-- every program edit, for every athlete assigned to the program;
-- every logging write, correction, hide, restore and purge;
-- a nightly job, so an idle athlete stays bounded.
+| Writer                                                                                                    | Why                                      |
+| --------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Every program, week, rotation, counting, optional or archive write, for the athletes below                | It rewrites what a day asked for         |
+| Every schedule write: put on, take off, change days, move, replace, excuse, policy, zone, copy-and-switch | The same, for one athlete                |
+| Archiving and restoring an athlete, and removing a program, workout or item on request                    | The same                                 |
+| Any log, correction, hide, restore or purge on a day older than yesterday                                 | It could change a verdict not yet stored |
+| A nightly job, in bounded batches                                                                         | An idle athlete stays bounded            |
 
-**Reads never write.** A page computes the verdict of an unsettled day from the stored facts. Because
-no write can land without settling first, a read and the later stored verdict cannot differ.
+**Logging today or yesterday is not on the list:** no settled day is in its reach, so a fault here
+cannot stop an athlete logging. On an older day the write is refused with `retry` and reported.
 
-**Locks.** A logging write takes the athlete `FOR SHARE` today. If there is something to capture or
-settle, it takes `FOR NO KEY UPDATE` from the start instead, about once a day per athlete, and never
-upgrades. A program edit locks its athletes in id order, then the program, then re-reads who is
-assigned; if someone was added in between it answers `retry`. After any wait, a writer checks again
-that its day has not settled, and answers `settled` if it has.
+**Reads never write.** A page judges a day from its capture, or from the live program when it has
+none, which is safe because no edit lands without capturing first.
 
-**A closed day is read from its capture,** never worked out again from the program, by every
-consumer: the verdict, Move day's list, History and the report.
+**A guard holds the list.** One const names the tables and columns that feed a verdict, and a test
+fails when a writer touches one without calling `bringUpToDate`. Writers from G1b, the join and
+`DEL-1` are held to it too.
+
+**Locks,** in the order `main` already keeps:
+
+1. the program, `FOR NO KEY UPDATE`;
+2. the athletes, in id order, archived ones included: everyone whose assignment to it covers an ended day with no capture, counted from the day the group's zone was confirmed. Put on needs the program's lock, so nobody can be added meanwhile;
+3. capture and settle, then the write.
+
+An athlete-only write starts at 2. A membership write takes the household, then the membership, then 2. Each sets the lock timeout and answers `retry`. **The settled check is its own statement after the
+lock, every time.** The athlete's today is read inside the lock; if a day at or after it is already
+captured, the action takes the day again and runs once more.
 
 **Repair** of a wrong settled verdict is an operator correction. It adds a new revision beside the old
-row, with an audit row. There is no in-app control.
+row, with an audit row, and the calendar says the day was corrected. There is no in-app control.
+
+### Tracking periods
+
+A period is `(athlete, from day, to day or none)`. It opens when the group's tracking start arrives,
+when an athlete is created after it, and when an athlete is restored; it closes when an athlete is
+archived. Days outside are `untracked`, so archived months are never missed ones.
+
+The group's start is set by an operator script for groups that exist when the streak ships, and by
+the zone confirmation for groups made later. It is never earlier than the next day.
 
 ### Excusals
 
-`excuseDays({ clientId, profilePublicId, fromDay, toDay, reason })` and
-`revokeExcusal({ clientId, excusalPublicId })`. An edit is a revoke and a new one.
+`excuseDays({ clientId, profilePublicId, fromDay, toDay, reason })`,
+`changeExcusal({ clientId, excusalPublicId, fromDay, toDay, reason })` and
+`revokeExcusal({ clientId, excusalPublicId })`. An excusal is one row, plus one row per day it covers.
 
-- At most **31 days** in one excusal, starting at most **31 days** ahead. That covers a long trip and
-  leaves nothing open-ended. There is no limit on how many.
-- Back to any day that has not settled. This is the same boundary as every other late change, so
-  there is one rule to explain.
-- Overlapping a live excusal answers `overlaps`. A range touching a settled day answers `settled`,
-  and nothing is written.
+- At most **31 days**, starting at most **31 days** ahead. That covers a long trip and leaves nothing
+  open-ended. There is no limit on how many.
+- Back to any day that has not settled, the same boundary as every other late change.
+- Changing or revoking touches only its days that have not settled, in one write. A trip cut short
+  keeps its settled days.
+- `settled` carries `firstAllowedDay` and `overlaps` carries the excusal in the way, so the form can
+  offer dates that work. Nothing is written.
 
 ## The training day
 
-One pure function decides an athlete's date from an instant and the zone history. With `D` the day in
-progress when the zone changed and `M` the moment `D` ends in the old zone:
+`trainingDay(history, instant)` decides an athlete's date. It lives in
+`packages/shared/src/training-day.ts`, with `localDayIso` moved beside it.
 
-```
-trainingDay(t) = D                                   while t < M
-               = max(D, localDate(t, new zone))      from M on
-```
+- **With one zone** it is the local date there.
+- **At a change** at instant `t`, let `D` be the date just before it and `M` the moment the **old rule**
+  would next leave `D`. The date stays `D` until `M`, then is the later of `D` and the local date in
+  the new zone. The old rule includes any change still pending, so two changes in a row compose.
 
 - The date never goes back. Going west, `D` lasts longer. Going east, the next day is shorter, and a
   date that never occurs is `untracked`.
 - Days are local dates, never 24 hours, so a clock change needs no special case.
 - A stored date is never recomputed. An open commitment keeps its date.
-- An athlete's override wins over the household's zone. Both are append-only rows with a start
-  instant; a change applies from then on.
-- **The first zone:** the owner is shown the device's zone and confirms it once. Until then, the
-  cookie works as today and the athletes have no tracking start. No zone is guessed by a migration.
-- **The weigh-in's noon rule** (G1 spec, L12) reads the athlete's zone instead of the cookie. The
-  named series keep their meaning.
+- An athlete's override wins over the household's zone. Removing it is a new row that says "use the
+  household's". Rows older than the oldest unsettled day are pruned, all but the newest.
+- **A zone set by mistake** is corrected by setting the right one. It costs one odd-length day.
+- **The first zone:** an owner is asked at group setup, or once on Home for a group that exists:
+  "Days change at midnight in New York time. Is that right?" with **Yes** and **Pick another**. "Not
+  now" brings it back on the next visit. Until it is answered the cookie works as today, no athlete is
+  tracked, and everyone else sees "Streaks start once an Admin confirms the group's time zone." No
+  migration guesses a zone.
+- Once a zone is stored, the `tz` cookie only suggests a first one. AGENTS.md's Time rule changes in
+  the same PR: writers read the athlete's day inside the lock.
+- **The weigh-in's noon rule** (G1 spec, L12) reads the athlete's zone. The series keep their meaning.
 
 ## Rotation
 
-A program is `fixed_week` (today's behaviour, the default) or `rotation`: an ordered list of workouts,
-where one may appear more than once.
+A program is `fixed_week` (today's behaviour, the default) or `rotation`: an ordered list of **slots**.
+A slot has its own id and names a workout, so one workout may fill several.
 
 ```
-slot(assignment, day) = floorMod(anchorSlot + scheduledDays(assignment, anchorDay, day), slotCount)
+slot(assignment, day) = the anchor's slot, moved on by scheduledDays(anchor day, day), wrapping round
 ```
 
-- `scheduledDays` counts the days in `[anchorDay, day)` covered by the assignment's dated weekday
-  rows. A weekday change therefore carries on by itself: past days count under the old rows, later
-  ones under the new.
-- **A new assignment** starts at the first workout, or at one the person picks.
+- **An anchor is a dated row** `(assignment, from day, slot)`. A day uses the newest one on or before
+  it. `scheduledDays` counts the days in between that the dated weekday rows cover.
+- **A new assignment** starts at the first slot, or at one the person picks. A `fixed_week` program
+  switched to `rotation` anchors each assignment at the first slot.
 - **Skips, moves, excusals, extras and replacements are not inputs,** so none can shift it.
-- **Editing the list** re-anchors each assignment on its first day with nothing logged. The next
-  workout stays next if it survived the edit; otherwise the next surviving one in the old order does.
-- One rotation gives one workout per scheduled day. The same workout from two assignments is two
-  occurrences. A move onto a day that already holds that occurrence's workout stays `already_on_day`.
-- A future move whose workout no longer falls on its first due day follows K14's existing rule for a
-  program edit: the destination stands.
-- `resolveSchedule(profile, day)` is the one resolver, for the day page, every writer's check,
-  previews, capture and the export.
+- **Changing weekdays or the list writes a new anchor** on the first scheduled day with nothing logged.
+  It takes the slot after the latest one already due, started or moved, so a workout moved out of the
+  old week is not asked for twice. If that slot was removed, the next surviving one in the old order.
+- **An empty list** schedules nothing, and saving one is refused as `invalid`.
+- Two slots with the same workout, or two assignments, are different occurrences. A move onto a day
+  that already holds the workout stays `already_on_day`. A pending move whose first due day no longer
+  matches keeps its destination, as K14 has it for any program edit; moving it home answers
+  `not_scheduled`.
+- Rotation is a new branch of `regularlyDueOn`, fed by `ScheduleFacts`. **There is no second
+  resolver:** the day page, the writers, previews, capture and the export all call `occurrencesOn`.
 
 ## The data contract
 
-New shapes go in `packages/shared`, one PR per group in F0, each with named fixtures. Every result is
-`{ ok: true, … } | { ok: false, reason }`.
+New shapes go in `packages/shared`, one PR per group in F0 (§ Chunks), each with named fixtures. Every
+result is `{ ok: true, … } | { ok: false, reason }`.
 
 ### Writes
 
-| Action                                | Who        | Confirm it's you              | New refusal words                   |
-| ------------------------------------- | ---------- | ----------------------------- | ----------------------------------- |
-| `setTrainingZone`, `setStreakPolicy`  | owner      | recent (not for a first zone) | —                                   |
-| `excuseDays`, `revokeExcusal`         | owner      | recent                        | `settled`, `overlaps`               |
-| `setHideCounters`                     | any        | no                            | —                                   |
-| `addForgottenSets`                    | any        | no                            | `settled`, `no_session`             |
-| `startUnplanned`, `logActivity`       | any        | no                            | `closed_day` (exists)               |
-| `replaceWorkout`, `cancelReplacement` | any        | no                            | `started`, `already_on_day` (exist) |
-| `hideRecord`, `restoreRecord`         | any        | no                            | `restore_expired`, `conflict`       |
-| `setItemNote`, `removeItemNote`       | any        | no                            | `no_session`                        |
-| `saveRotation`, `setStartingWorkout`  | any        | no                            | `stale`                             |
-| `setTarget`, `removeTarget`           | any        | no                            | `incompatible`                      |
-| `copyProgram`, `copyAndSwitch`        | any        | no                            | `name_taken` (exists), `stale`      |
-| `archiveProgram`, `restoreProgram`    | any        | no                            | `in_use`                            |
-| `archiveMovement`, `restoreMovement`  | any        | no                            | —                                   |
-| `changeRole`                          | owner      | exact target                  | `last_owner`                        |
-| `removeMember`                        | owner      | recent                        | `last_owner`                        |
-| `leaveHousehold`                      | any member | recent                        | `last_owner`                        |
+**Who:** "any" is any adult in the household. An owner-only write by a member answers `not_owner`, the
+word on `main`. **Confirm:** the level in § Confirm it's you. **Repeat:** how a second arrival of the
+same call is known: **row** (its `clientId` is UNIQUE on the row it made), **last** (its `clientId` is
+kept beside the thing it saved), **state** (already so, answered `ok` with `applied: false`), or
+**intent** (the confirmation it used).
 
-Two words are added across existing writes: `step_up_required` on every protected one, and
-`withdrawn` on a write that starts a withdrawn movement. `archived` is added to put on.
+| Action                                                              | Who   | Confirm                    | Repeat           | Refusals beyond the common ones             |
+| ------------------------------------------------------------------- | ----- | -------------------------- | ---------------- | ------------------------------------------- |
+| `setTrainingZone`                                                   | owner | recent; none for the first | row              | `invalid`                                   |
+| `setStreakPolicy` (from tomorrow)                                   | owner | recent                     | row              | —                                           |
+| `excuseDays`, `changeExcusal`, `revokeExcusal`                      | owner | recent                     | row; last; state | `settled`, `overlaps`                       |
+| `setHideCounters`                                                   | any   | —                          | state            | —                                           |
+| `addForgottenSets`                                                  | any   | —                          | row              | `closed_day` from day 8, `not_started` (Q1) |
+| `startUnplanned`, `logActivity`                                     | any   | —                          | row              | `closed_day`                                |
+| `replaceWorkout`, `cancelReplacement`                               | any   | —                          | row; state       | `started`, `already_on_day`                 |
+| Amend, un-tick, delete, restore: today's actions, with no day limit | any   | —                          | as today         | `slot_taken`, `changed`, `expired`          |
+| `setItemNote`, `removeItemNote`                                     | any   | —                          | last; state      | `not_started`                               |
+| `saveWorkout`, `saveRotation`                                       | any   | —                          | last             | `stale`                                     |
+| `setStartingSlot`                                                   | any   | —                          | state            | `started`                                   |
+| `setTarget`, `removeTarget`                                         | any   | —                          | last; state      | `bad_value`                                 |
+| `copyProgram`, `copyAndSwitch`                                      | any   | —                          | row              | `name_taken`, `stale`                       |
+| `archiveProgram`, `restoreProgram`                                  | any   | —                          | state            | `in_use`                                    |
+| `archiveMovement`, `restoreMovement`                                | any   | —                          | state            | —                                           |
+| `changeRole`                                                        | owner | exact                      | intent           | `last_owner`                                |
+| `removeMember`                                                      | owner | recent; exact for an owner | intent; state    | `last_owner`                                |
+| `leaveHousehold`                                                    | any   | recent                     | state            | `last_owner`                                |
+| `askForExport`                                                      | owner | recent                     | row              | —                                           |
 
-- **Replay.** Every write carries a UUIDv7 `clientId` with a UNIQUE column. Repeating it returns the
-  first result and writes nothing, its audit row included. A replay is answered before the state
-  checks, so it never turns into `settled` or `last_owner`.
-- **Stale saves.** `program_blocks` gains a `revision`. Every shared edit sends the one it read, and
-  a mismatch answers `stale` with nothing written. The screen keeps the draft and offers Reload or
-  Save as a copy.
+- **New words:** `settled`, `overlaps`, `not_started`, `stale`, `in_use`, `last_owner`, `expired`,
+  `step_up_required`, `withdrawn` (a first set of a withdrawn movement) and `archived` (put on). Each
+  joins the list its action already answers from: `ROW_REFUSALS`, `PROGRAM_REFUSALS`,
+  `RESTORE_REASONS`, or one new `GROUP_REFUSALS`.
+- **The order inside a write:** signed in, in the household, allowed by role, a repeat, confirmed,
+  then the state checks. So a removed person's repeat is refused, and a repeat never turns into
+  `settled` or `last_owner`.
+- **Existing names are reused:** the five excusal reasons are `MOVE_REASONS`; hide and restore are
+  `hideEntriesSchema` and `restoreHiddenSchema`, widened; `insertWorkoutOwnedBy` and `copyName` make
+  copies; `csvRow` and `csvFile` write the report.
+- **Stale saves.** A workout, and a rotation list, each carry an `editVersion`. A save sends the one it
+  read and gets the new one back. On `stale` nothing is written and the screen keeps the draft and
+  shows which items differ, with **Keep mine**, **Discard mine and see the latest** and **Save as a new
+  workout** (or, for a rotation, as a copy of the program).
+- **Replacing a workout** is allowed on today and yesterday, with any live workout of the group. The
+  original stays on the page, marked. Until a set is confirmed it can be cancelled; after that, un-tick
+  first. A replaced workout cannot be moved, and a moved one can be replaced where it now is.
+- **Archiving a program** keeps `RETIRE-1`'s staged panel: it lists everyone on it, archived athletes
+  included, and any moved workout due today or later and not done. One write ends the assignments the
+  person ticked and archives. If the open set changed meanwhile it answers `in_use` with the new list.
+  If someone's last day is today, nobody new can be put on it from now, and it moves to Archived
+  tomorrow.
 
 ### Reads
 
-| Read                                         | Holds                                                    | Bounds                                                 |
-| -------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------ |
-| `streakFor(profiles[])`                      | today's status, current, longest, whether provisional    | one query set for any number of athletes               |
-| `streakCalendar(profile, month)`             | outcome and finality per day; moved and moved-here marks | one month                                              |
-| `historyPage(profile, cursor)`               | one card per recorded workout or activity, newest first  | cursor on (day, session id); 30 a page                 |
-| `lastTime(profile, items[])`                 | per item, the latest earlier training date as logged     | one query for the day page's summary; detail on demand |
-| `movementHistory(profile, movement, cursor)` | every eligible set, newest date first                    | cursor; 50 a page                                      |
-| `bests(profile, movement)`                   | best per comparable group, with its source and date      | one movement                                           |
-| `weightSeries(profile, range)`               | each named series, separately                            | at most one year at a time                             |
-| `programLibrary(filter)`                     | active and archived, and who is on each                  | household                                              |
+| Read                                         | Holds                                                                                                                   | Bounds                                             |
+| -------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------- |
+| `streakFor(profiles[])`                      | today's `soFar`, current, longest, and `endedBy { day, because, canStillChangeUntil }`                                  | one query set for any number of athletes           |
+| `streakCalendar(profile, month)`             | per day: outcome, finality, `because`, `settlesOn`, moved and moved-here marks, owed workout names                      | one month                                          |
+| `historyPage(profile, cursor)`               | one card per recorded workout or activity, newest first                                                                 | cursor on (day, session id); 30 a page             |
+| `lastTime(profile, items[])`                 | per item, the latest earlier training date as logged. Replaces `previousRows`; the row's `previous` value comes from it | one query for the page's summary; detail on demand |
+| `movementHistory(profile, movement, cursor)` | every eligible set, newest date first                                                                                   | cursor; 50 a page                                  |
+| `bests(profile, movement)`                   | best per comparable group, with its source and date                                                                     | one movement                                       |
+| `weightSeries(profile, range)`               | each named series, separately                                                                                           | at most one year at a time                         |
+| `programLibrary(filter)`                     | active and archived, and who is on each                                                                                 | household                                          |
 
-**Order within a day** is the session's creation order, then its id. No time of day is invented.
+- **Each read says what the viewer may do** (`canExcuse`, `canManagePeople`), as `canManageAthletes`
+  does today. The member and owner forms of a read are two fixtures.
+- **Paged and on-demand reads** are server-rendered from the URL; Last time's detail is a Route
+  Handler, as every client-triggered read is.
+- **Order within a day** is the session's creation order, then its id. No time of day is invented.
+- **After a ✓** the day page's row writes go back from `refresh()` to `revalidatePath`, because the
+  picker now shows a number that depends on them (`write-path.md`).
 
 ### Checked against ADR 0010
 
-- Every write above except the group ones is a planning or logging write a native client could send,
-  over the same DAL. `changeRole`, `removeMember`, `leaveHousehold` and the export stay web-only, as
-  its § 1 has household administration.
-- New refusal words are additive under its § 2. Pages use its cursor paging.
-- **One conflict, amended in F0:** its § 1 takes the day's zone from an `X-Time-Zone` header. Once a
-  zone is stored, that header only suggests a first zone and never decides a date.
-- A set that arrives late from a future offline client meets `settled` like any other. Its § 5 rule
-  that due work is not dropped by a later edit holds, because the captured day still lists it.
+One Delta to it, in F0:
+
+- **The zone.** Its § 1 takes the day's zone from an `X-Time-Zone` header. Once a zone is stored, the
+  header only suggests a first one.
+- **`step_up_required`** is a word about the caller, so it needs an entry in § 6 (403, beside
+  `forbidden`, which `not_owner` maps to).
+- **Kinds of call.** Logging writes, which § 5 covers: `addForgottenSets`, `startUnplanned`,
+  `logActivity`, the item note, and the row actions. Planning writes, online only: replacements,
+  rotation, targets, copies, archives. **Web only,** as household administration: everything an owner
+  confirms, excusals, policy and zone included.
+- **Repeats** follow the table above, in the form of its 2026-11-30 Delta.
+- A set that arrives late from a future offline client meets `settled` like any other. A later edit
+  does not drop it, because the captured day still lists it.
 
 ### Tables
 
-A sketch for the migration plans, not DDL. All are additive.
+A sketch for the migration plans, not DDL. Every timestamp is UTC and every reference has an index.
 
-| Migration | Adds                                                                                                                                                                     |
-| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| M1        | `training_zones` (household, optional athlete, zone, start instant); `streak_policies` (athlete, mode, start day); the athlete's tracking start and hide-counters flag   |
-| M2        | `prescriptions.optional`, `workouts.counts_toward_streak`; `program_blocks.schedule_mode` and `revision`; `program_rotation_slots`; the assignment's anchor day and slot |
-| M3        | `day_commitments` and `day_commitment_rows` (the capture); `day_verdicts` (outcome, policy, rule version, revision); `day_excusals`                                      |
-| M4        | `audit_events`; `protected_intents`                                                                                                                                      |
-| M5        | sessions without a workout, for strength and activities; `workout_replacements`                                                                                          |
-| M6        | `item_notes`; the 30-day purge's index                                                                                                                                   |
-| M7        | `prescription_target_quantities`                                                                                                                                         |
-| M8        | `program_blocks.archived_at` and copy provenance; `movements.archived_at`, `withdrawn_on` and `withdrawn_reason`                                                         |
+| Table or column                      | One row per (key)                                                  | Links, and what deleting the other side does                              |
+| ------------------------------------ | ------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| `household_training_zones`           | household and start instant                                        | household: erased with it                                                 |
+| `athlete_training_zones`             | athlete and start instant; zone may be "the household's"           | athlete: erased with them. No household id                                |
+| `tracking_periods`                   | athlete and from day; one open                                     | athlete                                                                   |
+| `day_captures`                       | athlete and day                                                    | athlete                                                                   |
+| `captured_occurrences`               | the K14 identity                                                   | athlete; assignment and workout **set null**, identity kept as opaque ids |
+| `captured_rows`                      | captured occurrence and position                                   | occurrence; prescription **set null**                                     |
+| `day_verdicts`                       | athlete, day and revision                                          | athlete                                                                   |
+| `streak_policies`                    | athlete and start day                                              | athlete                                                                   |
+| `day_excusals`; `excused_days`       | excusal; athlete and day, **where not revoked**                    | athlete; its excusal                                                      |
+| `audit_events`                       | operation id and phase                                             | household; athlete (a real `profile_id`)                                  |
+| `rotation_slots`; `rotation_anchors` | program and position, live; assignment and from day                | workout; assignment                                                       |
+| `workout_replacements`               | the replaced occurrence, live                                      | session; workout **set null**                                             |
+| `item_notes`                         | athlete, session and item                                          | session                                                                   |
+| `prescription_target_quantities`     | target and slot                                                    | target                                                                    |
+| `program_blocks`                     | gains mode, archive day, copied-from id                            | copied-from **set null**; no name kept                                    |
+| `workouts`, `prescriptions`          | gain counting and `editVersion`; optional                          | —                                                                         |
+| `movements`                          | gains archived time, `withdrawn_on` and reason                     | —                                                                         |
+| `entries`, `sessions`                | gain late-record mark and, if Q2 is yes, the login that deleted it | —                                                                         |
 
-- **Grain.** A capture is one row per commitment and one per required row. A target stays one per
-  athlete and prescribed row, as today, and gains typed quantities. A note is one per athlete,
-  session and item, in its own table: `entries.notes` sits on a single set, and un-ticking that set
-  would take the note with it.
-- **Every table joins** the erasure graph and the data inventory in the PR that creates it.
-- A captured row's link to a prescription is `ON DELETE SET NULL` and keeps its own item key and
-  name, so a purge never loses what was asked.
+- **One use of a confirmation** is one `UPDATE … WHERE used_at IS NULL … RETURNING` in the effect's own
+  transaction. **The last owner** is counted after `FOR NO KEY UPDATE` on the household row.
+- **Every set-null link** is a new non-aborting edge in the erasure graph and owes its guard letter,
+  pre-flight and mutation (`erasure.md` invariant 8).
+- **A second practice in a day** replaces a unique index, so it takes three steps: a key on the
+  practice itself, writers and restore moved onto it, then the old index dropped.
+- **A target** stays one per athlete and prescribed row, and gains typed quantities. `entries.notes`
+  sits on one set, and un-ticking that set would take a note with it, so the item note has its own
+  table.
 
 ## Confirm it's you
 
-Two levels, checked on the server inside the write.
+**The check itself is built before G2,** by the first slice of the second adult's join, which also
+tests it with an account that signs in only with Google. `DEL-1` and G2 use it and build no second
+one. That test has not run yet, and it is a **prerequisite of S2**. This section is what G2 needs from
+it.
 
-- **Recent:** the session verified within 5 minutes. Covers inviting, resending and revoking,
-  removing and leaving, excusals, policy and zone changes, export, and archiving or restoring an
-  athlete.
-- **Exact target:** the person confirms this action on this target, and verifies after asking. Covers
-  role changes, erasing an athlete or the household, account deletion, and cancelling a deletion.
-  Repairing a verdict is the operator's (§ Capture and settle).
-
-The exact level works through a row in `protected_intents`: the login, session, action and target,
-valid for 10 minutes and one use. The provider's own binding is not enough. Its documentation says an
-id marks a verification that started, not one that finished.
-
-**The provider does not clearly support our accounts.** The installed SDK has the functions, but its
-type notes and the reference page call the check a public beta, "not recommended for production use".
-The documented first factors are password, email code, phone code, passkey and enterprise sign-on.
-Google is not among them, and the guide says users with none of the listed factors "cannot reverify".
-
-So F0 probes a real Google-only test account before any shape freezes, in this order:
-
-1. With **email code** enabled on the instance, can that account verify again by code?
-2. If not, does signing out and in with Google reset the verification age the server reads?
-3. If neither, the freeze stops and the question goes to the maintainer. No protected action ships
-   with a check that can't be met or can be skipped.
-
-Turning on email code changes how people may sign in, so it is the maintainer's to approve (Q5).
+- **Recent:** the session verified within the last 5 minutes. The provider reports whole minutes on a
+  token up to a minute old, so the real limit is about 6.
+- **Exact target:** the person confirms this action, on this target, with the values they saw, and
+  verifies **after** asking. An account verified a moment earlier looks the same to the server, so the
+  rule compares times: the verification must be provably later than the request.
+- **One request at a time.** Asking for a second exact confirmation in a session cancels the first, so
+  one verification never confirms two things. A request lasts 10 minutes and works once.
+- **What it protects against** is a session left open and a script in the page. An emailed code does
+  not stop someone holding the unlocked phone (Q3), and the screens never claim it does.
+- **If the account test fails,** the protected actions of G2 stop and the question goes to the
+  maintainer. No protected action ships with a check that can't be met or can be skipped.
+- **When a code never arrives,** nothing is written, what was typed is kept, and the screen names where
+  the code went and offers resend, another way, and who to write to. How a
+  deletion is stopped when no code arrives is `DEL-1`'s to say, and G2 checks that it does.
 
 ## Roles and membership
 
-- **Joining** arrives before G2, in the work after the first invite. G2 checks it against this list
-  and closes any gap: bound to one verified email; single use; seven days; unusable once revoked,
-  declined, replaced or expired, purged or not; no athlete data before joining; accept, membership and
-  audit row in one transaction; an existing member's role untouched; joining never creates a
-  household.
-- **The role is read inside the write's transaction,** never from the session or the form.
-- **The last-owner rule** locks the household row, then counts owners.
-- **Removal** ends the membership, not the login or any athlete's history. The next request by that
-  person gets the existing "no household" answer. Coming back takes a new invitation.
-- **Tiles are not a lock.** Anyone holding a signed-in phone acts as that adult. The owner check and
-  the confirmation are the only real gates.
+- **Joining** arrives before G2. G2 checks it against this list and closes any gap: bound to one
+  verified email; single use; seven days; unusable once revoked, declined, replaced or expired, purged
+  or not; no athlete data before joining; accept, membership and audit row in one transaction; an
+  existing member's role untouched; joining never creates a household; at most 5 pending invitations a
+  group and one send per address in 10 minutes; always as Member once roles ship.
+- **The role is read from the database inside the write's transaction,** by the signed-in login, on a
+  row that removal and demotion lock. The two owner actions on `main` move to the same check.
+- **Removing or demoting an owner cancels the invitations they sent** that nobody has accepted.
+- **Removal and leaving** end the membership, not the login or any athlete's history. Before
+  confirming, the screen says who loses access and when, that every athlete's history stays and who can
+  still see it, how an adult asks for a copy or an erasure of their own data **before** they go, and
+  that coming back takes a new invitation. Afterwards that person sees that they are no longer in the
+  group, not that they may have used the wrong account.
+- **What stays about them:** the ended membership with its login id and 13+ statement, until the group
+  is deleted or they delete their account; and their audit rows for the audit's own 90 days. Deleting
+  an account reaches every row that names the login, as actor or as target, and has its own proof.
+- **Tiles are not a lock.** Anyone holding a signed-in phone acts as that adult.
 - Nothing here relies on one household per person outside the resolver, ties a login to a profile, or
   reads an age (`ID-1`).
 
 ## Audit
 
-`audit_events` holds the event name and version, an operation id, the actor's login, the household,
-the target's kind and opaque id, the phase, the outcome and a UTC time.
+`audit_events` holds the event name and version, an operation id, the kind of actor (a login, the
+scheduler or the operator) with the login if there is one, the household, the athlete if there is one,
+any other target's kind and opaque id, the phase, the outcome and a UTC time.
 
-- **Events:** invitations, joining, leaving, removal and role changes; deletion asked for, cancelled
-  and done; an export asked for, generated and released; verdict repair; athlete archive and restore;
-  excusals; policy and zone changes; operator recovery.
-- **Never in a row:** a name, an email, a note, an excusal reason, a weight, a token, a request body,
-  or an old or new value. The columns are typed, and there is no free-form field to put one in.
-- **The effect and its row commit together.** If the audit insert fails, so does the action.
-- Logging, moves and program edits are not audited.
-- Kept 90 days (provisional, D17), then purged by the scheduler. The erasure and recovery ledger keeps
-  its own clock.
+- **Commits with its effect, or neither happens:** invitations, joining, leaving, removal and role
+  changes; athlete archive and restore; excusals; policy and zone changes; verdict repair; asking for an
+  export.
+- **Written before an effect that is not a database write:** an export released. No row, no release.
+- **Not here:** a deletion asked for, cancelled or done. The deletion record already holds those, on the
+  clock the notice publishes. Logging, moves and program edits are not audited.
+- **A refusal is not a row.** It is one fixed Sentry message with the action and the reason word.
+- **Never in a row:** a name, an email, a note, an excusal reason, a weight, a token, a request body, or
+  an old or new value. The columns are typed, with no free-form one, and a test pins the column list.
+- Kept 90 days (provisional, D17), then purged by the scheduler.
+
+## The export
+
+- **Asking** is a Server Action: owner, confirmed, audited. It returns an operation id tied to that
+  login and session, good for one download within 10 minutes.
+- **Downloading** stays a `GET`. In one transaction, just before the first byte, it uses up the id,
+  reads the role again and writes the "released" row. A person removed or demoted before that moment
+  gets nothing; that moment is what EX3 means by released.
+- **Nothing rests anywhere.** The files are built during the download, one at a time, and a failure
+  part-way ends the response as an error rather than a short file.
+- **New files:** the consistency report; unplanned work and activities; replacements; item notes; and
+  targets as typed. The full copy an adult can ask for also carries excusals with their reason, zones,
+  policies and that adult's own audit rows.
 
 ## Acceptance
 
-The last column names the discovery cases a criterion covers. Expected results are written before the
-build, by someone other than the builder.
+Expected results are written before the build, by someone other than the builder. "On two connections"
+means the race harness (`db:concurrency`), with a mutation that must turn it red.
 
 ### Streak (ST)
 
-| Id   | Criterion                                                                                                                                                                                | Cases        |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
-| ST1  | For each of the 14 situations in § Vectors, under each policy, `judgeDay` **shall** return the outcome written there                                                                     | A07–A12, A20 |
-| ST2  | **If** a commitment is open and unrelated activity was logged, **then** the day **shall** be missed, not earned                                                                          | A09          |
-| ST3  | **When** every required row is done, the day **shall** earn exactly one, whatever optional rows or extras were done or skipped                                                           | A10          |
-| ST4  | **When** a workout is moved, the old day **shall** be judged on what is left there and the new day **shall** owe the moved workout                                                       | A11, A13     |
-| ST5  | **When** a workout first due before the tracking start is done on a tracked day, that day **shall** be able to earn, and the old day **shall** have no verdict                           | A15          |
-| ST6  | **When** a program, its week or its rotation is edited, no closed day's commitments **shall** change                                                                                     | A16          |
-| ST7  | **While** a move, a move home, an excusal or forgotten work could still change a day, that day **shall not** be settled; the fixture includes a workout pulled forward by six days       | A17          |
-| ST8  | **When** a day is settled, forgotten work, a correction, a hide, a restore or a purge **shall not** change its verdict, and History and Progress **shall** show the change               | A18          |
-| ST9  | **When** an operator repairs a verdict, both streak numbers **shall** be recalculated, and the old revision **shall** remain                                                             | A18          |
-| ST10 | For any day that has not been written to since its settle date, the verdict a read computes **shall** equal the one `bringUpToDate` stores                                               | A17, A51     |
-| ST11 | **If** a set for the last writable day and that day's settlement race, in either order on two real connections, **then** either the set counts or it is refused as `settled`             | A14          |
-| ST12 | **If** an excusal carries free text, a sixth reason, more than 31 days or a settled day, **then** it **shall** be refused and write nothing                                              | A19          |
-| ST13 | **When** an excusal is revoked, only days not yet settled **shall** change                                                                                                               | A19          |
-| ST14 | A member **shall** see that a day is excused, and no response sent to a member **shall** contain the reason                                                                              | A19          |
-| ST15 | **While** hide counters is on, no streak number or outcome mark **shall** appear on Today, the picker or Progress, in text or to a screen reader; move and activity facts **shall** stay | A40          |
-| ST16 | Each of the six day states **shall** be distinguishable with colour removed                                                                                                              | A50          |
+| Id   | Criterion                                                                                                                                                                                                                                                                                                     |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ST1  | For every row of § Vectors, `judgeDay` **shall** return the outcome written there under each policy                                                                                                                                                                                                           |
+| ST2  | **If** a commitment is open and unrelated activity was logged, **then** the day **shall** be missed, and the screen that saved the activity **shall** say it does not cover the workout and offer to make it the replacement                                                                                  |
+| ST3  | **When** every required row is done, the day **shall** earn exactly one once it closes, whatever optional rows or extras were done; until then `soFar` **shall** be `earned`                                                                                                                                  |
+| ST4  | **When** a workout is moved, the old day **shall** be judged on what is left there and the new day **shall** owe the moved workout                                                                                                                                                                            |
+| ST5  | **When** a workout first due before tracking started is done on a tracked day, that day **shall** be able to earn, and the old day **shall** have no verdict                                                                                                                                                  |
+| ST6  | **When** a program, its week, a rotation or a counting switch is edited, or an athlete is taken off, no ended day's outcome **shall** change. The fixtures include a rest day that gains a workout, a day whose workout was moved away and then stopped counting, and an athlete whose last day was yesterday |
+| ST7  | **When** `today` is the day before `settlesOn(day)`, a move, an excusal and forgotten work that reach that day **shall** each be accepted; one day later each **shall** be refused. The fixtures include a workout pulled forward six days, and one then moved home                                           |
+| ST8  | **When** a day is settled, a correction, a deletion, a restore or a purge **shall not** change its outcome, History and Progress **shall** show the change, and the save **shall** say the day's streak result is final                                                                                       |
+| ST9  | **When** an operator repairs a verdict, `streakFor` **shall** return the numbers the repaired day gives, the old revision **shall** remain, and the calendar **shall** mark the day corrected                                                                                                                 |
+| ST10 | For every day of a generated year of edits, moves and logs, the verdict a read computes just before `bringUpToDate` **shall** equal the one it stores                                                                                                                                                         |
+| ST11 | On two connections: settle first, and a set for that day **shall** answer `settled`; set first, and it **shall** count. A program edit whose day turned over while it waited **shall** capture the day that ended                                                                                             |
+| ST12 | **If** an excusal carries free text, a sixth reason, more than 31 days, a start more than 31 days ahead, an end before its start, a settled day or a day already excused, **then** it **shall** be refused and write nothing                                                                                  |
+| ST13 | **When** an excusal is changed or revoked, its settled days **shall** keep their outcome and its other days **shall** follow the change, in one write                                                                                                                                                         |
+| ST14 | A member **shall** see "Excused by an Admin". One read selects the reason column, through the owner scope, and removing that scope **shall** turn `db:verify` red                                                                                                                                             |
+| ST15 | **While** hide counters is on, no streak number or outcome mark **shall** appear on Today, the picker or Progress, in text or in an accessible name or description; move and activity facts **shall** stay                                                                                                    |
+| ST16 | **When** the current streak ends or shrinks, the screen **shall** name the day, the reason in words, and either the last day it can change and how, or that it is final and who to write to. The longest streak **shall** show beside the current one                                                         |
+| ST17 | No writer **shall** touch a table or column that feeds a verdict without calling `bringUpToDate`; a writer added without it **shall** fail the guard                                                                                                                                                          |
+| ST18 | **When** `bringUpToDate` throws, logging a set today or yesterday **shall** still succeed                                                                                                                                                                                                                     |
+| ST19 | The policy chooser **shall** say that under daily activity a planned rest day with no activity counts as missed. No screen **shall** urge training on a rest day                                                                                                                                              |
 
 ### Training day (TD)
 
-| Id  | Criterion                                                                                                                               | Cases |
-| --- | --------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| TD1 | Across both clock changes, a move from −11 to +14 and the reverse, `trainingDay` **shall** never go backwards or give two days one date | A21   |
-| TD2 | A date that never occurred **shall** be untracked, neither missed nor earned                                                            | A21   |
-| TD3 | **When** a phone's zone changes, no stored zone, day, window or verdict **shall** change                                                | A21   |
-| TD4 | **When** the zone changes, no writer **shall** accept a day it would have refused a moment before                                       | A21   |
+| Id  | Criterion                                                                                                                                                                                                       |
+| --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TD1 | Across both clock changes, a move from −11 to +14 and the reverse, two changes an hour apart, and a wrong zone corrected the next morning, `trainingDay` **shall** never go backwards or give two days one date |
+| TD2 | A date that never occurred **shall** be untracked                                                                                                                                                               |
+| TD3 | **When** a phone's zone changes, no stored zone, day, window or verdict **shall** change                                                                                                                        |
+| TD4 | **When** a zone change commits while a write waits, the write **shall** use the new day, and no writer **shall** accept a day it would have refused a moment before                                             |
+| TD5 | **While** no zone is confirmed, an owner **shall** be asked again on the next visit after "Not now", and everyone else **shall** see why there is no streak                                                     |
 
 ### Programs (PG)
 
-| Id   | Criterion                                                                                                                                                                                                              | Cases    |
-| ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| PG1  | Two athletes on one four-workout rotation, with different days and starting workouts, **shall** each follow their own order                                                                                            | A22      |
-| PG2  | **When** a rotation day is skipped, moved, excused, replaced or given extras, every later slot **shall** be unchanged                                                                                                  | A22      |
-| PG3  | **When** weekdays change, the next scheduled day **shall** get the next workout in order                                                                                                                               | A22      |
-| PG4  | The day page, the writers' check, the preview and the capture **shall** give the same workouts and rows for every fixture day                                                                                          | A23      |
-| PG5  | A moved occurrence **shall** keep the prescription of its first due day                                                                                                                                                | A23      |
-| PG6  | A copy **shall** have new ids throughout, keep the optional, counting, grouping and rotation settings, and carry no log, note, assignment, move, excusal, phase or target                                              | A27      |
-| PG7  | Targets **shall** be copied only when selected, only for the same athlete, and only when the measure matches                                                                                                           | A28      |
-| PG8  | **If** any part of copy-and-switch fails, **then** neither the copy nor the switch **shall** exist; a replay **shall** make no second program                                                                          | A29      |
-| PG9  | **If** a save carries an old revision, **then** it **shall** answer `stale`, and the screen **shall** keep the draft                                                                                                   | A30      |
-| PG10 | **If** a program has a current or future assignment, or an unresolved moved workout, **then** archiving **shall** answer `in_use` and list them; a race with put on **shall** never leave an archived program assigned | A31      |
-| PG11 | **When** a program is archived and restored, its history, export, bests and streaks **shall** be unchanged, and nobody **shall** be put back on it                                                                     | A32      |
-| PG12 | **When** a replacement is chosen and not done, the original **shall** still be owed; **when** it is done, the original **shall** be credited once and the movements actually done **shall** get the history            | A24, A25 |
+| Id   | Criterion                                                                                                                                                                                                                                                                 |
+| ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| PG1  | Two athletes on one four-slot rotation holding the same workout twice, with different days and starting slots, **shall** each follow their own order                                                                                                                      |
+| PG2  | **When** a rotation day is skipped, moved, excused, replaced or given extras, every later slot **shall** be unchanged                                                                                                                                                     |
+| PG3  | **When** weekdays or the list change, the next scheduled day **shall** get the slot after the latest one already due, started or moved. The fixture moves Wednesday's workout to Thursday, then changes the days                                                          |
+| PG4  | The day page, the writers' check, the preview and the capture **shall** give the same workouts and rows for every fixture day                                                                                                                                             |
+| PG5  | **When** a workout moved away from an ended day is edited or removed from the program, the day it was moved to **shall** show, and accept sets for, the rows it was captured with                                                                                         |
+| PG6  | A copy **shall** have new ids throughout, keep the optional, counting, grouping and rotation settings and the coach's notes on items, and carry no log, item note, assignment, move, excusal or anchor                                                                    |
+| PG7  | A copy **shall** carry no target unless the person selected it, and then only for the same athlete and a matching measure                                                                                                                                                 |
+| PG8  | **If** any part of copy-and-switch fails, **then** neither the copy nor the switch **shall** exist; a repeat **shall** make no second program                                                                                                                             |
+| PG9  | **If** a workout or rotation save carries an old `editVersion`, **then** it **shall** answer `stale` and the screen **shall** keep the draft; a repeat of a save that succeeded **shall** answer `ok`. Two people editing two workouts of one program **shall** both save |
+| PG10 | On two connections, archive against put on **shall** never leave an archived program assigned. **If** the people on it changed since the panel opened, **then** archiving **shall** answer `in_use` with the new list                                                     |
+| PG11 | **When** a program is archived and restored, its history, export, bests and streaks **shall** be unchanged, and nobody **shall** be put back on it                                                                                                                        |
+| PG12 | **When** a replacement is picked and not done, the original **shall** still be owed; **when** it is done, the original **shall** be credited once and the movements actually done **shall** get the history                                                               |
 
 ### Logging (LG)
 
-| Id  | Criterion                                                                                                                                            | Cases |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| LG1 | With every program archived, a person **shall** be able to log strength, a practice and a second practice, today and yesterday                       | A33   |
-| LG2 | A forgotten set **shall** be accepted seven training days back on a workout with a recorded set, and refused at eight, or where nothing was recorded | A34   |
-| LG3 | Each logged type **shall** be correctable and deletable at any age, keeping its day, identity and prescription snapshot                              | A35   |
-| LG4 | A hidden record **shall** restore on day 30 and not on day 31. A restore **shall** never replace a newer record, and answers `conflict`              | A35   |
-| LG5 | **When** the purge runs twice, or fails and runs again, the result **shall** be the same, and a missed run **shall** raise an alert                  | A47   |
-| LG6 | **When** a save is interrupted, the screen **shall** never show it as saved, and a retry **shall** make one record                                   | A50   |
+| Id  | Criterion                                                                                                                                                                                                         |
+| --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LG1 | With every program archived, a person **shall** be able to log strength, a practice and a second practice, today and yesterday; the same tap sent twice **shall** make one practice                               |
+| LG2 | A forgotten set **shall** be accepted seven training days back on a workout that was due or has a recorded set that day (Q1), and refused at eight. It **shall** be marked as added late                          |
+| LG3 | Each logged type **shall** be correctable and deletable at any age, keeping its day, identity and prescription snapshot                                                                                           |
+| LG4 | A deleted record **shall** restore on day 30 and answer `expired` on day 31. A restore **shall** never replace a newer record, and answers `slot_taken`                                                           |
+| LG5 | **When** the purge or the nightly job runs twice, or fails and runs again, the result **shall** be the same. **If** no run has succeeded for 36 hours, **then** the check that watches it **shall** open an issue |
+| LG6 | **When** a save is interrupted, the screen **shall** never show it as saved, and a retry **shall** make one record                                                                                                |
+| LG7 | An owner **shall** see what is waiting to be purged, who deleted it and when it goes, and be able to restore it (Q2)                                                                                              |
 
 ### Last time and the note (LT)
 
-| Id  | Criterion                                                                                                                                                     | Cases    |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| LT1 | Last time **shall** show the latest earlier date with that movement, through a rename, a program change and unplanned work, with same-day sessions kept apart | A36      |
-| LT2 | The value offered for reuse **shall** skip hidden, unknown, no-copy and incomparable values, and opening the sheet **shall** write nothing                    | A36      |
-| LT3 | The day page **shall** make the same number of queries for one item as for twelve                                                                             | A36      |
-| LT4 | The sheet **shall** link to that day's page                                                                                                                   | A36      |
-| LT5 | A note **shall** be reachable from More, never required, never pre-filled from an old one, and gone from any copy of a program                                | A37      |
-| LT6 | No Progress response, report, audit row or error payload **shall** contain note text                                                                          | A37, A49 |
+| Id  | Criterion                                                                                                                                                                                                                                |
+| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LT1 | Last time **shall** show the latest earlier date with that movement, through a rename, a program change and unplanned work, with same-day sessions kept apart                                                                            |
+| LT2 | The value offered for reuse **shall** skip hidden, unknown, no-copy and incomparable values, and opening the sheet **shall** write nothing                                                                                               |
+| LT3 | The day page **shall** make the same number of queries for one item as for twelve                                                                                                                                                        |
+| LT4 | The sheet **shall** link to that day's page                                                                                                                                                                                              |
+| LT5 | The note **shall** be reachable from More, never required and never pre-filled. Beside the field, before typing and without a tap, it **shall** say: "Everyone in your group can read and change this, including people who join later." |
+| LT6 | With a unique string saved as a note and an excusal made, neither the string nor the excusal's reason column **shall** appear in any Progress response, the report, an audit row or an error payload, a failed save included             |
+| LT7 | A removed note **shall** be erased at once and restorable by nobody                                                                                                                                                                      |
 
 ### History and Progress (HP)
 
-| Id  | Criterion                                                                                                                                                                  | Cases    |
-| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------- |
-| HP1 | History **shall** show one card per recorded workout or activity, none for a day with no log, and none for a weigh-in                                                      | A33      |
-| HP2 | A best **shall** compare only sets with the same movement, measure, unit, load basis and assistance; an unknown **shall** leave that measure out, never count as zero      | A38, A41 |
-| HP3 | A best **shall** show its source and date. A tie **shall** go to the earliest. A sprint **shall** show no "fastest" without a measure that means it                        | A38      |
-| HP4 | **When** a set is corrected, hidden or restored, its bests **shall** follow                                                                                                | A38      |
-| HP5 | Each named weigh-in series **shall** stay separate, and a difference **shall** show only when both ends exist in one unit                                                  | A39      |
-| HP6 | Every chart **shall** have a table with the same values                                                                                                                    | A50      |
-| HP7 | With five years of history, History, Progress and Last time **shall** stay inside the budgets F0 records in the performance ledger, and Today **shall** load no chart code | A43      |
+| Id  | Criterion                                                                                                                                                                                                                                                          |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| HP1 | History **shall** show one card per recorded workout or activity, none for a day with no log, and none for a weigh-in                                                                                                                                              |
+| HP2 | A best **shall** compare only sets with the same movement, measure, unit, load basis and assistance; an unknown **shall** leave that measure out, never count as zero                                                                                              |
+| HP3 | A best **shall** show its source and date. A tie **shall** go to the earliest. A sprint **shall** show no "fastest" without a measure that means it                                                                                                                |
+| HP4 | **When** a set is corrected, hidden or restored, its bests **shall** follow                                                                                                                                                                                        |
+| HP5 | Each named weigh-in series **shall** stay separate, and a difference **shall** show only when both ends exist in one unit, with no colour or judgement                                                                                                             |
+| HP6 | Every chart **shall** have a table with the same values, visible or one labelled tap away                                                                                                                                                                          |
+| HP7 | With five years of history, the server's read for History, Progress and Last time **shall** each take at most 300 ms at the 95th percentile in the ledger's protocol, and Today's bundle **shall** contain no chart code. F0 may tighten the number, not remove it |
+| HP8 | A best **shall** appear only on Progress: never beside a load field, as a suggestion, or with a goal                                                                                                                                                               |
 
 ### Export (EX)
 
-| Id  | Criterion                                                                                                        | Cases    |
-| --- | ---------------------------------------------------------------------------------------------------------------- | -------- |
-| EX1 | Every existing CSV file **shall** be byte-identical to today's golden for the same data                          | A43      |
-| EX2 | The consistency report **shall** agree with the calendar on every day                                            | A43, A51 |
-| EX3 | **If** the requester is removed or demoted while an export is being made, **then** nothing **shall** be released | A43      |
-| EX4 | An export **shall** be released whole or not at all, within a fixed memory limit on five years of history        | A43      |
-| EX5 | No cell of a new file **shall** be read as a formula by a spreadsheet                                            | A43      |
+| Id  | Criterion                                                                                                                                        |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| EX1 | Every existing CSV file **shall** be byte-identical to a golden of the whole export, cut from `main` before G2's first change                    |
+| EX2 | The consistency report **shall** agree with the calendar on every day                                                                            |
+| EX3 | On two connections, a removal or demotion that commits before the release transaction **shall** stop the export with no byte sent                |
+| EX4 | With five years of history an export **shall** stay under 256 MB of memory, and a failure part-way **shall** end as an error the browser reports |
+| EX5 | No cell of a new file **shall** be read as a formula by a spreadsheet                                                                            |
+| EX6 | An export id **shall** work once, only for the login and session that asked                                                                      |
 
 ### Groups (GR)
 
-| Id  | Criterion                                                                                                                                                                             | Cases         |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------- |
-| GR1 | For every new route, action and export, another group's ids **shall** give the existing 404 or refusal                                                                                | A01           |
-| GR2 | A member **shall** be refused every owner action called directly, and allowed every ordinary one                                                                                      | A04           |
-| GR3 | **When** two owners demote, remove or leave at once, on two real connections, at least one **shall** remain                                                                           | A05           |
-| GR4 | A removed person's next request, on an open session, **shall** read and write nothing                                                                                                 | A05           |
-| GR5 | **If** the confirmation is missing, older than its limit, for another target or from another session, **then** the write **shall** be refused, and writes only a sanitized diagnostic | A06           |
-| GR6 | **When** a protected write commits, exactly one audit row **shall** exist; **if** the audit insert fails, **then** the effect **shall not** happen; a replay **shall** add none       | A06, A48      |
-| GR7 | The join **shall** pass the list in § Roles and membership, wrong email, reuse, expiry, revoke and concurrent accept included                                                         | A02, A03, A47 |
-| GR8 | A deletion **shall** be asked for and cancelled only with an exact-target confirmation, and **shall** be reported done only after the erase is verified                               | A45           |
-| GR9 | **When** a backup is restored, later removals, revoked invites and erasures **shall** be applied before anyone gets access; missing evidence **shall** stop it                        | A46           |
+| Id   | Criterion                                                                                                                                                                                                                                                                              |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GR1  | For every new route, action and export, another group's ids **shall** give the existing 404 or refusal                                                                                                                                                                                 |
+| GR2  | For every action in one exported list of owner actions, a member calling it directly **shall** get `not_owner`; every other new action **shall** be allowed. An action in neither list **shall** fail the test                                                                         |
+| GR3  | **When** two owners demote, remove or leave at once, on two connections, at least one **shall** remain                                                                                                                                                                                 |
+| GR4  | On two connections, a removal or demotion that commits after a request read its role and before its write **shall** refuse the write. A removed person's next request **shall** read and write nothing                                                                                 |
+| GR5  | **If** the confirmation is missing, too old, made before asking, already used, for another target or value, or from another session, **then** the write **shall** be refused. One verification **shall** never satisfy two requests                                                    |
+| GR6  | **When** an audited write commits, one row for that phase **shall** exist; **if** the insert fails, **then** the effect **shall not** happen; a repeat **shall** add none                                                                                                              |
+| GR7  | The join **shall** pass the list in § Roles and membership, including wrong email, reuse, expiry, revoke, two accepts at once, a sixth pending invitation, and one whose sender was removed                                                                                            |
+| GR8  | A deletion **shall** be asked for and cancelled only with an exact confirmation, and **shall** be reported done only after the erase is verified                                                                                                                                       |
+| GR9  | **When** a backup is restored in the drill, removals, revoked invitations and erasures made after it **shall** be applied from the record kept outside the database before anyone gets access; with that record missing or older than the last known entry, the restore **shall** stop |
+| GR10 | After each kind of erasure (athlete, household, account), no audit, verdict, capture, excusal or confirmation row **shall** carry the erased id; a planted row **shall** turn the proof red                                                                                            |
+| GR11 | **If** a code is wrong, expired or never arrives, **then** nothing **shall** be written, what was typed **shall** be kept, and the screen **shall** offer resend, another way and who to write to                                                                                      |
+| GR12 | Before a removal or a leave is confirmed, the screen **shall** say the five things in § Roles and membership                                                                                                                                                                           |
+
+### Every screen (AX)
+
+| Id  | Criterion                                                                                                                                                                                                                                  |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| AX1 | Every new screen and sheet **shall** pass axe in both themes, have targets of at least 44px **both ways**, and not scroll sideways at 360px, or at 320px with text at 200%                                                                 |
+| AX2 | Every flow **shall** be finishable by keyboard. After each save, refusal and close, focus **shall** land on the result or the control that opened it, and the outcome **shall** be announced                                               |
+| AX3 | The confirmation **shall** be a step inside the sheet already open. Its one field **shall** accept a pasted or auto-filled code, and what was typed **shall** survive a trip to the mail app and a reload                                  |
+| AX4 | The calendar **shall** be a table whose cells are not controls, above a list of the days with full-width rows that state each day in words and link to it                                                                                  |
+| AX5 | Each day state, and provisional, moved and moved-here, **shall** have its own shape at 3:1 in both themes and in forced colours, a visible key, and its own words, such as "Tuesday 3 March, missed, not final, workout moved to Thursday" |
+| AX6 | History **shall** be a list with a **Show older** button. Loading more **shall** move focus to the first new card and keep the earlier ones in the page; coming back from a day **shall** return to the same card                          |
+| AX7 | A picker tile's streak **shall** be its description, not part of its name. In an ordered list that holds a workout twice, each reorder control **shall** name its position                                                                 |
 
 ### Catalog safety and diagnostics (CD)
 
-| Id  | Criterion                                                                                                                                                                | Cases    |
-| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------- |
-| CD1 | A withdrawn movement **shall** be missing from the picker under every name, refused on a first set with its reason shown, and still readable and correctable in the past | A42, A20 |
-| CD2 | A group's archived movement **shall** be missing from new selection and still loggable where already prescribed; typing its name **shall** offer to restore it           | A42      |
-| CD3 | Seeded names, ids, notes, weights and tokens **shall** appear nowhere in the real outbound error payload, its URL, breadcrumbs or stack context                          | A49      |
-| CD4 | With the proof missing or failing, the browser **shall** send nothing                                                                                                    | A49      |
-| CD5 | Every supported pairing of app version and schema, G1b's included, **shall** pass the same fixtures                                                                      | A41, A52 |
-
-A44 becomes a check on the 13+ tick: a caller with no current statement cannot join or set up a group.
-A26 is a design fixture only: a timer's automatic check-off must fit the same rows with no new
-history. No timer is built.
+| Id  | Criterion                                                                                                                                                                                                                                                           |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| CD1 | A withdrawn movement **shall** be missing from the picker under every name, refused on a first set with its reason shown, and still readable and correctable in the past. A day before the withdrawal **shall** be judged as before                                 |
+| CD2 | A group's archived movement **shall** be missing from new selection and still loggable where already prescribed; typing its name **shall** offer to restore it                                                                                                      |
+| CD3 | For a render error, a failed fetch to an athlete's URL, a tap on a control labelled with a typed name and a thrown refusal, the captured browser payload's keys **shall** equal the allowlist, and no seeded name, id, note, weight or token **shall** appear in it |
+| CD4 | A production build without the reporting flag **shall** make no request to any origin but the app's and the sign-in provider's. Only the job that passed CD3 sets the flag                                                                                          |
+| CD5 | The previous production deploy's writers and proofs **shall** pass against each new migration, before that migration merges                                                                                                                                         |
 
 ### Vectors
 
-ST1's situations, for the schedule-based and the daily policy:
-
-| #   | Situation                                  | Schedule  | Daily     |
-| --- | ------------------------------------------ | --------- | --------- |
-| 1   | Every commitment done                      | earned    | earned    |
-| 2   | Required work left                         | missed    | missed    |
-| 3   | Recognized rest, no activity               | neutral   | missed    |
-| 4   | Recognized rest, with activity             | earned    | earned    |
-| 5   | On no program, with activity               | earned    | earned    |
-| 6   | On no program, no activity                 | missed    | missed    |
-| 7   | Everything moved away, no activity         | neutral   | missed    |
-| 8   | Everything moved away, with activity       | earned    | earned    |
-| 9   | One of several moved, another left undone  | missed    | missed    |
-| 10  | Only non-counting workouts, none done      | missed    | missed    |
-| 11  | Excused, work left undone                  | excused   | excused   |
-| 12  | Excused, work done anyway                  | earned    | earned    |
-| 13  | The only commitment withdrawn, no activity | neutral   | neutral   |
-| 14  | Before the tracking start                  | untracked | untracked |
-
-Also required, beyond the table: a workout with only optional rows, done and not done; one withdrawn
-row among several; a withdrawn commitment beside an open one; an excused day with unrelated activity
-and an open commitment (excused); two commitments moved onto one day; and a moved workout landing on
-a rest day.
+| #   | Situation                                                  | Schedule               | Daily                  |
+| --- | ---------------------------------------------------------- | ---------------------- | ---------------------- |
+| 1   | Every commitment done                                      | earned                 | earned                 |
+| 2   | Required work left                                         | missed                 | missed                 |
+| 3   | Recognized rest, no activity                               | neutral                | missed                 |
+| 4   | Recognized rest, with activity                             | earned                 | earned                 |
+| 5   | On no program, with activity                               | earned                 | earned                 |
+| 6   | On no program, no activity                                 | missed                 | missed                 |
+| 7   | Everything moved away, no activity                         | neutral                | missed                 |
+| 8   | Everything moved away, with activity                       | earned                 | earned                 |
+| 9   | One of several moved, another left undone                  | missed                 | missed                 |
+| 10  | On programs with no counting workout on any day, none done | missed                 | missed                 |
+| 11  | Excused, work left undone                                  | excused                | excused                |
+| 12  | Excused, work done anyway                                  | earned                 | earned                 |
+| 13  | The only commitment withdrawn, no activity                 | neutral                | neutral                |
+| 14  | Before tracking started                                    | untracked              | untracked              |
+| 15  | Rest, with an optional stretch due and skipped             | neutral                | missed                 |
+| 16  | A workout with only optional rows, on a rest day, done     | earned                 | earned                 |
+| 17  | One row withdrawn, the others done                         | earned                 | earned                 |
+| 18  | One commitment withdrawn, another open                     | missed                 | missed                 |
+| 19  | Excused, unrelated activity, a commitment open             | excused                | excused                |
+| 20  | Two commitments on one day, one done                       | missed                 | missed                 |
+| 21  | A workout moved onto a rest day, not done                  | missed                 | missed                 |
+| 22  | A replacement with no required rows, nothing confirmed     | missed                 | missed                 |
+| 23  | One set of a required row missing                          | missed                 | missed                 |
+| 24  | Between an athlete's archive and restore                   | untracked              | untracked              |
+| 25  | Today, everything done                                     | pending, so far earned | pending, so far earned |
+| 26  | Yesterday, work left undone                                | pending, so far missed | pending, so far missed |
 
 ## Chunks and order
 
-| Chunk                          | Delivers                                                                                                                                                    | Why it sits here                                                                                                                        |
-| ------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| **F0** Contract                | The step-up probe; the architecture gate; ADR 0007 Amendment 7, ADR 0008 Amendment 2 and ADR 0010's zone delta; the prototype; shapes, fixtures and vectors | Everything reads it. The probe is first because a failure changes the shapes                                                            |
-| **F1** Foundations             | M1 to M4; the training day in every action; `bringUpToDate` inside every writer; the audit and confirmation helpers                                         | Needs BETA1-G1 chunk 2w's move and change-days writers on `main`. The capture reads the counting and optional flags, so M2 is before M3 |
-| **S1** Streak                  | The evaluator, the reads, the nightly job, excusals, policy, the number on Today and the picker, hide counters                                              | **The tracking start is set last,** once every writer in production captures. A day edited by an older writer could never be recovered  |
-| **S2** History and corrections | History; forgotten work; correction of every type at any age; restore and purge; unplanned training and activities                                          | M5 first. Forgotten work needs `settled`                                                                                                |
-| **S3** Progress                | Movement history, bests, weigh-ins, the calendar, the report, the export's memory limit                                                                     | The calendar and report need S1; the rest can start after F0                                                                            |
-| **S4** Last time and note      | The sheet; the note                                                                                                                                         | The note waits for its privacy review and the notice                                                                                    |
-| **S5** Programs                | Rotation, optional and counting controls, targets, copy, archive, copy-and-switch, replacement, movement archive and withdrawal                             | Rotation goes through the one resolver, so it follows F1                                                                                |
-| **S6** Groups                  | Roles, removal, leaving, confirmation on export and athlete archive, browser error reporting                                                                | Needs the join and `DEL-1`, which ship before G2                                                                                        |
-| **X** Exit                     | The challenge fixtures, the drills, the measurements, the runbook walk                                                                                      | Last                                                                                                                                    |
+| Chunk                          | Delivers                                                                                                                                                                                                           | Why it sits here                                                                                                                                                                                                    |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **F0** Contract                | The gate below; ADR 0007 Amendment 7, ADR 0008 Amendment 3 and the ADR 0010 Delta; `RETIRE-1`'s plan amended; the prototype; the shape groups; the vectors; the lane guard reading both specs                      | Everything reads it                                                                                                                                                                                                 |
+| **S1** A number on Today       | Zones and tracking periods; the training day in every action; the first zone's question; captures inside every program and schedule writer; `judgeDay`; `streakFor`; the number on Today and the picker; the start | The shortest path to a correct number. Needs chunk 2w's move and change-days writers. **The start is set last,** once every writer in production captures: a day edited by an older writer could never be recovered |
+| **S2** Excuse, settle, explain | Audit rows; the policy; excusals; stored verdicts and the nightly job; why a number changed; hide counters; the calendar                                                                                           | Needs the confirmation (§ Confirm it's you). **Stored verdicts come before S3,** which lets old days change                                                                                                         |
+| **S3** History and corrections | History; forgotten work; corrections at any age; restore and purge; unplanned training and activities                                                                                                              | After S2                                                                                                                                                                                                            |
+| **S4** Progress                | Movement history; bests; weigh-ins; the report; the export                                                                                                                                                         | The report needs S2; the rest can start after F0                                                                                                                                                                    |
+| **S5** Last time and note      | The sheet; the note                                                                                                                                                                                                | The note waits for its privacy review and the notice                                                                                                                                                                |
+| **S6** Programs                | Copy, archive, counting and optional controls, rotation, targets, copy-and-switch, replacement, movement archive and withdrawal                                                                                    | Each of its writers is held by S1's guard                                                                                                                                                                           |
+| **S7** Groups                  | Roles, removal, leaving; the in-transaction role check; confirmation on athlete archive; browser error reporting                                                                                                   | Needs the join and `DEL-1` on `main`                                                                                                                                                                                |
+| **X** Exit                     | The end-to-end fixture, the drills, the measurements, the runbook walk                                                                                                                                             | Last                                                                                                                                                                                                                |
 
-**The migration queue** is M1 to M8 in order, one unapplied at a time.
+**F0's prototype** is `docs/prototypes/beta-1/g2/`: Today and the picker with a streak, a missed day
+that can still change and one that is final, the calendar, the excusal form, the zone question, History,
+Progress, Last time and the note, "Not doing this one?", the archive panel, a stale save, people and
+roles, leaving, and the confirmation step. It has the UX panel and the maintainer's yes before S1's
+first screen.
 
-**In parallel after F0:** S3's movement history, bests and weigh-ins; S2's History page; S5's copy and
-archive. **On one surface, one at a time:** Today (S1, then S4), programs (S5), settings (S1's
-controls, then S6), each also shared with G1b under the milestone's existing rule.
+**F0's shape groups,** one PR each: the streak and training day; History, Last time and Progress;
+programs (rotation, versions, copy, archive, targets, replacement); groups, audit and export.
 
-**Critical path:** the probe → F0's streak shapes → M1 → M2 → M3 → `bringUpToDate` in every writer →
-the evaluator and reads → Today's number → the tracking start.
+**The migration queue is one line, shared with G1b, chunk 2w, the join and `DEL-1`,** one unapplied at a
+time, and the contract owner orders it. G2's part, about 13 to 16 steps in the order the slices need
+them: zones and tracking periods; captures; audit and excusals; policies; verdicts; late-record mark
+and purge index; practice key; the old practice index dropped; item notes; archive and copy source;
+counting, optional and `editVersion`; slots and anchors; typed targets; replacements; movement archive
+and withdrawal. A new check or reference on an existing table takes a second, validating step.
+
+**In parallel after F0:** S4's movement history, bests and weigh-ins; S3's History page; S6's copy. **On
+one surface, one at a time:** Today (S1, S2, S5), programs (S6), settings (S2, then S7), each also shared
+with G1b under the milestone's existing rule.
+
+**Critical path:** chunk 2w → F0's streak shapes → zones → captures → captures in every writer →
+`streakFor` → Today's number → the start.
 
 ### Lanes
 
-| Lane           | Owns                                            | Reads                                                        | Done when                                            |
-| -------------- | ----------------------------------------------- | ------------------------------------------------------------ | ---------------------------------------------------- |
-| Contract owner | Shapes, writers, reads, the engine, integration | —                                                            | Both sides of every fixture pass                     |
-| A              | Migrations M1 to M8                             | The table sketch                                             | Each is applied and observed before a writer uses it |
-| L              | Today                                           | `streakFor`, `lastTime`, the note                            | S1's and S4's e2e pass on the live page              |
-| P              | Programs                                        | The program shapes                                           | S5's e2e passes                                      |
-| O              | Settings, setup                                 | Roles, policy, zone, excusals                                | S6's e2e passes                                      |
-| H              | History (new)                                   | `historyPage`                                                | HP1 on the live route                                |
-| R              | Progress (new)                                  | `streakCalendar`, `movementHistory`, `bests`, `weightSeries` | HP2 to HP6 on the live route                         |
+| Lane           | Owns                                                                           | Reads                                                        | Done when                                            |
+| -------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------ | ---------------------------------------------------- |
+| Contract owner | Shapes, writers, reads, pure rules, the nav rail, the picker tile, integration | —                                                            | Both sides of every fixture pass                     |
+| A              | Migrations                                                                     | The table sketch                                             | Each is applied and observed before a writer uses it |
+| L              | Today                                                                          | `streakFor`, `lastTime`, the note                            | S1's, S2's and S5's e2e pass on the live page        |
+| P              | Programs                                                                       | The program shapes                                           | S6's e2e passes                                      |
+| O              | Settings, setup                                                                | Roles, policy, zone, excusals                                | S2's and S7's e2e pass                               |
+| H              | History (new)                                                                  | `historyPage`                                                | HP1 and AX6 on the live route                        |
+| R              | Progress (new)                                                                 | `streakCalendar`, `movementHistory`, `bests`, `weightSeries` | HP2 to HP8 and AX4 on the live route                 |
 
-H and R each add a feature guide with their first PR. Their route files sit under
-`apps/web/app/p/[profileId]/` and stay thin; the first PR of each adds them to the frontmatter above.
-
-**Contract tests on both sides:** the screen renders the named fixture, and the producer seeds the
-state it describes, runs the real code and must return exactly that fixture.
+New files in L, P and O's lanes are Deltas to the G1 spec. **Contract tests on both sides:** the screen
+renders the named fixture, and the producer seeds the state it describes, runs the real code and must
+return exactly that fixture.
 
 ### Sizing
 
-Counted from the gaps above, not from the earlier estimates. A plan may split or join any of these.
+Counted from the gaps above. Ranges, because the last two counts of this kind ran over: the family
+program was planned at 23 PRs and took 72, and G1's contract chunk went from 11 to 16.
 
-| Chunk     | PRs    | Of them, the contract owner's or lane A's |
-| --------- | ------ | ----------------------------------------- |
-| F0        | 9      | 9                                         |
-| F1        | 10     | 10                                        |
-| S1        | 11     | 6                                         |
-| S2        | 17     | 10                                        |
-| S3        | 8      | 4                                         |
-| S4        | 5      | 3                                         |
-| S5        | 23     | 13                                        |
-| S6        | 10     | 5                                         |
-| X         | 5      | 2                                         |
-| **Total** | **98** | **62**                                    |
+| Chunk     | PRs        | What they are                                                                                                                             |
+| --------- | ---------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| F0        | 9–12       | Three decision records; prototype 1–2; shapes 4; vectors; lane guard; stale text                                                          |
+| S1        | 12–16      | Migrations 2; the training day 3–4; zone question; captures and their guard 3–4; evaluator; read; number 1–2; start                       |
+| S2        | 11–15      | Migrations 3; audit; policy; excusals 2–3; settle and nightly job 2–3; explanation; calendar; hide counters                               |
+| S3        | 15–20      | Migrations 3; History 2–3; forgotten work 2; corrections 3–4; restore and purge 2–3; unplanned and activities 3–5                         |
+| S4        | 8–11       | Movement history 2; bests 1–2; weigh-ins 1–2; report 2; export 2–3                                                                        |
+| S5        | 5–7        | Migration; Last time 2–3; note 2–3                                                                                                        |
+| S6        | 23–30      | Migrations 6–8; copy 2; archive 3; controls and stale saves 3–4; rotation 4–5; targets 2–3; copy-and-switch; replacement 2–3; movements 2 |
+| S7        | 9–13       | Role check 1–2; roles, removal, leaving 4–5; archive; wording and lists 1–2; error reporting 2–3                                          |
+| X         | 4–6        | End-to-end fixture; drills 2–3; measurements; evidence                                                                                    |
+| **Total** | **96–130** | About two thirds go through the contract owner's queue or the migrations'                                                                 |
 
-**This is more than either earlier estimate, and 62 of the 98 go through two serial queues, the
-contract owner's and the migrations'.** The scope is the
-approved one, and the count follows from what `main` lacks. If it is too much, these can move out
-without breaking a guarantee, and moving one is the maintainer's decision: typed targets (3 PRs),
-copy-and-switch (1), whole-workout replacement (3), the group's movement archive (2).
+**This is well above both earlier estimates.** The scope is the approved one, and the count follows from
+what `main` lacks. **S1 alone gives every athlete a correct number.** These can move out without breaking
+a guarantee, and moving one is the maintainer's decision: typed targets (3–4), copy-and-switch (1),
+whole-workout replacement (3–4), the group's movement archive (2).
 
 ## The gate before the freeze
 
-F0 does not freeze a shape until each scenario below has been walked against the latest approved
-`BLOCK-1`, `TIMER-1` and `SWAP-1`, and classified as compatible, a small change now, an additive
-migration later, or a conflict for the maintainer. No column is added for a future need alone.
+`BLOCK-1`, `TIMER-1` and `SWAP-1` have no approved spec; each is a backlog row. F0 walks each scenario
+below against those rows in [plan.md](../plan.md) **as they stand on the day F0 starts**, records the
+commit, and classifies it as compatible, a small change now, an additive migration later, or a conflict
+for the maintainer. A `refine-idea` session on any of them is welcome before that day and does not hold
+F0. No column is added for a future need alone.
 
 | Later work | Walked scenario                                   | Kept open here                                                                                               |
 | ---------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | `BLOCK-1`  | A workout moved from week 3 to week 4 of a block  | First due day kept; one resolver that can take a week as input; archive's rule is a policy, not a constraint |
 | `TIMER-1`  | A timer checks off sets, then is abandoned        | Confirmed sets are the only history; no "finished" flag on a workout                                         |
 | `SWAP-1`   | One exercise is swapped inside a replaced workout | The original, the replacement and what was done are three separate facts                                     |
-| `ID-1`     | An athlete moves to another household             | No key or index on (household, athlete); the actor is a login, never a profile                               |
-| `HIST-1`   | A past week's full layout is asked for            | Captured commitments and prescription snapshots only; nothing is reconstructed                               |
+| `ID-1`     | An athlete moves to another household             | No table holds both ids as a key; the actor is a login, never a profile                                      |
+| `HIST-1`   | A past week's full layout is asked for            | Captures keep every row, optional ones too; nothing is reconstructed                                         |
 | Insight v1 | Two athletes' work is compared                    | Comparable groups are data, not screen logic                                                                 |
 
 ## Scope register
@@ -653,154 +828,225 @@ slice's plan opens the code and tests first, since a tracker entry isn't proof.
 
 | Row                             | Disposition                                                                            |
 | ------------------------------- | -------------------------------------------------------------------------------------- |
-| `PICK-1` PR 4                   | S5, verify what the G1 mounts left. No second picker                                   |
+| `PICK-1` PR 4                   | S6, verify what the G1 mounts left. No second picker                                   |
 | `GAP-3` PR 4b                   | G1b, with its typed weights. Nothing is retired in G2                                  |
-| `SCHED-1` 1b, 1d, 1e            | S5. Dated weekdays are G1's; rotation is here                                          |
-| `ASSIGN-READ`                   | S5's library read; verify                                                              |
-| `V1-22` A4-3c, A4-4             | S5; A4-4 waits for archive                                                             |
-| `V1-22` chunk 3's verdict       | S1. No verdict is backfilled                                                           |
-| `PROGS-1`                       | The list is on `main`. S5 adds archived, copy and who is on each                       |
+| `SCHED-1` 1b, 1d, 1e            | S6. Dated weekdays are G1's; rotation is here                                          |
+| `ASSIGN-READ`                   | S6's library read; verify                                                              |
+| `V1-22` A4-3c, A4-4             | S6; A4-4 waits for archive                                                             |
+| `V1-22` chunk 3's verdict       | S1 and S2. No verdict is backfilled                                                    |
+| `PROGS-1`                       | The list is on `main`. S6 adds archived, copy and who is on each                       |
 | `PROGS-2`                       | Later: duration, muscle and equipment summaries                                        |
-| `TGT-1`                         | S5. Its plan is revised first                                                          |
+| `TGT-1`                         | S6. Its plan is revised first, and does not hold the migrations behind it              |
 | Changing a superset mid-workout | Later, with `TIMER-1`, `BLOCK-1` and `SWAP-1`                                          |
-| `ITEM-1`, `ACT-1`               | Tracking types are on `main`. Activities are S2's                                      |
-| `V1-16`                         | S3. Wider charts are Insight v1's                                                      |
-| `CAT-4`, `CAT-5`                | Not in G2: both rows say "wanted before the pilot". S5 builds only the withdrawn state |
-| `PROF-1` rename and archive     | On `main`. S6 adds the confirmation and audit row to archive                           |
-| `V1-24` corrections             | S2 finishes every type at any age                                                      |
-| Browser error reporting         | S6 (D18)                                                                               |
-| `DEL-1`, the join               | Before G2. S6 closes gaps only                                                         |
-| `FEED-0`                        | S2, as History                                                                         |
+| `ITEM-1`, `ACT-1`               | Tracking types are on `main`. Activities are S3's                                      |
+| `V1-16`                         | S4. Wider charts are Insight v1's                                                      |
+| `CAT-4`, `CAT-5`                | Not in G2: both rows say "wanted before the pilot". S6 builds only the withdrawn state |
+| `PROF-1` rename and archive     | On `main`. S7 adds the confirmation and audit row to archive                           |
+| `V1-24` corrections             | S3 finishes every type at any age                                                      |
+| Browser error reporting         | S7 (D18)                                                                               |
+| `DEL-1`, the join               | Before G2. S7 closes gaps only                                                         |
+| `FEED-0`                        | S3, as History                                                                         |
 | `HIST-1`                        | Deferred                                                                               |
-| `MANUAL-1` A4, A5, A7           | S6. The removal correction and its runbook section retire with it                      |
-| `MANUAL-1` D3                   | Archive in S5. Erasing a program on request stays the operator's                       |
+| `MANUAL-1` A4, A5, A7           | S7. The removal correction and its runbook section retire with it                      |
+| `MANUAL-1` D3                   | Archive in S6. Erasing a program on request stays the operator's                       |
 | Two more reviewed starters      | Not in G2 unless the maintainer adds them                                              |
 | `SET-1` (kg and lb)             | Not in G2: no need shown                                                               |
 | Moves in the export             | In the consistency report only                                                         |
 
-**From the by-hand program build on `main`:** rotation is S5's. Ranges for sets and reps exist as
-stored quantities; S5 verifies the editor. A 30-character cut of workout names, a workout-level note,
+**From the by-hand program build on `main`:** rotation is S6's. Ranges for sets and reps exist as
+stored quantities; S6 verifies the editor. A 30-character cut of workout names, a workout-level note,
 a per-workout tracking type and swapping a movement in place stay unplaced, for the maintainer.
 
 ## Privacy
 
-Each line is an obligation of the PR that starts the storage.
+Each line is an obligation of the PR that starts the storage: its inventory row, its place in the
+erasure graph and in the export, and the notice, **before** the first row is written (D22).
 
-| New data               | Who sees it                        | Kept                                        | Erased with                               |
-| ---------------------- | ---------------------------------- | ------------------------------------------- | ----------------------------------------- |
-| Commitments, verdicts  | The group                          | While the athlete exists                    | The athlete                               |
-| Excusal and its reason | The group; the reason, owners only | While the athlete exists                    | The athlete                               |
-| Item note              | The group, siblings included       | As the record it is on; 30 days once hidden | The athlete                               |
-| Zone                   | The group                          | While the household exists                  | The household                             |
-| Audit rows             | The operator                       | 90 days                                     | The household, or the login's own erasure |
-| Confirmation intents   | Nobody                             | 24 hours                                    | The household                             |
-| Browser error reports  | The operator, at the processor     | The processor's 30 days                     | —                                         |
+| New data                                                 | Who sees it                                    | Kept                                                    | Erased with                                        | Leaves in                                     |
+| -------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------- |
+| Captures, verdicts and their revisions, tracking periods | The group                                      | While the athlete exists                                | The athlete                                        | The report                                    |
+| Excusal, revoked ones included                           | The group; the reason, owners only             | While the athlete exists                                | The athlete                                        | The report, without the reason; the full copy |
+| Streak policy, hide counters                             | The group                                      | While the athlete exists                                | The athlete                                        | The full copy                                 |
+| Household zone; athlete zone                             | The group                                      | Until no unsettled day needs the row; the newest always | The household; the athlete                         | The full copy                                 |
+| Unplanned sessions, new activity types, replacements     | The group                                      | As any log                                              | The athlete                                        | The export                                    |
+| Late-record mark; who deleted a record (Q2)              | The group; owners                              | As the record it is on                                  | The athlete; the login is cleared with its account | The full copy                                 |
+| Item note                                                | The group, siblings and later members included | Until removed, then gone at once                        | The athlete                                        | The export                                    |
+| Typed targets                                            | The group                                      | While the athlete is on that row                        | The athlete                                        | The export                                    |
+| Copy source of a program                                 | The group                                      | While both programs exist                               | Either program                                     | —                                             |
+| Audit rows                                               | The operator                                   | 90 days                                                 | The household, the athlete, or the login named     | That adult's full copy                        |
+| Confirmation requests, export ids                        | Nobody                                         | 24 hours                                                | The household, or the login                        | —                                             |
+| Emailed confirmation codes, if used                      | The person; the sign-in provider sends them    | The provider's own time                                 | The account                                        | —                                             |
+| Browser error reports                                    | The operator, at **Sentry**                    | 30 days                                                 | Not linked to anyone                               | —                                             |
+| Removals and revoked invitations since a backup          | The operator, outside the database             | As the deletion ledger's entries                        | Expires                                            | —                                             |
 
-- **The note's field never asks about health.** Its help text says who can read it. The notice, the
-  inventory and a privacy review come before it is switched on.
-- **An excusal reason can suggest something about a person's family.** It is kept out of member
-  responses, reports and diagnostics.
-- Hiding, archiving, erasing, and deleting a household stay four different things with four clocks.
-- An erasure never waits for a restore window, and leaves no verdict or audit id behind.
+- **The note's field never asks about health.**
+- **An excusal reason can suggest something about a person's family.** It is shown only when an owner
+  opens that excusal: not on Today, the picker, the calendar or the report. The form says so.
+- **A capture is a new copy of typed names.** Removing a program, workout or item on request blanks the
+  name in captures and keeps the outcome; renaming one on request renames it there too. Both runbook
+  procedures change in S1.
+- **Browser error reports** go to one exact ingest host in the page's policy, with no tunnel, session
+  replay, tracing or user id, and an allowlist of fields. Sentry still sees the phone's address and
+  browser, and the notice says so. The page stops saying that no browser data is sent.
+- **Existing adults are told.** Before a group's tracking start, each gets the notice's dated "What
+  changed" text, and the date is recorded. The zone question links to it.
+- Hiding, archiving, erasing, and deleting a household stay four different things with four clocks. An
+  erasure never waits for a restore window.
 
 ## The 52 guarantees
 
-Grouped by what proves them. Every id appears once.
+The compatibility promises this gate was approved with, grouped by what proves them. Every id appears
+once.
 
-| Guarantees                 | Proof                                                                                                   |
-| -------------------------- | ------------------------------------------------------------------------------------------------------- |
-| FC-01, FC-03, FC-11, FC-19 | PG1 to PG3                                                                                              |
-| FC-02, FC-06               | ST6, PG9, PG11                                                                                          |
-| FC-04, FC-12               | PG4: one resolver, tested for parity                                                                    |
-| FC-05, FC-13               | ST4, ST5, PG5, and K14's existing vectors                                                               |
-| FC-07                      | PG10, PG11; the `BLOCK-1` walk                                                                          |
-| FC-08                      | PG6, PG7                                                                                                |
-| FC-09, FC-27               | The `ID-1` walk; the scope test on `getHouseholdScope()`                                                |
-| FC-10, FC-15, FC-20        | The gate before the freeze; A26's design fixture                                                        |
-| FC-14                      | LG1                                                                                                     |
-| FC-16, FC-17, FC-18        | PG12, ST2, ST3, EX2                                                                                     |
-| FC-21, FC-22               | GR7, GR2                                                                                                |
-| FC-23                      | The 13+ statement's version test, extended to the join                                                  |
-| FC-24                      | GR9                                                                                                     |
-| FC-25                      | § Privacy's clocks; LG4, LG5                                                                            |
-| FC-26, FC-28               | GR1, GR8, EX3, CD3; the privacy lens on each slice                                                      |
-| FC-29, FC-46               | § Chunks and order: no edge from G1b                                                                    |
-| FC-30, FC-47               | The `lane-` lists, checked by `pnpm guides:check`                                                       |
-| FC-31, FC-33               | HP2, CD5                                                                                                |
-| FC-32, FC-34               | CD5; nothing is retired in G2                                                                           |
-| FC-35                      | § Scope register                                                                                        |
-| FC-36                      | Each migration's plan: export, erasure, inventory and restore                                           |
-| FC-37, FC-38               | F0's vectors, written and approved by someone other than the builder                                    |
-| FC-39, FC-52               | X's evidence list: each criterion, its test and its result                                              |
-| FC-40                      | A51 end to end: a trip with a move, a replacement, a log, the verdict, History, Progress and the report |
-| FC-41                      | CD3, CD4                                                                                                |
-| FC-42                      | LG5, GR9; an alert on a missed nightly run                                                              |
-| FC-43                      | HP7, measured by the ledger's protocol                                                                  |
-| FC-44                      | § Launch                                                                                                |
-| FC-45                      | A slice closes only when its e2e passes on the live screen                                              |
-| FC-48                      | § Sizing                                                                                                |
-| FC-49                      | § What this replaces; § Readings to confirm                                                             |
-| FC-50                      | Every read and write above is a DAL function that takes the day                                         |
-| FC-51                      | D20; no write accepts a value without a person's confirmation                                           |
+| Guarantees                 | In short                                                                | Proof                                                                                                                                                                 |
+| -------------------------- | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| FC-01, FC-03, FC-11, FC-19 | A program, who is on it, and each athlete's place in it are separate    | PG1 to PG3                                                                                                                                                            |
+| FC-02, FC-06               | History survives edits, copies and archives                             | ST6, PG5, PG9, PG11                                                                                                                                                   |
+| FC-04, FC-12               | One resolver, the same answer everywhere                                | PG4                                                                                                                                                                   |
+| FC-05, FC-13               | A workout and its dated occurrence are different things                 | ST4, ST5, PG5; K14's vectors                                                                                                                                          |
+| FC-07                      | Archive, suspension and deletion stay apart                             | PG10, PG11; the `BLOCK-1` walk                                                                                                                                        |
+| FC-08                      | Copies are independent and remember their source                        | PG6, PG7                                                                                                                                                              |
+| FC-09, FC-27               | Who programs, who trains and who sees can be separated later            | The `ID-1` walk; the scope test on `getHouseholdScope()`                                                                                                              |
+| FC-10, FC-15, FC-20        | Timers, blocks and swaps fit without a second model                     | The gate before the freeze                                                                                                                                            |
+| FC-14                      | Logging works without a program                                         | LG1                                                                                                                                                                   |
+| FC-16, FC-17, FC-18        | Asked for, replaced and done are kept apart                             | PG12, ST2, ST3, EX2                                                                                                                                                   |
+| FC-21, FC-22               | Joining never makes a group; a role is not guardianship                 | GR7, GR2                                                                                                                                                              |
+| FC-23                      | The 13+ statement is versioned                                          | Its version test, extended to the join: a caller without a current one cannot join or set up a group                                                                  |
+| FC-24                      | A restore never brings back access or erased data                       | GR9                                                                                                                                                                   |
+| FC-25                      | Every kind of data has its own clock                                    | LG4, LG5; a purge test for each clock in § Privacy                                                                                                                    |
+| FC-26, FC-28               | A group doesn't cancel a person's rights; nothing leaves without review | GR1, GR8, GR12, EX3, LT6, CD3                                                                                                                                         |
+| FC-29, FC-46               | G1b and G2 depend only on what is real                                  | § Chunks: one queue, one guard, no feature edge                                                                                                                       |
+| FC-30, FC-47               | One owner per path, checked                                             | The `lane-` lists of both specs, once F0 extends the guard                                                                                                            |
+| FC-31, FC-33               | Unknown stays unknown; old facts stay valid                             | HP2, CD5                                                                                                                                                              |
+| FC-32, FC-34               | App and schema pairs are tested; nothing is retired without evidence    | CD5; the practice index is the only thing dropped, last                                                                                                               |
+| FC-35                      | Debt is sorted by risk                                                  | § Scope register                                                                                                                                                      |
+| FC-36                      | Each migration keeps export, erasure and recovery                       | Its plan; GR10                                                                                                                                                        |
+| FC-37, FC-38               | Expected results come first, from someone else                          | F0's vectors, approved by someone other than the builder                                                                                                              |
+| FC-39, FC-52               | Every requirement has evidence                                          | X's list: each criterion, its test and its result                                                                                                                     |
+| FC-40                      | It works end to end                                                     | X: a trip with a move, a replacement, a log, the outcome, History, Progress and the report                                                                            |
+| FC-41                      | Diagnostics are technical only                                          | CD3, CD4                                                                                                                                                              |
+| FC-42                      | Critical jobs are watched                                               | LG5, GR9                                                                                                                                                              |
+| FC-43                      | Targets are kept apart from measurements                                | HP7, by the ledger's protocol                                                                                                                                         |
+| FC-44                      | Widening follows evidence                                               | § Launch                                                                                                                                                              |
+| FC-45                      | A slice is a working path, not a screen                                 | It closes only when its e2e passes live                                                                                                                               |
+| FC-48                      | Sizing follows evidence                                                 | § Sizing                                                                                                                                                              |
+| FC-49                      | Changed positions are written down                                      | § What this replaces                                                                                                                                                  |
+| FC-50                      | Operations don't depend on the web                                      | Every read and write is a DAL function; none reads a cookie                                                                                                           |
+| FC-51                      | Automation never sets loads                                             | Every action that stores a load, target or completion requires a signed-in person's call, and the scheduler's allowed writes are a pinned list with none of the three |
 
 ## Assumptions
 
-| #   | Assumption                                                                          | Checked by                        | If false                                       |
-| --- | ----------------------------------------------------------------------------------- | --------------------------------- | ---------------------------------------------- |
-| 1   | A Google-only account can confirm again by emailed code                             | The first F0 probe                | § Confirm it's you, steps 2 and 3              |
-| 2   | Chunk 2w lands the move and change-days writers with the lock Amendment 6 describes | F1's plan, on `main`              | F1 waits. The streak cannot start without them |
-| 3   | Locking every athlete on a program for an edit is quick at this size                | A timed test with 10 athletes     | Capture runs per athlete, with the edit last   |
-| 4   | Catching up a year for one athlete fits one transaction                             | S1's plan, timed on real Postgres | Work in batches, oldest first                  |
-| 5   | The scheduler from `PURGE-1` PR 1 is there before S1                                | `main`                            | S1 builds the first scheduled run              |
-| 6   | A chart library fits the Progress route's bundle budget                             | S3's plan, measured               | Plain SVG                                      |
-| 7   | No supported client older than the tracking start is still writing                  | The deploy record on the day      | The start moves later                          |
+| #   | Assumption                                                                                                                       | Checked by                        | If false                                     |
+| --- | -------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- | -------------------------------------------- |
+| 1   | A Google-only account can confirm again, provably after asking                                                                   | The join's first slice, before S2 | § Confirm it's you                           |
+| 2   | Chunk 2w lands the move and change-days writers, and makes a logging write lock the athlete `FOR SHARE` as Amendment 6 describes | S1's plan, on `main`              | S1 waits, or adds the lock                   |
+| 3   | Locking the athletes of a program for an edit is quick at this size                                                              | A timed test with 10 athletes     | Capture runs per athlete, with the edit last |
+| 4   | Catching up a year for one athlete fits one transaction                                                                          | S1's plan, timed on real Postgres | Work in batches, oldest first                |
+| 5   | The scheduler from `PURGE-1` PR 1 is there before S2                                                                             | `main`                            | S2 builds the first scheduled run            |
+| 6   | A chart library fits the Progress route's bundle budget                                                                          | S4's plan, measured               | Plain SVG                                    |
+| 7   | No supported client older than the tracking start is still writing                                                               | The deploy record on the day      | The start moves later                        |
+| 8   | The join and `DEL-1` are on `main` before S7                                                                                     | `main`                            | S7 waits                                     |
+
+The scheduler acts across groups with no login, so S2 gives it its own scope, made in one place and
+able to call only the pinned list above.
 
 ## Out of scope
 
-Milestone badges and a gallery; an audit screen; rest-day planning; a timer; exercise-level swaps;
-sharing outside a group; import; coach, guardian or youth logins; ages or birthdays; estimated
-maxes, targets or advice; new inputs such as effort or duration; retiring any old field; the
-automatic day-7 erase; deletion for inactivity.
+Milestone badges and a gallery; an audit screen; rest-day planning; a timer; training blocks;
+exercise-level swaps; sharing outside a group; import; coach, guardian or youth logins; ages or
+birthdays; estimated maxes, goals or advice; new inputs such as effort or duration; retiring any old
+field; the automatic day-7 erase; deletion for inactivity.
 
 ## Risks
 
-| Risk                                                                 | Met by                                                                |
-| -------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| A program edit rewrites what a past day asked for                    | ST6; capture inside the edit's transaction                            |
-| A day settles while something could still change it                  | ST7, ST11; the formula reads the windows                              |
-| The page and the stored verdict disagree                             | ST10; one evaluator                                                   |
-| A zone change duplicates or loses a day                              | TD1 to TD4                                                            |
-| A protected action ships with a check nobody can pass, or anyone can | The F0 probe; GR5                                                     |
-| A removed person keeps access                                        | GR4                                                                   |
-| Personal data leaves in an error report                              | CD3, CD4                                                              |
-| The contract owner's queue holds everyone up                         | Lanes H and R start from fixtures; § Sizing names what could move out |
-| Loads                                                                | D20; a copied value is always one a person confirmed                  |
+| Risk                                                                 | Met by                                                                                                    |
+| -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
+| A program edit rewrites what a past day asked for                    | ST6, ST17                                                                                                 |
+| A day settles while something could still change it                  | ST7, ST11; the formula reads the windows                                                                  |
+| The page and the stored verdict disagree                             | ST10; one evaluator                                                                                       |
+| The streak stops someone logging                                     | ST18; the locks in § Capture and settle                                                                   |
+| A number changes and nobody knows why                                | ST8, ST16                                                                                                 |
+| A streak pushes someone to train tired                               | ST19; excusals without a cap; hide counters                                                               |
+| A zone change duplicates or loses a day                              | TD1 to TD4                                                                                                |
+| A protected action ships with a check nobody can pass, or anyone can | The prerequisite of S2; GR5, GR11                                                                         |
+| A removed person keeps access                                        | GR4, GR7                                                                                                  |
+| A member deletes or rewrites someone's history                       | LG7 and the 30 days (Q2). Corrections are not reviewed: accepted for groups of people who know each other |
+| Personal data leaves in an error report                              | CD3, CD4                                                                                                  |
+| The two serial queues hold everyone up                               | H and R start from fixtures; S1 is the short path; § Sizing names what could move out                     |
+| Loads                                                                | D20; a copied value is always one a person confirmed                                                      |
 
 ## Launch and rollback
 
-- **First:** the maintainer's group, for a week. **Then** the invited family. **Then** new groups, one
-  at a time, after an explicit go.
-- **Turned on by** the tracking start, set per household. Before it, a streak shows nothing.
+- **First:** the maintainer's group, for a week. **Then** the invited family. **Then** new groups, one at
+  a time, after an explicit go.
+- **Turned on by** the group's tracking start. Before it, a streak shows nothing.
 - **Watched in the first week:** the nightly job, any difference between a read and a stored verdict,
   refused confirmations, and error reports. **One** wrong verdict, one cross-group read or one personal
   value in a report stops the rollout.
 - **To widen:** every criterion above has evidence; the recovery, removal, erasure and correction
   runbooks have been walked; the notice, inventory and processors are approved; the invited family's
   feedback has been read.
-- **Rolling back:** hide the number and clear the tracking start. The migrations only add, so an older
-  version keeps working. An older version also does not capture, so tracking must restart from a later
-  day.
-- **Can't be rolled back:** what people wrote, records already purged, exports already downloaded, and
-  a streak people have seen.
+- **Rolling back the streak:** a guarded correction, `clear-tracking-start`, closes the group's tracking
+  periods. It runs **before** any older app is deployed, because an older app edits programs without
+  capturing. Days outside a period read as untracked whatever is stored for them. Tracking restarts
+  from a later day.
+- **Rolling back the app:** one deploy back is supported (CD5), with three limits. Once a group uses a
+  rotation, an archived program, a withdrawn movement or an optional row, an app from before S6 would
+  misread it. Once the old practice index is dropped, an app from before that loses its double-tap
+  guard. Once roles are in use, an app from before S7 treats a Member's owner actions by the older
+  check. Past each of those, the answer is to fix forward.
+- **Can't be rolled back:** what people wrote, records already purged, exports already downloaded, and a
+  streak people have seen.
 
 ## Context read
 
 The G1 spec and its ten deltas; the Beta 1 milestone; ADRs 0001, 0005, 0007, 0008, 0009 and 0010;
-`MANUAL-1`; the feature guides for the day page, day writers, write path, delete and restore, erasure,
-programs, movement catalog and picker; the backlog rows named above; the schema, writers, reads and
-actions behind § What `main` has today; and the sign-in provider's public documentation on
-reverification, read on 2026-12-23.
+`MANUAL-1`; the plans of `RETIRE-1` and `PURGE-1`; the feature guides for the day page, day writers,
+write path, delete and restore, erasure, programs, movement catalog and picker; the backlog rows named
+above; the schema, writers, reads and actions behind § What `main` has today; and the sign-in provider's
+public documentation on reverification, read on 2026-12-23.
 
 ## Review-response log
 
-_Filled by the panel._
+**Round 1, 2026-12-23, on `147ca10f9`.** Ten lenses (correctness, architecture, database safety,
+security, privacy, scope, reuse, and UX three times: interaction, trust, accessibility) and an external
+read. One P0; the P1s repeat each other across lenses, so they are grouped here.
+
+| Raised by                                            | Finding                                                                                                                                                                       | Answer                                                                                |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| Correctness (**P0**), database, external, scope      | A closed rest day stored nothing, so a later edit could turn it into a miss                                                                                                   | One capture per day, and one per occurrence, moved ones included. ST6 names the cases |
+| Correctness, database, architecture, scope, external | Program edits locked athletes before the program and would deadlock with Put on                                                                                               | `main`'s order kept                                                                   |
+| Scope, architecture                                  | The streak ran inside every log                                                                                                                                               | Not for today or yesterday. ST18                                                      |
+| Correctness, architecture                            | Nothing held "every writer captures"                                                                                                                                          | ST17's guard; ST10's exemption removed                                                |
+| Interaction, trust, correctness, scope               | Skipping optional work on a rest day broke the streak                                                                                                                         | R1; vectors 15 and 16                                                                 |
+| Interaction, trust                                   | A number could change with no reason, day or deadline shown                                                                                                                   | `because`, `endedBy`, `settlesOn`; ST8, ST16                                          |
+| Correctness, external                                | Verdict lines passed on empty sets; an open day could not earn; archived athletes piled up misses                                                                             | "At least one"; `soFar`; tracking periods                                             |
+| Correctness, external                                | Two zone changes in a row, and a rotation holding a workout twice, gave wrong days                                                                                            | Composed rule; slot ids and dated anchors                                             |
+| Correctness, architecture, database, external        | One replay rule could not hold for every write                                                                                                                                | The Repeat column, and the order of checks                                            |
+| Correctness, database                                | A second practice needs an index removed; the rollback claim was false                                                                                                        | Three steps; § Launch and rollback; CD5                                               |
+| Architecture, scope                                  | The first slice waited on 19 PRs                                                                                                                                              | S1 is the short path                                                                  |
+| Architecture, reuse                                  | Shapes left to guess, and names that exist already                                                                                                                            | § The data contract                                                                   |
+| Architecture                                         | Lane lists unchecked across specs; the freeze gate had nothing to read; decisions reversed without a row                                                                      | F0's guard; a dated walk; § What this replaces                                        |
+| Architecture, security, scope                        | The confirmation was designed here but needed earlier                                                                                                                         | It is the join's; this spec says what G2 needs                                        |
+| Security                                             | Roles were read once per request; one verification could confirm two things; an owner's invitations outlived them; the export had no moment of release                        | GR4, GR5, GR7, § The export                                                           |
+| Security                                             | A member can delete or rewrite a history                                                                                                                                      | Q2, with the maintainer; LG7                                                          |
+| Privacy                                              | Deletion events on a second clock; what stays about a removed adult; typed names in captures; missing rows and exports; browser reports unnamed; how existing adults are told | § Audit, § Roles and membership, § Privacy, GR10                                      |
+| Trust, interaction                                   | Leaving and removal said nothing; the note's audience was hidden; a lost code was a dead end; a trip could not be shortened; an unconfirmed zone was silent                   | GR12, LT5, LT7, GR11, `changeExcusal`, TD5                                            |
+| Interaction                                          | Archive refused with no way out; a stale save lost work                                                                                                                       | The staged panel; `editVersion` and three choices                                     |
+| Accessibility                                        | No criterion covered targets, focus, width, the calendar, History or the confirmation step                                                                                    | § Every screen                                                                        |
+| Scope                                                | One point figure for size, probably low                                                                                                                                       | Ranges with their PRs                                                                 |
+| Correctness, privacy, scope                          | Criteria that could not fail                                                                                                                                                  | Reworded, with numbers where one was missing                                          |
+
+**Not taken, and why:**
+
+| Raised by                 | Finding                                                                                                        | Why not                                                                                                               |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
+| Scope, trust              | Drop the confirmation and the audit row from excusals, the policy and the zone, and from cancelling a deletion | Decided (D21). The Goal now lists them                                                                                |
+| Scope, trust, interaction | A day off every program should be neutral                                                                      | Decided (D24). The rule it changes is now named                                                                       |
+| Scope                     | Judge from the program and drop the day's own row                                                              | Rest cannot be recovered after an edit without it                                                                     |
+| Correctness               | Judge an open, finished day as earned                                                                          | An open day is pending by decision; `soFar` shows it is done                                                          |
+| Database                  | Freeze the latest settle date a day ever had                                                                   | Not needed: once a day's date has come it is settled, and nothing can reach it. ST7 has the case                      |
+| Privacy                   | Drop the excusal's reason, or clear it once settled                                                            | It is how an owner later reads why a day was excused. It is narrowed instead                                          |
+| Privacy                   | One visibility for move and excusal reasons                                                                    | Anyone may move a workout and sees the reason they picked; hiding it would change G1. Each form says who sees it (R3) |
+| Interaction               | Version the week editor too                                                                                    | It has no draft; the last change wins there by its own invariant                                                      |
+| Accessibility             | Tappable calendar cells                                                                                        | They cannot reach 44px at 320px. The list below them does                                                             |
