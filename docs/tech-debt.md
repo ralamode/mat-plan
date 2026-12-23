@@ -148,13 +148,6 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Proposed fix:** read what Clerk stores in its dashboard, then say it in the Clerk rows.
 - **Severity:** low (Clerk already holds the account).
 
-### The notice says the app asks Clerk for your record each time you open it without a household (added 2026-12-17, the 13+ notice's review)
-
-- **What & why it's debt:** that read is in `apps/web/lib/dal/setup/setup.ts`, reached only from
-  the setup action no route mounts yet (#1103). It overstates, in the safe direction.
-- **Proposed fix:** when chunk 2w mounts the setup route, re-read the sentence against it.
-- **Severity:** low.
-
 ### Three of the notice tests' depth probes are not unique, so they cannot fail on the depth they name (added 2026-12-17, the 13+ notice's review)
 
 - **What & why it's debt:** in `apps/web/lib/privacy/notice-content.test.ts`, "The tiles are a
@@ -178,15 +171,6 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   notice now calls "Athletes aged 13–17". Not live (the preview harness only).
 - **Proposed fix:** 13+ PR 4 (screen copy), as the inventory's 2026-12-17 entry lists.
 - **Severity:** low.
-
-### "Nobody can set up or join a household in the app" holds only while the tick ships first (added 2026-12-17, the 13+ notice's review)
-
-- **What & why it's debt:** the notice's "Who it is for" says so, and it is true today. The
-  milestone chart lets the setup screen go live (chunk 2w's integration) without waiting for the
-  tick (13+ PR 5).
-- **Proposed fix:** that integration PR ships the tick or re-reads the section first (recorded in
-  the inventory's 2026-12-17 entry); or the chart makes it wait on the tick.
-- **Severity:** medium (a published sentence that a merge order can make false).
 
 ### The notice does not say the first outside deletion waits on the restore drill (added 2026-12-17, the 13+ notice's review)
 
@@ -215,6 +199,7 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   The read is cached for one page render, and never made for a member, but nothing limits how often
   one person triggers it: each reload of the "not linked yet" page is one Backend API call. Accepted
   at G1, where every such adult was invited by hand (the onboarding plan, item 4).
+  Since 2026-12-23 (chunk 2w PR 2w3) the home page `/p` makes this read, so the loop is reachable.
 - **Impact:** one person reloading in a loop spends Clerk's API rate limit for everyone. A Clerk
   refusal shows "not linked yet" and reports one fixed tag, so nobody is let in wrongly, but an
   invited adult could be told they are not linked while the limit recovers.

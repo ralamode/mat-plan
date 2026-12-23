@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /** What the page reads: whether Clerk has keys, who is signed in, the household and its athletes. */
@@ -8,9 +8,11 @@ const world = vi.hoisted(() => ({
   address: null as string | null,
   state: 'none' as 'none' | 'resolved',
   athletes: [] as { id: string; name: string; kind: 'kid'; avatar: null }[],
+  eligible: false,
 }));
+const getSetupEligibility = vi.hoisted(() => vi.fn(async () => ({ eligible: world.eligible })));
 
-vi.mock('next/navigation', () => ({ usePathname: () => '/p', useRouter: () => ({}) }));
+vi.mock('next/navigation', () => ({ usePathname: () => '/p', useRouter: () => ({ replace }) }));
 vi.mock('@/lib/dal/session', () => ({ requireSession: vi.fn(async () => {}) }));
 vi.mock('@/lib/clerk', () => ({ clerkIsConfigured: () => world.configured }));
 // Without keys there is no `<ClerkProvider>`, and the real hooks throw. So do these.
@@ -38,19 +40,24 @@ vi.mock('@/lib/dal/household', () => ({
   HOUSEHOLD_STATE: { none: 'none', resolved: 'resolved' },
   householdState: vi.fn(async () => ({ state: world.state })),
 }));
+vi.mock('@/lib/dal/setup/setup', () => ({ getSetupEligibility }));
+const setupHouseholdAction = vi.hoisted(() => vi.fn());
+const replace = vi.hoisted(() => vi.fn());
+vi.mock('@/app/setup-actions', () => ({ setupHouseholdAction }));
 vi.mock('@/lib/active-timezone', () => ({ getActiveLocalDay: vi.fn(async () => '2026-11-19') }));
 vi.mock('@/lib/dal/program/reads', () => ({ getProgramsByAthlete: vi.fn(async () => new Map()) }));
 vi.mock('@/components/theme/theme-toggle', () => ({ ThemeToggle: () => null }));
 vi.mock('./add-athlete-tile', () => ({ AddAthleteTile: () => null }));
 
-import { PROFILE_KIND } from '@mat-plan/shared';
+import { HOUSEHOLD_DEFAULT_NAME, PROFILE_KIND } from '@mat-plan/shared';
+import { setupHouseholdSchema } from '@mat-plan/shared/program/writes';
 
-import { NO_HOUSEHOLD_COPY } from '@/components/onboarding/onboarding-copy';
+import { NO_HOUSEHOLD_COPY, ONBOARDING_COPY } from '@/components/onboarding/onboarding-copy';
 import { SIGNED_IN_AS_EXAMPLE, SIGNED_IN_AS_ID } from '@/components/onboarding/signed-in-as-line';
 import { SIGN_OUT_CONSEQUENCE_ID } from '@/components/profiles/sign-out';
-import { SIGN_OUT_COPY } from '@/lib/constants';
+import { ADD_ATHLETE_PATH, PICKER_COPY, SIGN_OUT_COPY } from '@/lib/constants';
 
-import ProfilePickerPage from './page';
+import ProfilePickerPage, { generateMetadata } from './page';
 
 /** Not the example, so the two cannot be mistaken for each other. */
 const LIVE_ADDRESS = 'live.account@example.com';
@@ -62,7 +69,11 @@ const ATHLETE = {
 };
 
 async function home(next: Partial<typeof world>) {
-  Object.assign(world, { configured: true, address: null, state: 'none', athletes: [] }, next);
+  Object.assign(
+    world,
+    { configured: true, address: null, state: 'none', athletes: [], eligible: false },
+    next,
+  );
   render(await ProfilePickerPage());
   const signOut = screen.getByRole('button', { name: SIGN_OUT_COPY.action });
   return {
@@ -73,7 +84,10 @@ async function home(next: Partial<typeof world>) {
 
 const page = () => document.body.textContent;
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  getSetupEligibility.mockClear();
+});
 
 describe('the account line Home picks', () => {
   it('no group, with Clerk keys: the live address, and never the example', async () => {
@@ -116,4 +130,46 @@ describe('the account line Home picks', () => {
       expect(describedBy).toBe(SIGN_OUT_CONSEQUENCE_ID);
     },
   );
+});
+
+/** Slice 2 (chunk 2w PR 2w3): who Home shows household setup to. */
+describe('Home shows household setup only to an invited adult with no group', () => {
+  const headings = () => screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent);
+
+  it('no group and an eligible invitation: setup is the page, and the account line sits by Sign out', async () => {
+    const { line, describedBy } = await home({ address: LIVE_ADDRESS, eligible: true });
+    expect(headings()).toEqual([ONBOARDING_COPY.setup.heading]);
+    expect(screen.getByRole('button', { name: ONBOARDING_COPY.setup.create })).toBeTruthy();
+    expect(page()).not.toContain(NO_HOUSEHOLD_COPY.subhead);
+    expect(document.querySelectorAll(`#${SIGNED_IN_AS_ID}`)).toHaveLength(1);
+    const signOut = screen.getByRole('button', { name: SIGN_OUT_COPY.action });
+    expect(line?.parentElement?.contains(signOut)).toBe(true);
+    expect(describedBy).toBe(`${SIGNED_IN_AS_ID} ${SIGN_OUT_CONSEQUENCE_ID}`);
+    expect((await generateMetadata()).title).toBe(ONBOARDING_COPY.setup.heading);
+  });
+
+  it('Create sends the page’s own clientId and the name to the real action', async () => {
+    setupHouseholdAction.mockResolvedValueOnce({ ok: true, existed: false });
+    await home({ address: LIVE_ADDRESS, eligible: true });
+    fireEvent.click(screen.getByRole('button', { name: ONBOARDING_COPY.setup.create }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(ADD_ATHLETE_PATH));
+    expect(setupHouseholdAction).toHaveBeenCalledTimes(1);
+    const sent: unknown = setupHouseholdAction.mock.calls[0]?.[0];
+    expect(setupHouseholdSchema.safeParse(sent).success).toBe(true);
+    expect(sent).toMatchObject({ name: HOUSEHOLD_DEFAULT_NAME });
+  });
+
+  it('no group and no eligible invitation: the no-group state, with no setup form', async () => {
+    await home({ address: LIVE_ADDRESS });
+    expect(headings()).toEqual([NO_HOUSEHOLD_COPY.heading]);
+    expect(screen.queryByRole('button', { name: ONBOARDING_COPY.setup.create })).toBeNull();
+    expect((await generateMetadata()).title).toBe(NO_HOUSEHOLD_COPY.heading);
+  });
+
+  it('a member never sees setup, and the eligibility read is not made', async () => {
+    await home({ state: 'resolved', athletes: [ATHLETE], eligible: true });
+    expect(headings()).toEqual([PICKER_COPY.heading]);
+    expect((await generateMetadata()).title).toBe(PICKER_COPY.heading);
+    expect(getSetupEligibility).not.toHaveBeenCalled();
+  });
 });

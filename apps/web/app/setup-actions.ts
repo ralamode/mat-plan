@@ -34,8 +34,8 @@ import { setupHouseholdForCaller } from '@/lib/dal/setup/setup';
  *    family and changes what every page shows. The answer is validated against
  *    `setupResultSchema` and built field by field, so nothing a writer adds later reaches a client.
  *
- * ⚠️ **No route imports this yet**: the setup screen goes live in 2w3. `test/program-imports.test.ts`
- * pins an empty importer set until then.
+ * Its one importer is the landing, `app/p/page.tsx` (2w3), which hands it to the setup screen as a
+ * prop; `test/program-imports.test.ts` pins that importer set.
  */
 
 const INVALID = { ok: false, reason: SETUP_PUBLIC_REFUSAL.invalid } as const;

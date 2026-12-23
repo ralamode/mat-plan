@@ -1,5 +1,4 @@
 'use client';
-// pending-screen: setup
 
 import type { SetupActions, SetupResult } from '@mat-plan/shared';
 import {

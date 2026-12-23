@@ -24,8 +24,9 @@ and sign in with the invited one.
 
 ## Setting up
 
-The first time you sign in, the app shows a short privacy summary and asks for a household name.
-"Home" is filled in; you can keep it. Then you add your first athlete: a child, or yourself.
+The first time you sign in, the app shows a short privacy summary and asks for a group name.
+"Home" is filled in; you can keep it. Then you add your first athlete, who can be you. Everyone you
+add is 13 or older.
 
 ## What is kept, and who sees it
 

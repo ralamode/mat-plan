@@ -4258,7 +4258,8 @@ how a stranger joins a family's household. Work through the causes in order:
    sign in with that address.
 2. **An admission that is missing, expired or used.** Run § "Admit a family"'s dry run with their
    address (its prerequisites first). It reads the admission's state and never prints the address:
-   `already stands` means the admission is fine and the cause is another one; `has expired` is
+   `already stands` means the admission is fine and the cause is another one (if Clerk could not be reached
+   when they opened the app, Sentry shows `setup_outcome: clerk_unavailable`, and a reload fixes it); `has expired` is
    re-issued with `--fresh`, and `--apply would ask Clerk` (none stands) with a plain admit, each
    only after re-confirming on the verified channel; a join refusal is cause 3. A **used** one has had its email cleared, so it is found through `household_members` and
    the Clerk dashboard instead: a household was made with it, and this is step 4.

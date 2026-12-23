@@ -469,6 +469,12 @@ flowchart TD
       never leaves `projectClerkUser`.
     - **One predicate** (`queries/setup/admission.ts`, D8): the screen resolver and the writer's
       consuming `UPDATE` both ask `isEligibleCreateAdmission`; a join admission fails it (RG48).
+    - **`/p` is where setup is served, and the action's one importer** (2w3): no household and
+      `getSetupEligibility().eligible` shows `SetupScreen` in place of the no-group state; everyone
+      else sees what they saw before. The resolver is `cache()`d, so the title and the page share
+      one Clerk read, and a member's page makes none. Clerk failing, or no keys, reads as not
+      eligible, never as setup. `app/p/home-account-line.test.tsx` holds the branch; two pins
+      (`app/setup-actions.test.ts`, `test/program-imports.test.ts`) hold the importer.
     - **The transaction's order: the household is inserted BEFORE the one conditional `UPDATE` that
       consumes the admission.** `admissions_used_cleared_check` forces `used_at`, `household_id`
       and `email = NULL` into one statement, so the household must exist first. An empty update

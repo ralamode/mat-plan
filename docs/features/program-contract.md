@@ -129,7 +129,8 @@ flowchart LR
 ([program-builder.md](./program-builder.md)) and `apps/web/components/day/`
 ([day-page.md](./day-page.md)), plus two stubs in `apps/web/components/onboarding/` until lane O
 builds them: `setup-screen.tsx` (`SetupScreen`, `{ clientId, actions }`) and `starter-screen.tsx`
-(`StarterScreen`, `{ program, clientId, copyStarter, copyHref? }`), each marked `// pending-screen:`.
+(`StarterScreen`, `{ program, clientId, copyStarter, copyHref? }`). Setup is live on `/p` (2w3); the
+starter is still marked `// pending-screen:`.
 Lane O replaces their bodies and keeps the files, exports and props (chunk 0 PR 13, P77). The data
 lanes are [program-writers.md](./program-writers.md) and [day-writers.md](./day-writers.md).
 

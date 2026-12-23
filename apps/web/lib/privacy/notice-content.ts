@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-22. This is a beta."
+            "text": "Last updated: 2026-12-23. This is a beta."
           }
         ]
       }
@@ -247,7 +247,31 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " for each athlete. Whatever you type — a first name, a nickname, \"Athlete 1\". It is up to you\nhow identifying that is. The group itself is named \"Home\" for now; you will be able to name it\nonce the setup screen asks for it."
+              "text": " for each athlete. Whatever you type — a first name, a nickname, \"Athlete 1\". It is up to you\nhow identifying that is."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "text",
+              "text": "The group's "
+            },
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "name"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": ", typed when it is set up. The box starts filled in with \"Home\", and that is\nenough: a family name is not needed. A group we set up by hand is named \"Home\". No screen shows\nthe name yet and it is not in the export. It can't be changed in the app: ask and we change it. It\nis kept until the group is deleted."
             }
           ]
         }
@@ -481,7 +505,20 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " An "
+        "text": " The "
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
+            "text": "group's name"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": "; an "
       },
       {
         "k": "strong",
@@ -507,7 +544,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ", not only when one is renamed, so it\nis the first thing the app asks for. A first name or a nickname is enough; the app never needs a legal\nname, and does not ask for a birthdate.\nWorth knowing, because of who is usually typing. A typed movement appears in your export only\nthrough something logged with it, and a workout's name only once an athlete logs that workout; \"How\nit felt\" does not, the athlete's name field does not (the export is filed under an id, not a name),\nand nothing else typed into the program builder does."
+        "text": ", not only when one is renamed, so it\nis the first thing the app asks about an athlete. A first name or a nickname is enough; the app never needs a legal\nname, and does not ask for a birthdate.\nWorth knowing, because of who is usually typing. A typed movement appears in your export only\nthrough something logged with it, and a workout's name only once an athlete logs that workout; \"How\nit felt\" does not, the athlete's name field does not (the export is filed under an id, not a name), the group's name does not,\nand nothing else typed into the program builder does."
       }
     ]
   },
@@ -714,7 +751,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " When the\nmaintainer invites you, that address is stored in the database with the date the invitation\nexpires, so that signing in with it for the first time takes you to setup. Setting up your\ngroup removes the address in the same step; what stays is when the invitation was made, when it\nexpired and when it was used, which group it set up, and the random-looking code your device made for that step. If you never set up, the address is deleted at a clean-up we run by\nhand each week, once 30 days have passed since the invitation expired. It is never in an export,\nand it is only ever an invited adult's."
+              "text": " When the\nmaintainer invites you, that address is stored in the database with the date the invitation\nexpires, so that signing in with it for the first time takes you to setup. Setting up your\ngroup removes the address in the same step; what stays is when the invitation was made, when it\nexpired and when it was used, which group it set up, and the random-looking code made for that step. If you never set up, the address is deleted at a clean-up we run by\nhand each week, once 30 days have passed since the invitation expired. It is never in an export,\nand it is only ever an invited adult's."
             }
           ]
         }
@@ -1581,6 +1618,15 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "k": "p",
     "children": [
       {
+        "k": "text",
+        "text": "A second thing is sent on purpose: when setting up a group is refused, or Clerk cannot be reached to\ncheck an invitation, the app sends Sentry one fixed word saying which, and the time. No id, name or\naddress goes with it."
+      }
+    ]
+  },
+  {
+    "k": "p",
+    "children": [
+      {
         "k": "strong",
         "children": [
           {
@@ -2362,7 +2408,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ", so you are not surprised: the daily readiness colour, the \"how it felt\" notes, the per-athlete prescribed\ntargets, the programs you build and who is on which program (only a workout's name and the targets of\nan exercise an athlete logged, in the \"prescribed\" column, go out), and whether each logged number was\ntyped, filled in or copied. The export covers your logged training; it is not yet a complete copy."
+        "text": ", so you are not surprised: the group's name, the daily readiness colour, the \"how it felt\" notes, the per-athlete prescribed\ntargets, the programs you build and who is on which program (only a workout's name and the targets of\nan exercise an athlete logged, in the \"prescribed\" column, go out), and whether each logged number was\ntyped, filled in or copied. The export covers your logged training; it is not yet a complete copy."
       }
     ]
   },
@@ -3751,6 +3797,19 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
+            "text": "2026-12-23:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " re-reviewed against the setup screen going live: an invited adult now types the group's name, which no screen shows, the export leaves out and only we can change; and a refused setup, or a failed check with Clerk, sends Sentry one fixed word.\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
             "text": "Previously re-reviewed 2026-11-03"
           }
         ]
@@ -3804,6 +3863,40 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "k": "text",
         "text": "."
       }
+    ]
+  },
+  {
+    "k": "h2",
+    "children": [
+      {
+        "k": "text",
+        "text": "What changed on 23 December 2026"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "An invited adult can now set up their group in the app,"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " and types its name. The name is stored\nuntil the group is deleted. No screen shows it yet, and the export leaves it out."
+            }
+          ]
+        }
+      ]
     ]
   },
   {
