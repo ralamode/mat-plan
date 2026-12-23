@@ -100,7 +100,7 @@ concurrency:
   it, unlike the issues labels endpoint), with `GH_TOKEN: ${{ github.token }}` in the step's
   `env:`, never on a `run:` line. No secrets. `persist-credentials: false`.
 - **No cache, no artifact, no dispatch.** `pull_request_target` runs in `main`'s Actions cache scope
-  (GitHub's documented behaviour; unverified here), and `migrate.yml` restores a pnpm cache in the
+  (GitHub's documented behaviour; unverified here; read-only by default since, noted 2026-12-22), and `migrate.yml` restores a pnpm cache in the
   job that holds the production credential. So: no `actions/cache`, no `setup-node` (the runner's
   Node 22 suffices, as the `quality` guards already use it), no `upload-artifact`. The self-test
   greps for each.

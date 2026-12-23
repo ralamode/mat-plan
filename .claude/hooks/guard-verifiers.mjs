@@ -319,7 +319,9 @@ async function prState(n) {
     '.[] | [.filename, .previous_filename] | tojson',
   ]);
   const lines = rows.split('\n').filter(Boolean);
-  if (lines.length < Number(changed)) return { head, verifier: true };
+  // A list that is short, or at the API's maximum, may have lost the verifier path.
+  if (lines.length < Number(changed) || lines.length >= vp.FILES_API_MAX)
+    return { head, verifier: true };
   const names = [];
   for (const l of lines) {
     let row;

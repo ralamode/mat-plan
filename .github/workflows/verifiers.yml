@@ -17,8 +17,9 @@
 # it does:
 #   - a checkout of the PR (`ref:` on actions/checkout), an install, `pnpm`/`npm`/`npx`, setup-node,
 #     or any step that executes a file from pr/;
-#   - a cache or an artifact (this event runs in main's Actions cache scope, and migrate.yml restores
-#     a pnpm cache in the job that holds the production credential);
+#   - a cache, a `cache-mode:` or an artifact (GitHub lets this event restore main's Actions cache but
+#     not save to it; `cache-mode: write` would give that back, and migrate.yml restores a pnpm cache
+#     in the job that holds the production credential);
 #   - a secret, a write permission, or a `${{ }}` expression in a `run:` line (every value arrives
 #     through `env:`, and every `run:` is one script from verifiers/);
 #   - an event-type `if:` (a skipped required job reports success), or `cancel-in-progress: true`
@@ -27,9 +28,13 @@
 # What it does not stop: every agent acts as the maintainer's account, which can approve the
 # environment and holds the ruleset's admin bypass. .github/SECURITY.md → Supply chain names it.
 #
-# Not required until "Protect Main" names `verifiers` (AGENTS.md → CI checks); until the maintainer
-# creates the `verifier-change` environment with a required reviewer, GitHub creates it on first use
-# with no protection rule, and the wait in (b) does nothing.
+# Runs under an Actions policy that allows this trigger for this file and verifier-label.yml only. Not
+# required until "Protect Main" names `verifiers` (AGENTS.md → CI checks). The wait is the
+# `verifier-change` environment's required reviewer: without that rule, nothing waits.
+#
+# `timeout-minutes` bounds a stuck or deliberately slow run. It does not end a job waiting for approval
+# (docs/plans/dx-verifier-policy-followups.md), and a job cut off is never a pass: a cut-off detect
+# is not a success, so `verifiers` waits for the maintainer.
 
 name: verifiers
 
@@ -51,6 +56,7 @@ jobs:
   detect:
     name: detect
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: read
@@ -79,6 +85,7 @@ jobs:
     # always(), never !cancelled(): a job skipped by its `if:` reports success on a required check.
     if: ${{ always() }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     # Anything but a successful detect that wrote an explicit 'false', or marked the run unbuildable
     # (which the re-read then fails), waits for the maintainer.
     environment: ${{ (needs.detect.result == 'success' && (needs.detect.outputs.changed == 'false' || needs.detect.outputs.unbuildable == 'true')) && 'verifier-none' || 'verifier-change' }}

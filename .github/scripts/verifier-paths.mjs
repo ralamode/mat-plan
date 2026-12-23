@@ -15,8 +15,8 @@
 // `previous_filename`, as verifier-label.sh asks for them); the input must end in a newline, and a
 // line that is not one JSON string exits 2.
 //
-// Imported (not run) by .claude/hooks/guard-verifiers.mjs for VERIFIER_LABEL, parseList and
-// matches; main() runs only when this file is the entry point.
+// Imported (not run) by .claude/hooks/guard-verifiers.mjs for VERIFIER_LABEL,
+// FILES_API_MAX, parseList and matches; main() runs only when this file is the entry point.
 //
 // Plan: docs/plans/dx-verifier-integrity.md (b), docs/plans/dx-verifier-label-and-hook.md.
 // Self-tests: run-base-verifiers.test.sh, verifier-label.test.sh.
@@ -25,6 +25,11 @@ import { fileURLToPath } from 'node:url';
 
 /** The label CI puts on a verifier pull request. verifier-label.sh's literal is pinned to it. */
 export const VERIFIER_LABEL = 'verifier-change';
+
+/** The most files GitHub's "list pull request files" returns. A list this long may be cut, and
+ * `changed_files` may be capped with it, so it counts as a verifier change. verifier-label.sh's
+ * literal is pinned to it. */
+export const FILES_API_MAX = 3000;
 
 /** One glob → an anchored RegExp. */
 function globToRegExp(glob) {
