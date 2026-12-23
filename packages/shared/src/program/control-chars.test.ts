@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 
+import { CURRENT_AUDIENCE_STATEMENT_VERSION } from '../audience-statement';
 import { TRACKING_TYPE } from '../movements';
 import { CONTRACT_SCHEMAS } from '../test-support/contract-schemas';
 import { inputHas, isFreeText } from '../test-support/deep-keys';
@@ -96,7 +97,12 @@ const typed: Array<[string, (text: string) => boolean]> = [
   ],
   [
     'a household name, on setup',
-    (t) => setupHouseholdSchema.safeParse({ clientId: anyId, name: t }).success,
+    (t) =>
+      setupHouseholdSchema.safeParse({
+        clientId: anyId,
+        name: t,
+        audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
+      }).success,
   ],
 ];
 

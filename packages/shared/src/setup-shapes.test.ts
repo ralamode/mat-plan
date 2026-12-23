@@ -1,5 +1,6 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 
+import { CURRENT_AUDIENCE_STATEMENT_VERSION } from './audience-statement';
 import { TRANSPORT_REFUSALS, type TransportRefusal } from './program/actions';
 import { STARTER_SLUG, STARTER_SLUGS } from './program/program-shapes';
 import {
@@ -11,6 +12,7 @@ import {
 } from './program/writes';
 import {
   HOUSEHOLD_NAME_MAX,
+  isSetupRefusal,
   publicSetupRefusal,
   SETUP_PUBLIC_REFUSAL,
   SETUP_PUBLIC_REFUSALS,
@@ -69,28 +71,57 @@ describe('the household name (K13)', () => {
 });
 
 describe('setupHouseholdSchema (K13)', () => {
-  it('takes exactly a clientId and a name: no email, no household id', () => {
-    expect(Object.keys(setupHouseholdSchema.shape).sort()).toEqual(['clientId', 'name']);
+  /** The valid body; each refusal below changes ONE key of it, so it can fail for no other reason. */
+  const valid = {
+    clientId: CLIENT_ID,
+    name: HOUSEHOLD_DEFAULT_NAME,
+    audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
+  };
+  const without = (key: keyof typeof valid) =>
+    Object.fromEntries(Object.entries(valid).filter(([k]) => k !== key));
+
+  it('takes exactly a clientId, a name and the 13+ statement’s version: no email, no household id', () => {
+    expect(Object.keys(setupHouseholdSchema.shape).sort()).toEqual([
+      'audienceStatement',
+      'clientId',
+      'name',
+    ]);
     const parsed = setupHouseholdSchema.parse({
-      clientId: CLIENT_ID,
-      name: HOUSEHOLD_DEFAULT_NAME,
+      ...valid,
       email: 'someone@example.com',
       householdPublicId: CLIENT_ID,
     });
     // A key the schema does not name is dropped, so it can never reach the writer.
-    expect(parsed).toEqual({ clientId: CLIENT_ID, name: HOUSEHOLD_DEFAULT_NAME });
+    expect(parsed).toEqual(valid);
   });
 
   it('refuses a missing clientId and a missing name', () => {
-    expect(setupHouseholdSchema.safeParse({ name: HOUSEHOLD_DEFAULT_NAME }).success).toBe(false);
-    expect(setupHouseholdSchema.safeParse({ clientId: CLIENT_ID }).success).toBe(false);
+    expect(setupHouseholdSchema.safeParse(valid).success).toBe(true);
+    expect(setupHouseholdSchema.safeParse(without('clientId')).success).toBe(false);
+    expect(setupHouseholdSchema.safeParse(without('name')).success).toBe(false);
+  });
+
+  it('refuses a setup with no tick, and a version nobody was shown', () => {
+    expect(setupHouseholdSchema.safeParse(without('audienceStatement')).success).toBe(false);
+    for (const audienceStatement of [null, '', true, 'v2', 'V1', ' v1']) {
+      expect(
+        setupHouseholdSchema.safeParse({ ...valid, audienceStatement }).success,
+        JSON.stringify(audienceStatement),
+      ).toBe(false);
+    }
   });
 });
 
 describe('setup’s refusals (K12, O1)', () => {
   it('pins both lists', () => {
     expect(SETUP_REFUSALS).toEqual(['no_admission', 'admission_used', 'admission_expired']);
-    expect(SETUP_PUBLIC_REFUSALS).toEqual(['not_linked', 'invalid', 'not_found', 'retry']);
+    expect(SETUP_PUBLIC_REFUSALS).toEqual([
+      'not_linked',
+      'invalid',
+      'not_found',
+      'statement_outdated',
+      'retry',
+    ]);
   });
 
   it('`already_member` is no word at all (§ Delta 2): a member calling again gets a success', () => {
@@ -108,6 +139,11 @@ describe('setup’s refusals (K12, O1)', () => {
     // The return type cannot hold an admission word.
     expectTypeOf(publicSetupRefusal).returns.toEqualTypeOf<SetupPublicRefusal>();
     expectTypeOf<Extract<SetupPublicRefusal, SetupRefusal>>().toBeNever();
+  });
+
+  it('tells a writer word from a public one', () => {
+    for (const reason of SETUP_REFUSALS) expect(isSetupRefusal(reason), reason).toBe(true);
+    for (const reason of SETUP_PUBLIC_REFUSALS) expect(isSetupRefusal(reason), reason).toBe(false);
   });
 
   it('a result cannot carry a writer word', () => {

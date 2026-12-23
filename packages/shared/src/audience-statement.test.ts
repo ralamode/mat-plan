@@ -3,6 +3,8 @@ import {
   AUDIENCE_STATEMENT_VERSIONS,
   AUDIENCE_STATEMENT_WORDING,
   CURRENT_AUDIENCE_STATEMENT_VERSION,
+  isCurrentAudienceStatement,
+  type AudienceStatementVersion,
 } from './audience-statement';
 
 describe('the 13+ statement versions', () => {
@@ -25,5 +27,25 @@ describe('the 13+ statement versions', () => {
       [...AUDIENCE_STATEMENT_VERSIONS].sort(),
     );
     expect(AUDIENCE_STATEMENT_VERSIONS).toContain(CURRENT_AUDIENCE_STATEMENT_VERSION);
+  });
+});
+
+describe('isCurrentAudienceStatement', () => {
+  /** A later wording, as a cast: the list has one member until there is one. */
+  const LATER = 'v2' as AudienceStatementVersion;
+
+  it('takes the current version', () => {
+    expect(isCurrentAudienceStatement(CURRENT_AUDIENCE_STATEMENT_VERSION)).toBe(true);
+  });
+
+  it('refuses a listed version once another is current (list membership is not enough)', () => {
+    expect(AUDIENCE_STATEMENT_VERSIONS).toContain('v1');
+    expect(isCurrentAudienceStatement('v1', LATER)).toBe(false);
+    expect(isCurrentAudienceStatement(LATER, LATER)).toBe(true);
+  });
+
+  it('refuses an unlisted version and no version', () => {
+    expect(isCurrentAudienceStatement(LATER)).toBe(false);
+    expect(isCurrentAudienceStatement(undefined as never)).toBe(false);
   });
 });
