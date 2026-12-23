@@ -51,10 +51,13 @@ const AFTER_TOMORROW = '2031-03-06';
 const READ_ONLY_DAY = '2031-03-01';
 
 /**
- * The world's one switch: whether the viewed day also holds a weigh-in (R4, BETA1-G1 3a). Off by
+ * The world's two switches: whether the viewed day also holds a weigh-in (R4, BETA1-G1 3a), and
+ * whether an earlier one exists for the read of the weigh-in before the day to find. Both off by
  * default, so the first case's world is the one its docblock describes.
  */
-const world = { weighedIn: false };
+const world = { weighedIn: false, weighedBefore: false };
+/** The earlier weigh-in, as `lastBodyweight` returns it when `world.weighedBefore`. */
+const PRIOR = { value: 82, unit: 'lb', day: '2031-02-20' } as const;
 
 /** Every statement the page sends, by what it reads. The first match names it. */
 const READS = {
@@ -144,6 +147,9 @@ function rowsFor(name: Read, values: unknown[]): unknown[][] {
                 ]
               : []),
           ];
+    case 'last bodyweight':
+      // `numeric` arrives as text, as node-postgres returns it.
+      return world.weighedBefore ? [[String(PRIOR.value), PRIOR.unit, PRIOR.day]] : [];
     case 'sets':
       // One live set, five reps, for each entry asked about (`readLiveSets`).
       return values
@@ -206,6 +212,7 @@ vi.mock('@/lib/env', async (importOriginal) => ({
 }));
 vi.mock('@/lib/active-timezone', () => ({ getActiveTimeZone: async () => 'UTC' }));
 
+import { BodyweightSection } from './bodyweight-section';
 import TodayPage from './page';
 
 /** Let everything that can start, start: every await here that is not a held statement settles. */
@@ -221,6 +228,11 @@ type Round = { name: Read; values: unknown[] }[];
  * returns. Each round is the statements that were in flight together.
  */
 async function roundsOf(d?: string): Promise<Round[]> {
+  return (await rendered(d)).rounds;
+}
+
+/** As `roundsOf`, and the element tree the page returned. */
+async function rendered(d?: string): Promise<{ rounds: Round[]; tree: unknown }> {
   const page = TodayPage({
     params: Promise.resolve({ profileId: PROFILE_ID }),
     searchParams: Promise.resolve(d === undefined ? {} : { d }),
@@ -235,8 +247,15 @@ async function roundsOf(d?: string): Promise<Round[]> {
     rounds.push(round.map(({ name, values }) => ({ name, values })));
     for (const q of round) q.release();
   }
-  await page;
-  return rounds;
+  return { rounds, tree: await page };
+}
+
+/** Every element of one component type in a returned tree, found through children (none rendered). */
+function elementsOf(tree: unknown, type: unknown): { props: Record<string, unknown> }[] {
+  if (Array.isArray(tree)) return tree.flatMap((t) => elementsOf(t, type));
+  if (typeof tree !== 'object' || tree === null || !('props' in tree)) return [];
+  const el = tree as { type: unknown; props: Record<string, unknown> };
+  return [...(el.type === type ? [el] : []), ...elementsOf(el.props.children, type)];
 }
 
 /**
@@ -257,6 +276,7 @@ beforeEach(() => {
   renderCache.clear();
   gate.held.length = 0;
   world.weighedIn = false;
+  world.weighedBefore = false;
 });
 
 describe('the day page reads what it needs at the same time (PERF-3 PR 4)', () => {
@@ -370,4 +390,53 @@ describe('the day page reads what it needs at the same time (PERF-3 PR 4)', () =
     // It waits on the entries, as "Last time" does on a writable day: one more round at most.
     expect(weighed.length, 'round trips with the extra read').toBeLessThanOrEqual(plain.length + 1);
   });
+});
+
+describe('what the weigh-in before the day hands to the bodyweight section (R4)', () => {
+  /** The bodyweight section's `last` ("Last time") and `prior` (the change since then) props. */
+  async function handedOn(d?: string) {
+    const sections = elementsOf((await rendered(d)).tree, BodyweightSection);
+    expect(sections, 'one bodyweight section').toHaveLength(1);
+    const { last, prior } = sections[0]!.props;
+    return { last, prior };
+  }
+  const days = [
+    ['a writable day (today)', undefined],
+    ['a read-only day', READ_ONLY_DAY],
+  ] as const;
+
+  it.each(days)(
+    'on %s, an earlier weigh-in reaches the change line only when one is logged',
+    async (_, d) => {
+      world.weighedBefore = true;
+      const writable = d === undefined;
+      // Nothing weighed in: "Last time" over the ✓ row, on a writable day only; no change line.
+      expect(await handedOn(d), 'nothing logged').toEqual({
+        last: writable ? PRIOR : null,
+        prior: undefined,
+      });
+      renderCache.clear();
+      world.weighedIn = true;
+      // Weighed in: the change since the earlier one, on either kind of day; "Last time" is not shown.
+      expect(await handedOn(d), 'a weigh-in logged').toEqual({
+        last: null,
+        prior: { weighIn: PRIOR },
+      });
+    },
+  );
+
+  it.each(days)(
+    'on %s, "no weigh-in before" is said only after the read found none',
+    async (_, d) => {
+      // No earlier weigh-in exists. Nothing logged: no change line at all, never `{ weighIn: null }`,
+      // which would claim the read ran and found nothing.
+      expect(await handedOn(d), 'nothing logged').toEqual({ last: null, prior: undefined });
+      renderCache.clear();
+      world.weighedIn = true;
+      expect(await handedOn(d), 'a weigh-in logged').toEqual({
+        last: null,
+        prior: { weighIn: null },
+      });
+    },
+  );
 });
