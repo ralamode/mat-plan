@@ -7,21 +7,13 @@ import { CorrectionRefusal } from './redact';
 import { fixtureBindIsAllowed } from './target-url';
 
 /**
- * The account checks the two corrections that write `household_members` share
- * (`household-claim-…` and `create-household-…`; `PRIV-3` RC, D2). Factored out of the claim so
- * `PRIV-3` 2b reuses them rather than writing a second copy.
+ * The account checks the corrections that read sign-in accounts share (`household-claim-…` and
+ * `erasure-account-recheck`; `create-household-…` was the third until 13+ PR 5b retired it; `PRIV-3`
+ * RC, D2). Factored out of the claim so `PRIV-3` 2b reuses them rather than writing a second copy.
  *
  * Each function returns facts or a reason CODE, never a sentence that names an id: each correction
- * renders a refusal in its own words, and `create-household-…` renders positions only.
+ * renders a refusal in its own words, and the account-list readers render positions only.
  */
-
-/**
- * The environment variable `create-household-…` reads its accounts from (D1). Its value is a list of
- * `user_…` ids separated by whitespace. ⚠️ Passed inline on the one command, never `export`ed: a
- * command line is visible through `ps`, a process's environment only to its owner, and an exported
- * variable reaches every later child of the shell.
- */
-export const CREATE_HOUSEHOLD_ACCOUNTS_ENV = 'CREATE_HOUSEHOLD_CLERK_USER_IDS';
 
 /**
  * The accounts in `raw` (read from the variable `envName`), split on any whitespace. Refuses (with

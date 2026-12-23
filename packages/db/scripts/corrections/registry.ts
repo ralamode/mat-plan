@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import {
   E2E_SESSION_BYPASS_USER,
   ENTRY_STATUS,
-  HOUSEHOLD_DEFAULT_NAME,
   HOUSEHOLD_ROLE,
   MOVEMENT_SEED_PUBLIC_IDS,
   newId,
@@ -30,12 +29,7 @@ import type { IdIn } from '../../src/erasure/graph';
 import type { HouseholdScope } from '../../src/scope';
 import * as schema from '../../src/schema';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
-import {
-  accountIssue,
-  CREATE_HOUSEHOLD_ACCOUNTS_ENV,
-  liveMembershipsOf,
-  parseAccountList,
-} from './accounts';
+import { accountIssue, liveMembershipsOf, parseAccountList } from './accounts';
 import { CorrectionRefusal, FAILED_AT, redactedFailure } from './redact';
 import {
   ADMIT_EMAIL_ENV,
@@ -48,12 +42,7 @@ import {
 } from './admit';
 import { clerkInvitationsPort } from './clerk-invitations';
 import { note, summaryLine, type CorrectionLine } from './summary';
-import {
-  correctionTargetDatabaseIsUnnamed,
-  correctionTargetIsPreview,
-  correctionTargetUrl,
-  seedHouseholdClaimIsAllowed,
-} from './target-url';
+import { correctionTargetUrl, seedHouseholdClaimIsAllowed } from './target-url';
 import {
   eraseHousehold,
   ErasureItemNotInHousehold,
@@ -909,8 +898,8 @@ const movementsOwnershipReport: Correction = {
 
 /**
  * AUTH-1 1b — bind the maintainer's Clerk account to their household, so 1c's resolver has something
- * to resolve. **One of the two writers of `household_members`**; the other is `createHousehold`
- * below (`PRIV-3` RC), and both are operator-run corrections.
+ * to resolve. **The one operator-run writer of `household_members` left**: `createHousehold` below
+ * (`PRIV-3` RC) was the other, and 13+ PR 5b retired it; the app's is setup.
  *
  * ```
  * HOUSEHOLD_PUBLIC_ID=<uuid> CLERK_USER_ID=user_… \
@@ -975,7 +964,7 @@ const householdClaim: Correction = {
     // is a real environment, not a hypothetical one: the runbook's own procedure creates it.
     // A guard reading the other variable would pass and then watch the write land on Neon.
     //
-    // `accountIssue` (`accounts.ts`) is the shape check and this one, shared with `createHousehold`.
+    // `accountIssue` (`accounts.ts`) is the shape check and this one, shared with the erasure recheck.
     // The fixture principal always fits the shape, so for it the fixture refusal is the one it gets.
     const issue = accountIssue(clerkUserId);
     if (issue === 'fixture-remote') {
@@ -1005,7 +994,7 @@ const householdClaim: Correction = {
       throw new Error(
         'refusing to bind an account to a household whose public_id is one the seed writes ' +
           '(SEED_PUBLIC_IDS) on a database that is neither local nor the preview. Production ' +
-          'households are created by create-household-…, never claimed from the seed namespace.',
+          'households are set up in the app, never claimed from the seed namespace.',
       );
     }
 
@@ -1067,127 +1056,33 @@ const householdClaim: Correction = {
 /** The household-creating correction's selector (`PRIV-3` RC). `db:verify` finds it by this. */
 export const CREATE_HOUSEHOLD_NAME = 'create-household-2026-11-17';
 
+/** What the retired `create-household-…` says on every run (13+ PR 5b). `db:verify` matches it. */
+export const CREATE_HOUSEHOLD_RETIRED =
+  'retired: a new household is now set up in the app, where its adult ticks the 13+ statement, so ' +
+  'no household is made by hand; nothing read, nothing written';
+
 /**
- * `PRIV-3` RC — create ONE new household and bind one or more sign-in accounts to it, as `owner`, in
- * one run and one transaction. The fresh start's step 7: after the seeded household is erased, this
- * is how the household's adult accounts get a household to sign in to. The app cannot create one.
+ * `PRIV-3` RC — created ONE new household and bound sign-in accounts to it as `owner`: the fresh
+ * start's step 7, and once more for one invited adult before the setup screen was mounted
+ * (`docs/runbooks.md`'s by-hand entry, retired with this).
  *
- * ```
- * read -rs ids        (no comment on this line: paste EVERY id on ONE line, spaces between)
- * CREATE_HOUSEHOLD_CLERK_USER_IDS="$ids" pnpm --filter @mat-plan/db db:correct create-household-2026-11-17
- * CREATE_HOUSEHOLD_CLERK_USER_IDS="$ids" pnpm --filter @mat-plan/db db:correct create-household-2026-11-17 --apply
- * unset ids
- * ```
+ * 🔴 **Retired by 13+ PR 5b: it refuses on every run**, the dry run and `--apply` alike, before it
+ * reads the environment or the database. A new household has exactly one way in, setup, where its
+ * adult ticks the 13+ statement ([statement plan](../../../../docs/plans/beta1-audience-13-plus-statement.md)
+ * D3, decided 2026-12-17). **The trigger is this code, not a read**: the setup tick merged in #1162,
+ * so nothing is left for the correction to check at run time, and a run-time flag or a database read
+ * would be one more thing that could say "not yet" by mistake.
  *
- * ⚠️ **One line.** `read` takes a single line: ids pasted on separate lines leave all but the first
- * in the terminal's input, where the shell runs each as a command and saves it to its history. The
- * ids come from the PRODUCTION instance's Clerk dashboard (a development id is another user pool).
- *
- * 🔴 **Not in production before `OPS-2` PR 1 is deployed** (D10). Until then `seed.ts` throws
- * _"refusing to seed into a household this seed does not own"_ whenever a live household exists, so
- * after this runs every `migrate.yml` seed would fail before the movement catalog is written.
- *
- * - **Input: the environment only** (D1), from `CREATE_HOUSEHOLD_ACCOUNTS_ENV`, passed inline on the
- *   one command and never exported. ⚠️ Never `VAR=user_… cmd` with the value typed in: that lands in
- *   the shell's history. There is **no household input at all**, so it cannot be pointed at the wrong
- *   household: the household and every membership get freshly minted `public_id`s.
- * - **Refuses, writing nothing** (D4, D5): an empty list; a repeated account; a malformed account;
- *   the e2e fixture principal on a non-local target; the preview database as the target; and ANY
- *   account that already has a live membership. That last is also what makes a second run safe (README
- *   rule 2): there is nothing this corrects FROM, so the accounts are the guard, and a finished run
- *   looks exactly like that refusal.
- * - **Output: counts and positions only, on every path** (D2, D3). The whole body sits in one `try`
- *   whose `catch` is `redactedFailure`, so a database error reaches the runner as a SQLSTATE and a
- *   constraint name, never with its parameters, `detail` or `cause`.
- * - **One transaction** (README rule 7, D3): the membership read, the household insert and every
- *   member insert. Two overlapping runs on one account both pass the read; the second then fails on
- *   `uq_household_members_clerk_user` and rolls back whole, household row included.
- *
- * ⚠️ `synthetic` is NOT named: the column defaults to `false`, and
- * `apps/web/lib/household-synthetic-is-dark.test.ts` fails any script that names it.
+ * Kept, not deleted, as README rule 6's record of what it did, and so its name still answers with
+ * this refusal rather than "unknown correction". Binding an adult to an EXISTING household is
+ * `household-claim-…`'s, which still records no statement (spec § Delta 10 item 4).
  */
 const createHousehold: Correction = {
   name: CREATE_HOUSEHOLD_NAME,
-  what: 'the fresh start erases the seeded household, and the app cannot create one for the household’s accounts',
+  what: 'the fresh start erased the seeded household, and the app could not create one for its accounts (retired: setup does now)',
   issue: 'PRIV-3',
-  async run(db, apply) {
-    try {
-      if (correctionTargetIsPreview()) {
-        throw new CorrectionRefusal(
-          'the target is the preview database, which is seed-only and must never hold a production ' +
-            'account; nothing written',
-        );
-      }
-      // A URL with no database name connects wherever `$PGDATABASE` points, which may BE the preview:
-      // the refusal above cannot see it, so this one refuses it (CAT-3 R0, D1).
-      if (correctionTargetDatabaseIsUnnamed()) {
-        throw new CorrectionRefusal(
-          'the target URL names no database, so which one would be written is unknown; nothing written',
-        );
-      }
-      const ids = parseAccountList(
-        process.env[CREATE_HOUSEHOLD_ACCOUNTS_ENV],
-        CREATE_HOUSEHOLD_ACCOUNTS_ENV,
-      );
-      const n = ids.length;
-      ids.forEach((id, i) => {
-        const issue = accountIssue(id);
-        if (issue === 'shape') {
-          throw new CorrectionRefusal(
-            `account ${i + 1} of ${n} is not shaped like a Clerk user id ('user_' followed by 1 to ` +
-              '64 letters or digits); nothing written',
-          );
-        }
-        if (issue === 'fixture-remote') {
-          throw new CorrectionRefusal(
-            `account ${i + 1} of ${n} is the committed e2e fixture principal, which may only be ` +
-              'bound on a local database; nothing written',
-          );
-        }
-      });
-
-      return await db.transaction(async (tx) => {
-        const live = await liveMembershipsOf(tx, ids);
-        const bound = new Set(live.map((m) => m.clerkUserId));
-        if (bound.size > 0) {
-          // "This step is done" only when it plausibly IS: every account bound, all in ONE household.
-          // A partial overlap, or accounts spread over households, is an operator error, and the
-          // hint would tell them to stop when they should look.
-          const households = new Set(live.map((m) => m.householdId)).size;
-          throw new CorrectionRefusal(
-            bound.size === n && households === 1
-              ? `${n} of ${n} accounts already have a live membership; nothing written. If an ` +
-                  'earlier --apply of this correction succeeded, this step is done.'
-              : `${bound.size} of ${n} accounts already have a live membership (in ${households} ` +
-                  'household(s)); nothing written',
-          );
-        }
-        const line = (verb: string) =>
-          `${verb} 1 household with ${n} account(s), each as ${HOUSEHOLD_ROLE.owner}`;
-        if (!apply) return [line('would create')];
-
-        const [household] = await tx
-          .insert(schema.households)
-          .values({ publicId: newId(), name: HOUSEHOLD_DEFAULT_NAME })
-          .returning({ id: schema.households.id });
-        const scope = householdScopeForScript(household!.id);
-        for (const clerkUserId of ids) {
-          await insertHouseholdMember(
-            tx,
-            scope,
-            {
-              publicId: newId(),
-              clerkUserId,
-              role: HOUSEHOLD_ROLE.owner,
-            },
-            { kind: 'byHand' },
-          );
-        }
-        return [line('created')];
-      });
-    } catch (err) {
-      throw redactedFailure(CREATE_HOUSEHOLD_NAME, err);
-    }
+  async run() {
+    throw new CorrectionRefusal(CREATE_HOUSEHOLD_RETIRED);
   },
 };
 
@@ -1270,7 +1165,8 @@ export const ERASE_SEEDED_HOUSEHOLD_NAME = 'erase-seeded-household-2026-11-19';
  *   Clerk ids (for 2b). The core's typed errors become refusals from their fixed fields; anything else
  *   goes through `redactedFailure`.
  * - **Accounts are kept (K15):** the core deletes the `household_members` rows and never calls Clerk;
- *   step 7 (`create-household-…`) binds the same accounts to the new household.
+ *   step 7 (`create-household-…`, retired since by 13+ PR 5b) bound the same accounts to the new
+ *   household.
  * - It does NOT call `erase-household`'s seed-id refusal (2b's, unchanged) and adds no `kind`.
  */
 const eraseSeededHousehold: Correction = {

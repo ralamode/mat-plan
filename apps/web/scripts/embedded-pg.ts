@@ -165,9 +165,9 @@ export async function migrateAndSeed(
  *  - `verify.ts`'s assertion reads _"the seed writes NO household_members row — **the two account
  *    corrections are the only writers**"_. A harness writer of its own would make that second clause
  *    false while keeping the first one true, which is the kind of half-true a gate should never be
- *    reduced to. ⚠️ The second writer that does exist, `create-household-…` (`PRIV-3` RC), is no
- *    substitute here: it mints a NEW household and refuses an account that already has one, so it
- *    can neither bind the seeded household the specs read nor run twice against one cluster.
+ *    reduced to. ⚠️ `create-household-…` (`PRIV-3` RC) was never a substitute here (it minted a NEW
+ *    household and refused an account that already had one), and 13+ PR 5b retired it: it refuses
+ *    on every run.
  *  - The correction is dry-run by default and prints the target host, so a mis-run is visible.
  *
  * 🔴 **NOT folded into `migrateAndSeed`, and this is load-bearing.** That function has THREE callers

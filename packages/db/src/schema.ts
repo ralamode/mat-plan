@@ -187,13 +187,14 @@ export const HOUSEHOLD_MEMBER_AUDIENCE_STATEMENT_PAIR_CHECK =
 
 /**
  * AUTH-1 1b — which Clerk account belongs to which household. **Ships DARK: nothing reads it.**
- * 1c's `getHouseholdScope()` is the first reader. The only writers are two maintainer-run
- * corrections: `household-claim-…` (bind an account to an existing household) and, since `PRIV-3` RC,
- * `create-household-…` (a new household and its accounts).
+ * 1c's `getHouseholdScope()` is the first reader. The writers: setup (`writers/setup/`, a new
+ * household and its first adult, with the 13+ tick) and the maintainer-run `household-claim-…` (bind
+ * an account to an existing household). `create-household-…` (`PRIV-3` RC) made a new household by
+ * hand until 13+ PR 5b retired it; it now refuses on every run.
  *
- * 📌 **`ID-1` item 3:** `create-household-…` refuses any account that already has a live membership
- * as POLICY, and relies on `uq_household_members_clerk_user` below only as its race backstop. If
- * `ID-1` relaxes that index (a guardian or coach in two households), revisit that correction.
+ * 📌 **`ID-1` item 3:** for an account that already has a live membership, setup makes nothing and
+ * the claim refuses, both as POLICY, with `uq_household_members_clerk_user` below only as their race
+ * backstop. If `ID-1` relaxes that index (a guardian or coach in two households), revisit both.
  *
  * **No email column, deliberately.** The person's email and Google identifier live in Clerk — that is
  * the point of using Clerk — so storing the opaque account id and nothing else is the
@@ -228,16 +229,16 @@ export const householdMembers = pgTable(
     clerkUserId: text('clerk_user_id').notNull(),
     role: text('role').notNull(), // mirrors HOUSEHOLD_ROLES in @mat-plan/shared
     // ── The adult's 13+ statement (Beta 1 13+ PR 3, `a13m`; spec § Delta 10 items 3 and 4) ──
-    // Plan: `docs/plans/beta1-audience-13-plus-statement.md`. **Ships DARK: no writer, no reader**
-    // until 13+ PR 5's setup tick (`apps/web/lib/audience-statement-is-dark.test.ts` holds that).
+    // Plan: `docs/plans/beta1-audience-13-plus-statement.md`. **Setup writes it; nothing reads it**
+    // (13+ PR 5's tick; `apps/web/lib/audience-statement-is-dark.test.ts` holds both halves).
     //  - D1: one statement per membership row, so a login with two memberships carries two.
     //  - D2: the version is a short id from `AUDIENCE_STATEMENT_VERSIONS` (a CHECK, pinned in db:verify);
     //    the time is the database's `now()` in the writer's transaction, never a client clock. Its
     //    own column, though it equals `created_at` on every row a writer fills: `created_at` is when
     //    the row was made (for a claimed adult, the operator's bind), this is when the adult agreed.
     //  - D3: written only by the membership's own insert, at setup and at join. The corrections
-    //    (`household-claim`, `create-household`) write NULL; no database rule forces a statement on a
-    //    new row, because the database cannot tell setup from a claim.
+    //    write NULL: `household-claim`, and `create-household` until 13+ PR 5b retired it. No database
+    //    rule forces a statement on a new row, because the database cannot tell setup from a claim.
     //  - D4: kept until the household is deleted. A removed member's hidden row keeps it.
     //  - D5: a restore carries none; the restored owner is bound back by hand.
     // NULL/NULL is the recorded gap: a household set up before the tick, or an adult bound by hand.

@@ -84,14 +84,18 @@ const LEGACY_RUNS = [
   [170, 186],
   [201, 207],
   [209, 219],
-  [230, 409],
+  // 271, 272, 275–278 and 543: retired by 13+ PR 5b, with the correction they patched.
+  [230, 270],
+  [273, 274],
+  [279, 409],
   [411, 417],
   [420, 433],
   [444, 448],
   [470, 505],
   [507, 516],
   [518, 518],
-  [520, 561],
+  [520, 542],
+  [544, 561],
   [570, 591],
   [593, 594],
   [596, 612],
@@ -134,8 +138,8 @@ describe("every patch number is unique and inside one lane's block (P67 (a))", (
     it('the legacy list alone passes', () => expect(numberFaults(legacy)).toEqual([]));
     it('a patch at 745 (lane P) passes', () =>
       expect(numberFaults([...legacy, '745-x.patch'])).toEqual([]));
-    it('a patch at 1010, past every block, fails', () =>
-      expect(numberFaults([...legacy, '1010-x.patch'])).toEqual(["1010: in 0 lanes' blocks"]));
+    it('a patch at 1015, past every block, fails', () =>
+      expect(numberFaults([...legacy, '1015-x.patch'])).toEqual(["1015: in 0 lanes' blocks"]));
     it('a new patch at 620, in a legacy gap, fails', () =>
       expect(numberFaults([...legacy, '620-x.patch'])).toHaveLength(1));
     it('two patches at 742 fail', () =>

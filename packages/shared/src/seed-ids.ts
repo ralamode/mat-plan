@@ -51,8 +51,8 @@ export const SEED_PROFILE_4_PUBLIC_ID = seedPublicId('004');
  * constants above so no UUID is re-typed. Movement ids keep their own set
  * (`MOVEMENT_SEED_PUBLIC_IDS`).
  *
- * Two readers: `household-claim-2026-10-25` refuses a household id in it outside a local or preview
- * database, and `create-household-…` proves it never mints one. 🔴 `db:verify`'s post-seed snapshot
+ * Its reader: `household-claim-2026-10-25` refuses a household id in it outside a local or preview
+ * database (`create-household-…` proved it never minted one, until 13+ PR 5b retired it). 🔴 `db:verify`'s post-seed snapshot
  * holds the seed's households and profiles EQUAL to this set, in both directions, so a seeded row
  * missing from it (or a member the seed no longer writes) fails there.
  */

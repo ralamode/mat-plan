@@ -13,7 +13,6 @@ import {
   E2E_SESSION_BYPASS_USER,
   ENTRY_KIND,
   ENTRY_STATUS,
-  HOUSEHOLD_DEFAULT_NAME,
   HOUSEHOLD_ROLE,
   HOUSEHOLD_ROLES,
   MAX_HOUSEHOLD_ATHLETES,
@@ -119,12 +118,13 @@ import {
 import { membershipHousehold } from '../src/queries/household-membership';
 // TEN-1 1d: the corrections registry itself, so the bulk household predicate is proved by running
 // the correction's own dry run rather than a lookalike of its SQL.
-import { CREATE_HOUSEHOLD_ACCOUNTS_ENV } from './corrections/accounts';
 import {
   CORRECTIONS,
   CREATE_HOUSEHOLD_NAME,
+  CREATE_HOUSEHOLD_RETIRED,
   NULL_ROUTINE_TO_FULL_NAME,
 } from './corrections/registry';
+import { CorrectionRefusal } from './corrections/redact';
 import { isNote, lineText } from './corrections/summary';
 import {
   SEED_FULL_ROUTINE,
@@ -159,7 +159,6 @@ import {
   db,
   expectRejectedBy,
   lockTimeoutSetBy,
-  orFail,
   asOwner,
   rolledBack,
   type VerifyContext,
@@ -5882,8 +5881,9 @@ console.log(
 
   // (1) The seed writes NO membership — behavioural, not a reading of seed.ts. `migrate.yml` runs
   // db:seed against prod on every push, so a seeded membership would bind a real family's household
-  // to whatever id the seed names. The two account corrections (`household-claim-…` and, since
-  // PRIV-3 RC, `create-household-…`) are the only writers.
+  // to whatever id the seed names. The writers are setup and `household-claim-…`
+  // (`create-household-…` was one until 13+ PR 5b retired it); the message keeps its first wording
+  // because mutation patches match it.
   const seededMembers = await db.select().from(schema.householdMembers);
   assert.equal(
     seededMembers.length,
@@ -6253,43 +6253,26 @@ console.log(
     else process.env.CLERK_USER_ID = envBefore.u;
   }
 
-  // ── PRIV-3 RC — the seed-household refusal and `create-household-…`, exercised (D9) ──────────
+  // ── PRIV-3 RC — the seed-household refusal (D9), and `create-household-…` retired (13+ PR 5b) ─
   //
   // Each case pins the environment through `withEnv` and restores it in a `finally`, so a failing
   // case cannot leak a target into the next. Both database URLs are REMOVED where a case needs a
   // non-local target: `correctionTargetUrl()` then resolves `undefined`, which every guard treats as
-  // not local and not the preview — the (6f) idiom. A run expected to succeed goes through `orFail`;
-  // a run expected to refuse goes through `assert.rejects` with a message regex and a message, so
-  // either way a thrown error fails a NAMED assertion (the mutations README's rule).
-  //
-  // With a `consoleSink`, `console.log` / `info` / `warn` / `error` push into it instead of printing
-  // for the length of `fn`, and are restored in the same `finally`: a correction that logged an
-  // account itself, rather than returning it, would otherwise reach the terminal unseen by (6k).
-  const CONSOLE_METHODS = ['log', 'info', 'warn', 'error'] as const;
+  // not local and not the preview — the (6f) idiom. A run expected to refuse goes through
+  // `assert.rejects` with a matcher and a message, so a thrown error fails a NAMED assertion (the
+  // mutations README's rule). (13+ PR 5b dropped its console capture with (6k), its one user.)
   const withEnv = async <T>(
     vars: Readonly<Record<string, string | undefined>>,
     fn: () => Promise<T>,
-    consoleSink?: string[],
   ): Promise<T> => {
     const before = Object.fromEntries(Object.keys(vars).map((k) => [k, process.env[k]]));
-    const consoleBefore = CONSOLE_METHODS.map((m) => console[m]);
     for (const [k, v] of Object.entries(vars)) {
       if (v === undefined) delete process.env[k];
       else process.env[k] = v;
     }
-    if (consoleSink) {
-      for (const m of CONSOLE_METHODS) {
-        console[m] = (...args: unknown[]) => {
-          consoleSink.push(args.map(String).join(' '));
-        };
-      }
-    }
     try {
       return await fn();
     } finally {
-      CONSOLE_METHODS.forEach((m, i) => {
-        console[m] = consoleBefore[i]!;
-      });
       for (const [k, v] of Object.entries(before)) {
         if (v === undefined) delete process.env[k];
         else process.env[k] = v;
@@ -6315,230 +6298,39 @@ console.log(
       ),
   );
 
+  // (6h) 🔴 13+ PR 5b: `create-household-…` is RETIRED. A new household has one way in, setup, with
+  // the 13+ tick (statement plan D3). On a local target, which every guard it had would allow, the
+  // dry run and --apply both refuse with the retirement's own words, and nothing is written
+  // (`corrections/accounts.test.ts` proves it reads neither its old variable nor the database). Its earlier proofs ((6h)–(6n):
+  // the counts, the second-run refusal, the fixture, preview, shape and repeat refusals, and the
+  // no-id output) went with its body; the mutations README lists the retired patches.
   const create = CORRECTIONS.find((c) => c.name === CREATE_HOUSEHOLD_NAME);
-  assert.ok(create, 'PRIV-3 RC: the create-household correction is in the registry');
-
-  // Visibly synthetic accounts, never read off a dashboard.
-  const RC_A = 'user_rcfixture000a';
-  const RC_B = 'user_rcfixture000b';
-  const RC_C = 'user_rcfixture000c';
-  const RC_D = 'user_rcfixture000d';
-  const RC_MALFORMED = 'someone@example.com';
-  /** Everything (6h)–(6n) returned, logged or threw, for (6k). */
-  const rcOutput: string[] = [];
-  const captured = (re: RegExp) => (e: unknown) => {
-    const err = e as Error;
-    rcOutput.push(err.message, String(err.cause ?? ''), err.stack ?? '');
-    return re.test(err.message);
-  };
+  assert.ok(create, '13+ PR 5b: the retired create-household is still in the registry (rule 6)');
   const householdCount = async () => (await asPg.select().from(schema.households)).length;
   const memberCount = async () => (await asPg.select().from(schema.householdMembers)).length;
-
-  await withEnv(
-    { ...NO_TARGET, [CREATE_HOUSEHOLD_ACCOUNTS_ENV]: `${RC_A} ${RC_B}` },
-    async () => {
-      // (6h) The dry run writes nothing and says how many it would create and bind; --apply then
-      // creates exactly one household and one OWNER membership per account, none with a seed id.
-      const householdsBefore = await householdCount();
-      const membersBefore = await memberCount();
-      const dryRaw = await orFail('PRIV-3 RC (6h): the create-household dry run completes', () =>
-        create.run(asCorrectionDb, false),
-      );
-      assert.ok(
-        dryRaw.length > 0 && !dryRaw.some(isNote),
-        'PRIV-3 RC (6h): the create-household dry run is a CHANGE, so the runner counts it',
-      );
-      const dry = dryRaw.map(lineText);
-      rcOutput.push(...dry);
-      assert.ok(
-        dry.length === 1 && dry[0]!.startsWith('would create 1 household with 2 account(s)'),
-        'PRIV-3 RC (6h): the dry run prints one line, the household and account counts',
-      );
-      assert.deepEqual(
-        [await householdCount(), await memberCount()],
-        [householdsBefore, membersBefore],
-        'PRIV-3 RC (6h): the create-household dry run writes nothing',
-      );
-
-      const appliedRaw = await orFail(
-        'PRIV-3 RC (6h): the create-household --apply completes',
-        () => create.run(asCorrectionDb, true),
-      );
-      assert.ok(
-        appliedRaw.length > 0 && !appliedRaw.some(isNote),
-        'PRIV-3 RC (6h): the create-household --apply is a CHANGE, so the runner counts the write',
-      );
-      const applied = appliedRaw.map(lineText);
-      rcOutput.push(...applied);
-      const members = await asPg
-        .select({
-          publicId: schema.householdMembers.publicId,
-          householdId: schema.householdMembers.householdId,
-          role: schema.householdMembers.role,
-        })
-        .from(schema.householdMembers)
-        .where(
-          and(
-            inArray(schema.householdMembers.clerkUserId, [RC_A, RC_B]),
-            isNull(schema.householdMembers.deletedAt),
-          ),
-        );
-      const [created] = await asPg
-        .select({ publicId: schema.households.publicId, name: schema.households.name })
-        .from(schema.households)
-        .where(eq(schema.households.id, members[0]?.householdId ?? -1));
-      assert.ok(
-        (await householdCount()) === householdsBefore + 1 &&
-          members.length === 2 &&
-          new Set(members.map((m) => m.householdId)).size === 1 &&
-          members.every((m) => m.role === HOUSEHOLD_ROLE.owner) &&
-          created?.name === HOUSEHOLD_DEFAULT_NAME,
-        'PRIV-3 RC (6h): --apply creates exactly one household and binds both accounts to it as owner',
-      );
-      assert.ok(
-        ![created!.publicId, ...members.map((m) => m.publicId)].some((id) =>
-          SEED_PUBLIC_IDS.has(id),
-        ),
-        'PRIV-3 RC (6h): no public_id the correction mints is in SEED_PUBLIC_IDS',
-      );
-
-      // (6i) A second --apply with the same accounts is a refusal that writes nothing (D4).
-      await assert.rejects(
-        () => create.run(asCorrectionDb, true),
-        captured(/^2 of 2 accounts already have a live membership; nothing written/),
-        'PRIV-3 RC (6i): a second create-household --apply refuses with the live-membership count',
-      );
-      assert.deepEqual(
-        [await householdCount(), await memberCount()],
-        [householdsBefore + 1, membersBefore + 2],
-        'PRIV-3 RC (6i): the refused second run wrote nothing',
-      );
-    },
-    rcOutput,
-  );
-
-  // (6i) continued — the "this step is done" hint is given ONLY when every account is bound and all
-  // to one household. A partial overlap, or accounts in different households, gets the count alone.
-  await withEnv(
-    { ...NO_TARGET, [CREATE_HOUSEHOLD_ACCOUNTS_ENV]: `${RC_A} ${RC_D}` },
-    () =>
-      assert.rejects(
-        () => create.run(asCorrectionDb, true),
-        captured(
-          /^1 of 2 accounts already have a live membership \(in 1 household\(s\)\); nothing written$/,
-        ),
-        'PRIV-3 RC (6i): a partial overlap refuses with its count and no "this step is done" hint',
-      ),
-    rcOutput,
-  );
-  await withEnv(
-    { ...NO_TARGET, [CREATE_HOUSEHOLD_ACCOUNTS_ENV]: `${RC_A} ${CLERK_C}` },
-    () =>
-      assert.rejects(
-        () => create.run(asCorrectionDb, true),
-        captured(
-          /^2 of 2 accounts already have a live membership \(in 2 household\(s\)\); nothing written$/,
-        ),
-        'PRIV-3 RC (6i): accounts bound in two households refuse with no "this step is done" hint',
-      ),
-    rcOutput,
-  );
-
-  // (6j) A real-shaped account beside the committed fixture principal, on a non-local target: refused
-  // at position 2, before any write (D2). --apply on purpose, so "writes nothing" means something.
-  await withEnv(
-    { ...NO_TARGET, [CREATE_HOUSEHOLD_ACCOUNTS_ENV]: `${RC_C} ${E2E_SESSION_BYPASS_USER}` },
-    async () => {
-      const before = [await householdCount(), await memberCount()];
-      await assert.rejects(
-        () => create.run(asCorrectionDb, true),
-        captured(/^account 2 of 2 is the committed e2e fixture principal/),
-        'PRIV-3 RC (6j): create-household refuses the fixture principal on a non-local target, at its position',
-      );
-      assert.deepEqual(
-        [await householdCount(), await memberCount()],
-        before,
-        'PRIV-3 RC (6j): the refused run created no household and no membership',
-      );
-    },
-    rcOutput,
-  );
-
-  /** A refused --apply of `accounts` under `vars`: it must match `re` and write nothing. */
-  const refusedApply = (
-    label: string,
-    vars: Readonly<Record<string, string | undefined>>,
-    re: RegExp,
-    what: string,
-  ) =>
-    withEnv(
-      vars,
+  for (const apply of [false, true]) {
+    const which = apply ? '--apply' : 'dry run';
+    await withEnv(
+      { DATABASE_URL: undefined, DATABASE_URL_UNPOOLED: 'postgres://u:p@localhost:5432/mat_plan' },
       async () => {
         const before = [await householdCount(), await memberCount()];
         await assert.rejects(
-          () => create.run(asCorrectionDb, true),
-          captured(re),
-          `PRIV-3 RC (${label}): ${what}`,
+          () => create.run(asCorrectionDb, apply),
+          (e: unknown) => e instanceof CorrectionRefusal && e.message === CREATE_HOUSEHOLD_RETIRED,
+          `13+ PR 5b (6h): the retired create-household's ${which} refuses with its retirement`,
         );
         assert.deepEqual(
           [await householdCount(), await memberCount()],
           before,
-          `PRIV-3 RC (${label}): the refused run created no household and no membership`,
+          `13+ PR 5b (6h): the retired create-household's ${which} created no household and no membership`,
         );
       },
-      rcOutput,
     );
-
-  // (6l) The preview database is refused as a target (D5), even with every account well-formed and
-  // free. Only the unpooled string is set: it is what the runner connects with.
-  await refusedApply(
-    '6l',
-    {
-      DATABASE_URL: undefined,
-      DATABASE_URL_UNPOOLED: 'postgres://u@ep-x.invalid/mat_plan_preview',
-      [CREATE_HOUSEHOLD_ACCOUNTS_ENV]: `${RC_C} ${RC_D}`,
-    },
-    /^the target is the preview database/,
-    'create-household refuses the preview database as its target',
-  );
-
-  // (6m) A malformed account is refused at its position, without echoing it (most likely a pasted
-  // email address).
-  await refusedApply(
-    '6m',
-    { ...NO_TARGET, [CREATE_HOUSEHOLD_ACCOUNTS_ENV]: `${RC_C} ${RC_MALFORMED}` },
-    /^account 2 of 2 is not shaped/,
-    'create-household refuses a malformed account, at its position',
-  );
-
-  // (6n) A repeated account is refused by position: binding it once would hide the one that is missing.
-  await refusedApply(
-    '6n',
-    { ...NO_TARGET, [CREATE_HOUSEHOLD_ACCOUNTS_ENV]: `${RC_C} ${RC_C}` },
-    /^account 2 of 2 repeats account 1/,
-    'create-household refuses a repeated account, at its position',
-  );
-
-  // (6k) 🔴 Nothing (6h)–(6n) returned, logged, threw, caused or stacked names an input account.
-  assert.ok(
-    rcOutput.length >= 23,
-    'PRIV-3 RC (6k): non-vacuity — the dry run, the apply and all seven refusals were captured',
-  );
-  assert.ok(
-    !rcOutput.some((text) =>
-      [RC_A, RC_B, RC_C, RC_D, RC_MALFORMED, CLERK_C, E2E_SESSION_BYPASS_USER].some((id) =>
-        text.includes(id),
-      ),
-    ),
-    'PRIV-3 RC (6k): nothing create-household printed or threw names an input account',
-  );
+  }
 
   console.log(
-    '✓ PRIV-3 RC: the claim refuses a seed household off local and preview (6g); create-household ' +
-      'dry-runs, creates one household with two owners and no seed id (6h), refuses a second run ' +
-      '(6i, with the "done" hint only when it is), the fixture principal (6j), the preview (6l), ' +
-      'a malformed (6m) and a repeated (6n) account, and names no account on any path, console ' +
-      'included (6k)',
+    '✓ PRIV-3 RC: the claim refuses a seed household off local and preview (6g); 13+ PR 5b: the ' +
+      'retired create-household refuses its dry run and --apply and writes nothing (6h)',
   );
 
   console.log(

@@ -863,11 +863,29 @@ export async function verifySetup(_ctx: VerifyContext): Promise<void> {
       '13+: the membership insert throws on a version that is not current',
     );
     assert.equal(await counts(tx), before, '13+: …and writes no row');
+    // 13+ PR 5b (mutation 1010): a kind the type does not list, through a cast, is refused too,
+    // rather than binding a member with no statement as `byHand` would.
+    await assert.rejects(
+      insertHouseholdMember(
+        exec,
+        scope,
+        {
+          publicId: newId(),
+          clerkUserId: adult('unknownkind').clerkUserId,
+          role: HOUSEHOLD_ROLE.owner,
+        },
+        { kind: 'claimed' } as never,
+      ),
+      /neither ticked nor by hand/,
+      '13+: the membership insert throws on a statement kind it does not know',
+    );
+    assert.equal(await counts(tx), before, '13+: …and writes no row for it either');
   });
 
   console.log(
     "✓ 13+: setup writes the ticked statement and its time on the owner's membership; a stale or " +
-      'missing one is refused before any write, and a replay or a bind by hand never sets one',
+      'missing one is refused before any write, a replay or a bind by hand never sets one, and an ' +
+      'unknown statement kind is refused',
   );
   console.log(
     '✓ 2w1: setup makes one household per admitted adult; a replay, a member, a join admission, an ' +

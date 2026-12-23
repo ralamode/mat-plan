@@ -16,9 +16,9 @@ const REPO = resolve(WEB_DIR, '../..');
  * because from `1c-4` the household scope is derived from it. The row is written by the committed
  * `household-claim-2026-10-25` correction, one of the two writers `packages/db/scripts/verify.ts`
  * names when it asserts _"the seed writes NO household_members row"_ — the seed must keep writing
- * none, because `migrate.yml` seeds **production**. The other writer, `create-household-…`
- * (`PRIV-3` RC), binds REAL accounts and is run by hand only: item 4 below pins that no workflow
- * runs it.
+ * none, because `migrate.yml` seeds **production**. The other, `create-household-…` (`PRIV-3`
+ * RC), bound REAL accounts and was run by hand only; 13+ PR 5b retired it (it refuses on every run),
+ * and item 4 below still pins that no workflow names it.
  *
  * The sibling guard for the principal (`bypass-is-contained.test.ts`) explains why a prose rule is
  * not enough here: it exists because `ci.yml` stated one and nothing checked it. Four things this
@@ -36,9 +36,10 @@ const REPO = resolve(WEB_DIR, '../..');
  *     is `pnpm dev`, against the **persistent** cluster. The correction refuses a second identical
  *     bind, so a `pnpm dev` that linked would die on its *second* start — after the change had
  *     shipped, in somebody's working day, with nothing in CI having seen it.
- *  4. **Nothing under `.github/` names `create-household-…` or its input variable** (`PRIV-3` RC). Its input
- *     is a list of real sign-in accounts, and an Actions log is public; the correction prints counts
- *     only, but the variable itself would sit in the workflow file or in a secret wired to it.
+ *  4. **Nothing under `.github/` names `create-household-…`** (`PRIV-3` RC). Its input was a list of
+ *     real sign-in accounts, and an Actions log is public. Retired by 13+ PR 5b, it reads no input
+ *     at all, so its old variable is no longer pinned here; the name still is, by its bare prefix,
+ *     so a later `create-household-<date>` would trip it.
  */
 describe('the fixture membership is contained (AUTH-1 1c-4a)', () => {
   /**
@@ -64,19 +65,6 @@ describe('the fixture membership is contained (AUTH-1 1c-4a)', () => {
     );
     const m = registry.match(/'(create-household-[\d-]+)'/);
     expect(m, 'the create-household correction must still be named in the registry').not.toBeNull();
-    return m![1];
-  })();
-  /** Its input variable, read from where it is defined (`accounts.ts`). */
-  const CREATE_HOUSEHOLD_ENV = (() => {
-    const accounts = readFileSync(
-      join(REPO, 'packages/db/scripts/corrections/accounts.ts'),
-      'utf8',
-    );
-    const m = accounts.match(/CREATE_HOUSEHOLD_ACCOUNTS_ENV = '([A-Z_]+)'/);
-    expect(
-      m,
-      'the create-household input variable must still be defined in accounts.ts',
-    ).not.toBeNull();
     return m![1];
   })();
   /** The two throwaway harnesses. Both delete their database on exit. */
@@ -110,14 +98,14 @@ describe('the fixture membership is contained (AUTH-1 1c-4a)', () => {
     ).toEqual(['.github/workflows/ci.yml']);
   });
 
-  it('🔴 nothing under .github/ names create-household or its input variable (PRIV-3 RC)', () => {
+  it('🔴 nothing under .github/ names create-household (PRIV-3 RC)', () => {
     expect(githubFiles().length).toBeGreaterThan(10);
     // The bare prefix, not only this date's name: a later `create-household-<date>` is the same risk.
     const prefix = CREATE_HOUSEHOLD.replace(/[\d-]+$/, '-');
     expect(prefix, 'non-vacuity: the prefix is the name less its date').toBe('create-household-');
     expect(
-      [...new Set([...githubFilesNaming(prefix), ...githubFilesNaming(CREATE_HOUSEHOLD_ENV)])],
-      'create-household binds REAL sign-in accounts and is run by hand only; an Actions log is public',
+      githubFilesNaming(prefix),
+      'create-household bound REAL sign-in accounts and was run by hand only; an Actions log is public',
     ).toEqual([]);
   });
 
