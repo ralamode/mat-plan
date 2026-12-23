@@ -1,13 +1,13 @@
 diff --git a/packages/db/src/writers/ownership.ts b/packages/db/src/writers/ownership.ts
-index 7cf2a65..4b134cf 100644
+index ca92eb577..9e1e84363 100644
 --- a/packages/db/src/writers/ownership.ts
 +++ b/packages/db/src/writers/ownership.ts
-@@ -263,7 +263,7 @@ export async function insertHouseholdMember(
-   scope: HouseholdScope,
-   row: { publicId: string; clerkUserId: string; role: HouseholdRole },
- ): Promise<void> {
--  await exec.insert(schema.householdMembers).values({ ...row, householdId: scope.householdId });
-+  await exec.insert(schema.householdMembers).values({ ...row, householdId: 1 });
- }
- 
- /**
+@@ -382,7 +382,7 @@ export async function insertHouseholdMember(
+     publicId: row.publicId,
+     clerkUserId: row.clerkUserId,
+     role: row.role,
+-    householdId: scope.householdId,
++    householdId: 1,
+     ...(statement.kind === 'ticked'
+       ? { audienceStatementVersion: statement.version, audienceStatementAt: sql`now()` }
+       : {}),

@@ -1,12 +1,13 @@
 diff --git a/packages/db/src/writers/setup/setup-household.ts b/packages/db/src/writers/setup/setup-household.ts
+index 0a33ca9e2..e96207b39 100644
 --- a/packages/db/src/writers/setup/setup-household.ts
 +++ b/packages/db/src/writers/setup/setup-household.ts
-@@ -218,7 +218,7 @@
-     .where(isEligibleCreateAdmission(email))
-     .returning({ id: schema.admissions.id });
+@@ -269,7 +269,7 @@ async function makeHousehold(
    if (!used) throw new LostAdmission();
--  await insertHouseholdMember(tx, setupScope(household!.id), {
-+  await insertHouseholdMember(tx, setupScope(1), {
-     publicId: newId(),
-     clerkUserId: caller.clerkUserId,
-     role: HOUSEHOLD_ROLE.owner,
+   await insertHouseholdMember(
+     tx,
+-    setupScope(household!.id),
++    setupScope(1),
+     {
+       publicId: newId(),
+       clerkUserId: caller.clerkUserId,
