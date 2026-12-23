@@ -11,6 +11,7 @@ import {
   daySaid as moveDaySaid,
   formatDayShort,
   onDaySaid,
+  type SaidDay,
   TODAY_SAID,
   TOMORROW_SAID,
   weekdayName,
@@ -200,7 +201,7 @@ export const staysOnText = (programs: readonly string[], day: string, today: str
   `${formatList(programs)} stays set for ${moveDaySaid(day, today)}.`;
 
 /** The footer's lead, once a day is picked. */
-export const moveLeadText = (name: string, workout: string, to: string, from: string) =>
+export const moveLeadText = (name: string, workout: string, to: SaidDay, from: string) =>
   `${name}: ${workout} ${onDaySaid(to)}, not ${from}. This once.`;
 export const reasonLeadText = (reason: MoveReason) => `Reason: ${MOVE_REASON_LABELS[reason]}.`;
 /** The action: "Move to Tue, Nov 17", or "Move" before a day is picked. */
@@ -288,7 +289,7 @@ export const MOVE_BACK_COPY = {
 export const atTheBottomText = (label: string) => `${label} is at the bottom of the screen.`;
 
 /** The context of one move the bar talks about: who, which workout, and its days as said. */
-export type MoveBackContext = { name: string; workout: string; from: string; to: string };
+export type MoveBackContext = { name: string; workout: string; from: string; to: SaidDay };
 
 /**
  * Move back's retry alert: whose workout, and the day it was going to, since the button lingers
@@ -358,7 +359,7 @@ export const movingToName = (back: string, c: Pick<MoveBackContext, 'name' | 'wo
   `Moving to ${back}, ${c.name}’s ${c.workout}…`;
 
 /** A Move back refusal's context: the day it was sent back to (`to`), and where it sits (`on`). */
-export type MoveBackRefusalContext = { name: string; workout: string; to: string; on: string };
+export type MoveBackRefusalContext = { name: string; workout: string; to: SaidDay; on: string };
 
 /** Move back's own refusal lines, as alerts; any other refusal is `MOVE_REFUSAL_COPY`'s (stale). */
 export const MOVE_BACK_REFUSAL_COPY = {
