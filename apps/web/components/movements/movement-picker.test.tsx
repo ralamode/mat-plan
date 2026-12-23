@@ -984,6 +984,34 @@ describe('existingOnly: listed movements only (Beta 1 chunk 3a R2, "Add an extra
       option: { name: 'Front Squat' },
     });
   });
+
+  it('on a touch screen, Enter over nothing listed puts the keyboard away; with a mouse it does not', () => {
+    // With nothing listed, the browse tree beneath the keyboard is all this picker offers, so the
+    // Search key hides the keyboard even with no match (the default picker keeps it: "on a touch
+    // screen, Enter over listed rows…" below). The suite's pointer is coarse (top of file).
+    const onPick = vi.fn();
+    render(<ExistingOnly onPick={onPick} />);
+    open();
+    type(NOTHING);
+    expect(shownNoMatches()).toHaveLength(1);
+    act(() => search().focus());
+    expect(document.activeElement).toBe(search());
+    act(() => void fireEvent.keyDown(search(), { key: 'Enter' }));
+    expect(document.activeElement).not.toBe(search());
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(onPick).not.toHaveBeenCalled();
+    // Control: with a mouse there is no keyboard to put away, so focus stays in the search.
+    cleanup();
+    vi.unstubAllGlobals();
+    stubPointer('fine');
+    render(<ExistingOnly onPick={onPick} />);
+    open();
+    type(NOTHING);
+    act(() => search().focus());
+    act(() => void fireEvent.keyDown(search(), { key: 'Enter' }));
+    expect(document.activeElement).toBe(search());
+    expect(onPick).not.toHaveBeenCalled();
+  });
 });
 
 describe('the footer (panel 2 · 7)', () => {
