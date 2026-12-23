@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Locator, type Page } from '@playwright/test';
 
 import { previewHref, type PreviewSelection } from '../app/design/program/preview-registry';
 import { ONBOARDING_COPY } from '../components/onboarding/onboarding-copy';
@@ -84,13 +84,22 @@ async function refuseBlankName(page: Page) {
   await expect(field).toBeFocused();
 }
 
-/** The fake's next write answers `retry`: the callout shows and takes focus. */
+/** Where the Create button sits in the document, so a scroll does not count as a move. */
+const createTop = (page: Page) =>
+  page
+    .getByRole('button', { name: COPY.create })
+    .evaluate((button) => button.getBoundingClientRect().top + window.scrollY);
+
+/** The fake's next write answers `retry`: the callout shows below the button and takes focus. */
 async function failOnce(page: Page) {
   await statementBox(page).check();
+  const before = await createTop(page);
   await page.getByRole('button', { name: COPY.create }).click();
-  const callout = page.getByText(COPY.retry, { exact: true });
+  const callout = page.getByRole('group', { name: COPY.retry, exact: true });
   await expect(callout).toBeVisible(RENDERED);
   await expect(callout).toBeFocused();
+  // The message must not push the button down. (What the page scrolls by is the next test's.)
+  expect(Math.abs((await createTop(page)) - before)).toBeLessThan(1);
 }
 
 for (const theme of ['light', 'dark'] as const) {
@@ -123,6 +132,29 @@ for (const theme of ['light', 'dark'] as const) {
     });
   });
 }
+
+test('setup, Create at the bottom edge: the page scrolls no further than the message needs', async ({
+  page,
+}) => {
+  await open(page, SETUP_FAILING);
+  await statementBox(page).check();
+  const create = page.getByRole('button', { name: COPY.create });
+  const fromBottomEdge = (target: Locator) =>
+    target.evaluate((el) => window.innerHeight - el.getBoundingClientRect().bottom);
+  await create.evaluate((button) =>
+    window.scrollBy(0, button.getBoundingClientRect().bottom - window.innerHeight),
+  );
+  expect(Math.abs(await fromBottomEdge(create)), 'Create starts at the bottom edge').toBeLessThan(
+    2,
+  );
+
+  await create.click();
+  const callout = page.getByRole('group', { name: COPY.retry, exact: true });
+  await expect(callout).toBeFocused(RENDERED);
+  // The message now ends at the bottom edge: any further and Create moved more than it had to.
+  await expect.poll(async () => Math.abs(await fromBottomEdge(callout))).toBeLessThan(2);
+  await expect(create).toBeInViewport({ ratio: 1 });
+});
 
 test('setup at 200% text: the first view, each refusal, and the retry callout', async ({
   page,
