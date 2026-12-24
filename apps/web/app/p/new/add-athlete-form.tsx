@@ -32,7 +32,7 @@ import {
 } from '@/lib/constants';
 
 import { INITIAL_ACTION_STATE, type ActionState } from '../[profileId]/action-state';
-import { useArrivalFocus } from '../[profileId]/use-arrival-focus';
+import { useArrivalFocus, useWarningEditedAway } from '../[profileId]/use-arrival-focus';
 
 /**
  * Where a refusal puts focus, in order (`td-unhydrated-refusal.md` D4). ONE list for both moves:
@@ -148,12 +148,13 @@ export function AddAthleteForm({
     restoreAthleteAction,
     INITIAL_ACTION_STATE,
   );
-  const arrival = useArrivalFocus(state, ATHLETE_FORM_COPY.notSavedCheckMessage);
-  const restoreArrival = useArrivalFocus(restoreState, ATHLETE_FORM_COPY.restoreFailedBeforeLoad);
-  const { firstState: firstAnswer, settle: settleArrival } = arrival;
+  // `true`: the failure block it points at stays up for as long as its answer is the current one.
+  const restoreArrival = useArrivalFocus(
+    restoreState,
+    ATHLETE_FORM_COPY.restoreFailedBeforeLoad,
+    true,
+  );
   const { firstState: firstRestoreAnswer, settle: settleRestoreArrival } = restoreArrival;
-  /** The arrived refusal's target, for the native `autofocus` (D4); `null` on every later render. */
-  const autoFocusOn = arrival.autoFocus ? refusalFocusTarget(state) : null;
   /**
    * 🔴 **D6: a Restore answered before hydration.** The callout's Restore is a sibling native form,
    * so once the callout renders unhydrated it is reachable without JS. Its answer re-renders this
@@ -232,6 +233,19 @@ export function AddAthleteForm({
   // the next submit told them so.
   const kindInvalid = (kindErrors?.length ?? 0) > 0 && kind === null;
 
+  // Below `duplicate` and the two field flags: the spoken line lasts only while one of them, or the
+  // page-level refusal, is on screen (`useArrivalFocus`'s `reasonShown`). A kind chosen before load
+  // clears the kind error at the D7 sync, as an edited name clears a duplicate.
+  const arrival = useArrivalFocus(
+    state,
+    ATHLETE_FORM_COPY.notSavedCheckMessage,
+    Boolean(duplicate || kindInvalid || nameInvalid || state.error),
+  );
+  const { firstState: firstAnswer, settle: settleArrival } = arrival;
+  /** The arrived refusal's target, for the native `autofocus` (D4); `null` on every later render. */
+  const autoFocusOn = arrival.autoFocus ? refusalFocusTarget(state) : null;
+  const warningEditedAway = useWarningEditedAway(nameRef, calloutRef, Boolean(duplicate));
+
   useEffect(() => {
     // 🔴 **Focus the input that is WRONG — both of them, not just the radios.** `disabled={pending}`
     // blurs the submit button when it disables, so focus is on `<body>` by the time an alert renders:
@@ -268,9 +282,13 @@ export function AddAthleteForm({
               ? errorRef.current
               : null;
     // The answer this page ARRIVED with (D5): focus only if nothing else is, else a spoken line.
-    if (state === firstAnswer) settleArrival(target);
-    else target?.focus();
-  }, [state, firstAnswer, settleArrival]);
+    // Unless the parent already edited the name past a duplicate before load: that warning is about
+    // to unmount, so there is nothing to focus or point at (`useWarningEditedAway`).
+    if (state !== firstAnswer) target?.focus();
+    else if (!(state.duplicate && warningEditedAway(state.duplicate.folded))) {
+      settleArrival(target);
+    }
+  }, [state, firstAnswer, settleArrival, warningEditedAway]);
 
   useEffect(() => {
     // D7: what was typed or chosen BEFORE hydration is in the DOM but not in state, and the next

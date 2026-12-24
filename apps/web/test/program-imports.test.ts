@@ -5,6 +5,7 @@ import * as sharedRoot from '@mat-plan/shared';
 import * as duenessSubpath from '@mat-plan/shared/program/dueness';
 import * as scheduleRulesSubpath from '@mat-plan/shared/program/schedule-rules';
 import * as tolerantSubpath from '@mat-plan/shared/program/tolerant';
+import * as weightCheckSubpath from '@mat-plan/shared/program/weight-check';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
@@ -98,6 +99,11 @@ const SCHEDULE_RULES = [
   'packages/shared/src/program/dueness.ts',
   'packages/shared/src/program/schedule-rules.ts',
 ];
+/**
+ * The check on a prescribed weight (chunk 9 plan R19): the server decides which weights to ask
+ * about and a screen reads its answer, so in `apps/web` only the fakes run the rule.
+ */
+const WEIGHT_CHECK = 'packages/shared/src/program/weight-check.ts';
 /**
  * **The preview route and the pending screens** (Beta 1 chunk 0, PR 10, P68). The route is a sink:
  * nothing outside it imports a file inside it, `app/design/`'s other routes included, so no chain of
@@ -270,7 +276,7 @@ const MODULES: readonly ModuleRule[] = [
     files: [TOLERANT],
     may: () => false,
   },
-  { files: SCHEDULE_RULES, may: (f) => f === PREVIEW_FAKES },
+  { files: [...SCHEDULE_RULES, WEIGHT_CHECK], may: (f) => f === PREVIEW_FAKES },
   {
     // The preview route is a sink (P68): a live route cannot reach a marked screen through it, even
     // by way of another `app/design/` file. The Playwright specs walk its registry; they are never
@@ -1648,6 +1654,26 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
           );
           expect(violations(PREVIEW_FAKES, text).map((v) => v.rule)).not.toContain('module');
         }
+      });
+    });
+
+    describe('the check on a prescribed weight: the preview’s fakes alone (chunk 9 plan R19)', () => {
+      it('is not in the root barrel, which client components import', () => {
+        expect(Object.keys(weightCheckSubpath).filter((name) => name in sharedRoot)).toEqual([]);
+        // The control: the subpath has the rule.
+        expect(weightCheckSubpath).toHaveProperty('weightsToCheck');
+      });
+
+      it('in apps/web only the fakes import it', () => {
+        const importers = webDomain().filter((f) =>
+          importsOf(join(REPO_DIR, f)).imports.some((i) => i.resolved === WEIGHT_CHECK),
+        );
+        expect(importers).toEqual([PREVIEW_FAKES]);
+        // The control: the same import from the editor is a `module` violation.
+        const text = "import { x } from '@mat-plan/shared/program/weight-check';";
+        expect(
+          violations('apps/web/components/program-builder/workout-editor-screen.tsx', text),
+        ).toContainEqual(expect.objectContaining({ rule: 'module' }));
       });
     });
 

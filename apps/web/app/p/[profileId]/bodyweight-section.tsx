@@ -1,5 +1,4 @@
-import type { BodyweightUnit } from '@mat-plan/shared';
-import { LB_PER_KG } from '@mat-plan/shared/csv';
+import { convertWeight, type BodyweightUnit } from '@mat-plan/shared';
 
 import { CollapsibleSection } from '@/components/day/collapsible-section';
 import { BODYWEIGHT_COPY } from '@/lib/constants';
@@ -18,12 +17,11 @@ import { SingleValueLive } from './single-value-live';
 
 /**
  * L13's reference (BETA1-G1 3a, L2-2), built on the server: the last weigh-in, its day as the note
- * names it, and its value in both units, so `LB_PER_KG` (`@mat-plan/shared/csv`, kept out of the
- * client bundle) never reaches the browser. Never rounded: only the note's figures are.
+ * names it, and its value in both units, so the note converts nothing in the browser. Never
+ * rounded: only the note's figures are.
  */
 export function weighInReference(last: LastBodyweightDTO, day: string): WeighInReference {
-  const toUnit = (u: BodyweightUnit) =>
-    u === last.unit ? last.value : u === 'kg' ? last.value / LB_PER_KG : last.value * LB_PER_KG;
+  const toUnit = (u: BodyweightUnit) => convertWeight(last.value, last.unit, u);
   return {
     value: last.value,
     unit: last.unit,

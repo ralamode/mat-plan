@@ -1,6 +1,7 @@
-import { SETUP_REFUSAL } from '@mat-plan/shared';
+import { QUANTITY_SLOT, SETUP_REFUSAL } from '@mat-plan/shared';
+import { fixtureIds, heavyADraft, type FixtureItemKey } from '@mat-plan/shared/program/fixtures';
 
-import type { FakeSetupState, FakeStarterState } from './fakes';
+import type { FakeLoggedWeight, FakeProgramState, FakeSetupState, FakeStarterState } from './fakes';
 
 /**
  * **The onboarding screens' preview states** (chunk 0 PR 13, P77): fake seeds, not read fixtures,
@@ -47,3 +48,36 @@ export const STARTER_SEEDS = {
   'starter-existed': { clientId: seedClientId(12), state: { copiedBefore: true } },
   'starter-limit-reached': { clientId: seedClientId(13), state: { atCap: true } },
 } as const satisfies Record<string, { clientId: string; state: FakeStarterState }>;
+
+const logged = (
+  athlete: string,
+  item: FixtureItemKey,
+  day: string,
+  value: number,
+  unit: FakeLoggedWeight['unit'],
+): FakeLoggedWeight => ({
+  profilePublicId: fixtureIds.athlete(athlete),
+  itemPublicId: fixtureIds.item(item),
+  slot: QUANTITY_SLOT.primary,
+  day,
+  value,
+  unit,
+  basis: null,
+  noCopy: false,
+});
+
+/**
+ * **What the workout editor's save checks a weight against** (chunk 9 plan R19): Heavy A as stored,
+ * and what the Family program's two athletes logged of it. Athlete Two lifts in kilograms and has
+ * never logged a Goblet squat, so 200 lb there and on the DB bench press shows every line a note has
+ * (`SAVE_WORKOUT_RESULTS.checkWeights`).
+ */
+export const EDITOR_WEIGHTS: NonNullable<FakeProgramState['weights']> = {
+  stored: [heavyADraft],
+  logged: [
+    logged('a1', 'dbbench', '2026-11-13', 25, 'lb'),
+    logged('a1', 'dbbench', '2026-11-13', 20, 'lb'),
+    logged('a2', 'dbbench', '2026-11-11', 10, 'kg'),
+    logged('a1', 'goblet', '2026-11-13', 30, 'lb'),
+  ],
+};

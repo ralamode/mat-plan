@@ -17,6 +17,7 @@
     "./program/prescribed-text": "./src/program/prescribed-text.ts",
     "./program/schedule-rules": "./src/program/schedule-rules.ts",
     "./program/tolerant": "./src/program/tolerant.ts",
+    "./program/weight-check": "./src/program/weight-check.ts",
     "./program/writes": "./src/program/writes.ts",
     "./values": "./src/values.ts"
   },

@@ -141,6 +141,11 @@ and the const always change together: `TRACKING_TYPES` and `OFFERED_TRACKING_TYP
 (c); `BODYWEIGHT_CONTEXTS`' three and `WEIGH_INS_MODES` in (d). K8's thresholds (`FAR_WEIGHT` and the
 rest) pin no column, so they belong to the shapes bar.
 
+> **Amended 2026-12-23 (#1192, chunk 9's R19 (a)): one exception.** The check on a prescribed weight
+> ships before these migrations and its rule needs the words, so the array and type of `LOAD_BASES`,
+> and `FAR_WEIGHT`, are on `main` first. No column holds a basis until (b), which adds the zod enum,
+> the CHECKs and their parity proof against that array, and never a second one.
+
 **D7 — K2's "at most two mass values per set" is chunk 9's writer proof, not a schema letter.** The
 unique index is per slot (`schema.ts:825`), so the cap is the app's (K2 says so); its `db:verify`
 assertion needs the writer that could break it.
@@ -154,7 +159,7 @@ the letter whose constants it uses _(Codex P2)_:
 1. **After (b) is seen applied:** `builtInWeightSlot` in `TRACKING_TYPE_FIELDS` (K2: `primary` for
    `weight_reps`, `weight_distance`, `distance`, `reps`; `load` for `weight_time`, `time_sets`,
    `duration`, `count`; none for `check`), `DayItem`'s weight-column fields (`kind`, `basis`), and
-   K8's thresholds.
+   K8's thresholds (`FAR_WEIGHT` landed early, D6's amendment).
 2. **After (d) is seen applied** (so (c)'s `LOAD_CLASSES` and (d)'s contexts and `WEIGH_INS_MODES`
    exist): K10's new-item shape and its frozen map (:1199–1210), the weigh-in context and mode
    fixtures, and the fixtures lanes L and P build on.
@@ -325,8 +330,9 @@ ALTER TABLE prescription_quantities
   `added`, stated in chunk 9's plan, so one set never shows two `added` values.
 - **Lock timeout `'2s'`:** both tables are on the ✓ and the builder save. Promotion gate, and the
   merge checklist adds "no household or athlete erasure runs during the apply".
-- **Schema:** the two columns on both tables, each CHECK's literals mirroring `WEIGHT_KINDS` and
-  `LOAD_BASES` (new, `packages/shared/src/quantity-slots.ts`, with zod enums and types).
+- **Schema:** the two columns on both tables, each CHECK's literals mirroring `WEIGHT_KINDS` (new) and
+  `LOAD_BASES` (`packages/shared/src/quantity-slots.ts`, with zod enums and types; `LOAD_BASES`' array
+  and type are already there, D6's amendment).
 - **Proofs:** `columnsOf` for the four columns; `assertCheckCoversConst` for the four member CHECKs
   against their consts; `expectRejectedBy` for an unknown kind, an unknown basis, and a `kind` and a
   `basis` on a `length` quantity, on each table; an insert that omits both stores NULL; the two new

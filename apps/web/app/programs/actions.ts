@@ -3,6 +3,7 @@
 import * as Sentry from '@sentry/nextjs';
 import {
   assignDraftSchema,
+  CHECK_WEIGHTS,
   copyDraftSchema,
   createProgramSchema,
   newItemSchema,
@@ -103,7 +104,13 @@ export async function saveWorkoutAction(draft: unknown): Promise<ProgramAnswer<'
       const parsed = saveWorkoutSchema.safeParse(draft);
       if (!parsed.success) return INVALID;
       const result = await saveHouseholdWorkout(parsed.data);
-      if (!result.ok) return { ok: false, reason: result.reason };
+      if (!result.ok) {
+        // Nothing was saved, and the weights to look at come with the word (chunk 9 plan R19).
+        if (result.reason === CHECK_WEIGHTS) {
+          return { ok: false, reason: result.reason, weights: result.weights };
+        }
+        return { ok: false, reason: result.reason };
+      }
       refreshPrograms();
       return { ok: true, workoutPublicId: result.workoutPublicId };
     },

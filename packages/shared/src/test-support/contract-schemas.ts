@@ -10,6 +10,7 @@ import {
   copyDraftSchema,
   createProgramSchema,
   dayExtraSchema,
+  keptWeightSchema,
   liveWorkoutRefSchema,
   occurrenceSchema,
   occurrencesSchema,
@@ -76,6 +77,7 @@ import {
   EXTRA_RESULTS,
   MOVE_WORKOUT_RESULTS,
   ROW_RESULTS,
+  SAVE_WORKOUT_RESULTS,
   SETUP_RESULTS,
 } from '../program/fixtures/pending';
 import { tolerantDayPlanSchema } from '../program/tolerant';
@@ -83,6 +85,7 @@ import {
   addExtraSchema,
   changeDaysResultSchema,
   changeDaysSchema,
+  checkWeightSchema,
   copyStarterResultSchema,
   copyStarterSchema,
   extraResultSchema,
@@ -91,6 +94,7 @@ import {
   moveWorkoutSchema,
   removeExtraSchema,
   restoreExtraSchema,
+  saveWorkoutResultSchema,
   setupHouseholdSchema,
   setupResultSchema,
   starterSlugSchema,
@@ -403,6 +407,12 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     class: 'result',
     example: CHANGE_DAYS_RESULTS.changed,
   },
+  {
+    name: 'saveWorkoutResultSchema',
+    schema: saveWorkoutResultSchema,
+    class: 'result',
+    example: SAVE_WORKOUT_RESULTS.checkWeights,
+  },
 
   // Pieces
   { name: 'lowerCaseUuidSchema', schema: lowerCaseUuidSchema, class: 'piece', example: A_PROGRAM },
@@ -511,6 +521,24 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     schema: workoutDraftItemSchema,
     class: 'piece',
     example: aCard,
+  },
+  {
+    name: 'keptWeightSchema',
+    schema: keptWeightSchema,
+    class: 'piece',
+    example: {
+      prescriptionClientId: aCard.prescriptionClientId,
+      slot: QUANTITY_SLOT.primary,
+      value: 200,
+      unit: 'lb',
+      athletes: [{ profilePublicId: EXAMPLE.profile, last: { value: 25, unit: 'lb' } }],
+    },
+  },
+  {
+    name: 'checkWeightSchema',
+    schema: checkWeightSchema,
+    class: 'piece',
+    example: SAVE_WORKOUT_RESULTS.checkWeights.weights[0],
   },
   { name: 'weekDaysSchema', schema: weekDaysSchema, class: 'piece', example: familyProgram.week },
   {

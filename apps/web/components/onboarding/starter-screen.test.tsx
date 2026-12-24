@@ -200,18 +200,29 @@ describe('StarterScreen: each CopyStarterResult and its next step', () => {
     expect(copyStarter).toHaveBeenCalledTimes(1);
   });
 
-  it('an answer that lands after leaving the screen opens nothing and notes no arrival', async () => {
-    const answer = deferred<CopyStarterResult>();
-    const { copyStarter, view } = mount(() => answer.promise);
-    fireEvent.click(button());
-    expect(copyStarter).toHaveBeenCalledTimes(1);
-    view.unmount();
-    await act(async () => answer.resolve(COPY_STARTER_RESULTS.created));
-    // The person has moved on: a late first copy must not pull them to it, nor leave a note
-    // that a later visit to the program page would read as "copied".
-    expect(push).not.toHaveBeenCalled();
-    expect(takeArrival(COPY_ID)).toBeNull();
-  });
+  it.each<[string, CopyStarterResult | 'lost']>([
+    ['a first copy', COPY_STARTER_RESULTS.created],
+    ['“you already have a copy”', COPY_STARTER_RESULTS.existed],
+    ['a refusal', COPY_STARTER_RESULTS.refused],
+    ['a full household', { ok: false, reason: PROGRAM_REFUSAL.limit_reached }],
+    ['a lost response', 'lost'],
+  ])(
+    '%s that lands after leaving the screen opens nothing and notes no arrival',
+    async (_, late) => {
+      const answer = deferred<CopyStarterResult>();
+      const { copyStarter, view } = mount(() => answer.promise);
+      fireEvent.click(button());
+      expect(copyStarter).toHaveBeenCalledTimes(1);
+      view.unmount();
+      await act(async () =>
+        late === 'lost' ? answer.reject(new Error('network')) : answer.resolve(late),
+      );
+      // The person has moved on: a late answer must not pull them to the copy, nor leave a note that
+      // a later visit to the program page would read as "copied".
+      expect(push).not.toHaveBeenCalled();
+      expect(takeArrival(COPY_ID)).toBeNull();
+    },
+  );
 
   it('a second tap after a refusal clears the alert while it is out, so the same refusal is read again', async () => {
     const second = deferred<CopyStarterResult>();

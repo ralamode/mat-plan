@@ -8,6 +8,7 @@ import {
   WEEKDAYS,
 } from '@mat-plan/shared';
 import { heavyADraft } from '@mat-plan/shared/program/fixtures';
+import { SAVE_WORKOUT_RESULTS } from '@mat-plan/shared/program/fixtures/pending';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -365,6 +366,15 @@ describe('the program actions (FAM-1 7a-i, 7a-ii)', () => {
       programPublicId: heavyADraft.programPublicId,
       workoutClientId: heavyADraft.workoutClientId,
     });
+  });
+
+  it('the save hands on the kept weights, and the weights to check when it asks (R19)', async () => {
+    vi.mocked(saveHouseholdWorkout).mockResolvedValueOnce(SAVE_WORKOUT_RESULTS.checkWeights);
+    const input = { ...saveInput(), keptWeights: [] };
+    expect(await saveWorkoutAction(input)).toEqual(SAVE_WORKOUT_RESULTS.checkWeights);
+    expect(vi.mocked(saveHouseholdWorkout).mock.calls[0]![0].keptWeights).toEqual([]);
+    // Nothing was saved, so no page is refreshed.
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   /** Each action, its valid input, its DAL function, and the success the DAL answers. */

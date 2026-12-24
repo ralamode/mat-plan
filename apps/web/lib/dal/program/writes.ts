@@ -21,9 +21,9 @@ import {
   type ProgramOrder,
   type ProgramResult,
   type RenameProgram,
+  type SaveWorkout,
   type TakeOff,
   type WeekDraft,
-  type WorkoutDraft,
 } from '@mat-plan/shared';
 
 import { CATALOG_LIBRARY } from '../catalog-library';
@@ -92,7 +92,7 @@ export async function renameHouseholdProgram(
 }
 
 export async function saveHouseholdWorkout(
-  draft: WorkoutDraft,
+  draft: SaveWorkout,
 ): Promise<ProgramAnswer<'saveWorkout'>> {
   const scope = await getHouseholdScope();
   if (!scope) return missed(() => reportProgramMiss(scope, draft));

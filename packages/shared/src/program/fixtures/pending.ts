@@ -37,6 +37,7 @@ export {
   EXTRA_RESULTS,
   MOVE_WORKOUT_RESULTS,
   ROW_RESULTS,
+  SAVE_WORKOUT_RESULTS,
   SETUP_RESULTS,
 } from './results';
 
