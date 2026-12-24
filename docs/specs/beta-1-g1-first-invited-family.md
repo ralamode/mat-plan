@@ -173,7 +173,7 @@ weight saved before this release states nothing.
      once too.
 5. **Change touches only the columns it lists.** A listed column's number replaces what the set holds;
    0 clears it, to bodyweight or no weight (`weight_required` on a required one); no number is
-   `bad_value`. An unlisted column stays as it is.
+   `bad_value`. A Change always lists the built-in and prescribed columns, with their current numbers; an added column it does not list stays as it is.
    - The same number with the same basis keeps its stamp, origin and mark. Anything else is `typed`.
    - **`shown` is what the set held when the page read it.** If the set now holds neither that nor the number sent
      (bodyweight and no weight count as the 0 sent), the answer is `item_changed` and nothing is written: an Undo, or a late edit, never
