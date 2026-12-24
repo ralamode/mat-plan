@@ -122,9 +122,10 @@ function focusStayed(from: Element | null): boolean {
  *   region speaks the error instead.
  * - **A failed save says so below the button**, so the message never pushes the button down. Focus
  *   goes to it only if the adult has not moved on (`focusStayed`, and no edit since the send), and the
- *   page scrolls only as far as it takes to show it. Otherwise focus and scroll stay put and a live
- *   region speaks the same words, never both. The message stays up while a retry is pending, and a
- *   repeat failure counts the tries, so its words change each time.
+ *   page scrolls only as far as it takes to show it and its scroll margin (`Callout`'s, so its focus
+ *   ring is not clipped). Otherwise focus and scroll stay put and a live region speaks the same words,
+ *   never both. The message stays up while a retry is pending, and a repeat failure counts the tries,
+ *   so its words change each time.
  *
  * Synchronous, with no server-only import: the preview's harness, a client component, imports it.
  */

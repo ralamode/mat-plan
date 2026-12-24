@@ -133,7 +133,7 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
-test('setup, Create at the bottom edge: the page scrolls no further than the message needs', async ({
+test('setup, Create at the bottom edge: the page scrolls only as far as the message and its scroll margin', async ({
   page,
 }) => {
   await open(page, SETUP_FAILING);
@@ -151,8 +151,15 @@ test('setup, Create at the bottom edge: the page scrolls no further than the mes
   await create.click();
   const callout = page.getByRole('group', { name: COPY.retry, exact: true });
   await expect(callout).toBeFocused(RENDERED);
-  // The message now ends at the bottom edge: any further and Create moved more than it had to.
-  await expect.poll(async () => Math.abs(await fromBottomEdge(callout))).toBeLessThan(2);
+  // The message stops its scroll margin short of the edge, so its focus ring is not clipped: any
+  // further and Create moved more than it had to. At least 5px: forced colours draw a 3px outline
+  // at a 2px offset (`globals.css`), outside the 3px ring. A pointer tap draws neither, so this is
+  // the geometry the keyboard path needs, measured on Chromium only.
+  const margin = await callout.evaluate((el) =>
+    parseFloat(getComputedStyle(el).scrollMarginBottom),
+  );
+  expect(margin).toBeGreaterThanOrEqual(5);
+  await expect.poll(async () => Math.abs((await fromBottomEdge(callout)) - margin)).toBeLessThan(2);
   await expect(create).toBeInViewport({ ratio: 1 });
 });
 
