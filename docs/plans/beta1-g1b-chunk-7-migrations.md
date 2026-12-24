@@ -163,7 +163,7 @@ such a row, and each gets a nullable column with no default:
 - **`removed_by_client_id uuid`**: the `clientId` of the Remove that hid the row. A retried Remove finds
   it and writes nothing. Undo keeps it on the restored rows, so a Remove retried after its Undo is
   still recognised, if the lookup reads the rows named next; only a later Remove replaces it.
-  - 🔴 **The lookup must read hidden sets too** _(DB-20)_. The ✓ that brings back an un-ticked row hides
+  - 🔴 **The lookup must read hidden sets too** _(DB-20)_. The ✓ that brings back an un-ticked or cleared row hides
     its old set and inserts a new one (`log-row.ts:522-525`, `:604-607`), and the new quantity rows
     carry neither of these columns (`session-rows.ts:122-133`). The stamped rows stay under the hidden
     set, their own `deleted_at` still telling "removed" from "restored". So chunk 9's lookup for a
@@ -693,6 +693,8 @@ P0 0 · P1 1 · P2 6; privacy P0 0 · P1 0 · P2 7. Checked against `main` at `2
 | A cross-column CHECK on `undo_open` is free only in (b)                                                                                     | DB-21          | holds P2 | D8: asked of the contract owner before (b) opens          |
 | The slot index on restore; the UNIQUE mutation's proof; merge order; M10's index read; the index's size limit                               | DB-22 to DB-26 | holds P2 | D8, § (b), M10, above                                     |
 | The two inventory readings; the full copy's runbook step; §4, §5 and §8; the purge's lasting home; the export proof; the athlete-grain cite | PR-20 to PR-26 | holds P2 | § Privacy, D8                                             |
+
+**Re-check of DB-20's fix (at `ef3dcd371`, the same lens): closed.** P0 0 · P1 0 · P2 0.
 
 Tech-debt: filed 0 · folded 13 · repeated 0.
 
