@@ -169,6 +169,13 @@ IS NULL OR scoped_prescription.id IS NOT NULL)`. A foreign pointer (runbook (f),
 18. **E6 — superset placement**: a group sits at its first member's `idx`; members by
     `(superset_order, idx)`; `superset.order` is the place in the group; a rest only for a shown group
     of two or more, off its last member. Mutations 232, 244, 249.
+
+    **A removed item is named by `shownItemName`** (`queries/shown-item-name.ts`, `MOV-1`): the
+    group's own item by its current name, so a rename reaches past days; a library movement by the name
+    it was logged with (mutation 1048). A card still in its workout always showed the current name.
+    `ownName` is set only for a row this household owns; another household's movement never gets this
+    far (E2).
+
 19. **E7 — exports**: `resolveDayPlan`, its type and `prescriptionLiveIn` (which takes a public id), by name only.
     **C21 — ids only for what is live**: a logged workout under a hidden program or a hidden workout
     shows like one that left the week, but built from its entries alone (no description, every item a
@@ -327,7 +334,9 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
     `entries.movement_name`. `logRow` passes `rowItem` `lockMovement: 'key share'`, so step 6's read
     takes the lock in the same statement: a ✓ already past step 6 commits first and is renamed with
     the rest, and a later one waits and reads the new name (READ COMMITTED re-reads the row after the
-    wait). So no ✓ can write the old name after a rename commits. Only the locked call's type returns
+    wait). So no ✓ can write the old name after a rename commits. The app's own rename
+    (`renameHouseholdMovement`, [write-path.md](./write-path.md)) takes the same `FOR UPDATE` and
+    rewrites no log. Only the locked call's type returns
     `movement.name` (`rowItem`'s overloads).
     - **The order:** movement, then the revive's entry lock, the rename's order. `amendRow` locks its
       entry at step 2, before `rowItem`, so it must never pass the option: against a rename it would

@@ -35,11 +35,15 @@ import { LIFE_ACTIVITIES } from '../lib/life/life-activities';
 import { expectNoAxeViolations, expectNoOverflowWithin, expectTapTargets } from './a11y-checks';
 import {
   DESKTOP_VIEWPORT,
+  expectDoubleText,
   expectHydrated,
   expectNoHorizontalOverflow,
+  holdNavigation,
   HYDRATION_TIMEOUT_MS,
   MOBILE_VIEWPORT,
   NARROW_VIEWPORT,
+  setDoubleText,
+  SMALLEST_VIEWPORT,
   TABLET_VIEWPORT,
 } from './contexts';
 
@@ -292,22 +296,7 @@ test.describe('the athlete switcher through a switch', () => {
       if (isNavigation(request)) navigations += 1;
     });
 
-    let release = () => {};
-    const released = new Promise<void>((resolve) => (release = resolve));
-    let markHeld = () => {};
-    const held = new Promise<void>((resolve) => (markHeld = resolve));
-    let holding = false;
-    await page.route(
-      (url) => url.pathname === href,
-      async (route) => {
-        if (!holding && isNavigation(route.request())) {
-          holding = true;
-          markHeld();
-          await released;
-        }
-        await route.continue();
-      },
-    );
+    const { held, release } = await holdNavigation(page, href!);
 
     try {
       await target.click();
@@ -918,17 +907,23 @@ test.describe('Program order on real data', () => {
 const styleOf = (el: Locator, prop: string) =>
   el.evaluate((node, p) => getComputedStyle(node).getPropertyValue(p), prop);
 
+/** The page gutter on a phone (`PAGE_GUTTER_CLASS`'s `px-4`), and at or below 20rem (`narrow:px-2`). */
+const PHONE_GUTTER_PX = 16;
+const NARROW_GUTTER_PX = 8;
+
 /**
  * The workout's band (td-day-section-bands, A8 and A9), measured on an open workout at 360px and
  * back: full-bleed with the slot on its own line on a phone; inset, rounded and the slot beside the
  * heading at 820px; under forced colours (confirmed by `matchMedia`, so an emulation that did not
- * apply cannot pass) a heavier top and bottom border than without.
+ * apply cannot pass) a heavier top and bottom border than without. At 320px, where the page gutter
+ * narrows (R10), still full-bleed, with its heading on the page column's left edge.
  */
 async function expectBand(page: Page, region: Locator, heading: Locator, collapse: Locator) {
   const box = async (el: Locator) => (await el.boundingBox())!;
   const band = await box(region);
   expect(band.x, 'the band bleeds to the left edge at 360px').toBe(0);
   expect(band.width, 'and spans the viewport').toBe(NARROW_VIEWPORT.width);
+  expect((await box(heading)).x, 'the page gutter is not narrowed at 360px').toBe(PHONE_GUTTER_PX);
   await expectNoHorizontalOverflow(page, 'a workout band, 360px');
   const below = (await box(heading)).y + (await box(heading)).height;
   expect(
@@ -957,6 +952,16 @@ async function expectBand(page: Page, region: Locator, heading: Locator, collaps
   expect((await box(collapse)).y, 'Collapse beside the heading at 820px').toBeLessThan(
     headingBottom,
   );
+
+  await page.setViewportSize(SMALLEST_VIEWPORT);
+  const smallest = await box(region);
+  expect(smallest.x, 'the band bleeds to the left edge at 320px').toBe(0);
+  expect(smallest.width, 'and spans the viewport at 320px').toBe(SMALLEST_VIEWPORT.width);
+  expect((await box(workouts)).x, 'the page gutter narrows at 320px').toBe(NARROW_GUTTER_PX);
+  expect((await box(heading)).x, "the band's heading lines up with the page at 320px").toBe(
+    NARROW_GUTTER_PX,
+  );
+  await expectNoHorizontalOverflow(page, 'a workout band, 320px');
   await page.setViewportSize(NARROW_VIEWPORT);
 }
 
@@ -1180,10 +1185,6 @@ const COPY_REPS = '12';
 /** The widest value each field takes (`set-table.tsx` sizes the compact columns for them). */
 const WIDEST_LOAD = '1012.5';
 const WIDEST_REPS = String(MAX_REPS_PER_SET);
-/** The narrowest width L16 measures (the spec's 320px; the app's contract is 360). */
-const SMALLEST_VIEWPORT = { width: 320, height: 780 };
-/** The browser's default text size, which 200% doubles. */
-const BROWSER_TEXT_PX = 16;
 /** What a test may spend on one state: a page load and its measurements. */
 const STATE_BUDGET_MS = 2_500;
 /**
@@ -1221,11 +1222,8 @@ type SetLayout = 'full' | 'compact' | 'two-line';
  * `compact:` row with 17px to spare, the tightest; 320px is `two-line:`); every fixture at each.
  * 820px and 1280px walk the named wide states only, since no rule of L1-6's applies there.
  *
- * **200% text is Chromium's own font-size setting** (`Page.setFontSizes` over CDP, standard 32), the
- * setting a person changes: a root `font-size` override leaves media queries at 16px, and page zoom
- * changes the viewport instead. The root is asserted at 32px, so a setting that failed to apply
- * cannot pass as a fit (`bodyweight-receipt.spec.ts` has the same steps: Tech-Debt "The 320px
- * viewport and the 200% browser-text setup are typed inside specs, not shared from contexts.ts").
+ * **200% text is Chromium's own font-size setting**, set and checked by `contexts.ts`
+ * (`setDoubleText` says why that one).
  *
  * What each state is measured for, beyond the page's own sideways scroll:
  * - each set table's right edge at or inside its card's content box: the tables are `table-fixed`,
@@ -1584,12 +1582,6 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
   }
 });
 
-/** The browser's own text setting at 200% (the describe above says why this one). */
-async function setDoubleText(page: Page): Promise<void> {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 2 * BROWSER_TEXT_PX } });
-}
-
 /** One day fixture on the preview route, rendered, with the text setting checked when it is 200%. */
 async function openDayPreview(
   page: Page,
@@ -1604,12 +1596,7 @@ async function openDayPreview(
   // The fields are sized in Geist: measure once it has loaded, never in the fallback font.
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
   await expectHydrated(page);
-  if (doubleText) {
-    expect(
-      await page.evaluate(() => getComputedStyle(document.documentElement).fontSize),
-      'the browser text setting is at 200%',
-    ).toBe(`${2 * BROWSER_TEXT_PX}px`);
-  }
+  if (doubleText) await expectDoubleText(page);
 }
 
 /** The widest value a field takes: a whole-number field's, or a decimal one's. */

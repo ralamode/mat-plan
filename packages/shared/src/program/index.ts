@@ -33,6 +33,8 @@ export type {
   CopyStarter,
   CopyStarterResult,
   ExtraResult,
+  MovementRename,
+  MovementRenameResult,
   MoveWorkout,
   MoveWorkoutResult,
   PutOnResult,

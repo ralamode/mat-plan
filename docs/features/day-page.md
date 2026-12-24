@@ -362,8 +362,12 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     pair lost one and the other left the superset) hands it to the workout's name too, **without scrolling**
     (`cardRef`), only if focus is then nowhere. An item going does not remount the others, so their typed numbers stay:
     ungrouped cards are keyed in one list (`flatMap` in `workout-card.tsx`), a superset's box by its group.
-    ⚠️ Except a pair that loses one: the other moves out of the box and is remounted. Nothing is announced: the
-    focused button says it. The region keeps the bare name in both states.
+    ⚠️ Except a pair that loses one: the other moves out of the box and is remounted. **A set the program cuts
+    while its row holds focus** hands it to the exercise's own name (`rowGone`, `set-table.tsx`): the nearest
+    named thing still there. Never to another set or "+ Add set" (typing would land in the wrong set; Enter
+    would log one, or put the set back). It says "Set 3 of Push-ups is no longer in this workout.", except
+    while that set's ✓ is saving (it may come back logged) or once the day is read-only. The other hand-offs
+    announce nothing: the focused button says it. The region keeps the bare name in both states.
     **A removed item is keyed by the logged entries it has held this visit, never by its movement**
     (`removedSoFar`): one movement can be removed twice in a day, and two items on one key kept the day from
     opening. Un-ticking its first set must not change its key.
@@ -454,7 +458,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     that bleed through the page's side gutter on a phone, so it costs no width at 360px (item cards
     keep 302px inside, the set table's Previous column 98px). Its `-mx-4` and `px-4` must equal
     `PAGE_GUTTER_CLASS`'s `px-4`, and its `narrow:-mx-2 narrow:px-2` the gutter's `narrow:px-2` (R10:
-    at or below 20rem); `app/band-tokens.test.ts` compares them. From `sm:` it sits
+    at or below 20rem); `app/band-tokens.test.ts` compares them, and `expectBand` in `e2e/day-page.spec.ts` measures
+    the band at 320, 360 and 820px. From `sm:` it sits
     inside the gutter, rounded and bordered all round; under forced colours its top and bottom
     borders are 2px, since the fill is gone. Item cards are `bg-background` (`CARD_CLASS`), so the
     un-ticked ✓ and the fields stay flush with them; "N not saved" sits on a `bg-background` chip,
@@ -609,7 +614,7 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       320px with 200% text (L1-7).
     - **The browser check** (`e2e/day-page.spec.ts`, "the day page at every width…", L1-7): every
       day fixture on the preview route at 390px and 320px, with the browser's text at 100% and at
-      200% (Chromium's own setting over CDP, the root asserted at 32px); a named wide set at 820px
+      200% (Chromium's own setting over CDP: `setDoubleText`, checked by `expectDoubleText`, in `e2e/contexts.ts`); a named wide set at 820px
       and 1280px. Per state: no sideways scroll, each set table inside its card's content box, each
       cell holding its content (a zero-width cell only with screen-reader-only text), each control
       44px wide and tall, and at 200% nothing past a card's edge. It asserts the layout each size
@@ -791,6 +796,8 @@ or its ✓'s name changes them there, once. The builder's steps a day-page journ
 `createProgram`, `copyOntoEveryWeekday`, `putOnFromToday`) are there too since FAM-1 15c: the
 Program order journey in `e2e/day-page.spec.ts` builds its own two programs and athlete, never the
 fixture world's, so a reorder never changes what another spec reads.
+A test that keeps a loading page on screen while it looks at it holds the request with
+`holdNavigation(page, path)` in `e2e/contexts.ts`, never its own `page.route`.
 A test that acts on a workout finished in its fixture opens it first: `openFolded()` in
 `day-test-utils.tsx` for component tests, `openCollapsed(region, name)` in `e2e/steps.ts` for e2e
 (12c-iii), since such a workout arrives as one line. A refused write's message also counts as busy

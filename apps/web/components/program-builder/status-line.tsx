@@ -31,9 +31,9 @@ export type Status = {
   spoken?: string;
   action?: StatusAction;
   /**
-   * The report this line came from (`useStatusLine`'s count). A spoken line keys its two nodes by
-   * it, so each report's are new nodes, and read, even if React batches the clear with the line.
-   * Only `useStatusLine` builds a spoken status: one built by hand without it gets fixed keys.
+   * The report this line came from (`useStatusLine`'s count). The line's nodes are keyed by it, so
+   * each report's are new nodes, and read, even if React batches the clear with the line. Only
+   * `useStatusLine` builds a status: one built by hand without it gets fixed keys.
    */
   report?: number;
 };
@@ -50,8 +50,9 @@ export type Report = (
  * A screen's one status line (FAM-1 lane B): the program page's, and the workout editor's in its
  * save bar. `report('')` clears it.
  *
- * Cleared first and set a frame later, so the same message twice is announced twice and the
- * banner blinks. **The action is set in both updates** (P2b): the cleared frame already carries
+ * Cleared first and set a frame later, so the banner blinks when the same message comes twice. The
+ * blink is not what gets it announced twice: after an `await`, the frame can run before React
+ * commits the clear, and then nothing blinks (`StatusLine`'s keys announce it either way). **The action is set in both updates** (P2b): the cleared frame already carries
  * it, so a report that passes the same action `key` again keeps its button mounted across the
  * blink, and any report without one removes it.
  *
@@ -96,12 +97,15 @@ const POINTER_HIDDEN = '[&>span+span]:sr-only';
  * The line itself: a polite `Announcer` and a `role="alert"`, both always mounted and with no
  * height while empty (as `Announcer` asks). A refusal the person must act on is the alert.
  *
+ * **Each report's text is a new node**, keyed by `status.report`, so the same words twice are read
+ * twice (Take off failing again). The regions themselves are never keyed: one that mounts with its
+ * text is silent. An idle region has no nodes, so a report in one tone leaves the other untouched.
+ *
  * **A spoken suffix** (`status.spoken`): the live region takes `Announcer`'s `messages` form, the
  * line and the pointer as two nodes, and stays the visible banner, its second node `sr-only`
  * (`POINTER_HIDDEN`). One region, one announcement; a sighted parent sees the line without the
  * pointer, and a finger on the line hears it (no `aria-hidden` twin, Tech-Debt "The bar's visible
- * Move back line is aria-hidden"). The nodes are keyed by `status.report`, not fixed: the pointer's
- * words repeat from move to move, and a node whose key is kept is not read again.
+ * Move back line is aria-hidden").
  */
 export function StatusLine({
   status,
@@ -117,21 +121,20 @@ export function StatusLine({
   className?: string;
 }) {
   const shown = (tone: StatusTone) => (status.tone === tone ? status.message : '');
-  const spoken = shown('status') && status.spoken ? status.spoken : '';
-  const banner = shown('status') ? `${BANNER_CLASS} bg-muted` : 'h-0';
+  const line = shown('status');
+  const spoken = line && status.spoken ? status.spoken : '';
+  const banner = line ? `${BANNER_CLASS} bg-muted` : 'h-0';
+  // Two keys a report, so a line never takes the last report's pointer's.
+  const key = 2 * (status.report ?? 0);
   return (
     <div className={cn('flex flex-col', className)}>
-      {spoken ? (
-        <Announcer
-          messages={[
-            { key: 2 * (status.report ?? 0), text: shown('status') },
-            { key: 2 * (status.report ?? 0) + 1, text: spoken },
-          ]}
-          className={`${banner} ${POINTER_HIDDEN}`}
-        />
-      ) : (
-        <Announcer message={shown('status')} className={banner} />
-      )}
+      <Announcer
+        messages={[
+          ...(line ? [{ key, text: line }] : []),
+          ...(spoken ? [{ key: key + 1, text: spoken }] : []),
+        ]}
+        className={spoken ? `${banner} ${POINTER_HIDDEN}` : banner}
+      />
       <p
         id={alertId}
         role="alert"
@@ -141,7 +144,7 @@ export function StatusLine({
           shown('alert') ? `${BANNER_CLASS} border-destructive bg-destructive/10 border` : 'h-0'
         }
       >
-        {shown('alert')}
+        {shown('alert') ? <span key={status.report}>{shown('alert')}</span> : null}
       </p>
     </div>
   );

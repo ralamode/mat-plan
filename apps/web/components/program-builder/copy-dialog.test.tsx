@@ -21,6 +21,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh }
 import { createFakeProgramActions, type FakeProgramState } from '@/app/design/program/fakes';
 
 import {
+  BUILDER_COPY,
   COPY_COPY,
   copiedText,
   copyTakenElsewhereText,
@@ -269,6 +270,82 @@ describe('Copy to a program (FAM-1 10b)', () => {
     } finally {
       vi.unstubAllGlobals();
     }
+  });
+
+  describe('To while a copy is being sent', () => {
+    /** Sends a copy to `adultsOwn` that stays unanswered until `answer` is called. */
+    function sending() {
+      let answer!: (result: Awaited<ReturnType<ProgramActions['copyWorkout']>>) => void;
+      const copyWorkout = vi.fn(
+        () => new Promise<Parameters<typeof answer>[0]>((resolve) => (answer = resolve)),
+      );
+      page({ copyWorkout });
+      openCopy();
+      fireEvent.change(to(), { target: { value: adultsOwn!.programPublicId } });
+      const button = copyButton();
+      // Where Safari leaves it: a tap there does not focus a button.
+      to().focus();
+      fireEvent.click(button);
+      return {
+        button,
+        copyWorkout,
+        answer: (reason: Parameters<typeof refusal>[0]) => answer(refusal(reason)),
+      };
+    }
+    const refusal = (reason: (typeof PROGRAM_REFUSAL)[keyof typeof PROGRAM_REFUSAL]) =>
+      ({ ok: false, reason }) as const;
+
+    it('cannot be changed until the answer comes, and hands its focus to the Copy button', async () => {
+      const { button, answer } = sending();
+      expect(to().disabled).toBe(true);
+      expect(document.activeElement).toBe(button);
+      answer(PROGRAM_REFUSAL.retry);
+      await waitFor(() => expect(to().disabled).toBe(false));
+      expect(to().value).toBe(adultsOwn!.programPublicId);
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('focus that was not on To stays where it is', () => {
+      page({ copyWorkout: vi.fn(() => new Promise<never>(() => {})) });
+      openCopy();
+      fireEvent.change(to(), { target: { value: adultsOwn!.programPublicId } });
+      day(1).focus();
+      fireEvent.click(copyButton());
+      expect(to().disabled).toBe(true);
+      expect(document.activeElement).toBe(day(1));
+    });
+
+    it('Cancel still closes, and the next opening has it back', async () => {
+      sending();
+      fireEvent.click(within(dialog()).getByRole('button', { name: BUILDER_COPY.cancel }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      openCopy();
+      expect(to().disabled).toBe(false);
+    });
+
+    it('a full program focuses To each time, even when the next frame comes before it is enabled', async () => {
+      // As for the Name field above: a frame that runs at once finds To still disabled.
+      vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => {
+        run(0);
+        return 0;
+      });
+      try {
+        const { button, copyWorkout, answer } = sending();
+        answer(PROGRAM_REFUSAL.limit_reached);
+        await waitFor(() => expect(document.activeElement).toBe(to()));
+        expect(to().getAttribute('aria-invalid')).toBe('true');
+
+        // Refused again, with focus moved away first so that staying put cannot pass.
+        button.focus();
+        fireEvent.click(button);
+        await waitFor(() => expect(copyWorkout).toHaveBeenCalledTimes(2));
+        expect(document.activeElement).toBe(button);
+        answer(PROGRAM_REFUSAL.limit_reached);
+        await waitFor(() => expect(document.activeElement).toBe(to()));
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
   });
 
   it('the same name refused twice is a new alert each time', async () => {
