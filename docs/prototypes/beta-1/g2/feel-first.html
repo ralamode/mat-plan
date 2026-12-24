@@ -2122,7 +2122,7 @@
     ${bad ? `<p class="err" id="${id}-e">${esc(bad)}</p>` : ''}${hint ? `<p class="hint" id="${id}-h">${esc(hint)}</p>` : ''}</div>`;
       }
       const check = (id, label, on, { hint, by, act } = {}) =>
-        `<label class="check"><input type="checkbox"${attrs({ id, checked: Boolean(typed(id, on)), 'aria-describedby': by, 'data-change': act })} /><span>${esc(label)}${hint ? `<br /><span class="hint">${esc(hint)}</span>` : ''}</span></label>`;
+        `<label class="check"><input type="checkbox"${attrs({ id, checked: Boolean(typed(id, on)), 'aria-invalid': P.err?.field === id ? 'true' : undefined, 'aria-describedby': by, 'data-change': act })} /><span>${esc(label)}${hint ? `<br /><span class="hint">${esc(hint)}</span>` : ''}</span></label>`;
       const radio = (group, value, label, { hint, on } = {}) =>
         `<label class="radio"><input type="radio"${attrs({ name: group, value, id: `${group}-${value.replace('/', '-')}`, checked: typed(group, on ? value : '') === value })} /><span>${esc(label)}${hint ? `<br /><span class="hint">${esc(hint)}</span>` : ''}</span></label>`;
       const select = (id, label, opts, value, { hint, by } = {}) =>
@@ -2171,7 +2171,7 @@
         const open = m.day
           ? link(`Open ${name(m.who)}’s ${fmt(m.day)}`, `whoday|${m.who}|${m.day}`)
           : '';
-        return `<div class="msg"><p id="msg" tabindex="-1">${esc(m.text)}</p>${m.undo ? btn('Undo the change', 'undo') : ''}${m.back && D.bin.some((r) => r.id === m.back) ? btn('Put back', `restore|${m.back}`, { aria: `Put back ${m.what}` }) : ''}${open}${m.go ? link(m.go[0], m.go[1]) : ''}</div>`;
+        return `<div class="msg"><p id="msg" tabindex="-1">${esc(m.text)}</p>${m.undo ? btn('Undo the change', 'undo') : ''}${m.back && D.bin.some((r) => r.id === m.back) ? btn('Put back', `restore|${m.back}`, { aria: `Put back ${m.what}${nth(D.bin.find((r) => r.id === m.back))}` }) : ''}${open}${m.go ? link(m.go[0], m.go[1]) : ''}</div>`;
       }
       const under = (key) => (P.msg && P.msg.at === key ? message() : '');
 
@@ -2211,6 +2211,7 @@
         'It sets the date every workout and weigh-in is saved to, and streaks count from midnight to midnight there.';
       const WRONG = 'If this is wrong, write to us from Help in Group settings.';
       /* A new group starts the next day; one from before streaks starts on the day the operator set. */
+      const OLD_START = '2027-01-18';
       const startLine = () =>
         D.start === TOMORROW
           ? `Streaks start tomorrow, ${fmt(D.start)}, so today doesn’t count toward one.`
@@ -2227,12 +2228,12 @@
           `<section class="card" aria-labelledby="zone-h"><h2 id="zone-h" tabindex="-1">Group time zone</h2>${inner}</section>`;
         if (P.zone === 'question')
           return card(`<p>Days change at midnight in ${zoneWords(GROUP_ZONE)}, where it’s 12:42 PM now. Is that right?</p>
-      <p class="hint">Suggested by this phone. ${DECIDES} Until it is answered, no streak is counted.</p>
+      <p class="hint">Suggested by this phone. ${DECIDES} Streaks start on ${esc(fmt(OLD_START))}, once this is answered.</p>
       <div class="actions">${btn('Yes', 'zone-yes', { cls: 'primary' })}${btn('Pick another', 'zone|pick', { id: 'zone-pick-btn' })}${btn('Not now', 'zone|later', { cls: 'ghost' })}</div>`);
         if (P.zone === 'pick')
           return card(`<div class="stack-1"><label class="field-label" for="zone-list">Pick the time zone</label>${zoneSelect('zone-list', 'zone-hint')}
       <p class="hint" id="zone-hint">The group’s days change at midnight there. ${DECIDES.replace('It sets', 'It also sets')}</p></div>
-      <div class="actions">${btn('Save time zone', 'zone-save', { cls: 'primary' })}${btn('Cancel', 'zone|question')}</div>`);
+      <div class="actions">${btn('Cancel', 'zone|question')}${btn('Save time zone', 'zone-save', { cls: 'primary' })}</div>`);
         if (P.zone === 'later')
           return `<div class="open-note notice"><p tabindex="-1" id="zone-later">Streaks stay off until the group’s time zone is confirmed.</p>${btn('Confirm time zone', 'zone|question')}</div>`;
         return `<button type="button" class="zoneline" id="zone-ask" data-act="zone|question">Confirm the group’s time zone to start streaks ›</button>`;
@@ -2292,7 +2293,7 @@
       function settings() {
         return shell(
           `<header class="stack-1">${link('← All athletes', 'go|home')}${h1('Group settings')}</header>
-    <section class="stack-1" aria-labelledby="z-h"><h2 id="z-h">Time zone</h2><p>${D.zone ? `Days change at midnight in ${esc(zoneWords(D.zone))}.${counting() ? '' : ` ${esc(startLine())}`} If this is wrong, write to us from Help below.` : 'Not confirmed yet. Confirm it on Home to start streaks.'}</p></section>
+    <section class="stack-1" aria-labelledby="z-h"><h2 id="z-h">Time zone</h2><p>${D.zone ? `Days change at midnight in ${esc(zoneWords(D.zone))}.${counting() ? '' : ` ${esc(startLine())}`} If this is wrong, write to us from Help below.` : `Not confirmed yet. Confirm it on Home, and streaks start on ${esc(fmt(OLD_START))}.`}</p></section>
     <ul class="navrows" role="list"><li>${link(`Deleted records (${D.bin.length}) ›`, 'go|bin', { cls: 'navrow' })}</li></ul>
     <section class="stack-1" aria-labelledby="help-h"><h2 id="help-h">Help</h2><p>Wrong time zone? Write to us, and we correct it for the whole group.</p><div class="actions">${btn('Write to us', 'help')}</div></section>
     <p class="proto-note">Members and the rest of this page are unchanged and not drawn.</p>`,
@@ -2303,7 +2304,7 @@
       /* ── the streak on a day ── */
       function streakBlock() {
         if (!D.zone)
-          return '<p class="notice">Streaks start once the group’s time zone is confirmed on Home.</p>';
+          return `<p class="notice">Streaks need the group’s time zone. Confirm it on Home, and they start on ${esc(fmt(OLD_START))}.</p>`;
         if (!counting())
           return `<p class="notice">${esc(startLine())} Days change at midnight in ${esc(zoneWords(D.zone))}. ${WRONG}</p>`;
         const s = streak(P.who);
@@ -2362,6 +2363,8 @@
         const last = f === 'load' && lastWeight(who, x, iso);
         return last && !(x.each && !last.each) ? last.load : undefined;
       }
+      /* A saved weight that never said "each", where the box asks for one hand's. */
+      const unmarked = (x, v) => Boolean(x.each && v.load && !v.each);
       const unsaid = (x) => {
         const last = x.each && !x.load && lastWeight(P.who, x, P.iso);
         return last && !last.each ? last : null;
@@ -2383,7 +2386,7 @@
       function farText(x, k, n) {
         const ref = compared(x, k);
         return ref && isFar(n, ref, x.each)
-          ? `Check the number: ${lb(n, x.name)} is far above ${ref.words}.`
+          ? `Check the number: ${lb(n, x.name)} is far above ${ref.words.replace(', both hands?', ' (both hands?)')}.`
           : '';
       }
       const rowId = (s, i, k) => `${s.id}-${i}-${k}`;
@@ -2605,6 +2608,10 @@
           if (P.iso < D.start) parts.push(BEFORE_LINE());
           else if (isFinal(P.iso))
             parts.push('This day’s streak result is final, so no change here affects it.');
+          else
+            parts.push(
+              `This day’s streak result can still change until ${add(P.iso, LATE_DAYS) === TODAY ? 'the end of today' : fmt(add(P.iso, LATE_DAYS))}.`,
+            );
         }
         return `<p class="notice">${esc(parts.join(' '))} ${link('Back to today', `day|${TODAY}`)}</p>`;
       }
@@ -2844,6 +2851,13 @@
       const prog = () => D.progs[P.prog];
       const onProg = (id) => D.on.filter((o) => o.prog === id && !o.to);
       const lastDay = (id) => D.on.filter((o) => o.prog === id && o.to === TODAY);
+      /* Someone whose last day is today, with nothing logged yet: a change here still reaches that day. */
+      const stillToday = (id) => {
+        const who = lastDay(id).filter((o) => !startedToday(o) && keyAt(o, TODAY));
+        return who.length
+          ? ` Today is the last day on it for ${list(who.map((o) => name(o.who)))}, so a change made now can still change ${who.length === 1 ? 'that workout' : 'those workouts'} today.`
+          : '';
+      };
       const since = (id) => {
         const from = onProg(id)
           .map((o) => o.from)
@@ -2861,7 +2875,11 @@
         const p = D.progs[o.prog];
         if (o.from > TODAY) return null;
         /* Placed ahead by an earlier save: the turn before that place was kept with it. */
-        if (o.base.iso > TODAY) return o.base.last ?? null;
+        if (o.base.iso > TODAY && o.base.last !== undefined) {
+          if (o.base.last === null || idx(p.order, o.base.last) >= 0) return o.base.last;
+          /* That turn has been removed since: carry on from the turn before their place. */
+          return p.order[(idx(p.order, o.base.slot) - 1 + p.order.length) % p.order.length].id;
+        }
         const started = startedToday(o) && o.days.includes(weekday(TODAY));
         const from = started ? TODAY : workdays(o, TODAY, 1)[0];
         if (!from) return null;
@@ -2917,7 +2935,7 @@
         const n = (p) =>
           count(Object.keys(p.works).length, 'workout') +
           (p.mode === 'turns' ? `, ${count(p.order.length, 'turn')}` : '');
-        return page(`<header class="stack-1">${link('← Home', 'go|home')}${h1('Programs')}</header>${message()}
+        return page(`<header class="stack-1">${link('← All athletes', 'go|home')}${h1('Programs')}</header>${message()}
     ${liveOnes.length ? `<ul class="list" role="list">${liveOnes.map((p) => `<li class="item"><h2>${link(p.name, `prog|${p.id}`, { cls: 'navlink name' })}</h2><p class="sm muted">${p.mode === 'turns' ? 'Workouts take turns' : 'Each workout has its days'} · ${n(p)}</p><p class="sm">${esc(onProg(p.id).length ? `On it: ${names(p.id)}` : lastDay(p.id).length ? 'No one from tomorrow' : 'No one yet')}</p></li>`).join('')}</ul>` : '<p class="notice">No programs yet. An athlete can log practices and other training without one.</p>'}
     ${P.limit ? '<p class="sm" id="limit">This group has 100 programs, the most it can have. Archived ones count. To start a new plan, reuse a program nobody is on: rename it and change its workouts. If it’s archived, restore it first. To have one removed, ask (see the privacy notice).</p>' : ''}${btn('+ Create a program', 'soon', { off: P.limit, by: P.limit ? 'limit' : undefined })}
     ${old.length ? `<details${P.archivedOpen ? ' open' : ''}><summary><h2 style="font-size:1rem">Archived programs (${old.length})</h2></summary><ul class="list" role="list">${old.map((p) => `<li class="item"><h3>${esc(p.name)}</h3><p class="sm muted">Archived ${esc(p.archived === TODAY ? 'today' : fmt(p.archived))} · was used by ${esc(p.was || 'nobody')}</p><div class="tools">${btn('Restore', `unarchive|${p.id}`, { aria: `Restore ${p.name}` })}</div></li>`).join('')}</ul></details>` : ''}`);
@@ -2935,7 +2953,7 @@
             : workdays(o, TOMORROW > o.from ? TOMORROW : o.from, 7).find((d) => keyAt(o, d));
           const lines = [
             started
-              ? `Today: ${doing(o.who, TODAY, started)}, ${sess(o.who, TODAY).some((s) => (s.instead || s.key) === started && live(s)) ? 'started' : doing(o.who, TODAY, started) === work(started).name ? 'kept for today' : `instead of ${work(started).name}`}`
+              ? `Today: ${doing(o.who, TODAY, started)}, ${sess(o.who, TODAY).some((s) => (s.instead || s.key) === started && live(s)) ? (doneFor(o.who, TODAY, started) ? 'done' : 'started') : doing(o.who, TODAY, started) === work(started).name ? 'kept for today' : `instead of ${work(started).name}`}`
               : due
                 ? `Today: ${words(TODAY)}`
                 : '',
@@ -2967,7 +2985,7 @@
     ${btn('Give each workout its own days instead…', 'sheet|to-week', { cls: 'ghost', id: 'open-mode', pop: true })}</section>`;
         const week = `<section class="stack" aria-labelledby="turn-h"><h2 id="turn-h" tabindex="-1">Week</h2><p class="sm muted">Each workout has its days, the same every week.</p>${btn('Let workouts take turns instead…', 'sheet|to-turns', { cls: 'ghost', id: 'open-mode', pop: true })}
     <ul class="list" role="list">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<li class="item"><p class="name">${DAYNAME[d]}</p><p class="sm${p.week[d] ? '' : ' muted'}">${esc(p.week[d] ? p.works[p.week[d]].name : 'Rest day')}</p></li>`).join('')}</ul></section>`;
-        return page(`<header class="stack">${link('← Programs', 'go|programs')}${h1(p.name)}<p class="sm muted">${n ? `Used by ${esc(names(p.id))}. Changes apply to ${n === 1 ? esc(names(p.id)) : n === 2 ? 'both' : `all ${n}`}.` : 'Nobody is on this program.'}</p>
+        return page(`<header class="stack">${link('← Programs', 'go|programs', { id: 'up-link' })}${h1(p.name)}<p class="sm muted">${n ? `Used by ${esc(names(p.id))}. Changes apply to ${n === 1 ? esc(names(p.id)) : n === 2 ? 'both' : `all ${n}`}.` : `Nobody is on this program${stillToday(p.id) ? ' from tomorrow' : ''}.`}${esc(stillToday(p.id))}</p>
       <div class="tools">${btn('Copy…', 'sheet|copy', { id: 'open-copy', pop: true })}${btn('Archive…', 'archive-open', { id: 'open-archive', pop: true })}</div></header>
     ${message()}${whoIsOn(p)}${p.mode === 'turns' ? turns : week}
     <section class="stack" aria-labelledby="wk-h"><h2 id="wk-h" tabindex="-1">Workouts</h2><ul class="list" role="list">${Object.entries(
@@ -2983,7 +3001,7 @@
         const e = P.edit;
         const n = onProg(P.prog).length;
         const allOpt = e.items.every((x, i) => typed(`opt-${i}`, x.opt));
-        return page(`<header class="stack">${link(`← ${prog().name}`, `prog|${P.prog}`)}${h1('Edit workout')}<p class="sm muted">${n ? `Used by ${esc(names(P.prog))}. Changes apply ${since(P.prog)}, except to a workout already started.` : 'Nobody is on this program.'}</p></header>
+        return page(`<header class="stack">${link(`← ${prog().name}`, `prog|${P.prog}`, { id: 'up-link' })}${h1('Edit workout')}<p class="sm muted">${n ? `Used by ${esc(names(P.prog))}. Changes apply ${since(P.prog)}, except to a workout already started.` : `Nobody is on this program${stillToday(P.prog) ? ' from tomorrow' : ''}.`}${esc(stillToday(P.prog))}</p></header>
     <form class="stack" data-submit="edit" novalidate>${field('w-name', 'Name', e.name)}
       <div class="stack-1">${check('w-counts', 'Needed for the streak', e.counts, { hint: 'On: a day it’s due isn’t complete without it. Off: it can be left out, and doing it when nothing else is due still counts. Days that have ended don’t change.' })}</div>
       <h2>Items</h2><ol class="list" role="list">${e.items
@@ -3002,7 +3020,7 @@
         const w = prog().works[P.work];
         const key = `${P.prog}/${P.work}`;
         const people = onProg(P.prog);
-        return page(`<header class="stack">${link(`← ${prog().name}`, `prog|${P.prog}`)}${h1('Weights for each athlete')}<p class="sm muted">${esc(w.name)} in ${esc(prog().name)}. Leave a field blank to use the program’s number. Changes apply ${since(P.prog)}.</p></header>
+        return page(`<header class="stack">${link(`← ${prog().name}`, `prog|${P.prog}`, { id: 'up-link' })}${h1('Weights for each athlete')}<p class="sm muted">${esc(w.name)} in ${esc(prog().name)}. Leave a field blank to use the program’s number. Changes apply ${since(P.prog)}.</p></header>
     ${people.length ? '' : '<p class="notice">Nobody is on this program, so there are no weights to set.</p>'}
     ${
       people.length
@@ -3057,11 +3075,11 @@
               x,
             )
               .map((f) =>
-                field(`f-${f}`, unitOf(x, f, FIELD), v[f], {
+                field(`f-${f}`, unitOf(x, f, FIELD), f === 'load' && unmarked(x, v) ? '' : v[f], {
                   mode: f === 'load' ? 'decimal' : 'numeric',
                   hint:
-                    f === 'load' && x.each && !v.each
-                      ? 'This may be both hands together. Type what one hand holds.'
+                    f === 'load' && unmarked(x, v)
+                      ? `Saved as ${v.load} lb, which may be both hands together. Type what one hand held, or leave this empty to keep it as it is.`
                       : '',
                 }),
               )
@@ -3106,7 +3124,12 @@
             title: x
               ? `Delete set ${q.k + 1} of ${x.name}?`
               : `Delete this ${s.type.toLowerCase()}?`,
-            body: `<p class="sm muted">${esc(name())} · ${esc(named(P.iso))}</p><p>${esc(words)}. ${x ? (last ? `It is the last set in ${esc(s.name)}, so the workout leaves History${Object.keys(s.notes).length ? '. Its notes go with it, and come back with the first set put back' : ''}.` : '') : 'It leaves History.'} ${esc(keepWords())}</p>`,
+            body: `<p class="sm muted">${esc(name())} · ${esc(named(P.iso))}</p><p>${esc(words)}. ${x ? (last ? `It is the last set in ${esc(s.name)}, so the workout leaves History${Object.keys(s.notes).length ? '. Its notes go with it, and come back with the first set put back' : ''}.` : '') : 'It leaves History.'} ${esc(keepWords())}</p>${foretell(
+              () => {
+                if (x) find(q.sid).items[q.i].sets[q.k] = null;
+                else D.db[P.who][P.iso] = sess(P.who, P.iso).filter((y) => y.id !== q.sid);
+              },
+            )}`,
             foot: `${submit('Delete', 'danger')}${cancel('Keep it')}`,
           };
         },
@@ -3129,7 +3152,7 @@
           const w = D.weigh[P.who].some((x) => x.on === P.iso);
           return {
             title: `Clear ${fmt(P.iso)}?`,
-            body: `<p>This deletes the training logged for ${esc(name())} that day, for everyone in your group: ${esc(list(parts))}.${there.some((s) => Object.keys(s.notes || {}).length) ? ' Its notes go with it, and come back when it is restored.' : ''}${w ? ' The weigh-in stays.' : ''}</p><p>${esc(keepWords(n))}</p>${field('f-word', 'Type clear to go on', '')}`,
+            body: `<p>This deletes the training logged for ${esc(name())} that day, for everyone in your group: ${esc(list(parts))}.${there.some((s) => Object.keys(s.notes || {}).length) ? ' Its notes go with it, and come back when it is restored.' : ''}${w ? ' The weigh-in stays.' : ''}</p><p>${esc(keepWords(n))}</p>${foretell(() => (D.db[P.who][P.iso] = []), n)}${field('f-word', 'Type clear to go on', '')}`,
             foot: `${submit('Clear day', 'danger')}${cancel()}`,
           };
         },
@@ -3176,7 +3199,7 @@
           body:
             checkBody(q.c, work(q.alt).name, P.who) +
             '<p class="sm">Ticking a set without typing a weight logs the number shown. To log another, type it first.</p>',
-          foot: `${submit('Use these weights')}${btn('Go back', 'recheck')}`,
+          foot: `${btn('Go back', 'recheck')}${submit('Use these weights')}`,
         }),
         turn: () => ({
           title: 'Add a turn',
@@ -3218,7 +3241,7 @@
               )
               .join(
                 '',
-              )}</ul><p class="sm muted">Past days don’t change, and anyone who has logged a set today keeps today’s workout. The order is kept. If you switch again, everyone starts from its first workout.</p>`,
+              )}</ul><p class="sm muted">Past days don’t change, and anyone who has logged a set today, or picked another workout, keeps today’s workout. The order is kept. If you switch again, everyone starts from its first workout.</p>`,
             foot: `${submit('Use set days')}${cancel()}`,
           };
         },
@@ -3286,7 +3309,7 @@
         'put-check': (q) => ({
           title: 'Check these weights',
           body: `${checkBody(q.c, prog().name, q.who)}<p class="sm">After starting, you can set ${esc(name(q.who))}’s own in Weights for each athlete.</p>`,
-          foot: `${submit('Start with these weights')}${btn('Go back', 'recheck')}`,
+          foot: `${btn('Go back', 'recheck')}${submit('Start with these weights')}`,
         }),
         own(q) {
           const p = prog();
@@ -3307,7 +3330,7 @@
             .map((x) => name(x.who));
           return {
             title: `Give ${who} their own copy`,
-            body: `<p>${esc(who)} moves to a separate copy. Changing one never changes the other, so later changes to ${esc(p.name)} won’t reach ${esc(who)}.</p><p class="sm">Only need different weights? Set them in Weights for each athlete instead, under Workouts.</p>
+            body: `<p>${esc(who)} moves to a separate copy. Changing one never changes the other, so ${o.from > TODAY ? '' : 'from tomorrow '}later changes to ${esc(p.name)} won’t reach ${esc(who)}.</p><p class="sm">Only need different weights? Set them in Weights for each athlete instead, under Workouts.</p>
       ${field('own-n', 'Name of the copy', `${p.name} for ${who}`)}${
         p.mode === 'turns'
           ? select(
@@ -3320,14 +3343,14 @@
           : ''
       }
       ${n ? check('own-w', `Bring ${who}’s own weights`, true, { hint: `${mine.join('; ')}. Without them, the program’s weights apply.` }) : ''}
-      <p class="sm">${o.from > TODAY ? `${esc(who)} never starts ${esc(p.name)}, and the copy starts ${esc(fmt(o.from))}` : `${esc(who)}’s last day on ${esc(p.name)} is today, and the copy starts tomorrow`}, on the same days: ${dayWords(o.days)}. ${rest.length ? `${esc(list(rest))} ${rest.length === 1 ? 'stays' : 'stay'} on ${esc(p.name)}. ` : ''}Everything ${esc(who)} logged stays.</p>`,
+      <p class="sm">${o.from > TODAY ? `${esc(who)} never starts ${esc(p.name)}, and the copy starts ${esc(fmt(o.from))}` : `${esc(who)}’s last day on ${esc(p.name)} is today, and the copy starts tomorrow`}, on the same days: ${dayWords(o.days)}. ${o.from <= TODAY && keyAt(o, TODAY) && !startedToday(o) ? `Until ${esc(who)} logs a set today, a change to ${esc(p.name)} can still change today’s workout. ` : ''}${rest.length ? `${esc(list(rest))} ${rest.length === 1 ? 'stays' : 'stay'} on ${esc(p.name)}. ` : ''}Everything ${esc(who)} logged stays.</p>`,
             foot: `${submit(`Copy and move ${who}`)}${cancel()}`,
           };
         },
         'own-check': (q) => ({
           title: 'Check these weights',
           body: `${checkBody(q.c, prog().name, q.who)}<p class="sm">You can change any number on the copy after this.</p>`,
-          foot: `${submit('Start with these weights')}${btn('Go back', 'recheck')}`,
+          foot: `${btn('Go back', 'recheck')}${submit('Start with these weights')}`,
         }),
         copy: () => ({
           title: `Copy ${prog().name}`,
@@ -3364,6 +3387,35 @@
         },
       };
       const onProgAny = (who) => D.on.some((o) => o.who === who && !o.to);
+      /* What a deletion would do to the streak, said before it: tried on a copy of the data. */
+      function foretell(remove, n = 1) {
+        if (!counting() || P.iso < D.start || isFinal(P.iso)) return '';
+        const look = () => [judge(P.who, P.iso), streak(P.who)];
+        const [v, was] = look();
+        const real = D;
+        D = structuredClone(D);
+        remove();
+        const [after, now] = look();
+        D = real;
+        if (after === v) return '';
+        const day_ = isLive(P.iso) ? (ago(P.iso) ? 'Yesterday' : 'Today') : fmt(P.iso);
+        const lead = isLive(P.iso)
+          ? `${day_} stops counting`
+          : after === 'missed'
+            ? `${day_} will count as missed`
+            : `${day_} will no longer add to the streak`;
+        const streaks =
+          was.n === now.n
+            ? was.best === now.best
+              ? ''
+              : ` The longest streak goes from ${days(was.best)} to ${days(now.best)}.`
+            : ` The streak goes from ${days(was.n)} to ${days(now.n)}.`;
+        const last = add(P.iso, LATE_DAYS);
+        const back = isLive(P.iso)
+          ? ''
+          : ` Put ${n === 1 ? 'it' : 'them'} back by ${last === TODAY ? 'the end of today' : fmt(last)} for the day to count again.`;
+        return `<p class="notice" id="del-streak">${esc(`${lead}.${streaks}${back}`)}</p>`;
+      }
       const keepWords = (n = 1) =>
         `Any adult in the group can put ${n === 1 ? 'it' : 'them'} back from this day until ${fmt(add(TODAY, KEEP_DAYS))}. Then ${n === 1 ? 'it is' : 'they are'} erased. Admins can see whose sign-in deleted ${n === 1 ? 'it' : 'them'}.`;
       function sheet() {
@@ -3377,6 +3429,33 @@
         const t = String(text).trim();
         if (!(whole ? /^\d{1,4}$/ : /^\d{1,4}(\.\d{1,2})?$/).test(t) || Number(t) <= 0) return null;
         return Number(t);
+      }
+      /* The app's own limits for one set. Past them the page says so, instead of "type a number". */
+      const MOST = { load: 2000, reps: 1000, sec: 86400 };
+      const WORD = { load: 'weight', reps: 'reps', sec: 'seconds' };
+      function amount(f, text) {
+        const t = String(text).trim();
+        const n = Number(t);
+        const most = MOST[f].toLocaleString('en-US');
+        const said_ = n.toLocaleString('en-US');
+        if (!/^[-+]?(\d+\.?\d*|\.\d+)$/.test(t))
+          return {
+            wrong: `Type the ${WORD[f]} in numbers only, such as ${f === 'load' ? 45 : 10}.`,
+          };
+        if (n <= 0) return { wrong: `The ${WORD[f]} must be more than 0.` };
+        if (n > MOST[f])
+          return {
+            wrong: {
+              load: `${said_} lb is too heavy to be right. The most that can be saved is ${most} lb.`,
+              reps: `${said_} reps is too many to be right. The most that can be saved is ${most}.`,
+              sec: `${said_} seconds is too long to be right. The most that can be saved is ${most}, a whole day.`,
+            }[f],
+          };
+        if (f !== 'load' && !Number.isInteger(n))
+          return { wrong: `Type the ${WORD[f]} as a whole number.` };
+        if (f === 'load' && Math.round(n * 100) / 100 !== n)
+          return { wrong: 'Type the weight with at most two decimals.' };
+        return { n };
       }
       const value = (id) => {
         const el = document.getElementById(id);
@@ -3407,6 +3486,7 @@
       function report(text, more = {}) {
         Object.assign(P, { typed: kept() });
         Object.assign(P, { sheet: null, err: null, msg: { text: text.trim(), ...more } });
+        hold();
         render('msg');
       }
       function toBin(more) {
@@ -3438,13 +3518,13 @@
       const FAR_GRACE = 1000;
       let tapped = { id: '', t: 0 };
       const again_ = (id) => tapped.id === id && Date.now() - tapped.t < DOUBLE_TAP;
-      function tick(sid, i, k) {
+      function tick(sid, i, k, sure) {
         const s = find(sid);
         const x = s.items[i];
         const id = rowId(s, i, k);
         if (again_(id)) return undefined;
         const asked = P.far?.row === id ? P.far : null;
-        if (asked && Date.now() - asked.t < FAR_GRACE) return undefined;
+        if (asked && !sure && Date.now() - asked.t < FAR_GRACE) return undefined;
         const before = judge(P.who, P.iso);
         const was = x.sets[k];
         const v = {};
@@ -3454,15 +3534,17 @@
         for (const f of fieldsOf(x)) {
           const box = `in-${id}-${f}`;
           const text = value(box) ?? '';
-          v[f] = String(text).trim() ? num(text, f !== 'load') : (offer(x, k, f) ?? null);
+          const got = String(text).trim() ? amount(f, text) : null;
+          v[f] = got ? (got.n ?? null) : (offer(x, k, f) ?? null);
           if (v[f] === null) {
             P.err = {
               row: id,
               f,
               text:
-                f === 'load' && x.each && !String(text).trim()
+                got?.wrong ||
+                (f === 'load' && x.each
                   ? 'Enter what one hand holds, then ✓.'
-                  : `Enter the ${f === 'load' ? 'weight' : f === 'sec' ? 'seconds' : 'reps'} as a number, then ✓.`,
+                  : `Enter the ${WORD[f]} as a number, then ✓.`),
             };
             render(box);
             return say(P.err.text);
@@ -3582,6 +3664,16 @@
             where,
           );
         }
+        /* One workout has one replacement: an empty one gives way, one with sets stays. */
+        const shell = r.slot?.shell;
+        const other =
+          shell?.instead && there.find((x) => x.instead === shell.instead && !sameSession(r, x));
+        if (other && setsOf(other).some(Boolean))
+          return report(
+            `Not restored. ${other.name} is logged instead of ${work(shell.instead).name} that day, and a workout has one replacement.`,
+            where,
+          );
+        if (other) there.splice(there.indexOf(other), 1);
         let key;
         if (r.session) {
           there.push(r.session);
@@ -3750,7 +3842,7 @@
       });
       /* The list of steps scrolls away; the app's own top is just under the bar. */
       const appTop = () => (app?.steps ? $('#stage').offsetTop - $('#sbar').offsetHeight : 0);
-      function go(view, over = {}) {
+      function go(view, over = {}, instead = false) {
         leaving();
         const last = trail[here - 1];
         if (P.adding) leaveAdding();
@@ -3782,7 +3874,8 @@
           last.v.who === P.who &&
           (view !== 'day' || last.v.iso === P.iso);
         const card_ = opened;
-        step();
+        if (instead) trail[here] = spot();
+        else step();
         render('page-h');
         scrollTo(0, again ? last.y : appTop());
         if (again && card_ && document.getElementById(card_))
@@ -3807,12 +3900,13 @@
       }
       const doneOn = (text, focus) => {
         Object.assign(P, { sheet: null, err: null, typed: kept(), msg: { text } });
+        hold();
         render(focus || 'msg');
       };
 
       function confirmZone(z) {
         D.zone = z;
-        D.start = '2027-01-18';
+        D.start = OLD_START;
         P.zone = 'saved';
         render('zone-saved');
         say($('#zone-saved').textContent);
@@ -3831,7 +3925,7 @@
         const base = { iso: workdays({ ...o, from }, from, 1)[0], slot: q.slot || src.order[0].id };
         if (never) D.on = D.on.filter((x) => x !== o);
         else {
-          /* Today's workout stays the one it was, whatever the old program does later. */
+          /* Today still follows the old program until a set is logged, as for anyone on it (the spec). */
           o.to = TODAY;
         }
         D.on.push({ id: nid('o'), who: o.who, prog: id, from, days: o.days, base });
@@ -3851,13 +3945,24 @@
         D.on.push({ id: nid('o'), who: q.who, prog: P.prog, from: q.from, days: q.days, base });
         doneOn(`${name(q.who)} is on ${prog().name}, starting ${fmt(q.from)}.`);
       }
+      /* A replacement that is taken off keeps its notes, for when it is picked again. */
+      const asideId = (key) => `${P.who}|${P.iso}|${key}`;
+      function putAside(s) {
+        if (!Object.keys(s.notes || {}).length) return false;
+        (D.aside ||= {})[asideId(s.key)] = s.notes;
+        return true;
+      }
       function doSwap(q) {
         sessionsFor(P.who, P.iso);
         /* A second pick takes the first one's place, so one workout stays due. */
-        const there = (D.db[P.who][P.iso] = sess(P.who, P.iso).filter((s) => s.instead !== q.key));
-        there.push(session(P.who, q.alt, { instead: q.key }));
+        const off = sess(P.who, P.iso).find((s) => s.instead === q.key);
+        const kept = off && putAside(off);
+        const there = (D.db[P.who][P.iso] = sess(P.who, P.iso).filter((s) => s !== off));
+        there.push(
+          session(P.who, q.alt, { instead: q.key, notes: { ...D.aside?.[asideId(q.alt)] } }),
+        );
         doneOn(
-          `${work(q.alt).name} is on ${ago(P.iso) ? 'yesterday' : 'today'} instead of ${work(q.key).name}.`,
+          `${work(q.alt).name} is on ${ago(P.iso) ? 'yesterday' : 'today'} instead of ${work(q.key).name}.${kept ? ` The note on ${off.name} is kept. It comes back if ${off.name} is picked again.` : ''}`,
         );
       }
       const rebase = (p, o, next) => {
@@ -3950,7 +4055,7 @@
           P.far = null;
           render(`in-${id}-load`);
         },
-        'far-save': (sid, i, k) => tick(sid, Number(i), Number(k)),
+        'far-save': (sid, i, k) => tick(sid, Number(i), Number(k), true),
         'change-fix': () => {
           P.sheet.ask = null;
           render('f-load');
@@ -3964,6 +4069,7 @@
         swap: (key) => openSheet({ kind: 'swap', key }),
         unswap: (sid) => {
           const s = find(sid);
+          putAside(s);
           D.db[P.who][P.iso] = sess(P.who, P.iso).filter((x) => x !== s);
           doneOn(
             `${work(s.instead).name} is back. ${s.name} is off ${ago(P.iso) ? 'that day' : 'today'}.`,
@@ -4056,6 +4162,7 @@
           const to = Number(i) + Number(by);
           P.order.splice(to, 0, x);
           P.msg = null;
+          hold(); /* the next one is under the finger now, and moving it would undo this */
           render(
             by < 0
               ? to
@@ -4070,8 +4177,6 @@
           );
         },
         'turn-drop': (i) => {
-          if (again_('turn')) return;
-          tapped = { id: 'turn', t: Date.now() };
           P.order ||= prog().order.slice();
           const [x] = P.order.splice(Number(i), 1);
           P.msg = null;
@@ -4146,6 +4251,7 @@
           const [x] = P.edit.items.splice(Number(i), 1);
           const to = Number(i) + Number(by);
           P.edit.items.splice(to, 0, x);
+          hold();
           render(
             by < 0
               ? to
@@ -4192,12 +4298,12 @@
         const x = work(key).items.find((y) => y.id === item);
         const id = `mv-${who}-${item}`;
         const raw = String(value(id)).trim();
-        const n = raw ? num(raw, false) : null;
+        const got = raw ? amount('load', raw) : {};
+        const n = got.n ?? null;
         P.typed[id] = raw;
         P.ask = null;
         P.msg = null;
-        if (raw && n === null)
-          return refuse(id, 'Not saved. Type the weight in numbers, with no words.');
+        if (raw && n === null) return refuse(id, `Not saved. ${got.wrong}`);
         P.err = null;
         const last = heaviest(who, x.name);
         const gets = raw ? n : x.load;
@@ -4227,7 +4333,8 @@
           if (!value('g-age'))
             return refuse('g-age', 'Tick this to go on. The group isn’t made without it.');
           Object.assign(D, { group: n, zone: value('setup-zone'), start: TOMORROW });
-          return go('add');
+          /* The group is made once: Add an athlete takes setup's place, so Back never reopens it. */
+          return go('add', {}, true);
         },
         'add-athlete'() {
           const n = value('a-name').trim();
@@ -4319,17 +4426,26 @@
             const s = find(q.sid);
             const x = s.items[q.i];
             const v = {};
+            const was = x.sets[q.k];
+            const asItWas = unmarked(x, was) && !String(value('f-load')).trim();
             for (const f of fieldsOf(x)) {
-              v[f] = num(value(`f-${f}`), f !== 'load');
-              if (v[f] === null)
+              if (f === 'load' && asItWas) {
+                v.load = was.load;
+                continue;
+              }
+              const text = String(value(`f-${f}`)).trim();
+              const got = amount(f, text);
+              if (!text)
                 return refuse(
                   `f-${f}`,
-                  'Type a number above 0. To take the set away, delete it instead.',
+                  `Type the ${WORD[f]}. To take the set away, delete it instead.`,
                 );
+              if (got.wrong) return refuse(`f-${f}`, got.wrong);
+              v[f] = got.n;
             }
-            const was = x.sets[q.k];
             if (v.load) {
-              const text = v.load === was.load ? '' : farText(x, q.k, v.load);
+              const same = asItWas || (v.load === was.load && !unmarked(x, was));
+              const text = same ? '' : farText(x, q.k, v.load);
               if (text && q.ask?.n !== v.load) {
                 P.err = null;
                 for (const f of fieldsOf(x)) P.typed[`f-${f}`] = value(`f-${f}`);
@@ -4338,17 +4454,18 @@
               }
               Object.assign(
                 v,
-                { far: text ? true : v.load === was.load ? was.far : false },
-                x.each ? { each: v.load === was.load ? was.each : true } : {},
+                { far: text ? true : same ? was.far : false },
+                x.each ? { each: same ? was.each : true } : {},
               );
             }
             const now = { ...was, ...v };
             const undo = () => x.sets[q.k] === now && Boolean((x.sets[q.k] = was));
             x.sets[q.k] = now;
             const at_ = rowId(s, q.i, q.k);
-            return show(v) === show(was)
-              ? report(`${x.name}, set ${q.k + 1} is still ${show(v, x.name)}.`, { at: at_ })
-              : report(`${x.name}, set ${q.k + 1}: changed ${show(was)} to ${show(v)}. ${eff()}`, {
+            const [from, to] = [show(was, x.name), show(now, x.name)];
+            return from === to
+              ? report(`${x.name}, set ${q.k + 1} is still ${to}.`, { at: at_ })
+              : report(`${x.name}, set ${q.k + 1}: changed ${from} to ${to}. ${eff()}`, {
                   undo,
                   at: at_,
                 });
@@ -4777,7 +4894,7 @@
         'home-zone-saved': at$(
           'zone',
           {},
-          () => Object.assign(D, { zone: GROUP_ZONE, start: '2027-01-18' }) && (P.zone = 'saved'),
+          () => Object.assign(D, { zone: GROUP_ZONE, start: OLD_START }) && (P.zone = 'saved'),
         ),
         'far-weight': at$('free', { view: 'day', who: 'leo' }, () => {
           const id = rowId(wA(), 0, 0);
@@ -4924,7 +5041,83 @@
       }
 
       /* ── wiring ── */
+      /* A tap that changes what is under the finger holds every tap after it for DOUBLE_TAP, so the second
+   half of a double tap never answers a question nobody has read. */
+      let changedAt = 0;
+      const hold = () => {
+        changedAt = Date.now();
+        spot_ = null;
+      };
+      const under_ = () =>
+        app
+          ? JSON.stringify([
+              here,
+              app.at,
+              VIEW.slice(0, 6).map((k) => P[k]),
+              P.pages,
+              P.all,
+              P.find,
+              P.zone,
+              P.adding,
+              P.sheet && [P.sheet.kind, Boolean(P.sheet.ask)],
+              P.note && [P.note.item, P.note.mode],
+              P.ask?.id,
+              (P.order || prog()?.order)?.length,
+              P.edit?.items.length,
+            ])
+          : 'menu';
+      /* The control at the tapped point: a row that moved puts another one there. A key press has no point. */
+      const atPoint = (e) =>
+        e?.detail
+          ? document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-act], button')
+          : null;
+      /* A new question's confirm never sits where the last button was: it trades places in its row. */
+      function stepAside(e) {
+        const yes = () => {
+          const b = atPoint(e)?.closest('.actions > :is(.primary, .danger, [type="submit"])');
+          return ['close', 'note-keep'].includes(b?.dataset.act) ? null : b;
+        };
+        const b = yes();
+        if (!b) return;
+        b.parentElement.prepend(b);
+        if (yes() === b) b.parentElement.append(b);
+      }
+      let spot_ = null;
+      const tapped_ = (fn, e) => {
+        const was = under_();
+        const on = atPoint(e)?.dataset.act;
+        fn();
+        if (under_() !== was) {
+          hold();
+          stepAside(e);
+        } else if (atPoint(e)?.dataset.act !== on) {
+          hold();
+          spot_ = [e.clientX, e.clientY, scrollY];
+        }
+      };
+      for (const type of ['mousedown', 'click'])
+        document.addEventListener(
+          type,
+          (e) => {
+            if (Date.now() - changedAt >= DOUBLE_TAP) return;
+            /* A row that only moved holds the same spot, so another set can be ticked straight away. */
+            if (
+              spot_ &&
+              (scrollY !== spot_[2] || Math.hypot(e.clientX - spot_[0], e.clientY - spot_[1]) > 24)
+            )
+              return;
+            e.preventDefault();
+            e.stopPropagation();
+          },
+          true,
+        );
+      /* A form's submit comes after the click that asked for it, and knows no point of its own. */
+      let lastTap = null;
       document.addEventListener('click', (e) => {
+        lastTap = e;
+        tapped_(() => onTap(e), e);
+      });
+      function onTap(e) {
         const scene = e.target.closest('[data-scene]');
         if (scene) return openScene(scene.dataset.scene);
         const b = e.target.closest('[data-bar]');
@@ -4966,10 +5159,10 @@
         const [act_, ...args] = a.dataset.act.split('|');
         opened = a.id.startsWith('card-') ? a.id : opened;
         return ACT[act_](...args);
-      });
+      }
       document.addEventListener('submit', (e) => {
         e.preventDefault();
-        if (e.target.dataset.submit) SUBMIT[e.target.dataset.submit]();
+        if (e.target.dataset.submit) tapped_(SUBMIT[e.target.dataset.submit], lastTap);
       });
       /* What is typed stays through any redraw, on the phone it was typed on. */
       document.addEventListener('input', (e) => {
@@ -4979,6 +5172,17 @@
         else if (t.type === 'radio') P.typed[t.name] = t.value;
         else P.typed[t.id] = t.type === 'checkbox' ? t.checked : t.value;
         P.last = t.id;
+        /* The question is about the number that was typed, so it goes when that number changes. */
+        if (P.far && t.id === `in-${P.far.row}-load`) {
+          P.far = null;
+          $('#far')?.remove();
+        }
+        if (P.sheet?.ask && t.id === 'f-load') {
+          const at = t.selectionStart;
+          P.sheet.ask = null;
+          render('f-load');
+          document.getElementById('f-load').setSelectionRange(at, at);
+        }
         if (P.view === 'editor') P.touched = true;
         if (t.matches('[data-zone]')) {
           document.getElementById(`${t.id}-now`).textContent = thereNow(t.value);
