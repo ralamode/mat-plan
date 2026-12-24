@@ -28,6 +28,18 @@ const SAMPLED_TRACE = {
 const ATHLETE_ID = '01890a5d-ac96-774b-bcce-b302099a8057';
 const PATH = `/p/${ATHLETE_ID}`;
 
+/**
+ * The SDK's own counts, sent with or without tracing: `client_report` is what it dropped, `session` is
+ * this process's health (a random id, times, an error count, the release).
+ */
+const COUNTS = ['client_report', 'session'];
+
+const kindsOf = (sent: { type: string }[]) =>
+  sent
+    .map((item) => item.type)
+    .filter((type) => !COUNTS.includes(type))
+    .sort();
+
 /** What Sentry would send for one request to that page that also reports an error. */
 async function sentFor(options: InitOptions, trace: typeof SAMPLED_TRACE) {
   const Sentry = await vi.importActual<typeof SentrySdk>('@sentry/nextjs');
@@ -35,6 +47,8 @@ async function sentFor(options: InitOptions, trace: typeof SAMPLED_TRACE) {
   Sentry.getCurrentScope().setClient(undefined);
   Sentry.init({
     ...options,
+    // Vercel and CI give the SDK a release from the commit id; set one so a laptop behaves the same.
+    release: 'test',
     transport: () => ({
       send: (envelope: Parameters<Send>[0]) => {
         for (const [header, body] of envelope[1])
@@ -71,17 +85,14 @@ describe.each([
 
   it("sends the error and no performance trace, whatever a request's trace headers say", async () => {
     const sent = await sentFor(options, SAMPLED_TRACE);
-    // A client report is the SDK's own count of what it dropped.
-    expect(sent.map((item) => item.type).filter((type) => type !== 'client_report')).toEqual([
-      'event',
-    ]);
+    expect(kindsOf(sent)).toEqual(['event']);
     expect(JSON.stringify(sent)).not.toContain(ATHLETE_ID);
   });
 
   it('needs the sampler for that, and still masks ids in a trace if the sampler goes', async () => {
     expect(options.tracesSampleRate).toBe(0);
     const sent = await sentFor({ ...options, tracesSampler: undefined }, SAMPLED_TRACE);
-    expect(sent.map((item) => item.type).sort()).toEqual(['event', 'transaction']);
+    expect(kindsOf(sent)).toEqual(['event', 'transaction']);
     expect(JSON.stringify(sent)).not.toContain(ATHLETE_ID);
   });
 });
