@@ -448,6 +448,9 @@ Focus moves first; the page's one live region, or the alert, speaks after `ANNOU
 
 An alert is a new node per attempt, so a second identical failure is read again.
 
+After a lost Undo the card's name may be out of date, so its form opens as one whose answer was lost:
+Save always sends, and Cancel is a full load.
+
 **Widths.** The card's content is 294px at 360px and 145px at 195px (200% text on a 390px phone). Save name
 and Cancel take about 159px: one row at 360px, two at 195px. Every line with a name wraps.
 

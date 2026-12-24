@@ -60,7 +60,13 @@ type OpenForm = {
   /** An answer was lost, so the name may have been written. */
   unknown: boolean;
 };
-type Undo = { id: string; from: string; to: string };
+type Undo = {
+  id: string;
+  from: string;
+  to: string;
+  /** An Undo's answer was lost, so the name on the card may already be the old one. */
+  unknown?: boolean;
+};
 /** The line above the list: with Undo, or a refusal that takes the focus itself. */
 type Line = { text: string; undo: Undo | null; takesFocus: boolean };
 const GONE_LINE: Line = { text: RENAME_COPY.notFound, undo: null, takesFocus: true };
@@ -201,7 +207,8 @@ export function ItemList({
         value: seenName,
         error: null,
         failed: null,
-        unknown: false,
+        // So Save asks the server even with nothing changed, and Cancel loads the page.
+        unknown: line?.undo?.id === item.publicId && line.undo.unknown === true,
       });
     });
     focusField(fieldRef.current);
@@ -283,7 +290,7 @@ export function ItemList({
     }
   };
 
-  const undo = async ({ id, from, to }: Undo) => {
+  const undo = async ({ id, from, to, unknown }: Undo) => {
     if (othersInert || inFlight.current || !canLeaveForm()) return;
     setForm(null);
     const result = await send({ movementPublicId: id, name: to, seenName: from });
@@ -300,7 +307,7 @@ export function ItemList({
       const text = result ? RENAME_COPY.undoRetry : RENAME_COPY.undoLost;
       return closeTo(
         { target: UNDO_FOCUS, say: text },
-        { text, undo: { id, from, to }, takesFocus: false },
+        { text, undo: { id, from, to, unknown: unknown || !result }, takesFocus: false },
       );
     }
     if (result.reason === MOVEMENT_RENAME_REFUSAL.stale) {

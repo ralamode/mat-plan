@@ -352,6 +352,17 @@ describe('Undo', () => {
     expect(region()).toBe(message);
   });
 
+  it('🔴 after a lost answer, the same name in that card’s form is still sent', async () => {
+    const { rename } = await undoThen('lost');
+    const calls = rename.mock.calls.length;
+    open('Porch Jump');
+    save();
+    expect(rename).toHaveBeenCalledTimes(calls + 1);
+    expect(rename).toHaveBeenLastCalledWith(
+      expect.objectContaining({ name: 'Porch Jump', seenName: 'Porch Jump' }),
+    );
+  });
+
   it.each([
     [
       { ok: false, reason: 'name_taken', conflictName: 'Porch Jumps' } as const,
