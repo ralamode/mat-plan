@@ -742,7 +742,7 @@ gantt
   Two weeks of use, then the feedback check-in         :        use, after inv, 14d
   G2 spec                                              :done,    g2s, 2026-12-23, 1d
   F0 - the contract and the prototype (11-12 PRs)      :        gf0, after g2s, 4d
-  S1 - a streak number on Today (13-16 PRs)            :        gs1, after gf0 use, 5d
+  S1 - a streak number on Today (20 PRs)               :        gs1, after gf0 use, 7d
   S2 - excuse, settle, explain (12-14 PRs)             :        gs2, after gs1 stu, 5d
   S3 - History and corrections (15-20 PRs)             :        gs3, after gs2, 6d
   S4 - Progress (8-11 PRs)                             :        gs4, after gs2, 4d
