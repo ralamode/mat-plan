@@ -41,7 +41,7 @@ is kept as written: read it as a group, and as an athlete aged 13–17.
 
 ## Decisions
 
-**Made (Ray, 2026-09-30):**
+**Made (maintainer, 2026-09-30):**
 
 | Decision         | Choice                     | Consequence                                                                                                                                                                                                                                                                                          |
 | ---------------- | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -98,6 +98,8 @@ until Beta 1.** _"No one will use the app in this stage, until we can program ou
 - **The invite moves to Beta 1.** The chart's `invite family #1` node is Beta 1's first step, and the
   two-week check-in in "Beta 1" below now runs **on the first invited family, on Beta 1**, before
   widening to 3–5.
+  ⚠️ _Changed 2026-12-24 (maintainer):_ the invite is no longer the first step and has no date, and the
+  two weeks run on the maintainer's own household, beside G2's build.
 - **`ONB-2` moves to Beta 1** with the invite it existed for: its job is that a stranger's first day
   is not the maintainer's program. Its dose sign-off waits with it.
 
@@ -628,11 +630,15 @@ _Started 2026-12-01 (maintainer)._ **This chart is Beta 1's canonical progress c
 embeds it in its description per AGENTS.md → "Milestone PRs also embed a progress chart", with its
 own bar marked `active` and `(this PR #NNN)` appended to that bar's label, in the description's copy
 only: a Gantt chart has no `style` line, so the label is the only highlight a reader sees, and this
-file's chart never carries a PR number. **Dates are forecasts, not commitments.** They come from measured pace:
+file's chart never carries a PR number. **Dates are forecasts, not commitments.** _Redrawn 2026-12-24_ from measured pace:
 
-- the contract owner alone ships about 3–5 PRs a day;
-- several lanes together have shipped 25–60 a day;
-- one migration can be unapplied on `main` at a time.
+- all lanes together merged about 16 PRs a day over the last two weeks (231 from Dec 10 to 23);
+- one migration can be unapplied on `main` at a time, and five were applied in those two weeks.
+
+⚠️ **The migrations are the chart's weakest forecast.** Chunk 1 has seven left (counting (h)–(i) and
+(l)–(m) as one each), chunk 7 has five, and G2's spec counts 15 to 17. The chart puts those 27 to 29
+into about three weeks, against five in the last two. If that pace doesn't rise, S1 to S7 and the
+widening slip.
 
 **Who edits the chart** (so that it is not a file every lane edits, `parallel-work.md` gate 6):
 
@@ -673,85 +679,91 @@ gantt
   PR 10 0e-ii board, ranges, RG register               :done,   c10, after c06 c07 c08, 1d
   PR 11 0e-i and 0f - the freeze                       :done,   c11, after c03 c09 c10, 1d
   PR 13 0e-iii - the freeze's fixes                    :done,   c13, after c10, 1d
-  Contract frozen (Gate A)                             :milestone, ga, after c11 c13, 0d
+  Contract frozen (Gate A)                             :done, milestone, ga, 2026-12-09, 0d
 
   section Ops and performance
-  OPS-3 restore drill (tool built, maintainer drills)  :active, ops3, after lanes, 7d
-  PRIV-3 2b, 3 and 3b - lane O                         :        priv3, after lanes, 4d
-  OSS-1 ref scan - lane O                              :        oss1, after lanes, 2d
-  Maintainer - live Clerk email read (A3)              :done,   clerk, after lanes, 1d
-  PERF-3 finished, then the gym re-measure             :        perf, 2026-12-01, 5d
+  OPS-3 - the restore tool                             :done,   ops3t, 2026-12-09, 2d
+  OPS-3 - the maintainer's restore drill               :active, ops3, after ops3t, 20d
+  PRIV-3 2b, 3 and 3b - lane O                         :done,   priv3, 2026-12-04, 7d
+  OSS-1 ref scan - built, the maintainer's sign-off left :active, oss1, 2026-12-08, 23d
+  Maintainer - live Clerk email read (A3)              :done,   clerk, 2026-12-01, 1d
+  PERF-3 - the faster tick                             :done,   perf, 2026-11-26, 5d
+  PERF-3 - the maintainer's gym re-measure             :active, gym, after perf, 30d
 
-  section G1a - the invite
+  section G1a - the first release
   Maintainer confirms The Daily Five                   :done,   d5, 2026-12-01, 1d
-  Lane B - privacy inventory, the missing columns      :done,   inv1a, after lanes, 2d
-  Lane O - O4's inventory test                         :active, o4, after lanes inv1a, 1d
-  O4's test is on main                                 :milestone, o4m, after o4, 0d
-  Lane O - O5's runbook entries, one PR                :done,   o5r, after lanes, 2d
-  O5's runbook entries are on main                     :milestone, o5m, after o5r, 0d
-  Chunk 1 - migration (a), seen applied                :done,   ma, after ga o4m, 1d
-  Chunk 1 - migration (d), admissions                  :done,   md, after ma, 1d
-  Chunk 1 - migration (b)                              :done,   mb, after md, 1d
-  Chunk 1 - migration (c)                              :active, mc, after mb o5m priv3, 1d
-  Chunk 2 - the thin slice (slice 1)                   :done,   ts, after ma, 2d
-  Chunk 2w - household setup writer (slice 2)          :crit,   w2h, after ts md, 1d
+  Lane B - privacy inventory, the missing columns      :done,   inv1a, 2026-12-01, 1d
+  Lane O - O4's inventory test                         :done,   o4, 2026-12-05, 1d
+  Lane O - O5's runbook entries, one PR                :done,   o5r, 2026-12-03, 1d
+  Lane O - O3's test                                   :done,   o3t, 2026-12-03, 1d
+  Lane O - documents and tests that need no contract   :done,   o0, 2026-12-01, 3d
+  Chunk 1 - migration (a), seen applied                :done,   ma, 2026-12-10, 1d
+  Chunk 1 - migration (d), admissions                  :done,   md, 2026-12-11, 1d
+  Chunk 1 - migration (b)                              :done,   mb, 2026-12-15, 1d
+  Chunk 1 - migration (c)                              :done,   mc, 2026-12-17, 1d
+  Chunk 2 - the thin slice (slice 1)                   :done,   ts, 2026-12-12, 3d
   PURGE-1 plan - the scheduled purge                   :done,   pg1p, 2026-12-11, 1d
-  Lane O - setup and not-linked-yet screens (5a)       :crit, active, o5, after ga lanes, 4d
-  Slice 2 - the contract owner's integration PR        :crit,   s2i, after w2h o5 a13t, 12h
-  Contract owner - e2e admission seam (lane O's O-7)   :crit,   seam, after w2h, 12h
-  Lane O - O3's test                                   :active, o3t, after lanes, 1d
-  Slice 2 - lane O's e2e over the live screens         :crit,   s2e, after s2i seam, 12h
-  Signing in with an invite creates a household        :milestone, hh, after s2e o3t, 0d
-  Chunk 2w - days writers (slice 3)                    :        w2d, after s2i mc, 2d
+  Lane O - the setup screen (5a)                       :done,   o5, 2026-12-10, 1d
+  Lane O - the starter screen, preview only (5a)       :done,   o5s, 2026-12-10, 1d
+  Chunk 2w - household setup writer (slice 2)          :done,   w2h, 2026-12-16, 2d
+  13+ - the direction's docs record                    :done,   a13d, 2026-12-17, 1d
+  13+ - deletion and restore confirmed without a form  :done,   a13e, 2026-12-17, 1d
+  13+ - notice and data inventory                      :done,   a13n, 2026-12-17, 1d
+  13+ - screen copy, Group and Admin                   :done,   a13c, 2026-12-18, 1d
+  13+ - migration, the tick's version and time         :done,   a13m, 2026-12-21, 1d
+  13+ - the setup tick, with the setup screen          :done,   a13t, 2026-12-23, 1d
+  Slice 2 - the setup screen goes live                 :done,   s2i, 2026-12-23, 1d
+  13+ - create-household refuses, after the tick       :active, a13r, after s2i, 5d
+  Contract owner - e2e admission seam (lane O's O-7)   :        seam, 2026-12-26, 1d
+  Slice 2 - lane O's e2e over the live screens         :        s2e, after seam, 1d
+  Signing in with an invite creates a household, proved end to end :milestone, hh, after s2e o3t, 0d
+  Prescribed-weight check - the contract owner's shape :active, pwc, 2026-12-23, 3d
+  Chunk 9 - prescribed-weight check (P8, P9, P10)      :active, pw, 2026-12-23, 7d
+  Chunk 2w - dated weekdays and moves (slice 3)        :crit,   w2d, 2026-12-26, 2d
   Chunk 2w - extras (slice 4)                          :        w2x, after w2d, 1d
-  Chunk 2w - starter writer (slice 5)                  :        w2s, after w2x me d5, 1d
-  13+ - the direction's docs record                    :active, a13d, 2026-12-17, 1d
-  13+ - deletion and restore confirmed without a form  :        a13e, after a13d, 1d
-  13+ - notice and data inventory                      :        a13n, after a13e, 1d
-  13+ - migration, the tick's version and time         :active, a13m, after a13d mc, 1d
-  Chunk 1 - migration (e)                              :        me, after a13m c03, 1d
-  13+ - screen copy, Group and Admin                   :        a13c, after a13n a13m, 1d
-  13+ - the setup tick, with the setup screen          :done,   a13t, after a13n a13m o5, 1d
-  13+ - create-household refuses, after the tick       :        a13r, after a13t, 12h
-  Chunk 1 - migrations (f) to (k), behind the writers  :        m1b, after w2d w2x me a13m, 3d
-  Chunk 1 - migrations (l) and (m), if adopted         :        mlm, after m1b, 1d
-  Lane L - the day page, two seats (3a)                :active, l3, after ga lanes, 8d
-  Lane P - the programs pages (4a)                     :active, p4, after ga lanes, 8d
-  Lane O - documents and tests that need no contract   :active, o0, after lanes, 4d
-  Lane O - the starter screen (5a)                     :        o5s, after o5, 4d
-  Prescribed-weight check - the contract owner's shape :        pwc, after s2i, 1d
-  Chunk 9 - prescribed-weight check (P8, P9, P10)      :        pw, after pwc, 3d
-  Chunk 6 - the invite week                            :crit,   iw, after w2s mlm l3 p4 o0 o5s hh a13c a13t a13r pw, 7d
-  Invite family 1                                      :milestone, inv, after iw ops3 clerk, 0d
+  Chunk 1 - migration (e)                              :crit,   me, after w2d, 1d
+  Chunk 2w - the starter goes live (slice 5)           :        w2s, after w2x me d5, 1d
+  Chunk 1 - migrations (f) to (i)                      :crit,   m1f, after w2d me, 3d
+  Chunk 2w - Change days (slice 3)                     :crit,   w2c, after m1f, 1d
+  Chunk 1 - migrations (j) and (k), behind the writers :        m1j, after w2c w2x w2s, 2d
+  Chunk 1 - migrations (l) and (m), if adopted         :        mlm, after m1j, 1d
+  Lane L - the day page, e2e left (3a)                 :active, l3, 2026-12-10, 19d
+  Lane P - the programs pages, e2e left (4a)           :active, p4, 2026-12-10, 23d
+  Chunk 6 - the maintainer's household uses G1a for a week :    iw, after w2s w2c mlm l3 p4 o0 o5s hh a13c a13t a13r pw, 7d
 
-  section After the invite - from MANUAL-1
-  Admit screen - core, operator gate, screen (3 PRs)   :        adm, after inv, 4d
-  Deletion asked in the app - DEL-1 (7 PRs)            :        del, after inv, 8d
-  JOIN-1 PR 0 - the recent-sign-in check               :        stu, after s2i, 1d
-  Second adult joins - JOIN-1 PRs 1 to 6 (from G2)     :        join, after inv stu, 8d
-  Household rename, the name shown (2 PRs)             :        ren, after inv, 2d
-  PURGE-1 PR 1 - the scheduler                         :        pg1, after inv, 2d
+  section From MANUAL-1
+  JOIN-1 PR 0 - the recent-sign-in check               :done,   stu, 2026-12-23, 1d
+  Second adult joins - JOIN-1 PRs 1 to 6 (from G2)     :        join, after a13r stu, 4d
+  Admit screen - core, operator gate, screen (3 PRs)   :        adm, after join, 2d
+  Household rename, the name shown (2 PRs)             :        ren, after join, 1d
+  Deletion asked in the app - DEL-1 (7 PRs)            :        del, after ren stu, 4d
+  PURGE-1 PR 1 - the scheduler                         :        pg1, after join, 1d
 
   section G1b - the weight work
-  Chunk 7 - G1b migrations                             :        m7, after mlm, 4d
-  G1b shapes and fixtures for the lanes                :        g1f, after m7, 2d
-  Chunk 8 - catalog                                    :        cat, after m7, 4d
-  Chunk 9 - weights screens                            :        wt, after cat g1f, 7d
+  Chunk 7 - G1b migrations                             :        m7, after mlm, 5d
+  G1b shapes and fixtures for the lanes                :        g1f, after m7, 1d
+  Chunk 8 - catalog, fixes reach a live database       :active, cat1, 2026-12-23, 6d
+  Chunk 8 - catalog, the other five PRs                :        cat, after m7 cat1, 2d
+  Chunk 9 - weights screens                            :        wt, after cat g1f pw, 4d
 
   section G2 - 3-5 groups
-  Two weeks of use, then the feedback check-in         :        use, after inv, 14d
-  G2 spec                                              :done,    g2s, 2026-12-23, 1d
-  F0 - the contract and the prototype (11-12 PRs)      :        gf0, after g2s, 4d
-  S1 - a streak number on Today (20 PRs)               :        gs1, after gf0 use, 7d
-  S2 - excuse, settle, explain (12-14 PRs)             :        gs2, after gs1 stu, 5d
-  S3 - History and corrections (15-20 PRs)             :        gs3, after gs2, 6d
-  S4 - Progress (8-11 PRs)                             :        gs4, after gs2, 4d
-  S5 - Last time and the note (5-7 PRs)                :        gs5, after gs2, 3d
-  S6 - programs (25-31 PRs)                            :        gs6, after gs1, 10d
-  S7 - groups and roles (9-13 PRs)                     :        gs7, after gs2 join del, 4d
-  X - drills, measurements, evidence (5-6 PRs)         :        gx, after gs3 gs4 gs5 gs6 gs7, 4d
-  The maintainer's group uses it for a week            :        gwk, after gx, 7d
-  Widen to 3-5 groups                                  :milestone, wide, after gwk adm, 0d
+  G2 spec                                              :done,   g2s, 2026-12-23, 1d
+  F0 - decision records and each screen's prototype    :active, gfd, after g2s, 5d
+  One prototype of all of G2, on a phone               :crit, active, gp, 2026-12-24, 4d
+  The maintainer clicks through it and confirms        :crit,   gok, after gp, 2d
+  F0 - the shapes and the vectors (5 PRs)              :crit,   gf0, after gok gfd, 2d
+  S1 - a streak number on Today (20 PRs)               :crit,   gs1, after gf0 w2c, 4d
+  S2 - excuse, settle, explain (12-14 PRs)             :crit,   gs2, after gs1 stu, 3d
+  S3 - History and corrections (15-20 PRs)             :crit,   gs3, after gs2, 3d
+  S4 - Progress (8-11 PRs)                             :        gs4, after gs2, 2d
+  S5 - Last time and the note (5-7 PRs)                :        gs5, after gs2, 1d
+  S6 - programs (25-31 PRs)                            :crit,   gs6, after gs1, 6d
+  S7 - groups and roles (9-13 PRs)                     :        gs7, after gs2 join del, 2d
+  X - drills, measurements, evidence (5-6 PRs)         :crit,   gx, after gs3 gs4 gs5 gs6 gs7, 2d
+  Two weeks of use by the maintainer's household       :        use, after w2s w2c mlm l3 p4 o0 o5s hh a13c a13t a13r pw, 14d
+  Invite family 1 - no date set, drawn at its earliest :milestone, inv, after iw ops3 clerk join adm del gx, 0d
+  The maintainer's group uses it for a week            :crit,   gwk, after gx, 7d
+  Widen to 3-5 groups                                  :milestone, wide, after gwk use adm inv, 0d
 ```
 
 **How to read and update it:**
@@ -762,33 +774,27 @@ gantt
   - `crit`: on the critical path, or a gate held by the maintainer.
 - **Dependencies are `after`,** so moving one bar's dates moves everything behind it. Every `after`
   names a bar above it. Chunk 0's are its plan's table (§ The PRs), edge for edge.
-- **The migration queue is one serial queue, drawn as eight bars and then chunk 7,** because its
-  letters wait on different things. Its order is (a), (d), (b), (c), then the 13+ tick's
-  migration (`a13m`, 2026-12-16, [plan](../plans/beta1-audience-13-plus-statement.md)), then (e), then (f) to (k)
-  (`a13m` moved ahead of (e) on 2026-12-18, because (e) is held for the alignment): (d) moved up so that
-  household setup can be slice 2. (a) waits for O4's test, which every later migration PR edits.
-  (c) waits for lane O's runbook entries, because it edits the same file. The thin slice waits for
-  (a) alone, and each writer bar for its own letters. Letters (f) to (k) wait for the writers.
-  Chunk 7 follows the last G1a letter, so the queue never runs two at once.
-- **"Signing in with an invite creates a household" is slice 2 closed.** Its writer waits for the
-  thin slice and for (d), and for nothing of the starter's. Lane O's setup screen goes live at its
-  Gate B, in two bars with two owners:
-  - **the integration PR is the contract owner's, and it takes the next slot in the writer queue.**
-    The days writer starts after it, never beside it: integration runs between the writer queue's
-    PRs. If lane O's screens are late, the days writer waits with it. That is what household first
-    means;
-  - **lane O's e2e over the live screens** then runs beside the days writer, in lane O's own file.
+- **A `done` bar carries the date its work merged,** so it no longer moves with the bars before it.
+- **The migration queue is one serial queue.** Its order is (a), (d), (b), (c), then the 13+ tick's
+  migration (`a13m`, [plan](../plans/beta1-audience-13-plus-statement.md)), all applied, then (e),
+  then (f) to (m), then chunk 7. (e) is still held for the alignment, so its date is the least
+  certain on the critical path. (f) to (i) come after the writer that dates weekdays, and Change days
+  comes after them, so they are drawn apart from (j) and (k), which wait for every writer. G2's
+  migrations join the same queue; the chart can't draw one queue shared by two sections.
+- **"Signing in with an invite creates a household" is slice 2.** The writer, the 13+ tick and the
+  setup screen are live (2026-12-23). The milestone still waits for its proof in a browser: the
+  contract owner's test-only sign-in for an adult with no household, then lane O's e2e over it.
 - **What the milestone rests on,** each a named test or a seen result:
   - O1's refusals, O3's test and O4's test green on `main`;
   - the A3 probe answered yes (lane O's plan, before Gate A; the chart does not draw it);
   - migration (d) seen applied, and the setup case green on both runners;
-  - the integration PR merged, and lane O's e2e green on the live setup screen.
+  - the integration PR merged (done), and lane O's e2e green on the live setup screen (not built).
 - **The milestone proves the capability, with a test admission.** It is not leave to invite the
   first family. That still waits for every launch gate, among them O5's checklist and the 13+
   tick at setup, which replaced the signed form on 2026-12-16 (spec D18).
 - **(l) and (m) are drawn as adopted.** If chunk 1's plan adopts the EXCLUDE, they are part of
-  slice 3 and the invite week waits for them. If it does not, they do not exist: the bar is deleted,
-  and what named it names (f) to (k).
+  slice 3 and chunk 6 waits for them. If it does not, they do not exist: the bar is deleted,
+  and what named it names (j) and (k).
 - **The writer bars are one builder's queue,** drawn in the order
   [§ Lanes for Beta 1](#lanes-for-beta-1-vertical-slicing) proposes.
 - **The lane bars are that section's.** L, P and O stay. A lane's screens start at the spec's Gate
@@ -796,38 +802,42 @@ gantt
 - **Only slice 2's going live is drawn,** because a milestone hangs on it. Every slice closes the
   same way, at its own Gate B, inside these bars: its integration PR takes a slot in the writer
   queue, and its lane's e2e follows. So there is no integration bar at the end.
-- **The invite waits for every gate it has:** the writers, the migrations, all three lanes and lane
-  O's documents, the 13+ direction's bars (spec § Delta 10), then the invite week, the `OPS-3`
-  drill and The Daily Five. ⚠️ _Added 2026-12-23 (maintainer):_ it also waits for chunk 9's check on
-  a prescribed weight, taken ahead of the rest of G1b. Saving a weight, putting an athlete on a
-  program and restoring an archived athlete each ask the adult to confirm a weight far above that
-  athlete's usual; the last two also name an athlete with no history to compare. It needs the
-  contract owner's shape and none of chunk 7's columns, and its bar includes the writers behind it. ⚠️ _Changed
-  2026-12-16:_ `PURGE-1`'s job left the invite's path; its PR 2 is dropped and PR 1 follows the
-  invite (spec § Delta 9).
-- **"After the invite" is what `MANUAL-1` moved into Beta 1** (maintainer, 2026-12-16; spec
-  § Delta 9). The widening waits for the Admit screen and deletion asked in the app, and, as gate
-  2's exit box "A second adult joins by invitation" already had it, for the second adult's join.
-  Nothing waits for the household rename or `PURGE-1`'s scheduler. The rename, `DEL-1`'s household
-  screen and the join's screen share lane O's settings surface: they run there one after another,
-  and the chart draws each at its earliest start. The
-  first of the Admit screen and the join to start re-hosts the admit core that both need; the chart
-  cannot draw "whichever is first", so both start at the invite. The join is
-  [`JOIN-1`](../plan.md#join-1), planned on 2026-12-23 in seven PRs ([plan](../plans/beta1-join.md)).
-  Its PR 0, the recent-sign-in check, goes first and waits for nothing; the chart draws it at the
-  next free slot. The Admit screen's PR 2 and `DEL-1` use the same check.
+- **The first invite has no date** _(maintainer, 2026-12-24)_. No family outside the maintainer's own
+  household is admitted until a good part of the `MANUAL-1` work and Beta 1's features are done.
+  Until then the household is the only user. The chart draws the invite at its earliest, after the
+  join, the Admit screen, `DEL-1` and G2's build; how much of that is enough is the maintainer's
+  call. It also keeps the gates it had: the writers, the migrations, the lanes, the 13+ direction's
+  bars (spec § Delta 10), chunk 6's week, the `OPS-3` drill, The Daily Five, and chunk 9's check on a
+  prescribed weight _(maintainer, 2026-12-23)_. That check asks the adult to confirm a weight far
+  above an athlete's usual when a workout is saved, an athlete is put on a program or an archived
+  athlete is restored. It needs the contract owner's shape and none of chunk 7's columns, and its bar
+  includes the writers behind it.
+- **"From MANUAL-1" is what [`MANUAL-1`](../specs/manual-1-what-is-still-done-by-hand.md) moved into
+  Beta 1** _(maintainer, 2026-12-16; spec § Delta 9)_. ⚠️ _Changed 2026-12-24:_ it was drawn after the
+  invite and now comes before it. The widening still waits for the Admit screen, `DEL-1` and the
+  second adult's join, and for neither the rename nor `PURGE-1`'s scheduler. The join
+  ([`JOIN-1`](../plan.md#join-1), [plan](../plans/beta1-join.md)) is drawn first: G2's S7 needs it, and it
+  re-hosts the admit core the Admit screen reuses. The rename, `DEL-1`'s household screen and the
+  join's screen share lane O's settings surface, so they are drawn one after another. The
+  recent-sign-in check, `JOIN-1`'s PR 0, is on `main`.
 - **G1b and G2 hold nothing of each other's** (spec § Delta 2). No G2 bar waits for a G1b bar, and
   none the other way: each is drawn at its own earliest start. Where chunk 9 and a G2 bar overlap on
   a surface they share, the order book runs them one after the other, whichever is ready first.
   That order is a forecast in [§ Lanes for Beta 1](#g1b-and-g2-on-the-same-surfaces), never a
   dependency here.
 - **G2's bars are the chunks of [its spec](../specs/beta-1-g2-three-to-five-groups.md#chunks-and-order),** approved at 103 to 130 PRs
-  _(maintainer, 2026-12-23)_; S1 is now planned at 20, which makes it 110 to 134. F0, the contract, may start before the invite. Building starts at S1,
-  after the invited family's two weeks of use and an explicit decision to widen. S2 also needs
-  `JOIN-1`'s recent-sign-in check, and S7 needs the join and `DEL-1`. Each bar is drawn at its earliest
-  start and about three PRs a day. About two thirds of the PRs share the contract owner's queue or
-  the migrations', so where bars overlap the dates are the earliest possible, not a forecast of
-  both. S4 is drawn whole after S2, which its report needs; the rest of it can start sooner.
+  _(maintainer, 2026-12-23)_; S1 is now planned at 20, which makes it 110 to 134.
+  ⚠️ _Changed 2026-12-24 (maintainer):_ the build starts once the maintainer has clicked through one
+  prototype of all of G2 and confirmed it. It no longer waits for the two weeks of use, whose
+  findings land during the build as new answers or rows. The cost is possible rework on slices
+  already built. S1 also needs chunk 2w's move and Change days writers, so those and the migrations
+  before them are on the critical path. S2 needs `JOIN-1`'s recent-sign-in check, and S7 needs the
+  join and `DEL-1`. S4 is drawn whole after S2, which its report needs; the rest of it can start
+  sooner. S5 is drawn whole after S2 too, but its note ships only once S3's deleting and permanent
+  erasing work in production _(maintainer, 2026-12-24)_. About two thirds of the PRs share the contract owner's queue or the migrations', so where
+  bars overlap the dates are the earliest possible.
+- **Two bars are calendar time and keep their length:** the household's two weeks of use, whose first
+  week is chunk 6's, and the maintainer's group's week before the widening.
 
 _Replaced 2026-11-30._ An ordering list written here on 2026-11-14 put Beta 1's rows in six groups.
 The G1 spec, signed off on 2026-11-30, re-cut all of it, so the list is gone;
@@ -840,9 +850,9 @@ The G1 spec, signed off on 2026-11-30, re-cut all of it, so the list is gone;
 - **When:** the chart above.
 
 **Gate 2, 3 to 5 groups, is specified** in [its own spec](../specs/beta-1-g2-three-to-five-groups.md), approved at 103 to 130 PRs
-_(maintainer, 2026-12-23)_, now 110 to 134 with S1 planned at 20, and not built. The family invited at G1a uses the app for two weeks,
-and the maintainer's read of their feedback decides the widening. That check-in is a step, not an
-afterthought: it is the reason for the beta.
+_(maintainer, 2026-12-23)_, now 110 to 134 with S1 planned at 20, and not built.
+⚠️ _Changed 2026-12-24 (maintainer):_ the two weeks of use are the maintainer's own household's, and they run beside G2's build instead of before it. The maintainer still reads the
+feedback before widening.
 
 **What the old list named, and where it is now:**
 
@@ -850,14 +860,14 @@ afterthought: it is the reason for the beta.
   [`BETA1-G1`](../plan.md#beta1-g1) row).
 - **Given to gate 2 by the spec's § Out of scope:** streaks and excused days (`MOT-1`), the history
   feed (the old list's `FEED-0`), in-app invites with roles and confirm-it's-you (⚠️ the join,
-  revoke and step-up on invite moved to just after the invite, 2026-12-16), rotation, program copy
+  revoke and step-up on invite moved out of gate 2, 2026-12-16), rotation, program copy
   and archive (`CLONE-1`'s remainder, `RETIRE-1`), the item note, "Last time", and the audit table.
   `HIST-1` stays deferred (spec § Delta 1).
 - **Placed by nothing yet:** `PICK-1` PR 4, structured worn load (`GAP-3` PR 4b), `SCHED-1` 1b, 1d
   and 1e, `ASSIGN-READ`, `V1-22` A4-3c, A4-4 and chunk 3's verdict, `PROGS-1`, `PROGS-2`, `TGT-1`,
   changing a superset mid-workout, `ITEM-1` with `ACT-1`, `V1-16`, `CAT-4`, `CAT-5`, `PROF-1`'s
   rename and archive, `V1-24`'s in-place corrections and client-side Sentry. Self-serve deletion
-  (`DEL-1`) is placed after the invite (spec § Delta 9). Some of these may have shipped in Beta 0
+  (`DEL-1`) is placed in "From MANUAL-1" (spec § Delta 9). Some of these may have shipped in Beta 0
   under another id; this PR did not check each one. Each keeps its row in [plan.md](../plan.md).
   ⚠️ _Changed 2026-12-23:_ G2's spec now gives each one a place, defers it or marks it done
   ([§ Scope register](../specs/beta-1-g2-three-to-five-groups.md#scope-register)). The older bullet list that sat under the
@@ -1161,11 +1171,11 @@ order ([§ Chunks and order](../specs/beta-1-g2-three-to-five-groups.md#chunks-a
 ([§ Lanes](../specs/beta-1-g2-three-to-five-groups.md#lanes)) and the size ([§ Sizing](../specs/beta-1-g2-three-to-five-groups.md#sizing)), so none of them is
 repeated here. It replaces the provisional order this section held. What matters to the lanes above:
 
-- **F0, G2's contract, is first,** and may run before the invite. Building starts after G1a has
-  passed with the invited family, its two weeks of use and an explicit decision to widen. G1b does
-  not hold it.
-- **The first slice a person sees is S1, a streak number on Today.** It is not a small one, at 13 to
-  16 PRs: the number is only right once every writer that can change a past day's plan records that
+- **F0, G2's contract, is first,** and may run before the invite. ⚠️ _Changed 2026-12-24 (maintainer):_
+  building starts once the maintainer has confirmed the one prototype of all of G2, not after two
+  weeks of use. G1b does not hold it.
+- **The first slice a person sees is S1, a streak number on Today.** It is not a small one, at 20
+  PRs: the number is only right once every writer that can change a past day's plan records that
   day first. The calendar comes in S2, and Progress in S4.
 - **A move is not an excuse,** and streaks count forward from a group's tracking start, which is set
   last in S1.
@@ -1236,6 +1246,8 @@ its O5 checklist, the invite week, and the two weeks of use._
 - [ ] The spec's criteria marked G1a are green, and every item of its O5 checklist is done. The
       spec holds that list; it is not copied here.
 - [ ] The maintainer's household has run the G1a build for a week (the spec's chunk 6).
+- [ ] A good part of the `MANUAL-1` work and Beta 1's features are done, on the maintainer's word.
+      ⚠️ _Added 2026-12-24 (maintainer)._
 
 **Gate 1b, the weight work,** gates neither the invite nor gate 2 (spec § Delta 2), except its check
 on a prescribed weight, which the invite waits for (maintainer, 2026-12-23). Its other criteria are
@@ -1245,8 +1257,9 @@ checked at its own release.
 has evidence and its [§ Launch and rollback](../specs/beta-1-g2-three-to-five-groups.md#launch-and-rollback) conditions to widen hold. The
 list below came first, and stays as the short form:
 
-- [ ] The invited family has used the app for two weeks, and the maintainer has read their feedback
-      and decided to widen.
+- [ ] The app has had two weeks of use, and the maintainer has read the feedback and decided to
+      widen. ⚠️ _Changed 2026-12-24 (maintainer):_ the two weeks are the maintainer's own
+      household's, not an invited family's.
 - [ ] A household can edit its program and choose its days; streaks survive a rest day.
       ⚠️ _Changed 2026-11-30:_ each athlete's own days are G1a (P1). The streak is G2: first one
       number per athlete on the day page, counted from the day G2 ships.

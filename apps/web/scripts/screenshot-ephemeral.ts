@@ -515,6 +515,8 @@ const STATES = {
   'unhydrated-restore-failed': seedArchivedAthlete,
   // The setup screen after a save that failed: the message below Create (see INTERACTIONS).
   'setup-save-failed': null,
+  // The same failure met while typing the name: the line under the field (see INTERACTIONS).
+  'setup-save-failed-typing': null,
 } as const;
 type StateName = keyof typeof STATES;
 
@@ -1376,6 +1378,20 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await page.getByRole('checkbox').check();
     await page.getByRole('button', { name: ONBOARDING_COPY.setup.create, exact: true }).click();
     await page.getByText(ONBOARDING_COPY.setup.retry, { exact: true }).waitFor();
+  },
+  /**
+   * As above, but typing in the name when the answer arrives. One script step, because the preview's
+   * fake answers at once: the line under the name shows, and focus stays in the field.
+   */
+  'setup-save-failed-typing': async (page) => {
+    await page.getByRole('checkbox').check();
+    await page.evaluate(() => {
+      const form = document.querySelector('main form')!;
+      form.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+      form.querySelector<HTMLInputElement>('input[type="text"]')!.focus();
+      document.execCommand('insertText', false, 's');
+    });
+    await page.getByText(ONBOARDING_COPY.setup.retryAtName, { exact: true }).waitFor();
   },
 };
 
