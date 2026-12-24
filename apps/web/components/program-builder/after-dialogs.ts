@@ -7,7 +7,7 @@
  * once focus is back. A line that lands on its own (an answer from the server, a re-read) cannot
  * use the sheet's `onReturned`, so this watches the page instead.
  *
- * **The order a close takes** (`@radix-ui/react-focus-scope@1.3.1`, its unmount cleanup): the
+ * **The order a close takes** (`@radix-ui/react-focus-scope@1.3.4`, its unmount cleanup): the
  * dialog's node leaves the DOM at commit; `hideOthers` is undone in an effect cleanup; focus goes
  * back to the trigger, and `onReturned` runs, in a `setTimeout(0)` queued from another cleanup. A
  * frame can land before that timeout. So the hold is released only when no dialog is in the
@@ -20,7 +20,7 @@
  */
 
 const DIALOG = '[role="dialog"], [role="alertdialog"]';
-/** `hideOthers`' marker (the `aria-hidden` package's default `markerName`, which Radix uses). */
+/** `hideOthers`' marker (the default `markerName` in `@radix-ui/utils/aria-hidden`). */
 const HIDDEN = '[data-aria-hidden]';
 
 /**
