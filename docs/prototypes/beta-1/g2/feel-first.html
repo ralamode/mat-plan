@@ -2443,7 +2443,7 @@
       .join('')}
     <button type="button" class="tick" id="tick-${id}" aria-pressed="${Boolean(v)}" aria-label="Log ${esc(x.name)} set ${k + 1}" data-act="tick|${s.id}|${i}|${k}">✓</button></div>
     ${v?.late ? '<p class="tag">Added late</p>' : ''}${bad ? `<p class="err" id="e-${id}">${esc(bad.text)}</p>` : ''}
-    ${far ? `<div class="ask" id="far" tabindex="-1" role="group" aria-labelledby="far-t"><p id="far-t">Not logged yet. ${esc(far.text)}</p><div class="actions">${btn('Fix the number', `far-fix|${id}`)}${btn(`Save ${far.n} lb`, `far-save|${s.id}|${i}|${k}`)}</div></div>` : ''}${under(id)}</li>`;
+    ${far ? `<div class="ask" id="far" tabindex="-1" role="group" aria-labelledby="far-t"><p id="far-t">Not logged yet. ${esc(far.text)}</p><div class="actions">${btn(`Save ${far.n} lb`, `far-save|${s.id}|${i}|${k}`)}${btn('Fix the number', `far-fix|${id}`)}</div></div>` : ''}${under(id)}</li>`;
       }
       /* A deleted record keeps its place until it is erased: what it was, never its numbers or who deleted it. */
       const sameSession = (r, s) =>
@@ -3118,7 +3118,7 @@
                           const mine = own(o.who, key, x.id);
                           const ask = P.ask?.id === id ? P.ask : null;
                           return `<div class="stack-1">${field(id, `${name(o.who)}’s weight for ${x.name} (${x.each ? 'lb each' : 'lb'})`, mine ?? '', { mode: 'decimal', hint: last ? `Last logged: ${lb(last.load, x.name, Boolean(last.each))} on ${fmt(last.on)}` : 'No logged weight to compare with.' })}
-        ${ask ? `<div class="ask" id="ask" tabindex="-1" role="group" aria-labelledby="ask-t"><p id="ask-t">Not saved yet. ${esc(ask.text)}</p><div class="actions">${btn('Fix the number', `ask-fix|${id}`)}${btn(ask.keep, `ask-keep|${o.who}|${x.id}`)}</div></div>` : `<div class="tools">${btn('Save', `save-weight|${o.who}|${x.id}`, { id: `save-${id}`, aria: `Save ${name(o.who)}’s weight for ${x.name}` })}</div>`}${under(id)}</div>`;
+        ${ask ? `<div class="ask" id="ask" tabindex="-1" role="group" aria-labelledby="ask-t"><p id="ask-t">Not saved yet. ${esc(ask.text)}</p><div class="actions">${btn(ask.keep, `ask-keep|${o.who}|${x.id}`)}${btn('Fix the number', `ask-fix|${id}`)}</div></div>` : `<div class="tools">${btn('Save', `save-weight|${o.who}|${x.id}`, { id: `save-${id}`, aria: `Save ${name(o.who)}’s weight for ${x.name}` })}</div>`}${under(id)}</div>`;
                         })
                         .join('')
                     : '<p class="sm">No weight to set.</p>'
@@ -5231,6 +5231,23 @@
         b.parentElement.prepend(b);
         if (yes() === b) b.parentElement.append(b);
       }
+      /* Nor does a far-weight question's Save come to rest there, however long the second tap waits. The page
+   moves just far enough, up or down, whichever keeps more of the question on the screen. */
+      const NEAR = 24;
+      function clearSave(e) {
+        const save = $('.ask [data-act^="far-save"], .ask [data-act^="ask-keep"]');
+        if (!save || !e?.detail) return;
+        const at = save.getBoundingClientRect();
+        const near = (n, from, to) => n > from - NEAR && n < to + NEAR;
+        if (!near(e.clientX, at.left, at.right) || !near(e.clientY, at.top, at.bottom)) return;
+        const box = save.closest('.ask').getBoundingClientRect();
+        const cut = (by) =>
+          Math.max(0, $('#sbar').getBoundingClientRect().bottom - box.top + by) +
+          Math.max(0, box.bottom - by - innerHeight);
+        const up = at.bottom + NEAR + 1 - e.clientY;
+        const down = at.top - NEAR - 1 - e.clientY;
+        scrollBy(0, cut(up) <= cut(down) ? up : down);
+      }
       let spot_ = null;
       /* What a slow second tap would land on is covered: the result shows where the button was, for a moment. */
       const SPOT_MS = 2500;
@@ -5262,6 +5279,7 @@
         const was = under_();
         const on = atPoint(e)?.dataset.act;
         fn();
+        clearSave(e);
         change_(was, on, e);
         showSpot(e);
       };
