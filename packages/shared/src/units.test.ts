@@ -9,7 +9,10 @@ import { prescribedText } from './program/prescribed-text';
 import { QUANTITY_SLOT, QUANTITY_SLOT_ROWS, slotAcceptsDimension } from './quantity-slots';
 import {
   isPlainDecimal,
+  convertWeight,
   isWholeNumber,
+  LB_PER_KG,
+  MASS_UNITS,
   UNIT_CODES,
   unitsOfDimension,
   MASS_QUANTITY_CEILING,
@@ -239,5 +242,17 @@ describe('isWholeNumber: reps as a person types them', () => {
     '８',
   ])('refuses %j', (text) => {
     expect(isWholeNumber(text)).toBe(false);
+  });
+});
+
+describe('weights in two units', () => {
+  it('MASS_UNITS is every mass unit', () => {
+    expect([...MASS_UNITS]).toEqual(unitsOfDimension(UNIT_DIMENSION.mass));
+  });
+
+  it('converts by the one factor, unrounded, and leaves a weight in its own unit alone', () => {
+    expect(convertWeight(10, 'kg', 'lb')).toBe(10 * LB_PER_KG);
+    expect(convertWeight(10, 'lb', 'kg')).toBe(10 / LB_PER_KG);
+    expect(convertWeight(61.25, 'kg', 'kg')).toBe(61.25);
   });
 });
