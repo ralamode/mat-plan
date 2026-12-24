@@ -398,8 +398,13 @@ async function verifyLogsAndReads(): Promise<void> {
       .from(schema.activityTypes)
       .where(eq(schema.activityTypes.key, SEED_ACTIVITY_TYPE_KEYS.scLift));
 
-    const logged = await item(tx, a.scope, 'Garden Hopz');
+    // The older item is stored second, so its date and its id disagree about which comes first.
     const unused = await item(tx, a.scope, 'Yard Weave');
+    const logged = await item(tx, a.scope, 'Garden Hopz');
+    await tx
+      .update(schema.movements)
+      .set({ createdAt: new Date('2026-01-05T12:00:00Z') })
+      .where(eq(schema.movements.publicId, logged));
     await item(tx, b.scope, 'Porch Hold');
     const deleted = await item(tx, a.scope, 'Shed Climb');
     await tx
