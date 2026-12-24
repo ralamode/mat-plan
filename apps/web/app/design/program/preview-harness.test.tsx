@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  CHECK_WEIGHTS,
   CURRENT_AUDIENCE_STATEMENT_VERSION,
   newId,
   PROGRAM_REFUSAL,
@@ -378,6 +379,25 @@ describe('the preview harness', () => {
     expect(await changeDays('family-program')).toEqual({
       ok: false,
       reason: PROGRAM_REFUSAL.not_found,
+    });
+  });
+
+  it('gives the starter’s stand-in the long list of weights for Put on to ask about', async () => {
+    const program = VIEWS['starter-stand-in'];
+    render(<PreviewHarness screen="program" fixture="starter-stand-in" failNext={false} />);
+    const answer = await act(() =>
+      latest().actions.putOn!({
+        programPublicId: program.programPublicId,
+        profilePublicIds: program.candidates.slice(0, 2).map((c) => c.profilePublicId),
+        from: program.today,
+        weekdays: [1],
+        keptWeights: [],
+      }),
+    );
+    expect(answer).toEqual({
+      ok: false,
+      reason: CHECK_WEIGHTS,
+      weights: Array(16).fill(expect.anything()),
     });
   });
 

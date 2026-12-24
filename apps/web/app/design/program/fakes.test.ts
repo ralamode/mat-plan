@@ -34,6 +34,7 @@ import {
   type ProgramView,
   VALUE_ORIGIN,
   type ValueOrigins,
+  WEIGHT_OUTCOME,
 } from '@mat-plan/shared';
 import {
   adultProgramWithCopy,
@@ -86,7 +87,7 @@ import {
   type FakeSetupState,
 } from './fakes';
 import { catalogPickerOptions, pickerOptions } from './picker-options';
-import { EDITOR_WEIGHTS } from './preview-seeds';
+import { EDITOR_WEIGHTS, LONG_LIST_WEIGHTS } from './preview-seeds';
 
 /**
  * A library row for a test, under another name. 🔴 **Spread from a real one, never written out**:
@@ -1824,6 +1825,29 @@ describe('the fake ProgramActions: items and athletes', () => {
       expect(
         back.view().athletes.find((a) => a.profilePublicId === on.profilePublicId)!.lastDay,
       ).toBeNull();
+    });
+
+    it('🔴 the long list asks about sixteen weights for two athletes, then starts them', async () => {
+      const program = structuredClone(starterStandIn);
+      const { actions, view } = builder({ program, weights: LONG_LIST_WEIGHTS });
+      const two = program.candidates.slice(0, 2).map((c) => c.profilePublicId);
+      const start = onEveryDay({
+        programPublicId: program.programPublicId,
+        profilePublicIds: two,
+        from: FIXTURE_TODAY,
+      });
+      const asked = await actions.putOn({ ...start, keptWeights: [] });
+      if (asked.ok || asked.reason !== CHECK_WEIGHTS) throw new Error('it did not ask');
+      expect(asked.weights).toHaveLength(16);
+      // Every workout is on the list, and every weight names both athletes.
+      expect(new Set(asked.weights.map((w) => w.workoutPublicId)).size).toBe(4);
+      expect(asked.weights.every((w) => w.athletes.length === 2)).toBe(true);
+      expect(new Set(asked.weights.flatMap((w) => w.athletes.map((a) => a.outcome)))).toEqual(
+        new Set([WEIGHT_OUTCOME.far, WEIGHT_OUTCOME.no_history]),
+      );
+      const keptWeights = asked.weights.map(keptProgramWeight);
+      expect(await actions.putOn({ ...start, keptWeights })).toEqual({ ok: true });
+      expect(view().athletes.map((a) => a.profilePublicId)).toEqual(two);
     });
 
     it('a Put on without the list is not checked', async () => {
