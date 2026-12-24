@@ -57,7 +57,7 @@ const RENDERED: Record<keyof typeof WEIGH_IN_COPY, string[]> = {
     WEIGH_IN_COPY.checkNumber(
       w(KID.weight),
       w(KID.loss),
-      WEIGH_IN_COPY.refDay('Tue', w(KID.reference)),
+      WEIGH_IN_COPY.refDay('Tuesday’s', w(KID.reference)),
     ),
     WEIGH_IN_COPY.checkNumber(
       w(KID.weight),
@@ -65,7 +65,7 @@ const RENDERED: Record<keyof typeof WEIGH_IN_COPY, string[]> = {
       WEIGH_IN_COPY.refToday(w(KID.reference), REF_TIME),
     ),
   ],
-  refDay: [WEIGH_IN_COPY.refDay('Tue', w(KID.reference))],
+  refDay: [WEIGH_IN_COPY.refDay('Tuesday’s', w(KID.reference))],
   refToday: [
     WEIGH_IN_COPY.refToday(w(KID.reference)),
     WEIGH_IN_COPY.refToday(w(KID.reference), REF_TIME),
@@ -167,7 +167,7 @@ describe('the lines (L12 Simple, L13)', () => {
   it('reads as the prototype’s, the percentage dropped', () => {
     expect(RENDERED.since[1]).toBe('Since Tue: −0.4 lb (0.4 lb less)');
     expect(
-      WEIGH_IN_COPY.checkNumber('77.9 lb', '7 lb', WEIGH_IN_COPY.refDay('Tuesday', '70.9 lb')),
+      WEIGH_IN_COPY.checkNumber('77.9 lb', '7 lb', WEIGH_IN_COPY.refDay('Tuesday’s', '70.9 lb')),
     ).toBe('Check the number: 77.9 lb is 7 lb from Tuesday’s weigh-in, 70.9 lb.');
     expect(RENDERED.refToday[1]).toBe(`today’s earlier weigh-in at ${REF_TIME}, 70.9 lb`);
   });
