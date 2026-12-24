@@ -42,13 +42,13 @@ import { SetItem } from './set-table';
  */
 export const ItemCard = memo(function ItemCard({
   workout,
-  workoutKey,
+  cardKey,
   item,
   label,
   cardRef,
 }: {
   workout: DayWorkout;
-  workoutKey: string;
+  cardKey: string;
   item: DayItem;
   label: string | null;
   /** On the card's `<li>`: `useCollapse` hands focus on when the card goes. */
@@ -65,19 +65,13 @@ export const ItemCard = memo(function ItemCard({
   }
   if (hasSetRows(item.trackingType)) {
     return (
-      <SetItem
-        workout={workout}
-        workoutKey={workoutKey}
-        item={item}
-        label={label}
-        cardRef={cardRef}
-      />
+      <SetItem workout={workout} cardKey={cardKey} item={item} label={label} cardRef={cardRef} />
     );
   }
   return (
     <SingleItem
       workout={workout}
-      workoutKey={workoutKey}
+      cardKey={cardKey}
       item={item}
       row={row}
       label={label}
@@ -96,14 +90,14 @@ export const ItemCard = memo(function ItemCard({
  */
 function SingleItem({
   workout,
-  workoutKey,
+  cardKey,
   item,
   row,
   label,
   cardRef,
 }: {
   workout: DayWorkout;
-  workoutKey: string;
+  cardKey: string;
   item: DayItem;
   row: DayRow;
   label: string | null;
@@ -111,7 +105,7 @@ function SingleItem({
 }) {
   const fields = useRef<Partial<Record<RowField, HTMLInputElement | null>>>({});
   const tickRef = useRef<HTMLButtonElement>(null);
-  const r = useRow(workout, workoutKey, item, row);
+  const r = useRow(workout, cardKey, item, row);
   const errorId = useId();
   const rowId = useId();
   const change = useChange(r, item, row, rowId, tickRef);
