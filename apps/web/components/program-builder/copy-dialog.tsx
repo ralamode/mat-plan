@@ -102,10 +102,10 @@ export function CopyWorkout({
   const [nameError, setNameError] = useState<string | null>(null);
   // The other program that refused this copy's name: the Name field shows for it from then on.
   const [refusedIn, setRefusedIn] = useState<string | null>(null);
-  // Counts the server's name refusals; the effect below focuses the Name field after the render that
-  // adds it (a frame callback could run first and find no field). A counter, because a repeat
-  // refusal leaves `refusedIn` as it was, and `nameError` is also set by the checks made here.
-  const [nameRefusals, setNameRefusals] = useState(0);
+  // The field the server's last refusal is about; the effect below focuses it after the render that
+  // adds the Name field or enables To again (a frame callback could run first, and focus nothing).
+  // A new object for each refusal, so the same one twice moves focus twice.
+  const [refusedField, setRefusedField] = useState<{ id: string } | null>(null);
   const [message, setMessage] = useState('');
   // A `limit_reached` is said on To (the program, or a day of it, is full), as well as in the footer.
   const [toRefused, setToRefused] = useState(false);
@@ -124,8 +124,8 @@ export function CopyWorkout({
   const daysRef = useRef<HTMLFieldSetElement>(null);
 
   useEffect(() => {
-    if (nameRefusals > 0) focusField(document.getElementById(NAME_ID));
-  }, [nameRefusals]);
+    if (refusedField) focusField(document.getElementById(refusedField.id));
+  }, [refusedField]);
 
   /** The label for a program: this program's slot label, or none (another program's slots differ). */
   const prefillFor = (programId: string) =>
@@ -208,7 +208,7 @@ export function CopyWorkout({
     }
   }
 
-  async function copy() {
+  async function copy(submitter: HTMLElement | null) {
     if (!workout || pending) return;
     if (!target) {
       setMessage(COPY_COPY.chooseFirst);
@@ -234,6 +234,9 @@ export function CopyWorkout({
     const weekdays = MONDAY_FIRST.filter((d) => days.has(d) && !full.has(d));
     const skipped = MONDAY_FIRST.filter((d) => days.has(d) && full.has(d));
     const mine = begin();
+    // To is disabled while this is sent, and would drop the focus it still has where a tap does not
+    // focus a button (Safari).
+    if (document.activeElement?.id === TO_ID) submitter?.focus();
     setPending(true);
     setMessage('');
     // Cleared, so the same refusal again is a new alert and is heard again.
@@ -261,14 +264,14 @@ export function CopyWorkout({
           }),
         );
         setToRefused(true);
-        requestAnimationFrame(() => focusField(document.getElementById(TO_ID)));
+        setRefusedField({ id: TO_ID });
         return;
       }
       if (result.reason === PROGRAM_REFUSAL.name_taken) {
         // The field shows, prefilled, with what was refused said on it; Copy is pressed again.
         if (!same) setRefusedIn(target.programPublicId);
         setNameError(same ? copyTakenText(copyAs) : copyTakenElsewhereText(target.name, copyAs));
-        setNameRefusals((n) => n + 1);
+        setRefusedField({ id: NAME_ID });
         return;
       }
       said.current = { text: COPY_COPY.stale, focus: null };
@@ -342,7 +345,7 @@ export function CopyWorkout({
         onKeyDown={onEnter}
         onSubmit={(event) => {
           event.preventDefault();
-          void copy();
+          void copy((event.nativeEvent as SubmitEvent).submitter);
         }}
       >
         <div className="flex flex-col gap-1">
@@ -351,12 +354,15 @@ export function CopyWorkout({
             id={TO_ID}
             value={to}
             onChange={(event) => choose(event.target.value)}
+            // The answer is about the program it was sent to. Not `aria-disabled`: a phone would
+            // still open the list.
+            disabled={pending}
             aria-invalid={toRefused || undefined}
             aria-describedby={
               [target ? peopleId : null, toRefused ? messageId : null].filter(Boolean).join(' ') ||
               undefined
             }
-            className={`${INPUT_CLASS} w-full min-w-0`}
+            className={`${INPUT_CLASS} w-full min-w-0 disabled:opacity-60`}
           >
             <option value="" disabled>
               {COPY_COPY.chooseProgram}
@@ -436,7 +442,9 @@ export function CopyWorkout({
         <div className="text-muted-foreground flex flex-col gap-2 text-sm">
           <p>{COPY_COPY.separate}</p>
           <p>{COPY_COPY.permanent}</p>
-          {target && !same && putOnWired ? <p>{putOnInsteadText(program.name)}</p> : null}
+          {target && !same && putOnWired ? (
+            <p className={NAME_WRAP_CLASS}>{putOnInsteadText(program.name)}</p>
+          ) : null}
         </div>
       </form>
     </Sheet>
