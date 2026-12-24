@@ -298,6 +298,7 @@
         outline: none;
       }
       h1:focus-visible,
+      h2:focus-visible,
       p:focus-visible {
         outline: 3px solid var(--ring);
         outline-offset: 4px;
@@ -450,6 +451,21 @@
         color: var(--muted-foreground);
         overflow-wrap: anywhere;
       }
+      /* At or below 20rem (320px, or up to 640px with 200% text) the avatar sits above the text:
+         beside it the text column is 62px at 320px with 200% text (UX panel, a11y P1-1). */
+      @container app (max-width: 20rem) {
+        .tile {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 0.5rem;
+          padding: 0.75rem;
+        }
+        .avatar {
+          width: 2.5rem;
+          height: 2.5rem;
+          font-size: 1.125rem;
+        }
+      }
       .tile-add {
         display: flex;
         align-items: center;
@@ -537,17 +553,20 @@
       }
       .streak div {
         display: flex;
+        flex-wrap: wrap;
         gap: 0.375rem;
         align-items: baseline;
         min-width: 0;
         overflow-wrap: anywhere;
       }
       .streak dt {
+        flex: none;
         color: var(--muted-foreground);
         font-size: 0.875rem;
       }
       .streak .now dd {
         font-size: 1.25rem;
+        line-height: 1.3;
         font-weight: 600;
       }
       .streak .now dd .qual {
@@ -746,13 +765,14 @@
         <select id="v-card">
           <option value="above">Above the tiles (default)</option>
           <option value="below">Below the tiles</option>
+          <option value="line">One line above the tiles</option>
         </select>
       </label>
       <label
         >Zone at setup
         <select id="v-setup">
-          <option value="question">The question, Yes picked (default)</option>
-          <option value="select">A filled-in list</option>
+          <option value="list">A filled-in list (default)</option>
+          <option value="question">The question, Yes picked</option>
         </select>
       </label>
       <button type="button" class="btn" id="b-about" aria-pressed="false">About</button>
@@ -772,7 +792,7 @@
         >
         (§ The verdict, § The training day, AX1 and AX7). Plan:
         <a href="../../../plans/beta1-g2-f0-contract.md">beta1-g2-f0-contract.md</a>, PRs 2 and 11.
-        Every name and date is a fixture.
+        Round 2, after three UX lenses. Every name, date and time is a fixture.
       </p>
       <h2>What the spec settles, shown here</h2>
       <ul>
@@ -790,65 +810,83 @@
         </li>
         <li>
           While counters are hidden for an athlete, no number appears on Today or their tile, in
-          text or in an accessible name or description (ST15).
+          text or in an accessible name or description. Facts about what was logged stay (ST15).
         </li>
         <li>
-          The zone question's words, its Yes and Pick another, and "Not now" bringing it back. Until
-          it is answered nobody is tracked, and everyone else sees "Streaks start once an Admin
-          confirms the group's time zone." A group's first zone needs no sign-in (D21).
+          The zone question's Yes and Pick another, and "Not now" bringing it back. Until it is
+          answered nobody is tracked, and everyone else sees "Streaks start once an Admin confirms
+          the group's time zone." A group's first zone needs no sign-in (D21).
         </li>
         <li>No screen urges training on a rest day (ST19).</li>
       </ul>
       <h2>Choices this page makes that the spec leaves open</h2>
-      <p>Each is the default shown. Two have their alternative in the bar.</p>
+      <p>Each is the default shown. Two have their alternatives in the bar.</p>
       <ol>
         <li>
-          <strong>Where the number sits.</strong> On today's page only, below the date and above the
-          program line: "Streak 5 days · Longest 12 days" (a label above each number). Days before
-          today show no number, so it never reads as a fact about the day being looked at.
+          <strong>Where the number sits.</strong> On today's page, below the date and above the
+          program line: "Streak 5 days · Longest 12 days". Other days show no number, except
+          yesterday while it is open, which says whether it counts.
         </li>
         <li>
-          <strong>The not-final words.</strong> "6 days, including today" on Today and the tile. Not
-          "(not final)", which says less about what would change it.
+          <strong>The not-final words.</strong> "including today" or "including yesterday" on Today
+          and the tile. Not "(not final)", which says less about what would change it.
         </li>
         <li>
-          <strong>Yesterday open.</strong> "Yesterday's workout isn't finished. It can still be
-          logged until midnight. If it isn't, the streak ends." with a link to yesterday. The tile
-          says "4 days, yesterday still open".
+          <strong>Yesterday open.</strong> Beside the number: "yesterday not finished". Below it:
+          "Yesterday's workout isn't finished. If it was done, tick it off before midnight to keep
+          the streak." It asks for a record, not a second workout, and does not say the loss is
+          final, because a closed day can still change for a week (ST7, D25).
         </li>
         <li>
-          <strong>No streak.</strong> "Streak 0 days", the longest beside it only when it is above
-          0. Why a streak ended is S2's (ST16), so S1 shows the number alone.
+          <strong>No streak.</strong> "Streak 0 days" with the day the last one ended. Why it ended,
+          and how it could still change, is S2's (ST16). A group's first day says "none yet" and how
+          a day counts.
         </li>
         <li>
-          <strong>The zone question on Home sits above the tiles.</strong> Streaks start only once
-          it is answered, and below the tiles a parent on a long list may never scroll to it. The
-          cost: until it is answered, a teen opening the app on a parent's phone meets it first, and
-          may answer it. A wrong answer is fixed by setting the right zone, at the cost of one
-          odd-length day. Alternative in the bar.
+          <strong>The zone question names the zone and the time there:</strong> "Eastern time (New
+          York), where it's 7:42 PM now", and says the phone suggested it. A parent in Atlanta can
+          check the clock; a bare "New York" invites a needless change.
         </li>
         <li>
-          <strong>"Not now" lasts until the app is next opened</strong> on that phone (a browser
-          session), not until the next return to Home, which "← All athletes" makes every few
-          seconds. Today's "Confirm time zone" brings the question back at once.
+          <strong>It says what the zone really decides:</strong> the date every workout and weigh-in
+          is saved to, not only streaks.
         </li>
         <li>
-          <strong>At setup, the question is asked with Yes already picked,</strong> so setup still
-          needs only a name and a tick. Alternative in the bar: one list, filled in from the phone.
+          <strong>Home's question sits above the tiles.</strong> Streaks start only once it is
+          answered. The cost: a teen opening the app on a parent's phone meets it first, and may
+          answer it. Alternatives in the bar: below the tiles, or one line above them that opens the
+          question.
         </li>
         <li>
-          <strong>Pick another is the phone's own list</strong> (a native select): it works with a
-          keyboard, a screen reader and large text without custom code. The prototype lists a dozen
-          zones; the app lists every one, grouped by region, the group's likely ones first.
+          <strong>"Not now" brings it back tomorrow,</strong> and says that streaks stay off until
+          it is answered. Every day it waits is a day not counted.
         </li>
         <li>
-          <strong>Before the zone is answered, Today tells whoever holds an Admin's phone</strong>
-          "Streaks start once the group's time zone is confirmed." with a Confirm time zone button,
-          and a Member the spec's line.
+          <strong>Today never asks it.</strong> It says why there is no streak and where the answer
+          is given, so the one-tap question is not on each teen's own page.
         </li>
         <li>
-          <strong>After the answer,</strong> Home and Today say when streaks start: tomorrow for a
-          group made after S1, or the date the operator sets for a group that existed before it.
+          <strong>At setup, one list filled in from the phone,</strong> so setup still needs only a
+          name and a tick. Alternative in the bar: the question with Yes picked.
+        </li>
+        <li>
+          <strong>Pick another is the phone's own list</strong> (a native select), grouped by
+          region. The prototype lists a dozen zones; the app lists every one.
+        </li>
+        <li>
+          <strong>After the answer, one date says when streaks start:</strong> the date the operator
+          sets for a group that existed before S1, or tomorrow for one made after it.
+        </li>
+      </ol>
+      <h2>Needs a decision</h2>
+      <ol>
+        <li>
+          <strong>A wrong first zone cannot be changed in the app during S1.</strong> Changing a
+          zone is S2's, behind a sign-in (D21), and in S1 the zone already decides every saved date.
+          The saved line points to Help, so an operator can change it. Recommended: let an Admin
+          answer the question again until the group's streaks start, which changes no earlier
+          setting. That is a spec Delta to D21. The alternative is an operator correction ready
+          before S1's start.
         </li>
       </ol>
       <h2>Not shown here, and whose it is</h2>
@@ -867,55 +905,72 @@
     <div class="sr" role="status" aria-live="polite" id="live"></div>
     <script>
       'use strict';
-      /* One file, no network, no build. Every name and date below is a fixture. */
+      /* One file, no network, no build. Every name, date and time below is a fixture. */
 
       const TODAY = 'Tuesday 12 January';
+      const YESTERDAY = 'Monday 11 January';
       const TOMORROW = 'Wednesday 13 January';
+      /* An existing group's start is the operator's (spec § Tracking periods); a new group's is tomorrow. */
+      const OPERATOR_START = 'Monday 18 January';
+      const ENDED_ON = 'Sunday 10 January';
+      const SUGGESTED = 'America/New_York';
+      const NOW_THERE = '7:42 PM';
+
+      /* One source for every zone's words: the question, the list and the saved line. */
       const ZONES = [
         [
           'United States and Canada',
           [
-            ['America/New_York', 'New York (Eastern)'],
-            ['America/Chicago', 'Chicago (Central)'],
-            ['America/Denver', 'Denver (Mountain)'],
-            ['America/Phoenix', 'Phoenix (Arizona)'],
-            ['America/Los_Angeles', 'Los Angeles (Pacific)'],
-            ['America/Anchorage', 'Anchorage (Alaska)'],
-            ['Pacific/Honolulu', 'Honolulu (Hawaii)'],
+            ['America/New_York', 'Eastern time (New York)'],
+            ['America/Chicago', 'Central time (Chicago)'],
+            ['America/Denver', 'Mountain time (Denver)'],
+            ['America/Phoenix', 'Arizona time (Phoenix)'],
+            ['America/Los_Angeles', 'Pacific time (Los Angeles)'],
+            ['America/Anchorage', 'Alaska time (Anchorage)'],
+            ['Pacific/Honolulu', 'Hawaii time (Honolulu)'],
           ],
         ],
         [
           'Europe',
           [
-            ['Europe/London', 'London'],
-            ['Europe/Berlin', 'Berlin'],
-            ['Europe/Athens', 'Athens'],
+            ['Europe/London', 'UK time (London)'],
+            ['Europe/Berlin', 'Central European time (Berlin)'],
+            ['Europe/Athens', 'Eastern European time (Athens)'],
           ],
         ],
         [
           'Elsewhere',
           [
-            ['Asia/Tokyo', 'Tokyo'],
-            ['Australia/Sydney', 'Sydney'],
+            ['Asia/Tokyo', 'Japan time (Tokyo)'],
+            ['Australia/Sydney', 'Eastern Australia time (Sydney)'],
           ],
         ],
       ];
-      const ZONE_WORDS = {
-        'America/New_York': 'New York',
-        'America/Chicago': 'Chicago',
-      };
+      const zoneWords = (v) => ZONES.flatMap(([, z]) => z).find(([id]) => id === v)[1];
 
-      /* Streak lines: one source for Today and the tile, as the app would have. */
+      /* Streak cases: one source for Today and the tile, as the app would have. */
       const STREAK = {
         several: { n: 5, best: 12 },
         today: { n: 6, best: 12, qual: 'including today' },
-        yesterday: { n: 4, best: 12, qual: null, open: 'yesterday' },
-        none: { n: 0, best: 12 },
-        fresh: { n: 0, best: 0 },
+        yesterdayIn: { n: 6, best: 12, qual: 'including yesterday' },
+        yesterday: { n: 4, best: 12, open: true },
+        both: { n: 5, best: 12, qual: 'including today', open: true },
+        none: { n: 0, best: 12, ended: ENDED_ON },
+        fresh: { n: 0, best: 0, fresh: true },
       };
       const days = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
-      const tileStreak = (s) =>
-        `Streak: ${days(s.n)}${s.qual ? `, ${s.qual}` : ''}${s.open ? ', yesterday still open' : ''}`;
+      const OPEN_WORDS = 'yesterday not finished';
+      /* "6 days, including today; yesterday not finished" */
+      function streakWords(s) {
+        if (s.fresh) return 'none yet';
+        const parts = [days(s.n) + (s.qual ? `, ${s.qual}` : '')];
+        if (s.open) parts.push(OPEN_WORDS);
+        return parts.join(s.qual ? '; ' : ', ');
+      }
+      const OPEN_NOTE =
+        'Yesterday’s workout isn’t finished. If it was done, tick it off before midnight to keep the streak.';
+      const OPEN_NOTE_HIDDEN =
+        'Yesterday’s workout isn’t finished. It can still be ticked off until midnight.';
 
       const ATHLETES = [
         {
@@ -956,7 +1011,16 @@
           label: 'Home: four streaks',
           screen: 'home',
           zone: 'set',
-          why: 'Maya has several days. Leo finished today, so his number already counts it. Sam has yesterday still open. Ava has none. Tap a tile to see that athlete’s Today.',
+          why: 'Maya has several days. Leo finished today, so his number already counts it. Sam’s yesterday is not finished. Ava has none. Tap a tile to see that athlete’s Today.',
+        },
+        {
+          id: 'home-fresh',
+          group: 'Home',
+          label: 'Home: the first day of streaks',
+          screen: 'home',
+          zone: 'set',
+          all: 'fresh',
+          why: 'The day a group’s streaks start. Nobody has one yet, so the tiles say “none yet”, not a row of zeros.',
         },
         {
           id: 'home-hidden',
@@ -973,7 +1037,7 @@
           label: 'Home: the zone question, an Admin',
           screen: 'home',
           zone: 'ask',
-          why: 'A group that existed before S1, zone not yet confirmed. Nobody is tracked, so no tile shows a streak. The suggestion comes from this phone’s time zone.',
+          why: 'A group that existed before S1, zone not yet confirmed. Nobody is tracked, so no tile shows a streak. The suggestion comes from this phone. The bar’s “Zone question on Home” switch shows the alternatives.',
         },
         {
           id: 'home-pick',
@@ -981,7 +1045,7 @@
           label: 'Home: Pick another',
           screen: 'home',
           zone: 'pick',
-          why: 'The question becomes one list, filled in with the suggestion. Save stores the first zone: no sign-in, because it changes no earlier setting (D21).',
+          why: 'The question becomes one list, filled in with the suggestion. Save stores the first zone with no sign-in, because it changes no earlier setting (D21). Cancel returns to the question, with focus on Pick another.',
         },
         {
           id: 'home-saved',
@@ -989,7 +1053,7 @@
           label: 'Home: zone saved',
           screen: 'home',
           zone: 'saved',
-          why: 'After Yes or Save. Focus moves to this line and it is announced. It is gone on the next visit; the tiles show streaks from tomorrow.',
+          why: 'After Yes or Save. Focus moves to this line and it is announced. It is gone on the next visit. The start date is the one the operator set for this existing group.',
         },
         {
           id: 'home-notnow',
@@ -997,7 +1061,7 @@
           label: 'Home: after Not now',
           screen: 'home',
           zone: 'notnow',
-          why: 'The question is gone until the app is next opened on this phone. Focus moves to the page heading and “Asked again next time the app is opened” is announced.',
+          why: 'The question is gone until tomorrow. Focus moves to this line, which says what waiting costs, and it is announced.',
         },
         {
           id: 'home-member',
@@ -1030,12 +1094,57 @@
         {
           id: 'today-yesterday',
           group: 'Today',
-          label: 'Today: yesterday still open',
+          label: 'Today: yesterday not finished',
           screen: 'today',
           athlete: 'sam',
           zone: 'set',
           workout: 'none',
-          why: 'Yesterday had a workout due and it is not finished. It is still open until midnight, and if it closes unfinished the streak ends, so Today says so beside the number.',
+          why: 'Yesterday had a workout due and it is not finished. Today says so beside the number, and asks for a record if it was done, not for a second workout.',
+        },
+        {
+          id: 'yday-open',
+          group: 'Today',
+          label: 'Yesterday’s page, still open',
+          screen: 'today',
+          athlete: 'sam',
+          zone: 'set',
+          workout: 'yday-part',
+          viewing: 'yesterday',
+          why: 'Where “Open yesterday” lands. While yesterday is open its page says whether it counts, and links back to today.',
+        },
+        {
+          id: 'yday-done',
+          group: 'Today',
+          label: 'Yesterday’s page, just finished',
+          screen: 'today',
+          athlete: 'sam',
+          zone: 'set',
+          workout: 'yday-done',
+          viewing: 'yesterday',
+          streakAs: 'yesterdayIn',
+          why: 'The last set is ticked: the page says it counts now and gives the number, so the teen sees it worked where they acted.',
+        },
+        {
+          id: 'today-yesterday-in',
+          group: 'Today',
+          label: 'Today: including yesterday',
+          screen: 'today',
+          athlete: 'sam',
+          zone: 'set',
+          workout: 'none',
+          streakAs: 'yesterdayIn',
+          why: 'Back on today after finishing yesterday late. Yesterday is still open, so the number says it includes it.',
+        },
+        {
+          id: 'today-both',
+          group: 'Today',
+          label: 'Today: finished, yesterday not',
+          screen: 'today',
+          athlete: 'sam',
+          zone: 'set',
+          workout: 'done',
+          streakAs: 'both',
+          why: 'Today is done and yesterday is not. Both facts stay beside the number; the note below asks only about yesterday.',
         },
         {
           id: 'today-none',
@@ -1045,7 +1154,18 @@
           athlete: 'ava',
           zone: 'set',
           workout: 'extra',
-          why: 'Ava’s last streak ended. S1 shows the number and the longest; why it ended is S2’s (ST16).',
+          why: 'Ava’s last streak ended. S1 names the day; the reason, and whether it can still change, are S2’s (ST16).',
+        },
+        {
+          id: 'today-fresh',
+          group: 'Today',
+          label: 'Today: the first day of streaks',
+          screen: 'today',
+          athlete: 'maya',
+          zone: 'set',
+          workout: 'part',
+          streakAs: 'fresh',
+          why: 'The day the group’s streaks start. It says how a day counts, once, under the default policy.',
         },
         {
           id: 'today-rest',
@@ -1062,11 +1182,11 @@
           group: 'Today',
           label: 'Today: counters hidden',
           screen: 'today',
-          athlete: 'leo',
+          athlete: 'sam',
           zone: 'set',
-          workout: 'done',
-          hidden: ['leo'],
-          why: 'No number and no mark. The workout, its ticks and any move line stay (ST15).',
+          workout: 'none',
+          hidden: ['sam'],
+          why: 'No number and no mark. That yesterday is not finished is a fact about logging, so it stays, without streak words (ST15).',
         },
         {
           id: 'today-ask',
@@ -1076,7 +1196,7 @@
           athlete: 'maya',
           zone: 'ask',
           workout: 'part',
-          why: 'Whoever holds an Admin’s phone, a teen included, is told why there is no streak, with one way to fix it. The button opens Home’s question, even after Not now.',
+          why: 'It says why there is no streak and where it is answered, with nothing to tap: the one-tap question stays off each teen’s own page.',
         },
         {
           id: 'today-member',
@@ -1086,7 +1206,7 @@
           athlete: 'maya',
           zone: 'member',
           workout: 'part',
-          why: 'The spec’s line, with nothing to tap.',
+          why: 'The spec’s line.',
         },
         {
           id: 'today-starts',
@@ -1095,35 +1215,44 @@
           screen: 'today',
           athlete: 'maya',
           zone: 'saved',
+          start: 'new',
           workout: 'part',
-          why: 'The day the zone is confirmed. A group that existed before S1 shows the operator’s start date here instead of tomorrow.',
+          why: 'A group made after S1, the day its zone was confirmed at setup. An existing group shows the operator’s start date here.',
         },
         {
           id: 'setup',
           group: 'Setup',
-          label: 'Setup: the zone question',
+          label: 'Setup: the time zone',
           screen: 'setup',
-          pick: false,
-          why: 'Group setup asks the question with Yes picked, so a name and a tick are still all it needs. Creating the group stores the zone; streaks start the next day.',
+          why: 'Setup fills the zone in from this phone, so a name and a tick are still all it needs. Creating the group stores the zone; streaks start the next day. The bar’s “Zone at setup” switch shows the question form.',
         },
         {
           id: 'setup-pick',
           group: 'Setup',
-          label: 'Setup: Pick another',
+          label: 'Setup: the question form, Pick another',
           screen: 'setup',
+          form: 'question',
           pick: true,
-          why: 'Pick another shows the list, filled in with the suggestion.',
+          why: 'The alternative form, with Pick another chosen: the list appears in place and focus stays on the radio.',
         },
       ];
 
       const $ = (s) => document.querySelector(s);
       const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
       let current = 0;
-      let chosenZone = 'America/Chicago';
-      let lastAnswer = 'America/New_York';
+      let lastAnswer = SUGGESTED;
+      let cardOpen = false;
 
-      function zoneSelect(id, selected) {
-        return `<select id="${id}">${ZONES.map(
+      const startLine = (st) =>
+        st.start === 'new'
+          ? `Streaks start tomorrow, ${TOMORROW}.`
+          : `Streaks start on ${OPERATOR_START}.`;
+      const QUESTION = `Days change at midnight in ${zoneWords(SUGGESTED)}, where it’s ${NOW_THERE} now. Is that right?`;
+      const DECIDES =
+        'It sets the date every workout and weigh-in is saved to, and streaks count from midnight to midnight there.';
+
+      function zoneSelect(id, selected, describedBy) {
+        return `<select id="${id}"${describedBy ? ` aria-describedby="${describedBy}"` : ''}>${ZONES.map(
           ([group, zones]) =>
             `<optgroup label="${esc(group)}">${zones
               .map(
@@ -1136,40 +1265,51 @@
 
       /* ── the zone question on Home ── */
       function zoneBlock(st) {
-        if (st.zone === 'ask')
+        const oneLine = $('#v-card').value === 'line';
+        if (st.zone === 'ask' && oneLine && !cardOpen)
           return `<section class="card" aria-labelledby="zone-h">
-            <h2 id="zone-h" tabindex="-1">Time zone</h2>
-            <p>Days change at midnight in New York time. Is that right?</p>
-            <p class="hint">Streaks count each athlete’s days from midnight to midnight there. They start the day after this is answered.</p>
+            <h2 id="zone-h" tabindex="-1">Group time zone</h2>
+            <p>Confirm the group’s time zone to start streaks.</p>
+            <div class="actions"><button type="button" class="btn outline" data-open-card>Confirm time zone</button></div>
+          </section>`;
+        if (st.zone === 'ask')
+          return `<section class="card" aria-labelledby="zone-h" aria-describedby="zone-q">
+            <h2 id="zone-h" tabindex="-1">Group time zone</h2>
+            <p id="zone-q">${esc(QUESTION)}</p>
+            <p class="hint">Suggested by this phone. ${esc(DECIDES)} Until it is answered, no streak is counted.</p>
             <div class="actions">
-              <button type="button" class="btn primary" data-go="home-saved" data-zone="America/New_York">Yes</button>
-              <button type="button" class="btn outline" data-go="home-pick">Pick another</button>
+              <button type="button" class="btn primary" data-go="home-saved" data-zone="${SUGGESTED}">Yes</button>
+              <button type="button" class="btn outline" id="zone-pick-btn" data-go="home-pick">Pick another</button>
               <button type="button" class="btn ghost" data-go="home-notnow">Not now</button>
             </div>
           </section>`;
         if (st.zone === 'pick')
           return `<section class="card" aria-labelledby="zone-h">
-            <h2 id="zone-h" tabindex="-1">Time zone</h2>
+            <h2 id="zone-h" tabindex="-1">Group time zone</h2>
             <div class="stack-1">
-              <label class="field-label" for="zone-list">Days change at midnight in</label>
-              ${zoneSelect('zone-list', 'America/New_York')}
-              <p class="hint" id="zone-list-hint">Pick the zone where the group lives. Streaks start the day after it is saved.</p>
+              <label class="field-label" for="zone-list">Pick the time zone</label>
+              ${zoneSelect('zone-list', SUGGESTED, 'zone-list-hint')}
+              <p class="hint" id="zone-list-hint">The group’s days change at midnight there. ${esc(DECIDES.replace('It sets', 'It also sets'))}</p>
             </div>
             <div class="actions">
               <button type="button" class="btn primary" data-go="home-saved" data-zone-from="zone-list">Save time zone</button>
-              <button type="button" class="btn outline" data-go="home-ask">Cancel</button>
+              <button type="button" class="btn outline" data-cancel>Cancel</button>
             </div>
           </section>`;
         if (st.zone === 'saved')
-          return `<p class="notice" tabindex="-1" id="zone-saved">Saved. Days change at midnight in ${esc(ZONE_WORDS[lastAnswer] || 'the zone picked')} time. Streaks start tomorrow, ${TOMORROW}.</p>`;
+          return `<p class="notice" tabindex="-1" id="zone-saved">${esc(savedLine(st))}</p>`;
+        if (st.zone === 'notnow')
+          return `<p class="notice" tabindex="-1" id="zone-later">Streaks stay off until the group’s time zone is confirmed. Asked again tomorrow.</p>`;
         if (st.zone === 'member')
           return `<p class="notice">Streaks start once an Admin confirms the group’s time zone.</p>`;
         return '';
       }
+      const savedLine = (st) =>
+        `Saved. Days change at midnight in ${zoneWords(lastAnswer)}. ${startLine(st)} If this is wrong, write to us from Help in Group settings.`;
 
       function tile(a, st) {
         const showStreak = st.zone === 'set' && !(st.hidden || []).includes(a.id);
-        const s = STREAK[a.streak];
+        const s = STREAK[st.all || a.streak];
         const desc = [`t-${a.id}-p`].concat(showStreak ? [`t-${a.id}-s`] : []).join(' ');
         return `<li><a class="tile" href="#" data-go="${todayStateFor(a.id)}" aria-labelledby="t-${a.id}-n t-${a.id}-k" aria-describedby="${desc}">
           <span class="avatar" aria-hidden="true">${esc(a.name[0])}</span>
@@ -1177,7 +1317,7 @@
             <span class="tile-name" id="t-${a.id}-n">${esc(a.name)}</span>
             <span class="tile-line" id="t-${a.id}-k">${esc(a.kind)}</span>
             <span class="tile-line" id="t-${a.id}-p">${esc(a.programs)}</span>
-            ${showStreak ? `<span class="tile-line" id="t-${a.id}-s">${esc(tileStreak(s))}</span>` : ''}
+            ${showStreak ? `<span class="tile-line" id="t-${a.id}-s">Streak: ${esc(streakWords(s))}</span>` : ''}
           </span>
         </a></li>`;
       }
@@ -1210,29 +1350,45 @@
 
       /* ── Today ── */
       function streakBlock(st, a) {
-        if ((st.hidden || []).includes(a.id)) return '';
+        const hidden = (st.hidden || []).includes(a.id);
+        const s = STREAK[st.streakAs || (st.workout === 'rest' ? 'several' : a.streak)];
+        if (hidden)
+          return s.open
+            ? `<div class="open-note notice"><p id="open-note">${esc(OPEN_NOTE_HIDDEN)}</p>
+                <a class="navlink" href="#" data-go="yday-open" aria-describedby="open-note">Open yesterday</a></div>`
+            : '';
         if (st.zone === 'ask')
-          return `<div class="open-note notice">
-            <p>Streaks start once the group’s time zone is confirmed.</p>
-            <button type="button" class="btn outline" data-go="home-ask">Confirm time zone</button>
-          </div>`;
+          return `<p class="notice">Streaks start once the group’s time zone is confirmed on Home.</p>`;
         if (st.zone === 'member')
           return `<p class="notice">Streaks start once an Admin confirms the group’s time zone.</p>`;
-        if (st.zone === 'saved')
-          return `<p class="notice">Streaks start tomorrow, ${TOMORROW}.</p>`;
-        const s = st.workout === 'rest' ? STREAK.several : STREAK[a.streak];
-        const qual = s.qual ? `<span class="qual">, ${esc(s.qual)}</span>` : '';
+        if (st.zone === 'saved') return `<p class="notice">${esc(startLine(st))}</p>`;
         const best =
           s.best > 0 ? `<div class="best"><dt>Longest</dt><dd>${days(s.best)}</dd></div>` : '';
-        const dl = `<dl class="streak" aria-label="Streak">
-          <div class="now"><dt>Streak</dt><dd>${days(s.n)}${qual}</dd></div>${best}
+        const words = streakWords(s);
+        const lead = s.fresh ? words : days(s.n);
+        const rest = s.fresh ? '' : words.slice(days(s.n).length);
+        const dl = `<dl class="streak">
+          <div class="now"><dt>Streak</dt><dd>${esc(lead)}${rest ? `<span class="qual">${esc(rest)}</span>` : ''}</dd></div>${best}
         </dl>`;
-        if (!s.open) return dl;
-        return `<div class="stack-1">${dl}
-          <div class="open-note notice">
-            <p>Yesterday’s workout isn’t finished. It can still be logged until midnight. If it isn’t, the streak ends.</p>
-            <a class="navlink" href="#" data-noop>Go to yesterday</a>
-          </div></div>`;
+        let after = '';
+        if (s.open)
+          after = `<div class="open-note notice">
+            <p id="open-note">${esc(OPEN_NOTE)}</p>
+            <a class="navlink" href="#" data-go="yday-open" aria-describedby="open-note">Open yesterday</a>
+          </div>`;
+        else if (s.ended) after = `<p class="sm muted">The last one ended on ${esc(s.ended)}.</p>`;
+        else if (s.fresh)
+          after = `<p class="sm muted">Streaks started today. Each day every workout due is finished adds one, and a rest day doesn’t break it.</p>`;
+        return after ? `<div class="stack-1">${dl}${after}</div>` : dl;
+      }
+
+      /* Yesterday's page while it is open: whether it counts, and the way back. */
+      function yesterdayBlock(st) {
+        if (st.workout === 'yday-done')
+          return `<div class="open-note notice"><p>Done. Yesterday counts: the streak is ${esc(streakWords(STREAK.yesterdayIn))}.</p>
+            <a class="navlink" href="#" data-go="today-yesterday-in">Back to today</a></div>`;
+        return `<div class="open-note notice"><p>This day is open until midnight. Once its workout is finished, it counts toward the streak.</p>
+          <a class="navlink" href="#" data-go="today-yesterday">Back to today</a></div>`;
       }
 
       function workoutBlock(kind) {
@@ -1241,20 +1397,35 @@
         if (kind === 'extra')
           return `<p class="muted">Not on a program. Anything done today can be added below.</p>
             <p class="proto-note">The day page’s Extras section, unchanged.</p>`;
-        const rows = [
-          ['Goblet squat', '3 × 8', kind === 'done' ? 3 : kind === 'part' ? 3 : 0],
-          ['Push-up', '3 × 10', kind === 'done' ? 3 : kind === 'part' ? 1 : 0],
-          ['Plank', '3 × 30 s', kind === 'done' ? 3 : 0],
-        ];
-        const done = rows.filter((r) => r[2] === 3).length;
+        const yday = kind.startsWith('yday');
+        const ticks =
+          kind === 'done' || kind === 'yday-done'
+            ? [3, 3, 3]
+            : kind === 'part'
+              ? [3, 1, 0]
+              : kind === 'yday-part'
+                ? [3, 3, 1]
+                : [0, 0, 0];
+        const rows = yday
+          ? [
+              ['Split squat', '3 × 8'],
+              ['Row', '3 × 10'],
+              ['Side plank', '3 × 30 s'],
+            ]
+          : [
+              ['Goblet squat', '3 × 8'],
+              ['Push-up', '3 × 10'],
+              ['Plank', '3 × 30 s'],
+            ];
+        const done = ticks.filter((n) => n === 3).length;
         return `<section class="band" aria-labelledby="w-h">
-          <h3 id="w-h">Workout A</h3>
+          <h3 id="w-h">${yday ? 'Workout B' : 'Workout A'}</h3>
           <p class="count">${done} of 3 done</p>
           <ul class="rows">${rows
             .map(
-              ([name, rx, n]) => `<li class="row${n === 3 ? ' done' : ''}">
+              ([name, rx], i) => `<li class="row${ticks[i] === 3 ? ' done' : ''}">
                 <span>${esc(name)} <span class="sets">${esc(rx)}</span></span>
-                <span class="sets">${n === 3 ? 'Done ✓' : `${n} of 3 sets`}</span>
+                <span class="sets">${ticks[i] === 3 ? 'Done ✓' : `${ticks[i]} of 3 sets`}</span>
               </li>`,
             )
             .join('')}</ul>
@@ -1264,6 +1435,7 @@
 
       function today(st) {
         const a = ATHLETES.find((x) => x.id === st.athlete);
+        const yday = st.viewing === 'yesterday';
         const others = ATHLETES.map(
           (x) =>
             `<li><a class="chip" href="#" data-go="${todayStateFor(x.id)}"${x.id === a.id ? ' aria-current="page"' : ''}>${esc(x.name)}</a></li>`,
@@ -1282,36 +1454,43 @@
               <h1 tabindex="-1" id="page-h">${esc(a.name)}</h1>
               <nav class="only-narrow" aria-label="Switch athlete"><ul class="switcher">${others}</ul></nav>
               <nav class="daynav" aria-label="Day">
-                <a class="arrow" href="#" data-noop aria-label="Yesterday">‹</a>
-                <p class="day">Today, ${TODAY}</p>
-                <a class="arrow" href="#" data-noop aria-label="Tomorrow">›</a>
+                <a class="arrow" href="#" ${yday ? 'data-noop' : 'data-go="yday-open"'} aria-label="Yesterday">‹</a>
+                <p class="day">${yday ? `Yesterday, ${YESTERDAY}` : `Today, ${TODAY}`}</p>
+                <a class="arrow" href="#" ${yday ? 'data-go="today-yesterday"' : 'data-noop'} aria-label="${yday ? 'Today' : 'Tomorrow'}">›</a>
               </nav>
             </header>
-            ${streakBlock(st, a)}
-            ${programLine}
-            ${workoutBlock(st.workout)}
+            <section class="stack" aria-labelledby="day-h">
+              <h2 id="day-h" class="sr">Day</h2>
+              ${yday ? yesterdayBlock(st) : streakBlock(st, a)}
+              ${programLine}
+              ${workoutBlock(st.workout)}
+            </section>
           </main>
         </div>`;
       }
 
       /* ── Setup ── */
       function setup(st) {
-        const variant = $('#v-setup').value;
+        const form = st.form || $('#v-setup').value;
+        const hint = `Suggested by this phone. ${DECIDES} Streaks start the day after the group is made.`;
         const zone =
-          variant === 'select'
+          form === 'list'
             ? `<div class="stack-1">
                 <label class="field-label" for="setup-zone">Days change at midnight in</label>
-                ${zoneSelect('setup-zone', 'America/New_York')}
-                <p class="hint">Filled in from this phone. Streaks count each athlete’s days from midnight to midnight there, starting the day after the group is made.</p>
+                ${zoneSelect('setup-zone', SUGGESTED, 'setup-zone-hint')}
+                <p class="hint" id="setup-zone-hint">${esc(hint)}</p>
               </div>`
-            : `<fieldset class="stack-1" aria-describedby="setup-zone-hint">
-                <legend class="field-label">Days change at midnight in New York time. Is that right?</legend>
-                <div class="radios" style="margin-top:0.25rem">
-                  <label class="radio"><input type="radio" name="tz" value="yes" data-go="setup"${st.pick ? '' : ' checked'} /> Yes</label>
-                  <label class="radio"><input type="radio" name="tz" value="pick" data-go="setup-pick"${st.pick ? ' checked' : ''} /> Pick another</label>
+            : `<fieldset class="stack-1">
+                <legend class="field-label">${esc(QUESTION)}</legend>
+                <p class="hint" id="setup-zone-hint">${esc(hint)}</p>
+                <div class="radios">
+                  <label class="radio"><input type="radio" name="tz" value="yes" aria-describedby="setup-zone-hint"${st.pick ? '' : ' checked'} /> Yes</label>
+                  <label class="radio"><input type="radio" name="tz" value="pick" aria-describedby="setup-zone-hint"${st.pick ? ' checked' : ''} /> Pick another</label>
                 </div>
-                ${st.pick ? `<div class="stack-1" style="margin-top:0.5rem"><label class="field-label" for="setup-zone">Time zone</label>${zoneSelect('setup-zone', 'America/New_York')}</div>` : ''}
-                <p class="hint" id="setup-zone-hint">Streaks count each athlete’s days from midnight to midnight there, starting the day after the group is made.</p>
+                <div class="stack-1" id="setup-zone-wrap"${st.pick ? '' : ' hidden'}>
+                  <label class="field-label" for="setup-zone">Pick the time zone</label>
+                  ${zoneSelect('setup-zone', SUGGESTED, 'setup-zone-hint')}
+                </div>
               </fieldset>`;
         return `<div class="shell"><main class="page" id="main">
           <header class="stack-1">
@@ -1346,13 +1525,16 @@
         }
       }
 
+      function say(text) {
+        $('#live').textContent = '';
+        setTimeout(() => ($('#live').textContent = text), 50);
+      }
+
       function go(id, focusTarget, said) {
         current = STATES.findIndex((s) => s.id === id);
+        cardOpen = false;
         render(focusTarget);
-        if (said) {
-          $('#live').textContent = '';
-          setTimeout(() => ($('#live').textContent = said), 50);
-        }
+        if (said) say(said);
       }
 
       function buildStateList() {
@@ -1381,38 +1563,53 @@
         if (bar) {
           current =
             (current + (bar.dataset.bar === 'next' ? 1 : STATES.length - 1)) % STATES.length;
+          cardOpen = false;
           render();
           return;
         }
-        const noop = e.target.closest('[data-noop]');
-        if (noop) {
+        if (e.target.closest('[data-noop]')) {
           e.preventDefault();
           return;
         }
+        if (e.target.closest('[data-open-card]')) {
+          cardOpen = true;
+          render('zone-h');
+          return;
+        }
+        if (e.target.closest('[data-cancel]')) {
+          go('home-ask', 'zone-pick-btn');
+          cardOpen = true;
+          render('zone-pick-btn');
+          return;
+        }
         const t = e.target.closest('[data-go]');
-        if (!t || t.tagName === 'INPUT') return;
+        if (!t) return;
         e.preventDefault();
         const target = t.dataset.go;
         if (target === 'home-saved') {
-          lastAnswer =
-            t.dataset.zone || document.getElementById(t.dataset.zoneFrom)?.value || chosenZone;
-          go(target, 'zone-saved');
+          lastAnswer = t.dataset.zone || document.getElementById(t.dataset.zoneFrom).value;
+          current = STATES.findIndex((s) => s.id === target);
+          render('zone-saved');
+          say(savedLine(STATES[current]));
         } else if (target === 'home-notnow') {
-          go(target, 'page-h', 'Asked again next time the app is opened.');
+          go(
+            target,
+            'zone-later',
+            'Streaks stay off until the group’s time zone is confirmed. Asked again tomorrow.',
+          );
         } else if (target === 'home-pick') {
           go(target, 'zone-list');
-        } else if (target === 'home-ask') {
-          go(target, 'zone-h');
         } else {
           go(target, 'page-h');
         }
       });
       document.addEventListener('change', (e) => {
         const t = e.target;
-        if (t.matches('input[type="radio"][data-go]'))
-          go(t.dataset.go, t.dataset.go === 'setup-pick' ? 'setup-zone' : null);
+        /* Setup's radios reveal the list in place: no re-render, focus stays on the radio. */
+        if (t.matches('input[name="tz"]')) $('#setup-zone-wrap').hidden = t.value !== 'pick';
         if (t.id === 'state') {
           current = STATES.findIndex((s) => s.id === t.value);
+          cardOpen = false;
           render();
         }
         if (t.id === 'frame-w') applyFrame();
@@ -1428,7 +1625,7 @@
         if (open) $('#doc-h').focus();
       });
 
-      /* ?state=<id>&w=<width>&theme=dark&text=200 opens a state directly (the AX1 check uses it). */
+      /* ?state=<id>&w=<width>&theme=dark&text=200&card=below|line&setup=question opens a state directly (the AX1 check uses it). */
       const q = new URLSearchParams(location.search);
       buildStateList();
       if (q.get('w')) $('#frame-w').value = q.get('w');
