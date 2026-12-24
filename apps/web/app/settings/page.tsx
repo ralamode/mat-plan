@@ -13,6 +13,7 @@ import {
   NAV_LINK_CLASS,
   PRIVACY_PATH,
   SETTINGS_COPY,
+  SETTINGS_PATH,
 } from '@/lib/constants';
 import { HOUSEHOLD_STATE, householdState } from '@/lib/dal/household';
 import { listHouseholdAthletes, listProfiles } from '@/lib/dal/profiles';
@@ -45,7 +46,7 @@ const HELP = ONBOARDING_COPY.help;
  * archive re-render the list from the server rather than the island maintaining a second copy of it.
  */
 export default async function SettingsPage() {
-  await requireSession();
+  await requireSession(SETTINGS_PATH);
 
   const { state, canArchiveAthletes, canExportAthletes } = await householdState();
   // A signed-in account with no membership reaches this page too (AUTH-1 state C). It must render the

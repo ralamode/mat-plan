@@ -48,6 +48,30 @@ const pages = pageFiles(APP_DIR);
 const handlers = handlerFiles(APP_DIR);
 const app = (pattern: string) => appFiles(APP_DIR, pattern);
 
+/**
+ * Is every `requireSession` call in this source awaited, with no argument or one route constant
+ * imported from `lib/constants.ts`? Counted over every call, so one good call cannot cover a bad one.
+ * The run-time list in `lib/sign-in-return.ts` is the boundary; this keeps a request's value from
+ * being handed to it at all.
+ */
+function sessionCallsAreSafe(src: string): boolean {
+  const all = src.match(/\brequireSession\s*\(/g) ?? [];
+  const good = [...src.matchAll(/\bawait\s+requireSession\(\s*([A-Z][A-Z0-9_]*_PATH)?\s*\)/g)];
+  const imported = [...src.matchAll(/import\s*\{([^}]*)\}\s*from\s*['"]@\/lib\/constants['"]/g)]
+    .flatMap(([, names]) => names!.split(','))
+    .map((name) => name.trim());
+  return (
+    all.length > 0 &&
+    all.length === good.length &&
+    good.every(
+      ([, name]) =>
+        name === undefined ||
+        // Imported, and not re-declared by a local of the same name.
+        (imported.includes(name) && !new RegExp(`\\b(?:const|let|var)\\s+${name}\\b`).test(src)),
+    )
+  );
+}
+
 describe('every page requires a session or is deliberately public', () => {
   it('finds the pages (an empty glob would pass everything below)', () => {
     expect(pages.length).toBeGreaterThan(2);
@@ -60,12 +84,90 @@ describe('every page requires a session or is deliberately public', () => {
     // ⚠️ The standing rule in this file is that a regex accepting EITHER helper proves neither, and
     // that rule is why the gate conjunct was DELETED rather than folded into an `||` with the
     // session one. If a second boundary helper ever arrives, add a second independent check.
-    const sessioned = /\bawait\s+requireSession\(\)/.test(src);
+    // ✅ Still one helper: JOIN-1 let it take one optional constant, and checks every call.
+    const sessioned = sessionCallsAreSafe(src);
     expect(
       sessioned || isPublicPath(route),
       `${route} must await requireSession(), or be a public path (PUBLIC_PATHS / ` +
         `PUBLIC_PATH_TREES). Found session=${sessioned}.`,
     ).toBe(true);
+  });
+});
+
+describe('nothing from a request can become the way back after sign-in (JOIN-1)', () => {
+  const IMPORT = "import { SETTINGS_PATH } from '@/lib/constants';\n";
+
+  it.each([
+    ['no argument', 'await requireSession();'],
+    ['an imported route constant', `${IMPORT}await requireSession(SETTINGS_PATH);`],
+  ])('accepts %s', (_name, src) => {
+    expect(sessionCallsAreSafe(src)).toBe(true);
+  });
+
+  it.each([
+    ['no call at all', 'export default function Page() {}'],
+    ['a call nobody awaits', 'void requireSession();'],
+    ['a value from the address', 'await requireSession((await searchParams).next);'],
+    ['a built string', 'await requireSession(`/p/${id}`);'],
+    [
+      'a request value in a local named like a constant',
+      'const NEXT_PATH = (await searchParams).next as never;\nawait requireSession(NEXT_PATH);',
+    ],
+    [
+      'a request value in a local that shadows the import',
+      `${IMPORT}const SETTINGS_PATH = (await searchParams).next as never;\nawait requireSession(SETTINGS_PATH);`,
+    ],
+    [
+      'a bad call beside a good one',
+      `${IMPORT}await requireSession(SETTINGS_PATH);\nawait requireSession(next);`,
+    ],
+  ])('🔴 refuses %s', (_name, src) => {
+    expect(sessionCallsAreSafe(src)).toBe(false);
+  });
+
+  const sources = globSync('{app,components,lib}/**/*.{ts,tsx,js,jsx,mjs,cjs}', { cwd: WEB_DIR })
+    .filter((f) => !/\.test\.[jt]sx?$/.test(f))
+    .map((f) => ({ file: f, src: code(join(WEB_DIR, f)) }));
+
+  it('🔴 only pages call requireSession, so the check above sees every call', () => {
+    const callers = sources.filter(({ src }) => /\brequireSession\s*\(/.test(src));
+    expect(callers.length).toBeGreaterThan(MIN_PROTECTED_PAGES);
+    expect(callers.map(({ file }) => file).filter((f) => !/(^|\/)page\.[jt]sx?$/.test(f))).toEqual([
+      'lib/dal/session.ts',
+    ]);
+  });
+
+  /** Every way to hand Clerk a return address: its parameter, its props and its redirect helpers. */
+  const RETURN_ADDRESS_RE =
+    /SIGN_IN_RETURN_PARAM|redirect_?url|returnBackUrl|after_?sign_?(?:in|up)_?url|redirectToSignIn|\bauth\.protect\(/i;
+
+  it('🔴 only the helper hands Clerk a way back, beside the constant default', () => {
+    const writers = [...sources, { file: 'proxy.ts', src: code(join(WEB_DIR, 'proxy.ts')) }].filter(
+      ({ src }) => RETURN_ADDRESS_RE.test(src),
+    );
+    expect(writers.map(({ file }) => file).sort()).toEqual([
+      'components/layout/clerk-root.tsx', // the default, `APP_HOME_PATH`
+      'lib/sign-in-return.ts',
+    ]);
+  });
+
+  it('🔴 the default in ClerkRoot is the only return address there, and it is a constant', () => {
+    const root = code(join(WEB_DIR, 'components/layout/clerk-root.tsx'));
+    expect(root.match(/\b\w*redirect_?url\w*\s*=\s*\{[^}]*\}/gi)).toEqual([
+      'signInFallbackRedirectUrl={APP_HOME_PATH}',
+    ]);
+  });
+
+  it.each([
+    '`/sign-in?redirect_url=${next}`',
+    '`/sign-in?sign_in_force_redirect_url=${next}`',
+    'void signOut({ redirectUrl: next });',
+    'await auth.protect();',
+    'return redirectToSignIn();',
+    '<RedirectToSignIn />',
+    '<SignInButton forceRedirectUrl={athletePath(id)} />',
+  ])('🔴 sees %s', (src) => {
+    expect(src).toMatch(RETURN_ADDRESS_RE);
   });
 });
 

@@ -7,6 +7,11 @@ walking `packages/db/src/schema.ts` and the third-party call sites — **not fro
 only way a notice about minors' health data is worth anything.
 
 > **Derived at `38f62de`, 2026-10-07** (PRIV-1, [plan](../plans/priv-1-privacy-review.md)).
+> 🔴 **§7 re-read 2026-12-23 for the sign-in return path** (`JOIN-1`, #1190). Sent to sign in from
+> Settings, a person's sign-in address now names `/settings`, which Clerk's sign-in screen reads. A
+> route name from a fixed list, never an id; nothing new is stored. **Notice unchanged:** its Clerk
+> row and "No tracking" paragraph say what Clerk holds and sees, and neither says Clerk is not told
+> where a signed-out person was headed.
 > 🔴 **§8 re-read 2026-12-23: a restore reads the deletion ledger in place** (`PRIV-3`). The runbook
 > had the operator export the whole ledger to a file for the restore; no export is made any more.
 > This replaces what the notes below say of the export. No restore has run yet (the runbook's Drill
@@ -1475,7 +1480,14 @@ to that host for the whole sign-in exchange. So the honest statement is now in *
    (`captcha_enabled: false`), so the policy named an origin nothing renders. `proxy.test.ts` now
    asserts its absence in both states. One fewer host the browser may talk to. What
    leaves the browser is a sign-in exchange: Clerk sees the visitor's IP and browser on that screen,
-   and the email address, name, profile picture and Google account identifier of whoever signs in (see the Google row below — the profile claims cannot be narrowed). **No training, bodyweight
+   and the email address, name, profile picture and Google account identifier of whoever signs in (see the Google row below — the profile claims cannot be narrowed).
+   Since 2026-12-23 (`JOIN-1`'s return path), a request the server sees as signed out, for a page on
+   `SIGN_IN_RETURN_PATHS` (`apps/web/lib/sign-in-return.ts`; `/settings` when written), is sent to
+   `/sign-in` with that page's path as `redirect_url`. Clerk's code on that screen reads it and returns
+   the person there after sign-in; before this the destination was always the default, `/p`. ⏳ Whether
+   it also reaches Clerk's servers is not read on the wire; this file assumes it does. The value is a
+   route name: each entry must be a protected page with no dynamic segment
+   (`apps/web/lib/sign-in-return.test.ts`), so it never holds an id. **No training, bodyweight
    or athlete data is involved** — `/sign-in` reads none of it, by the same rule `/` and `/privacy`
    follow.
 

@@ -23,6 +23,7 @@ import {
 } from '../lib/constants';
 
 import { MOBILE_VIEWPORT } from './contexts';
+import { SIGN_IN_RETURN_PATHS, signInPathReturningTo } from '../lib/sign-in-return';
 import { APP_ORIGIN, SIGNED_OUT_ORIGIN } from '../playwright.config';
 import { SEED_PROFILE_ROUTE } from './steps';
 
@@ -95,7 +96,8 @@ test.describe('public', () => {
    * - **The pages** are every `page.tsx` under `app/` whose route is not `isPublicPath()`, read from
    *   the file system (`e2e/app-routes.ts`, the list `app/pages-need-a-session.test.ts` checks
    *   statically). The design previews are included.
-   * - **(a) Where it lands:** the redirect chain is exactly `[route, SIGN_IN_PATH]`. A chain with
+   * - **(a) Where it lands:** the redirect chain is exactly `[route, sign-in]`, query included: a page
+   *   on `SIGN_IN_RETURN_PATHS` carries its own way back, every other page none. A chain with
    *   an extra hop fails: `/programs` with its session check deleted bounces through `/p`.
    * - **(b) What is on the wire:** the first response's body holds none of `STRANGER_MUST_NOT_SEE`,
    *   so a 200 shell is checked too.
@@ -141,10 +143,12 @@ test.describe('public', () => {
         const target = new URL(next, SIGNED_OUT_ORIGIN);
         // An off-origin redirect must not pass as a path: `https://elsewhere/sign-in` is not ours.
         expect.soft(target.origin, `${route}: redirects off the origin`).toBe(SIGNED_OUT_ORIGIN);
-        url = target.pathname;
+        // With its query: it carries the way back after sign-in, and nothing else may.
+        url = target.pathname + target.search;
         chain.push(url);
       }
-      expect.soft(chain, `${route}: lands on sign-in in one hop`).toEqual([route, SIGN_IN_PATH]);
+      const signIn = signInPathReturningTo(SIGN_IN_RETURN_PATHS.find((path) => path === route));
+      expect.soft(chain, `${route}: lands on sign-in in one hop`).toEqual([route, signIn]);
       for (const secret of STRANGER_MUST_NOT_SEE)
         expect.soft(body, `${route} sends a stranger "${secret}"`).not.toContain(secret);
     }

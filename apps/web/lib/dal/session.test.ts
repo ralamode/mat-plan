@@ -4,7 +4,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MAX_HOUSEHOLD_ATHLETES } from '@mat-plan/shared';
 
-import { E2E_HOUSEHOLD_ATHLETES, RECENT_SIGN_IN_MINUTES, SIGN_IN_PATH } from '@/lib/constants';
+import {
+  E2E_HOUSEHOLD_ATHLETES,
+  RECENT_SIGN_IN_MINUTES,
+  SETTINGS_PATH,
+  SIGN_IN_PATH,
+} from '@/lib/constants';
+import { signInPathReturningTo, type SignInReturnPath } from '@/lib/sign-in-return';
 
 /**
  * AUTH-1 1c-1 — the principal's FAIL-CLOSED contract, which is the whole reason this module lands
@@ -142,6 +148,22 @@ describe('the two refusals (AUTH-1 1c-1)', () => {
     clerkIsConfigured.mockReturnValue(true);
     auth.mockResolvedValue({ userId: null });
     await expect(requireSession()).rejects.toThrow(`REDIRECT:${SIGN_IN_PATH}`);
+    expect(redirect).toHaveBeenCalledWith(SIGN_IN_PATH);
+  });
+
+  it('requireSession(path) redirects to sign-in with the way back to that page', async () => {
+    clerkIsConfigured.mockReturnValue(true);
+    auth.mockResolvedValue({ userId: null });
+    await expect(requireSession(SETTINGS_PATH)).rejects.toThrow('REDIRECT:');
+    expect(redirect).toHaveBeenCalledWith(signInPathReturningTo(SETTINGS_PATH));
+    expect(signInPathReturningTo(SETTINGS_PATH)).not.toBe(SIGN_IN_PATH);
+  });
+
+  it('🔴 a path that is not on the list is dropped, even through a cast', async () => {
+    clerkIsConfigured.mockReturnValue(true);
+    auth.mockResolvedValue({ userId: null });
+    const offSite = 'https://example.org/' as SignInReturnPath;
+    await expect(requireSession(offSite)).rejects.toThrow('REDIRECT:');
     expect(redirect).toHaveBeenCalledWith(SIGN_IN_PATH);
   });
 

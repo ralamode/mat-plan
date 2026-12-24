@@ -466,6 +466,10 @@ The shapes those lanes agree on, the fakes and the preview route are
    - **`ScopeMissEvent.actor` is `'clerk_session'` from 1c-3b** — a constant, never the id. The
      requester's Clerk id in a third-party store is the same cross-tenant linkage the owning
      household id is forbidden for, and a new personal-data flow besides.
+   - **`requireSession(path)` brings the person back to that page after they sign in** (JOIN-1). The
+     path is a constant on `SIGN_IN_RETURN_PATHS` (`lib/sign-in-return.ts`): static pages only, never
+     an id or anything from the request. Build the address with `signInPathReturningTo()`; never write
+     `redirect_url` by hand. Arriving back does not prove it is the same person.
    - 🔴 **`getCurrentUser()` can return a principal Clerk never issued** (`AUTH-1` 1c-3a), and
      anything reasoning about the principal has to know it. `lib/dal/session.ts` reads
      `sessionBypassUserId()` **before** `clerkIsConfigured()`, so in a local harness every request
