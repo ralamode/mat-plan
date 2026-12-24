@@ -18,7 +18,9 @@ plan. **Backlog id:** `API-1`. **Relates:** [ADR 0006](./0006-household-addressi
 - **§5's replay table gains three rows,** in the spec's § Replay contract: Remove by its stored id,
   Restore by the rows live again under that id, the kind change by state.
 - **§5's first rule is adopted for weights now.** An untouched weight is stored as the number the page
-  showed. The source is compared by its number, not by a revision, which stays the outbox's.
+  showed. The source is compared by its number, not by a revision, which stays the outbox's. For weights this
+  replaces "the server filling an untouched value when a ✓ arrives is G1's rule" and §5's "G1 keeps the
+  fill at arrival"; reps keep both.
 
 ## Delta 2026-12-10
 
