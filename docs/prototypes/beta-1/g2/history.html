@@ -984,9 +984,9 @@
               <strong>Recommended, and shown here:</strong> the day keeps the record's place, “Set 3
               · Deleted · Put back”, for every adult until it is erased. It shows no numbers and not
               who deleted it. A place deleted twice shows both, first and last. A set un-ticked
-              today or yesterday has no mark: its number stays in the boxes, as now. The group could
-              see the record before. It needs the day read to say which places hold a deleted
-              record.
+              today or yesterday has no mark: its number stays in the boxes, as now. Nor has one
+              ticked and un-ticked within one adding step. The group could see the record before. It
+              needs the day read to say which places hold a deleted record.
             </li>
             <li>
               <strong>Instead:</strong> an Undo that lasts until the next change, then only an
@@ -1843,6 +1843,9 @@
 
       /* A deleted record keeps its place on the day until it is erased: what it was, never its numbers or
          who deleted it, and a way back for any adult. */
+      /* A program's workout is found by its key, since a cleared day rebuilds it; one of its own by its id. */
+      const twinOf = (r, s) =>
+        (S.db[r.who][r.iso] || []).find((x) => (s.key ? x.key === s.key : x.id === s.id));
       const sameSession = (r, s) => (r.slot.key ? r.slot.key === s.key : r.slot.sid === s.id);
       /* Every deleted set of one place, oldest first. A place is a workout and a number, never the row's
          id, so it still matches after the day is cleared and restored. */
@@ -1860,7 +1863,13 @@
       const slotBin = (s, i, k) => slotAll(s, i, k).at(-1);
       /* Two deleted records of one place or one kind are told apart by the order they were deleted in. */
       function nth(r) {
-        const twins = S.bin.filter((x) => x.who === r.who && x.iso === r.iso && x.what === r.what);
+        const twins = S.bin.filter(
+          (x) =>
+            (S.view === 'bin' || !x.quiet) &&
+            x.who === r.who &&
+            x.iso === r.iso &&
+            x.what === r.what,
+        );
         if (twins.length < 2) return '';
         const at = twins.indexOf(r);
         return at === twins.length - 1
@@ -1956,16 +1965,16 @@
 
       /* A cleared day, and one logged again since: what can go back never replaces what is there now. */
       const clears = () => S.bin.filter((r) => r.kept && r.who === S.who && r.iso === S.iso);
-      /* Cleared twice: the last clear goes back first, as on main. */
-      const clearOf = () => clears().at(-1);
+      /* Cleared twice: the last clear goes back first, as on main, unless none of it fits. */
+      const clearOf = () => clears().findLast((c) => fits(c)) || clears().at(-1);
       function fits(r) {
         let n = 0;
         for (const s of r.kept) {
           if (s.kind === 'act') n++;
           else {
-            const now = (S.db[r.who][r.iso] || []).find((x) => s.key && x.key === s.key);
+            const now = twinOf(r, s);
             s.items.forEach((it, i) =>
-              it.sets.forEach((v, k) => v && !(now && now.items[i].sets[k]) && n++),
+              it.sets.forEach((v, k) => v && !now?.items[i]?.sets[k] && n++),
             );
           }
         }
@@ -1977,17 +1986,21 @@
         const mine = S.msg && S.msg.cleared;
         const n = fits(c);
         const held = c.n - n;
+        const last = c === clears().at(-1);
         const earlier = clears()
-          .slice(0, -1)
+          .filter((x) => x !== c)
           .reduce((sum, x) => sum + x.n, 0);
         const one = c.n === 1;
         const words = [
-          `This day was cleared${earlier ? ' more than once. Last time' : ''}: ${count(c.n, 'record is', 'records are')} deleted. ${one ? 'It' : 'They'} can be put back until ${fmt(goes(c))}, then ${one ? 'it is' : 'they are'} erased.`,
+          `This day was cleared${earlier ? (last ? ' more than once. Last time' : ' more than once. An earlier time') : ''}: ${count(c.n, 'record is', 'records are')} deleted. ${one ? 'It' : 'They'} can be put back until ${fmt(goes(c))}, then ${one ? 'it is' : 'they are'} erased.`,
           held
             ? `${held === c.n ? (one ? 'Its place is' : 'Their places are') : held === 1 ? '1 place is' : `${held} places are`} taken by what is logged now, which stays. To put the deleted ${held === 1 ? 'one' : 'ones'} back, delete what is there first.`
             : '',
-          earlier
+          earlier && last
             ? `${count(earlier, 'record')} from an earlier clear can be put back after ${one ? 'it' : 'these'}.`
+            : '',
+          earlier && !last
+            ? `${count(earlier, 'record')} cleared later can go back once what is logged in ${earlier === 1 ? 'its place' : 'their places'} is deleted.`
             : '',
           mine ? S.msg.says : '',
         ];
@@ -2373,7 +2386,7 @@
           },
         });
         /* Ticked and un-ticked in one adding step: Deleted records has it, the day shows no mark. */
-        if (it.sets[k].fresh) r.quiet = true;
+        if (S.adding && it.sets[k].fresh) r.quiet = true;
         it.sets[k] = null;
         return r;
       }
@@ -2415,7 +2428,7 @@
           const held = [];
           let left = 0;
           for (const s of r.kept) {
-            const now = s.key && (S.db[r.who][r.iso] || []).find((x) => x.key === s.key);
+            const now = s.kind === 'workout' && twinOf(r, s);
             if (!now) (S.db[r.who][r.iso] ||= []).push(s);
             else {
               now.note = now.note || s.note;
@@ -2423,6 +2436,9 @@
                 ...s,
                 items: s.items.map((it) => ({ ...it, sets: it.sets.map(() => null) })),
               };
+              s.items.forEach(
+                (it, i) => (now.items[i] ||= { ...it, sets: it.sets.map(() => null) }),
+              );
               s.items.forEach((it, i) =>
                 it.sets.forEach((v, k) => {
                   if (!v) return;
@@ -2451,6 +2467,7 @@
           const there = (S.db[r.who][r.iso] ||= []);
           let s = there.find((x) => sameSession(r, x));
           if (!s) there.push((s = structuredClone(r.slot.shell)));
+          r.slot.shell.items.forEach((it, i) => (s.items[i] ||= structuredClone(it)));
           at = `${s.id}-${r.slot.i}-${r.slot.k}`;
           if (s.items[r.slot.i].sets[r.slot.k])
             return report(
@@ -2514,8 +2531,17 @@
         if (S.adding) Object.assign(v, { late: true, fresh: true });
         it.sets[k] = v;
         /* The same number again is the same set back, not a second one. */
-        const same = slotBin(s, i, k);
-        if (same && show(same.slot.v) === show(v)) S.bin = S.bin.filter((r) => r !== same);
+        const same = S.bin.findLast(
+          (r) =>
+            r.slot &&
+            r.who === S.who &&
+            r.iso === S.iso &&
+            sameSession(r, s) &&
+            r.slot.i === i &&
+            r.slot.k === k &&
+            show(r.slot.v) === show(v),
+        );
+        if (same) S.bin = S.bin.filter((r) => r !== same);
         if (S.adding && finished(s)) {
           leaveAdding();
           return report(`All of ${s.name} is logged. ${effect(S.who, S.iso, before)}`);
@@ -2580,6 +2606,7 @@
         render(S.opener);
       }
       function goDay(iso, who) {
+        leaveAdding();
         Object.assign(S, {
           view: 'day',
           iso,
@@ -2641,6 +2668,7 @@
           goDay(d.day, d.who);
         } else if ('history' in d) {
           /* Back to the card or day link it was opened from; if that is gone, the heading. */
+          leaveAdding();
           const back = S.from === 'history' ? S.card : '';
           if (S.from !== 'history') Object.assign(S, { backDay: S.iso, forgotOpen: false });
           Object.assign(S, { view: 'history', msg: null, adding: false, from: null });
