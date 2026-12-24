@@ -3,6 +3,7 @@ import {
   quantityText,
   FREE_TEXT_NOTE_MAX,
   hasStarted,
+  isoDayDiff,
   LOGGABLE_DIMENSION_LABELS,
   MAX_DAY_SLOTS,
   MAX_HOUSEHOLD_ITEMS,
@@ -31,6 +32,7 @@ import {
   PROGRAMS_LABEL,
   SAVE_FAILED,
 } from '@/lib/constants';
+import { WEIGH_IN_COPY } from '@/components/day/weigh-in-copy';
 import { formatDayShort, lastDayText, onDayText, unbrokenDay, weekdayName } from '@/lib/date';
 import { formatValueUnit } from '@/lib/entries/format-value-unit';
 import { APP_LOCALE } from '@/lib/i18n/locale';
@@ -326,8 +328,8 @@ export function fieldsToFixText(count: number): string {
 
 /**
  * What a refused Save says in the save bar. `name_taken` is said under the name as well.
- * `check_weights` reads as a failed save until the editor shows its notes (chunk 9 plan, P8), which
- * is when it first sends the list that lets the save answer it.
+ * `check_weights` never reaches here from the editor, which shows its notes instead (chunk 9 plan,
+ * P8); any other caller reads it as a failed save.
  */
 export function saveRefusal(reason: ProgramRefusal | typeof CHECK_WEIGHTS): string {
   switch (reason) {
@@ -835,3 +837,81 @@ export function droppedText(was: { value: number; unit: Unit }, fixedUnit: Unit 
     ? `${saved}, which this item can’t hold. Enter it in ${unit(fixedUnit)}.`
     : `${saved}. Choose a unit and enter it again.`;
 }
+
+// ── A prescribed weight far above an athlete's last (chunk 9 plan P8) ─────────────────────────────
+
+/** A number and its unit, never split across two lines: "200\u00a0lb" (the editor's `quantityText`). */
+export const unbrokenQuantity = (value: number, unit: Unit) =>
+  quantityText(value, unit).replace(' ', '\u00a0');
+
+/**
+ * From this many days back a date carries its year, so a season-old weight never reads as weeks
+ * old. Counted in days, not by calendar year.
+ */
+const YEAR_FROM = 300;
+
+/**
+ * The day a far weight was lifted, as the note says it: `Nov 3`, or `Nov 3, 2025` from `YEAR_FROM`
+ * days before `today`. Formatted from the day string, anchored and formatted in UTC, never
+ * `new Date(day)` in the runtime's zone. Interim copy of #1204's `shortDate`
+ * (`lib/entries/last-time.ts`); import it once #1204 exports it (B-20261223-2157).
+ */
+export function weightDayText(day: string, today: string): string {
+  return new Date(`${day}T00:00:00Z`).toLocaleDateString(APP_LOCALE, {
+    month: 'short',
+    day: 'numeric',
+    ...(isoDayDiff(today, day) >= YEAR_FROM && { year: 'numeric' }),
+    timeZone: 'UTC',
+  });
+}
+
+/** The far-weight note's fixed words and the save bar's line after a save that asked (P8). */
+export const FAR_WEIGHT_COPY = {
+  /** The day page's far weigh-in note's button too: one wording for "fix what you typed". */
+  fixNumber: WEIGH_IN_COPY.fixNumber,
+  everyone: 'Everyone on this program gets this number.',
+  pressSaveToFinish: 'Not saved yet. Press Save to finish.',
+} as const;
+
+/** The note's first line: "Check the number: 200 lb is far above:". */
+export const checkWeightText = (value: number, unit: Unit) =>
+  `Check the number: ${unbrokenQuantity(value, unit)} is far above:`;
+
+/**
+ * One athlete's line: "Athlete One’s last, 25 lb on Dec 22". In another unit, their weight first
+ * and the prescribed unit's in brackets: "10 kg (22 lb)". The machine converts only to show; it
+ * never changes the number typed.
+ */
+export function farLastText(
+  athlete: {
+    name: string;
+    last: { value: number; unit: Unit; day: string; inTargetUnit?: number };
+  },
+  targetUnit: Unit,
+  today: string,
+): string {
+  const { last } = athlete;
+  const converted =
+    last.inTargetUnit !== undefined && last.unit !== targetUnit
+      ? ` (${unbrokenQuantity(last.inTargetUnit, targetUnit)})`
+      : '';
+  return `${athlete.name}’s last, ${unbrokenQuantity(last.value, last.unit)}${converted} on ${weightDayText(last.day, today)}`;
+}
+
+/** Who had nothing to compare with: "Nothing to compare with yet: Athlete Two." */
+export const noHistoryText = (names: readonly string[]) =>
+  `Nothing to compare with yet: ${formatList(names)}.`;
+
+/** "Keep 200 lb": the note's second button. */
+export const keepWeightText = (value: number, unit: Unit) =>
+  `Keep ${unbrokenQuantity(value, unit)}`;
+
+/** A note's button with its item, the visible words first (WCAG 2.5.3): "Fix the number for DB bench press". */
+export const forItemLabel = (visible: string, item: string) => `${visible} for ${item}`;
+
+/** The save bar while notes are open: "Not saved yet. 2 weights to check." */
+export const weightsToCheckText = (open: number) =>
+  plural(open, {
+    one: 'Not saved yet. 1 weight to check.',
+    other: `Not saved yet. ${open} weights to check.`,
+  });

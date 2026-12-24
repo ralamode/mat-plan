@@ -13,6 +13,7 @@ import {
 } from '@mat-plan/shared';
 
 import { Link2, Unlink2 } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { FOCUS_TARGET_CLASS, NAME_WRAP_CLASS } from '@/lib/constants';
@@ -102,6 +103,8 @@ export function ItemCard({
   onLink,
   restLetter,
   onRest,
+  weightNotes = null,
+  weightNoteTextIds = [],
 }: {
   card: EditorCard;
   /** The superset letter (A1), or `null`. */
@@ -126,6 +129,12 @@ export function ItemCard({
   /** The superset's letter when this card is its last, where the group's rest is edited. */
   restLetter: string | null;
   onRest: (value: string) => void;
+  /**
+   * The notes about a weight the save asked about (chunk 9 plan P8, `far-weight-note.tsx`), shown
+   * where the card's refusals are, and their text's ids, which describe the weight field.
+   */
+  weightNotes?: ReactNode;
+  weightNoteTextIds?: readonly string[];
 }) {
   const { item } = card;
   const id = item.prescriptionClientId;
@@ -140,6 +149,7 @@ export function ItemCard({
     [
       errorOf(field) ? errorId(field) : null,
       card.dropped && (field === 'value' || field === 'unit') ? droppedId : null,
+      ...(field === 'value' ? weightNoteTextIds : []),
     ]
       .filter(Boolean)
       .join(' ') || undefined;
@@ -252,6 +262,7 @@ export function ItemCard({
                 {message}
               </p>
             ))}
+            {weightNotes}
           </div>
         ) : (
           <p className="text-muted-foreground text-sm">{EDITOR_COPY.checkHint}</p>
