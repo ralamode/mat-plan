@@ -116,16 +116,61 @@ describe('the week editor (FAM-1 10)', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: addOnLabel(1) }));
   });
 
-  it('only days that have it: the form says to pick another, and sends nothing', () => {
+  it('only days that have it: the form says to pick another, focuses one, and sends nothing', () => {
     const { all } = page();
     fireEvent.click(screen.getByRole('button', { name: addOnLabel(1) }));
     const form = screen.getByRole('form', { name: addOnLabel(1) });
     fireEvent.change(within(form).getByLabelText(WEEK_COPY.workout), {
       target: { value: HEAVY_A },
     });
-    fireEvent.click(within(form).getByRole('button', { name: WEEK_COPY.addButton }));
-    expect(within(form).getByText(WEEK_COPY.pickADay)).toBeTruthy();
+    const label = within(form).getByLabelText(/^Label/);
+    label.focus();
+    fireEvent.submit(form);
+    const said = within(form).getByRole('alert');
+    expect(said.textContent).toBe(WEEK_COPY.pickADay);
+    // Monday has it, so Tuesday is the first day that can be ticked.
+    expect(document.activeElement).toBe(within(form).getByRole('checkbox', { name: 'Tuesday' }));
+
+    // Refused again, from the label again: a new alert, so it is heard, and focus moves again.
+    label.focus();
+    fireEvent.submit(form);
+    expect(within(form).getByRole('alert')).not.toBe(said);
+    expect(document.activeElement).toBe(within(form).getByRole('checkbox', { name: 'Tuesday' }));
     expect(all.saveWeek).not.toHaveBeenCalled();
+
+    // A day ticked takes the refusal away; the hint in its place is not an alert.
+    fireEvent.click(within(form).getByRole('checkbox', { name: 'Tuesday' }));
+    expect(within(form).queryByRole('alert')).toBeNull();
+    expect(within(form).getByText(WEEK_COPY.oncePerDay)).toBeTruthy();
+  });
+
+  it('a workout on every day: the refusal focuses the first day', () => {
+    const everyDay = { workoutPublicId: HEAVY_A, name: 'Heavy A', label: null };
+    const week = Object.fromEntries(
+      Object.keys(familyProgram.week).map((day) => [day, [everyDay]]),
+    ) as unknown as ProgramView['week'];
+    page({}, { ...familyProgram, week });
+    fireEvent.click(screen.getByRole('button', { name: addOnLabel(1) }));
+    const form = screen.getByRole('form', { name: addOnLabel(1) });
+    fireEvent.change(within(form).getByLabelText(WEEK_COPY.workout), {
+      target: { value: HEAVY_A },
+    });
+    fireEvent.submit(form);
+    expect(within(form).getByRole('alert').textContent).toBe(WEEK_COPY.pickADay);
+    expect(document.activeElement).toBe(
+      within(form).getByRole('checkbox', { name: hasItLabel(1) }),
+    );
+  });
+
+  it('a held Enter in the add form submits once', () => {
+    page();
+    fireEvent.click(screen.getByRole('button', { name: addOnLabel(1) }));
+    const form = screen.getByRole('form', { name: addOnLabel(1) });
+    const tuesday = within(form).getByRole('checkbox', { name: 'Tuesday' });
+    // `fireEvent` answers false when the browser's own action (here, the submit) was prevented.
+    expect(fireEvent.keyDown(tuesday, { key: 'Enter' })).toBe(true);
+    expect(fireEvent.keyDown(tuesday, { key: 'Enter', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(tuesday, { key: 'a', repeat: true })).toBe(true);
   });
 
   it('↑ moves a slot up within its day, saves the whole week, and keeps focus on the button', async () => {
