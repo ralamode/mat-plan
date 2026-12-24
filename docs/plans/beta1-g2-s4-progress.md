@@ -1,6 +1,6 @@
 # Beta 1, gate 2, S4: Progress, and an export that asks first
 
-> **Status: reviewed draft, for the maintainer.** Six lenses read it; § Review-response log has each verdict. Spec: [beta-1-g2-three-to-five-groups.md](../specs/beta-1-g2-three-to-five-groups.md) with its Delta 1. Shapes: [F0's plan](./beta1-g2-f0-contract.md), PRs 8 and 10.
+> **Status: reviewed, and its six questions answered** _(maintainer, 2026-12-24)_; § Decisions has them. Six lenses read it; § Review-response log has each verdict. Spec: [beta-1-g2-three-to-five-groups.md](../specs/beta-1-g2-three-to-five-groups.md) with its Delta 1. Shapes: [F0's plan](./beta1-g2-f0-contract.md), PRs 8 and 10.
 > Backlog: `V1-16`. Its link in `plan.md` follows when the PRs that have that file open have landed. No code ships with this plan.
 
 ## Goal
@@ -103,7 +103,7 @@ builder approves. The first line that fits decides, so each set gives one measur
 - **What was left out is part of the answer:** how many sets, and why. The page says it beside the best, not only when there is none: "Heaviest of the sets
   that say what the weight counts. 41 do not." Without it the page would call 95 the heaviest above a history that holds 135.
 - **Unlabelled weights are not only old ones.** G1b stores no basis for an added weight held or not labelled, nor on an item that has none
-  ([chunk 7's plan](./beta1-g1b-chunk-7-migrations.md), D1). By HP2 they stay out. **Open question 1.**
+  ([chunk 7's plan](./beta1-g1b-chunk-7-migrations.md), D1). By HP2 they stay out. **Decision 1.**
 - **Longest is only for holds.** The library times sprints and shuttle runs too, where the longest is the worst. A group's own movement has no class, so no Longest. Nor have stretches and other timed skills, and the page says that.
 - **The list where help is given** names the library's one machine-assisted and four band-assisted movements, and a test holds that each exists. A group's own
   movement with "assist" in its name is treated the same. One that helps and does not say so is a limit the page states.
@@ -116,12 +116,12 @@ builder approves. The first line that fits decides, so each set gives one measur
 - **The read returns live weigh-ins only:** day, value, unit and name. Weigh-ins carry notes, and those are never selected.
 - **Three ranges and no date fields:** 3 months, 6 months, 1 year, as links, each with older and newer. The one in use is marked as current, and a tap announces the new range and how many readings it holds. The address holds the range; the data layer checks it and answers
   a bad one with the first range. The route passes the athlete's day, and the read reads no clock. A free range would let someone pick the start of a cut and read off the total.
-- **No difference between two ends is shown.** HP5 says when one may be, not that one must. The day page has the plain change since the last weigh-in. **Open question 4.**
+- **No difference between two ends is shown.** HP5 says when one may be, not that one must. The day page has the plain change since the last weigh-in. So none is shown, to anyone: **decision 4.**
 - **No goal, average, arrow, colour or praise,** and every line on the page, the chart's words included, joins G1's L17 test, which holds a 13–17's weigh-in lines
   to a list of words.
 - **A range with two units has its table and no chart,** and says why. One with a single reading has no chart. An empty one links to the last that holds something.
 - **Weights are not on the first Progress screen.** It links to them. They are the most sensitive number here, and a phone is often read over a shoulder.
-- **Every signed-in adult of the group sees them,** as on the day page. `V1-16` calls this trend "parent-gated". **Open question 5.**
+- **Every signed-in adult of the group sees them,** as on the day page. `V1-16` calls this trend "parent-gated", and that row changes: **decision 5.**
 
 ## The chart: plain SVG
 
@@ -130,7 +130,7 @@ Assumption 6 asked for a measurement. Recharts 3.11.3 with one line, two axes an
 differ). The budget for growth on a route is 8 KiB.
 
 **So the server draws one SVG,** with no script, no dependency and no inline style, which the production content policy refuses. PR 8 changes the two lines that
-name Recharts, in `AGENTS.md` and `docs/design.md`, to say that Insight v1 decides again if a chart must respond to touch. **Open question 2.**
+name Recharts, in `AGENTS.md` and `docs/design.md`, to say that Insight v1 decides again if a chart must respond to touch. **Decision 2.**
 
 - Each reading is a dot, joined by a line. Its colour is pinned by a test at 3:1 or more in both themes, since only one of the five chart tokens passes in both, and it shows in forced colours.
 - Axis words are page text beside the drawing, so 200% text enlarges them. The heading names the series and the range.
@@ -197,7 +197,7 @@ stand after the tap, when the browser tells the page nothing. The spec's "step i
 
 The request's id is in the download's address only, never the page's.
 
-**An old tab's link has no id and answers 404** until the page is reloaded. **Going back past PR 12 brings back a download with no confirmation, no single use and no record of it,** so PR 12 is fixed forward. **Open question 6.**
+**An old tab's link has no id and answers 404** until the page is reloaded. **Going back past PR 12 brings back a download with no confirmation, no single use and no record of it,** so PR 12 is fixed forward. **Decision 6.**
 
 **The purge.** `PURGE-1`'s own job deletes nothing, so PR 11 adds this delete to the scheduled run that S2 builds, on its pinned list. It runs once a day, so a request is gone within 48 hours, not 24, unless S2's run is
 more frequent. The spec says 24 (Delta 1, item 19), so **either S2's run is frequent enough or the contract owner changes the spec to 48 in F0's PR 10.** The notice says the number that is true. No request is stored until this runs in production.
@@ -283,15 +283,16 @@ Each Progress PR shows itself when it merges, and the way in arrives with PR 4. 
 
 Estimated maxes, goals, targets reached, advice and milestones; charts across movements; volume; comparing athletes; the full copy an adult asks for; Last time; the calendar's screen, which is S2's.
 
-## Open questions
+## Decisions
 
-1. **Do weights that never say what they count get a best?** HP2 leaves them out, since nobody said whether a number was one dumbbell or two. **Recommended:** follow HP2, and say how many
-   were left out beside every best.
-2. **Plain SVG instead of Recharts,** which changes a line of the stack in `AGENTS.md`. **Recommended:** yes.
-3. **PR 1 before the rest of G2,** and before the decision to widen. **Recommended:** yes. It is a test, and S1 is the first change it must come before.
-4. **No "change over this range" on weigh-ins, for anyone.** HP5 allows one. **Recommended:** leave it out. For a teenager in a weight-class sport it is the total of a cut, and the table has the numbers.
-5. **`V1-16` says the weigh-in trend is "parent-gated".** That was written before only adults held accounts. **Recommended:** every signed-in adult of the group, as on the day page, and change the row when the plan is linked.
-6. **PR 12 is never rolled back, only fixed forward.** **Recommended:** yes. The build before it lets a download out with no confirmation and no record.
+All six as recommended _(maintainer, 2026-12-24)_.
+
+1. **Weights that never say what they count do not count as a best,** as HP2 says, since nobody recorded whether a number was one dumbbell or two. The page says how many sets were left out, beside every best.
+2. **The one chart is plain SVG, without Recharts.** This changes a line of the stack in `AGENTS.md`, in PR 8, which builds the chart, and not before.
+3. **PR 1 merges first:** before the rest of G2, and before the decision to widen. It is a test that records exactly what today's export contains, and S1 is the first change it must come before.
+4. **Weigh-ins never show the change over a range, for anyone.** HP5 allows one. For a teenager in a weight-class sport it is the total of a cut, and the table has the numbers.
+5. **Every signed-in adult of the group sees the weigh-in trend,** as on the day page. `V1-16`'s "parent-gated" was written before only adults held accounts, and the row changes when the plan is linked.
+6. **A fault in the new export (PR 12) is fixed with a new version, never by going back to the old one.** The build before PR 12 lets a download out with no confirmation and no record.
 
 ## Review-response log
 
@@ -308,14 +309,14 @@ which is never dropped from a migration.** No migration is written here. PR 10's
 | P1  | Privacy, blocking                  | No PR builds the 24-hour purge, and `PURGE-1` deletes nothing              | **accepted**         | PR 11, its test, and the true bound                                                                                                                                                               |
 | P2  | Privacy, blocking                  | No PR waits for the notice or the inventory (D22)                          | **accepted**         | § Data and privacy's second table, and "Waits for"                                                                                                                                                |
 | P3  | Privacy                            | `weightSeries` does not say live rows or name its fields                   | **accepted**         | § Weigh-ins; LT6                                                                                                                                                                                  |
-| P4  | Privacy                            | `V1-16` says "parent-gated"                                                | **accepted**         | Open question 5                                                                                                                                                                                   |
+| P4  | Privacy                            | `V1-16` says "parent-gated"                                                | **accepted**         | Decision 5                                                                                                                                                                                        |
 | P5  | Privacy                            | `ID-1`'s six items are unanswered                                          | **accepted**         | Below                                                                                                                                                                                             |
 | P6  | Privacy                            | The report's columns escape review                                         | **accepted**         | PR 13's own plan and pass; what it never holds is fixed now                                                                                                                                       |
 | P7  | Privacy                            | The row said to hold S4 to S1's data is not on `main`                      | **accepted**         | § Data and privacy says so                                                                                                                                                                        |
 | S1  | Security, blocking                 | `GET` now writes: `HEAD`, prefetch and cross-site requests use it up       | **accepted**         | PR 12's `HEAD` and checks; `SECURITY.md` changes with it                                                                                                                                          |
 | S2  | Security                           | The lock order can deadlock with an erasure                                | **accepted**         | Athlete before request; what remains is stated                                                                                                                                                    |
 | S3  | Security                           | Dead links can hold a lock against a removal                               | **accepted**         | A plain read first; a race case. Whether share locks jump the queue is _unverified_, and that case answers it                                                                                     |
-| S4  | Security                           | Going back drops the control silently                                      | **accepted**         | Fixed forward; open question 6                                                                                                                                                                    |
+| S4  | Security                           | Going back drops the control silently                                      | **accepted**         | Fixed forward; decision 6                                                                                                                                                                         |
 | S5  | Security                           | Nothing defines or reads "the session"                                     | **accepted**         | One reader, a digest, never null                                                                                                                                                                  |
 | S6  | Security                           | A refusal could come after the headers; an archive and undo mid-way passes | **accepted**         | Settled first; checked in every read                                                                                                                                                              |
 | S7  | Security                           | New conditions have no mutation patch                                      | **accepted**         | One for each                                                                                                                                                                                      |
@@ -334,7 +335,7 @@ which is never dropped from a migration.** No migration is written here. PR 10's
 | U5  | UX                                 | Paging, the movement list and the way to a day are undefined               | **accepted**         | § Movement history                                                                                                                                                                                |
 | U6  | UX accessibility and interaction   | An open table buries the next series; tables overflow at 320px             | **accepted**         | A disclosure for each series; sets are lists                                                                                                                                                      |
 | U7  | UX accessibility                   | Four of the five chart colours fail 3:1; one reading draws nothing         | **accepted**         | § The chart                                                                                                                                                                                       |
-| U8  | UX trust                           | L17 is not cited; a free range measures a cut                              | **accepted**         | Three ranges, no difference, L17's test; open question 4                                                                                                                                          |
+| U8  | UX trust                           | L17 is not cited; a free range measures a cut                              | **accepted**         | Three ranges, no difference, L17's test; decision 4                                                                                                                                               |
 | U9  | UX trust                           | The fitted axis exaggerates                                                | **accepted**         | A smallest span                                                                                                                                                                                   |
 | U10 | UX trust                           | A group's own assisted movement gets a false best                          | **accepted**         | Line 1, by name                                                                                                                                                                                   |
 | U11 | UX interaction                     | Send an old tab's link to the export page                                  | **rejected**         | The link is a download, so a browser would likely save that page as a file _(unverified)_                                                                                                         |
