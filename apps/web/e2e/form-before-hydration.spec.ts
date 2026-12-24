@@ -108,9 +108,12 @@ test('a duplicate refused before the page hydrates keeps the typing and focuses 
   const field = page.getByLabel(ATHLETE_FORM_COPY.nameLabel);
   await expect(field).toHaveValue(typed);
   await expect(kind).toBeChecked();
-  const callout = page.getByRole('group');
+  // The seeded athlete is a kid, whatever kind was chosen here: the warning names the MATCH's kind.
+  // Not `exact`: the group's name is its whole message, which goes on past this sentence.
+  const callout = page.getByRole('group', {
+    name: ATHLETE_FORM_COPY.duplicateLive(SEED_PROFILE_NAME, PROFILE_KIND_LABELS[PROFILE_KIND.kid]),
+  });
   await expect(callout).toBeVisible();
-  await expect(callout).toContainText(/looks like/);
   await expect(
     page.getByRole('button', { name: ATHLETE_FORM_COPY.addAnother(typed.trim()), exact: true }),
     'the acknowledgement is there before any script runs',
