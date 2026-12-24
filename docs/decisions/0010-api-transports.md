@@ -26,12 +26,12 @@ a day is captured when it ends and settled later. The bullets marked † follow 
   request whose header disagrees with it is not refused for that. Until a zone is stored, §1's rule
   stands: the header gives the zone, and a missing one is refused.
 
-| Action                                                                                                                                                                                                    | Kind of call      | So                                                                                       |
-| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------- |
-| `addForgottenSets`, `logUnplannedSet`, `logActivity`; the corrections `amendUnplannedSet` and `amendActivity`; delete and restore (`hideEntriesSchema`, `restoreHiddenSchema`, widened)                   | Logging writes    | A Server Action at G2; the sync route once v1.5 adds the outbox, and §5 covers them      |
-| `setItemNote`, `removeItemNote`                                                                                                                                                                           | Online only at G2 | The last save to arrive wins. No time is taken from the phone, so §5 does not cover them |
-| `replaceWorkout`, `cancelReplacement`; `saveRotation`, `setStartingSlot`; `setTarget`, `removeTarget`; `copyProgram`, `copyAndSwitch`; archiving and restoring a program or a movement; `setHideCounters` | Planning writes   | Online only                                                                              |
-| `setTrainingZone`, `setStreakPolicy`; `excuseDays`, `changeExcusal`, `revokeExcusal`; `changeRole`, `removeMember`, `leaveHousehold`; archiving and restoring an athlete; `askForExport` and its download | Household admin   | Web only                                                                                 |
+| Action                                                                                                                                                                                                    | Kind of call      | So                                                                                                                    |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------- |
+| `addForgottenSets`, `logUnplannedSet`, `logActivity`; the corrections `amendUnplannedSet` and `amendActivity`; delete and restore (`hideEntriesSchema`, `restoreHiddenSchema`, widened)                   | Logging writes    | A Server Action at G2; the sync route once v1.5 adds the outbox, and §5 covers them                                   |
+| `setItemNote`, `removeItemNote`                                                                                                                                                                           | Online only at G2 | Each sends the version of the note the person saw (below). No time is taken from the phone, so §5 does not cover them |
+| `replaceWorkout`, `cancelReplacement`; `saveRotation`, `setStartingSlot`; `setTarget`, `removeTarget`; `copyProgram`, `copyAndSwitch`; archiving and restoring a program or a movement; `setHideCounters` | Planning writes   | Online only                                                                                                           |
+| `setTrainingZone`, `setStreakPolicy`; `excuseDays`, `changeExcusal`, `revokeExcusal`; `changeRole`, `removeMember`, `leaveHousehold`; archiving and restoring an athlete; `askForExport` and its download | Household admin   | Web only                                                                                                              |
 
 - **Archiving and restoring an athlete leave §1's planning writes** ("profiles"), because an owner
   confirms them from G2's groups slice (S7) on. Adding and changing an athlete stay there.
@@ -56,7 +56,8 @@ action:
 | `addForgottenSets`                               | Row, one `clientId` for each set                | One result for each set, in input order; the first result, while the row is unchanged ‡                      |
 | `logUnplannedSet`, `logActivity`                 | Row: the entry's `clientId`                     | The first result, while the row is unchanged ‡                                                               |
 | Amend, un-tick, delete, restore                  | As today                                        | As today                                                                                                     |
-| `setItemNote`; `removeItemNote`                  | Last; state                                     | `ok`                                                                                                         |
+| `setItemNote`                                    | Last, judged **before** `stale`                 | `ok`, while the note is still the one that save wrote. Changed since: `stale`                                |
+| `removeItemNote`                                 | State                                           | `ok`, while no note is there. A newer note there: `stale`                                                    |
 | `replaceWorkout`; `cancelReplacement`            | Row; state                                      | The first result, while the row is unchanged ‡; `ok`                                                         |
 | `saveWorkout`, `saveRotation`                    | Last: `saveClientId`, judged **before** `stale` | `ok`, while the saved version is still the one that save wrote. Changed since: `stale`, with the saved draft |
 | A new workout's first save (`editVersion: null`) | Its `workoutClientId`, then `saveClientId`      | As the row above; never a second workout                                                                     |
@@ -70,6 +71,11 @@ action:
 | `leaveHousehold`                                 | State, by the membership's public id            | `ok`                                                                                                         |
 | `askForExport`                                   | Row, in `export_requests`                       | The first result. The download uses it up, once                                                              |
 
+- **Two people on one note** _(maintainer, 2026-12-24)_. Saving or removing a note sends the version the
+  person saw, or says they saw none. If the note there now is a different one, or the one they saw is gone
+  when they save, nothing is written and the answer is `stale`. The page then reads the newer note, keeps
+  what was typed, and asks before replacing or removing it. This replaces "the last save wins" in the
+  spec's Delta 1, item 12; the spec takes the change in its own pull request.
 - **The order inside a write:** signed in, in the household, allowed by role, the target found in the
   caller's own group, **a repeat**, confirmed, then the state checks. One exception: a repeat of leaving,
   or of lowering your own role, is recognized first and answers `ok`. Any other repeat from a person who
@@ -84,9 +90,11 @@ minutes.
   again after a Restore archives again. Accepted _(maintainer, 2026-12-24)_. A program does so only if
   the list sent still matches, and otherwise answers `in_use`. No history is lost. Restore is one tap,
   and anyone put back on in between is put on again.
-- **So is a repeat known by its last save, after another save replaced it.** A note or a target is
-  written again, and a change to an excusal is judged as a new one. A workout or a rotation is not,
-  because `editVersion` answers `stale`.
+- **So is a repeat known by its last save, after another save replaced it.** A target is written
+  again, and a change to an excusal is judged as a new one. A workout, a rotation or a note is not: the
+  version sent no longer matches, so the answer is `stale`. One exception: a note saved where
+  there was none, if someone removed it since, is written again, because a removed note leaves nothing to
+  compare with.
 - **‡ Still owed, by the F0 PR that writes each shape, before it is frozen:** what a repeat of
   `addForgottenSets`, `logUnplannedSet`, `logActivity`, `replaceWorkout` or `excuseDays` answers
   when its row was corrected, hidden, cancelled or revoked since. The spec says how the repeat is
@@ -122,13 +130,13 @@ minutes.
 - **Every other word G2 adds is a domain word:** 409, no amendment needed.
 - **A refusal may carry data, and it travels as extension members beside `reason`:**
 
-| `reason`        | Carries                                                                                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `settled`       | `firstAllowedDay`                                                                                                                                       |
-| `overlaps`      | The public id and the two days of the excusal in the way, never its reason                                                                              |
-| `in_use`        | The people on the program now, in the archive panel's row shape                                                                                         |
-| `stale`         | From `saveWorkout` and `saveRotation`, the saved draft with its `editVersion`; from a copy, nothing                                                     |
-| `check_weights` | `CheckWeight` or `CheckProgramWeight`: the weights asked about, the athletes, and each one's last weight and its day, or that they have none to compare |
+| `reason`        | Carries                                                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settled`       | `firstAllowedDay`                                                                                                                                             |
+| `overlaps`      | The public id and the two days of the excusal in the way, never its reason                                                                                    |
+| `in_use`        | The people on the program now, in the archive panel's row shape                                                                                               |
+| `stale`         | From `saveWorkout` and `saveRotation`, the saved draft with its `editVersion`; from a copy, `setItemNote` and `removeItemNote`, nothing: the page reads again |
+| `check_weights` | `CheckWeight` or `CheckProgramWeight`: the weights asked about, the athletes, and each one's last weight and its day, or that they have none to compare       |
 
 - **What a refusal carries is as private as a read. Only `reason` may ever be logged or reported.**
   Names, drafts, days and weights go to no log and no error report, on any transport. So a handler never
