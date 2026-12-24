@@ -932,6 +932,39 @@ describe('AddAthleteForm — an answer that arrives before hydration (td-unhydra
       expect(c.region().textContent).toBe('');
     });
 
+    // Each reason keeps the line up by itself (`reasonShown`). Without its term the line would go,
+    // while the message it points at is still on the form.
+    it.each([
+      [
+        'a NAME error',
+        answer({
+          fieldErrors: { name: ['Enter a name.'] },
+          typed: { name: '   ', kind: PROFILE_KIND.kid },
+        }),
+        'Enter a name.',
+      ],
+      [
+        'a FULL household',
+        answer({ error: HOUSEHOLD_FULL, typed: { name: TYPED, kind: PROFILE_KIND.kid } }),
+        HOUSEHOLD_FULL,
+      ],
+    ])(
+      '%s with focus on a radio: the line shows, and stays through an edit, as its reason does',
+      async (_what, first, reason) => {
+        const { container } = arriveWith(first);
+        const c = inContainer(container);
+        c.radios()[0]!.focus();
+        // Errors not asserted: a `div` target reports jsdom's autofocus mismatch, an input does not.
+        await arrived.hydrate(container, ui());
+        expect(document.activeElement).toBe(c.radios()[0]);
+        expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.notSavedCheckMessage);
+
+        fireEvent.change(c.nameField(), { target: { value: 'Ada B' } });
+        expect(container.querySelector('[role="alert"]')?.textContent).toBe(reason);
+        expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.notSavedCheckMessage);
+      },
+    );
+
     it('D6 failure with focus elsewhere: the failure sentence is the polite line', async () => {
       const { container } = arriveWith(null, { ok: false, error: NOPE });
       const c = inContainer(container);

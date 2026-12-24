@@ -568,6 +568,49 @@ describe('RenameForm — an answer that arrives before hydration (td-unhydrated-
       expect(c.region().textContent).toBe('');
     });
 
+    // Each reason keeps the line up by itself (`reasonShown`). Without its term the line would go,
+    // while the message it points at is still on the form.
+    it.each([
+      [
+        'a STALE refusal',
+        staleAnswer,
+        (container: HTMLElement) =>
+          expect(container.querySelector('[role="group"]')?.textContent).toContain(
+            ATHLETE_FORM_COPY.renameStale(STORED),
+          ),
+      ],
+      [
+        'a NAME error',
+        answer({
+          fieldErrors: { name: ['Enter a name.'] },
+          typed: { name: '   ', seenName: SHOWN },
+        }),
+        (container: HTMLElement) =>
+          expect(container.querySelector('[role="alert"]')?.textContent).toBe('Enter a name.'),
+      ],
+      [
+        'a PAGE-level refusal',
+        answer({ error: NO_ATHLETE_SAVE }),
+        (container: HTMLElement) =>
+          expect(container.querySelector('[role="alert"]')?.textContent).toBe(NO_ATHLETE_SAVE),
+      ],
+    ])(
+      '%s with focus in the field: the line shows, and stays through an edit, as its reason does',
+      async (_what, first, expectReason) => {
+        const { container } = arriveWith(first);
+        const c = inContainer(container);
+        c.nameField().focus();
+        // Errors not asserted: a `div` target reports jsdom's autofocus mismatch, an input does not.
+        await arrived.hydrate(container, ui());
+        expect(document.activeElement).toBe(c.nameField());
+        expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.notSavedCheckMessage);
+
+        fireEvent.change(c.nameField(), { target: { value: 'Bea B' } });
+        expectReason(container);
+        expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.notSavedCheckMessage);
+      },
+    );
+
     it('arrived STALE, then Save anyway answered duplicate: the form compares against the STORED name', async () => {
       // The `seenName` initializer takes the stale answer's stored name before the echo's. Seeded
       // from the echo instead (SHOWN), the plain Save after this duplicate would post the old shown
