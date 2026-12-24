@@ -9,3 +9,5 @@
 - A test runs Sentry's real build configuration and fails if the list comes back. It also fails if the
   file where a browser version of the tool would start is added, because without the list that version
   could put page addresses in the names of its reports.
+- The privacy inventory now names the settings that keep Sentry's performance traces off (#1213), says
+  what was possible before them, and lists the counts the SDK sends beside error reports.
