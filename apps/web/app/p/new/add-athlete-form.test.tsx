@@ -954,8 +954,8 @@ describe('AddAthleteForm — an answer that arrives before hydration (td-unhydra
         const focused: EventTarget[] = [];
         container.addEventListener('focusin', (e) => focused.push(e.target!));
         expect(await arrived.hydrate(container, element)).toEqual([]);
-        // The choice reached state, whatever focus did.
-        expect(c.radios().map((r) => r.checked)).toEqual([false, true]);
+        // The choice reached state, which drives `defaultChecked` (`checked` was set above, by hand).
+        expect(c.radios().map((r) => r.defaultChecked)).toEqual([false, true]);
         return { ...c, container, focused };
       };
       const alerts = (container: HTMLElement) =>
