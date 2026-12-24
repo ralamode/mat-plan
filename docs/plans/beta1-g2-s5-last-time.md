@@ -355,7 +355,7 @@ were not run; Codex's angle was correctness. The screens get their own three-len
 
 **Fixes re-checked, 2026-12-24,** each by the lens that raised it, and Codex's by the database lens. Four new findings, all SHOULD, all hold and are fixed: the plan said older numbers were unreachable, when the day page reaches them; nothing proved that saving is refused for an archived athlete; the check on control characters could differ between databases; and LT6's refused save could no longer reach the database.
 
-**The maintainer's answers re-checked, 2026-12-24,** reading only what they changed, by the database and UX lenses, both on Opus.
+**The maintainer's answers re-checked, 2026-12-24,** reading only what they changed, by the database and UX lenses, both on Opus. The database lens then read the fixes and found nothing open.
 
 | Finding                                                                                                                                                                                                                  | From         | Verdict                                                                                     |
 | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------ | ------------------------------------------------------------------------------------------- |
