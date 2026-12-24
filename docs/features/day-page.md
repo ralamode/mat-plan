@@ -609,9 +609,10 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       neither at 100%), types the widest values into every field (a typed-over Change field
       included) and into Add an extra's sheet, asserting each still holds its value before it
       measures, and runs a failed ✓, Remove then Undo, and a closed day with `1012.5` written into
-      its logged cells, one with the other weight unit's code (`1012.5 lb`) (a CSS probe: no reachable
-      closed day holds one; board day-page-11), re-counted after the measurement. Its taps repeat
-      until their effect shows (a tap before hydration does nothing), and a step that hangs fails
+      its logged cells, one with the other weight unit's code (`1012.5 kg` under a lb column) (a CSS probe: no reachable
+      closed day holds one; board day-page-11), re-counted after the measurement. The failed ✓, Add
+      an extra, Remove and Undo tap again until their effect shows (a tap before hydration does
+      nothing), and a step that hangs fails
       after 15s, so the other states are still reported. ⚠️ Not reached: the line after a move (no
       Move day control on the preview until the move integration).
     - **A copied set's "as set n"** (invariant 32) is its own `text-xs` line under the logged reps,

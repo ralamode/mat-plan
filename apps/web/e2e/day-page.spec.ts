@@ -1190,6 +1190,8 @@ const STATE_BUDGET_MS = 2_500;
  * the test's spare 30s; the longest step (the extras sheets) takes a few seconds.
  */
 const STEP_TIMEOUT_MS = 15_000;
+/** One tap's wait for its control, inside `tapUntilShown`'s retry. */
+const TAP_TIMEOUT_MS = 2_000;
 
 /**
  * Which layout a size must put a set table in (`day-page.md` invariant 31), so a check that passes
@@ -1303,6 +1305,7 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
             { timeout: STEP_TIMEOUT_MS },
           );
         } catch (error) {
+          over = true;
           fail(label, error);
         } finally {
           over = true;
@@ -1596,11 +1599,13 @@ async function tapUntilShown(
   shows: Locator,
   canTap: () => Promise<boolean> = async () => true,
 ): Promise<void> {
+  // Every wait here ends inside the step's own limit (Playwright's default for both is none), so a
+  // step that times out leaves no loop tapping on the next step's page.
   await expect(async () => {
     if (!(await shows.isVisible()) && (await control.isVisible()) && (await canTap()))
-      await control.click();
+      await control.click({ timeout: TAP_TIMEOUT_MS });
     await expect(shows).toBeVisible({ timeout: 1_000 });
-  }).toPass();
+  }).toPass({ timeout: STEP_TIMEOUT_MS - 5_000 });
 }
 
 /** No field in `root` clips the text it holds. */
