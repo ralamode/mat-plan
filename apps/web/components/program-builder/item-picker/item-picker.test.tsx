@@ -47,6 +47,7 @@ import {
   TRACKING_TYPE_EXAMPLES,
   workoutFullText,
 } from '../builder-text';
+import { manualFrames } from '../test-frames';
 import { tapAt, tapClock } from '../test-taps';
 import { SHEET_COPY } from '@/components/ui/sheet';
 import { WorkoutEditorScreen } from '../workout-editor-screen';
@@ -587,6 +588,39 @@ describe('the item picker (FAM-1 9)', () => {
         capText(MAX_WORKOUT_ITEMS),
       ),
     );
+  });
+
+  it('a second tap past the limit clears the message before the next frame, so it is said again', async () => {
+    const full = {
+      ...heavyADraft,
+      items: Array.from({ length: MAX_WORKOUT_ITEMS - 1 }, (_, i) => ({
+        ...heavyADraft.items[4]!,
+        prescriptionClientId: `00000000-0000-7000-8000-0000000${String(1000 + i)}`,
+      })),
+    };
+    editor({}, full);
+    openPicker();
+    fireEvent.click(row('Sprawls'));
+    const nextFrame = manualFrames();
+    try {
+      const said = () => within(sheet()).getAllByRole('status')[0]!.textContent;
+      const pushUps = row('Push-ups');
+      fireEvent.click(pushUps);
+      nextFrame();
+      expect(said()).toBe(capText(MAX_WORKOUT_ITEMS));
+      // Outside `act`, which would render every update itself, so this sees React's own timing: the
+      // clear must be on the page within the tap's microtasks, with no frame run.
+      vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
+      pushUps.click();
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+      expect(said()).not.toBe(capText(MAX_WORKOUT_ITEMS));
+      vi.unstubAllGlobals();
+      nextFrame();
+      expect(said()).toBe(capText(MAX_WORKOUT_ITEMS));
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
   });
 
   it('no match: the hint says how to make it, and the create button names the text', () => {

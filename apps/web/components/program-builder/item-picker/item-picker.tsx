@@ -117,7 +117,12 @@ export function ItemPicker({
   const [notice, setNoticeNow] = useState('');
   /** The row to bring on screen before focusing it (`MovementPicker`'s `reveal`). */
   const [reveal, setReveal] = useState<{ id: string; revision: number } | null>(null);
-  /** Cleared first and set a frame later, so the same message twice is said twice. */
+  /**
+   * Cleared first and set a frame later, so the same message twice is said twice. That needs the
+   * clear on the page before the frame, and it always is: a tap or a key renders at once, and
+   * Create clears at its tap, before its `await`. 🔴 A call after any other `await` needs the same
+   * clear first, or a new key for each message (as `StatusLine`).
+   */
   const setNotice = (message: string) => {
     setNoticeNow('');
     if (message) requestAnimationFrame(() => setNoticeNow(message));
