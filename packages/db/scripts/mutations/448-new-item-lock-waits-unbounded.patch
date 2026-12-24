@@ -3,7 +3,7 @@ index 77bdd9430..3a81dc738 100644
 --- a/packages/db/src/writers/program/household-items.ts
 +++ b/packages/db/src/writers/program/household-items.ts
 @@ -34,7 +34,7 @@ import { householdRowIs, movementIsAvailableTo, movementIsGlobal } from '../owne
-  *   and this holds nothing the core waits on. An erasure slower than `lock_timeout` answers `55P03`.
+  *   Postgres aborts one whole (`40P01`). An erasure slower than `lock_timeout` answers `55P03`.
   */
  export async function lockHouseholdItems(exec: Executor, scope: HouseholdScope): Promise<boolean> {
 -  await setLocalLockTimeout(exec);
