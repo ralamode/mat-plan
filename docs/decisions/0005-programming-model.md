@@ -179,6 +179,13 @@ scoped to yesterday. **It is not free, and the first draft implied it was.**
 
 ### 7. Calendar-indexed rotation stays — and is already documented
 
+⚠️ **Superseded by [ADR 0007 Amendment 7](./0007-scheduling-model.md#amendment-7-2026-12-23-rotation-by-scheduled-days-capture-and-settle-and-two-more-branches-of-due) (point 1)**
+_(maintainer, 2026-12-16)_: rotation counts scheduled days, from a dated place per assignment, so the
+calendar index below has ended. The text is kept as written. Its last paragraph's constraint, an anchor
+and a stable list, is what that amendment's dated anchors meet. The three places it cites no longer
+hold the reasoning: `day-role-schedule.ts` was deleted in #725 (`git show d725b4e8a:apps/web/lib/programming/day-role-schedule.ts` prints its last
+version, with the quote), and neither `programming.ts` nor the feature guide carries it now.
+
 the maintainer's override of the spec's session-indexed rule is deliberate, and the reasoning is **already
 recorded** in `day-role-schedule.ts` with his 2026-09-24 quote, in `programming.ts`, and as invariant 3b
 of the feature guide. This ADR points at those rather than restating them a fourth time.
