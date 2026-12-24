@@ -451,7 +451,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     that bleed through the page's side gutter on a phone, so it costs no width at 360px (item cards
     keep 302px inside, the set table's Previous column 98px). Its `-mx-4` and `px-4` must equal
     `PAGE_GUTTER_CLASS`'s `px-4`, and its `narrow:-mx-2 narrow:px-2` the gutter's `narrow:px-2` (R10:
-    at or below 20rem); `app/band-tokens.test.ts` compares them. From `sm:` it sits
+    at or below 20rem); `app/band-tokens.test.ts` compares them, and `expectBand` in `e2e/day-page.spec.ts` measures
+    the band at 320, 360 and 820px. From `sm:` it sits
     inside the gutter, rounded and bordered all round; under forced colours its top and bottom
     borders are 2px, since the fill is gone. Item cards are `bg-background` (`CARD_CLASS`), so the
     un-ticked ✓ and the fields stay flush with them; "N not saved" sits on a `bg-background` chip,
@@ -606,7 +607,7 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       320px with 200% text (L1-7).
     - **The browser check** (`e2e/day-page.spec.ts`, "the day page at every width…", L1-7): every
       day fixture on the preview route at 390px and 320px, with the browser's text at 100% and at
-      200% (Chromium's own setting over CDP, the root asserted at 32px); a named wide set at 820px
+      200% (Chromium's own setting over CDP: `setDoubleText`, checked by `expectDoubleText`, in `e2e/contexts.ts`); a named wide set at 820px
       and 1280px. Per state: no sideways scroll, each set table inside its card's content box, each
       cell holding its content (a zero-width cell only with screen-reader-only text), each control
       44px wide and tall, and at 200% nothing past a card's edge. It asserts the layout each size
