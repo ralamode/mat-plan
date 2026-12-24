@@ -626,7 +626,8 @@ that decision kept.
   removed slot keeps its row while an anchor names it.
 - **An empty list schedules nothing,** and saving one is refused as `invalid`.
 - **Two slots with the same workout, or two assignments, are two occurrences.** Amendment 6's
-  occurrence key is unchanged.
+  occurrence key is unchanged. After a list or weekday edit, a pending move whose first due day no
+  longer matches keeps its destination, as for any program edit; moving it home answers `not_scheduled`.
 - **There is no second resolver.** Rotation is a new branch of `regularlyDueOn`, fed by
   `ScheduleFacts`. The day page, the writers, previews, capture and the export all call `occurrencesOn`.
 
@@ -1397,8 +1398,8 @@ existing rows.
 
 ## Proofs owed, so a plan does not have to re-derive them
 
-⚠️ _[Amendment 7](#amendment-7-2026-12-23-rotation-by-scheduled-days-capture-and-settle-and-two-more-branches-of-due) changes three rows below: the resolver's equivalence is with point 1's
-rotation, since `resolveDayRole` is deleted; the verdict boundary is `settlesOn` (point 3), not
+⚠️ _[Amendment 7](#amendment-7-2026-12-23-rotation-by-scheduled-days-capture-and-settle-and-two-more-branches-of-due) changes three rows below: the `resolveDayRole` equivalence row no longer applies, because that
+function is deleted and point 1 is not calendar-indexed; the verdict boundary is `settlesOn` (point 3), not
 `WRITABLE_DAY_RADIUS`; and a repair adds a revision beside the old verdict row, so its key is not
 `(profile, date)` alone._
 
