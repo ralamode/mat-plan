@@ -24,7 +24,7 @@
     "screenshots:publish": "tsx scripts/publish-screenshots.ts"
   },
   "dependencies": {
-    "@clerk/nextjs": "7.12.4",
+    "@clerk/nextjs": "7.15.1",
     "@mat-plan/db": "workspace:*",
     "@mat-plan/shared": "workspace:*",
     "@sentry/nextjs": "^11.26.0",
