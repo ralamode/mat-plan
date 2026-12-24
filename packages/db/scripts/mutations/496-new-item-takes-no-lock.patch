@@ -1,19 +1,13 @@
 diff --git a/packages/db/src/writers/program/new-item.ts b/packages/db/src/writers/program/new-item.ts
-index ed01ac08..3a773b9e 100644
+index 6a6daeec9..4cd2c92f2 100644
 --- a/packages/db/src/writers/program/new-item.ts
 +++ b/packages/db/src/writers/program/new-item.ts
-@@ -90,14 +90,6 @@ async function addOrSelect(
-   // COMMITTED it re-checks the row, finds it gone, and returns nothing. No deadlock: the core never takes
-   // the advisory lock below, and this holds nothing the core waits on. The wait is bounded by the
-   // `lock_timeout` above, so an erasure slower than that answers `55P03` instead.
--  const locked = await exec
--    .select({
--      locked: sql`pg_advisory_xact_lock(${ADVISORY_LOCK.householdItems}, hashint8(${schema.households.id}))`,
--    })
--    .from(schema.households)
--    .where(householdRowIs(scope))
--    .for('key share');
--  if (locked.length !== 1) return refuse(PROGRAM_REFUSAL.not_found);
+@@ -82,7 +82,7 @@ async function addOrSelect(
+   library: readonly CatalogMovement[],
+ ): Promise<NewItemResult> {
+   // Held until the transaction ends. `false`: the household is gone, so nothing below runs without it.
+-  if (!(await lockHouseholdItems(exec, scope))) return refuse(PROGRAM_REFUSAL.not_found);
++  void lockHouseholdItems;
  
    const options = await movementOptions(exec, scope, library);
    const hit = existingItem(options.map(matchableOption), name);

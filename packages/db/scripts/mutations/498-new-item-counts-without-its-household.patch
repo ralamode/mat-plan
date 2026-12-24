@@ -1,13 +1,13 @@
 diff --git a/packages/db/src/writers/program/new-item.ts b/packages/db/src/writers/program/new-item.ts
-index e95cef62..1fea151e 100644
+index 6a6daeec9..fa70e0437 100644
 --- a/packages/db/src/writers/program/new-item.ts
 +++ b/packages/db/src/writers/program/new-item.ts
-@@ -86,7 +86,6 @@ async function addOrSelect(
-     })
-     .from(schema.households)
-     .where(householdRowIs(scope))
-     .for('key share');
--  if (locked.length !== 1) return refuse(PROGRAM_REFUSAL.not_found);
+@@ -82,7 +82,7 @@ async function addOrSelect(
+   library: readonly CatalogMovement[],
+ ): Promise<NewItemResult> {
+   // Held until the transaction ends. `false`: the household is gone, so nothing below runs without it.
+-  if (!(await lockHouseholdItems(exec, scope))) return refuse(PROGRAM_REFUSAL.not_found);
++  await lockHouseholdItems(exec, scope);
  
    const options = await movementOptions(exec, scope, library);
    const hit = existingItem(options.map(matchableOption), name);

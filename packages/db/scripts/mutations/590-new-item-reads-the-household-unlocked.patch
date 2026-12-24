@@ -1,14 +1,14 @@
-diff --git a/packages/db/src/writers/program/new-item.ts b/packages/db/src/writers/program/new-item.ts
-index ed01ac08..98477e3f 100644
---- a/packages/db/src/writers/program/new-item.ts
-+++ b/packages/db/src/writers/program/new-item.ts
-@@ -95,8 +95,7 @@ async function addOrSelect(
+diff --git a/packages/db/src/writers/household-items.ts b/packages/db/src/writers/household-items.ts
+index 8a169e8ec..94a52716e 100644
+--- a/packages/db/src/writers/household-items.ts
++++ b/packages/db/src/writers/household-items.ts
+@@ -40,8 +40,7 @@ export async function lockHouseholdItems(exec: Executor, scope: HouseholdScope):
        locked: sql`pg_advisory_xact_lock(${ADVISORY_LOCK.householdItems}, hashint8(${schema.households.id}))`,
      })
      .from(schema.households)
 -    .where(householdRowIs(scope))
 -    .for('key share');
 +    .where(householdRowIs(scope));
-   if (locked.length !== 1) return refuse(PROGRAM_REFUSAL.not_found);
+   return locked.length === 1;
+ }
  
-   const options = await movementOptions(exec, scope, library);

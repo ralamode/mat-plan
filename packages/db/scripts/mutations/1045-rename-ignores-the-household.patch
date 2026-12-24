@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/movement-rename.ts b/packages/db/src/writers/movement-rename.ts
+index 83ff0b5e6..aad72db2c 100644
+--- a/packages/db/src/writers/movement-rename.ts
++++ b/packages/db/src/writers/movement-rename.ts
+@@ -87,7 +87,6 @@ async function rename(
+     .where(
+       and(
+         eq(schema.movements.publicId, movementPublicId),
+-        movementInHousehold(scope),
+         isNull(schema.movements.deletedAt),
+       ),
+     )

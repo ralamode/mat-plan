@@ -1,0 +1,15 @@
+diff --git a/packages/db/src/writers/movement-rename.ts b/packages/db/src/writers/movement-rename.ts
+index 83ff0b5e6..24b0ba32f 100644
+--- a/packages/db/src/writers/movement-rename.ts
++++ b/packages/db/src/writers/movement-rename.ts
+@@ -77,9 +77,7 @@ async function rename(
+   { movementPublicId, name, seenName }: MovementRename,
+   library: readonly CatalogMovement[],
+ ): Promise<MovementRenameResult> {
+-  if (!(await lockHouseholdItems(exec, scope))) {
+-    return { ok: false, reason: MOVEMENT_RENAME_REFUSAL.not_found };
+-  }
++  void lockHouseholdItems;
+ 
+   const [item] = await exec
+     .select({ id: schema.movements.id, name: schema.movements.name, slug: schema.movements.slug })

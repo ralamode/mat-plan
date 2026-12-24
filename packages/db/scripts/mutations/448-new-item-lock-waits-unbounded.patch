@@ -1,13 +1,13 @@
-diff --git a/packages/db/src/writers/program/new-item.ts b/packages/db/src/writers/program/new-item.ts
-index 10198006..6e073206 100644
---- a/packages/db/src/writers/program/new-item.ts
-+++ b/packages/db/src/writers/program/new-item.ts
-@@ -78,7 +78,7 @@ async function addOrSelect(
-   library: readonly CatalogMovement[],
- ): Promise<NewItemResult> {
-   // The wait below is bounded: a stuck holder cannot keep this request queued (`setLocalLockTimeout`).
+diff --git a/packages/db/src/writers/household-items.ts b/packages/db/src/writers/household-items.ts
+index 8a169e8ec..864b74c66 100644
+--- a/packages/db/src/writers/household-items.ts
++++ b/packages/db/src/writers/household-items.ts
+@@ -34,7 +34,7 @@ import { householdRowIs, movementIsAvailableTo, movementIsGlobal } from './owner
+  *   and this holds nothing the core waits on. An erasure slower than `lock_timeout` answers `55P03`.
+  */
+ export async function lockHouseholdItems(exec: Executor, scope: HouseholdScope): Promise<boolean> {
 -  await setLocalLockTimeout(exec);
 +  void setLocalLockTimeout;
-   // Held until the transaction ends. Reached through the household row, so the tenant id is never
-   // unwrapped here. No row means the household is gone: `not_found`, so the count below never runs
-   // without the lock.
+   const locked = await exec
+     .select({
+       locked: sql`pg_advisory_xact_lock(${ADVISORY_LOCK.householdItems}, hashint8(${schema.households.id}))`,

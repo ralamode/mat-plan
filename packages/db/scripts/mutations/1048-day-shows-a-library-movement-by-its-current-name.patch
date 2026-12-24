@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/day/day-plan.ts b/packages/db/src/queries/day/day-plan.ts
+index 331316352..944f7fa59 100644
+--- a/packages/db/src/queries/day/day-plan.ts
++++ b/packages/db/src/queries/day/day-plan.ts
+@@ -578,7 +578,7 @@ async function availableMovements(
+     found.set(r.id, {
+       publicId: r.publicId,
+       name: r.name,
+-      ownName: r.householdId === null ? null : r.name,
++      ownName: r.name,
+       trackingType: trackingTypeSchema.parse(r.trackingType),
+       ...(supervision ? { supervision } : {}),
+     });
