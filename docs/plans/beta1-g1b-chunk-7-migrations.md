@@ -676,7 +676,7 @@ Tech-debt: filed 0 · folded 4 · repeated 0.
 
 ### Amendment 2026-12-24: Remove's two columns join (b)
 
-Spec § Delta 11 (#1222, which merges first) adds `removed_by_client_id` and `undo_open` to migration
+Spec § Delta 11 (#1222) adds `removed_by_client_id` and `undo_open` to migration
 (b), and settles D1's NULL cases. This edit adds D8, its SQL, proofs, three mutations, its privacy lines
 and a risk. The other letters are unchanged.
 
