@@ -362,20 +362,22 @@ function removedSoFar(
   before: readonly RemovedItem[],
   items: readonly DayItem[],
 ): readonly RemovedItem[] {
-  const after = [...before];
-  const taken = new Set<number>();
+  let after = [...before];
   for (const item of items) {
     if (item.prescriptionPublicId !== null) continue;
     const entries = entriesOf(item);
-    const at = before.findIndex((r, i) => !taken.has(i) && entries.some((id) => r.entries.has(id)));
-    if (at === -1) {
-      const key = `removed:${entries[0] ?? item.itemPublicId}`;
-      after.push({ key, item, entries: new Set(entries) });
-    } else {
-      taken.add(at);
-      const was = before[at]!;
-      after[at] = { ...was, item, entries: new Set([...was.entries, ...entries]) };
-    }
+    // Usually none or one. Two that turn out to be one item (another phone ticked back a set this
+    // page had not seen, or a purge) become one: a leftover would come back as a card of its own.
+    const same = after.filter((r) => entries.some((id) => r.entries.has(id)));
+    const now = {
+      key: same[0]?.key ?? `removed:${entries[0] ?? item.itemPublicId}`,
+      item,
+      entries: new Set([...same.flatMap((r) => [...r.entries]), ...entries]),
+    };
+    after =
+      same.length === 0
+        ? [...after, now]
+        : after.flatMap((r) => (r === same[0] ? [now] : same.includes(r) ? [] : [r]));
   }
   return after;
 }

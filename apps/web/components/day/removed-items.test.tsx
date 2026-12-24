@@ -7,12 +7,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDayActions } from '@/app/design/program/fakes';
 
 import { DAY_COPY } from './day-copy';
-import { isTick, makeMount, press, workout } from './day-test-utils';
+import { headingRow, isTick, makeMount, press, workout } from './day-test-utils';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 afterEach(cleanup);
 
-const { mount } = makeMount(createFakeDayActions);
+const { mount, mountHeld } = makeMount(createFakeDayActions);
 
 /**
  * One movement removed from a workout twice in a day: logged, removed, added back, logged, removed.
@@ -62,6 +62,7 @@ describe('one movement removed from a workout twice in a day', () => {
   const plan = removedTwice();
   const [first, second] = removedIn(plan) as [DayItem, DayItem];
   const repsOf = (i: DayItem) => String(i.rows[0]!.logged!.values.reps);
+  const entryOf = (i: DayItem, row: number) => i.rows[row]!.logged!.entryPublicId;
 
   it('the day opens, with both items and each one’s own logged sets', () => {
     mount(plan);
@@ -86,6 +87,7 @@ describe('one movement removed from a workout twice in a day', () => {
     expect([pressed(one!)[0], pressed(two!)[0]]).toEqual(['false', 'true']);
     await press(ticks(one!)[0]!);
     expect(control.actions.retickRow).toHaveBeenCalledTimes(1);
+    expect(control.actions.retickRow.mock.calls[0]![0].entryPublicId).toBe(entryOf(first, 0));
     expect(control.actions.logRow).not.toHaveBeenCalled();
   });
 
@@ -100,6 +102,7 @@ describe('one movement removed from a workout twice in a day', () => {
     expect(pressed(two!)).toEqual(['true']);
     await press(ticks(one!)[0]!);
     expect(control.actions.retickRow).toHaveBeenCalledTimes(1);
+    expect(control.actions.retickRow.mock.calls[0]![0].entryPublicId).toBe(entryOf(first, 0));
     // Ticked back: the page lists the first again, on the card it had.
     await refreshed(control, (a) => void (a.rows = a.rows.slice(0, 1)));
     expect(cards()).toEqual([one, two]);
@@ -109,11 +112,44 @@ describe('one movement removed from a workout twice in a day', () => {
   it('both items’ rows listed as one (their prescriptions purged): one card, no leftover', async () => {
     const control = mount(plan);
     const [one] = cards();
+    // Renumbered, so each row shows: the read keeps both set 1s, and a set table shows one per number.
     await refreshed(control, (a, b) => {
       a.rows.push({ ...b.rows[0]!, set: a.rows.length + 1 });
       b.rows = [];
     });
     expect(cards()).toEqual([one]);
     expect(pressed(one!)).toEqual([...first.rows, 0].map(() => 'true'));
+    // The second's set gone from the page: it was the one card's, so no card of its own comes back.
+    await refreshed(control, (_, b) => void (b.rows = []));
+    expect(cards()).toEqual([one]);
+  });
+
+  it('each card reports its own failed saves: a set 1 refused on both counts twice', async () => {
+    const { control, hold } = mountHeld(plan);
+    for (const el of cards()) await press(ticks(el)[0]!);
+    hold.refuse = 'retry';
+    for (const el of cards()) await press(ticks(el)[0]!);
+    expect(control.actions.retickRow).toHaveBeenCalledTimes(2);
+    expect(within(headingRow(WORKOUT)).getByText(DAY_COPY.notSaved(2))).toBeTruthy();
+  });
+});
+
+describe('one movement removed once, on two phones', () => {
+  it('a set another phone ticks back joins its card: un-ticked again, it leaves no second card', async () => {
+    const start = structuredClone(yesterdayEditedAfterLogging);
+    removedIn(start)[0]!.rows.splice(1);
+    const phone = mount(start);
+    /** The page lists only these of the item's sets. */
+    const list = async (...sets: number[]) => {
+      const next = structuredClone(yesterdayEditedAfterLogging);
+      const [pull] = removedIn(next) as [DayItem];
+      pull.rows = pull.rows.filter((row) => sets.includes(row.set));
+      await act(async () => phone.setPlan(next));
+    };
+    await list(2);
+    await list(1, 2);
+    expect(cards()).toHaveLength(1);
+    await list(1);
+    expect(cards()).toHaveLength(1);
   });
 });
