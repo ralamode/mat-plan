@@ -4,4 +4,6 @@
   the same numbers in a table. On the day page, Last time shows the latest earlier day as it was logged,
   and a note can be added, changed or removed under More. It settles two things the plan asked for: the
   chart line uses `--chart-2`, which is over 3:1 on light, and Progress has no date field to squeeze at
-  320px. It is for the UX panel and the maintainer's yes; nothing in the app changes.
+  320px. The maintainer approved the screens and settled what they left open, listed in the page's
+  About _(maintainer, 2026-12-24)_: among them, when two people edit one note, the second sees the newer
+  one and is asked before replacing it. Nothing in the app changes.

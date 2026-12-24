@@ -1081,29 +1081,29 @@
       <label
         >Bodyweight on Progress
         <select id="v-weigh">
-          <option value="link">A link (default)</option>
-          <option value="chart">The chart</option>
+          <option value="link">A link (decided)</option>
+          <option value="chart">Not chosen: the chart</option>
         </select>
       </label>
       <label
         >Bests
         <select id="v-best">
-          <option value="one">Heaviest (default)</option>
-          <option value="reps">Also most reps at each weight</option>
+          <option value="one">Heaviest (decided)</option>
+          <option value="reps">Not chosen: also most reps at each weight</option>
         </select>
       </label>
       <label
         >Last time’s note
         <select id="v-lastnote">
-          <option value="sheet">In the sheet (default)</option>
-          <option value="item">Also on the item</option>
+          <option value="sheet">In the sheet (decided)</option>
+          <option value="item">Not chosen: also on the item</option>
         </select>
       </label>
       <label
         >More on a ticked-only item
         <select id="v-check">
-          <option value="more">Yes (default)</option>
-          <option value="none">No</option>
+          <option value="more">Yes (decided)</option>
+          <option value="none">Not chosen: no</option>
         </select>
       </label>
       <button type="button" class="btn" id="b-about" aria-pressed="false">About</button>
@@ -1117,7 +1117,7 @@
       <p>
         Gate 2's slices S4 and S5 add a <strong>Progress</strong> page of plain numbers, a
         <strong>Last time</strong> sheet on the day page, and a <strong>note</strong> on an item.
-        This page shows those screens for the UX panel and then the maintainer's yes. Spec:
+        The maintainer approved these screens on 2026-12-24, after the UX panel. Spec:
         <a href="../../../specs/beta-1-g2-three-to-five-groups.md"
           >beta-1-g2-three-to-five-groups.md</a
         >
@@ -1151,41 +1151,40 @@
           Notes are never on Progress (LT5 to LT7).
         </li>
       </ul>
-      <h2>Needs a decision</h2>
+      <h2>What the maintainer decided, 2026-12-24</h2>
       <p>
-        The first of each is recommended and shown. The bar has the alternative for 1 to 4; 6 has
-        its own state.
+        The screens show these. For 1 to 4 the bar can still show what was not chosen, for
+        comparison only: don't build from it.
       </p>
       <ol>
         <li>
-          <strong>Bodyweight on Progress.</strong> Recommended: a link with the last day and no
-          number, because Progress is open on a phone that others can see. Or: the chart itself.
+          <strong>Bodyweight on Progress</strong> is a link with the day of the last weigh-in and no
+          number, because Progress is open on a phone that others can see. Not the chart itself.
         </li>
         <li>
-          <strong>Which bests.</strong> Recommended: the heaviest set, or the longest, or the most
-          reps with no weight. Or: also the most reps at each weight, which is a longer list.
+          <strong>Bests</strong> are the heaviest set, or the longest, or the most reps with no
+          weight. Not also the most reps at each weight.
         </li>
         <li>
-          <strong>Last time's note.</strong> Recommended: in the Last time sheet only, and the
-          button says there is one. Or: also on the item on Today, as the accepted Beta 1 prototype
-          drew it. One lens prefers that, since a note is written to be seen; two prefer the sheet,
-          since it is a shared phone and items are already tall.
+          <strong>Last time's note</strong> is in the Last time sheet only, and the button says
+          there is one. Not also on the item on Today, as the accepted Beta 1 prototype drew it.
         </li>
         <li>
-          <strong>A note on something that is only ticked.</strong> Recommended: give those items
-          the same More button. The accepted prototype gave them none, so they could have no note.
+          <strong>Something that is only ticked</strong> gets the same More button, so it can have a
+          note. The accepted Beta 1 prototype gave it none.
         </li>
         <li>
-          <strong>The way in to Progress.</strong> Recommended: one link at the foot of Today. Or: a
-          link under the athlete's name, above the workout. One lens adds that a real workout is
-          long, and would put a second link on All athletes.
+          <strong>The way in to Progress</strong> is one link at the foot of Today. Not a link under
+          the athlete's name.
         </li>
         <li>
-          <strong>Two people writing the same note.</strong> The spec says the last save wins, so a
-          note someone else just saved is replaced with no word, and that note is gone. Recommended:
-          show the note that is there now and ask before replacing it, or before bringing back one
-          they removed, which changes the spec. Or: keep the spec's rule.
+          <strong>Two people writing the same note.</strong> The second one to save sees the note
+          that is there now and is asked before replacing it. The same goes for removing a note that
+          someone changed, and for saving over one that someone removed; those two aren't drawn.
+          This replaces the last save winning (Delta 1, item 12), and the spec's edit follows in its
+          own PR.
         </li>
+        <li><strong>The note's field</strong> also says "Not for injuries or illness."</li>
       </ol>
       <h2>Not shown here, and whose it is</h2>
       <ul>
@@ -1195,7 +1194,15 @@
           The consistency report is a file inside the group's export, which an owner asks for in
           Group settings. It has no screen on Progress.
         </li>
-        <li>The dated privacy notice each adult gets before notes start.</li>
+        <li>
+          The dated privacy notice each adult gets before notes start. Notes also wait until
+          deleting and permanent erasing work in production.
+        </li>
+        <li>
+          Previous from one day only, with that day named: S5. The rows here are drawn as before
+          that was decided. DB bench press's Previous comes from sets added outside a program, which
+          S5 leaves out.
+        </li>
         <li>
           The sheet's shape. The app's own sheet is used: the full screen on a phone, a box in the
           middle on a wide one, always with ✕ at the top.
@@ -1491,7 +1498,7 @@
 
       const NOTE = 'Rack was taken, so used the 50 kettlebell.';
       const HINT =
-        'Everyone in your group can read, change or remove this, including people who join later.';
+        'Everyone in your group can read, change or remove this, including people who join later. Not for injuries or illness.';
       const NOTES = [
         [
           'note-more',
@@ -1509,7 +1516,7 @@
           'note-form',
           'Writing a note',
           'form',
-          'Empty and optional. Who can read it is beside the field before typing, with no tap, and the field is described by it (LT5). It doesn’t ask about health. Type something and tap Last time: the text is still here after. A set ticked meanwhile keeps it too. Cancel, or a link to another page, asks before discarding it.',
+          'Empty and optional. Who can read it is beside the field before typing, with no tap, and the field is described by it (LT5). It asks people not to write about injuries or illness. Type something and tap Last time: the text is still here after. A set ticked meanwhile keeps it too. Cancel, or a link to another page, asks before discarding it.',
         ],
         [
           'note-discard',
@@ -1531,9 +1538,9 @@
         ],
         [
           'note-replaced',
-          'Someone else saved first (not in the spec)',
+          'Someone else saved first',
           'replaced',
-          'Decision 6. The spec says the last save wins, so today Save replaces the other note with no word. This is the other way: show the note that is there now and ask.',
+          'Save found a newer note, so it shows that one and asks before replacing it (decided 2026-12-24, in place of the last save winning). What was typed stays in the field. Keep theirs leaves the newer note as it is.',
         ],
         [
           'note-saved',
@@ -1551,7 +1558,7 @@
           'note-change',
           'Changing a note',
           'change',
-          'The field holds the saved note. The last save wins, whoever made it. Remove is here, away from Save.',
+          'The field holds the saved note. If someone else changes it meanwhile, Save asks first (the state “Someone else saved first”). Remove is here, away from Save.',
         ],
         [
           'note-remove',
@@ -1580,7 +1587,7 @@
           group: 'Progress',
           label: 'Progress',
           screen: 'progress',
-          why: 'Leo’s Progress, before today’s workout. The streak is S1’s own line. Movements come most recent first; the six here open. Weigh-ins are one tap away with no number on this page (the bar shows the alternative).',
+          why: 'Leo’s Progress, before today’s workout. The streak is S1’s own line. Movements come most recent first; the six here open. Weigh-ins are one tap away with no number on this page.',
         },
         {
           id: 'progress-many',
@@ -2154,7 +2161,7 @@
           rx: '1 × 30 seconds',
           rows: setRow('Side stretch', 1, { prev: 'none', fields: [['Sec', '', '30']] }),
         });
-        /* Ticked with no number: decision 4 is whether it gets More. */
+        /* Ticked with no number: it gets More too (decision 4). */
         const hips = item({
           id: 'hips',
           name: 'Hip openers',
