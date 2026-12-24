@@ -519,7 +519,7 @@ const STATES = {
   'setup-save-failed': null,
   // The same failure met while typing the name: the line under the field (see INTERACTIONS).
   'setup-save-failed-typing': null,
-  // MOV-1 — the rename screen with items (the seed has none): the list as it arrives, the open form,
+  // MOV-1 — the rename screen with three items it has something to say about: the list as it arrives, the open form,
   // a refused name, and the line with Undo after a save (see INTERACTIONS).
   'items-list': seedOwnItems,
   'items-form': seedOwnItems,
@@ -599,7 +599,7 @@ async function openItemPicker(page: Page) {
 /** MOV-1: the seeded item the captures rename, its corrected name, and a library name it cannot take. */
 const OWN_ITEM = 'Porch Jumpz';
 const OWN_ITEM_FIXED = 'Porch Jump';
-const LIBRARY_ITEM = 'Box jump';
+const LIBRARY_ITEM = 'Squat jump';
 async function openRename(page: Page) {
   await page.getByRole('button', { name: RENAME_COPY.renameFor(OWN_ITEM), exact: true }).click();
   await page.getByLabel(RENAME_COPY.field, { exact: true }).waitFor();
@@ -1642,7 +1642,7 @@ async function seedOwnItems(dbUrl: string): Promise<void> {
     const householdId = household.id;
     const names = [
       OWN_ITEM,
-      'Pushup',
+      'Squat jumps',
       'Slow Step Over With A Long Reach '.repeat(4).slice(0, 100).trim(),
     ];
     await db

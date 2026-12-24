@@ -468,12 +468,13 @@ shared schema, one DAL call inside `quietDbErrors`, an answer built field by fie
 `stale` it revalidates this page, the program pages and the athletes' day pages. `not_found` revalidates
 nothing, since it must answer exactly as no session does; the screen refreshes itself. Neither name reaches Sentry. The list's DTO is
 `publicId`, `name`, `inLogs` and the library name it reads as, never `createdAt` or the count.
+Measured: the workout editor's own library read, plus about 1.6 ms of matching per item (50 items: 82 ms
+over 626 movements).
 
 **Tests.** Component tests hold the focus target of every row above (focus moved elsewhere first), the
 region speaking after focus, a second identical failure as a new node, and every control off during a
 save. The browser spec renames an item to a name the library lacks, undoes it, and meets
-`catalog_name`. The seed has no group item, so the scan makes its own, one with a 100-character name, and
-scans the list, the empty page, the open form, a refusal, the saved line and `stale` at 360px (axe, button
+`catalog_name`. The scan makes its own items, one with a 100-character name, and scans the list, the open form, a refusal, the saved line and `stale` at 360px (axe, button
 and link heights, no overflow), and overflow again at 195px.
 
 ### 8.6 and the privacy pages

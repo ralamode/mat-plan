@@ -18,8 +18,8 @@ import { createProgram, makeNewItem, openPrograms } from './steps';
 test.use({ viewport: NARROW_VIEWPORT });
 
 const DOUBLE_TEXT_WIDTH = { width: 195, height: 780 };
-/** In the library every database is seeded with. */
-const LIBRARY_NAME = 'Box jump';
+/** In the library a test database holds (`CATALOG_FIXTURE`). */
+const LIBRARY_NAME = 'Squat jump';
 
 async function check(page: Page, state: string) {
   await expectNoAxeViolations(page, state);
