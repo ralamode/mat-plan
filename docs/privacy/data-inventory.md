@@ -7,6 +7,14 @@ walking `packages/db/src/schema.ts` and the third-party call sites — **not fro
 only way a notice about minors' health data is worth anything.
 
 > **Derived at `38f62de`, 2026-10-07** (PRIV-1, [plan](../plans/priv-1-privacy-review.md)).
+> 🔴 **§7 / §8 re-read 2026-12-23 for Sentry's route manifest** (ahead of the bump to 11.27.0, #1201):
+> `apps/web/next.config.ts` sets `routeManifestInjection: false`. From 11.27.0 the SDK's server code
+> would otherwise keep up to 1,000 request paths, athletes' public ids included, in the server
+> process's memory to name proxy runs (never sent, gone when the process ends). With it off nothing is
+> kept, so §8 gains no row, and event names gain no path: a proxy run is named by its method alone.
+> The app ships no browser SDK, the one place the setting could put a raw path in a name;
+> `sentry-config.test.ts` fails if one is added while it is off. No new column, processor, reader or
+> retention. notice.md: no change.
 > 🔴 **§8 re-read 2026-12-23: a restore reads the deletion ledger in place** (`PRIV-3`). The runbook
 > had the operator export the whole ledger to a file for the restore; no export is made any more.
 > This replaces what the notes below say of the export. No restore has run yet (the runbook's Drill
