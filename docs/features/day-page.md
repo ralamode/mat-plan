@@ -616,7 +616,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       measures, and runs a failed ✓, Remove then Undo, and a closed day with `1012.5` written into
       its logged cells, one with the other weight unit's code (`1012.5 kg` under a lb column) (a CSS probe: no reachable
       closed day holds one; board day-page-11), re-counted after the measurement. Each state is measured only
-      once React has hydrated it (its internal `__reactFiber$` key on every control and cell). The
+      once React has hydrated it (its internal `__reactFiber$` key on every control and cell;
+      `expectHydrated` in `e2e/contexts.ts`, shared with the setup screens' spec). The
       failed ✓, the copied sets' ✓, Add an extra, Remove and Undo tap again until their effect
       shows, and a step that hangs fails after 17s, so the other states are still reported. ⚠️ Not reached: the line after a move (no
       Move day control on the preview until the move integration).
