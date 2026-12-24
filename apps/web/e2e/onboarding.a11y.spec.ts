@@ -13,7 +13,7 @@ import {
   expectTapTargets,
   seedStoredTheme,
 } from './a11y-checks';
-import { expectNoHorizontalOverflow, NARROW_VIEWPORT } from './contexts';
+import { expectHydrated, expectNoHorizontalOverflow, NARROW_VIEWPORT } from './contexts';
 
 /**
  * **Lane O's a11y spec: the setup and starter screens on the preview route** (lane O's plan § O-6,
@@ -38,11 +38,12 @@ const STATEMENT = AUDIENCE_STATEMENT_WORDING[CURRENT_AUDIENCE_STATEMENT_VERSION]
 const SETUP: PreviewSelection = { screen: 'setup', fixture: 'setup-created', failNext: false };
 const SETUP_FAILING: PreviewSelection = { ...SETUP, failNext: true };
 
-/** The screen is hydrated once the field holds its prefill and the button reads ready. */
+/** The setup screen, on screen and hydrated: the server draws all of it, and a tap before then is lost. */
 async function open(page: Page, selection: PreviewSelection) {
   await page.goto(previewHref(selection));
   await expect(page.getByRole('heading', { level: 1, name: COPY.heading })).toBeVisible(RENDERED);
   await expect(page.getByRole('button', { name: COPY.create })).toBeVisible(RENDERED);
+  await expectHydrated(page);
 }
 
 /** `linkOnly`: the state whose one action is a link ("Open your copy"), so it has no control. */
@@ -200,13 +201,14 @@ const STARTER_EXISTED: PreviewSelection = { ...STARTER_FIRST, fixture: 'starter-
 const STARTER_FULL: PreviewSelection = { ...STARTER_FIRST, fixture: 'starter-limit-reached' };
 const STARTER_FAILING: PreviewSelection = { ...STARTER_FIRST, failNext: true };
 
-/** Hydrated once the button reads ready; the `<h1>` is the starter's name, which is the fixture's. */
+/** As `open`, for the starter; the `<h1>` is the starter's name, which is the fixture's. */
 async function openStarter(page: Page, selection: PreviewSelection) {
   await page.goto(previewHref(selection));
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible(RENDERED);
   await expect(
     page.getByRole('button', { name: ONBOARDING_COPY.makeCopy, exact: true }),
   ).toBeVisible(RENDERED);
+  await expectHydrated(page);
 }
 
 const copyTap = (page: Page) =>
