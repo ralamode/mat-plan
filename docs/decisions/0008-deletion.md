@@ -1,6 +1,7 @@
 # ADR 0008 — What "delete" means
 
-**Status:** Proposed · **Date:** 2026-10-18 · **Scope:** Beta 0 and later ·
+**Status:** **Accepted**, signed by the maintainer on 2026-10-18; **Amendment 1** records the maintainer's decisions of 2026-11-15; **Amendment 2** signed by the maintainer on 2026-11-16; **Amendment 3** proposed by BETA1-G2 chunk F0 and not signed until its signature line is filled in ·
+**Date:** 2026-10-18, amended 2026-11-15, 2026-11-16 and 2026-12-24 · **Scope:** Beta 0 and later ·
 **Relates:** [ADR 0007](./0007-scheduling-model.md) (program lifecycle — `program_assignments`,
 `active_to`, the act `RETIRE-1` actually needs), [ADR 0006](./0006-household-addressing.md) (the
 household seam every act here is scoped by), [ADR 0003](./0003-superset-log-grouping.md) (the
@@ -54,6 +55,9 @@ Grounding, because later plans will be written from this document.
 
 ## Decision 1 — "Delete" means **hidden from the household, then purged** _(maintainer, 2026-10-18)_
 
+> ⚠️ [Amendment 3](#amendment-3-2026-12-24-corrections-and-deletes-at-any-age) sets `N` to 30 days (point 2) and adds one exception, a removed item
+> note (point 6).
+
 When a person deletes something, the row **stops being visible to everyone in the household** and is
 **hard-deleted after a purge window `N`**. Hidden is a state with an end, not a resting place.
 
@@ -105,6 +109,7 @@ rows, and the notice's on-request _"full copy"_ includes them. `V1-9b` picks one
 ## Decision 2 — a hide is **restorable until it is purged**, through a visible Hidden row
 
 > ⚠️ Amended 2026-11-15 for Beta 0 — see [Amendment 1](#amendment-1-2026-11-15-beta-0s-day-page). The reasoning (no client-held undo) stands; the surface changes.
+> ⚠️ Amended 2026-12-24: [Amendment 3](#amendment-3-2026-12-24-corrections-and-deletes-at-any-age) sets the window, 30 days, and adds the owners' list.
 
 Not a toast. _(maintainer, 2026-10-18)_
 
@@ -145,7 +150,8 @@ hide more tightly than an irrecoverable overwrite would be theatre. It is also w
 Restore row must live on the **athlete's page**, reachable by a parent, not only on the device that
 hid the row.
 
-⚠️ **After `AUTH-1` this is revisited, not inherited.**
+⚠️ **After `AUTH-1` this is revisited, not inherited.** ⚠️ _Revisited by
+[Amendment 3](#amendment-3-2026-12-24-corrections-and-deletes-at-any-age) (point 3): it stands, and a delete now stores who made it._
 
 ## What this ADR does NOT authorize
 
@@ -165,6 +171,9 @@ that plus the public `Applied` table would publish a register of who asked to be
 | `HIST-1` / `CLONE-1` | hidden rows are absent from history reads, and end at `N`            | assume a hidden row is permanent                                                                           |
 
 ## What this does not settle
+
+> ⚠️ [Amendment 3](#amendment-3-2026-12-24-corrections-and-deletes-at-any-age) settles `N`, the restore window, what the export does with hidden rows, and who
+> may hide what.
 
 `N` itself. The restore window's exact surface. Whether the export omits hidden rows or includes them
 on request. Whether archiving closes open assignments. Who may hide what after `AUTH-1`. The grain
@@ -211,6 +220,9 @@ carry them are [V1-24 3b](../plans/v1-24-3b-logs-in-place.md) and
 [V1-9b](../plans/v1-9b-delete-and-restore.md#amendment-2026-11-15-b1-3-is-cut-b2-clears-the-new-day-page).
 Decisions 1, 3 and 4 are unchanged._
 
+> ⚠️ [Amendment 3](#amendment-3-2026-12-24-corrections-and-deletes-at-any-age) (point 1) ends three of these for Beta 1: single values not being offered for
+> restore, no per-row Delete, and days before yesterday being read-only.
+
 - **Single values are edit-only.** A weigh-in or a practice is entered once and then changed; saving a
   blank clears it, which is a hide (Decision 1). It is **not offered for restore**: re-entering the value
   is the recovery, so it needs no Hidden row.
@@ -250,6 +262,114 @@ keep "re-entry is a new row" (Amendment 1).
   before it can do so.
 
 _Signed by the maintainer, 2026-11-16._
+
+## Amendment 3 (2026-12-24): corrections and deletes at any age
+
+Proposed by [BETA1-G2](../plan.md#beta1-g2) chunk F0, as PR 6 of
+[its plan](../plans/beta1-g2-f0-contract.md). It records as rules what the approved spec decides
+([D9, D10, D25 and D26](../specs/beta-1-g2-three-to-five-groups.md#decisions-already-made),
+[§ Writes](../specs/beta-1-g2-three-to-five-groups.md#writes) and
+[Delta 1](../specs/beta-1-g2-three-to-five-groups.md#delta-1-2026-12-23-details-settled-before-the-freeze),
+items 2, 3, 11 and 13). Two things here are this amendment's own reading, each marked **Reading**.
+Nothing is built or stored by it: G2's slice S3 builds it, with its own plan. **Where this amendment
+and an earlier part of this ADR disagree, this one wins.** "Delete" below is a hide (Decision 1).
+
+**1. Any logged record can be corrected or deleted, whatever its day** _(maintainer, 2026-12-16, D10)_.
+That covers a set, an extra, unplanned work, a practice or other activity, and a weigh-in.
+
+- **It ends three of Amendment 1's rules:** days before yesterday are read-only for corrections, deletes
+  and restores; there is no per-row Delete; a cleared weigh-in or practice is not offered for restore.
+- **Adding is still bounded.** A ✓ is for today and yesterday. Forgotten work goes up to seven days back
+  _(D9, D25)_. An old day is open to fixing what is there, not to new work.
+- **A correction keeps the record's day, its identity and its prescription snapshot.** It replaces the
+  value, keeps no copy of the old one, and stores no login.
+- **A settled day's streak result does not change.** History and Progress show the correction, delete or
+  restore, and the save says the day's result is final (`dayFinal`). None of the three is refused for
+  the day's age. Settling is [ADR 0007](./0007-scheduling-model.md)'s.
+
+**2. A deleted record can be restored for 30 days, then it is purged** _(maintainer, 2026-12-16, D10)_.
+`N` is 30 days. It is still one number for the restore and the purge (Decision 2).
+
+- **The clock starts at the delete,** not at the day the record belongs to. A record deleted again
+  after a restore starts a new 30 days.
+- **It counts whole days.** A restore works on day 30 and answers `expired` on day 31. **Reading:** the
+  delete's day is day 0, and both days are UTC, because the hide token is UTC text. So no device's or
+  group's time zone moves the end, and a screen names a last day the reader can count on.
+- **`expired` is judged from the token alone,** for one record or a whole cleared day, so the answer is
+  the same before and after the purge has run. **The purge never erases a record before `expired` would
+  be its answer.** It may run later, so no text promises "30 days at most". This replaces requirement 1
+  of [PRIV-3's PR 4](../plans/priv-3-guarded-deletion.md#pr-4-the-purge-window-n-deferred-section-re-panelled-before-it-is-built),
+  which counted to the instant and made the purge the exact complement of the restore.
+- **A restore never replaces a newer record.** It answers `slot_taken`, and Decision 2's other refusals
+  stand. A cleared day still comes back as one event.
+- **The purge can run twice, or fail and run again, with the same result.**
+
+**3. Any adult in the group can correct, delete and restore; owners see the whole list**
+_(maintainer, 2026-12-16 and 2026-12-23, D2 and D26)_. This is the revisit Decision 4 asked for after
+`AUTH-1`: authority to delete still equals authority to log.
+
+- **Owners get a list of every record waiting to be erased,** however it was deleted, each with who
+  deleted it, when it goes, and Restore. It shows the athlete, the day, the kind and the movement or
+  activity name. It shows no value and no note. A member who calls that read gets nothing.
+- **What that does not cover:** a correction leaves no name and no old value, so nobody can review or
+  undo one. The spec accepts this for groups of people who know each other.
+
+**4. A delete stores which login made it** _(maintainer, 2026-12-23, D26)_.
+
+- **The login is written in the statement that hides the record,** for every way a person hides one: a
+  delete, an un-tick, Clear this day, a blank ✓ on a weigh-in or practice, and the record a restore's
+  swap hides, whose login is the person restoring. A repeated delete keeps the first login.
+- **It lives only as long as the delete.** Every un-hide clears it in the same statement, Amendment 2's
+  revive included, and a check holds that a live record never carries one. The purge erases it with the
+  record, and deleting the account clears it.
+- **On screen it is never the login id or an email address.** It is how the group's list of adults shows
+  that person, "Someone no longer in the group" when their membership has ended, or "Not recorded" when
+  there is no login.
+- **Only the owners' list and a full copy on request carry it.** An owner's full copy
+  says who, as on screen. Another adult's copy lists the day and kind of their own deletes and names no
+  athlete. Neither covers another athlete who is 18 or older, whose record goes only to them. No other
+  read, in-app export file, log or error report has it.
+
+**5. What the export does.** The in-app export leaves deleted records out. A full copy on request
+includes them until they are purged, within what the spec lets each person's copy hold. That is this
+ADR's "a hide must never remove the export path", answered.
+
+**6. Sessions and notes go with their records.**
+
+- **A session is deleted when its last live record is,** however that happens, and comes back with the
+  first one restored or logged on it. Its item notes leave every read and export and come back with it.
+  The purge erases the session and its notes once none of its records is left.
+- **An item note removed by itself is erased at once,** and nobody can restore it. This is the one
+  exception to Decision 1.
+- **On an activity, blank minutes mean "not timed"** and never delete it. A blank ✓ on a weigh-in still
+  hides it. Practice's rule, where blank deletes, ends in the PR that moves it onto the shared activity
+  write.
+
+**7. Replays** (Decision 3, item 2, and Amendment 2). A purge frees the record's `client_id`, so a
+replay of the write that made it no longer meets a row. **Reading:** this is safe only while every write
+that adds a record refuses its day before the record could have been purged. Seven days back against 30
+holds that. A write that accepts older days, an import or an offline queue included, must first say how
+it recognizes a purged record.
+
+**8. The order it ships in.**
+
+- **The purge, the restore window, the dated text and the notice change together,** as `PRIV-3` item 2
+  has it. `expired` is not answered before the purge exists.
+- **No writer stores a login until the purge runs in production,** so none is kept without an end.
+  Existing adults are told, by the notice's dated "What changed" text, before the first one is stored.
+- **The first purge also erases what was hidden before it shipped** and is past its 30 days. Its dry run
+  counts those records first. The notice says today that nothing automatically removes a hidden row, so
+  the notice changes before that run.
+
+**What this amendment does not decide:** archived athletes, whose day `main` closes to every change,
+while the owners' list has to offer Restore on every record in it; whether Clear this day, today only on
+`main`, reaches older days; and the screens. All three are S3's plan and its UX panel. A hidden
+athlete, household, membership, program, workout or exercise is not a logged record: none of them is
+purged by this rule. Erasing an athlete or a group stays its own act and never waits for the 30 days.
+
+**Signature.** Not signed yet. The maintainer signs by filling in this line:
+
+_Signed:_
 
 ## Review-response log
 
