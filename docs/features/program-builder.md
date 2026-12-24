@@ -577,6 +577,10 @@ flowchart LR
   `expectLinkTargets(page.getByRole('main'), context)` in `e2e/a11y-checks.ts`, which
   `program-builder.a11y.spec.ts` calls; there is no builder-local copy.
 
+- **After a resize, poll a check that compares two positions.** A dialog's sheet and the status bar
+  move with the bottom of the page, and they can move between two `boundingBox()` reads: the Copy
+  dialog's footer, already stacked, measured as upside down (`program-builder.a11y.spec.ts`).
+
 - **The sheet pops its history entry on close, and in jsdom that `popstate` lands in the next
   test**, closing its sheet. A test file that opens a sheet stubs `history.back` (as
   `sheet.test.tsx` does).
