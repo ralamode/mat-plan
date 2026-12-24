@@ -76,8 +76,8 @@ action:
   when they save, nothing is written and the answer is `stale`. The page then shows the newer note, or
   says it was removed, keeps what was typed in the open page only, and asks before replacing or removing
   anything. The version is the note's own saved time, never its save id. A note hidden with its session is
-  not gone: removing it erases it, and no restore brings it back. This replaces "the last save wins" in the
-  spec's Delta 1, item 12; the spec takes the change in its own pull request.
+  not gone: removing it erases it, and no restore brings it back. The spec says the same
+  (§ Writes, D31, and Delta 1, item 12).
 - **The order inside a write:** signed in, in the household, allowed by role, the target found in the
   caller's own group, **a repeat**, confirmed, then the state checks. One exception: a repeat of leaving,
   or of lowering your own role, is recognized first and answers `ok`. Any other repeat from a person who
