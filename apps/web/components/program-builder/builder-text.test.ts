@@ -35,7 +35,6 @@ import {
   takenOffText,
   usedByText,
   weekRefusal,
-  weightDayText,
   weightsToCheckText,
   workoutSummary,
 } from './builder-text';
@@ -234,9 +233,11 @@ describe('the far-weight note’s words (chunk 9 plan P8)', () => {
   });
 
   it('a day carries its year from 300 days back, whichever calendar year it falls in', () => {
-    expect(weightDayText(addDays(today, -299), today)).toBe('Feb 27');
-    expect(weightDayText(addDays(today, -300), today)).toBe('Feb 26, 2026');
+    const line = (day: string, on: string) =>
+      farLastText({ name: 'Athlete One', last: { value: 25, unit: 'lb', day } }, 'lb', on);
+    expect(line(addDays(today, -299), today)).toMatch(/ on Feb 27$/);
+    expect(line(addDays(today, -300), today)).toMatch(/ on Feb 26, 2026$/);
     // A week back across New Year: no year.
-    expect(weightDayText('2026-12-28', '2027-01-04')).toBe('Dec 28');
+    expect(line('2026-12-28', '2027-01-04')).toMatch(/ on Dec 28$/);
   });
 });

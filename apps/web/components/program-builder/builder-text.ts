@@ -3,7 +3,6 @@ import {
   quantityText,
   FREE_TEXT_NOTE_MAX,
   hasStarted,
-  isoDayDiff,
   LOGGABLE_DIMENSION_LABELS,
   MAX_DAY_SLOTS,
   MAX_HOUSEHOLD_ITEMS,
@@ -34,6 +33,7 @@ import {
 } from '@/lib/constants';
 import { formatDayShort, lastDayText, onDayText, unbrokenDay, weekdayName } from '@/lib/date';
 import { formatValueUnit } from '@/lib/entries/format-value-unit';
+import { shortDate } from '@/lib/entries/last-time';
 import { APP_LOCALE } from '@/lib/i18n/locale';
 import { formatList, plural, quote } from '@/lib/i18n/plural';
 
@@ -843,27 +843,6 @@ export function droppedText(was: { value: number; unit: Unit }, fixedUnit: Unit 
 export const unbrokenQuantity = (value: number, unit: Unit) =>
   quantityText(value, unit).replace(' ', '\u00a0');
 
-/**
- * From this many days back a date carries its year, so a season-old weight never reads as weeks
- * old. Counted in days, not by calendar year.
- */
-const YEAR_FROM = 300;
-
-/**
- * The day a far weight was lifted, as the note says it: `Nov 3`, or `Nov 3, 2025` from `YEAR_FROM`
- * days before `today`. Formatted from the day string, anchored and formatted in UTC, never
- * `new Date(day)` in the runtime's zone. Interim copy of #1204's `shortDate`
- * (`lib/entries/last-time.ts`); import it once #1204 exports it (B-20261223-2157).
- */
-export function weightDayText(day: string, today: string): string {
-  return new Date(`${day}T00:00:00Z`).toLocaleDateString(APP_LOCALE, {
-    month: 'short',
-    day: 'numeric',
-    ...(isoDayDiff(today, day) >= YEAR_FROM && { year: 'numeric' }),
-    timeZone: 'UTC',
-  });
-}
-
 /** The far-weight note's fixed words and the save bar's line after a save that asked (P8). */
 export const FAR_WEIGHT_COPY = {
   /**
@@ -897,7 +876,7 @@ export function farLastText(
     last.inTargetUnit !== undefined && last.unit !== targetUnit
       ? ` (${unbrokenQuantity(last.inTargetUnit, targetUnit)})`
       : '';
-  return `${athlete.name}’s last, ${unbrokenQuantity(last.value, last.unit)}${converted} on ${weightDayText(last.day, today)}`;
+  return `${athlete.name}’s last, ${unbrokenQuantity(last.value, last.unit)}${converted} on ${shortDate(today, last.day)}`;
 }
 
 /** Who had nothing to compare with: "Nothing to compare with yet: Athlete Two." */

@@ -540,9 +540,9 @@ flowchart LR
       is ignored; a held Enter is held back on both. Save with a note open goes back to it.
     - **Focus clears the bar as measured** (`reveal`): the form's `scroll-mb-40` reaches its controls,
       never the note's `div`. The fit walk (`program-builder.a11y.spec.ts`) holds the two notes at
-      320px and at 160px (200% text).
-    - The note's day is `weightDayText`, an interim copy of #1204's `shortDate` (year from 300 days
-      back); the parent swaps in the export once #1204 merges.
+      320px, and at 320px with the browser's text at 200%.
+    - The note's day is `shortDate` (`lib/entries/last-time.ts`), the day page's own rule: the year
+      shows from 300 days back.
 
 ## Traps
 
