@@ -15,7 +15,7 @@ import {
   type Weekday,
 } from '@mat-plan/shared';
 import { useRouter } from 'next/navigation';
-import { useEffect, useId, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 
 import { Announcer } from '@/components/ui/announcer';
 import { Sheet } from '@/components/ui/sheet';
@@ -120,6 +120,8 @@ export function CopyWorkout({
   const ids = useId();
   const messageId = `${ids}-message`;
   const peopleId = `${ids}-people`;
+  const labelId = `${ids}-label`;
+  const daysRef = useRef<HTMLFieldSetElement>(null);
 
   useEffect(() => {
     if (nameRefusals > 0) focusField(document.getElementById(NAME_ID));
@@ -226,7 +228,7 @@ export function CopyWorkout({
     const parsed = slotLabelSchema.safeParse(days.size ? label : '');
     if (!parsed.success) {
       setLabelError(WEEK_COPY.labelInvalid);
-      return focusField(document.getElementById(`${ids}-label`));
+      return focusField(document.getElementById(labelId));
     }
     // A day of this program that filled while the dialog was open is not sent.
     const weekdays = MONDAY_FIRST.filter((d) => days.has(d) && !full.has(d));
@@ -283,6 +285,24 @@ export function CopyWorkout({
     onClose();
   }
 
+  /**
+   * Enter copies only from the label, the last field: a copy can't be deleted in the app (maintainer,
+   * 2026-12-23). In Name it moves to the first day that can be picked, or to the first day when all
+   * are full. On To and on a day it does nothing: browsers submit a form from those too, so a second
+   * or a held Enter after Name would make the copy.
+   */
+  function onEnter(event: KeyboardEvent<HTMLFormElement>) {
+    const field = event.target as HTMLElement;
+    if (event.key !== 'Enter' || !['INPUT', 'SELECT'].includes(field.tagName)) return;
+    if (field.id === labelId) return;
+    event.preventDefault();
+    // An Enter that ends an input method's composition is not a "next" (Safari's reads as key 229).
+    const composing = event.nativeEvent.isComposing || event.keyCode === 229;
+    if (field.id !== NAME_ID || event.repeat || composing) return;
+    const day = (open: string) => daysRef.current?.querySelector<HTMLInputElement>(`input${open}`);
+    focusField(day(':not([aria-disabled])') ?? day(''));
+  }
+
   const close = () => {
     cancel();
     onClose();
@@ -319,6 +339,7 @@ export function CopyWorkout({
       <form
         id={FORM_ID}
         className="flex flex-col gap-4"
+        onKeyDown={onEnter}
         onSubmit={(event) => {
           event.preventDefault();
           void copy();
@@ -362,7 +383,7 @@ export function CopyWorkout({
             label={COPY_COPY.name}
             value={name}
             max={WORKOUT_NAME_MAX}
-            enterKeyHint="go"
+            enterKeyHint="next"
             onChange={(next) => {
               setName(next);
               setNameError(null);
@@ -373,6 +394,7 @@ export function CopyWorkout({
         ) : null}
         <DaysFieldset
           idPrefix={ids}
+          fieldsetRef={daysRef}
           days={days}
           full={full}
           onDays={(next) => {
@@ -400,7 +422,7 @@ export function CopyWorkout({
         />
         {days.size ? (
           <SlotLabelField
-            id={`${ids}-label`}
+            id={labelId}
             label={label}
             onLabel={(next) => {
               setLabel(next);

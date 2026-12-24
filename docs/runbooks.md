@@ -1121,6 +1121,51 @@ in **our** wiring (step 1–3), not Clerk's.
 our app and not Clerk — an anonymous fetch cannot get past it, so curl-based checks of a preview test
 nothing until you are signed in to Vercel in that browser.
 
+## Check the recent sign-in claim (JOIN-1)
+
+`hasRecentSignIn()` (`apps/web/lib/dal/session.ts`) lets a sensitive act go ahead only when the
+session token says a sign-in finished in the last 10 minutes. Clerk writes that age into the token
+(`fva`) and calls the option a public beta. Run this again:
+
+- before the first screen that uses the check ships, and after a Clerk package update;
+- before offering a new sign-in method **or a second factor** (an authenticator app, backup codes, a
+  passkey). Then also try to add one from a session older than 10 minutes: **Clerk must refuse**. If
+  it does not, an old session can add its own factor and count as recent, so don't offer it;
+- when someone who has just signed in is told to sign in again.
+
+**Where:** `pnpm dev` in a checkout whose `apps/web/.env.local` holds the **development** keys (the
+section above says how to tell), signed in with Google, in the browser console. It prints two ages in
+minutes, first factor then second, where `-1` means never used. It prints no address and no id.
+
+```js
+JSON.parse(
+  atob(
+    (await Clerk.session.getToken({ skipCache: true }))
+      .split('.')[1]
+      .replace(/-/g, '+')
+      .replace(/_/g, '/'),
+  ),
+).fva;
+```
+
+| When                                      | Expected                                       | If not                                                                                                                                                                                                                                                                               |
+| ----------------------------------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Just after signing out and in with Google | `[0, -1]`, or `[1, -1]` if a minute has passed | A missing claim, `[-1, -1]`, or a first age of 10 or more: the check refuses people who just signed in. Any other pair: find out why before relying on the check. Fix it first; until then, a deletion request comes by the email route in the [privacy notice](./privacy/notice.md) |
+| 11 minutes later, without signing in      | `[11, -1]`, or higher                          | The age is refreshed by something other than a sign-in. Stop using the check                                                                                                                                                                                                         |
+
+**Answers so far (2026-12-23).**
+
+- **The two ages, on development** _(maintainer)_: `[0, -1]` just after a Google sign-in, and `[11, -1]`
+  11 minutes later without another.
+- **Sign-in methods, both instances:** Google only, with no email code, phone code, password or passkey,
+  and no second factor offered (read from each instance's public `/v1/environment`).
+- **What an old session can do, on development** _(maintainer)_: Clerk offers it no way to verify again
+  in place, and refuses to add an email address or a passkey. The refusals come from the instance's
+  settings, not the session's age, so they hold only while both stay off.
+
+Record the ages and the date, never a token or an id. The rest of the plan's questions concern the
+screens that will use the check ([plan](./plans/beta1-join.md) J5).
+
 ## The fresh start (`CAT-3` R2) — ONE TIME
 
 > 🔴 **One time.** This section runs once, on the maintainer's go (spec R5: _"the fresh start runs
@@ -1697,17 +1742,21 @@ own procedure first, or the household is not restored).
 2. **Attach compute to the held branch**, for this sitting only. Reset the branch's password if Neon
    allows it on the branch alone; if it is shared with production and cannot be, rotate production's
    password after the sitting (§ "Rotate a secret").
-3. **The ledger file:** an export outside the repository and any synced or backed-up folder, written
-   under `umask 077`, deleted after. On the household's entry add `source: <endpoint label>`, read
+3. **The ledger, read where it is: make no copy of it** _(maintainer, 2026-12-23)_. It is a plain file
+   outside the repository and any synced or backed-up folder, and the runner opens it only to read.
+   It holds every household's entries, addresses included, and the runner must check all of them. (If
+   it ever moves to an app or a vault, stop: never save it to a file for this. The runner also reads
+   standard input, `RESTORE_LEDGER=/dev/stdin`, and this step is rewritten for that first.) Read it
+   top to bottom, as "How an entry is written" → Backfill says. On the household's entry add `source: <endpoint label>`, read
    from **the held branch's own** console page (the `ep-…` id alone, never `-pooler`). Once the
    request is verified as "Who may ask" says (the entry's `Requester:` line first), mark the
    household's line `reversing`, and write the date and how it was confirmed in the entry's
    Reversal field, on lines of their own: never on the `target:` line, which the reader refuses
-   unless it is exactly `target: household <public_id> reversing`. Both marks go on the ledger itself, then export it:
-   the file is a copy for the runner, never the place a mark is made.
+   unless it is exactly `target: household <public_id> reversing`. Save the
+   ledger, as plain text, after every change to it and before each run below.
 4. **One shell.** Read each value by hidden prompt and pass it inline, never `export`ed: the
    household's `public_id` from the ledger; the held branch's direct string; production's direct
-   string; the ledger file's path. No comment goes inside these blocks (see "Delete a household",
+   string; the ledger's own full path (no `~`, no quotes). No comment goes inside these blocks (see "Delete a household",
    step 2). Paste the lines **one line at a time**, pressing Enter after each, then the value at the
    blank prompt: pasted as a block, `read -s` reads nothing and the variable stays empty.
 
@@ -1725,12 +1774,15 @@ own procedure first, or the household is not restored).
    RESTORE_HOUSEHOLD_PUBLIC_ID="$RESTORE_HOUSEHOLD_PUBLIC_ID" RESTORE_SOURCE_URL="$RESTORE_SOURCE_URL" DATABASE_URL_UNPOOLED="$PROD_DB" RESTORE_LEDGER="$RESTORE_LEDGER" pnpm --filter @mat-plan/db db:restore-household
    ```
 
+   ⚠️ Reading the ledger in place has not been through a full restore yet (Drill log).
+
 6. **`--apply`** (the same line, with `--apply` at the end). It prints `✓ restored: committed at
 <time>`. **Then run the dry run again: it must refuse "already holds the household".** Only then
    mark the line `reversed`, with that time. A failure that is not a refusal has an unknown outcome:
    the line stays `reversing` until a dry run settles it ("already holds" means it committed).
-7. **Remove compute from the held branch**, delete the ledger export and any child branch cut for a
-   remedy (below), lift the freeze, and run
+7. **Clean up, also when the sitting stops early.** Remove compute from the held branch, delete any
+   child branch cut for a remedy (below), and lift the freeze. 🔴 **Never delete the file
+   `RESTORE_LEDGER` names: it is the ledger.** Then run
    `unset RESTORE_HOUSEHOLD_PUBLIC_ID RESTORE_SOURCE_URL PROD_DB RESTORE_LEDGER`. Clear the scrollback.
 8. **Review the corrections** in the **Applied** table dated after the branch's cut, one by one:
    the table holds dates, not scopes. A data fix whose scope is every household is re-run from its
@@ -2156,7 +2208,7 @@ below (a request it refuses is never recorded), with who asked:
 `Requester: maintainer` for the maintainer's own household. Never a name. A restore reads it (§
 "Restore one household from a Neon branch" → Who may ask). Record **the requester's address** too
 (the ledger's "Requester's address" field): the only address a restore is confirmed through, and
-written nowhere else but the restore sitting's ledger export, not in the ops notes and not in
+written in no other record of ours, not in the ops notes and not in
 the corrections table. **Issue no new admission
 for this household while the request is open.**
 
@@ -2785,7 +2837,7 @@ inside the window would otherwise quietly resurrect deleted rows, and replaying 
 makes a deletion stick.
 
 **Where it lives: outside git, and outside the restorable database** — with the operational
-credentials. It must not go in `docs/`, in the corrections **Applied** table, or anywhere else in this
+credentials, as a plain text file outside any synced or backed-up folder. It must not go in `docs/`, in the corrections **Applied** table, or anywhere else in this
 repository: _"household X asked to be deleted on date Y"_ is personal data about an identifiable
 household, and this repo is public and permanent.
 
@@ -2848,12 +2900,12 @@ item's) is written this way:
 | `removed`   | The apply committed (outcome `committed`, or `unknown` read back as committed)                                                                                                                                                                                 |
 | `renamed`   | A typed item's name was replaced on its logs (Q12); the item still exists                                                                                                                                                                                      |
 | `reversing` | Household only: a restore is authorised by the owner who asked, confirmed through the entry's address (the maintainer, for the maintainer's own household), and not yet read back. Written with the date and how it was confirmed before the restore's dry run |
-| `reversed`  | Household only: the restore's `--apply` printed its commit line and a dry run since refused "already present". Written with the commit time                                                                                                                    |
+| `reversed`  | Household only: the restore's `--apply` printed its commit line and a dry run since refused "already holds the household". Written with the commit time                                                                                                        |
 
 A cancelled or withdrawn request's entry is deleted when its grain says so; one that is kept for
 its restore branch (`cancelled after the (d) repoint`) stays `pending`, since nothing it names was
 removed. A `pending` or `renamed` line naming something in the household refuses the restore, for
-as long as it lasts. No edit to that line may clear it (the reader does not yet refuse `reversed` on a non-household line): the request is finished or withdrawn by its own
+as long as it lasts. No edit to that line may clear it (the reader also refuses `reversed` on a non-household line): the request is finished or withdrawn by its own
 procedure first, or the household is not restored. `reversing` and `reversed` are never written on
 an athlete, program, workout or item line.
 
@@ -2888,8 +2940,8 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
   branch is deleted (step 7), recorded as "Address removed"; for a request that never reaches the
   apply, when it is cancelled: with the entry, or, for one `cancelled after the (d) repoint` (whose
   entry stays for its branch), from the entry at the cancel, since a household never erased has
-  nothing to restore. The sitting's ledger export (§ "The sitting", step 3) copies it, and is
-  deleted after the sitting. A restore and its bind finish inside the branch's
+  nothing to restore. A restore sitting reads the ledger where it is and
+  makes no copy of the address (§ "The sitting", step 3). A restore and its bind finish inside the branch's
   window; a restored household not yet bound when it ends is erased again, or the maintainer
   decides. **A request whose re-confirmation goes unanswered lapses** 7 days after it was sent:
   nothing is deleted, the entry and its address go, and the requester is told _(maintainer, 2026-12-17, erasure-40)_. A request paused by another owner's or an adult athlete's
@@ -2911,7 +2963,7 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
   `cleared: <date>` against the answer, as the hand program case does; then 7 days and 6 hours after
   that apply), or that copy is removed, or the household withdraws the answer (then deleted at once,
   or 7 days and 6 hours after the entry's own apply if that is later), or the household is erased
-  (its copies go with it; then deleted with the household's own entry, never before it). This holds
+  (its copies go with it; then deleted with the household's own entry, never before it). **If the household is then put back, the answer stands again**: the entry is not deleted with the household's `reversed` one, but kept as if the household had never been erased, until the name is cleared, the copy is removed or the answer is withdrawn _(maintainer, 2026-12-23)_. This holds
   every such entry written since `PRIV-3` 3b-ii (2026-12-10): none is deleted by date while its
   answer waits _(maintainer, 2026-12-10, `lane/erasure/3c-retention`)_. ⚠️ **The hold has no date
   limit** while `clear-copy-names` is not built: it stays open until 3c-iii ships _(maintainer,
@@ -4109,7 +4161,7 @@ timing, but the entry stays `held: maintainer` throughout, since `refused: asked
 household's own rows refer to it. A second "wait" at that last question is not settled: take it to
 the maintainer. A `withdrawn` entry is deleted then. **An entry holding a
 `clear the name` answer that has not run** is kept until the name is cleared, that copy is
-removed, the answer is withdrawn or the household is erased (§ "The deletion ledger" → Retention).
+removed, the answer is withdrawn or the household is erased (kept on if it is put back: § "The deletion ledger" → Retention).
 An entry an athlete erasure's step 1 opened is marked `follows an athlete erasure` with that request's date, and holds nothing of the athlete's (never the profile's `public_id`). **Never who was on the program
 or trained on it** (reports (1) and (2) are told, not answered): that is the record the removal deletes.
 No names, no `profile_id`, no Clerk ids.
@@ -4740,6 +4792,10 @@ moves them, so treat a path that does not resolve as a renamed page, not a missi
       **Path (verified 2026-10-21):** **SSO connections → Add connection → For all users → Google.**
       Disable email/password and every other strategy in the same pass; the point of the box is that
       invite-only governs one door only if there is one door.
+      🔴 **The recent-sign-in check rests on this box too** (`hasRecentSignIn()`). Every method added
+      here, every second factor turned on under multi-factor, or anything offered by Clerk's own "verify it's you" dialog, is one more way to make an old session
+      count as recent. Before adding one, read
+      [Check the recent sign-in claim](#check-the-recent-sign-in-claim-join-1) and run it again.
 - [x] **Sign-up restricted to invited emails.** 🔴 **The 2026-10-21 verification was on the
       DEVELOPMENT instance, and production stayed `Open` until 2026-10-29** — proven, not suspected:
       two accounts self-created from two Google addresses with no invitation, 20 minutes apart, while

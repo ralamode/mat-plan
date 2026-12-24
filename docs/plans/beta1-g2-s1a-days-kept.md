@@ -12,7 +12,7 @@ was done. "When a day ends" is read from a time zone the group confirmed, not fr
 tables, the pure rules and the writers. Part 2 is who may do what, the reads and the screens.
 
 **The size.** The two parts are 20 PRs; the spec's estimate was 13 to 16. The four beyond it are the older forms (A6), removals and renames on
-request (A11), the day reading its capture (A12) and the notice (B2). The spec asks for each, and its count left them out.
+request (A11), the day reading its capture (A12) and the notice (B2). The spec asks for each, and its count left them out. _(20 accepted: maintainer, 2026-12-23.)_
 
 ## Where this sits
 
