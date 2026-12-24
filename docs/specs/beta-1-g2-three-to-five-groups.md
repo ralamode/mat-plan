@@ -49,8 +49,10 @@ value keep their names, and this spec uses the code words.
 **The rule for scope: defer features, never known compatibility.** Each capability is built in its
 smallest complete form, on foundations later work extends without a rewrite.
 
-**Entry.** Building starts after G1a passes with the invited family, its two weeks of use, and an
-explicit decision to widen. Contract work and the prototype may run earlier. G1b's features and G2's
+**Entry.** Building starts once the maintainer has clicked through the one G2 prototype and confirmed it
+_(maintainer, 2026-12-24)_. It no longer waits for two weeks of use or the feedback check-in: both still
+happen, and what they find becomes a new answer or a new row. Widening to more groups keeps its own
+conditions (§ Launch and rollback). Contract work and the prototype may run earlier. G1b's features and G2's
 do not wait for each other; their migrations share one queue and their writers one rule (§ Chunks).
 
 ## Decisions already made
@@ -89,6 +91,9 @@ Attributed _(maintainer, 2026-12-16)_ unless another date is given.
 | D28 | A prescribed weight far above what an athlete has logged is confirmed when it is saved. The app never suggests, changes or lowers it _(maintainer, 2026-12-23)_                                                                                                                                                                                                                                                                                                                                                       |
 | D29 | The same check runs when an athlete is put on a program or restored, a workout is replaced, a program is copied and switched to, or a target is removed. There it also names any athlete with no history for the exercise. Copying a workout into a program people are already on stays unchecked for now _(maintainer, 2026-12-23)_                                                                                                                                                                                  |
 | D30 | A group has at most 100 programs, archived ones included _(maintainer, 2026-12-23)_                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| D31 | Item notes ship only once deleting a record and permanently erasing it both work in production. When two people edit one note, the second sees the newer one and is asked before replacing it _(maintainer, 2026-12-24)_                                                                                                                                                                                                                                                                                              |
+| D32 | Weigh-ins on Progress never show a change over the range, for anyone. Every signed-in adult of the group sees the trend _(maintainer, 2026-12-24)_                                                                                                                                                                                                                                                                                                                                                                    |
+| D33 | A program can go back from taking turns to set days. Its last saved week comes back, and the page first shows what each athlete would get _(maintainer, 2026-12-24)_                                                                                                                                                                                                                                                                                                                                                  |
 
 ### This spec's readings
 
@@ -343,6 +348,12 @@ slot(assignment, day) = the anchor's slot, moved on by scheduledDays(anchor day,
   It takes the slot after the latest one already due, started or moved, so a workout moved out of the
   old week is not asked for twice. If that slot was removed, the next surviving one in the old order.
 - **A today that has anything logged keeps its slot.** The same write first anchors today on the slot it had before the change, so reordering the list never turns a finished workout into a different one. A removed slot keeps its row while an anchor names it.
+- **Going back to set days** (D33) brings back the last saved week, which switching to turns keeps. Before
+  anything changes, the page shows that week and what each athlete would get on their own days. With no
+  week ever saved, it asks for one first. A workout added since has no day in that week until someone gives
+  it one, and the page says so. The order is kept, but switching to turns again starts everyone at its first
+  slot. No ended day changes, and an athlete who has logged a set today keeps today's workout. F0's shape
+  PR for programs settles which write switches a program each way, and what it refuses.
 - **An empty list** schedules nothing, and saving one is refused as `invalid`.
 - Two slots with the same workout, or two assignments, are different occurrences. A move onto a day
   that already holds the workout stays `already_on_day`. A pending move whose first due day no longer
@@ -374,7 +385,7 @@ kept beside the thing it saved), **state** (already so, answered with the same r
 | `startUnplanned`, `logActivity`                                     | any   | —                          | row              | `closed_day`                                                |
 | `replaceWorkout`, `cancelReplacement`                               | any   | —                          | row; state       | `started`, `already_on_day`, `check_weights` (replace only) |
 | Amend, un-tick, delete, restore: today's actions, with no day limit | any   | —                          | as today         | `slot_taken`, `changed`, `expired`                          |
-| `setItemNote`, `removeItemNote`                                     | any   | —                          | last; state      | `not_started`                                               |
+| `setItemNote`, `removeItemNote`                                     | any   | —                          | last; state      | `not_started` (set only), `stale`                           |
 | `saveWorkout`, `saveRotation`                                       | any   | —                          | last             | `stale`                                                     |
 | `setStartingSlot`                                                   | any   | —                          | state            | `started`                                                   |
 | `setTarget`, `removeTarget`                                         | any   | —                          | last; state      | `bad_value`, `check_weights`                                |
@@ -400,6 +411,10 @@ kept beside the thing it saved), **state** (already so, answered with the same r
   read and gets the new one back. On `stale` nothing is written and the screen keeps the draft and
   shows which items differ, with **Keep mine**, **Discard mine and see the latest** and **Save as a new
   workout** (or, for a rotation, as a copy of the program).
+- **Two people on one note** (D31). Saving or removing a note sends the version the person saw, or says they
+  saw none. If the note there now is a different one, or the one they saw is gone when they save, nothing is
+  written and the answer is `stale`. The screen shows the newer note, keeps what was typed, and asks before
+  replacing or removing it. Removing a note that is already gone answers `ok`.
 - **Forgotten work** (D9, D25) goes on a workout that was due that day, after any move, or that already
   has a recorded set that day. It keeps that day's date and is checked against the captured rows.
   `not_started` means neither is true. Nothing was due and nothing was recorded, so there is no workout
@@ -662,6 +677,7 @@ means the race harness (`db:concurrency`), with a mutation that must turn it red
 | PG13 | **When** `setTarget` carries a weight far above that athlete's logged weights, it **shall** answer `check_weights` with their last weight and its day, and save nothing; sent again as kept, it **shall** save the number as typed; with the number changed since, it **shall** ask again. On `setTarget`, an athlete with no logged weight for the movement **shall not** be asked about                    |
 | PG14 | Every write that gives an athlete a prescribed weight **shall** be in the list of roads, and each road marked as asking **shall** pass PG13's cases; each D29 road **shall** also name an athlete with no logged weight for an exercise and save nothing until the person goes on; a writer missing from the list **shall** turn the test red                                                                |
 | PG15 | At 100 programs, archived ones included, every way to make one **shall** answer `limit_reached` and write nothing; at 99, on two connections, exactly one **shall** succeed. S6 builds it, for the ways that exist today too                                                                                                                                                                                 |
+| PG16 | **When** a program goes back from taking turns to set days, its last saved week **shall** apply, every ended day's outcome **shall** be unchanged, an athlete with a set logged today **shall** keep today's workout, and what the page showed for each athlete **shall** be what their next seven days ask for                                                                                              |
 
 ### Logging (LG)
 
@@ -677,15 +693,16 @@ means the race harness (`db:concurrency`), with a mutation that must turn it red
 
 ### Last time and the note (LT)
 
-| Id  | Criterion                                                                                                                                                                                                                                                                                                              |
-| --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| LT1 | Last time **shall** show the latest earlier date with that movement, through a rename, a program change and unplanned work, with same-day sessions kept apart                                                                                                                                                          |
-| LT2 | The value offered for reuse **shall** skip hidden, unknown, no-copy and incomparable values, and opening the sheet **shall** write nothing                                                                                                                                                                             |
-| LT3 | The day page **shall** make the same number of queries for one item as for twelve                                                                                                                                                                                                                                      |
-| LT4 | The sheet **shall** link to that day's page                                                                                                                                                                                                                                                                            |
-| LT5 | The note **shall** be reachable from More, never required and never pre-filled. Beside the field, before typing and without a tap, it **shall** say, and the field **shall** be described by: "Everyone in your group can read, change or remove this, including people who join later."                               |
-| LT6 | With a unique string saved as a note and an excusal made, neither the string nor the excusal's reason column **shall** appear in any Progress response, the report, an audit row or an error payload, a failed save included                                                                                           |
-| LT7 | A removed note **shall** be erased at once and restorable by nobody. **When** a session's last live record is deleted, un-ticked or cleared, its notes **shall** leave every read and export, come back with the first record restored, and be erased by the same purge; the clear and delete dialogs **shall** say so |
+| Id  | Criterion                                                                                                                                                                                                                                                                                                                                                                                          |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LT1 | Last time **shall** show the latest earlier date with that movement, through a rename, a program change and unplanned work, with same-day sessions kept apart                                                                                                                                                                                                                                      |
+| LT2 | The value offered for reuse **shall** skip hidden, unknown, no-copy and incomparable values, and opening the sheet **shall** write nothing                                                                                                                                                                                                                                                         |
+| LT3 | The day page **shall** make the same number of queries for one item as for twelve                                                                                                                                                                                                                                                                                                                  |
+| LT4 | The sheet **shall** link to that day's page                                                                                                                                                                                                                                                                                                                                                        |
+| LT5 | The note **shall** be reachable from More, never required and never pre-filled. Beside the field, before typing and without a tap, it **shall** say, and the field **shall** be described by: "Everyone in your group can read, change or remove this, including people who join later."                                                                                                           |
+| LT6 | With a unique string saved as a note and an excusal made, neither the string nor the excusal's reason column **shall** appear in any Progress response, the report, an audit row or an error payload, a failed save included                                                                                                                                                                       |
+| LT7 | A removed note **shall** be erased at once and restorable by nobody. **When** a session's last live record is deleted, un-ticked or cleared, its notes **shall** leave every read and export, come back with the first record restored, and be erased by the same purge; the clear and delete dialogs **shall** say so                                                                             |
+| LT8 | **If** the note there now is not the one a person's page showed, or that one is gone when they save, **then** the save or removal **shall** answer `stale` and write nothing, and the screen **shall** show the newer note, keep what was typed and ask first. On two connections, two saves from one version **shall** store exactly one. A repeat of a save that succeeded **shall** answer `ok` |
 
 ### History and Progress (HP)
 
@@ -695,7 +712,7 @@ means the race harness (`db:concurrency`), with a mutation that must turn it red
 | HP2 | A best **shall** compare only sets with the same movement, measure, unit, load basis and assistance; an unknown **shall** leave that measure out, never count as zero                                                                                              |
 | HP3 | A best **shall** show its source and date. A tie **shall** go to the earliest. A sprint **shall** show no "fastest" without a measure that means it                                                                                                                |
 | HP4 | **When** a set is corrected, hidden or restored, its bests **shall** follow                                                                                                                                                                                        |
-| HP5 | Each named weigh-in series **shall** stay separate, and a difference **shall** show only when both ends exist in one unit, with no colour or judgement                                                                                                             |
+| HP5 | Each named weigh-in series **shall** stay separate and be readable by every adult of the group. No change over the range **shall** show, to anyone, and no colour or judgement                                                                                     |
 | HP6 | Every chart **shall** have a table with the same values, visible or one labelled tap away                                                                                                                                                                          |
 | HP7 | With five years of history, the server's read for History, Progress and Last time **shall** each take at most 300 ms at the 95th percentile in the ledger's protocol, and Today's bundle **shall** contain no chart code. F0 may tighten the number, not remove it |
 | HP8 | A best **shall** appear only on Progress: never beside a load field, as a suggestion, or with a goal                                                                                                                                                               |
@@ -793,7 +810,7 @@ means the race harness (`db:concurrency`), with a mutation that must turn it red
 | **S2** Excuse, settle, explain | Audit rows; changing a zone, and an athlete's own zone; the policy; excusals; stored verdicts and the nightly job; why a number changed; hide counters; the calendar                                                                      | Needs the confirmation (§ Confirm it's you). **Stored verdicts come before S3,** which lets old days change                                                                                                         |
 | **S3** History and corrections | History; forgotten work; corrections at any age; restore and purge; unplanned training and activities                                                                                                                                     | After S2                                                                                                                                                                                                            |
 | **S4** Progress                | Movement history; bests; weigh-ins; the report; the export                                                                                                                                                                                | The report needs S2; the rest can start after F0                                                                                                                                                                    |
-| **S5** Last time and note      | The sheet; the note                                                                                                                                                                                                                       | The note waits for its privacy review and the notice                                                                                                                                                                |
+| **S5** Last time and note      | The sheet; the note                                                                                                                                                                                                                       | The note waits for its privacy review, the notice, and S3's delete and purge working in production (D31)                                                                                                            |
 | **S6** Programs                | Copy, archive, counting and optional controls, rotation, targets, copy-and-switch, replacement, movement archive and withdrawal                                                                                                           | Each of its writers is held by S1's guard                                                                                                                                                                           |
 | **S7** Groups                  | Roles, removal, leaving; the in-transaction role check; confirmation on athlete archive; browser error reporting                                                                                                                          | Needs the join and `DEL-1` on `main`                                                                                                                                                                                |
 | **X** Exit                     | The end-to-end fixture, the drills, the measurements, the runbook walk                                                                                                                                                                    | Last                                                                                                                                                                                                                |
@@ -898,7 +915,7 @@ slice's plan opens the code and tests first, since a tracker entry isn't proof.
 | `TGT-1`                         | S6. Its plan is revised first, and does not hold the migrations behind it              |
 | Changing a superset mid-workout | Later, with `TIMER-1`, `BLOCK-1` and `SWAP-1`                                          |
 | `ITEM-1`, `ACT-1`               | Tracking types are on `main`. Activities are S3's                                      |
-| `V1-16`                         | S4. Wider charts are Insight v1's                                                      |
+| `V1-16`                         | S4, open to every adult (D32). Wider charts: Insight v1                                |
 | `CAT-4`, `CAT-5`                | Not in G2: both rows say "wanted before the pilot". S6 builds only the withdrawn state |
 | `PROF-1` rename and archive     | On `main`. S7 adds the confirmation and audit row to archive                           |
 | `V1-24` corrections             | S3 finishes every type at any age                                                      |
@@ -1089,6 +1106,7 @@ place. **Where the rest and the text above disagree, this wins.**
 
    **What a refusal carries is as private as a read:** names, a draft, dates and weights go to no log and no
    error report. Only `reason` does. `resultOf` exports each word's keys, so a slice's test can assert it. **`copyAndSwitch` names the source program's ids,** in the answer and in the kept list: a call that asks writes nothing, so the copy has no ids yet. The two
+   note writes answer `stale` and carry nothing, so LT6 holds: the page reads the newer note again. The two
    copies answer `stale` too, and carry nothing: the copy sends the `editVersion` of each workout it showed, and
    a difference reloads the page.
 
@@ -1149,7 +1167,8 @@ place. **Where the rest and the text above disagree, this wins.**
     timed still counts. So **on an activity, blank minutes mean "not timed", and never delete it;** deleting is
     its own action. Practice's rule on `main`, where blank deletes, ends in the same pull request, and an old
     page's blank still does what that page said. The 10-minute floor stays practice's alone.
-12. **The item note is online only in G2.** The last save wins, and no time is taken from the phone.
+12. **The item note is online only in G2.** No time is taken from the phone. A save never replaces words its
+    sender has not seen: it answers `stale` (§ Writes, D31).
 13. **Corrections that had no home.** `amendUnplannedSet` corrects a set outside a program, an extra included;
     `amendActivity` corrects an activity. Deleting and restoring are `hideEntriesSchema` and
     `restoreHiddenSchema`, widened, for every kind and any age. **`expired`** is judged from the day in the token itself, for one record or all of a day, so it is the same before and after the purge runs, and the purge never erases a record before `expired` would be its answer.
@@ -1282,6 +1301,10 @@ A privacy re-check of that change found three points, all fixed: what deletes a 
 **The contract owner's read, 2026-12-23, on `428581f0d`.** One P1: `setTarget` and `replaceWorkout` could
 put a far weight in front of an athlete with no check. It holds. Every road is now listed, `setTarget`
 asks, and the maintainer's answer the same day (D29) covers the rest except copies. Seven smaller points are filed for F0.
+
+**The answers, 2026-12-24.** The maintainer's answers on the G2 slice plans and prototypes became D31 to D33, with
+PG16 and LT8, and HP5 changed. D31 replaces "the last save wins" for notes. The entry condition changed the same day.
+Nothing is built on any of them until the maintainer has confirmed the prototype, and a change asked for then is a new answer.
 
 **Not taken, and why:**
 

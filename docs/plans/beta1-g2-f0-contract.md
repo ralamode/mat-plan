@@ -16,7 +16,7 @@ says yes to before each slice's first screen. Nothing a person using the app see
 
 - **Pillar:** Beta 1. **Milestone:** [beta-1.md](../milestones/beta-1.md), bar `gf0`.
 - **Comes after:** the approved spec. **Next:** S1, a streak number on Today, which needs PRs 1 to 5 and 7 here,
-  chunk 2w's move and change-days writers, and the invited family's two weeks of use.
+  chunk 2w's move and change-days writers, and the maintainer's yes to the one G2 prototype.
 - _Roadmap alignment (2026-12-23): advances `MOT-1`; walks `BLOCK-1`, `TIMER-1`, `SWAP-1`, `ID-1` and
   `HIST-1` below; gates every G2 slice. No roadmap item moves. Checked against the public rows; this session
   did not open the private roadmap._
@@ -151,6 +151,9 @@ in PR 4 with `settled` and `overlaps`.
 | 3     | `program/library-writes.ts`, `program/library-shapes.ts` | `programLibrary`; copy, copy-and-switch, archive and restore; rotation, its slots and the starting slot; `editVersion` and `saveClientId`; counting and optional; targets; replacement; movement archive and withdrawal; the day read's replaced, optional and withdrawn marks; `cancelReplacement`. **Put on and an athlete's restore, with `check_weights`, are already on `main` by then** (G1b's R20 (a)), and are not defined again |
 | 4     | `group-shapes.ts`                                        | `GROUP_REFUSALS`, with `last_owner`; roles, removal and leaving; `groupPeople`; `confirm_again` on athlete archive and restore, added to R20 (a)'s restore answer, which is the page's `ActionState` and not a result union; audit event names and their typed columns; asking for an export                                                                                                                                             |
 
+- **PRs 4, 8 and 9 each settle what a late repeat answers,** for their own writes, before the shapes freeze: the same
+  call arriving again after something else changed what it wrote. PR 4 also corrects the refusals table in
+  `program-contract.md` and the docblock on `TRANSPORT_REFUSALS`.
 - **F0 ships shapes, not rules.** `judgeDay`, `settlesOn` and `trainingDay` are S1's; the rotation and
   replacement branches of `dueness.ts`, with the facts they read, are S6's. A type field that no function
   reads would look built, so none is added.
