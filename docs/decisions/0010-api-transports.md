@@ -31,8 +31,10 @@ captured when it ends and settled later. The bullets marked † are read again w
 | `addForgottenSets`, `logUnplannedSet`, `logActivity`; the corrections `amendUnplannedSet` and `amendActivity`; delete and restore (`hideEntriesSchema`, `restoreHiddenSchema`, widened)                   | Logging writes    | A Server Action at G2; the sync route once v1.5 adds the outbox, and §5 covers them      |
 | `setItemNote`, `removeItemNote`                                                                                                                                                                           | Online only at G2 | The last save to arrive wins. No time is taken from the phone, so §5 does not cover them |
 | `replaceWorkout`, `cancelReplacement`; `saveRotation`, `setStartingSlot`; `setTarget`, `removeTarget`; `copyProgram`, `copyAndSwitch`; archiving and restoring a program or a movement; `setHideCounters` | Planning writes   | Online only                                                                              |
-| `setTrainingZone`, `setStreakPolicy`; `excuseDays`, `changeExcusal`, `revokeExcusal`; `changeRole`, `removeMember`, `leaveHousehold`; `askForExport` and its download                                     | Household admin   | Web only                                                                                 |
+| `setTrainingZone`, `setStreakPolicy`; `excuseDays`, `changeExcusal`, `revokeExcusal`; `changeRole`, `removeMember`, `leaveHousehold`; archiving and restoring an athlete; `askForExport` and its download | Household admin   | Web only                                                                                 |
 
+- **Archiving and restoring an athlete leave §1's planning writes** ("profiles"), because an owner
+  confirms them from G2's groups slice (S7) on. Adding and changing an athlete stay there.
 - **`setHideCounters` is placed here, not by the spec.** Any adult may call it and it is not confirmed,
   so it is not household admin.
 - **No table G2 adds takes a write from an outbox.** §5 applies to `entries` and `sessions`, as before.
@@ -51,11 +53,11 @@ action:
 
 | Action                                           | Known by                                        | A repeat answers                                                                                             |
 | ------------------------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| `addForgottenSets`                               | Row, one `clientId` for each set                | One result for each set, in input order                                                                      |
-| `logUnplannedSet`, `logActivity`                 | Row: the entry's `clientId`                     | The first result                                                                                             |
+| `addForgottenSets`                               | Row, one `clientId` for each set                | One result for each set, in input order; the first result, while the row is unchanged ‡                      |
+| `logUnplannedSet`, `logActivity`                 | Row: the entry's `clientId`                     | The first result, while the row is unchanged ‡                                                               |
 | Amend, un-tick, delete, restore                  | As today                                        | As today                                                                                                     |
 | `setItemNote`; `removeItemNote`                  | Last; state                                     | `ok`                                                                                                         |
-| `replaceWorkout`; `cancelReplacement`            | Row; state                                      | The first result; `ok`                                                                                       |
+| `replaceWorkout`; `cancelReplacement`            | Row; state                                      | The first result, while the row is unchanged ‡; `ok`                                                         |
 | `saveWorkout`, `saveRotation`                    | Last: `saveClientId`, judged **before** `stale` | `ok`, while the saved version is still the one that save wrote. Changed since: `stale`, with the saved draft |
 | A new workout's first save (`editVersion: null`) | Its `workoutClientId`, then `saveClientId`      | As the row above; never a second workout                                                                     |
 | `setStartingSlot`, `setHideCounters`             | State                                           | `ok`                                                                                                         |
@@ -63,7 +65,7 @@ action:
 | `copyProgram`, `copyAndSwitch`                   | Row: the new program's `clientId`               | The first result; never a second program                                                                     |
 | Archiving and restoring a program or a movement  | State                                           | `ok`                                                                                                         |
 | `setTrainingZone`, `setStreakPolicy`             | Row                                             | `ok`. The newest policy row for a start day applies, so a late repeat of an older one changes nothing        |
-| `excuseDays`; `changeExcusal`; `revokeExcusal`   | Row; last; state (the excusal's revoked mark)   | `ok`, never `settled`                                                                                        |
+| `excuseDays`; `changeExcusal`; `revokeExcusal`   | Row; last; state (the excusal's revoked mark)   | `ok`, never `settled`, for a repeat that is recognized; for `excuseDays`, while the row is unchanged ‡       |
 | `changeRole`; `removeMember`                     | Intent; intent, then state                      | `ok`, never `last_owner`                                                                                     |
 | `leaveHousehold`                                 | State, by the membership's public id            | `ok`                                                                                                         |
 | `askForExport`                                   | Row, in `export_requests`                       | The first result. The download uses it up, once                                                              |
@@ -81,19 +83,22 @@ minutes.
 - **A repeat known by state, after someone undid the first call, is a new request.** An archive sent
   again after a Restore archives again.
 - **So is a repeat known by its last save, after another save replaced it.** A note or a target is
-  written again. A workout or a rotation is not, because `editVersion` answers `stale`.
-- **Still owed, by the slice that builds each writer:** what a repeat of `addForgottenSets`,
-  `logUnplannedSet`, `logActivity`, `replaceWorkout` or `excuseDays` answers when its row was corrected,
-  hidden, cancelled or revoked since. The spec says how the repeat is known, not that answer. It rests
-  on a stored fact, as § Delta 2026-11-30 asks.
+  written again, and a change to an excusal is judged as a new one. A workout or a rotation is not,
+  because `editVersion` answers `stale`.
+- **‡ Still owed, by the F0 PR that writes each shape, before it is frozen:** what a repeat of
+  `addForgottenSets`, `logUnplannedSet`, `logActivity`, `replaceWorkout` or `excuseDays` answers
+  when its row was corrected, hidden, cancelled or revoked since. The spec says how the repeat is
+  known, not that answer. It rests on a stored fact, as § Delta 2026-11-30 asks, and may need its
+  own arm in the result, as the ✓ needed `applied: false`.
 
 ### §5: a set that arrives late
 
 - **† It answers `closed_day`, never `settled`.** Only the three excusal writes answer `settled`. A
   forgotten set's window shuts before its day can settle, for an offline client's set too.
 - **† A later program edit does not drop it.** The ended day was captured before that edit, and the
-  capture still lists the row. This is § Delta 2026-11-30's third rule, kept by a stored fact for an
-  ended day. For today it stays `API-1`'s decision.
+  capture still lists the row. This keeps § Delta 2026-11-30's third rule for an ended day, against
+  a program edit. A move is not captured, so one that arrived first can leave the set with no
+  workout that day (`not_started`). That case, and today, stay `API-1`'s decision.
 - **† A correction, a delete or a restore is never refused because the day is old.** On a settled day
   its success carries `dayFinal: true`. A restore after the 30 days answers `expired`, judged from the
   day in the token.
@@ -107,18 +112,21 @@ minutes.
 - **`confirm_again` is new: 403, beside `forbidden`.** The role permits the write, but the sign-in is
   not recent enough. A client signs the person in again and repeats the call; it does not treat it as a
   lack of permission. Every G2 action that answers it is web only, so no native client meets it yet.
-- **Unlike `forbidden`, both words are members of the shared result types,** in the lists of the actions
-  that answer them. They are not transport envelopes.
+- **Unlike `forbidden`, both words are members of the shared result types** of the actions that answer
+  them, not transport envelopes. The one exception is archiving and restoring an athlete, whose answer is
+  the page's `ActionState`. Two texts say no list may gain such a word: `program-contract.md` (its
+  refusals table) and the docblock of `TRANSPORT_REFUSALS`. F0's PR 4, which defines both words, corrects
+  them.
 - **Every other word G2 adds is a domain word:** 409, no amendment needed.
 - **A refusal may carry data, and it travels as extension members beside `reason`:**
 
-| `reason`        | Carries                                                                                             |
-| --------------- | --------------------------------------------------------------------------------------------------- |
-| `settled`       | `firstAllowedDay`                                                                                   |
-| `overlaps`      | The public id and the two days of the excusal in the way, never its reason                          |
-| `in_use`        | The people on the program now, in the archive panel's row shape                                     |
-| `stale`         | From `saveWorkout` and `saveRotation`, the saved draft with its `editVersion`; from a copy, nothing |
-| `check_weights` | The weights asked about, the athletes, and each one's last weight and its day                       |
+| `reason`        | Carries                                                                                                                                                 |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `settled`       | `firstAllowedDay`                                                                                                                                       |
+| `overlaps`      | The public id and the two days of the excusal in the way, never its reason                                                                              |
+| `in_use`        | The people on the program now, in the archive panel's row shape                                                                                         |
+| `stale`         | From `saveWorkout` and `saveRotation`, the saved draft with its `editVersion`; from a copy, nothing                                                     |
+| `check_weights` | `CheckWeight` or `CheckProgramWeight`: the weights asked about, the athletes, and each one's last weight and its day, or that they have none to compare |
 
 - **What a refusal carries is as private as a read. Only `reason` may ever be logged or reported.**
   Names, drafts, days and weights go to no log and no error report, on any transport. So a handler never
@@ -318,13 +326,13 @@ Three things do not, and each gets dearer as more code is written against today'
 
 ### 1. Which transport carries which call
 
-| Kind of call                                                                                            | Web app                                                                  | Native client                                                                                                                    |
-| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
-| **Reads** (day plan, athletes, programs, catalog, history)                                              | RSC → DAL                                                                | `GET /api/v1/…` → the same DAL                                                                                                   |
-| **Logging writes** (✓, change a value, un-tick, re-tick, clear and restore a day, bodyweight, practice) | Server Action → DAL → writer; `POST /api/sync` once v1.5 adds the outbox | `POST /api/sync` only (a tap is a batch of one)                                                                                  |
-| **Planning writes** (programs, workouts, weeks, assign, take off, profiles, new item)                   | Server Action → DAL                                                      | `POST` / `PATCH /api/v1/…` → the same DAL. **Online only**                                                                       |
-| **Household admin** (invites, roles, deletion) and the **zip export**                                   | Web only                                                                 | Not in v1; the app links to the web                                                                                              |
-| **MCP**                                                                                                 | —                                                                        | `MCP-1`'s own household token, resolved by **its own** principal function, never by widening `getCurrentUser()`'s `acceptsToken` |
+| Kind of call                                                                                                                                    | Web app                                                                  | Native client                                                                                                                    |
+| ----------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------- |
+| **Reads** (day plan, athletes, programs, catalog, history)                                                                                      | RSC → DAL                                                                | `GET /api/v1/…` → the same DAL                                                                                                   |
+| **Logging writes** (✓, change a value, un-tick, re-tick, clear and restore a day, bodyweight, practice)                                         | Server Action → DAL → writer; `POST /api/sync` once v1.5 adds the outbox | `POST /api/sync` only (a tap is a batch of one)                                                                                  |
+| **Planning writes** (programs, workouts, weeks, assign, take off, profiles ⚠️ except archiving and restoring one, § Delta 2026-12-24, new item) | Server Action → DAL                                                      | `POST` / `PATCH /api/v1/…` → the same DAL. **Online only**                                                                       |
+| **Household admin** (invites, roles, deletion) and the **zip export**                                                                           | Web only                                                                 | Not in v1; the app links to the web                                                                                              |
+| **MCP**                                                                                                                                         | —                                                                        | `MCP-1`'s own household token, resolved by **its own** principal function, never by widening `getCurrentUser()`'s `acceptsToken` |
 
 - **The web app never calls `/api/v1`.** The one exception is the v1.5 outbox calling `/api/sync`.
   **`/api/sync` keeps its name and is part of v1**; a breaking change to it is `/api/v2/sync`.

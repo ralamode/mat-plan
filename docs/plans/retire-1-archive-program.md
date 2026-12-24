@@ -34,16 +34,22 @@ criterion 26's last clause.
   assignment (ADR 0007, Amendment 4), so a workout they had moved is due again on its new day. On a later
   day, or where the start was dated that day and was removed, it is a new assignment and the moved workout
   does not come back.
-- **The restored message still names who was on it.** It says to put them on again, and that nobody was.
+- **The restored message still names who was on it.** It says nobody has been put back on,
+  and to put them on again.
 
 **2. The staged panel stays, and lists more.** It lists everyone on the program, **archived athletes
 included**, and any workout of it moved to today or later and not done. For someone whose assignment it
-ends, a workout due today stays owed today; the panel says that one on a later day will not be asked for.
+ends, a workout due today stays owed today, unless their start was dated today and is removed
+(point 3), when nothing is owed; the panel says that one on a later day will not be asked for.
 One **Archive** ends the assignments the person ticked and archives the program, in one write.
 
 - `lockAthletes` on `main` refuses an archived athlete, so archive needs its own lock that takes them.
   Ending an archived athlete's assignment means that restoring that athlete later does not put them back
   on this program.
+
+- **Move… beside a name has nothing to open.** It was ASSIGN-1's sheet; the move sheet on `main` moves a
+  workout to another day. Whether the panel offers a change of program is S6's UX pass's to decide. Without
+  it, a person is put on the other program from that program.
 
 **3. Someone's last day is today, not yesterday.** `active_to` is the inclusive last day, and archive ends
 an assignment as Take off does on `main` (`writers/program/take-off.ts`): a start still to come, or dated
@@ -58,7 +64,9 @@ today with nothing logged, is removed; any other gets `active_to = today`. So:
 
 **4. A changed list answers `in_use`,** with the people on it now in the panel's row shape. It replaces
 `stale` with `onIt`. Nothing is written and the panel shows the new list. A changed list is any
-difference between who is on it and who was ticked, archived athletes and starts still to come included.
+difference between the **open assignments** (no last day; archived athletes and starts still to come
+included) and the ones ticked. Someone whose last day is already today is shown as such, never ticked and
+never compared; otherwise a Take off that morning would refuse every archive until tomorrow.
 
 **5. A repeat is known by state, so no change id and no `clientId`.** An archived program archived again
 answers `ok`; so does a live one restored again. What this plan took from ASSIGN-1 does not exist and is
@@ -66,6 +74,8 @@ not to be built for it: `applyAssignmentChange`, `undoAssignmentChange`, `beginA
 `program_assignment_changes`, `ASSIGNMENT_CHANGE_KINDS`, `openAssignmentsForBlock`,
 `listHouseholdPrograms`. On `main` the same work is `lockProgram`, `openAssignments`, `putOn` and
 `takeOff` (`packages/db/src/writers/program/`) and `readProgramList`.
+None of them lists one program's open assignments: `openAssignments` reads one athlete's, and the Programs
+list leaves out archived athletes. S6 owes that read.
 
 - **Accepted:** a retry of an archive that lands after someone restored the program is a new request
   ([ADR 0010](../decisions/0010-api-transports.md), § Delta 2026-12-24). It archives again if the list
@@ -195,6 +205,9 @@ program. Items 6, 8 and 9 stand.
     one — the two facts A4-4 builds on.
 
 ## Where this sits in the code today (measured)
+
+⚠️ _Amended 2026-12-24: Amendment 1, point 5._ Measured 2026-10-23. The assignment tables and their
+writers are on `main` now.
 
 - `program_blocks` has **no lifecycle marker**, only `timestamps` (`created_at`, `updated_at`,
   `deleted_at`, `packages/db/src/schema.ts:35-40`) on the block (`schema.ts:785-806`). The slug arbiter
