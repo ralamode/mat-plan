@@ -1899,7 +1899,7 @@
         const s = sess(o.who, TODAY).find(
           (x) => x.key && (live(x) || x.instead) && (x.instead || x.key).split('/')[0] === o.prog,
         );
-        return s && (s.instead || s.key);
+        return s ? s.instead || s.key : o.today;
       };
       function dues(who, iso) {
         if (iso < TODAY) return D.past[who]?.[iso] || [];
@@ -2361,7 +2361,7 @@
       const noteDraft = () => P.typed.note ?? P.note.base ?? '';
       const noteDirty = () =>
         P.note &&
-        ['form', 'discard', 'replaced'].includes(P.note.mode) &&
+        ['form', 'discard', 'replaced', 'gone'].includes(P.note.mode) &&
         noteDraft().trim() !== '' &&
         noteDraft() !== (P.note.base ?? '');
       function noteBlock(s, x) {
@@ -2606,7 +2606,7 @@
         }
         return `<li><a class="hcard" id="card-${s.id}" href="#" data-act="day|${iso}" aria-labelledby="cn-${s.id}" aria-describedby="cd-${s.id}"><span id="cn-${s.id}"><span class="line">${esc(named(iso))}</span> <span class="what">${esc(s.kind === 'act' ? s.type : s.name)}</span></span><span id="cd-${s.id}">${lines.map((l) => `<span class="line">${esc(l)}</span>`).join('')}</span></a></li>`;
       }
-      function history() {
+      function historyPage() {
         const all = cards(P.who);
         const shown = all.slice(0, P.pages * PAGE);
         const gaps = Array.from({ length: LATE_DAYS + 1 }, (_, i) => add(TODAY, -i)).flatMap((d) =>
@@ -2817,7 +2817,7 @@
             : workdays(o, TOMORROW > o.from ? TOMORROW : o.from, 7).find((d) => keyAt(o, d));
           const lines = [
             started
-              ? `Today: ${doing(o.who, TODAY, started)}, ${sess(o.who, TODAY).some((s) => (s.instead || s.key) === started && live(s)) ? 'started' : `instead of ${work(started).name}`}`
+              ? `Today: ${doing(o.who, TODAY, started)}, ${sess(o.who, TODAY).some((s) => (s.instead || s.key) === started && live(s)) ? 'started' : doing(o.who, TODAY, started) === work(started).name ? 'kept for today' : `instead of ${work(started).name}`}`
               : due
                 ? `Today: ${words(TODAY)}`
                 : '',
@@ -3048,7 +3048,7 @@
           body:
             checkBody(q.c, work(q.alt).name, P.who) +
             '<p class="sm">Ticking a set without typing a weight logs the number shown. To log another, type it first.</p>',
-          foot: `${submit('Use these weights')}${btn('Go back', `swap|${q.key}`)}`,
+          foot: `${submit('Use these weights')}${btn('Go back', 'recheck')}`,
         }),
         turn: () => ({
           title: 'Add a turn',
@@ -3252,7 +3252,6 @@
         render(fieldId || 'sheet-err');
         say(text);
       }
-      const snapshot = () => structuredClone({ db: D.db, bin: D.bin, weigh: D.weigh });
       /* A redraw keeps what is half-typed elsewhere: a note, or another athlete's weight. */
       const kept = () =>
         Object.fromEntries(
@@ -3321,7 +3320,9 @@
         }
         for (const f of fieldsOf(x)) delete P.rows[`in-${id}-${f}`];
         if (was && show(v) !== show(was)) {
-          const undo = snapshot();
+          const undo = () => {
+            if (x.sets[k]) x.sets[k] = was;
+          };
           x.sets[k] = { ...was, ...v };
           return report(
             `${x.name}, set ${k + 1}: changed ${show(was)} to ${show(v)}. ${effect(P.who, P.iso, before)}`,
@@ -3494,12 +3495,21 @@
       function show_(n) {
         const t = trail[n];
         here = n;
-        if (`#s${n}` !== location.hash) location.hash = `s${n}`;
+        if ((Number(location.hash.slice(2)) || 0) !== n) location.hash = `s${n}`;
         if (!t) {
           app = null;
           render();
           $('#menu-h').focus();
           scrollTo(0, 0);
+          return;
+        }
+        /* The other phone is as it was left, drafts included. */
+        if (t.app === app && t.phone !== P) {
+          P = t.phone;
+          app.at = app.phones.indexOf(P);
+          render(`phone-${app.at}`);
+          scrollTo(0, t.y);
+          say(app.scene.labels[app.at]);
           return;
         }
         app = t.app;
@@ -3541,8 +3551,29 @@
           return;
         }
         leaving();
+        const t = trail[n];
+        if (t?.app === app && t.phone !== P) {
+          show_(n);
+          return;
+        }
+        if (t?.app !== app) {
+          const draft = app.phones.find((x) => {
+            const mine = P;
+            P = x;
+            const yes = noteDirty();
+            P = mine;
+            return yes;
+          });
+          if (draft) {
+            P = draft;
+            app.at = app.phones.indexOf(P);
+          }
+        }
+        /* If it has to ask, a yes presses Back again. */
+        let asked = false;
         const at_ = here;
-        away(() => show_(n));
+        away(() => (asked ? window.history.back() : show_(n)));
+        asked = true;
         if (here === at_) stay();
       });
       /* The list of steps scrolls away; the app's own top is just under the bar. */
@@ -3574,7 +3605,7 @@
           last.v.view === view &&
           P.view !== trail[here].v.view &&
           last.v.who === P.who &&
-          last.v.iso === P.iso;
+          (view !== 'day' || last.v.iso === P.iso);
         const card_ = opened;
         step();
         render('page-h');
@@ -3629,9 +3660,8 @@
           o.to = TODAY;
         }
         D.on.push({ id: nid('o'), who: o.who, prog: id, from, days: o.days, base });
-        Object.assign(P, { prog: id, order: null });
         const first = keyAt(D.on.at(-1), base.iso);
-        go('program', { msg: null });
+        go('program', { prog: id });
         P.msg = {
           text: `${name(o.who)} starts this copy ${from === TOMORROW ? 'tomorrow' : fmt(from)}. First workout: ${first ? work(first).name : 'none yet'}, ${fmt(base.iso)}. Changes here reach only ${name(o.who)}.`,
           go: [`Open ${name(o.who)}’s ${fmt(base.iso)}`, `whoday|${o.who}|${base.iso}`],
@@ -3655,6 +3685,7 @@
       }
       const rebase = (p, o, next) => {
         const from = startedToday(o) || o.from > TODAY ? nextDays(o)[0] : workdays(o, TODAY, 1)[0];
+        o.today = startedToday(o);
         o.base = { iso: from, slot: next };
       };
 
@@ -3751,7 +3782,7 @@
           );
         },
         undo: () => {
-          Object.assign(D, P.msg.undo);
+          P.msg.undo();
           report('Undone. The number is what it was before.', { at: P.msg.at });
         },
         restore,
@@ -3880,6 +3911,7 @@
           const where = people.map((o) => [o, place(o, P.order)]);
           const kept = people.filter((o) => startedToday(o)).map((o) => name(o.who));
           p.order = P.order;
+          for (const [o, x] of where) o.today = startedToday(o);
           for (const [o, x] of where) o.base = { iso: x.from, slot: p.order[x.i].id };
           P.order = null;
           return doneOn(
@@ -3889,7 +3921,7 @@
         own: (oid) => away(() => openSheet({ kind: 'own', oid })),
         recheck: () => {
           const q = P.sheet;
-          openSheet({ kind: q.kind.replace('-check', ''), oid: q.oid, back: q.form });
+          openSheet({ kind: q.kind.replace('-check', ''), oid: q.oid, key: q.key, back: q.form });
         },
         'take-off': (oid) => openSheet({ kind: 'take-off', oid }),
         'archive-open': () => away(() => openSheet({ kind: 'archive', off: [] })),
@@ -4103,7 +4135,9 @@
                 );
             }
             const was = x.sets[q.k];
-            const undo = snapshot();
+            const undo = () => {
+              if (x.sets[q.k]) x.sets[q.k] = was;
+            };
             x.sets[q.k] = { ...was, ...v };
             const at_ = rowId(s, q.i, q.k);
             return show(v) === show(was)
@@ -4123,8 +4157,9 @@
               return refuse('f-min', `Enter whole minutes, ${floor} to 300, or leave it empty.`);
             const words = (m) => (m ? `${m} min` : 'not timed');
             if (s) {
-              const undo = snapshot();
-              const from = words(s.min);
+              const old = s.min;
+              const undo = () => (s.min = old);
+              const from = words(old);
               s.min = min;
               return report(`${type}: changed ${from} to ${words(min)}. ${eff()}`, {
                 undo,
@@ -4138,8 +4173,9 @@
           if (q.kind === 'weigh') {
             const n = num(value('f-weigh'), false);
             if (n === null) return refuse('f-weigh', 'Type the weight in numbers.');
-            const undo = snapshot();
             const w = D.weigh[P.who].find((x) => x.on === P.iso);
+            const old = w?.n;
+            const undo = () => (w.n = old);
             if (w) w.n = n;
             else {
               D.weigh[P.who].push({ on: P.iso, n });
@@ -4187,7 +4223,7 @@
             if (!alt) return refuse('', 'Nothing changed yet. Choose a workout first.');
             const c = weightCheck(P.who, alt, (key, x) => own(P.who, key, x.id) ?? x.load);
             if (c.far.length || c.none.length)
-              return openSheet({ kind: 'swap-check', key: q.key, alt, c });
+              return openSheet({ kind: 'swap-check', key: q.key, alt, c, form: { ...P.typed } });
             return doSwap({ key: q.key, alt });
           }
           if (q.kind === 'swap-check') return doSwap(q);
@@ -4531,7 +4567,7 @@
         add: addAthlete,
         settings,
         day,
-        history,
+        history: historyPage,
         bin,
         progress,
         move,
@@ -4648,8 +4684,11 @@
             $('#menu-h').focus();
             return scrollTo(0, 0);
           }
+          if (Number(b.dataset.n) === app.at) return undefined;
+          leaving();
           app.at = Number(b.dataset.n);
           P = app.phones[app.at];
+          step();
           render(`phone-${app.at}`);
           return say(app.scene.labels[app.at]);
         }
