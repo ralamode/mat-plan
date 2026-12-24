@@ -7,7 +7,7 @@
 > PR, on its own branch `db/beta1-g1b-7<letter>-<slug>`. Builder: lane A, the migration queue, under
 > the contract owner ([beta-1.md → Every builder](../milestones/beta-1.md#every-builder-its-files-and-its-guides)).
 > Mutations: `1015`–`1029`, assigned for these five letters (chunk 1's `772`–`777` and `783`–`788`
-> stay its own); the five letters use 13 of the 15. (a) appends the block to the `migrations` entry in
+> stay its own); the five letters use 14 of the 15. (a) appends the block to the `migrations` entry in
 > `packages/shared/src/program/fixtures/lanes.ts`, marked `// 1015–1029: board, 2026-12-23`. (a) appends two
 > library-fixture movements and two logged rows to the `every-type-once` day, in the contract's own
 > ordinals. No test athletes.
@@ -180,14 +180,13 @@ such a row, and each gets a nullable column with no default:
     the item they have already resolved in the household's scope, never by the id alone.
 - **`undo_open boolean`, TRUE or NULL**, with `CHECK (undo_open)`, exactly as `no_copy` has: TRUE while
   Undo is still offered, set back to NULL by Undo and by the next write that stores something on the item.
-- **What the database does not check:** that an open Undo sits on a removed, hidden row. The Delta asks
-  for the TRUE-or-NULL check only, so chunk 9's writers own the rest, each with a `db:verify` proof.
-  **Asked of the contract owner before (b) opens** _(DB-21)_: whether (b) also adds
-  `CHECK (undo_open IS NULL OR (removed_by_client_id IS NOT NULL AND deleted_at IS NOT NULL))`.
-  It refuses no legal state, and in (b) it joins a scan already paid for; added later it costs two
-  more letters (`NOT VALID`, then `VALIDATE`). A yes adds its proof and takes one of the two spare
-  mutation numbers.
-- **What it does check, on Undo** _(DB-22)_: `uq_entry_set_quantities_set_slot` (`schema.ts:825`) refuses a
+- **An open Undo sits only on a removed row** _(DB-21; the contract owner's yes, 2026-12-24)_:
+  `CHECK (undo_open IS NULL OR (removed_by_client_id IS NOT NULL AND deleted_at IS NOT NULL))`. It
+  refuses no state that § Delta 11's decisions 7 and 8 allow, and in (b) it joins a scan already paid
+  for. So Undo clears `deleted_at` and `undo_open` in one UPDATE. It doesn't replace `CHECK (undo_open)`,
+  since a FALSE on a removed row passes it. Whether Undo was withdrawn when it should be stays with
+  chunk 9's writers, each with a `db:verify` proof.
+- **The slot index also guards Undo** _(DB-22)_: `uq_entry_set_quantities_set_slot` (`schema.ts:825`) refuses a
   restore into a slot a live weight already holds. That can happen only if a writer stored without
   withdrawing Undo. Chunk 9's Undo maps that index to `item_changed`, never a throw.
 - **What chunk 9 proves for these columns:** Remove, Undo, un-tick, ✓, then the first Remove again, which
@@ -356,6 +355,8 @@ ALTER TABLE prescription_quantities
 -- ADD COLUMN and ADD CONSTRAINT also carry D8's:
 --   ADD COLUMN removed_by_client_id uuid, ADD COLUMN undo_open boolean
 --   ADD CONSTRAINT entry_set_quantities_undo_open_check CHECK (undo_open)
+--   ADD CONSTRAINT entry_set_quantities_undo_open_removed_check CHECK (undo_open IS NULL
+--     OR (removed_by_client_id IS NOT NULL AND deleted_at IS NOT NULL))
 -- CONCURRENTLY cannot run inside drizzle's one transaction. The table is already locked above, and the
 -- column is NULL on every row, so this is one more short scan that indexes nothing. M13 must read under
 -- 100,000 rows here; at or above that, stop and plan the build again.
@@ -367,10 +368,10 @@ CREATE INDEX idx_entry_set_quantities_removed_by ON entry_set_quantities (remove
 - **Nullable, no default.** Every existing row, and every insert from G1a's writers, stores NULL,
   which passes each CHECK. Each CHECK scans a column that is NULL on every row (M13's sizes), under the
   lock, so no NOT VALID step is needed (precedent `0033`'s columns on the same tables, `:43-52`).
-- **D8's columns add one scan** of `entry_set_quantities`, the index build; its CHECK joins the scan
+- **D8's columns add one scan** of `entry_set_quantities`, the index build; its two CHECKs join the scan
   `kind` and `basis` already cost. The locks, their order and the `42703` window stay as they are: the
-  window's inserts already fail on `kind`. **Seen applied:** M10 also reads the two columns, the
-  CHECK, and the index's definition from `pg_indexes`.
+  window's inserts already fail on `kind`. **Seen applied:** M10 also reads the two columns, both
+  CHECKs, and the index's definition from `pg_indexes`.
 - **The slots need no DDL.** `load` and `added` are appended to `QUANTITY_SLOT_CODES`
   (`packages/shared/src/quantity-slots.ts:26`), at the end (array order ranks fields, `workout.ts:103`),
   with `mass` only in `QUANTITY_SLOT_DIMENSIONS_BY_CODE` (:55) and labels in `QUANTITY_SLOT_LABELS`
@@ -398,14 +399,18 @@ CREATE INDEX idx_entry_set_quantities_removed_by ON entry_set_quantities (remove
   against their consts; `expectRejectedBy` for an unknown kind, an unknown basis, and a `kind` and a
   `basis` on a `length` quantity, on each table; an insert that omits both stores NULL; the two new
   `quantity_slots` rows exist with `mass` only. For D8: `columnCatalogShape` for both columns
-  (nullable, no default); `undo_open` FALSE refused by name, TRUE and NULL accepted; two sets' rows
+  (nullable, no default); on a hidden row with an id, `undo_open` FALSE is refused by
+  `entry_set_quantities_undo_open_check` (the only CHECK it breaks), and TRUE and NULL are accepted; TRUE
+  is refused by `entry_set_quantities_undo_open_removed_check` on a live row with an id, and on a hidden row
+  without one; two sets' rows
   accept the same `removed_by_client_id`, run under `orFail` (`verify/harness.ts:379`) and before the
   index read, so the UNIQUE mutation fails on a named property _(DB-23)_; the index's definition read from `pg_indexes`, its predicate
   included; and `prescription_quantities` has neither column.
 - **Mutations** (migration SQL or the const, never `schema.ts` alone): one drops a member from
   `entry_set_quantities_kind_check` (parity red); one drops `prescription_quantities_basis_mass_check`
   (a basis on a length is accepted); one gives `added` a `length` dimension in the const (the slot
-  proof goes red); one drops `entry_set_quantities_undo_open_check` (a FALSE is stored); one makes D8's
+  proof goes red); one drops `entry_set_quantities_undo_open_check` (a FALSE is stored); one drops
+  `entry_set_quantities_undo_open_removed_check` (an open Undo on a live row is stored); one makes D8's
   index UNIQUE (the second set's row is refused).
 
 ### (c) `beta1_g1b_7c_load_class_basis` — `movements.load_class` and `movements.load_basis` (K3)
@@ -672,7 +677,7 @@ Tech-debt: filed 0 · folded 4 · repeated 0.
 ### Amendment 2026-12-24: Remove's two columns join (b)
 
 Spec § Delta 11 (#1222, which merges first) adds `removed_by_client_id` and `undo_open` to migration
-(b), and settles D1's NULL cases. This edit adds D8, its SQL, proofs, two mutations, its privacy lines
+(b), and settles D1's NULL cases. This edit adds D8, its SQL, proofs, three mutations, its privacy lines
 and a risk. The other letters are unchanged.
 
 | Superseded passage                                                   | Now                                                                             |
@@ -690,7 +695,7 @@ P0 0 · P1 1 · P2 6; privacy P0 0 · P1 0 · P2 7. Checked against `main` at `2
 | Finding                                                                                                                                     | Raised by      | Verdict  | Where it is fixed                                         |
 | ------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | -------- | --------------------------------------------------------- |
 | The ✓ that revives a row leaves the stamped rows under a hidden set, so a lookup through live sets misses the id and leaves Undo open       | DB-20          | holds P1 | D8: which rows the lookup and the withdrawal read; proofs |
-| A cross-column CHECK on `undo_open` is free only in (b)                                                                                     | DB-21          | holds P2 | D8: asked of the contract owner before (b) opens          |
+| A cross-column CHECK on `undo_open` is free only in (b)                                                                                     | DB-21          | holds P2 | D8, § (b): added, on the contract owner's yes             |
 | The slot index on restore; the UNIQUE mutation's proof; merge order; M10's index read; the index's size limit                               | DB-22 to DB-26 | holds P2 | D8, § (b), M10, above                                     |
 | The two inventory readings; the full copy's runbook step; §4, §5 and §8; the purge's lasting home; the export proof; the athlete-grain cite | PR-20 to PR-26 | holds P2 | § Privacy, D8                                             |
 
