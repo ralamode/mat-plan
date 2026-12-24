@@ -1,9 +1,44 @@
 'use client';
 
-import { foldName } from '@mat-plan/shared';
+import { athleteNameSchema, foldName } from '@mat-plan/shared';
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
 import { INITIAL_ACTION_STATE, type ActionState } from './action-state';
+
+/** Nothing on the page has focus: a pending submit was disabled, or a tap focused nothing (iOS). */
+export function focusIsLost(): boolean {
+  const active = document.activeElement;
+  return !active || active === document.body;
+}
+
+/**
+ * Whether `text` still leaves the answer's name refusal standing. It is answered once the text is a
+ * name the schema accepts AND differs from the refused one: "differs" alone would clear "Enter a
+ * name." when the spaces are deleted, over an empty field, and the schema alone would hide a refusal
+ * from a server whose rule is newer than this tab's.
+ *
+ * Used by the message (`useNameErrors`) and by both forms' `[state]` effects, so focus never goes to
+ * a name whose error is no longer shown.
+ */
+export function nameStillRefused(state: ActionState, text: string): boolean {
+  if ((state.fieldErrors?.name?.length ?? 0) === 0) return false;
+  return text === state.typed?.name || !athleteNameSchema.safeParse(text).success;
+}
+
+/**
+ * The name error to show, or `null`. It goes when the name is corrected and stays gone until the next
+ * answer: following the text would insert the `role="alert"` again, and read it out again, each time
+ * someone cleared the field to retype. Submitting a bad name again gets a fresh answer, and shows it.
+ */
+export function useNameErrors(state: ActionState, name: string): string[] | null {
+  const [correctedFor, setCorrectedFor] = useState<ActionState | null>(null);
+  const errors = state.fieldErrors?.name;
+  if (!errors?.length || correctedFor === state) return null;
+  if (nameStillRefused(state, name)) return errors;
+  // Adjusting state during render (React's documented pattern): this answer's error is done.
+  setCorrectedFor(state);
+  return null;
+}
 
 /**
  * A form that ARRIVED with an answer: shows a refusal that came back before the page hydrated, then
@@ -74,8 +109,7 @@ export function useArrivalFocus(
       // No answer to show (a client mount), or an answer with nothing to point at (a success).
       if (!arrived || !target) return;
       if (decision.current === null) {
-        const active = document.activeElement;
-        decision.current = !active || active === document.body ? 'focus' : 'announce';
+        decision.current = focusIsLost() ? 'focus' : 'announce';
       }
       if (decision.current === 'focus') target.focus();
       else setAnnounce(true);

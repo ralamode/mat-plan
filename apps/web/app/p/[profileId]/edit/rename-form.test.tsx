@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { foldName, PROFILE_KIND, PROFILE_KIND_LABELS, type ProfileKind } from '@mat-plan/shared';
+import {
+  foldName,
+  PROFILE_KIND,
+  PROFILE_KIND_LABELS,
+  type ProfileKind,
+  NAME_REQUIRED_MESSAGE,
+} from '@mat-plan/shared';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -296,6 +302,51 @@ describe('RenameForm — refusals (a-r, pinned here for the first time)', () => 
     expect(document.activeElement).toBe(nameField());
   });
 
+  it('a name error goes once the name is corrected, and does not come back while retyping', async () => {
+    const refused = {
+      ok: false,
+      error: null,
+      fieldErrors: { name: [NAME_REQUIRED_MESSAGE] },
+      typed: { name: '   ' },
+    } as Awaited<ReturnType<typeof renameAthleteAction>>;
+    await submitWith(refused, '   ');
+    const type = (value: string) => fireEvent.change(nameField(), { target: { value } });
+    const shown = () => [
+      screen.queryByRole('alert')?.textContent ?? null,
+      nameField().getAttribute('aria-invalid'),
+    ];
+    type('');
+    expect(shown()).toEqual([NAME_REQUIRED_MESSAGE, 'true']);
+    type('B');
+    expect(shown()).toEqual([null, null]);
+    expect(nameField().getAttribute('aria-describedby')).toBeNull();
+    type('');
+    expect(shown()).toEqual([null, null]);
+  });
+
+  it('a name corrected while the save is pending: focus is not moved, and no error shows', async () => {
+    renderForm();
+    fireEvent.change(nameField(), { target: { value: '   ' } });
+    let arrive!: (state: ActionState) => void;
+    vi.mocked(renameAthleteAction).mockReturnValueOnce(new Promise((r) => (arrive = r)));
+    await act(async () => {
+      fireEvent.submit(nameField().closest('form')!);
+    });
+    fireEvent.change(nameField(), { target: { value: 'Bea' } });
+    (document.activeElement as HTMLElement | null)?.blur();
+    expect(document.activeElement).toBe(document.body);
+    await act(async () =>
+      arrive({
+        ok: false,
+        error: null,
+        fieldErrors: { name: [NAME_REQUIRED_MESSAGE] },
+        typed: { name: '   ' },
+      }),
+    );
+    expect(document.activeElement).toBe(document.body);
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
   it('a PAGE-level refusal moves focus to the error, not to <body>', async () => {
     renderForm();
     vi.mocked(renameAthleteAction).mockResolvedValueOnce({
@@ -570,7 +621,6 @@ describe('RenameForm — an answer that arrives before hydration (td-unhydrated-
 
     // Each reason keeps the line up by itself (`reasonShown`). Without its term the line would go,
     // while the message it points at is still on the form.
-    const expectNoErrors = (errors: string[]) => expect(errors).toEqual([]);
     it.each([
       [
         'a STALE refusal',
@@ -580,16 +630,6 @@ describe('RenameForm — an answer that arrives before hydration (td-unhydrated-
           expect(container.querySelector('[role="group"]')?.textContent).toContain(
             ATHLETE_FORM_COPY.renameStale(STORED),
           ),
-      ],
-      [
-        'a NAME error',
-        answer({
-          fieldErrors: { name: ['Enter a name.'] },
-          typed: { name: '   ', seenName: SHOWN },
-        }),
-        expectNoErrors,
-        (container: HTMLElement) =>
-          expect(container.querySelector('[role="alert"]')?.textContent).toBe('Enter a name.'),
       ],
       [
         'a PAGE-level refusal',
@@ -613,6 +653,28 @@ describe('RenameForm — an answer that arrives before hydration (td-unhydrated-
         expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.notSavedCheckMessage);
       },
     );
+
+    it('a NAME error with focus in the field: the line and the error stay until the name is corrected, and go together', async () => {
+      const { container } = arriveWith(
+        answer({
+          fieldErrors: { name: [NAME_REQUIRED_MESSAGE] },
+          typed: { name: '   ', seenName: SHOWN },
+        }),
+      );
+      const c = inContainer(container);
+      c.nameField().focus();
+      expect(await arrived.hydrate(container, ui())).toEqual([]);
+      const shown = () => [
+        container.querySelector('[role="alert"]')?.textContent ?? '',
+        c.region().textContent,
+      ];
+      const both = [NAME_REQUIRED_MESSAGE, ATHLETE_FORM_COPY.notSavedCheckMessage];
+      expect(shown()).toEqual(both);
+      fireEvent.change(c.nameField(), { target: { value: '' } });
+      expect(shown()).toEqual(both);
+      fireEvent.change(c.nameField(), { target: { value: 'Bea B' } });
+      expect(shown()).toEqual(['', '']);
+    });
 
     it('arrived STALE, then Save anyway answered duplicate: the form compares against the STORED name', async () => {
       // The `seenName` initializer takes the stale answer's stored name before the echo's. Seeded
