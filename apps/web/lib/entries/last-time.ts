@@ -13,7 +13,7 @@ const WEEKDAY_RANGE = 6;
 const YEAR_FROM = 300;
 
 /** `Nov 3`, or `Nov 3, 2025` from `YEAR_FROM` days before the viewed day. */
-function shortDate(viewedDay: string, day: string): string {
+export function shortDate(viewedDay: string, day: string): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString(APP_LOCALE, {
     month: 'short',
     day: 'numeric',
