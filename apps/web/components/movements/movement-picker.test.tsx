@@ -54,6 +54,7 @@ beforeEach(stubSheetHistory);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 // ── Fixtures, built from the REAL seeded catalog ──────────────────────────────────────────────────
@@ -106,10 +107,11 @@ function Harness({
   );
 }
 
-/** Taps the trigger. The sheet must be shut first, so a test about opening never checks a restore. */
+/** Taps the trigger, which must open a shut sheet: a test about opening never checks a restore. */
 const open = () => {
   expect(screen.queryByRole('dialog'), 'the sheet was open before the tap').toBeNull();
   act(() => void trigger().click());
+  expect(screen.queryByRole('dialog'), 'the tap did not open the sheet').not.toBeNull();
 };
 /** `cleanup` in the middle of a test: the history entry the open sheet leaves goes with it. */
 const unmountSheet = () => {
