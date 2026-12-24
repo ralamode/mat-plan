@@ -331,7 +331,8 @@ library already has. Basis does not, for dumbbells and kettlebells.
 - **Seen applied:** the log shows 626 updated and 0 skipped, and the next push shows 0 updated.
 - **Proofs** in `verify/catalog.ts`: a fresh seed leaves no library row without a class; a database
   seeded before this PR has every class after one more run, and a third run writes nothing
-  (8.1's method); a household's row keeps NULL. Mutations `1041`–`1044`: the class left out of the
+  (8.1's method); a household's row keeps NULL. Mutation `1052`: the inverse's
+  class clearing. Mutations `1041`–`1044`: the class left out of the
   insert; left out of the comparison; the update reaching a household's row; a comparison that always
   finds a difference.
 - **`docs/features/catalog-data.md`:** a new batch now adds its lines to `load.json` too.
