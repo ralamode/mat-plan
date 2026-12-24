@@ -477,3 +477,52 @@ export function extraRefusalCopy(reason: RowRefusal, name: string): RefusalCopy 
   }
   return refusalCopy(reason, 'tick');
 }
+
+/** What a weight field or a spoken weight says beside its number: words from `WEIGHT_COPY`. */
+type WeightWords = { kind?: string; basis?: string };
+
+/**
+ * A weight column's words for a screen reader (BETA1-G1 chunk 9 W0; L1, L2, L8, L16), ahead of the
+ * screen that says them. A `value` carries its unit in words ("25 pounds"). `kindSaid` is how a kind
+ * is **heard**; the visible label ("ankle") is the shared helper's, with the choice of kinds.
+ */
+export const WEIGHT_COPY = {
+  /** By the basis's stored spelling (spec § Delta 11). `total` is said only where the header shows it. */
+  basisSaid: { total: 'total', each_hand: 'each hand', each_side: 'each side' },
+  /** By the kind's stored spelling (spec K2). */
+  kindSaid: {
+    held: 'held weight',
+    pack: 'backpack',
+    vest: 'vest',
+    ankle: 'ankle weights',
+    wrist: 'wrist weights',
+    ankle_wrist: 'ankle and wrist weights',
+  },
+  /** A column with no kind, beside one that has one. */
+  noKindSaid: 'main weight',
+  /** "Squat set 2, vest, in pounds, total": two weight fields in one row never share a name. */
+  field: (name: string, unit: string, { kind, basis }: WeightWords = {}) =>
+    [DAY_COPY.fieldLabel(kind ? `${name}, ${kind}` : name, unit), basis].filter(Boolean).join(', '),
+  header: (a: string, b: string) => `Weights, left to right: ${a}, then ${b}`,
+  /** One weight in a ✓'s announcement: "vest 20 pounds", "25 pounds each hand". */
+  value: (value: string, { kind, basis }: WeightWords = {}) =>
+    [kind, value, basis].filter(Boolean).join(' '),
+  /** Where an untouched weight came from, said with its own number: a row can hold two. */
+  prescribed: (value: string) => `${value} as prescribed`,
+  last: (value: string) => `${value} as last time`,
+  copied: (value: string, n: number) => `${value} ${DAY_COPY.copiedFrom(n)}`,
+  bodyweight: 'bodyweight',
+  /** An added column left empty, beside another weight. Alone, it is `DAY_COPY.noWeight`. */
+  noKind: (kind: string) => `no ${kind}`,
+  /**
+   * After a weight column is added while some sets are logged. It names those sets, never a range
+   * that takes in one still to do, and asks for **this** weight: the first may be logged already.
+   */
+  late: (sets: readonly number[]) => {
+    const which = formatList(sets.map(String));
+    return plural(sets.length, {
+      one: `Set ${which} is already logged and stays logged. If it had this weight too, type it in that set’s new field.`,
+      other: `Sets ${which} are already logged and stay logged. If they had this weight too, type it in each set’s new field.`,
+    });
+  },
+} as const;

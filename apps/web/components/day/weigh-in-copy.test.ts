@@ -33,6 +33,24 @@ const REF_WEEKDAY = 'Tue';
 const REF_DAY = formatDayShort('2026-11-17');
 const REF_TIME = minutesToClock(7 * 60 + 5);
 
+/** The named weigh-ins, as a sentence names them. */
+const WHATS = Object.values(WEIGH_IN_COPY.slotWhat);
+const OFS = Object.values(WEIGH_IN_COPY.slotOf);
+const PRE_PRACTICE = {
+  slot: WEIGH_IN_COPY.slot['pre-practice'],
+  of: WEIGH_IN_COPY.slotOf['pre-practice'],
+  what: WEIGH_IN_COPY.slotWhat['pre-practice'],
+};
+/** A group's own lines: its strings, and its one-weight functions given `value`. */
+const linesOf = (group: object, value: string): string[] =>
+  Object.values(group).flatMap((line: unknown) =>
+    typeof line === 'string'
+      ? [line]
+      : typeof line === 'function' && line.length === 1
+        ? [String(line(value))]
+        : [],
+  );
+
 /** Every line, rendered for the fixture. A new member is a type error here until it is added. */
 const RENDERED: Record<keyof typeof WEIGH_IN_COPY, string[]> = {
   since: [REF_DAY, REF_WEEKDAY].map((day) =>
@@ -73,6 +91,44 @@ const RENDERED: Record<keyof typeof WEIGH_IN_COPY, string[]> = {
   otherUnit: [WEIGH_IN_COPY.otherUnit('kg')],
   saveValue: [WEIGH_IN_COPY.saveValue(w(KID.weight))],
   fixNumber: [WEIGH_IN_COPY.fixNumber],
+  loggedAs: WHATS.map((what) => WEIGH_IN_COPY.loggedAs(what, w(KID.weight))),
+  slot: Object.values(WEIGH_IN_COPY.slot),
+  slotWhat: WHATS,
+  slotOf: OFS,
+  add: [WEIGH_IN_COPY.add],
+  which: [WEIGH_IN_COPY.which],
+  unadd: [WEIGH_IN_COPY.unadd],
+  unaddLabel: OFS.map(WEIGH_IN_COPY.unaddLabel),
+  unadded: WHATS.map(WEIGH_IN_COPY.unadded),
+  logLabel: OFS.map(WEIGH_IN_COPY.logLabel),
+  unitLabel: OFS.map(WEIGH_IN_COPY.unitLabel),
+  blankLog: [WEIGH_IN_COPY.blankLog],
+  taken: WHATS.map((what) => WEIGH_IN_COPY.taken(what, w(KID.weight))),
+  slotCopy: linesOf(WEIGH_IN_COPY.slotCopy(PRE_PRACTICE.of, PRE_PRACTICE.what), w(KID.weight)),
+  modeLine: [WEIGH_IN_COPY.modeLine],
+  modeLink: [WEIGH_IN_COPY.modeLink],
+  refDaySlot: [WEIGH_IN_COPY.refDaySlot('Tuesday’s', WEIGH_IN_COPY.slot.bedtime, w(KID.reference))],
+  refSameDay: [undefined, REF_TIME].map((time) =>
+    WEIGH_IN_COPY.refSameDay(PRE_PRACTICE.slot, w(KID.reference), time),
+  ),
+  refSameDayDefault: [undefined, REF_TIME].map((time) =>
+    WEIGH_IN_COPY.refSameDayDefault(w(KID.reference), time),
+  ),
+  diff: [WEIGH_IN_COPY.practice, WEIGH_IN_COPY.overnight].map((line) =>
+    WEIGH_IN_COPY.diff(line.name, `−${w(KID.loss)}`, line.less(w(KID.loss))),
+  ),
+  practice: [
+    ...linesOf(WEIGH_IN_COPY.practice, w(KID.loss)),
+    WEIGH_IN_COPY.practice.from(w(KID.reference), w(KID.weight)),
+  ],
+  overnight: [
+    ...linesOf(WEIGH_IN_COPY.overnight, w(KID.loss)),
+    WEIGH_IN_COPY.overnight.from(REF_WEEKDAY, w(KID.reference), w(KID.weight)),
+  ],
+  cant: [WEIGH_IN_COPY.cant(WEIGH_IN_COPY.practice.name)],
+  cantMark: [WEIGH_IN_COPY.cantMark],
+  cantSaid: [WEIGH_IN_COPY.cantSaid],
+  cantWhy: [WEIGH_IN_COPY.cantWhy(WEIGH_IN_COPY.overnight.name, 'lb', 'kg')],
 };
 
 /** The weights a line may name: the fixture's, its reference's and their difference (and the kg one). */
@@ -201,5 +257,45 @@ describe('the announcement (A-05, the prototype’s bw.logged and bw.announce)',
     const cleared = BODYWEIGHT_COPY.announcedCleared('70.5 lb');
     expect(cleared.endsWith('.')).toBe(true);
     expect(WEIGH_IN_COPY.announce(cleared, [since])).toBe(`${cleared} ${since}`);
+  });
+});
+
+describe('the named weigh-ins (L12 Detailed, L13 Detailed)', () => {
+  it('says which weigh-in was logged, and the default one as `logged` does', () => {
+    expect(WEIGH_IN_COPY.loggedAs(PRE_PRACTICE.what, '70.5 lb')).toBe(
+      'Before practice weigh-in logged: 70.5 lb',
+    );
+    expect(WEIGH_IN_COPY.loggedAs(WEIGH_IN_COPY.slotWhat.morning, '70.5 lb')).toBe(
+      WEIGH_IN_COPY.logged('70.5 lb'),
+    );
+  });
+
+  it('gives every weigh-in its own name, in each of the three places', () => {
+    for (const names of [WEIGH_IN_COPY.slot, WEIGH_IN_COPY.slotWhat, WEIGH_IN_COPY.slotOf]) {
+      expect(new Set(Object.values(names)).size).toBe(Object.keys(names).length);
+    }
+    expect(WEIGH_IN_COPY.logLabel(WEIGH_IN_COPY.slotOf.morning)).toBe(BODYWEIGHT_COPY.logLabel);
+  });
+
+  it('reads Practice and Overnight as plain differences over their two weigh-ins', () => {
+    expect(RENDERED.diff).toEqual([
+      'Practice: −0.4 lb (0.4 lb less after practice)',
+      'Overnight: −0.4 lb (0.4 lb less in the morning)',
+    ]);
+    expect(RENDERED.practice).toContain('Before practice 70.9 lb → After practice 70.5 lb');
+    expect(RENDERED.overnight).toContain('Before bed Tue 70.9 lb → Bodyweight 70.5 lb');
+  });
+
+  it('names no day a past day’s page would make false', () => {
+    const anyDay = (['diff', 'practice', 'overnight', 'refSameDay', 'refSameDayDefault'] as const)
+      .flatMap((key) => RENDERED[key])
+      .join(' ');
+    expect(anyDay).not.toMatch(/today|tonight|this morning|last night/i);
+  });
+
+  it('says why two units have no difference', () => {
+    expect(WEIGH_IN_COPY.cantWhy(WEIGH_IN_COPY.practice.name, 'lb', 'kg')).toBe(
+      'Practice isn’t worked out across two units (lb and kg).',
+    );
   });
 });
