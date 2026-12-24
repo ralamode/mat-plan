@@ -206,7 +206,8 @@ path and **creating** the deliberate one.
       headings; and the open Squats family at 200% text and at 195 CSS px: no text-bearing span
       wider than its box, Goblet squat's name at least 120px (90 at 195, assuming headless
       Chromium's hidden scrollbars), "How to" under the name, the family's count inside its
-      button, nothing in the dialog wider than its box. (Not `expectNoHorizontalOverflow`: the page under the fixed sheet cannot
+      button, nothing in the dialog wider than its box; and each search placeholder whole in the box
+      at 320px and 360px with 200% text and at 195 CSS px, in the day page's Add an extra. (Not `expectNoHorizontalOverflow`: the page under the fixed sheet cannot
       scroll sideways.) `picker-browse-open` and `picker-filter-browse` are the captures.
 
 12. **Multi-select is a second mode, not a change to the first** (FAM-1 step 9). The props are a

@@ -67,7 +67,7 @@ export const MOVEMENT_PICKER_COPY = {
   searchOrAddLabel: 'Find or add a movement',
   /**
    * ⚠️ The words shown in the box stay short: at 320px with 200 % text it holds about 180px, and
-   * "Search movements" is cut there (`e2e/movement-picker.a11y.spec.ts` measures the live ones).
+   * "Search movements" is cut there (`e2e/movement-picker.a11y.spec.ts` measures each).
    */
   searchPlaceholder: 'Search',
   searchOrAddPlaceholder: 'Find or add',

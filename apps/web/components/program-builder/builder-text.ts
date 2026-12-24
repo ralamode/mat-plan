@@ -426,7 +426,7 @@ export const ITEM_PICKER_COPY = {
   /** `noMatch` at the household cap: the cap line beside it says why no new item can be made. */
   noMatchAtCap: 'No item matches.',
   searchLabel: 'Search items',
-  /** Shorter than the label: the box cuts a longer one at 320px with 200 % text. */
+  /** Not the label's words, which the box cuts at 320px with 200 % text. */
   searchPlaceholder: 'Search',
   /** An empty name. A name with nothing to tell it apart is the contract's own refusal (C8). */
   giveAName: 'Give the item a name.',
