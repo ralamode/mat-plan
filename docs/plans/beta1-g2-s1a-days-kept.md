@@ -17,7 +17,7 @@ request (A11), the day reading its capture (A12) and the notice (B2). The spec a
 ## Where this sits
 
 - **Pillar:** Beta 1. **Milestone:** [beta-1.md](../milestones/beta-1.md), bar `gs1`.
-- **Waits for:** F0's PRs 1, 4, 5 and 7; chunk 2w's days writers, with the athlete lock its plan gives every logging write.
+- **Waits for:** the maintainer's yes to the one G2 prototype; F0's PRs 1, 4, 5 and 7; chunk 2w's days writers, with the athlete lock its plan gives every logging write.
 - **Next:** part 2, whose reads need PR A8. S2 stores verdicts on top of these captures.
 
 ## What `main` has today
