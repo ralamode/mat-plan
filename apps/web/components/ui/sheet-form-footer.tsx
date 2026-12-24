@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import { Announcer } from '@/components/ui/announcer';
 import { Button } from '@/components/ui/button';
@@ -27,6 +27,8 @@ import { cn } from '@/lib/utils';
  * - **`lead`**, when given, is a line above the message, in view with the action (Put on's
  *   "Starting: names", step 15), and describes the action before the message does. The action
  *   wraps a long unbroken name (`NAME_WRAP_CLASS`).
+ * - **`actionRef`**, when given, is the action button: for a sheet that returns focus to it after
+ *   swapping its content (Put on's weight check).
  */
 export function SheetFormFooter({
   formId,
@@ -38,6 +40,7 @@ export function SheetFormFooter({
   lead,
   variant = 'default',
   cancel = AMEND_COPY.cancel,
+  actionRef,
 }: {
   formId: string;
   messageId: string;
@@ -48,6 +51,7 @@ export function SheetFormFooter({
   lead?: ReactNode;
   variant?: 'default' | 'destructive';
   cancel?: string;
+  actionRef?: Ref<HTMLButtonElement>;
 }) {
   const leadId = `${messageId}-lead`;
   return (
@@ -64,6 +68,7 @@ export function SheetFormFooter({
           root-relative, so 100% text at 360px (a 328px column) stays side by side. */}
       <div className="grid grid-cols-2 gap-2 @max-xs:grid-cols-1">
         <Button
+          ref={actionRef}
           type="submit"
           form={formId}
           variant={variant}
