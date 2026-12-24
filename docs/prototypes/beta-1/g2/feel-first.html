@@ -1412,6 +1412,26 @@
         }
       }
 
+      .zoneline {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        min-height: 44px;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        background: var(--note);
+        color: var(--note-foreground);
+        text-align: left;
+        font-weight: 500;
+      }
+      .field::placeholder {
+        font-style: italic;
+      }
+      .setrow .c.still {
+        text-decoration: none;
+      }
+
       #over {
         position: fixed;
         inset: 0;
@@ -1454,9 +1474,8 @@
       [hidden] {
         display: none !important;
       }
-      #frame [id],
-      #over [id] {
-        scroll-margin: 9rem 0 2rem;
+      html {
+        scroll-padding: calc(var(--bar, 4rem) + 0.75rem) 0 2rem;
       }
     </style>
   </head>
@@ -1546,8 +1565,9 @@
               counts: true,
               items: [
                 it('a1', 'Goblet squat', 3, { reps: 8, load: 45 }),
-                it('a2', 'DB bench press', 3, { reps: 10, load: null, weighed: true }),
+                it('a2', 'DB bench press', 3, { reps: 10, load: null, weighed: true, each: true }),
                 it('a3', 'Plank', 3, { sec: 30 }),
+                it('a4', 'Hip flexor stretch', 1, { tick: true }),
               ],
             },
             B: {
@@ -1555,7 +1575,7 @@
               counts: true,
               items: [
                 it('b1', 'Romanian deadlift', 3, { reps: 8, load: 95 }),
-                it('b2', 'Dumbbell row', 3, { reps: 10, load: 35 }),
+                it('b2', 'Dumbbell row', 3, { reps: 10, load: 35, each: true }),
                 it('b3', 'Side plank', 3, { sec: 30 }),
               ],
             },
@@ -1635,12 +1655,12 @@
         },
       });
       const SINCE = '2026-11-09';
-      /* What each athlete lifts now; earlier weeks were lighter. */
+      /* What each athlete lifts now; earlier weeks were lighter. Weights from before gate 2 never said "each" or "total". */
       const LIFTS = {
         maya: {
           'Goblet squat': 25,
           'DB bench press': 15,
-          'Romanian deadlift': 60,
+          'Romanian deadlift': 45,
           'Dumbbell row': 25,
           'Reverse lunge': 15,
         },
@@ -1691,7 +1711,11 @@
         };
       }
       const planned = (x) =>
-        x.sec ? { sec: x.sec } : { reps: x.reps, ...(weighs(x) ? { load: x.load } : {}) };
+        x.tick
+          ? { done: true }
+          : x.sec
+            ? { sec: x.sec }
+            : { reps: x.reps, ...(weighs(x) ? { load: x.load } : {}) };
       const weighs = (x) => Boolean(x.load || x.weighed);
       function fill(s, done, who, iso) {
         s.items.forEach((x, i) => {
@@ -1843,6 +1867,14 @@
             session: act('Walk', 25),
           },
         ];
+        /* A day's result is kept once its seven days are over, whatever is changed on it later. */
+        D.final = Object.fromEntries(
+          Object.keys(D.people).map((who) => {
+            const kept = {};
+            for (let d = SINCE; isFinal(d); d = add(d, 1)) kept[d] = judgeNow(who, d);
+            return [who, kept];
+          }),
+        );
       }
       const phone = (over = {}) => ({
         view: 'home',
@@ -1925,7 +1957,8 @@
       const onAny = (who, iso) =>
         D.on.some((o) => o.who === who && o.from <= iso && (!o.to || iso <= o.to)) ||
         dues(who, iso).length > 0;
-      function judge(who, iso) {
+      const judge = (who, iso) => D.final?.[who]?.[iso] ?? judgeNow(who, iso);
+      function judgeNow(who, iso) {
         const keys = need(who, iso);
         if (keys.length) return keys.every((k) => doneFor(who, iso, k)) ? 'earned' : 'missed';
         if (logged(who, iso).length) return 'earned';
@@ -1989,7 +2022,7 @@
         if (after === 'earned')
           return `${fmt(iso)} counts${before === 'missed' ? ' now' : ' again'}. ${numbers(who)}`;
         const last = add(iso, LATE_DAYS);
-        const back = `Put it back by ${last === TODAY ? 'the end of today' : fmt(last)} and the day counts again.`;
+        const back = `Put it back by ${last === TODAY ? 'the end of today' : fmt(last)} for the day to count again.`;
         if (after === 'neutral')
           return `${fmt(iso)} was a rest day and no other training is logged on it, so it no longer adds to the streak. ${numbers(who)} ${back}`;
         const k = need(who, iso)[0];
@@ -2019,9 +2052,19 @@
       }
       const heaviest = (who, name) => {
         const l = lastTime(who, name, TOMORROW);
-        const top = l ? Math.max(...l.parts.flatMap((p) => p.sets.map((v) => v.load || 0))) : 0;
-        return top ? { on: l.on, load: top } : null;
+        const top =
+          l &&
+          l.parts
+            .flatMap((p) => p.sets)
+            .filter((v) => v.load && !v.far)
+            .sort((a, b) => b.load - a.load)[0];
+        return top ? { on: l.on, load: top.load, each: top.each } : null;
       };
+      /* Far above another weight, as the app compares them. A total: more than twice it and more than 20 lb above.
+   One hand's: twice it or more. When the old number never said which, either one asks. */
+      const isFar = (n, last, each) =>
+        (each && n >= last.load * 2) ||
+        ((!each || !last.each) && n > last.load * 2 && n > last.load + 20);
       /* The far-weight check: which weights are far above this person's last, and which have nothing to compare. */
       function weightCheck(who, key, weightOf) {
         const far = [];
@@ -2032,7 +2075,7 @@
           const last = heaviest(who, x.name);
           const row = { what: `${work(key).name} · ${x.name}`, load, last };
           if (!last) none.push(row);
-          else if (load >= last.load * 1.5) far.push(row);
+          else if (isFar(load, last, x.each)) far.push(row);
         }
         return { far, none };
       }
@@ -2040,11 +2083,22 @@
       /* ── words and small parts ── */
       const name = (who = P.who) => D.people[who].name;
       const inHand = (n) => /^(DB|Dumbbell) /.test(n);
-      const lb = (n, move = '') => `${n} lb${inHand(move) ? ' in each hand' : ''}`;
+      const lb = (n, move = '', known = true) =>
+        `${n} lb${inHand(move) ? (known ? ' each' : ', both hands?') : ''}`;
       const show = (v, move) =>
-        v.sec ? `${v.sec} s` : v.load ? `${lb(v.load, move)} × ${v.reps}` : count(v.reps, 'rep');
+        v.done
+          ? 'Done'
+          : v.sec
+            ? `${v.sec} s`
+            : v.load
+              ? `${lb(v.load, move, Boolean(v.each))} × ${v.reps}`
+              : count(v.reps, 'rep');
       const target = (x) =>
-        `${x.n} × ${x.sec ? `${x.sec} s` : x.reps}${x.load ? ` at ${lb(x.load, x.name)}` : ''}`;
+        x.tick
+          ? x.n === 1
+            ? 'once, no numbers'
+            : `${x.n} times, no numbers`
+          : `${x.n} × ${x.sec ? `${x.sec} s` : x.reps}${x.load ? ` at ${lb(x.load, x.name)}` : ''}`;
       const attrs = (o) =>
         Object.entries(o)
           .filter(([, v]) => v !== undefined && v !== false && v !== '')
@@ -2093,14 +2147,16 @@
           )}<li>${link('Group settings', 'go|settings', { cls: 'railrow', cur: inSettings })}</li></ul></nav><main class="page" id="main">${inner}</main></div>`;
       const h1 = (t) => `<h1 tabindex="-1" id="page-h">${esc(t)}</h1>`;
       const chips = (view) =>
-        `<nav class="only-narrow" aria-label="Switch athlete"><ul class="switcher" role="list">${Object.keys(
-          D.people,
-        )
-          .map(
-            (id) =>
-              `<li>${link(name(id), `who|${id}|${view}`, { cls: 'chip', cur: id === P.who })}</li>`,
-          )
-          .join('')}</ul></nav>`;
+        Object.keys(D.people).length < 2
+          ? ''
+          : `<nav class="only-narrow" aria-label="Switch athlete"><ul class="switcher" role="list">${Object.keys(
+              D.people,
+            )
+              .map(
+                (id) =>
+                  `<li>${link(name(id), `who|${id}|${view}`, { cls: 'chip', cur: id === P.who })}</li>`,
+              )
+              .join('')}</ul></nav>`;
       const fieldErr = () =>
         P.err && !P.err.field
           ? `<p class="err" id="sheet-err" tabindex="-1">${esc(P.err.text)}</p>`
@@ -2154,10 +2210,11 @@
       const DECIDES =
         'It sets the date every workout and weigh-in is saved to, and streaks count from midnight to midnight there.';
       const WRONG = 'If this is wrong, write to us from Help in Group settings.';
+      /* A new group starts the next day; one from before streaks starts on the day the operator set. */
       const startLine = () =>
         D.start === TOMORROW
-          ? `Streaks start tomorrow, ${fmt(D.start)}.`
-          : `Streaks start on ${fmt(D.start)}.`;
+          ? `Streaks start tomorrow, ${fmt(D.start)}, so today doesn’t count toward one.`
+          : `Streaks start on ${fmt(D.start)}, the day set for groups that began before streaks did.`;
       const zoneSelect = (id, by) => {
         const v = typed(id, GROUP_ZONE);
         return `<select id="${id}" data-zone aria-describedby="${id}-now ${by}">${ZONES.map(([g, zs]) => `<optgroup label="${esc(g)}">${zs.map(([z, t]) => `<option value="${z}"${z === v ? ' selected' : ''}>${esc(t)}</option>`).join('')}</optgroup>`).join('')}</select><p class="sm" id="${id}-now">${esc(thereNow(v))}</p>`;
@@ -2178,9 +2235,7 @@
       <div class="actions">${btn('Save time zone', 'zone-save', { cls: 'primary' })}${btn('Cancel', 'zone|question')}</div>`);
         if (P.zone === 'later')
           return `<div class="open-note notice"><p tabindex="-1" id="zone-later">Streaks stay off until the group’s time zone is confirmed.</p>${btn('Confirm time zone', 'zone|question')}</div>`;
-        return card(
-          `<p>Confirm the group’s time zone to start streaks.</p><div class="actions">${btn('Confirm time zone', 'zone|question')}</div>`,
-        );
+        return `<button type="button" class="zoneline" id="zone-ask" data-act="zone|question">Confirm the group’s time zone to start streaks ›</button>`;
       }
 
       /* ── setting up, adding an athlete, Home, Group settings ── */
@@ -2191,7 +2246,7 @@
     <form class="stack" data-submit="setup" novalidate>
       ${field('g-name', 'Group name', '', { hint: 'A label for your group, such as Home.' })}
       <div class="stack-1"><label class="field-label" for="setup-zone">Days change at midnight in</label>${zoneSelect('setup-zone', 'setup-zone-h')}
-        <p class="hint" id="setup-zone-h">Suggested by this phone. ${DECIDES} Streaks start the day after the group is made.</p></div>
+        <p class="hint" id="setup-zone-h"><span id="setup-zone-sug"${typed('setup-zone', GROUP_ZONE) === GROUP_ZONE ? '' : ' hidden'}>Suggested by this phone. </span>${DECIDES} Streaks start the day after the group is made.</p></div>
       <div class="stack-1">${check('g-age', 'I’m 18 or older, and everyone I add will be 13 or older.', false, { by: P.err?.field === 'g-age' ? 'g-age-e' : undefined })}
         ${P.err?.field === 'g-age' ? `<p class="err" id="g-age-e">${esc(P.err.text)}</p>` : ''}</div>
       ${submit('Create group')}</form>`);
@@ -2237,9 +2292,10 @@
       function settings() {
         return shell(
           `<header class="stack-1">${link('← All athletes', 'go|home')}${h1('Group settings')}</header>
-    <section class="stack-1" aria-labelledby="z-h"><h2 id="z-h">Time zone</h2><p>${D.zone ? `Days change at midnight in ${esc(zoneWords(D.zone))}.${counting() ? '' : ` ${esc(startLine())}`}` : 'Not confirmed yet. Confirm it on Home to start streaks.'}</p></section>
+    <section class="stack-1" aria-labelledby="z-h"><h2 id="z-h">Time zone</h2><p>${D.zone ? `Days change at midnight in ${esc(zoneWords(D.zone))}.${counting() ? '' : ` ${esc(startLine())}`} If this is wrong, write to us from Help below.` : 'Not confirmed yet. Confirm it on Home to start streaks.'}</p></section>
     <ul class="navrows" role="list"><li>${link(`Deleted records (${D.bin.length}) ›`, 'go|bin', { cls: 'navrow' })}</li></ul>
-    <p class="proto-note">Members, Help and the rest of this page are unchanged and not drawn.</p>`,
+    <section class="stack-1" aria-labelledby="help-h"><h2 id="help-h">Help</h2><p>Wrong time zone? Write to us, and we correct it for the whole group.</p><div class="actions">${btn('Write to us', 'help')}</div></section>
+    <p class="proto-note">Members and the rest of this page are unchanged and not drawn.</p>`,
           true,
         );
       }
@@ -2255,7 +2311,7 @@
         const rest = neverHad(s) ? '' : streakWords(s).slice(lead.length);
         const dl = `<dl class="streak"><div class="now"><dt>Streak</dt><dd>${esc(lead)}${rest ? `<span class="qual">${esc(rest)}</span>` : ''}</dd></div>${s.best ? `<div class="best"><dt>Longest</dt><dd>${days(s.best)}</dd></div>` : ''}</dl>`;
         const after = s.open
-          ? `<div class="open-note notice"><p id="open-note">Yesterday’s workout isn’t finished. If it was done, tick it off before midnight to keep the streak.</p>${link('Open yesterday', `day|${YESTERDAY}`, { by: 'open-note' })}</div>`
+          ? `<div class="open-note notice"><p id="open-note">Yesterday’s workout isn’t finished. If it was done, tick it off. Its sets can be added until ${esc(fmt(add(YESTERDAY, LATE_DAYS)))}, and the day then counts.</p>${link('Open yesterday', `day|${YESTERDAY}`, { by: 'open-note' })}</div>`
           : s.ended
             ? `<p class="sm muted">The last one ended on ${esc(fmt(s.ended))}.</p>`
             : neverHad(s)
@@ -2269,31 +2325,66 @@
           return `<div class="open-note notice"><p>This day can be ticked off until midnight.</p>${back}</div>`;
         const v = judge(P.who, P.iso);
         const s = streak(P.who);
-        return `<div class="open-note notice"><p>${v === 'earned' ? `Done. Yesterday counts: the streak is ${esc(streakWords(s))}.` : need(P.who, P.iso).length ? 'This day is open until midnight. Once its workout is finished, it counts toward the streak.' : 'A rest day, so it doesn’t break the streak. Other training can be logged here until midnight.'}</p>${back}</div>`;
+        return `<div class="open-note notice"><p>${v === 'earned' ? `Done. Yesterday counts: the streak is ${esc(streakWords(s))}.` : need(P.who, P.iso).length ? `Once its workout is finished, this day counts toward the streak. Its sets can be added until ${esc(fmt(add(YESTERDAY, LATE_DAYS)))}, other training until midnight.` : 'A rest day, so it doesn’t break the streak. Other training can be logged here until midnight.'}</p>${back}</div>`;
       }
 
       /* ── a set, an exercise, a workout ── */
-      const fieldsOf = (x) => (x.sec ? ['sec'] : weighs(x) ? ['load', 'reps'] : ['reps']);
+      const fieldsOf = (x) =>
+        x.tick ? [] : x.sec ? ['sec'] : weighs(x) ? ['load', 'reps'] : ['reps'];
       const FIELD = { load: 'Weight (lb)', reps: 'Reps', sec: 'Seconds' };
       const SHORT = { load: 'lb', reps: 'Reps', sec: 'Seconds' };
-      /* What an empty box logs: this exercise's first set today, then the plan's number, then last time's. */
-      function offer(x, k, f, who = P.who, iso = P.iso) {
-        const first = x.sets.slice(0, k).find(Boolean);
-        if (first) return first[f];
-        if (x[f]) return x[f];
-        return f === 'load'
-          ? (previous(who, x.name, k, iso) || previous(who, x.name, 0, iso))?.load
-          : undefined;
-      }
-      /* Previous looks back set by set: the latest earlier day with that set. */
-      function previous(who, move, k, before) {
+      const unitOf = (x, f, words) =>
+        f === 'load' && x.each ? words[f].replace('lb', 'lb each') : words[f];
+      /* Previous is one day: the latest earlier day this exercise was done in a program. */
+      function previousDay(who, move, before) {
         for (const d of Object.keys(D.db[who])
           .filter((x) => x < before)
           .sort()
           .reverse())
           for (const s of sess(who, d))
-            for (const x of s.items || []) if (x.name === move && x.sets[k]) return x.sets[k];
+            if (s.program)
+              for (const x of s.items)
+                if (x.name === move && x.sets.some(Boolean)) return { on: d, sets: x.sets };
         return null;
+      }
+      /* Last time's weight: that day's last set, leaving out one saved past the far-weight question. */
+      function lastWeight(who, x, iso) {
+        const p = previousDay(who, x.name, iso);
+        const v = p?.sets.findLast((y) => y?.load && !y.far);
+        return v ? { ...v, on: p.on } : null;
+      }
+      /* What an empty box logs: the set before it today, then the plan's number, then last time's weight. A weight
+   that never said "each" doesn't fill an "lb each" box, and one saved past the question fills nothing. */
+      function offer(x, k, f, who = P.who, iso = P.iso) {
+        const near = x.sets.slice(0, k).findLast(Boolean);
+        if (near && !(f === 'load' && near.far)) return near[f];
+        if (x[f]) return x[f];
+        const last = f === 'load' && lastWeight(who, x, iso);
+        return last && !(x.each && !last.each) ? last.load : undefined;
+      }
+      const unsaid = (x) => {
+        const last = x.each && !x.load && lastWeight(P.who, x, P.iso);
+        return last && !last.each ? last : null;
+      };
+      /* What a typed weight is compared with: the target, else the last weight on this day or before it. */
+      function compared(x, k) {
+        if (x.load)
+          return { load: x.load, each: x.each, words: `the target, ${lb(x.load, x.name)}` };
+        const now = x.sets.findLast((v, i) => i !== k && v?.load && !v.far);
+        const last = now || lastWeight(P.who, x, P.iso);
+        return (
+          last && {
+            load: last.load,
+            each: last.each,
+            words: `${now ? 'the last set' : 'last time'}, ${lb(last.load, x.name, Boolean(last.each))}`,
+          }
+        );
+      }
+      function farText(x, k, n) {
+        const ref = compared(x, k);
+        return ref && isFar(n, ref, x.each)
+          ? `Check the number: ${lb(n, x.name)} is far above ${ref.words}.`
+          : '';
       }
       const rowId = (s, i, k) => `${s.id}-${i}-${k}`;
       function liveRow(s, x, i, k) {
@@ -2301,16 +2392,20 @@
         const id = rowId(s, i, k);
         const was = v || (isLive(P.iso) && slotBin(s, i, k)?.slot.v);
         const bad = P.err?.row === id ? P.err : null;
-        const prev = previous(P.who, x.name, k, P.iso);
-        return `<li class="stack-1"><p class="sm"><strong>Set ${k + 1}</strong> <span class="muted">${prev ? `Previous: ${esc(show(prev, x.name))}` : 'No previous'}</span></p><div class="live">
+        const day_ = previousDay(P.who, x.name, P.iso);
+        const prev = day_?.sets[k];
+        const far = P.far?.row === id ? P.far : null;
+        const old = unsaid(x);
+        return `<li class="stack-1"><p class="sm"><strong>Set ${k + 1}</strong> <span class="muted">${prev ? `Previous: ${esc(show(prev, x.name))}` : day_ ? `Not done ${esc(fmt(day_.on))}` : 'No previous'}</span></p><div class="live">
     ${fieldsOf(x)
       .map(
         (f) =>
-          `<label>${SHORT[f]}<span class="sr">, ${esc(x.name)} set ${k + 1}</span><input class="field" id="in-${id}-${f}" data-row inputmode="${f === 'load' ? 'decimal' : 'numeric'}" autocomplete="off" value="${esc(P.rows[`in-${id}-${f}`] ?? (was ? was[f] : ''))}"${attrs({ placeholder: offer(x, k, f), 'aria-invalid': bad?.f === f ? 'true' : undefined, 'aria-describedby': bad?.f === f ? `e-${id}` : undefined })} /></label>`,
+          `<label>${unitOf(x, f, SHORT)}<span class="sr">, ${esc(x.name)} set ${k + 1}</span><input class="field" id="in-${id}-${f}" data-row inputmode="${f === 'load' ? 'decimal' : 'numeric'}" autocomplete="off" value="${esc(P.rows[`in-${id}-${f}`] ?? (was ? was[f] : ''))}"${attrs({ placeholder: offer(x, k, f), 'aria-invalid': bad?.f === f ? 'true' : undefined, 'aria-describedby': bad?.f === f ? `e-${id}` : f === 'load' && old ? `old-${s.id}-${x.id}` : undefined })} /></label>`,
       )
       .join('')}
     <button type="button" class="tick" id="tick-${id}" aria-pressed="${Boolean(v)}" aria-label="Log ${esc(x.name)} set ${k + 1}" data-act="tick|${s.id}|${i}|${k}">✓</button></div>
-    ${v?.late ? '<p class="tag">Added late</p>' : ''}${bad ? `<p class="err" id="e-${id}">${esc(bad.text)}</p>` : ''}${under(id)}</li>`;
+    ${v?.late ? '<p class="tag">Added late</p>' : ''}${bad ? `<p class="err" id="e-${id}">${esc(bad.text)}</p>` : ''}
+    ${far ? `<div class="ask" id="far" tabindex="-1" role="group" aria-labelledby="far-t"><p id="far-t">Not logged yet. ${esc(far.text)}</p><div class="actions">${btn('Fix the number', `far-fix|${id}`)}${btn(`Save ${far.n} lb`, `far-save|${s.id}|${i}|${k}`)}</div></div>` : ''}${under(id)}</li>`;
       }
       /* A deleted record keeps its place until it is erased: what it was, never its numbers or who deleted it. */
       const sameSession = (r, s) =>
@@ -2319,6 +2414,7 @@
         D.bin.filter(
           (r) =>
             r.slot &&
+            !r.quiet &&
             r.who === P.who &&
             r.iso === P.iso &&
             sameSession(r, s) &&
@@ -2336,8 +2432,13 @@
             ? `, deleted ${['', '2nd', '3rd'][i] || `${i + 1}th`}`
             : ', deleted first';
       }
-      const goneRow = (r, label, key) =>
-        `<li><div class="setrow none"><span class="v">${esc(label)} · ${esc(nth(r).slice(2).replace('d', 'D') || 'Deleted')}<span class="sr">, ${esc(r.what)}</span></span>${P.msg?.back === r.id ? '' : btn('Put back', `restore|${r.id}`, { id: `back-${r.id}`, aria: `Put back ${r.what}${nth(r)}` })}</div>${under(key)}</li>`;
+      const goneRow = (r, label, key, taken) =>
+        `<li><div class="setrow none"><span class="v">${esc(label)} · ${esc(nth(r).slice(2).replace('d', 'D') || 'Deleted')}<span class="sr">, ${esc(r.what)}</span></span>${taken ? '<span class="c still">Another set is here now</span>' : P.msg?.back === r.id ? '' : btn('Put back', `restore|${r.id}`, { id: `back-${r.id}`, aria: `Put back ${r.what}${nth(r)}` })}</div>${under(key)}</li>`;
+      /* The mark stays when another set is logged in the place, until the deleted one is erased. */
+      const marks = (s, i, k) =>
+        slotAll(s, i, k)
+          .map((r) => goneRow(r, `Set ${k + 1}`, '', Boolean(s.items[i].sets[k])))
+          .join('');
       function pastRow(s, x, i, k) {
         const v = x.sets[k];
         const id = rowId(s, i, k);
@@ -2351,7 +2452,7 @@
             return `<li><button type="button" class="setrow none" id="row-${id}" data-act="add-late|${id}"><span class="sr">${esc(x.name)},</span><span class="n">Set ${k + 1}</span> <span class="v">Not logged</span> <span class="c">Add</span></button></li>`;
           return `<li><div class="setrow empty"><span class="n">Set ${k + 1}</span><span class="v">Not logged</span></div></li>`;
         }
-        return `<li><button type="button" class="setrow" id="row-${id}" data-act="change|${s.id}|${i}|${k}"><span class="sr">${esc(x.name)},</span><span class="n">Set ${k + 1}</span> <span class="v">${esc(show(v, x.name))}${v.late ? ' <span class="tag">· added late</span>' : ''}</span> <span class="c">Change</span></button>${under(id)}</li>`;
+        return `<li><button type="button" class="setrow" id="row-${id}" data-act="change|${s.id}|${i}|${k}"><span class="sr">${esc(x.name)},</span><span class="n">Set ${k + 1}</span> <span class="v">${esc(show(v, x.name))}${v.late ? ' <span class="tag">· added late</span>' : ''}</span> <span class="c">Change</span></button>${under(id)}</li>${marks(s, i, k)}`;
       }
 
       /* ── notes: kept with the exercise in that day's workout ── */
@@ -2398,7 +2499,7 @@
         const noted = last?.parts.some((p) => p.note);
         const open = P.note && P.note.sid === s.id && P.note.item === x.id;
         const words = `Last time${noted ? ', with a note' : ''}`;
-        return `<div class="itemacts">${last ? btn(words, `last|${x.name}`, { id: `lt-${s.id}-${x.id}`, aria: `${words}${noted ? ',' : ''} for ${x.name}`, pop: true }) : '<p class="sm muted">Not logged before.</p>'}<button type="button" class="btn outline" id="more-${s.id}-${x.id}" aria-label="More for ${esc(x.name)}" aria-expanded="${Boolean(open)}" data-act="more|${s.id}|${x.id}">More</button></div>${noteBlock(s, x)}`;
+        return `<div class="itemacts">${last ? btn(words, `last|${x.name}`, { id: `lt-${s.id}-${x.id}`, aria: `${words}${noted ? ',' : ''} for ${x.name}`, pop: true }) : x.sets.some(Boolean) ? '' : '<p class="sm muted">Not logged before.</p>'}<button type="button" class="btn outline" id="more-${s.id}-${x.id}" aria-label="More for ${esc(x.name)}" aria-expanded="${Boolean(open)}" data-act="more|${s.id}|${x.id}">More</button></div>${noteBlock(s, x)}`;
       }
       function band(s, level = 3) {
         const all = setsOf(s);
@@ -2406,11 +2507,11 @@
         const past = !isLive(P.iso);
         const offerAdd = s.program && done < all.length && canAddLate(P.iso) && !P.adding;
         const orig = s.instead && work(s.instead);
-        const canSwap = s.program && isLive(P.iso) && !s.instead && !live(s);
+        const canSwap = s.program && isLive(P.iso) && !live(s);
         const hid = !live(s) && Object.keys(s.notes || {}).length;
         return `<section class="band" aria-labelledby="w-${s.id}"><h${level} id="w-${s.id}" tabindex="-1">${esc(s.name)}</h${level}>
     <p class="count">${s.program ? `${esc(s.program)}${orig ? ` · instead of ${esc(orig.name)}` : ''} · ${done} of ${all.length} sets` : `Not in a program · ${count(done, 'set')}`}</p>
-    ${canSwap ? btn('Not doing this one?', `swap|${s.key}`, { cls: 'ghost', id: 'open-swap', aria: `Not doing this one? ${s.name}`, pop: true }) : ''}
+    ${canSwap ? btn('Not doing this one?', `swap|${s.instead || s.key}`, { cls: 'ghost', id: `open-swap-${s.id}`, aria: `Not doing this one? ${s.name}`, pop: true }) : ''}
     ${offerAdd ? btn('Add forgotten sets', 'add-late|', { id: 'add-late' }) : ''}
     ${hid ? '<p class="notice" id="untick-line">Nothing is logged in this workout now, so its note is hidden. Tick a set and it comes back.</p>' : ''}
     <ul class="items" role="list">${s.items
@@ -2418,8 +2519,8 @@
         (
           x,
           i,
-        ) => `<li class="item"><h${level + 1}>${esc(x.name)}</h${level + 1}>${s.program ? `<p class="hint">Planned ${esc(target(x))}${x.opt ? ' · optional' : ''}</p>` : ''}
-      <ul class="sets" role="list">${x.sets.map((v, k) => ((P.adding ? !v || v.fresh : !past) ? liveRow(s, x, i, k) : pastRow(s, x, i, k))).join('')}</ul>${itemFoot(s, x)}</li>`,
+        ) => `<li class="item"><h${level + 1}>${esc(x.name)}</h${level + 1}>${s.program ? `<p class="hint">Planned ${esc(target(x))}${x.opt ? ' · optional' : ''}${(P.adding || !past) && !x.tick && previousDay(P.who, x.name, P.iso) ? `. Previous: ${esc(fmt(previousDay(P.who, x.name, P.iso).on))}` : ''}</p>` : ''}${(P.adding || !past) && unsaid(x) ? `<p class="hint" id="old-${s.id}-${x.id}">Last time’s ${unsaid(x).load} lb may be both hands together. Type what one hand holds.</p>` : ''}
+      <ul class="sets" role="list">${x.sets.map((v, k) => ((P.adding ? !v || v.fresh : !past) ? (past ? marks(s, i, k) : '') + liveRow(s, x, i, k) : pastRow(s, x, i, k))).join('')}</ul>${itemFoot(s, x)}</li>`,
       )
       .join('')}</ul>
     ${P.adding && s.program ? btn('Done adding', 'done-adding', { cls: 'primary' }) : ''}</section>`;
@@ -2609,7 +2710,7 @@
       function historyPage() {
         const all = cards(P.who);
         const shown = all.slice(0, P.pages * PAGE);
-        const gaps = Array.from({ length: LATE_DAYS + 1 }, (_, i) => add(TODAY, -i)).flatMap((d) =>
+        const gaps = Array.from({ length: LATE_DAYS }, (_, i) => add(TODAY, -1 - i)).flatMap((d) =>
           dues(P.who, d).flatMap((key) => {
             if (doneFor(P.who, d, key) || !work(key)) return [];
             const s =
@@ -2664,7 +2765,7 @@
         const w = D.weigh[P.who].at(-1);
         const s = counting() && streak(P.who);
         return shell(`<header class="stack">${link(`← ${name()}’s today`, `day|${TODAY}`)}<div class="stack-1">${h1(`${name()}’s progress`)}<p class="muted">What was logged, in plain numbers.</p></div>${chips('progress')}</header>
-    ${s ? `<section class="stack" aria-labelledby="s-h"><h2 id="s-h">Streak</h2><dl class="streak"><div class="now"><dt>Streak</dt><dd>${esc(neverHad(s) ? 'none yet' : days(s.n))}</dd></div>${s.best ? `<div class="best"><dt>Longest</dt><dd>${days(s.best)}</dd></div>` : ''}</dl></section>` : ''}
+    ${s ? `<section class="stack" aria-labelledby="s-h"><h2 id="s-h">Streak</h2><dl class="streak"><div class="now"><dt>Now</dt><dd>${esc(neverHad(s) ? 'none yet' : days(s.n))}</dd></div>${s.best ? `<div class="best"><dt>Longest</dt><dd>${days(s.best)}</dd></div>` : ''}</dl></section>` : ''}
     <section class="stack" aria-labelledby="m-h"><h2 id="m-h">Movements</h2>${
       Object.keys(m).length
         ? `<form class="stack-1" data-submit="find" role="search" aria-label="Movements">${field('find', 'Find a movement', P.find)}${submit('Find', 'outline')}</form>
@@ -2679,15 +2780,26 @@
         if (!ds)
           return shell(`${head}<p class="notice">Nothing is logged for this movement now.</p>`);
         let best = null;
+        /* A weight that never said "each" or "total" can't be compared, so it is no best, and the page says so. */
+        const left = ds
+          .flatMap((d) => d.sets)
+          .filter((v) => v.load && inHand(P.move) && !v.each).length;
         for (const d of ds.slice().reverse())
           for (const v of d.sets) {
+            if (v.done || (v.load && inHand(P.move) && !v.each)) continue;
             const n = v.sec || v.load || v.reps;
             if (!best || n > best.n || (v.load && n === best.n && v.reps > best.v.reps))
               best = { n, v, d };
           }
-        const label = best.v.sec ? 'Longest' : best.v.load ? 'Heaviest' : 'Most reps in a set';
+        const label = !best
+          ? ''
+          : best.v.sec
+            ? 'Longest'
+            : best.v.load
+              ? 'Heaviest'
+              : 'Most reps in a set';
         const shown = P.all.days ? ds : ds.slice(0, 5);
-        return shell(`${head}<section class="stack" aria-labelledby="b-h"><h2 id="b-h">Best</h2><dl class="bests"><div class="pb"><dt>${label}</dt><dd class="v">${esc(show(best.v, P.move))}</dd><dd class="sm muted">${esc(best.d.where)}</dd><dd>${dayLink(best.d.on, `First on ${fmt(best.d.on)}`, 'best-day')}</dd></div></dl></section>
+        return shell(`${head}<section class="stack" aria-labelledby="b-h"><h2 id="b-h">Best</h2>${best ? `<dl class="bests"><div class="pb"><dt>${label}</dt><dd class="v">${esc(show(best.v, P.move))}</dd><dd class="sm muted">${esc(best.d.where)}</dd><dd>${dayLink(best.d.on, `First on ${fmt(best.d.on)}`, 'best-day')}</dd></div></dl>` : `<p class="notice">${left ? 'Too little was recorded to compare these sets, so there is no best.' : 'This is only ticked, so there is no best.'}</p>`}${left ? `<p class="sm muted">${count(left, 'set is', 'sets are')} left out: nobody recorded whether the weight was in each hand or in total.</p>` : ''}</section>
     <section class="stack" aria-labelledby="d-h"><h2 id="d-h">Every day it was logged</h2><p class="sm muted">Newest first. To fix a set, open its day.</p>${shown.map((d, i) => `<section class="day-sets" aria-labelledby="d-${i}"><h3 id="d-${i}">${dayLink(d.on, named(d.on), `dl-${i}`)}</h3><p class="sm muted">${esc(d.where)}</p>${setsList(d.sets, P.move)}</section>`).join('')}
     ${ds.length > shown.length ? btn('Show older', 'all|days') : ''}</section>`);
       }
@@ -2748,6 +2860,8 @@
       function lastSlot(o) {
         const p = D.progs[o.prog];
         if (o.from > TODAY) return null;
+        /* Placed ahead by an earlier save: the turn before that place was kept with it. */
+        if (o.base.iso > TODAY) return o.base.last ?? null;
         const started = startedToday(o) && o.days.includes(weekday(TODAY));
         const from = started ? TODAY : workdays(o, TODAY, 1)[0];
         if (!from) return null;
@@ -2787,8 +2901,10 @@
           .map((o) => {
             const { from, i } = place(o, P.order);
             const then = workdays(o, add(from, 1), 1)[0];
-            const kept = startedToday(o)
-              ? `Today stays ${doing(o.who, TODAY, startedToday(o))}. Then `
+            const key = startedToday(o);
+            const now = key && doing(o.who, TODAY, key);
+            const kept = key
+              ? `Today stays ${now}${now === work(key).name ? '' : `, picked instead of ${work(key).name}`}. Then `
               : '';
             return `<li class="item"><p class="sm"><span class="name">${esc(name(o.who))}</span> · ${esc(kept)}${esc(short(from))}: ${esc(turnWords(p, P.order, i))}.${kept ? '' : ` Then ${esc(short(then))}: ${esc(turnWords(p, P.order, (i + 1) % P.order.length))}.`}</p></li>`;
           })
@@ -2798,10 +2914,12 @@
         const all = Object.values(D.progs);
         const liveOnes = all.filter((p) => !p.archived);
         const old = all.filter((p) => p.archived);
-        const n = (p) => count(Object.keys(p.works).length, 'workout');
+        const n = (p) =>
+          count(Object.keys(p.works).length, 'workout') +
+          (p.mode === 'turns' ? `, ${count(p.order.length, 'turn')}` : '');
         return page(`<header class="stack-1">${link('← Home', 'go|home')}${h1('Programs')}</header>${message()}
     ${liveOnes.length ? `<ul class="list" role="list">${liveOnes.map((p) => `<li class="item"><h2>${link(p.name, `prog|${p.id}`, { cls: 'navlink name' })}</h2><p class="sm muted">${p.mode === 'turns' ? 'Workouts take turns' : 'Each workout has its days'} · ${n(p)}</p><p class="sm">${esc(onProg(p.id).length ? `On it: ${names(p.id)}` : lastDay(p.id).length ? 'No one from tomorrow' : 'No one yet')}</p></li>`).join('')}</ul>` : '<p class="notice">No programs yet. An athlete can log practices and other training without one.</p>'}
-    ${btn('+ Create a program', 'soon')}
+    ${P.limit ? '<p class="sm" id="limit">This group has 100 programs, the most it can have. Archived ones count. To start a new plan, reuse a program nobody is on: rename it and change its workouts. If it’s archived, restore it first. To have one removed, ask (see the privacy notice).</p>' : ''}${btn('+ Create a program', 'soon', { off: P.limit, by: P.limit ? 'limit' : undefined })}
     ${old.length ? `<details${P.archivedOpen ? ' open' : ''}><summary><h2 style="font-size:1rem">Archived programs (${old.length})</h2></summary><ul class="list" role="list">${old.map((p) => `<li class="item"><h3>${esc(p.name)}</h3><p class="sm muted">Archived ${esc(p.archived === TODAY ? 'today' : fmt(p.archived))} · was used by ${esc(p.was || 'nobody')}</p><div class="tools">${btn('Restore', `unarchive|${p.id}`, { aria: `Restore ${p.name}` })}</div></li>`).join('')}</ul></details>` : ''}`);
       }
       function whoIsOn(p) {
@@ -2825,7 +2943,7 @@
           ].filter(Boolean);
           const who = name(o.who);
           return `<li class="item"><p class="name">${esc(who)}</p><p class="sm muted">${o.to ? 'Last day today' : `${o.from > TODAY ? 'starts' : 'since'} ${esc(fmt(o.from))} · ${dayWords(o.days)}`}</p>${lines.map((l) => `<p class="sm">${esc(l)}</p>`).join('')}${next ? link(`Open ${who}’s ${fmt(next)}`, `whoday|${o.who}|${next}`, { id: `next-${o.who}` }) : ''}
-      ${o.to ? '' : `<div class="tools">${btn(`Give ${who} their own copy…`, `own|${o.id}`, { cls: 'ghost', id: `own-${o.who}`, pop: true })}${btn('Take off…', `take-off|${o.id}`, { cls: 'ghost danger', id: `off-${o.who}`, aria: `Take ${who} off`, pop: true })}</div>`}</li>`;
+      ${o.to ? '' : `<div class="tools">${onProg(p.id).length > 1 ? btn(`Give ${who} their own copy…`, `own|${o.id}`, { cls: 'ghost', id: `own-${o.who}`, pop: true }) : ''}${btn('Take off…', `take-off|${o.id}`, { cls: 'ghost danger', id: `off-${o.who}`, aria: `Take ${who} off`, pop: true })}</div>`}</li>`;
         };
         const rows = [...onProg(p.id), ...lastDay(p.id)];
         return `<section class="stack" aria-labelledby="who-h"><h2 id="who-h">Who’s on it</h2>${rows.length ? `<ul class="list" role="list">${rows.map(row).join('')}</ul>` : '<p>No one yet.</p>'}${btn('Put someone on this program…', 'sheet|put', { id: 'open-put', pop: true })}</section>`;
@@ -2845,7 +2963,7 @@
     ${btn('+ Add a turn', 'sheet|turn', { id: 'add-turn', pop: true })}
     ${o.length ? '' : '<p class="err" id="order-err" tabindex="-1">Add at least one workout. With none, nobody would have anything to do on this program.</p>'}
     ${dirtyOrder() ? preview() : ''}<div class="actions">${btn('Save order', 'save-order', { cls: 'primary', id: 'save-order', by: 'order-hint' })}${dirtyOrder() ? btn('Undo my changes', 'reset-order', { cls: 'ghost' }) : ''}</div>
-    <p class="hint" id="order-hint">${dirtyOrder() ? 'Not saved yet. ' : ''}Anyone who has logged a set today keeps today’s workout. For everyone else, a new order can change today. Each athlete carries on from their place; the order doesn’t start over for anyone.</p>
+    <p class="hint" id="order-hint">${dirtyOrder() ? 'Not saved yet. ' : ''}Anyone who has logged a set today, or picked another workout for today, keeps today’s workout. For everyone else, a new order can change today. Each athlete carries on from their place; the order doesn’t start over for anyone.</p>
     ${btn('Give each workout its own days instead…', 'sheet|to-week', { cls: 'ghost', id: 'open-mode', pop: true })}</section>`;
         const week = `<section class="stack" aria-labelledby="turn-h"><h2 id="turn-h" tabindex="-1">Week</h2><p class="sm muted">Each workout has its days, the same every week.</p>${btn('Let workouts take turns instead…', 'sheet|to-turns', { cls: 'ghost', id: 'open-mode', pop: true })}
     <ul class="list" role="list">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<li class="item"><p class="name">${DAYNAME[d]}</p><p class="sm${p.week[d] ? '' : ' muted'}">${esc(p.week[d] ? p.works[p.week[d]].name : 'Rest day')}</p></li>`).join('')}</ul></section>`;
@@ -2871,7 +2989,7 @@
       <h2>Items</h2><ol class="list" role="list">${e.items
         .map((x, i) => {
           const mine = onProg(P.prog).filter((o) => own(o.who, `${P.prog}/${P.work}`, x.id));
-          return `<li class="item"><h3 id="it-${i}">${esc(x.name)}</h3><div class="fields" role="group" aria-labelledby="it-${i}">${field(`s-${i}`, 'Sets', x.n, { mode: 'numeric' })}${field(`r-${i}`, x.sec ? 'Seconds' : 'Reps', x.sec || x.reps, { mode: 'numeric' })}${weighs(x) ? field(`l-${i}`, 'Weight (lb)', x.load ?? '', { mode: 'decimal', by: mine.length ? `own-${i}` : '' }) : ''}</div>
+          return `<li class="item"><h3 id="it-${i}">${esc(x.name)}</h3><div class="fields" role="group" aria-labelledby="it-${i}">${field(`s-${i}`, 'Sets', x.n, { mode: 'numeric' })}${x.tick ? '' : field(`r-${i}`, x.sec ? 'Seconds' : 'Reps', x.sec || x.reps, { mode: 'numeric' })}${weighs(x) ? field(`l-${i}`, unitOf(x, 'load', FIELD), x.load ?? '', { mode: 'decimal', by: mine.length ? `own-${i}` : '' }) : ''}</div>
           ${mine.length ? `<p class="sm" id="own-${i}">${esc(list(mine.map((o) => `${name(o.who)} has their own weight for this, ${own(o.who, `${P.prog}/${P.work}`, x.id)} lb`)))}. Changing this number doesn’t change it.</p>` : ''}
           ${check(`opt-${i}`, 'Optional', x.opt, { hint: 'Can be left out.', act: 'redraw' })}
           <div class="tools">${btn('Up', `item-move|${i}|-1`, { cls: 'ghost', id: `iu-${i}`, aria: `Up: ${x.name}`, off: !i })}${btn('Down', `item-move|${i}|1`, { cls: 'ghost', id: `id-${i}`, aria: `Down: ${x.name}`, off: i === e.items.length - 1 })}${btn('Remove', `item-drop|${i}`, { cls: 'ghost danger', aria: `Remove ${x.name}`, off: e.items.length === 1 })}</div></li>`;
@@ -2899,7 +3017,7 @@
                           const last = heaviest(o.who, x.name);
                           const mine = own(o.who, key, x.id);
                           const ask = P.ask?.id === id ? P.ask : null;
-                          return `<div class="stack-1">${field(id, `${name(o.who)}’s weight for ${x.name} (lb)`, mine ?? '', { mode: 'decimal', hint: last ? `Last logged: ${last.load} lb on ${fmt(last.on)}` : 'No logged weight to compare with.' })}
+                          return `<div class="stack-1">${field(id, `${name(o.who)}’s weight for ${x.name} (${x.each ? 'lb each' : 'lb'})`, mine ?? '', { mode: 'decimal', hint: last ? `Last logged: ${lb(last.load, x.name, Boolean(last.each))} on ${fmt(last.on)}` : 'No logged weight to compare with.' })}
         ${ask ? `<div class="ask" id="ask" tabindex="-1" role="group" aria-labelledby="ask-t"><p id="ask-t">Not saved yet. ${esc(ask.text)}</p><div class="actions">${btn('Fix the number', `ask-fix|${id}`)}${btn(ask.keep, `ask-keep|${o.who}|${x.id}`)}</div></div>` : `<div class="tools">${btn('Save', `save-weight|${o.who}|${x.id}`, { id: `save-${id}`, aria: `Save ${name(o.who)}’s weight for ${x.name}` })}</div>`}${under(id)}</div>`;
                         })
                         .join('')
@@ -2919,7 +3037,7 @@
         rows
           .map(
             (r) =>
-              `<li class="item"><p class="name">${esc(`${r.what}, ${lb(r.load, r.what.split(' · ')[1])}`)}</p><p class="sm">${r.last ? `${esc(name(who))}’s last: ${r.last.load} lb on ${esc(fmt(r.last.on))}.` : `${esc(name(who))} has no weight logged for this.`}</p></li>`,
+              `<li class="item"><p class="name">${esc(`${r.what}, ${lb(r.load, r.what.split(' · ')[1])}`)}</p><p class="sm">${r.last ? `${esc(name(who))}’s last: ${esc(lb(r.last.load, r.what.split(' · ')[1], Boolean(r.last.each)))} on ${esc(fmt(r.last.on))}.` : `${esc(name(who))} has no weight logged for this.`}</p></li>`,
           )
           .join('');
       const checkBody = (
@@ -2939,12 +3057,20 @@
               x,
             )
               .map((f) =>
-                field(`f-${f}`, FIELD[f], v[f], { mode: f === 'load' ? 'decimal' : 'numeric' }),
+                field(`f-${f}`, unitOf(x, f, FIELD), v[f], {
+                  mode: f === 'load' ? 'decimal' : 'numeric',
+                  hint:
+                    f === 'load' && x.each && !v.each
+                      ? 'This may be both hands together. Type what one hand holds.'
+                      : '',
+                }),
               )
               .join(
                 '',
-              )}<p class="hint">Planned that day: ${esc(target(x))}. Changing this set doesn’t change the plan.</p>`,
-            foot: `${submit('Save')}${cancel()}${btn('Delete this set…', 'del-set', { cls: 'danger' })}`,
+              )}${x.tick ? '<p>A tick, with no numbers to change.</p>' : ''}<p class="hint">Planned that day: ${esc(target(x))}. Changing this set doesn’t change the plan.</p>${q.ask ? `<div class="ask" id="far" tabindex="-1" role="group" aria-labelledby="far-t"><p id="far-t">Not saved yet. ${esc(q.ask.text)}</p></div>` : ''}`,
+            foot: q.ask
+              ? `${btn('Fix the number', 'change-fix')}${submit(`Save ${q.ask.n} lb`, 'outline')}${cancel()}`
+              : `${x.tick ? '' : submit('Save')}${cancel()}${btn('Delete this set…', 'del-set', { cls: 'danger' })}`,
           };
         },
         act(q) {
@@ -3021,7 +3147,8 @@
         },
         swap(q) {
           const key = q.key;
-          const w = work(key);
+          const cur = sess(P.who, P.iso).find((s) => s.instead === key);
+          const w = cur ? work(cur.key) : work(key);
           const [mine] = key.split('/');
           const mineOn = D.on.find((o) => o.who === P.who && o.prog === mine);
           const next = mineOn && workdays(mineOn, add(P.iso, 1), 1)[0];
@@ -3032,11 +3159,12 @@
             )
               .filter((p) => !p.archived)
               .map((p) => {
-                const opts = Object.entries(p.works).filter(
-                  ([k]) => `${p.id}/${k}` !== key && !dues(P.who, P.iso).includes(`${p.id}/${k}`),
-                );
+                const opts = Object.entries(p.works).filter(([k]) => {
+                  const id = `${p.id}/${k}`;
+                  return id === key ? cur : id !== cur?.key && !dues(P.who, P.iso).includes(id);
+                });
                 return opts.length
-                  ? `<fieldset class="radios"><legend class="field-label">${esc(p.name)}</legend>${opts.map(([k, x]) => radio('alt', `${p.id}/${k}`, x.name, { hint: `${count(x.items.length, 'item')}${next && keyAt(mineOn, next) === `${p.id}/${k}` ? `. Still ${name()}’s next one on ${fmt(next)}` : ''}` })).join('')}</fieldset>`
+                  ? `<fieldset class="radios"><legend class="field-label">${esc(p.name)}</legend>${opts.map(([k, x]) => radio('alt', `${p.id}/${k}`, x.name, { hint: `${`${p.id}/${k}` === key ? 'The one planned. ' : ''}${count(x.items.length, 'item')}${next && keyAt(mineOn, next) === `${p.id}/${k}` ? `. Still ${name()}’s next one on ${fmt(next)}` : ''}` })).join('')}</fieldset>`
                   : '';
               })
               .join('')}${fieldErr()}`,
@@ -3164,7 +3292,15 @@
           const p = prog();
           const o = D.on.find((x) => x.id === q.oid);
           const who = name(o.who);
-          const n = Object.keys(D.own).filter((k) => k.startsWith(`${o.who}|${p.id}/`)).length;
+          const mine = Object.entries(D.own)
+            .filter(([k]) => k.startsWith(`${o.who}|${p.id}/`))
+            .map(([k, v]) => {
+              const [, key, item] = k.split('|');
+              const x = work(key).items.find((y) => y.id === item);
+              return x && `${x.name}, ${lb(v, x.name)}`;
+            })
+            .filter(Boolean);
+          const n = mine.length;
           const first = o.from > TODAY ? o.from : nextDays(o)[0];
           const rest = onProg(p.id)
             .filter((x) => x !== o)
@@ -3172,7 +3308,7 @@
           return {
             title: `Give ${who} their own copy`,
             body: `<p>${esc(who)} moves to a separate copy. Changing one never changes the other, so later changes to ${esc(p.name)} won’t reach ${esc(who)}.</p><p class="sm">Only need different weights? Set them in Weights for each athlete instead, under Workouts.</p>
-      ${field('own-n', 'Name of the copy', `${p.name}, ${who}`)}${
+      ${field('own-n', 'Name of the copy', `${p.name} for ${who}`)}${
         p.mode === 'turns'
           ? select(
               'own-slot',
@@ -3183,7 +3319,7 @@
             )
           : ''
       }
-      ${n ? check('own-w', `Bring ${who}’s own weights`, true, { hint: `${count(n, 'weight')}. Without them, the program’s weights apply.` }) : ''}
+      ${n ? check('own-w', `Bring ${who}’s own weights`, true, { hint: `${mine.join('; ')}. Without them, the program’s weights apply.` }) : ''}
       <p class="sm">${o.from > TODAY ? `${esc(who)} never starts ${esc(p.name)}, and the copy starts ${esc(fmt(o.from))}` : `${esc(who)}’s last day on ${esc(p.name)} is today, and the copy starts tomorrow`}, on the same days: ${dayWords(o.days)}. ${rest.length ? `${esc(list(rest))} ${rest.length === 1 ? 'stays' : 'stay'} on ${esc(p.name)}. ` : ''}Everything ${esc(who)} logged stays.</p>`,
             foot: `${submit(`Copy and move ${who}`)}${cancel()}`,
           };
@@ -3292,18 +3428,29 @@
             shell: { ...s, items: s.items.map((y) => ({ ...y, sets: y.sets.map(() => null) })) },
           },
         });
+        /* Ticked and un-ticked in one adding step: Deleted records has it, the day shows no mark. */
+        if (P.adding && r.slot.v.fresh) r.quiet = true;
         x.sets[k] = null;
         return r;
       }
+      /* A second tap on the same ✓ within this time is the same tap. */
+      const DOUBLE_TAP = 600;
+      const FAR_GRACE = 1000;
+      let tapped = { id: '', t: 0 };
+      const again_ = (id) => tapped.id === id && Date.now() - tapped.t < DOUBLE_TAP;
       function tick(sid, i, k) {
         const s = find(sid);
         const x = s.items[i];
         const id = rowId(s, i, k);
+        if (again_(id)) return undefined;
+        const asked = P.far?.row === id ? P.far : null;
+        if (asked && Date.now() - asked.t < FAR_GRACE) return undefined;
         const before = judge(P.who, P.iso);
         const was = x.sets[k];
         const v = {};
         P.err = null;
         P.msg = null;
+        P.far = null;
         for (const f of fieldsOf(x)) {
           const box = `in-${id}-${f}`;
           const text = value(box) ?? '';
@@ -3312,18 +3459,33 @@
             P.err = {
               row: id,
               f,
-              text: `Enter the ${f === 'load' ? 'weight' : f === 'sec' ? 'seconds' : 'reps'} as a number, then ✓.`,
+              text:
+                f === 'load' && x.each && !String(text).trim()
+                  ? 'Enter what one hand holds, then ✓.'
+                  : `Enter the ${f === 'load' ? 'weight' : f === 'sec' ? 'seconds' : 'reps'} as a number, then ✓.`,
             };
             render(box);
             return say(P.err.text);
           }
         }
+        if (x.tick) v.done = true;
+        if (v.load) {
+          /* A typed number is what one hand holds; one left as it was keeps what it said. */
+          if (x.each) v.each = v.load === was?.load ? was.each : true;
+          const typed_ = String(value(`in-${id}-load`) ?? '').trim() !== '' && v.load !== was?.load;
+          const text = typed_ && farText(x, k, v.load);
+          if (text && asked?.n !== v.load) {
+            P.far = { row: id, n: v.load, text, t: Date.now() };
+            return render('far');
+          }
+          v.far = text ? true : v.load === was?.load ? was.far : false;
+        }
+        tapped = { id, t: Date.now() };
         for (const f of fieldsOf(x)) delete P.rows[`in-${id}-${f}`];
         if (was && show(v) !== show(was)) {
-          const undo = () => {
-            if (x.sets[k]) x.sets[k] = was;
-          };
-          x.sets[k] = { ...was, ...v };
+          const now = { ...was, ...v };
+          const undo = () => x.sets[k] === now && Boolean((x.sets[k] = was));
+          x.sets[k] = now;
           return report(
             `${x.name}, set ${k + 1}: changed ${show(was)} to ${show(v)}. ${effect(P.who, P.iso, before)}`,
             { undo, at: id },
@@ -3331,23 +3493,27 @@
         }
         if (was) {
           const r = drop(s, i, k);
-          const text = `${r.what}: un-ticked. ${effect(P.who, P.iso, before)}`.trim();
+          const text =
+            `${r.what}: un-ticked.${x.tick ? '' : ' Its numbers stay in the boxes.'} ${effect(P.who, P.iso, before)}`.trim();
           P.msg = { text, at: id };
           render(`tick-${id}`);
           return say(text);
         }
         if (P.adding) Object.assign(v, { late: true, fresh: true });
         x.sets[k] = v;
-        const same = D.bin.findLast(
-          (r) =>
-            r.slot &&
-            r.who === P.who &&
-            r.iso === P.iso &&
-            sameSession(r, s) &&
-            r.slot.i === i &&
-            r.slot.k === k &&
-            show(r.slot.v) === show(v),
-        );
+        const same =
+          (isLive(P.iso) || P.adding) &&
+          D.bin.findLast(
+            (r) =>
+              (isLive(P.iso) || r.quiet) &&
+              r.slot &&
+              r.who === P.who &&
+              r.iso === P.iso &&
+              sameSession(r, s) &&
+              r.slot.i === i &&
+              r.slot.k === k &&
+              show(r.slot.v) === show(v),
+          );
         if (same) D.bin = D.bin.filter((r) => r !== same);
         if (P.adding && finished(s)) {
           leaveAdding();
@@ -3525,6 +3691,8 @@
           rows: {},
           note: null,
           ask: null,
+          far: null,
+          limit: false,
           order: null,
           edit: null,
           touched: false,
@@ -3536,6 +3704,20 @@
         render('page-h');
         scrollTo(0, t.y);
         say($('#page-h').textContent);
+      }
+      /* Leaving a scenario asks about a note half-written on either phone. */
+      function toDraft() {
+        const draft = app.phones.find((x) => {
+          const mine = P;
+          P = x;
+          const yes = noteDirty();
+          P = mine;
+          return yes;
+        });
+        if (draft) {
+          P = draft;
+          app.at = app.phones.indexOf(P);
+        }
       }
       addEventListener('hashchange', () => {
         const n = Number(location.hash.slice(2)) || 0;
@@ -3557,17 +3739,7 @@
           return;
         }
         if (t?.app !== app) {
-          const draft = app.phones.find((x) => {
-            const mine = P;
-            P = x;
-            const yes = noteDirty();
-            P = mine;
-            return yes;
-          });
-          if (draft) {
-            P = draft;
-            app.at = app.phones.indexOf(P);
-          }
+          toDraft();
         }
         /* If it has to ask, a yes presses Back again. */
         let asked = false;
@@ -3591,6 +3763,8 @@
           rows: {},
           note: null,
           ask: null,
+          far: null,
+          limit: false,
           order: null,
           edit: null,
           touched: false,
@@ -3598,6 +3772,7 @@
           all: {},
           ...over,
         });
+        app.steps = false;
         if (view !== 'progress') P.find = over.find || '';
         const again =
           last &&
@@ -3628,7 +3803,7 @@
       }
       function closeSheet() {
         Object.assign(P, { sheet: null, err: null, pending: null });
-        render(opener || 'page-h');
+        render(opener && document.getElementById(opener) ? opener : P.last || 'page-h');
       }
       const doneOn = (text, focus) => {
         Object.assign(P, { sheet: null, err: null, typed: kept(), msg: { text } });
@@ -3677,7 +3852,9 @@
         doneOn(`${name(q.who)} is on ${prog().name}, starting ${fmt(q.from)}.`);
       }
       function doSwap(q) {
-        const there = sessionsFor(P.who, P.iso);
+        sessionsFor(P.who, P.iso);
+        /* A second pick takes the first one's place, so one workout stays due. */
+        const there = (D.db[P.who][P.iso] = sess(P.who, P.iso).filter((s) => s.instead !== q.key));
         there.push(session(P.who, q.alt, { instead: q.key }));
         doneOn(
           `${work(q.alt).name} is on ${ago(P.iso) ? 'yesterday' : 'today'} instead of ${work(q.key).name}.`,
@@ -3691,6 +3868,7 @@
 
       const ACT = {
         none: () => {},
+        help: () => toast('In the app this starts an email to us. Nothing is sent from here.'),
         soon: () => toast('Not part of this prototype. It works as it does today.'),
         go: (view) =>
           away(() => {
@@ -3757,6 +3935,7 @@
         },
         zone: (z) => {
           P.zone = z;
+          delete P.typed['zone-list'];
           render({ question: 'zone-h', pick: 'zone-list', later: 'zone-later' }[z]);
         },
         'zone-yes': () => confirmZone(GROUP_ZONE),
@@ -3767,6 +3946,15 @@
             : openSheet({ kind }),
         close: closeSheet,
         tick: (sid, i, k) => tick(sid, Number(i), Number(k)),
+        'far-fix': (id) => {
+          P.far = null;
+          render(`in-${id}-load`);
+        },
+        'far-save': (sid, i, k) => tick(sid, Number(i), Number(k)),
+        'change-fix': () => {
+          P.sheet.ask = null;
+          render('f-load');
+        },
         change: (sid, i, k) => openSheet({ kind: 'change', sid, i: Number(i), k: Number(k) }),
         'change-act': (sid) => openSheet({ kind: 'act', sid }),
         act: (type) => openSheet({ kind: 'act', type }),
@@ -3782,21 +3970,20 @@
           );
         },
         undo: () => {
-          P.msg.undo();
-          report('Undone. The number is what it was before.', { at: P.msg.at });
+          const m = P.msg;
+          report(
+            m.undo()
+              ? 'Undone. The number is what it was before.'
+              : 'Not undone. It has been changed or deleted since.',
+            { at: m.at },
+          );
         },
         restore,
         'add-late': (id) => {
           P.adding = true;
           P.msg = null;
-          render(
-            id
-              ? `in-${id}-${['load', 'reps', 'sec'].find((f) => {
-                  const [sid, i] = id.split('-');
-                  return fieldsOf(find(sid).items[i]).includes(f);
-                })}`
-              : 'adding-h',
-          );
+          const f = id && fieldsOf(find(id.split('-')[0]).items[id.split('-')[1]])[0];
+          render(!id ? 'adding-h' : f ? `in-${id}-${f}` : `tick-${id}`);
         },
         'done-adding': () => {
           const n = leaveAdding();
@@ -3883,6 +4070,8 @@
           );
         },
         'turn-drop': (i) => {
+          if (again_('turn')) return;
+          tapped = { id: 'turn', t: Date.now() };
           P.order ||= prog().order.slice();
           const [x] = P.order.splice(Number(i), 1);
           P.msg = null;
@@ -3908,11 +4097,11 @@
             return doneOn('Nothing to save: the order is as it was.', 'save-order');
           if (!P.order.length) return render('order-err');
           const people = onProg(p.id);
-          const where = people.map((o) => [o, place(o, P.order)]);
+          const where = people.map((o) => [o, { ...place(o, P.order), last: lastSlot(o) }]);
           const kept = people.filter((o) => startedToday(o)).map((o) => name(o.who));
           p.order = P.order;
           for (const [o, x] of where) o.today = startedToday(o);
-          for (const [o, x] of where) o.base = { iso: x.from, slot: p.order[x.i].id };
+          for (const [o, x] of where) o.base = { iso: x.from, slot: p.order[x.i].id, last: x.last };
           P.order = null;
           return doneOn(
             `Order saved. ${kept.length ? `${list(kept)} ${kept.length === 1 ? 'keeps' : 'keep'} today’s workout. ` : ''}Everyone carries on from their place; “Who’s on it” shows what comes next.`,
@@ -3988,7 +4177,7 @@
         e.counts = value('w-counts');
         e.items.forEach((x, i) => {
           x.n = value(`s-${i}`);
-          x[x.sec ? 'sec' : 'reps'] = value(`r-${i}`);
+          if (!x.tick) x[x.sec ? 'sec' : 'reps'] = value(`r-${i}`);
           if (weighs(x)) {
             x.load = value(`l-${i}`);
             x.weighed = true;
@@ -4012,10 +4201,10 @@
         P.err = null;
         const last = heaviest(who, x.name);
         const gets = raw ? n : x.load;
-        if (!sure && gets && last && gets >= last.load * 1.5) {
+        if (!sure && gets && last && isFar(gets, last, x.each)) {
           P.ask = {
             id,
-            text: `${raw ? `Check the number: ${n} lb` : `Without their own weight, ${name(who)} gets the program’s ${x.load} lb. That`} is far above ${name(who)}’s last, ${last.load} lb on ${fmt(last.on)}.`,
+            text: `${raw ? `Check the number: ${n} lb` : `Without their own weight, ${name(who)} gets the program’s ${x.load} lb. That`} is far above ${name(who)}’s last, ${lb(last.load, x.name, Boolean(last.each))} on ${fmt(last.on)}.`,
             keep: raw ? `Keep ${n} lb and save` : `Remove it and use ${x.load} lb`,
           };
           return render('ask');
@@ -4098,6 +4287,10 @@
             const n = num(x.n);
             if (!n || n > 10) return refuse(`s-${i}`, 'Sets: a whole number, 1 to 10.');
             const f = x.sec ? 'sec' : 'reps';
+            if (x.tick) {
+              x.n = n;
+              continue;
+            }
             const r = num(x[f]);
             if (!r) return refuse(`r-${i}`, 'Type a whole number.');
             if (weighs(x) && String(x.load ?? '').trim() && num(x.load, false) === null)
@@ -4135,10 +4328,23 @@
                 );
             }
             const was = x.sets[q.k];
-            const undo = () => {
-              if (x.sets[q.k]) x.sets[q.k] = was;
-            };
-            x.sets[q.k] = { ...was, ...v };
+            if (v.load) {
+              const text = v.load === was.load ? '' : farText(x, q.k, v.load);
+              if (text && q.ask?.n !== v.load) {
+                P.err = null;
+                for (const f of fieldsOf(x)) P.typed[`f-${f}`] = value(`f-${f}`);
+                q.ask = { n: v.load, text };
+                return render('far');
+              }
+              Object.assign(
+                v,
+                { far: text ? true : v.load === was.load ? was.far : false },
+                x.each ? { each: v.load === was.load ? was.each : true } : {},
+              );
+            }
+            const now = { ...was, ...v };
+            const undo = () => x.sets[q.k] === now && Boolean((x.sets[q.k] = was));
+            x.sets[q.k] = now;
             const at_ = rowId(s, q.i, q.k);
             return show(v) === show(was)
               ? report(`${x.name}, set ${q.k + 1} is still ${show(v, x.name)}.`, { at: at_ })
@@ -4158,7 +4364,12 @@
             const words = (m) => (m ? `${m} min` : 'not timed');
             if (s) {
               const old = s.min;
-              const undo = () => (s.min = old);
+              const [who, iso] = [P.who, P.iso];
+              const undo = () => {
+                const ok = s.min === min && sess(who, iso).includes(s);
+                if (ok) s.min = old;
+                return ok;
+              };
               const from = words(old);
               s.min = min;
               return report(`${type}: changed ${from} to ${words(min)}. ${eff()}`, {
@@ -4175,7 +4386,12 @@
             if (n === null) return refuse('f-weigh', 'Type the weight in numbers.');
             const w = D.weigh[P.who].find((x) => x.on === P.iso);
             const old = w?.n;
-            const undo = () => (w.n = old);
+            const who = P.who;
+            const undo = () => {
+              const ok = w.n === n && D.weigh[who].includes(w);
+              if (ok) w.n = old;
+              return ok;
+            };
             if (w) w.n = n;
             else {
               D.weigh[P.who].push({ on: P.iso, n });
@@ -4221,6 +4437,8 @@
           if (q.kind === 'swap') {
             const alt = picked('alt');
             if (!alt) return refuse('', 'Nothing changed yet. Choose a workout first.');
+            if (alt === q.key)
+              return ACT.unswap(sess(P.who, P.iso).find((s) => s.instead === q.key).id);
             const c = weightCheck(P.who, alt, (key, x) => own(P.who, key, x.id) ?? x.load);
             if (c.far.length || c.none.length)
               return openSheet({ kind: 'swap-check', key: q.key, alt, c, form: { ...P.typed } });
@@ -4367,7 +4585,7 @@
           steps: [
             'Tap Leo. The streak is at the top.',
             'On Goblet squat, open “Last time, with a note”.',
-            'Tick every set in Workout A. An empty box logs the grey number in it. Watch the streak when the last one is ticked.',
+            'Tick every set in Workout A. An empty box logs the grey number in it. DB bench press has none: type what one hand holds. Watch the streak when the last one is ticked.',
             'Under More, add a note. Then open Leo’s progress at the bottom of the day.',
           ],
         },
@@ -4549,13 +4767,42 @@
           SUBMIT.sheet();
         }),
         'own-done': at$('own-copy', { view: 'program' }, () =>
-          makeCopy({ oid: D.on[0].id, name: 'Mat strength, Maya', slot: 't4', bring: true }),
+          makeCopy({ oid: D.on[0].id, name: 'Mat strength for Maya', slot: 't4', bring: true }),
         ),
         put: at$('own-copy', { view: 'program', sheet: { kind: 'put' } }),
         swap: at$('swap', {}, () => {
           P.sheet = { kind: 'swap', key: 'mat/A' };
         }),
         archive: at$('own-copy', { view: 'program', sheet: { kind: 'archive', off: [] } }),
+        'home-zone-saved': at$(
+          'zone',
+          {},
+          () => Object.assign(D, { zone: GROUP_ZONE, start: '2027-01-18' }) && (P.zone = 'saved'),
+        ),
+        'far-weight': at$('free', { view: 'day', who: 'leo' }, () => {
+          const id = rowId(wA(), 0, 0);
+          P.rows[`in-${id}-load`] = '500';
+          P.far = { row: id, n: 500, text: farText(wA().items[0], 0, 500), t: 0 };
+        }),
+        'change-far': at$('free', { view: 'day', iso: '2027-01-09' }, () => {
+          P.sheet = {
+            kind: 'change',
+            sid: sess('maya', P.iso)[0].id,
+            i: 0,
+            k: 0,
+            ask: { n: 600, text: farText(sess('maya', P.iso)[0].items[0], 0, 600) },
+          };
+          P.typed = { 'f-load': '600' };
+        }),
+        'day-place-taken': at$('free', { view: 'day', iso: '2027-01-09' }, () => {
+          const s = sess('maya', P.iso)[0];
+          const v = s.items[0].sets[2];
+          drop(s, 0, 2);
+          s.items[0].sets[2] = { ...v, reps: 6, late: true };
+        }),
+        'move-left-out': at$('free', { view: 'move', who: 'leo', move: 'DB bench press' }),
+        'move-tick': at$('free', { view: 'move', who: 'leo', move: 'Hip flexor stretch' }),
+        'programs-limit': at$('own-copy', { limit: true }),
         editor: at$('own-copy', { view: 'editor', work: 'A' }, () => {
           P.edit = structuredClone(prog().works.A);
         }),
@@ -4636,6 +4883,7 @@
           return menu();
         }
         bar();
+        document.documentElement.style.setProperty('--bar', `${$('#sbar').offsetHeight}px`);
         $('#screen').innerHTML = DRAW[P.view]();
         $('#over').innerHTML = sheet();
         $('#over').hidden = !P.sheet;
@@ -4646,6 +4894,12 @@
         else if (focus)
           (document.getElementById(P.sheet ? 'sheet-h' : 'page-h') || document.body).focus();
       }
+      addEventListener(
+        'resize',
+        () =>
+          app &&
+          document.documentElement.style.setProperty('--bar', `${$('#sbar').offsetHeight}px`),
+      );
       let sayTimer;
       function say(text) {
         $('#live').textContent = '';
@@ -4675,14 +4929,25 @@
         if (scene) return openScene(scene.dataset.scene);
         const b = e.target.closest('[data-bar]');
         if (b) {
-          if (b.dataset.bar === 'again') return openScene(app.scene.id);
+          if (b.dataset.bar === 'again') {
+            const open = app.steps;
+            openScene(app.scene.id);
+            app.steps = open;
+            return render('page-h');
+          }
           if (b.dataset.bar === 'menu') {
-            leaving();
-            app = null;
-            step();
-            render();
-            $('#menu-h').focus();
-            return scrollTo(0, 0);
+            const out = () => {
+              toDraft();
+              if (noteDirty()) return away(out);
+              leaving();
+              app = null;
+              step();
+              render();
+              $('#menu-h').focus();
+              return scrollTo(0, 0);
+            };
+            toDraft();
+            return away(out);
           }
           if (Number(b.dataset.n) === app.at) return undefined;
           leaving();
@@ -4713,9 +4978,13 @@
         if (t.matches('[data-row]')) P.rows[t.id] = t.value;
         else if (t.type === 'radio') P.typed[t.name] = t.value;
         else P.typed[t.id] = t.type === 'checkbox' ? t.checked : t.value;
+        P.last = t.id;
         if (P.view === 'editor') P.touched = true;
-        if (t.matches('[data-zone]'))
+        if (t.matches('[data-zone]')) {
           document.getElementById(`${t.id}-now`).textContent = thereNow(t.value);
+          const hint = document.getElementById(`${t.id}-sug`);
+          if (hint) hint.hidden = t.value !== GROUP_ZONE;
+        }
       });
       document.addEventListener('change', (e) => {
         const t = e.target;
