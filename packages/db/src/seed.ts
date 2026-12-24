@@ -8,6 +8,9 @@ import {
   type CatalogMovement,
   isFixturesDatabase,
   METRIC_DEFINITION_SEED_ROWS,
+  MODALITIES,
+  MODALITY,
+  MOVEMENT_PATTERNS,
   MOVEMENT_SEED_ROWS,
   MUSCLE_ROLE,
   newId,
@@ -24,6 +27,7 @@ import {
   SEED_PROFILE_4_PUBLIC_ID,
   SEED_PROFILE_NAME,
   SEED_PROFILE_PUBLIC_ID,
+  TRACKING_TYPES,
   UNITS,
 } from '@mat-plan/shared';
 import { CATALOG_MOVEMENTS } from '@mat-plan/shared/catalog/data';
@@ -111,8 +115,9 @@ export const SEED_ATHLETE_TWO_ROUTINE = {
 } as const satisfies RoutineConfig;
 
 /**
- * Idempotent seed (AGENTS.md: seed reference data ON CONFLICT DO NOTHING; runs
- * twice → identical result). Seeds the `units` + `activity_type_categories`
+ * Idempotent seed (AGENTS.md: seed reference data ON CONFLICT DO NOTHING, except `units` and the
+ * movement library, whose rows are updated where they differ from their source; runs twice →
+ * identical result). Seeds the `units` + `activity_type_categories`
  * reference tables, the root household, two kid profiles scoped to it (V1-3: Athlete One +
  * Athlete Two), and (V1-2) the FULL catalog — `activity_types`, `metric_definitions`, and
  * `movements` — sourced from @mat-plan/shared as the single source of truth. Fixed
@@ -221,7 +226,8 @@ export function resolveSeedOptions(
  *
  * 🔴 **With fixtures, ownership is checked before ANY write** (plan D2). The fixture library is global
  * reference data, shown to every household: written into a database the seed does not own and then
- * refused, it would stay, and on a shared slug production's next seed would keep it (E2). ⚠️ The check
+ * refused, its own slugs would stay (since A3 production's next seed corrects a shared slug, unless the
+ * tracking type differs). ⚠️ The check
  * cannot tell production from a fixtures database before the fresh start: production's family
  * household still carries the seed's `public_id` (migration 0001; erased at R2). There, only the URL
  * allowlist (`assertFixturesTargetAllowed`) and the operator stand in the way.
@@ -281,10 +287,28 @@ export interface SeedReferenceOptions {
 export interface SeedCounts {
   /** Library entries written as new catalog rows. */
   readonly catalogInserted: number;
-  /** Library entries whose slug a global row already held: catalog rows (left as they are, E2). */
+  /** Stored catalog rows changed to match their entry: a column, a join row, or both (CAT-3 A3). */
+  readonly catalogUpdated: number;
+  /** Equipment and muscle rows added to those updated rows (a new entry's own are not counted). */
+  readonly catalogJoinRowsAdded: number;
+  /** …and removed from them. */
+  readonly catalogJoinRowsRemoved: number;
+  /** …and muscle rows kept, with their role changed in place. */
+  readonly catalogMuscleRolesChanged: number;
+  /** Stored catalog rows that already matched their entry, and were not written. */
   readonly catalogPresent: number;
-  /** …held by a legacy global row instead (no `modality`; also left as it is). */
+  /** Skipped: a legacy global row (no `modality`) holds the slug. Left as it is (E2). */
   readonly catalogHeldByLegacy: number;
+  /** Skipped: the stored catalog row is soft-deleted. Never revived. */
+  readonly catalogSkippedDeleted: number;
+  /** Skipped whole: the stored tracking type is not the entry's. A type is set once (D25). */
+  readonly catalogSkippedTrackingType: number;
+  /** Skipped: a unit, equipment or muscle code the reference tables do not hold. */
+  readonly catalogSkippedUnknownCode: number;
+  /** Skipped: a value one of the tables' CHECKs or unique indexes would refuse. */
+  readonly catalogSkippedRefused: number;
+  /** Skipped: the row stopped being a live catalog row between the read and its update. */
+  readonly catalogSkippedGone: number;
   /** Library entries left out because an earlier entry in the same list has their slug. */
   readonly catalogDuplicates: number;
   /**
@@ -455,28 +479,95 @@ async function countOwnedRowsOn(
 }
 
 /** `seedCatalog`'s counts: the `catalog*` half of `SeedCounts`. */
-export type CatalogSeedCounts = Pick<
-  SeedCounts,
-  'catalogInserted' | 'catalogPresent' | 'catalogHeldByLegacy' | 'catalogDuplicates'
->;
+export type CatalogSeedCounts = Pick<SeedCounts, Extract<keyof SeedCounts, `catalog${string}`>>;
+
+/** The codes the three reference tables hold: what a library row's foreign keys may name. */
+interface ReferenceCodes {
+  readonly units: ReadonlySet<string>;
+  readonly equipment: ReadonlySet<string>;
+  readonly muscles: ReadonlySet<string>;
+}
+
+/** Join rows grouped by their movement. */
+function byMovement<T extends { movementId: number }>(rows: readonly T[]): Map<number, T[]> {
+  const grouped = new Map<number, T[]>();
+  for (const row of rows) {
+    const group = grouped.get(row.movementId);
+    if (group) group.push(row);
+    else grouped.set(row.movementId, [row]);
+  }
+  return grouped;
+}
+
+/** An entry's muscles as `movement_muscles` holds them: code → role. */
+function muscleRolesOf(entry: CatalogMovement): Map<string, string> {
+  return new Map([
+    ...entry.secondaryMuscles.map((code) => [code, MUSCLE_ROLE.secondary] as const),
+    ...(entry.primaryMuscle ? [[entry.primaryMuscle, MUSCLE_ROLE.primary] as const] : []),
+  ]);
+}
 
 /**
- * 🔴 **CAT-3 A2-i: the movement library's writer** (spec E1–E3, E5, rule 7; plan
- * `docs/plans/cat-3-a2-i-catalog-seed.md`, D2). Writes each entry as a GLOBAL row with its `modality`,
- * and its equipment and muscle rows, in ONE transaction: a failure part-way leaves nothing.
+ * Why the database would refuse `entry`, or null. Checked BEFORE any write, because a throw in
+ * `migrate.yml` keeps every later push red: one bad entry is skipped and counted instead (CAT-3 A3).
+ * The entry schema refuses all of these before a merge; this also covers a reference table that lags
+ * the shared lists. The shared lists are the CHECKs' own, pinned by `db:verify`.
+ */
+function entryRefusal(
+  entry: CatalogMovement,
+  codes: ReferenceCodes,
+): 'catalogSkippedUnknownCode' | 'catalogSkippedRefused' | null {
+  const muscles = [
+    ...(entry.primaryMuscle ? [entry.primaryMuscle] : []),
+    ...entry.secondaryMuscles,
+  ];
+  if (
+    (entry.unitDefault !== null && !codes.units.has(entry.unitDefault)) ||
+    entry.equipment.some((code) => !codes.equipment.has(code)) ||
+    muscles.some((code) => !codes.muscles.has(code))
+  ) {
+    return 'catalogSkippedUnknownCode';
+  }
+  if (
+    !MODALITIES.includes(entry.modality) ||
+    !TRACKING_TYPES.includes(entry.trackingType) ||
+    // `movements_pattern_check` and `movements_global_row_has_pattern`.
+    (entry.pattern === null
+      ? entry.modality === MODALITY.strength
+      : !MOVEMENT_PATTERNS.includes(entry.pattern)) ||
+    // The two pair-unique indexes: a code once per movement, so no muscle in both roles.
+    new Set(entry.equipment).size !== entry.equipment.length ||
+    new Set(muscles).size !== muscles.length
+  ) {
+    return 'catalogSkippedRefused';
+  }
+  return null;
+}
+
+/**
+ * 🔴 **CAT-3 A2-i, A3: the movement library's one writer** (spec E1–E3, E5, E6, rule 7; plans
+ * `docs/plans/cat-3-a2-i-catalog-seed.md` D2, `docs/plans/cat-3-after-the-fresh-start.md` PR 4). Makes
+ * each entry's GLOBAL row, equipment and muscle rows equal to the entry, in ONE transaction: a failure
+ * part-way leaves nothing.
  *
- * - **Never touches a row that already holds the slug** (E2): the insert is `ON CONFLICT DO NOTHING` on
- *   the global partial index (predicate repeated, the V1-5 lesson), and the join rows are keyed to the
- *   ids its `RETURNING` gave back, never to a slug lookup, so a held slug gets no join row.
- * - **Never a household's row** (E3): a household row on the slug sits outside the global index, so it
- *   neither conflicts nor is touched, and nothing here sets `household_id`. No delete, no update.
- * - **Resolves on every empty shape rule 7 lists**: an empty list, every entry already present, entries
- *   with no equipment or no muscles. Each insert skips itself when it has nothing to write (drizzle
- *   throws on an empty `values()`, and every production push after A2-ii's first has every entry
- *   present). A duplicated slug keeps its first entry and counts the rest. **Any constraint violation
- *   still throws, and leaves nothing** (one transaction): a bad entry is fixed forward.
- * - **Order:** equipment and secondaries in the entry's authored order (the join rows' identity order
- *   then records it), the primary first and only when there is one.
+ * - **Writes only what differs.** The stored rows are read once and compared. A new entry is inserted;
+ *   a row that differs is updated BY ID; a row that matches is not written, so a push with no entry
+ *   change updates and locks no movement. Not an upsert: that would lock every row on every push.
+ * - **Only live catalog rows** (E2, E3): the read and every update carry `movementIsCatalog()`, so a
+ *   legacy global row and a household's row on the same slug are never read, adopted or changed. A new
+ *   entry's join rows are keyed to the ids its `RETURNING` gave back; an updated row's are written only
+ *   when its guarded update matched.
+ * - **Never written:** `id`, `public_id`, `slug`, `deleted_at`, `household_id`, `tracking_type`. No
+ *   movement is ever deleted.
+ * - **Join rows by difference, equal to the entry's AS A SET.** Their order is not kept and no reader
+ *   may rely on it. A changed role is updated in place, **the demotion before the promotion**: the
+ *   one-primary index cannot be deferred.
+ * - 🔴 **Never throws on catalog data.** An entry that cannot be written is skipped and counted by
+ *   reason (`SeedCounts`), since a throw would block every later deploy. `db:verify` holds that the
+ *   real library skips nothing on a fresh database. A lost connection or a timeout still throws.
+ * - **Resolves on every empty shape rule 7 lists**: an empty list, nothing to insert, entries with no
+ *   equipment or no muscles (drizzle throws on an empty `values()`). A duplicated slug keeps its first
+ *   entry and counts the rest.
  *
  * Aliases, the supervision label, instructions and media are never written: no column holds them
  * (spec rule 11), and the readers take them from the library by slug.
@@ -487,79 +578,214 @@ export async function seedCatalog(
 ): Promise<CatalogSeedCounts> {
   const bySlug = new Map<string, CatalogMovement>();
   for (const entry of entries) if (!bySlug.has(entry.slug)) bySlug.set(entry.slug, entry);
-  const catalogDuplicates = entries.length - bySlug.size;
-  if (bySlug.size === 0) {
-    return { catalogInserted: 0, catalogPresent: 0, catalogHeldByLegacy: 0, catalogDuplicates };
-  }
-  const unique = [...bySlug.values()];
+  const counts = {
+    catalogInserted: 0,
+    catalogUpdated: 0,
+    catalogJoinRowsAdded: 0,
+    catalogJoinRowsRemoved: 0,
+    catalogMuscleRolesChanged: 0,
+    catalogPresent: 0,
+    catalogHeldByLegacy: 0,
+    catalogSkippedDeleted: 0,
+    catalogSkippedTrackingType: 0,
+    catalogSkippedUnknownCode: 0,
+    catalogSkippedRefused: 0,
+    catalogSkippedGone: 0,
+    catalogDuplicates: entries.length - bySlug.size,
+  } satisfies CatalogSeedCounts;
+  if (bySlug.size === 0) return counts;
 
   return db.transaction(async (tx) => {
-    const inserted = await tx
-      .insert(schema.movements)
-      .values(
-        unique.map((entry) => ({
-          publicId: newId(),
-          slug: entry.slug,
+    const codes: ReferenceCodes = {
+      units: new Set(
+        (await tx.select({ c: schema.units.code }).from(schema.units)).map((r) => r.c),
+      ),
+      equipment: new Set(
+        (await tx.select({ c: schema.equipment.code }).from(schema.equipment)).map((r) => r.c),
+      ),
+      muscles: new Set(
+        (await tx.select({ c: schema.muscles.code }).from(schema.muscles)).map((r) => r.c),
+      ),
+    };
+    const stored = new Map(
+      (
+        await tx
+          .select()
+          .from(schema.movements)
+          .where(and(inArray(schema.movements.slug, [...bySlug.keys()]), movementIsCatalog()))
+      ).map((row) => [row.slug, row]),
+    );
+    const storedIds = [...stored.values()].map((row) => row.id);
+    const storedEquipment = byMovement(
+      storedIds.length === 0
+        ? []
+        : await tx
+            .select()
+            .from(schema.movementEquipment)
+            .where(inArray(schema.movementEquipment.movementId, storedIds)),
+    );
+    const storedMuscles = byMovement(
+      storedIds.length === 0
+        ? []
+        : await tx
+            .select()
+            .from(schema.movementMuscles)
+            .where(inArray(schema.movementMuscles.movementId, storedIds)),
+    );
+
+    const toInsert: CatalogMovement[] = [];
+    const equipmentRows: { movementId: number; equipmentCode: string }[] = [];
+    const muscleRows: { role: string; movementId: number; muscleCode: string }[] = [];
+    const equipmentGone: number[] = [];
+    const musclesGone: number[] = [];
+    const demoted: number[] = [];
+    const promoted: number[] = [];
+
+    for (const entry of bySlug.values()) {
+      const refusal = entryRefusal(entry, codes);
+      if (refusal) {
+        counts[refusal] += 1;
+        continue;
+      }
+      const row = stored.get(entry.slug);
+      if (!row) {
+        toInsert.push(entry);
+        continue;
+      }
+      if (row.deletedAt !== null) {
+        counts.catalogSkippedDeleted += 1;
+        continue;
+      }
+      if (row.trackingType !== entry.trackingType) {
+        counts.catalogSkippedTrackingType += 1;
+        continue;
+      }
+
+      const hasEquipment = storedEquipment.get(row.id) ?? [];
+      const hasMuscles = storedMuscles.get(row.id) ?? [];
+      const roles = muscleRolesOf(entry);
+      const held = new Set(hasEquipment.map((r) => r.equipmentCode));
+      const heldMuscles = new Set(hasMuscles.map((r) => r.muscleCode));
+      const addEquipment = entry.equipment.filter((code) => !held.has(code));
+      const dropEquipment = hasEquipment.filter(
+        (r) => !(entry.equipment as readonly string[]).includes(r.equipmentCode),
+      );
+      const addMuscles = [...roles].filter(([code]) => !heldMuscles.has(code));
+      const dropMuscles = hasMuscles.filter((r) => !roles.has(r.muscleCode));
+      const reRole = hasMuscles.filter(
+        (r) => roles.has(r.muscleCode) && roles.get(r.muscleCode) !== r.role,
+      );
+      const differs =
+        row.name !== entry.name ||
+        row.modality !== entry.modality ||
+        row.pattern !== entry.pattern ||
+        row.unitDefault !== entry.unitDefault ||
+        row.isBodyweight !== entry.isBodyweight ||
+        addEquipment.length + dropEquipment.length > 0 ||
+        addMuscles.length + dropMuscles.length + reRole.length > 0;
+      if (!differs) {
+        counts.catalogPresent += 1;
+        continue;
+      }
+
+      const updated = await tx
+        .update(schema.movements)
+        .set({
           name: entry.name,
           modality: entry.modality,
           pattern: entry.pattern,
-          trackingType: entry.trackingType,
           unitDefault: entry.unitDefault,
           isBodyweight: entry.isBodyweight,
-        })),
-      )
-      .onConflictDoNothing({ target: schema.movements.slug, where: movementIsGlobal() })
-      .returning({ id: schema.movements.id, slug: schema.movements.slug });
+          updatedAt: sql`now()`,
+        })
+        .where(
+          and(
+            eq(schema.movements.id, row.id),
+            movementIsCatalog(),
+            isNull(schema.movements.deletedAt),
+          ),
+        )
+        .returning({ id: schema.movements.id });
+      if (updated.length === 0) {
+        counts.catalogSkippedGone += 1;
+        continue;
+      }
+      counts.catalogUpdated += 1;
+      counts.catalogJoinRowsAdded += addEquipment.length + addMuscles.length;
+      counts.catalogJoinRowsRemoved += dropEquipment.length + dropMuscles.length;
+      counts.catalogMuscleRolesChanged += reRole.length;
+      for (const equipmentCode of addEquipment) {
+        equipmentRows.push({ movementId: row.id, equipmentCode });
+      }
+      for (const [muscleCode, role] of addMuscles) {
+        muscleRows.push({ movementId: row.id, muscleCode, role });
+      }
+      equipmentGone.push(...dropEquipment.map((r) => r.id));
+      musclesGone.push(...dropMuscles.map((r) => r.id));
+      for (const r of reRole) (r.role === MUSCLE_ROLE.primary ? demoted : promoted).push(r.id);
+    }
 
-    const equipmentRows = inserted.flatMap(({ id, slug }) =>
-      bySlug.get(slug)!.equipment.map((equipmentCode) => ({ movementId: id, equipmentCode })),
-    );
+    if (toInsert.length > 0) {
+      const inserted = await tx
+        .insert(schema.movements)
+        .values(
+          toInsert.map((entry) => ({
+            publicId: newId(),
+            slug: entry.slug,
+            name: entry.name,
+            modality: entry.modality,
+            pattern: entry.pattern,
+            trackingType: entry.trackingType,
+            unitDefault: entry.unitDefault,
+            isBodyweight: entry.isBodyweight,
+          })),
+        )
+        .onConflictDoNothing({ target: schema.movements.slug, where: movementIsGlobal() })
+        .returning({ id: schema.movements.id, slug: schema.movements.slug });
+      for (const { id, slug } of inserted) {
+        const entry = bySlug.get(slug)!;
+        for (const equipmentCode of entry.equipment) {
+          equipmentRows.push({ movementId: id, equipmentCode });
+        }
+        for (const [muscleCode, role] of muscleRolesOf(entry)) {
+          muscleRows.push({ movementId: id, muscleCode, role });
+        }
+      }
+      counts.catalogInserted = inserted.length;
+      // No catalog row held these slugs, so what absorbed the insert is a legacy global row.
+      counts.catalogHeldByLegacy = toInsert.length - inserted.length;
+    }
+
+    // Removals and the demotion first: they free the one-primary slot the rest may need.
+    if (equipmentGone.length > 0) {
+      await tx
+        .delete(schema.movementEquipment)
+        .where(inArray(schema.movementEquipment.id, equipmentGone));
+    }
+    if (musclesGone.length > 0) {
+      await tx
+        .delete(schema.movementMuscles)
+        .where(inArray(schema.movementMuscles.id, musclesGone));
+    }
+    if (demoted.length > 0) {
+      await tx
+        .update(schema.movementMuscles)
+        .set({ role: MUSCLE_ROLE.secondary })
+        .where(inArray(schema.movementMuscles.id, demoted));
+    }
+    if (promoted.length > 0) {
+      await tx
+        .update(schema.movementMuscles)
+        .set({ role: MUSCLE_ROLE.primary })
+        .where(inArray(schema.movementMuscles.id, promoted));
+    }
     if (equipmentRows.length > 0) {
       await tx.insert(schema.movementEquipment).values(equipmentRows);
     }
-
-    const muscleRows = inserted.flatMap(({ id, slug }) => {
-      const entry = bySlug.get(slug)!;
-      return [
-        ...(entry.primaryMuscle
-          ? [{ movementId: id, muscleCode: entry.primaryMuscle, role: MUSCLE_ROLE.primary }]
-          : []),
-        ...entry.secondaryMuscles.map((muscleCode) => ({
-          movementId: id,
-          muscleCode,
-          role: MUSCLE_ROLE.secondary,
-        })),
-      ];
-    });
     if (muscleRows.length > 0) {
       await tx.insert(schema.movementMuscles).values(muscleRows);
     }
-
-    // What already held the other slugs: a catalog row (E2) or a legacy global row. Counts only.
-    const held = unique.length - inserted.length;
-    const catalogPresent =
-      held === 0
-        ? 0
-        : ((
-            await tx
-              .select({ n: sql<number>`count(*)::int` })
-              .from(schema.movements)
-              .where(
-                and(
-                  inArray(
-                    schema.movements.slug,
-                    unique.map((entry) => entry.slug),
-                  ),
-                  movementIsCatalog(),
-                ),
-              )
-          )[0]?.n ?? 0) - inserted.length;
-    return {
-      catalogInserted: inserted.length,
-      catalogPresent,
-      catalogHeldByLegacy: held - catalogPresent,
-      catalogDuplicates,
-    };
+    return counts;
   });
 }
 
@@ -701,8 +927,20 @@ export async function seedFixtures(db: NodePgDatabase<typeof schema>): Promise<{
   return household;
 }
 
+/** Library entries not written, for any reason: 0 on a healthy database (duplicates are the list's own). */
+export function catalogSkippedTotal(counts: CatalogSeedCounts): number {
+  return (
+    counts.catalogHeldByLegacy +
+    counts.catalogSkippedDeleted +
+    counts.catalogSkippedTrackingType +
+    counts.catalogSkippedUnknownCode +
+    counts.catalogSkippedRefused +
+    counts.catalogSkippedGone
+  );
+}
+
 /**
- * The seed's one report line, from its counts (CAT-3 A2-i, spec rule 7, E5), last and in both modes.
+ * The seed's report, from its counts (CAT-3 A2-i, spec rule 7, E5), last and in both modes.
  * 🔴 **Counts only**: it is printed to `migrate.yml`'s world-readable log, and naming a slug a household
  * also holds says what that household typed. Never a slug, never a `name`. `db:verify` captures everything
  * printed to stdout and stderr around the run and asserts it.
@@ -712,11 +950,20 @@ export async function seedFixtures(db: NodePgDatabase<typeof schema>): Promise<{
  * `migrate.yml`, which seeds production on every push to `main`.
  */
 export function reportSeed(counts: SeedCounts): void {
-  if (counts.catalogInserted + counts.catalogPresent + counts.catalogHeldByLegacy > 0) {
+  const skipped = catalogSkippedTotal(counts);
+  if (counts.catalogInserted + counts.catalogUpdated + counts.catalogPresent + skipped > 0) {
     console.log(
-      `seed: catalog: ${counts.catalogInserted} inserted, ${counts.catalogPresent} already present, ` +
-        `${counts.catalogHeldByLegacy} held by a legacy row, ${counts.catalogDuplicates} duplicate(s) ` +
-        'in the list.',
+      `seed: catalog: ${counts.catalogInserted} inserted, ${counts.catalogUpdated} updated ` +
+        `(join rows: ${counts.catalogJoinRowsAdded} added, ${counts.catalogJoinRowsRemoved} removed, ` +
+        `${counts.catalogMuscleRolesChanged} role(s) changed), ${counts.catalogPresent} unchanged, ` +
+        `${counts.catalogDuplicates} duplicate(s) in the list.`,
+    );
+    console.log(
+      `seed: catalog: ${skipped} skipped (${counts.catalogHeldByLegacy} held by a legacy row, ` +
+        `${counts.catalogSkippedDeleted} deleted, ${counts.catalogSkippedTrackingType} with another ` +
+        `tracking type, ${counts.catalogSkippedUnknownCode} with an unknown code, ` +
+        `${counts.catalogSkippedRefused} the database would refuse, ${counts.catalogSkippedGone} gone ` +
+        'before the update).',
     );
   }
   const owned = counts.householdRowsOnSeedSlugs + counts.householdRowsOnCatalogSlugs;

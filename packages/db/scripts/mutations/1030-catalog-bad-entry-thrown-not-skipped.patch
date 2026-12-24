@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/seed.ts b/packages/db/src/seed.ts
+index e4b14dacf..a7d406c4f 100644
+--- a/packages/db/src/seed.ts
++++ b/packages/db/src/seed.ts
+@@ -641,7 +641,7 @@ export async function seedCatalog(
+     const promoted: number[] = [];
+ 
+     for (const entry of bySlug.values()) {
+-      const refusal = entryRefusal(entry, codes);
++      const refusal = null as ReturnType<typeof entryRefusal>;
+       if (refusal) {
+         counts[refusal] += 1;
+         continue;

@@ -14,16 +14,16 @@ lane N's ([catalog-data.md](./catalog-data.md)).
 
 ## What is here
 
-| Object                                         | What it holds                                                                                                                                                           |
-| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `equipment`, `muscles`                         | Codes only, seeded from `EQUIPMENT` and `MUSCLES`. Labels stay in shared code.                                                                                          |
-| `movement_equipment`                           | A movement's required equipment set. Empty set means "no equipment".                                                                                                    |
-| `movement_muscles`                             | One optional primary muscle and any secondaries (`MUSCLE_ROLES`).                                                                                                       |
-| `movements.modality`                           | `MODALITIES`. Set only on a global catalog row; it is what marks one.                                                                                                   |
-| `movementGlobalRowHasPattern` (`schema`)       | The global-row CHECK's predicate, once; `verify.ts` re-adds it at runtime.                                                                                              |
-| `verify/catalog.ts`                            | A1's proofs: one entry point right after `migrate()`, one with the modules; A2-i's writer proofs (one on a fresh database, the rest first in the modules' entry point). |
-| `seedCatalog` (`seed.ts`)                      | The library's one writer (A2-i), called by `seedReference` with the library `seedLibraryOf` names: `CATALOG_MOVEMENTS` in production, `CATALOG_FIXTURE` with fixtures.  |
-| `movementIsCatalog()` (`writers/ownership.ts`) | Rule 2's predicate: global and `modality IS NOT NULL`. Never a slug test.                                                                                               |
+| Object                                         | What it holds                                                                                                                                                                                          |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `equipment`, `muscles`                         | Codes only, seeded from `EQUIPMENT` and `MUSCLES`. Labels stay in shared code.                                                                                                                         |
+| `movement_equipment`                           | A movement's required equipment set. Empty set means "no equipment".                                                                                                                                   |
+| `movement_muscles`                             | One optional primary muscle and any secondaries (`MUSCLE_ROLES`).                                                                                                                                      |
+| `movements.modality`                           | `MODALITIES`. Set only on a global catalog row; it is what marks one.                                                                                                                                  |
+| `movementGlobalRowHasPattern` (`schema`)       | The global-row CHECK's predicate, once; `verify.ts` re-adds it at runtime.                                                                                                                             |
+| `verify/catalog.ts`                            | A1's proofs: one entry point right after `migrate()`, one with the modules; A2-i's writer proofs (one on a fresh database, the rest first in the modules' entry point).                                |
+| `seedCatalog` (`seed.ts`)                      | The library's one writer (A2-i; it also corrects rows since A3), called by `seedReference` with the library `seedLibraryOf` names: `CATALOG_MOVEMENTS` in production, `CATALOG_FIXTURE` with fixtures. |
+| `movementIsCatalog()` (`writers/ownership.ts`) | Rule 2's predicate: global and `modality IS NOT NULL`. Never a slug test.                                                                                                                              |
 
 Since A2-ii production's seed writes `CATALOG_MOVEMENTS` and no legacy rows; since F1-i a fixtures
 database gets `CATALOG_FIXTURE` and no legacy row either ([plan](../plans/cat-3-after-the-fresh-start.md),
@@ -46,16 +46,20 @@ and that read's proofs replace it: `verify/program.ts`'s (b1)–(b3) with mutati
    modality (`movements_household_row_has_no_modality`); the join rows are held by `db:verify` (S4). A
    row with a modality cannot move into a household without clearing it first.
 4. **One primary muscle per movement**, enforced by a partial unique index. It cannot be deferred, so
-   **a role swap demotes first, then promotes, in one transaction**. This binds A3's by-difference
-   write and any `CAT-4` editor.
+   **a role swap demotes first, then promotes, in one transaction**. `seedCatalog` does (mutation
+   `1035`); any `CAT-4` editor must.
 5. **Adding a word reaches the database through the seed alone; removing or renaming one is a
    migration**, because join rows reference the code.
-6. **`seedCatalog` is the one writer of catalog rows and of global join rows.** One transaction; it
-   never touches a row that already holds the slug (E2) or a household's row (E3), never deletes, and
-   keys join rows to its own `RETURNING` ids. **Each insert skips itself when it has nothing to write**
-   (rule 7): drizzle throws on an empty `values()`, and every production push after A2-ii's first has
-   every entry present. S4's "no writer makes a household join row" is held by its proofs and
-   mutation `503`.
+6. **`seedCatalog` is the one writer of catalog rows and of global join rows.** One transaction. Since
+   A3 it also **updates a live catalog row that differs from its entry**, by id, and its join rows by
+   difference (compared as a set; no reader may rely on their order). It never touches a legacy row that
+   holds the slug (E2) or a household's row (E3), never writes the tracking type, `deleted_at` or the
+   owner, never deletes a movement, and keys join rows to ids it read or inserted itself. **It never
+   throws on catalog data** (rule 7): what it cannot write is skipped and counted by reason, and
+   `db:verify` holds that the real library skips nothing on a fresh database. **Each write skips itself
+   when it has nothing to write**: drizzle throws on an empty `values()`. A push that changes no entry
+   writes nothing. S4's "no writer makes a household join row" is held by its proofs and mutations `503`
+   and `1032`.
 7. **The seed's report is counts only** (`SeedCounts`, all numbers; `reportSeed`). `migrate.yml`'s log
    is public, and a slug a household also holds says what that household typed. The proofs capture
    everything printed to stdout and stderr around
@@ -82,8 +86,9 @@ and that read's proofs replace it: `verify/program.ts`'s (b1)–(b3) with mutati
   only library rows; the runbook's entry for a seed that fails on catalog data. The rehearsal on a
   Neon branch is the maintainer's, before the merge (the plan's "Risks, the rehearsal, and rollback").
 - **A fixtures seed checks it owns the database before writing** (`assertSeedOwnsDatabase`, A2-ii D2).
-  The fixture library is global: written into a database the seed does not own and then refused, it
-  would stay, and production's next seed would keep it on a shared slug (E2). Mutation `603`. ⚠️ It
+  The fixture library is global: written into a database the seed does not own and then refused, its
+  own slugs would stay (since A3 production's next seed corrects a shared slug, unless the tracking type
+  differs). Mutation `603`. ⚠️ It
   does not guard production before the fresh start: production's family household still carries the
   seed's `public_id` (erased at R2), so there the check passes, and the URL allowlist is the only guard.
 - **A proof that a catalog write fails as a whole runs on `db`, outside any transaction.**

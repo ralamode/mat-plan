@@ -151,7 +151,7 @@ Index:  FKs + hot path (profile_id, date) equality-first/range-last; partial for
 JSONB:  values stay in fixed typed columns (no EAV). JSONB only for opaque sync/device metadata.
 Migrate: drizzle-kit generate+migrate ONLY (never push in prod); forward-only; never edit applied
         files (CI-enforced since GAP-3 PR 1a — the guard also proves _journal.json is append-only); expand–contract; SET lock_timeout before DDL; NOT NULL via NOT VALID→VALIDATE;
-        seed reference data ON CONFLICT DO NOTHING. Run against DATABASE_URL_UNPOOLED.
+        seed reference data ON CONFLICT DO NOTHING (units and the movement library update rows that differ). Run against DATABASE_URL_UNPOOLED.
 ```
 
 ## Server conventions

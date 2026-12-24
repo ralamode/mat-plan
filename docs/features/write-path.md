@@ -848,6 +848,8 @@ in the [V1-9b plan](../plans/v1-9b-delete-and-restore.md); `delete-and-restore.m
   with it `CATALOG_FIXTURE`, both from `seedLibraryOf`, and no legacy row on either since F1-i. With fixtures,
   `assertSeedOwnsDatabase` runs before any write: the library is global, so a refused run must not
   leave it behind ([plan](../plans/cat-3-a2-ii-seed-switch.md), D1, D2).
+- **Production's seed also updates library rows that differ from their entry** (`CAT-3` A3), and their
+  join rows, by id: never a household's row ([movement-catalog.md](./movement-catalog.md), invariant 6).
 - **The seed also runs over rows an older seed wrote, in CI** (`migrate-upgrade`, `ci.yml`;
   [plan](../plans/td-neon-branch-rehearsal.md), PR 1). The base branch's migrations and fixture seed
   run first, then the head's migrations and production's seed (no fixtures), as `migrate.yml` does on

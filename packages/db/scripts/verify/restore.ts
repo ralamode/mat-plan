@@ -2,11 +2,13 @@ import assert from 'node:assert/strict';
 import { inspect } from 'node:util';
 
 import {
+  type CatalogMovement,
   newId,
   SEED_HOUSEHOLD_PUBLIC_ID,
   SEED_PROFILE_2_PUBLIC_ID,
   uuidSchema,
 } from '@mat-plan/shared';
+import { CATALOG_FIXTURE } from '@mat-plan/shared/catalog/fixture';
 import { eq, sql, type SQL } from 'drizzle-orm';
 
 import { schema } from '../../src/client';
@@ -14,6 +16,7 @@ import { REHEARSAL_DB_HOST } from '../corrections/erasure-gates';
 import { eraseHousehold, HOUSEHOLD_GRAIN } from '../../src/erasure/erase';
 import { graphTableName, HOUSEHOLD_GRAPH, REFERENCE_TABLES } from '../../src/erasure/graph';
 import { type HouseholdScope } from '../../src/scope';
+import { seedCatalog } from '../../src/seed';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
 import {
   copiedColumns,
@@ -45,6 +48,7 @@ import {
 } from '../restore/run';
 import { populateEveryGraphTable } from './erasure';
 import {
+  asDb,
   asOwner,
   asTx,
   db,
@@ -528,12 +532,60 @@ async function verifyRoundTrip(): Promise<void> {
       );
     }, tx);
 
+    // CAT-3 A3: the seed corrects library rows, so a correction shipped inside a hold leaves the held
+    // branch and production on different muscles for one movement. The correction here only demotes the
+    // primary muscle: no insert, so no sequence moves.
+    const [{ slug: globalSlug }] = await tx
+      .select({ slug: schema.movements.slug })
+      .from(schema.movements)
+      .where(eq(schema.movements.id, globalId));
+    const shipped = CATALOG_FIXTURE.find((e) => e.slug === globalSlug);
+    assert.ok(shipped?.primaryMuscle, 'OPS-3 / CAT-3 A3: the referenced movement has a primary');
+    const corrected: CatalogMovement = {
+      ...shipped,
+      primaryMuscle: null,
+      secondaryMuscles: [...shipped.secondaryMuscles, shipped.primaryMuscle],
+    };
+    const seedCorrection = async (sp: VerifyTx) => {
+      const counts = await seedCatalog(asDb(sp), [corrected]);
+      assert.deepEqual(
+        [counts.catalogUpdated, counts.catalogMuscleRolesChanged],
+        [1, 1],
+        'OPS-3 / CAT-3 A3: the seed corrects the referenced movement’s muscle',
+      );
+    };
+    // The remedy's source: a child of the held branch, with the same library seeded into it.
+    let seededExtract!: HouseholdExtract;
+    await rolledBack(async (sp) => {
+      await seedCorrection(sp);
+      seededExtract = await extractOf(sp, publicId);
+    }, tx);
+
     const sequencesBefore = await sequences(tx);
     await eraseHousehold(exec, asOwner(H, 'OPS-3 3: H'), { apply: true, grain: HOUSEHOLD_GRAIN });
     assert.equal(await householdRows(tx, publicId), 0, 'OPS-3 3: the erasure core removed H');
 
     await verifyCopyRefusals(tx, publicId, extract, globalId, fixtureTexts);
     await verifyLedgerEvidence(tx, publicId, extract, fixtureTexts);
+    await rolledBack(async (sp) => {
+      await seedCorrection(sp);
+      await refusalOf(
+        copyHousehold(asTx(sp), extract, clearanceOf(extract)),
+        'a library movement corrected on the target since the hold',
+        fixtureTexts,
+        /movements rows .* name a different row/,
+      );
+      const copied = await copyHousehold(asTx(sp), seededExtract, clearanceOf(seededExtract)).catch(
+        (e: unknown) =>
+          assert.fail(
+            `OPS-3 / CAT-3 A3: once the source is seeded with the same library, the copy succeeds (${(e as Error).message})`,
+          ),
+      );
+      assert.ok(
+        copied.tables.every((t) => t.match),
+        'OPS-3 / CAT-3 A3: …and every copied table matches',
+      );
+    }, tx);
 
     // The target's transaction is the copy's to prepare: unset here, and set by the copy.
     await tx.execute(sql`

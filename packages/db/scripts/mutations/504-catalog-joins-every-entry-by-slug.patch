@@ -1,31 +1,27 @@
 diff --git a/packages/db/src/seed.ts b/packages/db/src/seed.ts
-index 097b6576..0e93a389 100644
+index e4b14da..e60181a 100644
 --- a/packages/db/src/seed.ts
 +++ b/packages/db/src/seed.ts
-@@ -469,15 +469,24 @@ export async function seedCatalog(
-       )
-       .onConflictDoNothing({ target: schema.movements.slug, where: movementIsGlobal() })
-       .returning({ id: schema.movements.id, slug: schema.movements.slug });
+@@ -755,6 +755,22 @@ export async function seedCatalog(
+       counts.catalogHeldByLegacy = toInsert.length - inserted.length;
+     }
+ 
 +    const linked = await tx
 +      .select({ id: schema.movements.id, slug: schema.movements.slug })
 +      .from(schema.movements)
-+      .where(
-+        and(
-+          inArray(schema.movements.slug, unique.map((e) => e.slug)),
-+          movementIsGlobal(),
-+        ),
-+      );
- 
--    const equipmentRows = inserted.flatMap(({ id, slug }) =>
-+    const equipmentRows = linked.flatMap(({ id, slug }) =>
-       bySlug.get(slug)!.equipment.map((equipmentCode) => ({ movementId: id, equipmentCode })),
-     );
-     if (equipmentRows.length > 0) {
-       await tx.insert(schema.movementEquipment).values(equipmentRows);
-     }
- 
--    const muscleRows = inserted.flatMap(({ id, slug }) => {
-+    const muscleRows = linked.flatMap(({ id, slug }) => {
-       const entry = bySlug.get(slug)!;
-       return [
-         ...(entry.primaryMuscle
++      .where(and(inArray(schema.movements.slug, [...bySlug.keys()]), movementIsGlobal()));
++    equipmentRows.length = 0;
++    muscleRows.length = 0;
++    for (const { id, slug } of linked) {
++      const entry = bySlug.get(slug)!;
++      for (const equipmentCode of entry.equipment) {
++        equipmentRows.push({ movementId: id, equipmentCode });
++      }
++      for (const [muscleCode, role] of muscleRolesOf(entry)) {
++        muscleRows.push({ movementId: id, muscleCode, role });
++      }
++    }
++
+     // Removals and the demotion first: they free the one-primary slot the rest may need.
+     if (equipmentGone.length > 0) {
+       await tx
