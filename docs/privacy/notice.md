@@ -338,8 +338,9 @@ because nothing about it is held on your phone. Things worth saying plainly:
 There is still **no way to permanently remove one single logged item on demand**: the finest grain for
 removing logs is an athlete. Ask, and that is done. (One program, workout or typed item can be removed
 on request.) If a person's name was typed as a movement and your logs hold it, renaming the
-movement in the app changes what the app shows, not the name your logs hold. Ask, and it can
-be replaced with a neutral name on that movement and on your group's logs; the logs themselves stay.
+movement in the app changes what the app shows, not the name your logs hold. An admin of your group
+can ask, and it can be replaced with a neutral name on that movement and on your group's logs; the
+logs themselves stay.
 It is not done, and we tell you why, if the same words were also typed into a note or label on those
 logs, or if the new name is already in use.
 
@@ -543,8 +544,9 @@ the steps below stay in place:
   the list is stored as your group's own, and it is deleted with your group. Each log
   keeps the name the movement had when it was logged. If your group renames one, the app and the
   export use the current name; the old name stays on the log, and is in a full copy but not in the
-  export. Ask, and it is replaced on your group's logs, as the deletion section above says. No other
-  group sees it, with one exception: if, through a fault in the app, another group's records
+  export. An admin of your group can ask us to replace it
+  on your group's logs; "How long we keep it" above says how, and when we can't. No other group sees a
+  name you typed, with one exception: if, through a fault in the app, another group's records
   use one of those names, that group may keep the name, so its records still read. We tell you
   before we start deleting your group; the name may stay even if you then cancel. Nothing else you wrote goes with it. Please type only the name of an exercise there, **never a person's name or
   anything personal.**
@@ -606,7 +608,7 @@ the fresh start, covering every re-review above.
 **2026-12-21:** the notice now says "group" and "admin" where it said "household" and "owner", as the app's screens do. Nothing about what is stored, who can see it, how long it is kept or who may ask changed. The other dated lines in this section and the change history below keep the words they were written in.
 **2026-12-23:** re-reviewed against the setup screen asking for the 13+ statement: the setup screen now makes a group only with the tick, and which version was ticked, and when, is stored in the two fields that were already there for it. No new kind of information is stored.
 **2026-12-23:** re-reviewed against the setup screen going live: an invited adult now types the group's name, which no screen shows, the export leaves out and only we can change; and a refused setup, or a failed check with Clerk, sends Sentry a report with one fixed word.
-**2026-12-24:** re-reviewed against renaming a movement your group added: any signed-in member can do it, past days and new exports then use the new name, and the old name stays on what was already logged until you ask us to replace it. A refused rename can send Sentry that movement's id. No new kind of information is stored.
+**2026-12-24:** re-reviewed against renaming a movement your group added: any signed-in member can do it, past days and new exports then use the new name, and the old name stays on what was already logged, where an admin can ask us to replace it. A refused rename can send Sentry that movement's id. No new kind of information is stored.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
@@ -622,7 +624,7 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
 - **Anyone in your group can now rename a movement the group added.** Past days and new exports use
   the new name.
 - **The old name is not erased by a rename.** It stays on what was already logged, and in a full
-  copy, until you ask us to replace it.
+  copy. An admin of your group can ask us to replace it.
 
 ## What changed on 23 December 2026
 

@@ -2320,7 +2320,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ": the finest grain for\nremoving logs is an athlete. Ask, and that is done. (One program, workout or typed item can be removed\non request.) If a person's name was typed as a movement and your logs hold it, renaming the\nmovement in the app changes what the app shows, not the name your logs hold. Ask, and it can\nbe replaced with a neutral name on that movement and on your group's logs; the logs themselves stay.\nIt is not done, and we tell you why, if the same words were also typed into a note or label on those\nlogs, or if the new name is already in use."
+        "text": ": the finest grain for\nremoving logs is an athlete. Ask, and that is done. (One program, workout or typed item can be removed\non request.) If a person's name was typed as a movement and your logs hold it, renaming the\nmovement in the app changes what the app shows, not the name your logs hold. An admin of your group\ncan ask, and it can be replaced with a neutral name on that movement and on your group's logs; the\nlogs themselves stay.\nIt is not done, and we tell you why, if the same words were also typed into a note or label on those\nlogs, or if the new name is already in use."
       }
     ]
   },
@@ -3194,7 +3194,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " Every name the app supplies is written by the project. The other names in your\nlist were typed in your group (with the one exception below): a name that is not already in\nthe list is stored as your group's own, and it is deleted with your group. Each log\nkeeps the name the movement had when it was logged. If your group renames one, the app and the\nexport use the current name; the old name stays on the log, and is in a full copy but not in the\nexport. Ask, and it is replaced on your group's logs, as the deletion section above says. No other\ngroup sees it, with one exception: if, through a fault in the app, another group's records\nuse one of those names, that group may keep the name, so its records still read. We tell you\nbefore we start deleting your group; the name may stay even if you then cancel. Nothing else you wrote goes with it. Please type only the name of an exercise there, "
+              "text": " Every name the app supplies is written by the project. The other names in your\nlist were typed in your group (with the one exception below): a name that is not already in\nthe list is stored as your group's own, and it is deleted with your group. Each log\nkeeps the name the movement had when it was logged. If your group renames one, the app and the\nexport use the current name; the old name stays on the log, and is in a full copy but not in the\nexport. An admin of your group can ask us to replace it\non your group's logs; \"How long we keep it\" above says how, and when we can't. No other group sees a\nname you typed, with one exception: if, through a fault in the app, another group's records\nuse one of those names, that group may keep the name, so its records still read. We tell you\nbefore we start deleting your group; the name may stay even if you then cancel. Nothing else you wrote goes with it. Please type only the name of an exercise there, "
             },
             {
               "k": "strong",
@@ -3829,7 +3829,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " re-reviewed against renaming a movement your group added: any signed-in member can do it, past days and new exports then use the new name, and the old name stays on what was already logged until you ask us to replace it. A refused rename can send Sentry that movement's id. No new kind of information is stored.\n"
+        "text": " re-reviewed against renaming a movement your group added: any signed-in member can do it, past days and new exports then use the new name, and the old name stays on what was already logged, where an admin can ask us to replace it. A refused rename can send Sentry that movement's id. No new kind of information is stored.\n"
       },
       {
         "k": "strong",
@@ -3938,7 +3938,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " It stays on what was already logged, and in a full\ncopy, until you ask us to replace it."
+              "text": " It stays on what was already logged, and in a full\ncopy. An admin of your group can ask us to replace it."
             }
           ]
         }

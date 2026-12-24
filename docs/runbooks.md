@@ -1421,7 +1421,8 @@ dormant, a `claude-code-action` bump doesn't need step 6's re-read; activation d
 ## A cross-household scope miss (the TEN-1 alert)
 
 **What fired.** A Sentry event `profile scope miss: cross_household`, or since FAM-1 the same
-message for a `program`, a `workout` or a `prescription` (the table below). The server was asked for
+message for a `program`, a `workout`, a `prescription` or, since `MOV-1`, a `movement` (the table
+below). The server was asked for
 a `public_id` that **exists**, but not in the household the request resolved to. The caller got
 a 404 (page / export handler) or the shared `No profile found…` envelope (a Server Action) — ADR 0006
 → "What a wrong-household request returns". Nothing leaked; this is the signal that the refusal
@@ -1440,7 +1441,8 @@ is its own Sentry issue:
 | `movement scope miss: cross_household`     | an exercise's, on the rename screen                | `movement`     | `resolve_movement`     |
 
 All five carry the tag `scope_outcome: cross_household`. The program builder's pages and actions and
-the day page's row actions call it since FAM-1 steps 7a and 12b; on a day, a ✓ reports a workout or
+the day page's row actions call it since FAM-1 steps 7a and 12b, and the rename screen's action
+since `MOV-1`; on a day, a ✓ reports a workout or
 a prescription id, at most one event per refused ✓.
 
 For every kind but a profile, `cross_household` means exactly **"a live row with this id exists in a
@@ -3662,11 +3664,11 @@ Offer the export (step 1) to each athlete listed.
 
 Then offer, as the default, the change that touches nobody's data:
 
-| Target    | The alternative, offered first                                                                                                                        |
-| --------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A program | Rename it, or take every athlete off it (the app's take off): it stays, and so does who was on it                                                     |
-| A workout | Rename it, or take it off the week: it stays in the program, and its logs keep their link                                                             |
-| An item   | Rename it, and if a log names it, have the name replaced on those logs too (below, Q12): the logs, sets and numbers stay; only the typed text changes |
+| Target    | The alternative, offered first                                                                                                                                                                                |
+| --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A program | Rename it, or take every athlete off it (the app's take off): it stays, and so does who was on it                                                                                                             |
+| A workout | Rename it, or take it off the week: it stays in the program, and its logs keep their link                                                                                                                     |
+| An item   | Rename it (any member can, in Group settings → Your custom items), and if a log names it, have the name replaced on those logs too (below, Q12): the logs, sets and numbers stay; only the typed text changes |
 
 **Remove only if the requester, told who, explicitly accepts changing those athletes' data.** If they
 pick the alternative or withdraw, nothing is removed, and **the ledger entry is deleted then**. A
@@ -4036,7 +4038,9 @@ one spelling:
     item picker for this household, without saving, and refuse any name it offers as an existing item.
 - **Already renamed in the app?** The app's rename (`MOV-1`) changes the item and no log. The item's
   current name may be `:new` only if it passes every check above and differs from each other logged
-  spelling by more than case or spacing. The stop below leaves only `:new` out of the words it searches
+  spelling by more than case or spacing. In the picker check, the item itself is offered under its
+  current name: that one offer is not a refusal, any other is. The stop below leaves only `:new` out
+  of the words it searches
   for; a current name that is not chosen is searched like the rest.
 - **psql history:** `:old` is the text being removed. Run this session with `PSQL_HISTORY=/dev/null`,
   so it does not land in `~/.psql_history`.
