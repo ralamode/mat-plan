@@ -218,7 +218,8 @@ test('the Copy dialog meets the a11y bar at 360px', async ({ page }) => {
     true,
   );
   await resizeTo(page, { width: 195, height: 422 });
-  // Polled: the sheet moves up as the page gets shorter, and it can move between the two reads.
+  // Polled: on the visual viewport's resize event the sheet shortens and, below 480px of height, its
+  // footer stops being pinned. That can land between the two reads.
   await expect
     .poll(
       async () => {
@@ -332,7 +333,7 @@ test('Move a day meets the a11y bar at 360px: its rows and its sheet (Beta 1 spe
   expect(n && t && t.y >= n.y + n.height, 'Move a day sits under the name at 360px').toBe(true);
   await expectNoHorizontalOverflow(page, 'Who’s on it with Move a day');
   // At 200% zoom on a 390px phone (195 CSS px) the two buttons wrap rather than overflow.
-  await page.setViewportSize({ width: 195, height: 422 });
+  await resizeTo(page, { width: 195, height: 422 });
   await expectNoHorizontalOverflow(page, 'Who’s on it with Move a day at 195px');
   await page.setViewportSize(NARROW_VIEWPORT);
 
@@ -427,7 +428,7 @@ test('the bar with Move back meets the a11y bar at 360px and 195px (Beta 1 spec 
   );
 
   // 200% zoom on a 390px phone: the button stacks under the line, and the bar grows over nothing.
-  await page.setViewportSize({ width: 195, height: 422 });
+  await resizeTo(page, { width: 195, height: 422 });
   await expectNoHorizontalOverflow(page, 'the bar with Move back at 195px');
   // Polled: the bar moves up with the page's bottom edge, and it can move between the two reads.
   await expect
