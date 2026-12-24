@@ -1,4 +1,5 @@
 import {
+  addDays,
   emptyWeek,
   MAX_DAY_SLOTS,
   MAX_PROGRAM_WORKOUTS,
@@ -11,15 +12,21 @@ import { describe, expect, it } from 'vitest';
 
 import {
   athleteHint,
+  checkWeightText,
   cleanName,
   copiedFromText,
   copyRefusal,
   dayFullLabel,
   dayFullText,
   dayIsFull,
+  FAR_WEIGHT_COPY,
+  farLastText,
+  forItemLabel,
   ITEM_PICKER_COPY,
+  keepWeightText,
   nameRefusal,
   newItemRefusal,
+  noHistoryText,
   programFullText,
   programIsFull,
   saveRefusal,
@@ -28,6 +35,7 @@ import {
   takenOffText,
   usedByText,
   weekRefusal,
+  weightsToCheckText,
   workoutSummary,
 } from './builder-text';
 
@@ -178,5 +186,58 @@ describe('the workout editor’s caps (FAM-1 7b-ii): its own words for limit_rea
       expect(saveRefusal(reason)).not.toMatch(/is full/);
       expect(newItemRefusal(reason).footer ?? '').not.toMatch(/custom items/);
     }
+  });
+});
+
+describe('the far-weight note’s words (chunk 9 plan P8)', () => {
+  const today = '2026-12-23';
+
+  it('says the number, each athlete’s last with its day, who has nothing, and who gets it', () => {
+    expect(checkWeightText(200, 'lb')).toBe('Check the number: 200\u00a0lb is far above:');
+    expect(
+      farLastText(
+        { name: 'Athlete One', last: { value: 25, unit: 'lb', day: '2026-12-22' } },
+        'lb',
+        today,
+      ),
+    ).toBe('Athlete One’s last, 25\u00a0lb on Dec 22');
+    // Another unit: their weight first, the prescribed unit's in brackets.
+    expect(
+      farLastText(
+        {
+          name: 'Athlete Two',
+          last: { value: 10, unit: 'kg', day: '2026-11-11', inTargetUnit: 22 },
+        },
+        'lb',
+        today,
+      ),
+    ).toBe('Athlete Two’s last, 10\u00a0kg (22\u00a0lb) on Nov 11');
+    expect(noHistoryText(['Athlete Two'])).toBe('Nothing to compare with yet: Athlete Two.');
+    expect(noHistoryText(['A', 'B'])).toBe('Nothing to compare with yet: A and B.');
+    expect(noHistoryText(['A', 'B', 'C'])).toBe('Nothing to compare with yet: A, B, and C.');
+    expect(FAR_WEIGHT_COPY.everyone).toBe('Everyone on this program gets this number.');
+  });
+
+  it('the buttons: visible words, then the item in the name', () => {
+    expect(FAR_WEIGHT_COPY.fixNumber).toBe('Fix the number');
+    expect(keepWeightText(22.5, 'kg')).toBe('Keep 22.5\u00a0kg');
+    expect(forItemLabel(keepWeightText(200, 'lb'), 'DB bench press')).toBe(
+      'Keep 200\u00a0lb for DB bench press',
+    );
+  });
+
+  it('the save bar: the count left, then what finishes it', () => {
+    expect(weightsToCheckText(1)).toBe('Not saved yet. 1 weight to check.');
+    expect(weightsToCheckText(2)).toBe('Not saved yet. 2 weights to check.');
+    expect(FAR_WEIGHT_COPY.pressSaveToFinish).toBe('Not saved yet. Press Save to finish.');
+  });
+
+  it('a day carries its year from 300 days back, whichever calendar year it falls in', () => {
+    const line = (day: string, on: string) =>
+      farLastText({ name: 'Athlete One', last: { value: 25, unit: 'lb', day } }, 'lb', on);
+    expect(line(addDays(today, -299), today)).toMatch(/ on Feb 27$/);
+    expect(line(addDays(today, -300), today)).toMatch(/ on Feb 26, 2026$/);
+    // A week back across New Year: no year.
+    expect(line('2026-12-28', '2027-01-04')).toMatch(/ on Dec 28$/);
   });
 });

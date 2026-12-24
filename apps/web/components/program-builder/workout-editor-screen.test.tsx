@@ -169,11 +169,12 @@ describe('WorkoutEditorScreen (FAM-1 8)', () => {
     ]);
   });
 
-  it('Save sends the draft as loaded and opens the program page', async () => {
+  it('Save sends the draft as loaded, with an empty kept list, and opens the program page', async () => {
     const all = editor();
     save();
     await waitFor(() => expect(replace).toHaveBeenCalledWith(BACK));
-    expect(all.saveWorkout).toHaveBeenCalledWith(heavyADraft);
+    // The list is always sent, `[]` on the first Save: a save without it is not checked (P8, R19).
+    expect(vi.mocked(all.saveWorkout).mock.calls).toEqual([[{ ...heavyADraft, keptWeights: [] }]]);
   });
 
   it('🔴 a Save leaves the program page its message, once, for that program only (focus after Save)', async () => {
