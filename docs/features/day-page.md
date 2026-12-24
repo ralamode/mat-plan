@@ -796,6 +796,8 @@ or its ✓'s name changes them there, once. The builder's steps a day-page journ
 `createProgram`, `copyOntoEveryWeekday`, `putOnFromToday`) are there too since FAM-1 15c: the
 Program order journey in `e2e/day-page.spec.ts` builds its own two programs and athlete, never the
 fixture world's, so a reorder never changes what another spec reads.
+A test that keeps a loading page on screen while it looks at it holds the request with
+`holdNavigation(page, path)` in `e2e/contexts.ts`, never its own `page.route`.
 A test that acts on a workout finished in its fixture opens it first: `openFolded()` in
 `day-test-utils.tsx` for component tests, `openCollapsed(region, name)` in `e2e/steps.ts` for e2e
 (12c-iii), since such a workout arrives as one line. A refused write's message also counts as busy
