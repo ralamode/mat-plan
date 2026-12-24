@@ -425,6 +425,7 @@ describe('SetupScreen — a save that fails', () => {
   it('scrolls to what has focus last, so the message never pushes it off screen', async () => {
     const { answer } = held();
     const calls = watchScroll(ON_SCREEN);
+    box().getBoundingClientRect = () => ({ top: 0, bottom: window.innerHeight }) as DOMRect;
     send();
     box().focus();
     fireEvent.click(box());
@@ -434,6 +435,67 @@ describe('SetupScreen — a save that fails', () => {
       [callout(), NEAREST],
       [box(), NEAREST],
     ]);
+  });
+
+  it.each([
+    ['above the screen', { top: -44, bottom: -20 }],
+    ['partly above it', { top: -20, bottom: 24 }],
+    ['partly below it', { top: window.innerHeight - 20, bottom: window.innerHeight + 24 }],
+  ])('with what has focus %s, scrolls to the message and does not scroll back', async (_w, at) => {
+    const { answer } = held();
+    const calls = watchScroll(ON_SCREEN);
+    const link = screen.getByRole('link', { name: PRIVACY_LINK_LABEL });
+    link.getBoundingClientRect = () => at as DOMRect;
+    send();
+    link.focus();
+    await answer();
+    expect(document.activeElement).toBe(link);
+    expect(calls).toEqual([[callout(), NEAREST]]);
+  });
+
+  it.each([
+    ['above', { top: -0.4, bottom: 43.6 }],
+    ['below', { top: window.innerHeight - 43.6, bottom: window.innerHeight + 0.4 }],
+  ])('a fraction of a pixel off the screen, %s, still counts as on it', async (_w, at) => {
+    const { answer } = held();
+    const calls = watchScroll(ON_SCREEN);
+    const link = screen.getByRole('link', { name: PRIVACY_LINK_LABEL });
+    link.getBoundingClientRect = () => at as DOMRect;
+    send();
+    link.focus();
+    await answer();
+    expect(calls).toEqual([
+      [callout(), NEAREST],
+      [link, NEAREST],
+    ]);
+  });
+
+  it('keeps what has focus below Create in view, though the message pushes it off screen', async () => {
+    // As the page's Sign out, under this form.
+    const below = document.createElement('button');
+    document.body.append(below);
+    try {
+      const { answer } = held();
+      const calls = watchScroll(ON_SCREEN);
+      below.getBoundingClientRect = () => {
+        const pushed = screen.queryByRole('group', { name: COPY.retry }) ? 80 : 0;
+        return {
+          top: window.innerHeight - 44 + pushed,
+          bottom: window.innerHeight + pushed,
+        } as DOMRect;
+      };
+      send();
+      below.focus();
+      await answer();
+      expect(below.getBoundingClientRect().bottom).toBe(window.innerHeight + 80);
+      expect(document.activeElement).toBe(below);
+      expect(calls).toEqual([
+        [callout(), NEAREST],
+        [below, NEAREST],
+      ]);
+    } finally {
+      below.remove();
+    }
   });
 
   it('a repeat failure with focus still on the message scrolls to it once', async () => {
