@@ -315,8 +315,8 @@ flowchart TD
     `newItem` stops the household's own items at `MAX_HOUSEHOLD_ITEMS` (counted as the picker lists
     them, through the shared `householdItemsFull`, so the library and an item a catalog row shadows
     never count),
-    under a transaction-scoped advisory lock keyed on the household (`ADVISORY_LOCK.householdItems` in `writers/locks.ts`, reached through
-    `householdRowIs`, so the tenant id is not unwrapped here): two adds at once count one after the
+    under a transaction-scoped advisory lock keyed on the household (`lockHouseholdItems` in `writers/household-items.ts`, which a rename of
+    an item takes too; reached through `householdRowIs`, so the tenant id is not unwrapped): two adds at once count one after the
     other, and a wait on it ends after `LOCK_TIMEOUT` (`setLocalLockTimeout`, set first in the
     same transaction, so it bounds every later lock wait there too) rather than queueing behind a
     stuck holder. **The lock's read takes the household row `FOR KEY SHARE`**, so an erasure mid-call

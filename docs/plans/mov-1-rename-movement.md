@@ -1,5 +1,11 @@
 # MOV-1 — a household renames its own mis-typed movement
 
+> ⚠️ **2026-12-24: [Beta 1 G1b chunk 8](./beta1-g1b-chunk-8-catalog.md) § "PRs 8.5 and 8.6" updates this
+> plan and wins where the two differ.** It is built as two PRs: 8.5 (the writer and the reads) and 8.6
+> (the screen). D5 is replaced: the rename runs in one transaction, under the lock `newItem` takes.
+> 8.5 also adds two refusals to the result, `invalid` and `retry`, so the action can answer every case
+> with one type.
+
 > Backlog: [MOV-1](../plan.md) (filed since this plan was written; it said "unfiled" until
 > 2026-12-09) · Spec:
 > [crud-1-fix-it-yourself.md](../specs/crud-1-fix-it-yourself.md) chunk C4r · Milestone:
