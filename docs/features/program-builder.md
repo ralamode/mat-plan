@@ -323,6 +323,8 @@ flowchart LR
     - **"+ Add"**: the workout has no default unless one alone is not on that day; days that have
       the chosen workout show ticked and inactive ("has it"), and the message names the days that
       took it and the days skipped, Monday first.
+      With no new day ticked, Add says so in an alert (a new one each time) and focuses the first
+      day that can be ticked, or the first day when none can.
     - **The page's status line is a bar pinned to the bottom of the screen**, for Rename, Take off
       and the week alike, one line tall from the first paint ("Changes save as you make them." until
       a message), so it never appears, or blinks away, over what was just tapped. A moved control is
