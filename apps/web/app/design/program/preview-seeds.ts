@@ -1,5 +1,11 @@
 import { QUANTITY_SLOT, SETUP_REFUSAL } from '@mat-plan/shared';
-import { fixtureIds, heavyADraft, type FixtureItemKey } from '@mat-plan/shared/program/fixtures';
+import {
+  FIXTURE_ITEMS,
+  fixtureIds,
+  heavyADraft,
+  starterStandIn,
+  type FixtureItemKey,
+} from '@mat-plan/shared/program/fixtures';
 
 import type { FakeLoggedWeight, FakeProgramState, FakeSetupState, FakeStarterState } from './fakes';
 
@@ -72,8 +78,8 @@ const logged = (
  * never logged a Goblet squat, so 200 lb there and on the DB bench press shows every line a note has
  * (`SAVE_WORKOUT_RESULTS.checkWeights`). **Adult One is for Put on** (R20): not on the Family program,
  * with a light DB bench press logged and no Goblet squat, so starting them asks about both
- * (`PUT_ON_RESULTS.checkWeights`). ⚠️ Only Heavy A's weights are here, so the preview's Put on asks
- * about no other workout's, a copied program's included.
+ * (`PUT_ON_RESULTS.checkWeights`). ⚠️ Only Heavy A's weights are here, so Put on asks about no other
+ * workout's: the long list is `LONG_LIST_WEIGHTS`, on another program.
  */
 export const EDITOR_WEIGHTS: NonNullable<FakeProgramState['weights']> = {
   stored: [heavyADraft],
@@ -84,4 +90,41 @@ export const EDITOR_WEIGHTS: NonNullable<FakeProgramState['weights']> = {
     logged('a1', 'goblet', '2026-11-13', 30, 'lb'),
     logged('a3', 'dbbench', '2026-11-13', 10, 'lb'),
   ],
+};
+
+/** The lifts every workout prescribes in `LONG_LIST_WEIGHTS`: the first two have been logged. */
+const LONG_LIST_LIFTS = ['dbbench', 'goblet', 'pushpress', 'splitsq'] as const;
+
+/** One weighted card of the long list: Heavy A's first, as another lift at 200 lb. */
+const heavyCard = (key: (typeof LONG_LIST_LIFTS)[number], workout: number) => {
+  const itemPublicId = fixtureIds.item(key);
+  const [card] = heavyADraft.items;
+  return {
+    ...card!,
+    prescriptionClientId: fixtureIds.prescriptionClient(`w${9401 + workout}`, key),
+    itemPublicId,
+    itemName: FIXTURE_ITEMS.find((item) => item.itemPublicId === itemPublicId)!.name,
+    quantities: card!.quantities.map((quantity) => ({ ...quantity, value: 200 })),
+    superset: null,
+    restAfter: null,
+  };
+};
+
+/**
+ * **A long list for Put on to ask about** (chunk 9 plan R20), on the `starter-stand-in` program:
+ * nobody is on it, so several people can be started at once. Each of its four workouts prescribes
+ * the four lifts above at 200 lb, so starting Athlete One and Athlete Two asks about sixteen weights,
+ * with far and never-logged lines for both. ⚠️ Made up to fill a screen: the program's page still
+ * counts its own fixture's items, which these are not.
+ */
+export const LONG_LIST_WEIGHTS: NonNullable<FakeProgramState['weights']> = {
+  stored: starterStandIn.workouts.map(({ workoutPublicId, name }, workout) => ({
+    ...heavyADraft,
+    programPublicId: starterStandIn.programPublicId,
+    workoutClientId: fixtureIds.workoutClient(`w${9401 + workout}`),
+    workoutPublicId,
+    name,
+    items: LONG_LIST_LIFTS.map((key) => heavyCard(key, workout)),
+  })),
+  logged: EDITOR_WEIGHTS.logged,
 };
