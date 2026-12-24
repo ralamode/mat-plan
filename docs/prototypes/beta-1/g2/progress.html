@@ -1183,8 +1183,8 @@
         <li>
           <strong>Two people writing the same note.</strong> The spec says the last save wins, so a
           note someone else just saved is replaced with no word, and that note is gone. Recommended:
-          show the note that is there now and ask before replacing it, which changes the spec. Or:
-          keep the spec's rule.
+          show the note that is there now and ask before replacing it, or before bringing back one
+          they removed, which changes the spec. Or: keep the spec's rule.
         </li>
       </ol>
       <h2>Not shown here, and whose it is</h2>
@@ -1527,7 +1527,7 @@
           'note-gone',
           'Refused: the workout has nothing logged now',
           'gone',
-          'Another phone un-ticked the only set while this was being typed. The set shows as it is now, the line says what happened, and the text stays.',
+          'The only set was un-ticked elsewhere while this was being typed. The set shows as it is now. The server can’t say who did it or where, so the line doesn’t guess. The text stays.',
         ],
         [
           'note-replaced',
@@ -2043,7 +2043,7 @@
             mode === 'failed'
               ? 'Couldn’t confirm this saved. What you typed is still here. Check the connection and try again.'
               : mode === 'gone'
-                ? 'Not saved. Set 1 was un-ticked on another phone, so nothing is logged in this workout now. Tick a set, then save. What you typed is still here.'
+                ? 'Not saved. Nothing is logged in this workout now. Tick a set, then save. What you typed is still here.'
                 : '';
           const had = mode === 'change' || ui.changing;
           return `<form class="stack-1" id="note-form">
@@ -2086,7 +2086,7 @@
           name: 'Goblet squat',
           rx: '3 × 8',
           last: 'lt',
-          lastNote: LAST.squat.parts[0].note,
+          lastNote: (LAST[st.sheet] ?? LAST.squat).parts?.[0].note,
           more: true,
           open: ['more', 'more-has', 'blocked', ...WRITING].includes(mode),
           rows:
@@ -2181,7 +2181,8 @@
       }
 
       /* ── the sheet ── */
-      const hasNote = () => ['saved', 'more-has', 'change', 'remove'].includes(behind().note);
+      const hasNote = () =>
+        ['saved', 'more-has', 'change', 'remove', 'replaced'].includes(behind().note);
       function sheet(st) {
         const wrap = (title, body, label) =>
           `<div class="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-h">
@@ -2388,7 +2389,7 @@
           const next = STATES.find((s) => s.id === t.dataset.go);
           const cur = STATES[current];
           if (next.sheet && !cur.sheet) under = cur.id;
-          if (!next.sheet && !cur.sheet && WRITING.includes(cur.note) && unsaved()) {
+          if (!next.sheet && !cur.sheet && [...WRITING, 'remove'].includes(cur.note) && unsaved()) {
             ui.changing = cur.note === 'change' || ui.changing;
             ui.leaving = next.id;
             return go('note-discard', 'discard-q', true);
