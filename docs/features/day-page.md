@@ -364,6 +364,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     ungrouped cards are keyed in one list (`flatMap` in `workout-card.tsx`), a superset's box by its group.
     ⚠️ Except a pair that loses one: the other moves out of the box and is remounted. Nothing is announced: the
     focused button says it. The region keeps the bare name in both states.
+    **A removed item is keyed by the logged entries it has held this visit, never by its movement**
+    (`removedSoFar`): one movement can be removed twice in a day, and two items on one key kept the day from
+    opening. Un-ticking its first set must not change its key.
     **Bodyweight and Life** (PR 2) fold through `CollapsibleSection`, which keys itself on athlete
     and day (the page does not remount on a change of day): Bodyweight with exactly one weight,
     Life with every shown item logged, on a writable day. Their busy is `useSectionBusy`: the amend

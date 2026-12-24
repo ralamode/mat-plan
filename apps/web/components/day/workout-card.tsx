@@ -18,7 +18,7 @@ import { ItemCard } from './item-card';
 import { ON_BAND_SURFACE_CLASS } from './row-parts';
 import { useDay } from './day-context';
 import { useCollapse } from './use-collapse';
-import { itemKeyOf } from './use-row';
+import { cardKeyOf } from './use-row';
 import { WorkoutOccurrenceContext } from './workout-occurrence';
 
 /**
@@ -122,7 +122,7 @@ export const WorkoutCard = memo(function WorkoutCard({
         ? DAY_COPY.doneMark
         : DAY_COPY.progress(done, total);
   const items = useItemsShownThisVisit(workout);
-  const labels = supersetLabels(items);
+  const labels = supersetLabels(items.map(({ item }) => item));
   const started = useStarted(workout, stored, saving);
   const movedHereId = `${headingId}-moved`;
   const movedHere = workout.moved
@@ -266,11 +266,11 @@ export const WorkoutCard = memo(function WorkoutCard({
           {/* `flatMap`, so every card is keyed in this one list: a nested array is keyed by its place,
               and an item removed above would then remount every card after it. */}
           {groupsOf(items).flatMap((group, place, groups) => {
-            const cards = group.map(({ item, index }) => (
+            const cards = group.map(({ key, item, index }) => (
               <ItemCard
-                key={itemKeyOf(item)}
+                key={key}
                 workout={workout}
-                workoutKey={workoutKey}
+                cardKey={cardKeyOf(workoutKey, key)}
                 item={item}
                 label={labels[index] ?? null}
                 cardRef={cardRef}
@@ -327,13 +327,13 @@ function headingLabel(workout: Pick<DayWorkout, 'label' | 'name'>, programName: 
 }
 
 /** The items in runs: neighbouring items of one superset group together, every other item alone. */
-function groupsOf(items: readonly DayItem[]): Array<Array<{ item: DayItem; index: number }>> {
-  const out: Array<Array<{ item: DayItem; index: number }>> = [];
-  items.forEach((item, index) => {
+function groupsOf(items: readonly ShownItem[]): Array<Array<ShownItem & { index: number }>> {
+  const out: Array<Array<ShownItem & { index: number }>> = [];
+  items.forEach(({ key, item }, index) => {
     const last = out.at(-1);
     const group = item.superset?.group;
-    if (group && last && last[0]!.item.superset?.group === group) last.push({ item, index });
-    else out.push([{ item, index }]);
+    if (group && last && last[0]!.item.superset?.group === group) last.push({ key, item, index });
+    else out.push([{ key, item, index }]);
   });
   return out;
 }
@@ -343,29 +343,77 @@ export function supersetLetterOf(label: string): string {
   return label.replace(/\d+$/, '');
 }
 
+/** An item as the workout shows it, with its key there (`cardKeyOf`). */
+type ShownItem = { key: string; item: DayItem };
+
+/** A removed item shown this visit: as the data last listed it, and every entry it was seen holding. */
+type RemovedItem = ShownItem & { entries: ReadonlySet<string> };
+
+const entriesOf = (item: DayItem) =>
+  item.rows.flatMap((row) => (row.logged ? [row.logged.entryPublicId] : []));
+
+/**
+ * The removed items seen so far, brought up to date with the page's. **A removed item is known by its
+ * logged entries**, all the data has to tell it by: its prescription's id is gone, and one movement
+ * can be removed twice in a day (removed, added back, logged, removed again). An entry keeps its id
+ * when it is un-ticked and ticked back, so the item keeps its first key whichever of its sets goes.
+ */
+function removedSoFar(
+  before: readonly RemovedItem[],
+  items: readonly DayItem[],
+): readonly RemovedItem[] {
+  let after = [...before];
+  for (const item of items) {
+    if (item.prescriptionPublicId !== null) continue;
+    const entries = entriesOf(item);
+    // Usually none or one. Two that turn out to be one item (another phone ticked back a set this
+    // page had not seen, or a purge) become one: a leftover would come back as a card of its own.
+    const same = after.filter((r) => entries.some((id) => r.entries.has(id)));
+    const now = {
+      key: same[0]?.key ?? `removed:${entries[0] ?? item.itemPublicId}`,
+      item,
+      entries: new Set([...same.flatMap((r) => [...r.entries]), ...entries]),
+    };
+    after =
+      same.length === 0
+        ? [...after, now]
+        : after.flatMap((r) => (r === same[0] ? [now] : same.includes(r) ? [] : [r]));
+  }
+  return after;
+}
+
 /**
  * The workout's items, plus any **removed item** shown earlier this visit that the page's data has
  * since dropped (D20, D7). A removed item is listed only through its logged rows, so un-ticking all
  * of them drops it from the data; kept here, its rows stay, un-ticked, and can be ticked back. Only
  * on a day that can be written: a read-only day shows the page's data as it is.
  */
-function useItemsShownThisVisit(workout: DayWorkout): DayItem[] {
+function useItemsShownThisVisit(workout: DayWorkout): ShownItem[] {
   const { readOnly } = useDay();
-  const removedNow = workout.items.filter((i) => i.prescriptionPublicId === null);
-  const [removed, setRemoved] = useState<ReadonlyMap<string, DayItem>>(
-    () => new Map(removedNow.map((i) => [itemKeyOf(i), i])),
-  );
-  if (removedNow.some((i) => removed.get(itemKeyOf(i)) !== i)) {
-    setRemoved(new Map([...removed, ...removedNow.map((i) => [itemKeyOf(i), i] as const)]));
+  const [seen, setSeen] = useState(() => ({
+    items: workout.items,
+    removed: removedSoFar([], workout.items),
+  }));
+  // Once per answer from the page, never by comparing keys: two items that shared one never settled.
+  if (seen.items !== workout.items) {
+    setSeen({ items: workout.items, removed: removedSoFar(seen.removed, workout.items) });
   }
-  if (readOnly || !workout.scheduled) return workout.items;
-  const listed = new Set(workout.items.map(itemKeyOf));
+  const keyOf = new Map(seen.removed.map((r) => [r.item, r.key]));
+  const shown = workout.items.map((item) => ({
+    key: item.prescriptionPublicId ?? keyOf.get(item) ?? `item:${item.itemPublicId}`,
+    item,
+  }));
+  if (readOnly || !workout.scheduled) return shown;
+  const listed = new Set(workout.items.flatMap(entriesOf));
   // A dropped item is no longer logged: its rows say so, so it neither looks done nor shows a
   // pressed ✓. Rows this visit un-ticked keep their numbers and re-tick through the row's own state.
-  const dropped = [...removed.values()]
-    .filter((i) => !listed.has(itemKeyOf(i)))
-    .map((i) => ({ ...i, rows: i.rows.map((r) => ({ ...r, logged: null })) }));
-  return [...workout.items, ...dropped];
+  const dropped = seen.removed
+    .filter((r) => !workout.items.includes(r.item) && ![...r.entries].some((id) => listed.has(id)))
+    .map(({ key, item }) => ({
+      key,
+      item: { ...item, rows: item.rows.map((row) => ({ ...row, logged: null })) },
+    }));
+  return [...shown, ...dropped];
 }
 
 /**

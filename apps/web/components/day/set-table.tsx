@@ -21,7 +21,7 @@ import { DAY_COPY } from './day-copy';
 import { copyNote, fieldsOf, fieldText, previousParts, type RowField } from './row-values';
 import { changeRowProps, useChange } from './use-change';
 import { useReports } from './use-reports';
-import { itemKeyOf, rowAccess, rowName, useRow, type ShownReport } from './use-row';
+import { rowAccess, rowName, useRow, type ShownReport } from './use-row';
 import {
   CARD_CLASS,
   fieldHeader,
@@ -79,13 +79,13 @@ import {
  */
 export function SetItem({
   workout,
-  workoutKey,
+  cardKey,
   item,
   label,
   cardRef,
 }: {
   workout: DayWorkout;
-  workoutKey: string;
+  cardKey: string;
   item: DayItem;
   label: string | null;
   cardRef: Ref<HTMLLIElement>;
@@ -131,7 +131,7 @@ export function SetItem({
   // an un-ticked extra with a number typed over it: nothing typed is ever behind the line.
   const unsavedExtra = extras.some((r) => storedRows.get(r.set) !== 'quiet');
   const { setRowBusy } = day;
-  const extraKey = `${workoutKey}/${itemKeyOf(item)}/extra`;
+  const extraKey = `${cardKey}/extra`;
   useEffect(() => {
     if (!unsavedExtra) return;
     setRowBusy(extraKey, true);
@@ -251,7 +251,7 @@ export function SetItem({
             <SetRow
               key={row.set}
               workout={workout}
-              workoutKey={workoutKey}
+              cardKey={cardKey}
               item={item}
               row={row}
               fields={fields}
@@ -370,7 +370,7 @@ function loggedFromReport(
 /** One set: its number, Previous, a field per value (or the logged values, or Change's), the ✓. */
 function SetRow({
   workout,
-  workoutKey,
+  cardKey,
   item,
   row,
   fields,
@@ -387,7 +387,7 @@ function SetRow({
   focusRef,
 }: {
   workout: DayWorkout;
-  workoutKey: string;
+  cardKey: string;
   item: DayItem;
   row: DayRow;
   fields: RowField[];
@@ -413,7 +413,7 @@ function SetRow({
 }) {
   const inputs = useRef<Partial<Record<RowField, HTMLInputElement | null>>>({});
   const tickRef = useRef<HTMLButtonElement>(null);
-  const r = useRow(workout, workoutKey, item, row, onShown, copy);
+  const r = useRow(workout, cardKey, item, row, onShown, copy);
   const errorId = useId();
   const rowId = useId();
   const change = useChange(r, item, row, rowId, tickRef);

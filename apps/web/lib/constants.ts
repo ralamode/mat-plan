@@ -866,7 +866,7 @@ export const BODYWEIGHT_COPY = {
    * doesn't exist; the fix is `db:correct`.
    *
    * Both also say where else to ask (maintainer, 2026-12-17): the person reading
-   * may BE the group's admin, and only a correction can remove the row. "Help" is
+   * may BE a group admin, and only a correction can remove the row. "Help" is
    * `ONBOARDING_COPY.help.heading`, which this module cannot import (onboarding-copy imports it);
    * `components/onboarding/onboarding-copy.test.ts` pins the route against both headings.
    * `SETTINGS_HEADING` is declared below, read only when the function runs.
@@ -875,10 +875,10 @@ export const BODYWEIGHT_COPY = {
     const n = values.length;
     if (new Set(values).size === 1) {
       return n === 2
-        ? `Logged twice — the extra can’t be removed in the app yet; ask the group’s admin, or write to us (${SETTINGS_HEADING} → Help).`
-        : `Logged ${n} times — the extras can’t be removed in the app yet; ask the group’s admin, or write to us (${SETTINGS_HEADING} → Help).`;
+        ? `Logged twice — the extra can’t be removed in the app yet; ask a group admin, or write to us (${SETTINGS_HEADING} → Help).`
+        : `Logged ${n} times — the extras can’t be removed in the app yet; ask a group admin, or write to us (${SETTINGS_HEADING} → Help).`;
     }
-    return `The weights differ — ask the group’s admin which is right, or write to us (${SETTINGS_HEADING} → Help); it can’t be fixed in the app yet.`;
+    return `The weights differ — ask a group admin which is right, or write to us (${SETTINGS_HEADING} → Help); it can’t be fixed in the app yet.`;
   },
   /** A read-only day with nothing logged (v12, and Life's) — otherwise the section is a bare heading. */
   noneOnClosedDay: NOTHING_LOGGED,
@@ -1160,8 +1160,7 @@ export const NO_ATHLETE_SAVE = 'No athlete found to save.';
  * ⚠️ Only reachable by a crafted request — the UI renders no Archive control for a member — which is
  * why the DAL also emits a signal when it fires (`reportAuthorityRefusal`).
  */
-export const OWNER_ONLY_ATHLETE =
-  'Only the group’s admin, the person who set it up, can archive an athlete.';
+export const OWNER_ONLY_ATHLETE = 'Only a group admin can archive an athlete.';
 
 /**
  * The add refusal (PROF-1 a-1w).
@@ -1262,7 +1261,7 @@ export const ATHLETE_FORM_COPY = {
   /**
    * The member's lead-in, composed with `OWNER_ONLY_ATHLETE` (the shared const the edit screen also
    * shows). ⚠️ **A lead-in, not a second copy of the refusal** — without it the member branch rendered
-   * a bare "Only the person who set up this household can archive an athlete." under an add form,
+   * a bare "Only a group admin can archive an athlete." under an add form,
    * which reads as orphaned: true, but not visibly an answer to anything on the screen.
    */
   kindRecoveryMemberBefore: 'Picked the wrong age?',
@@ -1414,9 +1413,9 @@ export const ATHLETE_FORM_COPY = {
  * `ownerOnly` takes the SAME slot for a member, because a member looks for the missing Archive where
  * the athletes are, not under "Archived".
  *
- * ⚠️ **"The person who set up this household", never a name.** `household_members` stores
+ * ⚠️ **"A group admin": never a name, never "the".** A group can have several. `household_members` stores
  * `clerk_user_id` and `role` and no name or email (`schema.ts`), and the DAL reads no Clerk profile
- * fields — so the app *cannot* say who the owner is. Copy implying it could would be a promise the
+ * fields — so the app *cannot* say who the admins are. Copy implying it could would be a promise the
  * data model cannot keep.
  */
 export const SETTINGS_COPY = {
