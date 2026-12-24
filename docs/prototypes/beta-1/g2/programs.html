@@ -1,0 +1,2077 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Beta 1 gate 2, S6: programs, turns, weights and replacements</title>
+    <style>
+      /* Tokens mirror apps/web/app/globals.css (light and dark). No network: system fonts only. */
+      :root {
+        --background: oklch(1 0 0);
+        --foreground: oklch(0.145 0 0);
+        --card: oklch(1 0 0);
+        --primary: oklch(0.205 0 0);
+        --primary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.97 0 0);
+        --muted-foreground: oklch(0.54 0 0);
+        --accent: oklch(0.97 0 0);
+        --done: oklch(0.52 0.14 150);
+        --done-foreground: oklch(1 0 0);
+        --done-surface: oklch(0.96 0.04 150);
+        --done-muted-foreground: oklch(0.5 0.02 150);
+        --band: oklch(0.965 0 0);
+        --border: oklch(0.922 0 0);
+        --input: oklch(0.922 0 0);
+        --ring: oklch(0.556 0 0);
+        /* Prototype-only, as in ../index.html: a control edge that clears 3:1, and the review bar's surfaces. */
+        --edge: oklch(0.6 0 0);
+        --stage: oklch(0.955 0 0);
+        --note: oklch(0.97 0.035 85);
+        --note-foreground: oklch(0.38 0.07 70);
+        --radius: 0.625rem;
+        --font:
+          ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+          sans-serif;
+      }
+      :root[data-theme='dark'] {
+        --background: oklch(0.145 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --done: oklch(0.75 0.15 150);
+        --done-foreground: oklch(0.205 0 0);
+        --done-surface: oklch(0.3 0.05 150);
+        --done-muted-foreground: oklch(0.708 0 0);
+        --band: oklch(0.22 0 0);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.708 0 0);
+        --edge: oklch(0.62 0 0);
+        --stage: oklch(0.1 0 0);
+        --note: oklch(0.28 0.035 85);
+        --note-foreground: oklch(0.88 0.06 85);
+        color-scheme: dark;
+      }
+      /* "Text 200%" in the bar doubles the root size: the app's rem-based layout follows, the bar (px) does not. */
+      :root[data-text='200'] {
+        font-size: 200%;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      html {
+        font-family: var(--font);
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        background: var(--stage);
+        color: var(--foreground);
+        line-height: 1.5;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ul,
+      ol,
+      dl,
+      dd,
+      fieldset,
+      legend {
+        margin: 0;
+        padding: 0;
+      }
+      ul,
+      ol {
+        list-style: none;
+      }
+      fieldset {
+        border: 0;
+        min-width: 0;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      a {
+        color: inherit;
+      }
+      :focus-visible {
+        outline: 3px solid var(--ring);
+        outline-offset: 2px;
+      }
+      @media (forced-colors: active) {
+        :focus-visible {
+          outline: 3px solid Highlight;
+        }
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .wrap {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      /* ── the review bar: prototype chrome, not the app; sized in px so "Text 200%" leaves it alone ── */
+      .bar {
+        flex: none;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: flex-end;
+        padding: 8px 12px;
+        background: var(--background);
+        border-bottom: 1px solid var(--border);
+        font-size: 14px;
+      }
+      .bar label {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--muted-foreground);
+        min-width: 0;
+      }
+      .bar .pick {
+        flex: 1 1 260px;
+      }
+      .bar select,
+      .bar .btn {
+        min-height: 44px;
+        font-size: 14px;
+        border-radius: 10px;
+      }
+      .bar select {
+        width: 100%;
+        background: var(--background);
+        border: 1px solid var(--edge);
+        padding: 0 8px;
+      }
+      .bar .btn {
+        padding: 0 12px;
+        border: 1px solid var(--edge);
+        background: var(--background);
+        font-weight: 500;
+      }
+      .bar .btn[aria-pressed='true'] {
+        background: var(--foreground);
+        color: var(--background);
+      }
+      .bar .why {
+        flex-basis: 100%;
+        background: var(--note);
+        color: var(--note-foreground);
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-size: 14px;
+        overflow-wrap: anywhere;
+      }
+
+      .stage {
+        flex: 1;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        padding: 12px 0;
+      }
+      .frame {
+        container: app / inline-size;
+        width: 100%;
+        background: var(--background);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        overflow: hidden;
+        min-height: 640px;
+      }
+      .frame.fit {
+        border-radius: 0;
+        border-width: 1px 0;
+      }
+
+      /* ── the app shell: one centred column; a 16rem rail when there is room (design.md) ── */
+      .shell {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .rail {
+        display: none;
+      }
+      .page {
+        width: 100%;
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 2rem 1rem 3rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+      }
+      /* PAGE_GUTTER_CLASS: 0.5rem at or below 20rem (globals.css, the narrow: variant). */
+      @container app (max-width: 20rem) {
+        .page {
+          padding-left: 0.5rem;
+          padding-right: 0.5rem;
+        }
+      }
+      @container app (min-width: 64rem) {
+        .shell.with-rail {
+          grid-template-columns: 16rem minmax(0, 1fr);
+        }
+        .shell.with-rail .rail {
+          display: block;
+          border-right: 1px solid var(--border);
+          padding: 2rem 0.75rem;
+        }
+        .shell.with-rail .page {
+          margin: 0;
+          padding-left: 2rem;
+        }
+        .only-narrow {
+          display: none !important;
+        }
+      }
+      .rail ul {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .railrow {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-height: 44px;
+        padding: 8px 16px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+      .railrow[aria-current] {
+        border: 2px solid var(--foreground);
+        padding: 7px 15px;
+      }
+
+      h1 {
+        font-size: 1.875rem;
+        line-height: 1.2;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+        overflow-wrap: anywhere;
+      }
+      h2 {
+        font-size: 1.125rem;
+        font-weight: 600;
+        line-height: 1.4;
+      }
+      h3 {
+        font-size: 1.25rem;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      h1:focus,
+      h2:focus,
+      p:focus {
+        outline: none;
+      }
+      h1:focus-visible,
+      h2:focus-visible,
+      p:focus-visible {
+        outline: 3px solid var(--ring);
+        outline-offset: 4px;
+        border-radius: 4px;
+      }
+      .muted {
+        color: var(--muted-foreground);
+      }
+      .sm {
+        font-size: 0.875rem;
+      }
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      .stack-1 {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+      }
+
+      /* links and buttons: 44px both ways (AX1) */
+      .navlink {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        min-width: 44px;
+        width: fit-content;
+        font-size: 0.875rem;
+        font-weight: 500;
+        text-underline-offset: 4px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        min-width: 44px;
+        padding: 0.5rem 1rem;
+        border-radius: var(--radius);
+        border: 1px solid transparent;
+        font-weight: 500;
+        text-align: center;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+      .btn.primary {
+        background: var(--primary);
+        color: var(--primary-foreground);
+      }
+      .btn.outline {
+        background: var(--background);
+        border-color: var(--edge);
+      }
+      .btn.ghost {
+        background: transparent;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      @media (forced-colors: active) {
+        .btn {
+          border: 1px solid ButtonText;
+        }
+      }
+      /* Stacked, never a row: the widest pair at 320px with 200% text does not fit side by side. */
+      .actions {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.5rem;
+      }
+      @container app (min-width: 40rem) {
+        .actions {
+          flex-direction: row;
+          flex-wrap: wrap;
+          align-items: center;
+        }
+      }
+
+      .notice {
+        background: var(--muted);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 0.75rem 1rem;
+        overflow-wrap: anywhere;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--edge);
+        border-radius: 0.875rem;
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+
+      /* ── Today: header, switcher, day nav (simplified from the day page) ── */
+      .switcher {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        min-width: 44px;
+        padding: 0 0.875rem;
+        border: 1px solid var(--edge);
+        border-radius: 999px;
+        font-size: 0.875rem;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+      .chip[aria-current] {
+        border: 2px solid var(--foreground);
+        font-weight: 600;
+      }
+      .daynav {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .daynav .day {
+        text-align: center;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+      }
+      .daynav .arrow {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        text-decoration: none;
+        font-size: 1.25rem;
+      }
+      .daynav .arrow[aria-disabled='true'] {
+        opacity: 0.45;
+      }
+
+      /* ── a workout band, simplified ── */
+      .band {
+        background: var(--band);
+        border-top: 1px solid var(--border);
+        border-bottom: 1px solid var(--border);
+        margin: 0 -1rem;
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      @container app (max-width: 20rem) {
+        .band {
+          margin: 0 -0.5rem;
+          padding: 1rem 0.5rem;
+        }
+      }
+      .band .count {
+        font-size: 0.875rem;
+        color: var(--muted-foreground);
+      }
+      .rows {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      .row {
+        background: var(--background);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 0.75rem 1rem;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.25rem 1rem;
+        overflow-wrap: anywhere;
+      }
+      .row.done {
+        background: var(--done-surface);
+        border-color: var(--done);
+      }
+      .row .sets {
+        font-size: 0.875rem;
+        color: var(--muted-foreground);
+      }
+      .row.done .sets {
+        color: var(--done-muted-foreground);
+      }
+      .proto-note {
+        background: var(--note);
+        color: var(--note-foreground);
+        border-radius: 8px;
+        padding: 0.5rem 0.75rem;
+        font-size: 0.875rem;
+      }
+
+      /* ── form fields ── */
+      .field-label {
+        font-weight: 500;
+      }
+      .field,
+      .page select {
+        background: var(--background);
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        min-height: 44px;
+        padding: 0 0.75rem;
+        font-size: 1rem;
+        width: 100%;
+        min-width: 0;
+      }
+      .hint {
+        font-size: 0.875rem;
+        color: var(--muted-foreground);
+      }
+      .radios {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      .radio {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        min-height: 44px;
+        padding: 0.25rem 0.75rem;
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        cursor: pointer;
+      }
+      .radio input,
+      .check input {
+        width: 1.25rem;
+        height: 1.25rem;
+        margin: 0;
+        flex: none;
+        accent-color: var(--primary);
+      }
+      .check {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        min-height: 44px;
+        padding: 0.625rem 0.75rem;
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+      }
+      /* ── About, in place of the frame ── */
+      .doc {
+        max-width: 46rem;
+        margin: 0 auto;
+        padding: 24px 16px 48px;
+        background: var(--background);
+        font-size: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .doc h2 {
+        font-size: 20px;
+        margin-top: 8px;
+      }
+      .doc ol,
+      .doc ul {
+        list-style: revert;
+        padding-left: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .doc p,
+      .doc li {
+        max-width: 70ch;
+      }
+      /* ── this page's own pieces ── */
+      :root {
+        --destructive: oklch(0.55 0.23 27);
+      }
+      :root[data-theme='dark'] {
+        --destructive: oklch(0.74 0.17 22);
+      }
+      .err {
+        color: var(--destructive);
+        font-size: 0.875rem;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+      }
+      .ask {
+        background: var(--note);
+        color: var(--note-foreground);
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        padding: 0.75rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        overflow-wrap: anywhere;
+      }
+      .ask .btn {
+        color: var(--foreground);
+      }
+      .ask .btn.primary {
+        color: var(--primary-foreground);
+      }
+      .pill {
+        display: inline-block;
+        border: 1px solid var(--edge);
+        border-radius: 999px;
+        padding: 0 0.5rem;
+        font-size: 0.8125rem;
+        font-weight: 500;
+      }
+      .list {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      .item {
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 0.75rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        overflow-wrap: anywhere;
+      }
+      .item.now {
+        border-color: var(--edge);
+      }
+      .item.off {
+        background: var(--muted);
+      }
+      .name {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .tools {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 0.5rem;
+      }
+      .tools .btn {
+        padding: 0.5rem 0.75rem;
+        font-size: 0.875rem;
+      }
+      .btn[aria-disabled='true'] {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .btn.danger {
+        color: var(--destructive);
+      }
+      .page textarea,
+      .sheet textarea,
+      .sheet select {
+        font: inherit;
+        color: inherit;
+        background: var(--background);
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        min-height: 44px;
+        padding: 0.5rem 0.75rem;
+        width: 100%;
+        min-width: 0;
+      }
+      .field[aria-invalid='true'] {
+        border: 2px solid var(--destructive);
+      }
+      .check span,
+      .radio span {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .fixed {
+        padding: 0.5rem 0.75rem;
+        border: 1px dashed var(--edge);
+        border-radius: var(--radius);
+        overflow-wrap: anywhere;
+      }
+      .fields {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 0.5rem;
+      }
+      @container app (min-width: 20.01rem) {
+        .fields {
+          grid-template-columns: repeat(3, minmax(0, 1fr));
+        }
+      }
+      details > summary {
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+        font-weight: 600;
+        cursor: pointer;
+        overflow-wrap: anywhere;
+      }
+      details > summary::before {
+        content: '▸';
+        content: '▸' / '';
+        margin-right: 0.5rem;
+      }
+      details[open] > summary::before {
+        content: '▾';
+        content: '▾' / '';
+      }
+      .differs {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      .differs dl {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        font-size: 0.875rem;
+      }
+      .differs dt {
+        font-weight: 600;
+      }
+      /* A sheet over its page. The page behind is inert and cut short, so the frame is as tall as the sheet. */
+      .over {
+        display: grid;
+      }
+      .over > * {
+        grid-area: 1 / 1;
+        min-width: 0;
+      }
+      .behind {
+        max-height: 640px;
+        overflow: hidden;
+      }
+      .scrim {
+        position: relative;
+        background: oklch(0 0 0 / 45%);
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        padding-top: 3rem;
+      }
+      .sheet {
+        width: 100%;
+        background: var(--background);
+        border: 1px solid var(--border);
+        border-radius: 1rem 1rem 0 0;
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+      }
+      @container app (min-width: 40rem) {
+        .scrim {
+          align-items: center;
+          padding: 1.5rem;
+        }
+        .sheet {
+          max-width: 34rem;
+          border-radius: 0.875rem;
+        }
+      }
+      @container app (max-width: 20rem) {
+        .sheet,
+        .item,
+        .card {
+          padding: 0.5rem;
+        }
+        .tools {
+          flex-direction: column;
+          align-items: stretch;
+        }
+        .check,
+        .radio,
+        .fixed {
+          padding-left: 0.5rem;
+          padding-right: 0.5rem;
+          gap: 0.5rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="bar" aria-label="Prototype review bar">
+      <label class="pick"
+        >State
+        <select id="state"></select>
+      </label>
+      <button type="button" class="btn" data-bar="prev" aria-label="Previous state">‹</button>
+      <button type="button" class="btn" data-bar="next" aria-label="Next state">›</button>
+      <label
+        >Frame
+        <select id="frame-w">
+          <option value="fit">Fit the window</option>
+          <option value="320">320</option>
+          <option value="360" selected>360</option>
+          <option value="390">390</option>
+          <option value="820">820</option>
+          <option value="1280">1280</option>
+        </select>
+      </label>
+      <label
+        >Theme
+        <select id="theme">
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+      <label
+        >Text
+        <select id="text">
+          <option value="100">100%</option>
+          <option value="200">200%</option>
+        </select>
+      </label>
+      <button type="button" class="btn" id="b-about" aria-pressed="false">About</button>
+      <p class="why" id="why"></p>
+    </header>
+    <div class="stage" id="stage">
+      <div class="frame" id="frame"><div id="screen"></div></div>
+    </div>
+    <div class="doc" id="doc" hidden>
+      <h1 tabindex="-1" id="doc-h">About this prototype</h1>
+      <p>
+        Gate 2's sixth slice, S6, lets a group copy, archive and restore programs, run one in turn
+        instead of on set days, set one athlete's own weights, and do another workout in place of
+        one that is due. This page shows those screens and nothing else, for the UX panel and then
+        the maintainer's yes. Spec:
+        <a href="../../../specs/beta-1-g2-three-to-five-groups.md"
+          >beta-1-g2-three-to-five-groups.md</a
+        >
+        (§ Rotation, § Writes, PG, CD and AX). Plan:
+        <a href="../../../plans/beta1-g2-f0-contract.md">beta1-g2-f0-contract.md</a>, PR 11. Every
+        name, date, weight and reason is a fixture.
+      </p>
+      <h2>What the spec settles, shown here</h2>
+      <ul>
+        <li>
+          Any adult in the group may do everything on this page, with no extra sign-in. All of it
+          needs a connection.
+        </li>
+        <li>
+          Taking turns counts scheduled days, never finished ones. Skipping, moving or replacing a
+          workout never changes whose turn is next (PG2). Each athlete has their own place.
+        </li>
+        <li>
+          A save that is out of date writes nothing. The draft stays, what differs is listed, and
+          there are three ways on (PG9).
+        </li>
+        <li>
+          Archiving lists everyone on the program, archived athletes included, and any moved workout
+          not done. It deletes nothing, and restoring puts nobody back (PG10, PG11).
+        </li>
+        <li>
+          A replacement is for today or yesterday, one whole workout for another. The original stays
+          due until the replacement is done (PG12, D13).
+        </li>
+        <li>
+          A weight far above an athlete's last one is asked about before anything is saved. Four of
+          these writes also say when there is nothing to compare with. The app never suggests,
+          changes or lowers a weight.
+        </li>
+        <li>At 100 programs, archived ones included, no more can be made (PG15).</li>
+        <li>In a list that holds a workout twice, each control names its place (AX7).</li>
+      </ul>
+      <h2>Choices this page makes that the spec leaves open</h2>
+      <p>The first option of each is the one drawn, and the one recommended.</p>
+      <ol>
+        <li>
+          <strong>What "rotation" is called.</strong> "Workouts take turns, in order", against "Each
+          workout has its days". Other option: "Rotation" and "Fixed week", which are shorter but
+          need explaining.
+        </li>
+        <li>
+          <strong>Where each athlete's place shows.</strong> On their row under "Who's on it":
+          "Next: Workout C, Thu, Jan 14 (4 of 4)". Other option: only on their day page, which hides
+          a wrong starting place until the day comes.
+        </li>
+        <li>
+          <strong>The turn list is saved with a button.</strong> It moves everybody's coming
+          workouts, so it is a draft with "Save order". Other option: save at each tap, as the week
+          does, which shifts people half-way through a reorder.
+        </li>
+        <li>
+          <strong>Counting is a tick on the workout:</strong> "Counts toward the streak", on by
+          default. An item has "Optional". When every item is optional the editor says the workout
+          will not count, whatever the tick says.
+        </li>
+        <li>
+          <strong>An athlete's own weights have their own page,</strong> opened from the workout,
+          one item at a time. Other option: inside the workout editor, where one Save would mix a
+          change for everybody with a change for one person.
+        </li>
+        <li>
+          <strong>Copy-and-switch starts from the athlete:</strong> "Give Maya their own copy…" on
+          Maya's row. Other option: a second step in "Copy…", which is harder to find for the case
+          it exists for, one athlete who needs something different.
+        </li>
+        <li>
+          <strong>The switched athlete's first workout.</strong> The list is filled in with the one
+          they would have had next, and can be changed. Other option: the first in the list, which
+          the contract uses when nothing is picked, and which could repeat a workout they just did.
+        </li>
+        <li>
+          <strong
+            >Their own weights come along when switching, and are not ticked when copying.</strong
+          >
+          Switching is for that athlete; a plain copy has nobody on it. Other option: unticked in
+          both, so a switched athlete silently goes back to the program's weights.
+        </li>
+        <li>
+          <strong>Archiving takes people off one at a time,</strong> with "Take off" and "Keep on"
+          on each row, then one Archive button. Other option: one tick for everybody, quicker with
+          many athletes and easier to do by mistake.
+        </li>
+        <li>
+          <strong>"Not doing this one?" sits under the workout's name,</strong> today and yesterday
+          only, until its first set is logged. The sheet offers another workout, and a link to move
+          this one instead. It says that skipping needs no button. Other option: inside a menu,
+          which nobody would find.
+        </li>
+        <li>
+          <strong>A replaced workout folds to one line,</strong> above the one done instead:
+          "Workout A, replaced by Hotel workout". Other option: keep its items in view with no
+          ticks, which reads as a second workout to do.
+        </li>
+        <li>
+          <strong>A withdrawn movement stays on the day in its place,</strong> with the reason and
+          "Leave it out. The workout can be finished without it." Other option: remove the row,
+          which makes a workout change with no explanation.
+        </li>
+        <li>
+          <strong>Your group's own movements</strong> are archived from Group settings, on the page
+          that renames them. Other option: from the movement picker, in the middle of building a
+          workout.
+        </li>
+      </ol>
+      <h2>Needs a decision</h2>
+      <ol>
+        <li>
+          <strong>A group at 100 programs has no way down.</strong> Programs cannot be deleted in
+          the app, and archived ones count. The screen says to reuse one.
+          <ul>
+            <li>
+              <strong>Recommended:</strong> keep it as drawn. A group of three to five athletes is
+              unlikely to reach 100, and reuse works today.
+            </li>
+            <li>
+              <strong>Other option:</strong> count live programs only. That changes D30 and the
+              contract.
+            </li>
+          </ul>
+        </li>
+        <li>
+          <strong>Going back from turns to set days.</strong> The spec covers switching to turns,
+          not back.
+          <ul>
+            <li>
+              <strong>Recommended:</strong> the week comes back as it was last saved, and the sheet
+              shows it before anything changes. With no week saved, it asks for one first.
+            </li>
+            <li>
+              <strong>Other option:</strong> no way back in the app. Copy the program and set the
+              copy's days.
+            </li>
+          </ul>
+        </li>
+      </ol>
+      <h2>Not shown here, and whose it is</h2>
+      <ul>
+        <li>
+          Why a streak changed, excusing a day, and hiding an athlete's counters: S2. Adding a
+          workout that was never planned: S3.
+        </li>
+        <li>
+          Changing one exercise inside a workout for a day: <code>SWAP-1</code>, later. Marking a
+          library movement withdrawn is the operator's; only what a group then sees is here.
+        </li>
+        <li>
+          Renaming a movement, moving a workout and choosing an athlete's days: gate 1's screens,
+          simplified here.
+        </li>
+      </ul>
+    </div>
+    <div class="sr" role="status" aria-live="polite" id="live"></div>
+    <script>
+      'use strict';
+      /* One file, no network, no build. Every name, date, weight and reason below is a fixture.
+         Today is Tue, Jan 12. Mat strength takes turns: A, B, A, C. */
+
+      const $ = (s) => document.querySelector(s);
+      const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+
+      const STATES = [
+        [
+          'list',
+          'Programs list',
+          'Programs',
+          'Every live program, who is on it, and the archived ones folded below. Open Mat strength or Running base from here.',
+        ],
+        [
+          'list-archived',
+          'Programs list',
+          'Archived programs open',
+          'Each one says when it was archived and who used it. Restore brings back the program and nobody with it.',
+        ],
+        [
+          'list-restored',
+          'Programs list',
+          'After Restore',
+          'Focus lands on the result line, which says nobody was put back on.',
+        ],
+        [
+          'list-limit',
+          'Programs list',
+          'At 100 programs',
+          'Create answers with the limit. There is no delete, so it says what to do instead (About, Needs a decision 1).',
+        ],
+        [
+          'turns',
+          'Program page',
+          'Workouts take turns',
+          'Four turns, Workout A twice, so each control names its place. Each athlete’s row names their own next workout. Up, Down and Remove work.',
+        ],
+        [
+          'turns-saved',
+          'Program page',
+          'Order saved',
+          'A new order starts from each athlete’s next workout day. Today keeps what it asked for.',
+        ],
+        [
+          'turns-empty',
+          'Program page',
+          'Every turn removed',
+          'An empty list would schedule nothing, so it is refused and the draft stays.',
+        ],
+        [
+          'turns-stale',
+          'Program page',
+          'Order: someone else saved first',
+          'Nothing was written. The draft is kept, the difference is listed, and there are three ways on.',
+        ],
+        [
+          'start',
+          'Program page',
+          'Choose where Ava starts',
+          'Ava starts Thursday, so the first workout can still be picked. Places are named because Workout A is there twice.',
+        ],
+        [
+          'start-refused',
+          'Program page',
+          'Choose where Ava starts: too late',
+          'Someone logged a set for Ava while this was open. The place is now settled.',
+        ],
+        [
+          'fixed',
+          'Program page',
+          'Each workout has its days',
+          'Running base keeps set days, as every program does today. One workout is optional and does not count.',
+        ],
+        [
+          'to-turns',
+          'Program page',
+          'Switch to taking turns',
+          'Says what changes, for whom and from when, before anything is saved.',
+        ],
+        [
+          'to-fixed',
+          'Program page',
+          'Switch back to set days',
+          'The spec does not cover this way round (About, Needs a decision 2).',
+        ],
+        [
+          'put-archived',
+          'Program page',
+          'Put on: archived meanwhile',
+          'Another adult archived the program while this sheet was open. Nobody is started.',
+        ],
+        [
+          'put-stale',
+          'Program page',
+          'Put on: the program changed meanwhile',
+          'The sheet was read before a change. Nobody is started, and the page reloads with the latest.',
+        ],
+        [
+          'editor',
+          'Workout',
+          'Edit a workout',
+          'The counting tick, and Optional on each item. The withdrawn movement is marked, with what to do about it.',
+        ],
+        [
+          'editor-optional',
+          'Workout',
+          'Every item optional',
+          'The tick is on but the workout cannot count, so the editor says so.',
+        ],
+        [
+          'editor-stale',
+          'Workout',
+          'Someone else saved first',
+          'Nothing was written. The draft is kept and only what differs is listed.',
+        ],
+        [
+          'editor-new',
+          'Workout',
+          'Saved as a new workout',
+          'The other adult’s version is untouched. The new workout has no days yet.',
+        ],
+        [
+          'weights',
+          'Weights for one athlete',
+          'Weights for each athlete',
+          'A blank field means the program’s number. Saved one athlete at a time.',
+        ],
+        [
+          'weights-far',
+          'Weights for one athlete',
+          'A weight far above the last one',
+          'Nothing is saved until the number is fixed or kept. The app does not suggest one.',
+        ],
+        [
+          'weights-bad',
+          'Weights for one athlete',
+          'Not a number',
+          'Refused under the field, with what was typed still there.',
+        ],
+        [
+          'weights-remove',
+          'Weights for one athlete',
+          'Remove Maya’s weight',
+          'The program’s number applies again, so it is checked against Maya’s last one too.',
+        ],
+        [
+          'copy',
+          'Copy',
+          'Copy a program',
+          'A plain copy has nobody on it. Athletes’ own weights come only if ticked.',
+        ],
+        [
+          'copy-name',
+          'Copy',
+          'Copy: the name is taken',
+          'The refusal sits under the field, and focus goes to it.',
+        ],
+        ['copy-done', 'Copy', 'Copied', 'Lands on the new program, which says nobody is on it.'],
+        [
+          'copy-stale',
+          'Copy',
+          'Copy: the program changed meanwhile',
+          'Nothing was copied. The latest version is loaded behind the sheet.',
+        ],
+        [
+          'own',
+          'Copy',
+          'Give Maya their own copy',
+          'Copy and switch in one step: both happen or neither does.',
+        ],
+        [
+          'own-check',
+          'Copy',
+          'Their own copy: check the weights',
+          'Nothing is saved yet. One weight is far above, and one has nothing to compare with.',
+        ],
+        [
+          'own-done',
+          'Copy',
+          'Maya has their own copy',
+          'Says which program they leave, when, and what stays.',
+        ],
+        [
+          'archive',
+          'Archive and restore',
+          'Archive: people are on it',
+          'Take each person off, then Archive. Kit is an archived athlete and is listed too. The buttons work.',
+        ],
+        [
+          'archive-changed',
+          'Archive and restore',
+          'Archive: someone was put on meanwhile',
+          'Nothing was archived. The new list is shown, with who is new.',
+        ],
+        [
+          'nobody',
+          'Archive and restore',
+          'A program nobody is on',
+          'Archive is here, as on every program’s page.',
+        ],
+        [
+          'archive-nobody',
+          'Archive and restore',
+          'Archive: nobody on it',
+          'The same panel with no list: one question, one button.',
+        ],
+        [
+          'archive-today',
+          'Archive and restore',
+          'Archived, last day today',
+          'Everyone’s last day is today, so it moves to Archived tomorrow and nobody new can be put on it.',
+        ],
+        [
+          'archived-page',
+          'Archive and restore',
+          'An archived program',
+          'Can be read and copied, not edited. Restore is the one way back.',
+        ],
+        [
+          'day',
+          'Not doing this one?',
+          'Maya’s day',
+          '“Not doing this one?” sits under the workout’s name until its first set is logged.',
+        ],
+        [
+          'pick',
+          'Not doing this one?',
+          'Pick another workout',
+          'Any live workout of the group. One already on the day cannot be picked, and says why.',
+        ],
+        [
+          'pick-check',
+          'Not doing this one?',
+          'Check the weights first',
+          'Maya is not on Travel days, so its weights were never checked for them.',
+        ],
+        [
+          'pick-refused',
+          'Not doing this one?',
+          'The day closed meanwhile',
+          'The sheet stayed open past midnight on yesterday’s last day.',
+        ],
+        [
+          'replaced',
+          'Not doing this one?',
+          'Replaced',
+          'The original folds to one line and stays due until the replacement is done.',
+        ],
+        [
+          'replaced-started',
+          'Not doing this one?',
+          'Replaced, a set logged',
+          'It can no longer be cancelled until the set is un-ticked.',
+        ],
+        [
+          'replaced-done',
+          'Not doing this one?',
+          'Replaced and done',
+          'The day is done once. History goes to the exercises actually done.',
+        ],
+        [
+          'replaced-gone',
+          'Not doing this one?',
+          'The replacement was deleted',
+          'Another adult removed Hotel workout from its program before any set, so the original is due again.',
+        ],
+        [
+          'replaced-move',
+          'Not doing this one?',
+          'Moving a replaced workout',
+          'From a page opened before the replacement: the move is refused and says what to do.',
+        ],
+        [
+          'withdrawn',
+          'Movements',
+          'A withdrawn movement on the day',
+          'Its reason is shown, there is no ✓, and the workout can be finished without it.',
+        ],
+        [
+          'withdrawn-refused',
+          'Movements',
+          'Withdrawn while the page was open',
+          'The first set is refused under the row it was tapped on. What was typed stays.',
+        ],
+        [
+          'movements',
+          'Movements',
+          'Your group’s movements',
+          'Only the group’s own can be archived. Library ones are not listed.',
+        ],
+        [
+          'movement-archive',
+          'Movements',
+          'Archive a movement',
+          'Says what stays: workouts that use it, and everything logged.',
+        ],
+        [
+          'movement-archived',
+          'Movements',
+          'After archiving one',
+          'It moves to the archived list, where Restore is.',
+        ],
+        [
+          'movement-typed',
+          'Movements',
+          'Typing an archived name',
+          'The picker offers to restore it, so no second one is made by mistake.',
+        ],
+        [
+          'picker-withdrawn',
+          'Movements',
+          'Typing a withdrawn name',
+          'Withdrawn under every name. The picker says so instead of offering to add it.',
+        ],
+      ].map(([id, group, label, why]) => ({ id, group, label, why }));
+
+      /* ── small builders ── */
+      const attrs = (o) =>
+        Object.entries(o)
+          .filter(([, v]) => v !== undefined && v !== false)
+          .map(([k, v]) => (v === true ? ` ${k}` : ` ${k}="${esc(v)}"`))
+          .join('');
+      /* go: the next state; focus: the id that takes focus there; say: what is announced. */
+      const btn = (
+        label,
+        { cls = 'outline', go, focus, say, id, aria, act, off, by, close } = {},
+      ) =>
+        `<button type="button" class="btn ${cls}"${attrs({
+          id,
+          'aria-label': aria,
+          'aria-disabled': off ? 'true' : undefined,
+          'aria-describedby': by,
+          'data-go': off ? undefined : go,
+          'data-focus': focus,
+          'data-say': say,
+          'data-act': off ? undefined : act,
+          'data-close': close,
+        })}>${esc(label)}</button>`;
+      const back = (label, go) =>
+        `<a class="navlink" href="#"${attrs({ 'data-go': go, 'data-noop': !go })}>← ${esc(label)}</a>`;
+      const result = (text) => `<p class="notice" id="result" tabindex="-1">${esc(text)}</p>`;
+      const page = (inner) =>
+        `<div class="shell"><main class="page" id="main">${inner}</main></div>`;
+      const head = (title, extra = '') =>
+        `<h1 tabindex="-1" id="page-h">${esc(title)}</h1>${extra}`;
+      const over = (behind, title, body, foot) =>
+        `<div class="over"><div class="behind" inert>${behind}</div>
+        <div class="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-h">
+          <h2 tabindex="-1" id="sheet-h">${esc(title)}</h2>
+          ${body}
+          <div class="actions">${foot}</div>
+        </div></div></div>`;
+      const check = (label, { id, on, hint, act, name } = {}) =>
+        `<label class="check"><input type="checkbox"${attrs({ id, name, checked: on, 'data-act': act })} /><span>${esc(label)}${hint ? `<br /><span class="hint">${esc(hint)}</span>` : ''}</span></label>`;
+      const radio = (name, label, { on, hint, value } = {}) =>
+        `<label class="radio"><input type="radio"${attrs({ name, value, checked: on })} /><span>${esc(label)}${hint ? `<br /><span class="hint">${esc(hint)}</span>` : ''}</span></label>`;
+      const input = (id, label, value, { hint, error, mode } = {}) =>
+        `<div class="stack-1"><label class="field-label" for="${id}">${esc(label)}</label>
+          <input class="field" autocomplete="off"${attrs({
+            id,
+            value,
+            inputmode: mode,
+            'aria-invalid': error ? 'true' : undefined,
+            'aria-describedby':
+              [error ? `${id}-err` : '', hint ? `${id}-hint` : ''].filter(Boolean).join(' ') ||
+              undefined,
+          })} />
+          ${error ? `<p class="err" id="${id}-err">${esc(error)}</p>` : ''}
+          ${hint ? `<p class="hint" id="${id}-hint">${esc(hint)}</p>` : ''}</div>`;
+
+      /* ── Programs list ── */
+      function list(st) {
+        const id = st.id;
+        const restored = id === 'list-restored';
+        const row = (name, line, who, go) => `<li class="item">
+            <h2><a class="navlink name" href="#"${attrs({ 'data-go': go, 'data-noop': !go })}>${esc(name)}</a></h2>
+            <p class="sm muted">${esc(line)}</p><p class="sm">${esc(who)}</p></li>`;
+        const old = (name, date, who, go) => `<li class="item">
+            <h3 class="name"><a class="navlink" href="#"${attrs({ 'data-go': go, 'data-noop': !go })}>${esc(name)}</a></h3>
+            <p class="sm muted">Archived ${esc(date)} · was used by ${esc(who)}</p>
+            <div class="tools">${btn('Restore', { aria: `Restore ${name}`, go: 'list-restored', focus: 'result', say: 'Fall base is back. Nobody is on it.' })}</div></li>`;
+        const n = restored ? 1 : id === 'list-limit' ? 88 : 2;
+        const limit = 'limit-line';
+        return page(`<header class="stack">${back('Home')}${head('Programs')}</header>
+          ${restored ? result('Fall base is back. Nobody is on it: put someone on from its page.') : ''}
+          <ul class="list">
+            ${row('Mat strength', 'Workouts take turns · 3 workouts', 'On it: Maya, Leo, Ava', 'turns')}
+            ${row('Running base', 'Each workout has its days · 2 workouts', 'On it: Sam', 'fixed')}
+            ${row('Travel days', 'Each workout has its days · 1 workout', 'No one yet', 'nobody')}
+            ${restored ? row('Fall base', 'Each workout has its days · 2 workouts', 'No one yet') : ''}
+            ${id === 'list-limit' ? '<li class="proto-note">Nine more live programs, not drawn.</li>' : ''}
+          </ul>
+          <div class="stack-1">
+            ${btn('+ Create a program', { off: id === 'list-limit', by: id === 'list-limit' ? limit : undefined, id: 'create' })}
+            ${id === 'list-limit' ? `<p class="sm" id="${limit}">This group has 100 programs, the most it can have. Archived ones count. To make room for a new plan, open one you no longer use, rename it and change its workouts.</p>` : ''}
+          </div>
+          <details${id === 'list-archived' ? ' open' : ''}><summary>Archived programs (${n})</summary>
+            <ul class="list">
+              ${restored ? '' : old('Fall base', 'Dec 3', 'Maya, Leo', 'archived-page')}
+              ${old('First steps', 'Nov 20', 'Sam')}
+              ${id === 'list-limit' ? '<li class="proto-note">86 more, not drawn.</li>' : ''}
+            </ul></details>`);
+      }
+
+      /* ── Program page, workouts take turns ── */
+      const ORDER = ['Workout A', 'Workout B', 'Workout A', 'Workout C'];
+      let order = [...ORDER];
+      let dirty = false;
+
+      function turnList() {
+        const n = order.length;
+        return `<ol class="list" id="turns">${order
+          .map((w, i) => {
+            const at = `${w}, turn ${i + 1} of ${n}`;
+            return `<li class="item"><p><span class="muted">${i + 1}.</span> <span class="name">${esc(w)}</span></p>
+              <div class="tools">
+              ${btn('Up', { cls: 'ghost', id: `up-${i}`, aria: `Up: ${at}`, act: `up:${i}`, off: i === 0 })}
+              ${btn('Down', { cls: 'ghost', id: `down-${i}`, aria: `Down: ${at}`, act: `down:${i}`, off: i === n - 1 })}
+              ${btn('Remove', { cls: 'ghost danger', id: `rm-${i}`, aria: `Remove: ${at}`, act: `rm:${i}` })}
+              </div></li>`;
+          })
+          .join('')}</ol>`;
+      }
+
+      function turns(st) {
+        const stale = st.id === 'turns-stale';
+        const empty = st.id === 'turns-empty';
+        const person = (name, since, days, next, extra = '') => `<li class="item">
+            <p class="name">${esc(name)}</p>
+            <p class="sm muted">${esc(since)} · ${esc(days)}</p>
+            <p class="sm">${next}</p>
+            <div class="tools">${extra}
+              ${btn('Change days', { cls: 'ghost', aria: `Change days for ${name}` })}
+              ${btn(`Give ${name} their own copy…`, { cls: 'ghost', id: `own-${name}`, go: 'own', focus: 'sheet-h' })}
+              ${btn('Take off', { cls: 'ghost danger', aria: `Take off ${name}` })}</div></li>`;
+        return page(`<header class="stack">${back('Programs', 'list')}
+            ${head('Mat strength')}
+            <p class="sm muted">Used by Maya, Leo and Ava. Changes apply to all 3.</p>
+            <div class="tools">${btn('Rename')}
+              ${btn('Copy…', { id: 'open-copy', go: 'copy', focus: 'sheet-h' })}
+              ${btn('Archive…', { id: 'open-archive', go: 'archive', focus: 'sheet-h' })}</div></header>
+          ${st.id === 'turns-saved' ? result('Order saved. Maya and Leo keep today’s workout, and the new order starts on Thu, Jan 14.') : ''}
+          <section class="stack" aria-labelledby="who-h"><h2 id="who-h">Who’s on it</h2>
+            <ul class="list">
+              ${person('Maya', 'since Mon, Nov 9', 'Tue, Thu, Sat', 'Today: Workout A (3 of 4)<br />Next: Workout C, Thu, Jan 14 (4 of 4)')}
+              ${person('Leo', 'since Mon, Jan 4', 'Tue, Thu', 'Today: Workout A (1 of 4)<br />Next: Workout B, Thu, Jan 14 (2 of 4)')}
+              ${person('Ava', 'starts Thu, Jan 14', 'Mon, Thu', 'First: Workout A, Thu, Jan 14 (1 of 4)', btn('Choose the first workout', { cls: 'ghost', id: 'open-start', aria: 'Choose the first workout for Ava', go: 'start', focus: 'sheet-h' }))}
+            </ul>
+            ${btn('Put someone on this program…', { id: 'open-put' })}</section>
+          <section class="stack" aria-labelledby="turn-h"><h2 id="turn-h" tabindex="-1">Order</h2>
+            <p class="sm muted">Workouts take turns, in this order, then start again. Each athlete gets the next one on their next workout day. A skipped or moved workout doesn’t change the order.</p>
+            ${
+              stale
+                ? `<div class="ask" id="stale" tabindex="-1" role="group" aria-labelledby="stale-h">
+                <p class="name" id="stale-h">Someone else changed this order after you opened it. Yours is not saved.</p>
+                <div class="differs"><dl><dt>Yours</dt><dd>Workout B, Workout A, Workout A, Workout C</dd>
+                <dt>Saved now</dt><dd>Workout A, Workout B, Workout C</dd></dl></div>
+                <div class="actions">
+                ${btn('Keep mine', { cls: 'primary', go: 'turns-saved', focus: 'result', say: 'Order saved.' })}
+                ${btn('Discard mine and see the latest', { go: 'turns', focus: 'turn-h', say: 'Showing the latest order. Yours was discarded.' })}
+                ${btn('Save mine as a copy of the program', { go: 'copy-done', focus: 'result', say: 'Copied. Nobody is on it yet.' })}</div></div>`
+                : ''
+            }
+            ${empty ? '' : turnList()}
+            ${btn('+ Add a turn', { id: 'add-turn', act: 'add' })}
+            ${empty ? '<p class="err" id="order-err" tabindex="-1">Add at least one workout. With none, nobody would have anything to do on this program.</p>' : ''}
+            ${
+              stale
+                ? ''
+                : `<div class="actions">${btn('Save order', { cls: 'primary', id: 'save-order', act: 'save-order', by: empty ? 'order-err' : 'order-hint' })}</div>
+            <p class="hint" id="order-hint">${dirty ? 'Not saved yet. ' : ''}Today’s workouts stay as they are. A new order starts from each athlete’s next workout day.</p>`
+            }
+            ${btn('Give each workout its own days instead…', { cls: 'ghost', id: 'open-fixed', go: 'to-fixed', focus: 'sheet-h' })}
+          </section>
+          ${workouts([
+            ['Workout A', '4 items', []],
+            ['Workout B', '3 items', []],
+            ['Workout C', '3 items', []],
+          ])}`);
+      }
+
+      function workouts(ws) {
+        return `<section class="stack" aria-labelledby="wk-h"><h2 id="wk-h">Workouts</h2><ul class="list">${ws
+          .map(
+            ([name, line, pills]) => `<li class="item"><p class="name">${esc(name)}</p>
+              <p class="sm muted">${esc(line)}</p>
+              ${pills.length ? `<p>${pills.map((p) => `<span class="pill">${esc(p)}</span>`).join(' ')}</p>` : ''}
+              <div class="tools">${btn('Edit', { cls: 'ghost', aria: `Edit ${name}`, go: 'editor', focus: 'page-h' })}
+              ${btn('Weights for each athlete', { cls: 'ghost', aria: `Weights for each athlete in ${name}`, go: 'weights', focus: 'page-h' })}</div></li>`,
+          )
+          .join('')}</ul>${btn('+ New workout')}</section>`;
+      }
+
+      function fixed() {
+        const day = (d, w) =>
+          `<li class="item"><p class="name">${d}</p><p class="sm${w ? '' : ' muted'}">${esc(w || 'Rest day')}</p></li>`;
+        return page(`<header class="stack">${back('Programs', 'list')}${head('Running base')}
+            <p class="sm muted">Used by Sam. Changes apply to Sam.</p>
+            <div class="tools">${btn('Rename')}${btn('Copy…', { id: 'open-copy' })}${btn('Archive…')}</div></header>
+          <section class="stack" aria-labelledby="who-h"><h2 id="who-h">Who’s on it</h2><ul class="list"><li class="item">
+            <p class="name">Sam</p><p class="sm muted">since Mon, Nov 9 · Mon, Wed, Fri</p>
+            <p class="sm">Next: Runner strength, Wed, Jan 13</p></li></ul></section>
+          <section class="stack" aria-labelledby="week-h"><h2 id="week-h">Week</h2>
+            <p class="sm muted">Each workout has its days, the same every week.</p>
+            <ul class="list">${day('Monday', 'Runner strength')}${day('Tuesday')}${day('Wednesday', 'Runner strength')}${day('Thursday')}${day('Friday', 'Easy mobility')}</ul>
+            <p class="proto-note">Saturday and Sunday, and the week’s own controls, unchanged.</p>
+            ${btn('Let workouts take turns instead…', { cls: 'ghost', id: 'open-turns', go: 'to-turns', focus: 'sheet-h' })}</section>
+          ${workouts([
+            ['Runner strength', '3 items · Used Mon, Wed', []],
+            ['Easy mobility', '2 items · Used Fri', ['Doesn’t count toward the streak']],
+          ])}`);
+      }
+
+      function sheets(st) {
+        const cancel = (go, focus, label = 'Cancel') =>
+          btn(label, { cls: 'ghost', go, focus, close: true });
+        switch (st.id) {
+          case 'start':
+          case 'start-refused': {
+            const late = st.id === 'start-refused';
+            return over(
+              turns({ id: 'turns' }),
+              'Ava’s first workout',
+              `<p>Ava starts Thu, Jan 14. The order goes on from the one you pick.</p>
+              ${late ? '<p class="err" id="start-err" tabindex="-1">Ava has started, so the first workout can’t be changed. To change what comes next, change the order or Ava’s days.</p>' : ''}
+              <fieldset class="radios"><legend class="field-label">First workout</legend>
+              ${ORDER.map((w, i) => radio('slot', w, { on: i === (late ? 1 : 0), hint: `Turn ${i + 1} of 4` })).join('')}</fieldset>`,
+              late
+                ? cancel('turns', 'open-start', 'Close')
+                : `${btn('Save', { cls: 'primary', go: 'turns', focus: 'open-start', say: 'Saved Ava’s first workout.' })}${cancel('turns', 'open-start')}`,
+            );
+          }
+          case 'to-turns':
+            return over(
+              fixed(),
+              'Let workouts take turns?',
+              `<p>Running base stops using set days. Its workouts take turns on each athlete’s workout days.</p>
+              <ul class="list"><li class="item"><p class="name">Sam</p><p class="sm">Keeps Mon, Wed, Fri. Starts with Runner strength on Wed, Jan 13.</p></li></ul>
+              <p class="sm">The order will be Runner strength, then Easy mobility. You can change it after.</p>
+              <p class="sm muted">Past days don’t change.</p>`,
+              `${btn('Take turns', { cls: 'primary', go: 'turns', focus: 'turn-h', say: 'Workouts now take turns.' })}${cancel('fixed', 'open-turns')}`,
+            );
+          case 'to-fixed':
+            return over(
+              turns({ id: 'turns' }),
+              'Give each workout its own days?',
+              `<p>Mat strength stops taking turns. It goes back to the week it had before:</p>
+              <ul class="list"><li class="item"><p><span class="name">Tuesday:</span> Workout A</p></li><li class="item"><p><span class="name">Thursday:</span> Workout B</p></li><li class="item"><p><span class="name">Saturday:</span> Workout C</p></li></ul>
+              <p class="sm">Everyone gets the same workout on the same day, from their next workout day. Ava’s Monday has no workout in this week.</p>
+              <p class="sm muted">Past days and today don’t change. The order is kept in case you switch again.</p>`,
+              `${btn('Use set days', { cls: 'primary', go: 'fixed', focus: 'page-h', say: 'Each workout now has its days.' })}${cancel('turns', 'open-fixed')}`,
+            );
+          case 'put-archived':
+          case 'put-stale': {
+            const arch = st.id === 'put-archived';
+            return over(
+              arch ? archivedPage(st) : turns({ id: 'turns' }),
+              'Put someone on Mat strength',
+              `<p class="err" id="put-err" tabindex="-1">${arch ? 'Mat strength was archived while this was open. No one was started. Restore it first.' : 'This program changed somewhere else. It now shows the latest; no one was started.'}</p>
+              <fieldset class="stack-1"><legend class="field-label">Who</legend>${check('Sam', { on: true, hint: 'on Running base' })}</fieldset>`,
+              arch
+                ? `${btn('See archived programs', { cls: 'primary', go: 'list-archived', focus: 'page-h' })}`
+                : `${btn('Start', { cls: 'primary', go: 'turns', focus: 'open-put', say: 'Sam starts Mat strength.' })}${cancel('turns', 'open-put')}`,
+            );
+          }
+          case 'copy':
+          case 'copy-name':
+          case 'copy-stale':
+            return over(
+              turns({ id: 'turns' }),
+              'Copy Mat strength',
+              `${st.id === 'copy-stale' ? '<p class="err" id="copy-err" tabindex="-1">Mat strength changed while this was open. Nothing was copied. The latest version is loaded: check it, then copy.</p>' : ''}
+              ${input('copy-n', 'Name of the copy', st.id === 'copy-name' ? 'Running base' : 'Mat strength (copy)', { error: st.id === 'copy-name' ? 'A program with this name already exists.' : undefined })}
+              <p>The copy gets the workouts, their order, and the coach’s notes on items. Nobody is put on it, and nothing logged is copied.</p>
+              <fieldset class="stack-1"><legend class="field-label">Bring athletes’ own weights</legend>
+                <p class="hint">Used only if that athlete is put on the copy.</p>
+                ${check('Maya', { hint: '2 weights' })}${check('Leo', { hint: '1 weight' })}</fieldset>`,
+              `${btn('Copy', { cls: 'primary', go: 'copy-done', focus: 'result', say: 'Copied. Nobody is on it yet.' })}${cancel('turns', 'open-copy')}`,
+            );
+          case 'own':
+            return over(
+              turns({ id: 'turns' }),
+              'Give Maya their own copy',
+              `<p>Maya moves to a copy you can change without changing anyone else’s.</p>
+              ${input('own-n', 'Name of the copy', 'Mat strength, Maya')}
+              <div class="stack-1"><label class="field-label" for="own-slot">First workout on the copy</label>
+                <select id="own-slot" aria-describedby="own-slot-hint">${ORDER.map((w, i) => `<option${i === 3 ? ' selected' : ''}>${w} (${i + 1} of 4)</option>`).join('')}</select>
+                <p class="hint" id="own-slot-hint">Filled in with Maya’s next one.</p></div>
+              ${check('Bring Maya’s own weights', { on: true, hint: '2 weights. Without them, the program’s weights apply.' })}
+              <p class="sm">Maya’s last day on Mat strength is today, and the copy starts tomorrow, on the same days: Tue, Thu, Sat. Leo and Ava stay on Mat strength. Everything Maya logged stays.</p>`,
+              `${btn('Copy and move Maya', { cls: 'primary', go: 'own-check', focus: 'sheet-h', say: 'Not saved yet. 2 weights to check.' })}${cancel('turns', 'own-Maya')}`,
+            );
+          case 'own-check':
+            return over(
+              turns({ id: 'turns' }),
+              'Check these weights',
+              `<p>Nothing is saved yet. These are weights in Mat strength that Maya would get.</p>
+              <div class="stack"><h3>Far above their last</h3><ul class="list"><li class="item"><p class="name">Romanian deadlift, 135 lb</p><p class="sm">Maya’s last: 65 lb on Dec 29.</p></li></ul>
+              <h3>Nothing to compare with yet</h3><ul class="list"><li class="item"><p class="name">Farmer carry, 40 lb</p><p class="sm">Maya has no weight logged for this.</p></li></ul></div>
+              <p class="sm">You can change any number on the copy after this. It starts tomorrow.</p>`,
+              `${btn('Go back', { go: 'own', focus: 'sheet-h', close: true })}${btn('Start with these weights', { cls: 'primary', go: 'own-done', focus: 'result', say: 'Maya has their own copy.' })}`,
+            );
+          case 'archive':
+          case 'archive-changed':
+            return over(
+              turns({ id: 'turns' }),
+              'Archive Mat strength?',
+              archiveBody(st),
+              archiveFoot(st),
+            );
+          case 'archive-nobody':
+            return over(
+              copied({ id: 'nobody' }),
+              'Archive Travel days?',
+              '<p>Nobody is on it. It leaves the list of programs, and you can restore it from Archived programs.</p>',
+              `${btn('Archive', { cls: 'primary', go: 'list-archived', focus: 'page-h', say: 'Travel days is archived.' })}${cancel('nobody', 'open-archive')}`,
+            );
+          case 'pick':
+          case 'pick-refused': {
+            const shut = st.id === 'pick-refused';
+            return over(
+              day({ id: 'day' }),
+              'Do another workout instead of Workout A',
+              `${
+                shut
+                  ? '<p class="err" id="pick-err" tabindex="-1">This day has closed. A workout can be replaced today or yesterday only. Nothing changed.</p>'
+                  : `<p class="sm">For Maya, today only. Skipping needs no button: leave Workout A as it is.</p>
+              ${btn('Move Workout A to another day', { cls: 'ghost', aria: 'Move Workout A to another day instead' })}`
+              }
+              <fieldset class="radios"><legend class="field-label">Travel days</legend>${radio('alt', 'Hotel workout', { on: true, hint: '3 items, no equipment for 2 of them' })}</fieldset>
+              <fieldset class="radios"><legend class="field-label">Mat strength</legend>${radio('alt', 'Workout B', { hint: '3 items' })}
+              ${radio('alt', 'Workout C', { hint: '3 items. Still Maya’s next one on Thu, Jan 14' })}
+              <p class="fixed"><span class="name">Workout A</span><br /><span class="hint">Already on this day</span></p></fieldset>
+              <fieldset class="radios"><legend class="field-label">Running base</legend>${radio('alt', 'Runner strength', { hint: '3 items' })}${radio('alt', 'Easy mobility', { hint: '2 items. Doesn’t count toward the streak, but doing it here counts as Workout A' })}</fieldset>`,
+              shut
+                ? cancel('day', 'page-h', 'Close')
+                : `${btn('Do this instead', { cls: 'primary', go: 'pick-check', focus: 'sheet-h', say: 'Not saved yet. 1 weight to check.' })}${cancel('day', 'open-pick')}`,
+            );
+          }
+          case 'pick-check':
+            return over(
+              day({ id: 'day' }),
+              'Check these weights',
+              `<p>Nothing is saved yet. Maya hasn’t done Hotel workout before.</p>
+              <h3>Nothing to compare with yet</h3><ul class="list"><li class="item"><p class="name">Suitcase carry, 25 lb</p><p class="sm">Maya has no weight logged for this.</p></li></ul>
+              <p class="sm">You can type a different weight when logging it.</p>`,
+              `${btn('Go back', { go: 'pick', focus: 'sheet-h', close: true })}${btn('Use these weights', { cls: 'primary', go: 'replaced', focus: 'result', say: 'Hotel workout is on today instead of Workout A.' })}`,
+            );
+          case 'replaced-move':
+            return over(
+              day({ id: 'replaced' }),
+              'Move Workout A',
+              '<p class="err" id="move-err" tabindex="-1">Hotel workout is being done instead of Workout A, so Workout A can’t be moved. Cancel the replacement first. Nothing changed.</p>',
+              cancel('replaced', 'undo-replace', 'Close'),
+            );
+          case 'movement-archive':
+            return over(
+              movements({ id: 'movements' }),
+              'Archive Sandbag carry?',
+              `<p>It is no longer offered when someone picks a movement. You can restore it at any time.</p>
+              <p>Workout B already uses it and keeps it. It can still be logged there, and everything logged stays.</p>`,
+              `${btn('Archive', { cls: 'primary', go: 'movement-archived', focus: 'result', say: 'Sandbag carry is archived.' })}${cancel('movements', 'arch-mv')}`,
+            );
+        }
+        return '';
+      }
+
+      /* ── Archive: people come off one at a time ── */
+      let staged = new Set();
+      const onIt = (st) => [
+        ['Maya', 'since Mon, Nov 9', 'Workout B, moved to Sat, Jan 16, will not be asked for.'],
+        ['Leo', 'since Mon, Jan 4', 'Workout A, moved to today, stays due today.'],
+        ['Ava', 'starts Thu, Jan 14', 'Ava will not start.'],
+        ['Kit', 'archived athlete · since Mon, Nov 9', ''],
+        ...(st.id === 'archive-changed'
+          ? [['Sam', 'starts Thu, Jan 14 · put on just now', 'Sam will not start.']]
+          : []),
+      ];
+      function archiveBody(st) {
+        const changed = st.id === 'archive-changed';
+        return `${changed ? '<p class="err" id="arch-err" tabindex="-1">Someone put Sam on Mat strength while this was open. Nothing was archived. Check the list, then archive.</p>' : ''}
+          <p>Take everyone off first. Their last day is today, and everything they logged stays.</p>
+          <ul class="list">${onIt(st)
+            .map(([n, since, moved]) => {
+              const off = staged.has(n);
+              return `<li class="item${off ? ' off' : ''}"><p class="name">${n}</p>
+              <p class="sm muted">${off ? 'Comes off after today' : esc(since)}</p>
+              ${off && moved ? `<p class="sm">${esc(moved)}</p>` : ''}
+              <div class="tools">${btn(off ? 'Keep on' : 'Take off', { id: `off-${n}`, aria: `${off ? 'Keep on' : 'Take off'} ${n}`, act: `off:${n}` })}</div></li>`;
+            })
+            .join('')}</ul>
+          <p class="sm">Archiving deletes nothing. It moves to Archived programs tomorrow, after everyone’s last day. Until then nobody new can be put on it.</p>`;
+      }
+      function archiveFoot(st) {
+        const left = onIt(st)
+          .filter(([n]) => !staged.has(n))
+          .map(([n]) => n);
+        return `<p class="sm" id="arch-left">${left.length ? `Still on it: ${esc(left.join(', '))}.` : 'Nothing is saved until you press Archive.'}</p>
+          ${btn('Archive', { cls: 'primary', id: 'do-archive', off: left.length > 0, by: 'arch-left', go: 'archive-today', focus: 'result', say: 'Mat strength is archived from tomorrow.' })}
+          ${btn('Cancel', { cls: 'ghost', go: 'turns', focus: 'open-archive', close: true })}`;
+      }
+      const archiveToday = () =>
+        page(`<header class="stack">${back('Programs', 'list')}${head('Mat strength')}</header>
+          ${result('Today is the last day for Maya, Leo, Ava and Kit. Tomorrow Mat strength moves to Archived programs.')}
+          <p>Today’s workouts can still be logged. Nobody new can be put on it.</p>
+          <p class="sm">Changed your mind? Restore it, then put people back on. Nobody is put back by itself.</p>
+          <div class="actions">${btn('Restore', { aria: 'Restore Mat strength', go: 'turns', focus: 'page-h', say: 'Mat strength is back. Nobody was put back on.' })}</div>`);
+      const archivedPage = (st) => {
+        const now = st.id === 'put-archived';
+        const name = now ? 'Mat strength' : 'Fall base';
+        return page(`<header class="stack">${back('Programs', 'list-archived')}${head(name)}
+            <p><span class="pill">Archived ${now ? 'today' : 'Dec 3'}</span></p>
+            <p class="sm muted">Was used by Maya and Leo. It can be read and copied, not changed.</p>
+            <div class="tools">${btn('Restore', { cls: 'primary', go: 'list-restored', focus: 'result', say: 'Fall base is back. Nobody is on it.' })}${btn('Copy…')}</div></header>
+          <section class="stack" aria-labelledby="wk-h"><h2 id="wk-h">Workouts</h2><ul class="list">
+            <li class="item"><p class="name">Full body 1</p><p class="sm muted">5 items · Used Mon</p></li>
+            <li class="item"><p class="name">Full body 2</p><p class="sm muted">5 items · Used Thu</p></li></ul></section>`);
+      };
+
+      function copied(st) {
+        const own = st.id === 'own-done';
+        const travel = st.id === 'nobody';
+        const name = travel ? 'Travel days' : own ? 'Mat strength, Maya' : 'Mat strength (copy)';
+        return page(`<header class="stack">${back('Programs', 'list')}${head(name)}
+            <p class="sm muted">${own ? 'Used by Maya. Changes apply to Maya.' : 'No one is on this yet. Changes affect no one.'}</p>
+            <div class="tools">${btn('Rename')}${btn('Copy…')}${btn('Archive…', { id: 'open-archive', go: travel ? 'archive-nobody' : undefined, focus: 'sheet-h' })}</div></header>
+          ${travel ? '' : result(own ? 'Maya starts this copy tomorrow. Their last day on Mat strength is today, and everything they logged stays.' : 'Copied from Mat strength. Nobody is on it yet.')}
+          <section class="stack" aria-labelledby="who-h"><h2 id="who-h">Who’s on it</h2>
+          ${own ? '<ul class="list"><li class="item"><p class="name">Maya</p><p class="sm muted">starts Wed, Jan 13 · Tue, Thu, Sat</p><p class="sm">First: Workout C, Thu, Jan 14 (4 of 4)</p></li></ul>' : '<p class="muted">No one yet</p>'}
+          ${btn('Put someone on this program…')}</section>
+          ${workouts(
+            travel
+              ? [['Hotel workout', '3 items · Used Wed', []]]
+              : [
+                  ['Workout A', '4 items', []],
+                  ['Workout B', '3 items', []],
+                  ['Workout C', '3 items', []],
+                ],
+          )}`);
+      }
+
+      /* ── Workout editor ── */
+      function editor(st) {
+        const stale = st.id === 'editor-stale';
+        const allOpt = st.id === 'editor-optional';
+        if (st.id === 'editor-new')
+          return page(`<header class="stack">${back('Mat strength', 'turns')}${head('Workout A (yours)')}</header>
+            ${result('Saved as a new workout. Workout A keeps the other version.')}
+            <p>Nobody gets this one yet: it has no turn in the order.</p>
+            <div class="actions">${btn('Go to the order', { cls: 'primary', go: 'turns', focus: 'turn-h' })}</div>`);
+        const item = (i, name, sets, reps, lb, { opt, gone } = {}) => `<li class="item">
+            <h3 id="it-${i}">${esc(name)}</h3>
+            ${
+              gone
+                ? '<p class="sm"><span class="pill">Withdrawn</span> Withdrawn for safety on Jan 10, so nobody is asked to do it. Remove it, and add another movement if you like.</p>'
+                : `<div class="fields" role="group" aria-labelledby="it-${i}">${input(`s-${i}`, 'Sets', sets, { mode: 'numeric' })}${input(`r-${i}`, 'Reps', reps)}${input(`l-${i}`, 'Weight (lb)', lb, { mode: 'decimal' })}</div>
+            ${check('Optional', { on: opt || allOpt, hint: 'Can be left out.' })}`
+            }
+            <div class="tools">${btn('Up', { cls: 'ghost', aria: `Up: ${name}`, off: i === 0 })}${btn('Down', { cls: 'ghost', aria: `Down: ${name}`, off: i === 3 })}${btn('Remove', { cls: 'ghost danger', aria: `Remove ${name}` })}</div></li>`;
+        return page(`<header class="stack">${back('Mat strength', 'turns')}${head('Edit workout')}
+            <p class="sm muted">Used by Maya, Leo and Ava. Changes apply to all 3, from today.</p></header>
+          ${
+            stale
+              ? `<div class="ask" id="stale" tabindex="-1" role="group" aria-labelledby="stale-h">
+              <p class="name" id="stale-h">Someone else saved Workout A after you opened it. Yours is not saved.</p>
+              <div class="differs"><p class="name">What differs</p>
+              <dl><dt>Goblet squat</dt><dd>Yours: 3 × 8 at 60 lb</dd><dd>Saved now: 4 × 8 at 55 lb</dd></dl>
+              <dl><dt>Push-up</dt><dd>Yours: optional</dd><dd>Saved now: not optional</dd></dl>
+              <dl><dt>Side plank</dt><dd>Yours: not in the workout</dd><dd>Saved now: 3 × 30 s</dd></dl></div>
+              <p class="sm">Keep mine replaces what they saved.</p>
+              <div class="actions">${btn('Keep mine', { cls: 'primary', go: 'turns', focus: 'page-h', say: 'Workout A saved.' })}
+              ${btn('Discard mine and see the latest', { go: 'editor', focus: 'page-h', say: 'Showing the latest. Yours was discarded.' })}
+              ${btn('Save as a new workout', { go: 'editor-new', focus: 'result', say: 'Saved as a new workout.' })}</div></div>`
+              : ''
+          }
+          <form class="stack" onsubmit="return false">
+            ${input('w-name', 'Name', 'Workout A')}
+            <div class="stack-1">${check('Counts toward the streak', { on: true, id: 'counts', hint: 'When this workout is due, the day needs it. Days that have ended don’t change.' })}
+            ${allOpt ? '<p class="sm" id="opt-line">Every item is optional, so this workout won’t count toward the streak. Un-tick Optional on one item to change that.</p>' : ''}</div>
+            <h2>Items</h2>
+            <ul class="list">${item(0, 'Goblet squat', '3', '8', '60')}${item(1, 'Push-up', '3', '10', '', { opt: true })}${item(2, 'Plank', '3', '30 s', '')}${allOpt ? '' : item(3, 'Behind-the-neck press', '3', '8', '20', { gone: true })}</ul>
+            ${btn('+ Add item')}
+            ${stale ? '' : `<div class="actions">${btn('Save workout', { cls: 'primary', go: 'turns', focus: 'page-h', say: 'Workout A saved.' })}${btn('Cancel', { cls: 'ghost', go: 'turns', focus: 'page-h' })}</div>`}
+          </form>`);
+      }
+
+      /* ── One athlete's own weights ── */
+      function weights(st) {
+        const far = st.id === 'weights-far';
+        const bad = st.id === 'weights-bad';
+        const rem = st.id === 'weights-remove';
+        const ask = (
+          first,
+          last,
+          fix,
+          keep,
+          keepGo,
+        ) => `<div class="ask" id="ask" tabindex="-1" role="group" aria-label="Check the number">
+            <p>${esc(first)}<br /><span class="name">${esc(last)}</span></p>
+            <div class="actions">${btn(fix, { go: 'weights', focus: 'mv-0' })}${btn(keep, { go: 'weights', focus: 'mv-0', say: keepGo })}</div></div>`;
+        const one = (
+          i,
+          name,
+          prog,
+          vals,
+        ) => `<section class="item" aria-labelledby="wt-${i}"><h2 id="wt-${i}">${esc(name)}</h2>
+            <p class="sm muted">Program: ${esc(prog)}</p>${vals}</section>`;
+        return page(`<header class="stack">${back('Mat strength', 'turns')}${head('Weights for each athlete')}
+            <p class="sm muted">Workout A in Mat strength. Leave a field blank to use the program’s number.</p></header>
+          ${one(
+            0,
+            'Goblet squat',
+            '3 × 8 at 60 lb',
+            `${input('mv-0', 'Maya’s weight (lb)', far ? '200' : bad ? 'heavy' : '35', { mode: 'decimal', error: bad ? 'Type a number, such as 35.' : undefined, hint: far || bad ? undefined : 'Last logged: 35 lb on Jan 9' })}
+            ${far ? ask('Check the number: 200 lb is far above:', 'Maya’s last, 35 lb on Jan 9', 'Fix the number', 'Keep 200 lb', 'Saved. Maya’s weight is 200 lb.') : ''}
+            ${rem ? ask('Without their own weight, Maya gets the program’s 60 lb. That is far above:', 'Maya’s last, 35 lb on Jan 9', 'Keep Maya’s 35 lb', 'Remove it and use 60 lb', 'Removed. Maya gets the program’s 60 lb.') : ''}
+            ${far || rem ? '' : `<div class="tools">${btn('Save', { aria: 'Save Maya’s weight for Goblet squat', cls: 'primary', go: 'weights-far', focus: 'ask', say: 'Not saved yet. 1 weight to check.' })}${btn('Use the program’s number', { cls: 'ghost', aria: 'Use the program’s number for Maya', go: 'weights-remove', focus: 'ask', say: 'Not saved yet. 1 weight to check.' })}</div>`}
+            ${input('mv-1', 'Leo’s weight (lb)', '', { mode: 'decimal', hint: 'Blank: 60 lb from the program. Nothing logged yet' })}
+            <div class="tools">${btn('Save', { aria: 'Save Leo’s weight for Goblet squat' })}</div>`,
+          )}
+          ${one(1, 'Push-up', '3 × 10', '<p class="sm">No weight to set.</p>')}
+          <p class="proto-note">Ava’s fields, and the workout’s other items, follow the same pattern.</p>`);
+      }
+
+      /* ── The day page: simplified, except what S6 adds ── */
+      const row = (name, sets, done, extra = '') =>
+        `<li class="row${done ? ' done' : ''}"><span>${esc(name)} <span class="sets">${esc(sets)}</span></span><span class="sets">${esc(done || '0 of 3 sets')}</span>${extra}</li>`;
+      function day(st) {
+        const id = st.id;
+        const rep = ['replaced', 'replaced-started', 'replaced-done'].includes(id);
+        const wd = id.startsWith('withdrawn');
+        const gone = id === 'replaced-gone';
+        const started = id === 'replaced-started';
+        const fin = id === 'replaced-done';
+        const top = `<header class="stack">${back('All athletes')}${head('Maya')}
+            <nav class="daynav" aria-label="Day"><a class="arrow" href="#" data-noop aria-label="Yesterday">‹</a><p class="day">Today, Tue, Jan 12</p><a class="arrow" href="#" data-noop aria-label="Tomorrow">›</a></nav></header>`;
+        const orig = `<section class="band" aria-labelledby="w-h"><div class="stack-1"><p class="sm muted">Mat strength</p><h3 id="w-h" tabindex="-1">Workout A</h3></div>
+            <p class="count">0 of ${wd ? 2 : 3} done</p>
+            ${id === 'withdrawn-refused' ? '' : btn('Not doing this one?', { cls: 'ghost', id: 'open-pick', aria: 'Not doing this one? Workout A', go: 'pick', focus: 'sheet-h' })}
+            <ul class="rows">${row('Goblet squat', '3 × 8 at 35 lb')}
+            ${
+              wd
+                ? `<li class="item" id="wd-row" tabindex="-1"><p class="name">Behind-the-neck press</p>
+              ${id === 'withdrawn-refused' ? '<p class="err" id="wd-err">Not logged: this movement was withdrawn for safety a moment ago.</p>' : ''}
+              <p class="sm"><span class="pill">Withdrawn</span> Withdrawn for safety on ${id === 'withdrawn-refused' ? 'Jan 12' : 'Jan 10'}. Reason: it can strain the shoulder.</p>
+              <p class="sm">Leave it out. The workout can be finished without it. Sets logged before stay in the history.</p></li>`
+                : row('Push-up', '3 × 10')
+            }
+            ${row('Plank', '3 × 30 s')}</ul></section>`;
+        const pair = `<section class="band" aria-labelledby="w-h"><h3 id="w-h" tabindex="-1">Workout A</h3>
+            <p>${fin ? 'Done as Hotel workout ✓' : 'Replaced by Hotel workout'}</p>
+            ${fin ? '' : `<p class="sm muted">Workout A stays due until Hotel workout is done.</p>`}
+            ${started ? '<p class="sm" id="undo-replace" tabindex="-1">To go back to Workout A, un-tick what is logged in Hotel workout first.</p>' : ''}
+            ${id === 'replaced' ? btn('Go back to Workout A', { cls: 'ghost', id: 'undo-replace', go: 'day', focus: 'w-h', say: 'Workout A is back. Hotel workout is off today.' }) : ''}</section>
+          <section class="band" aria-labelledby="w2-h"><div class="stack-1"><p class="sm muted">Travel days · instead of Workout A</p><h3 id="w2-h">Hotel workout</h3></div>
+            <p class="count">${fin ? 3 : started ? 1 : 0} of 3 done</p>
+            <ul class="rows">${row('Split squat', '3 × 10', started || fin ? 'Done ✓' : '')}${row('Push-up', '3 × 12', fin ? 'Done ✓' : '')}${row('Suitcase carry', '3 × 40 ft at 25 lb', fin ? 'Done ✓' : '')}</ul></section>`;
+        return page(`${top}
+          ${id === 'replaced' ? result('Hotel workout is on today instead of Workout A.') : ''}
+          ${gone ? result('Hotel workout was removed from its program, so Workout A is due again.') : ''}
+          ${rep ? pair : orig}
+          <p class="proto-note">Simplified: ticking sets, the streak and the rest of the day are unchanged.</p>`);
+      }
+
+      /* ── Movements ── */
+      function movements(st) {
+        const done = st.id === 'movement-archived';
+        const mv = (
+          name,
+          line,
+          id,
+        ) => `<li class="item"><p class="name">${esc(name)}</p><p class="sm muted">${esc(line)}</p>
+            <div class="tools">${btn('Rename', { cls: 'ghost', aria: `Rename ${name}` })}${btn('Archive…', { cls: 'ghost', id, aria: `Archive ${name}`, go: id ? 'movement-archive' : undefined, focus: 'sheet-h' })}</div></li>`;
+        const old = (
+          name,
+          line,
+        ) => `<li class="item"><p class="name">${esc(name)}</p><p class="sm muted">${esc(line)}</p>
+            <div class="tools">${btn('Restore', { aria: `Restore ${name}`, go: 'movements', focus: 'page-h', say: `${name} is back in your group’s movements.` })}</div></li>`;
+        return page(`<header class="stack">${back('Group settings')}${head('Your group’s movements')}
+            <p class="sm muted">Movements your group added. The library’s are not listed here.</p></header>
+          ${done ? result('Sandbag carry is archived. Workout B keeps it.') : ''}
+          <ul class="list">${done ? '' : mv('Sandbag carry', 'In Workout B · logged on 6 days', 'arch-mv')}${mv('Band row, door', 'In no workout · logged on 2 days')}</ul>
+          <details${done ? ' open' : ''}><summary>Archived movements (${done ? 2 : 1})</summary><ul class="list">${done ? old('Sandbag carry', 'In Workout B · logged on 6 days') : ''}${old('Old sled push', 'In no workout · logged on 4 days')}</ul></details>`);
+      }
+      function picker(st) {
+        const wd = st.id === 'picker-withdrawn';
+        return page(`<header class="stack">${back('Edit workout', 'editor')}${head('Add an item')}</header>
+          ${input('mv-q', 'Find a movement', wd ? 'behind the neck press' : 'sandbag carry')}
+          ${
+            wd
+              ? `<div class="notice" id="found" tabindex="-1"><p class="name">Behind-the-neck press</p><p class="sm">Withdrawn for safety on Jan 10, so it can’t be added. Reason: it can strain the shoulder.</p></div>`
+              : `<div class="card" id="found" tabindex="-1"><p class="name">Sandbag carry</p><p class="sm">Your group archived this movement.</p>
+              ${btn('Restore it and add it', { cls: 'primary', go: 'editor', focus: 'page-h', say: 'Sandbag carry is restored and added.' })}</div>`
+          }
+          <section class="stack" aria-labelledby="near-h"><h2 id="near-h">Similar movements</h2><ul class="list">
+            ${(wd ? ['Overhead press', 'Landmine press'] : ['Farmer carry', 'Suitcase carry']).map((m) => `<li>${btn(m, { aria: `Add ${m}` })}</li>`).join('')}</ul></section>`);
+      }
+
+      /* ── wiring ── */
+      const SCREENS = {
+        list,
+        turns,
+        fixed,
+        editor,
+        weights,
+        day,
+        movements,
+        start: sheets,
+        to: sheets,
+        put: sheets,
+        own: sheets,
+        copy: sheets,
+        archive: sheets,
+        pick: sheets,
+        replaced: day,
+        withdrawn: day,
+        'movement-archive': sheets,
+        'replaced-move': sheets,
+        'movement-typed': picker,
+        'picker-withdrawn': picker,
+        'movement-archived': movements,
+        nobody: copied,
+        'copy-done': copied,
+        'own-done': copied,
+        'archive-today': archiveToday,
+        'archived-page': archivedPage,
+      };
+      const draw = (st) => (SCREENS[st.id] || SCREENS[st.id.split('-')[0]])(st);
+      /* Where focus lands when a refusal or a question opens (AX2). */
+      const FOCUS = {
+        'turns-empty': 'order-err',
+        'turns-stale': 'stale',
+        'editor-stale': 'stale',
+        'start-refused': 'start-err',
+        'copy-name': 'copy-n',
+        'copy-stale': 'copy-err',
+        'weights-far': 'ask',
+        'weights-remove': 'ask',
+        'weights-bad': 'mv-0',
+        'archive-changed': 'arch-err',
+        'pick-refused': 'pick-err',
+        'put-archived': 'put-err',
+        'put-stale': 'put-err',
+        'replaced-move': 'move-err',
+        'withdrawn-refused': 'wd-row',
+      };
+      let current = 0;
+
+      function render(focusId) {
+        const st = STATES[current];
+        $('#state').value = st.id;
+        $('#why').textContent = st.why;
+        $('#screen').innerHTML = draw(st);
+        if (focusId) document.getElementById(focusId)?.focus();
+      }
+      function say(text) {
+        $('#live').textContent = '';
+        setTimeout(() => ($('#live').textContent = text), 50);
+      }
+      function enter(id) {
+        current = Math.max(
+          0,
+          STATES.findIndex((s) => s.id === id),
+        );
+        staged = new Set(id === 'archive-changed' ? ['Maya', 'Leo', 'Ava', 'Kit'] : []);
+        order =
+          id === 'turns-stale'
+            ? ['Workout B', 'Workout A', 'Workout A', 'Workout C']
+            : id === 'turns-empty'
+              ? []
+              : [...ORDER];
+        dirty = id === 'turns-stale';
+      }
+      function go(id, focusId, said) {
+        enter(id);
+        render(FOCUS[id] || focusId || ($('#sheet-h') ? 'sheet-h' : 'page-h'));
+        if (said) say(said);
+      }
+      function act(name) {
+        const [verb, arg] = name.split(':');
+        const i = Number(arg);
+        if (verb === 'off') {
+          staged.has(arg) ? staged.delete(arg) : staged.add(arg);
+          render(`off-${arg}`);
+          say(
+            staged.has(arg) ? `${arg} comes off after today. Not saved yet.` : `${arg} stays on.`,
+          );
+          return;
+        }
+        if (verb === 'save-order') {
+          if (order.length) go('turns-saved', 'result', 'Order saved.');
+          else go('turns-empty', 'order-err', 'Not saved. Add at least one workout.');
+          return;
+        }
+        let focusId = 'add-turn';
+        let said = '';
+        if (verb === 'up' || verb === 'down') {
+          const to = verb === 'up' ? i - 1 : i + 1;
+          [order[i], order[to]] = [order[to], order[i]];
+          /* At an end, the same button is off: focus goes to the other one, which still works. */
+          const end = verb === 'up' ? to === 0 : to === order.length - 1;
+          focusId = `${end ? (verb === 'up' ? 'down' : 'up') : verb}-${to}`;
+          said = `${order[to]} is now turn ${to + 1} of ${order.length}.`;
+        } else if (verb === 'rm') {
+          const [gone] = order.splice(i, 1);
+          focusId = order.length ? `rm-${Math.min(i, order.length - 1)}` : 'add-turn';
+          said = `${gone} removed from turn ${i + 1}. Not saved yet.`;
+        } else if (verb === 'add') {
+          if (STATES[current].id === 'turns-empty')
+            current = STATES.findIndex((s) => s.id === 'turns');
+          order.push('Workout B');
+          said = `Workout B added as turn ${order.length}. Not saved yet.`;
+        }
+        dirty = true;
+        render(focusId);
+        say(said);
+      }
+
+      function buildStateList() {
+        $('#state').innerHTML = [...new Set(STATES.map((s) => s.group))]
+          .map(
+            (g) =>
+              `<optgroup label="${esc(g)}">${STATES.filter((s) => s.group === g)
+                .map((s) => `<option value="${s.id}">${esc(s.label)}</option>`)
+                .join('')}</optgroup>`,
+          )
+          .join('');
+      }
+      function applyFrame() {
+        const w = $('#frame-w').value;
+        const frame = $('#frame');
+        frame.classList.toggle('fit', w === 'fit');
+        frame.style.width = w === 'fit' ? '100%' : `${w}px`;
+        frame.style.maxWidth = w === 'fit' ? '100%' : 'none';
+      }
+
+      document.addEventListener('click', (e) => {
+        const bar = e.target.closest('[data-bar]');
+        if (bar) {
+          const step = bar.dataset.bar === 'next' ? 1 : STATES.length - 1;
+          enter(STATES[(current + step) % STATES.length].id);
+          render();
+          return;
+        }
+        const t = e.target.closest('[data-go], [data-act], [data-noop]');
+        if (!t) return;
+        if (t.tagName === 'A') e.preventDefault();
+        if (t.dataset.go) go(t.dataset.go, t.dataset.focus, t.dataset.say);
+        else if (t.dataset.act) act(t.dataset.act);
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') $('[data-close]')?.click();
+      });
+      document.addEventListener('change', (e) => {
+        const t = e.target;
+        if (t.id === 'state') {
+          enter(t.value);
+          render();
+        }
+        if (t.id === 'frame-w') applyFrame();
+        if (t.id === 'theme') document.documentElement.dataset.theme = t.value;
+        if (t.id === 'text') document.documentElement.dataset.text = t.value;
+      });
+      $('#b-about').addEventListener('click', () => {
+        const open = $('#b-about').getAttribute('aria-pressed') !== 'true';
+        $('#b-about').setAttribute('aria-pressed', String(open));
+        $('#doc').hidden = !open;
+        $('#stage').hidden = open;
+        if (open) $('#doc-h').focus();
+      });
+
+      /* ?state=<id>&w=<width>&theme=dark&text=200 opens a state directly (the AX1 check uses it). */
+      const q = new URLSearchParams(location.search);
+      buildStateList();
+      if (q.get('w')) $('#frame-w').value = q.get('w');
+      for (const k of ['theme', 'text'])
+        if (q.get(k)) {
+          $(`#${k}`).value = q.get(k);
+          document.documentElement.dataset[k] = q.get(k);
+        }
+      enter(q.get('state'));
+      applyFrame();
+      render();
+    </script>
+  </body>
+</html>
