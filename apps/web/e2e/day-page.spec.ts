@@ -1189,9 +1189,18 @@ const STATE_BUDGET_MS = 2_500;
  * action cannot use the whole test's timeout and lose the report of every other state. Well inside
  * the test's spare 30s; the longest step (the extras sheets) takes a few seconds.
  */
-const STEP_TIMEOUT_MS = 15_000;
+const STEP_TIMEOUT_MS = 17_000;
 /** One tap's wait for its control, inside `tapUntilShown`'s retry. */
 const TAP_TIMEOUT_MS = 2_000;
+/** How long a loaded page may take to hydrate: past it the step fails with that as its reason. */
+const HYDRATION_TIMEOUT_MS = 5_000;
+/** How long `tapUntilShown` goes on trying: with a slow hydration before it, still inside the step. */
+const TAP_RETRY_MS = STEP_TIMEOUT_MS - HYDRATION_TIMEOUT_MS - 2_000;
+/** Matches a set's own line ("Set 2") for any set, from the copy that renders it. */
+const ANY_SET = 987;
+const SET_LINE = new RegExp(
+  `^${escapeRegExp(DAY_COPY.setLine(ANY_SET)).replace(String(ANY_SET), '\\d+')}$`,
+);
 
 /**
  * Which layout a size must put a set table in (`day-page.md` invariant 31), so a check that passes
@@ -1335,7 +1344,7 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
             shown: all.filter((row) => (row as HTMLElement).offsetParent !== null).length,
           }));
         };
-        const setLines = await lines(new RegExp(`^${escapeRegExp(DAY_COPY.set)}\\s*\\d+$`));
+        const setLines = await lines(SET_LINE);
         const previousLines = await lines(new RegExp(`^${escapeRegExp(DAY_COPY.previousLine)}\\s`));
         // Not vacuous at a size that hides them: the fixture's sets have a Previous to show.
         expect(previousLines.rendered, '"Previous:" lines rendered').toBeGreaterThan(0);
@@ -1350,13 +1359,16 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
       await step('every field holds its widest value', async () => {
         await openDayPreview(page, WIDEST_FIELDS_FIXTURE, size.doubleText);
         const main = page.getByRole('main');
+        // Each field by its own name, never its position: leaving a typed-over row re-renders it.
         const fields: { field: Locator; logged: boolean }[] = [];
         for (const field of await main.locator('table input').all()) {
           if (!(await field.isVisible()) || !(await field.isEditable())) continue;
           const logged = await field.evaluate(
             (el) => el.closest('tr')?.querySelector('button[aria-pressed="true"]') != null,
           );
-          fields.push({ field, logged });
+          const name = (await field.getAttribute('aria-label')) ?? '';
+          expect(name, 'the name of a set table field').not.toBe('');
+          fields.push({ field: main.getByRole('textbox', { name, exact: true }), logged });
         }
         expect(fields.filter((f) => !f.logged).length, 'unlogged fields').toBeGreaterThan(0);
         expect(fields.filter((f) => f.logged).length, 'logged fields').toBeGreaterThan(0);
@@ -1415,21 +1427,22 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
             ),
             exact: true,
           });
-        const tickOf = (set: number) =>
+        const tickOf = (set: number, pressed: boolean) =>
           table.getByRole('button', {
             name: DAY_COPY.logLabel(DAY_COPY.setLabel(COPY_ITEM, set)),
             exact: true,
+            pressed,
           });
+        // Tapped again only while un-ticked: a second tap on a ticked ✓ would un-tick it.
+        const tickSet = (set: number) => tapUntilShown(tickOf(set, false), tickOf(set, true));
         await reps(2).fill(COPY_REPS);
-        await tickOf(2).click();
-        await expect(tickOf(2)).toHaveAttribute('aria-pressed', 'true');
+        await tickSet(2);
         await expect(
           page.getByRole('main').getByText(DAY_COPY.copyLine(3, 4, 2, COPY_REPS), { exact: true }),
         ).toBeVisible();
         await expect(reps(3)).toHaveAttribute('placeholder', COPY_REPS);
         await measure('a copy line under a set table');
-        await tickOf(3).click();
-        await expect(tickOf(3)).toHaveAttribute('aria-pressed', 'true');
+        await tickSet(3);
         await expect(table.getByText(/^as\s+set\s+2$/)).toBeVisible();
         await measure('a copied set, "as set 2"');
       });
@@ -1571,12 +1584,35 @@ async function openDayPreview(
   await page.waitForLoadState('load');
   // The fields are sized in Geist: measure once it has loaded, never in the fallback font.
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await expectHydrated(page);
   if (doubleText) {
     expect(
       await page.evaluate(() => getComputedStyle(document.documentElement).fontSize),
       'the browser text setting is at 200%',
     ).toBe(`${2 * BROWSER_TEXT_PX}px`);
   }
+}
+
+/**
+ * React has taken over the day: every control and table cell in it carries React's own key. Until
+ * then a typed number or a tap can be lost, and a value written into a cell (the closed-day probe)
+ * is replaced. The key is React's internal name: if an upgrade renames it, every state waits here
+ * until its limit, and the test fails on this line.
+ */
+async function expectHydrated(page: Page): Promise<void> {
+  await page.waitForFunction(
+    () => {
+      const main = document.querySelector('main');
+      return (
+        main !== null &&
+        [main, ...main.querySelectorAll('button, input, td')].every((el) =>
+          Object.keys(el).some((key) => key.startsWith('__reactFiber$')),
+        )
+      );
+    },
+    undefined,
+    { timeout: HYDRATION_TIMEOUT_MS },
+  );
 }
 
 /** The widest value a field takes: a whole-number field's, or a decimal one's. */
@@ -1600,12 +1636,14 @@ async function tapUntilShown(
   canTap: () => Promise<boolean> = async () => true,
 ): Promise<void> {
   // Every wait here ends inside the step's own limit (Playwright's default for both is none), so a
-  // step that times out leaves no loop tapping on the next step's page.
+  // step that times out leaves no loop tapping on the next step's page. `toPass` stops waiting at its
+  // deadline but does not stop the pass it is in, so no tap starts that could outlive it.
+  const lastTapAt = Date.now() + TAP_RETRY_MS - TAP_TIMEOUT_MS;
   await expect(async () => {
-    if (!(await shows.isVisible()) && (await control.isVisible()) && (await canTap()))
-      await control.click({ timeout: TAP_TIMEOUT_MS });
+    const tap = !(await shows.isVisible()) && (await control.isVisible()) && (await canTap());
+    if (tap && Date.now() < lastTapAt) await control.click({ timeout: TAP_TIMEOUT_MS });
     await expect(shows).toBeVisible({ timeout: 1_000 });
-  }).toPass({ timeout: STEP_TIMEOUT_MS - 5_000 });
+  }).toPass({ timeout: TAP_RETRY_MS });
 }
 
 /** No field in `root` clips the text it holds. */
