@@ -28,6 +28,7 @@ export type {
   AddExtra,
   ChangeDays,
   ChangeDaysResult,
+  CheckWeight,
   CopyStarter,
   CopyStarterResult,
   ExtraResult,
@@ -35,6 +36,7 @@ export type {
   MoveWorkoutResult,
   RemoveExtra,
   RestoreExtra,
+  SaveWorkoutResult,
   SetupHousehold,
   SetupResult,
 } from './writes';

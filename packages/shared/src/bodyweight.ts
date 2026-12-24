@@ -2,10 +2,10 @@ import { z } from 'zod';
 
 import { uuidSchema } from './id';
 import { freeTextNoteSchema, isBlankEntry } from './text';
-import { PLAIN_DECIMAL, type Unit } from './units';
+import { MASS_UNITS, PLAIN_DECIMAL } from './units';
 
-/** Bodyweight is logged in lb or kg — a drift-checked subset of Unit. */
-export const BODYWEIGHT_UNITS = ['lb', 'kg'] as const satisfies readonly Unit[];
+/** Bodyweight is logged in lb or kg: every weight unit. */
+export const BODYWEIGHT_UNITS = MASS_UNITS;
 export type BodyweightUnit = (typeof BODYWEIGHT_UNITS)[number];
 
 export const DEFAULT_BODYWEIGHT_UNIT: BodyweightUnit = 'lb';

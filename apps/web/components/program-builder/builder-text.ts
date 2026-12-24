@@ -14,6 +14,7 @@ import {
   SLOT_LABEL_MAX,
   TRACKING_TYPE_FIELDS,
   UNIT_LABELS,
+  type CHECK_WEIGHTS,
   type ProgramRefusal,
   type ProgramView,
   type TrackingType,
@@ -323,8 +324,12 @@ export function fieldsToFixText(count: number): string {
     : `${count} fields need fixing before saving.`;
 }
 
-/** What a refused Save says in the save bar. `name_taken` is said under the name as well. */
-export function saveRefusal(reason: ProgramRefusal): string {
+/**
+ * What a refused Save says in the save bar. `name_taken` is said under the name as well.
+ * `check_weights` reads as a failed save until the editor shows its notes (chunk 9 plan, P8), which
+ * is when it first sends the list that lets the save answer it.
+ */
+export function saveRefusal(reason: ProgramRefusal | typeof CHECK_WEIGHTS): string {
   switch (reason) {
     case PROGRAM_REFUSAL.name_taken:
       return EDITOR_COPY.nameTaken;

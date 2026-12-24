@@ -12,9 +12,9 @@ import type {
   NewItem,
   ProgramOrder,
   RenameProgram,
+  SaveWorkout,
   TakeOff,
   WeekDraft,
-  WorkoutDraft,
 } from './program-shapes';
 import type {
   AddExtra,
@@ -27,6 +27,7 @@ import type {
   MoveWorkoutResult,
   RemoveExtra,
   RestoreExtra,
+  SaveWorkoutResult,
   SetupHousehold,
   SetupResult,
 } from './writes';
@@ -165,6 +166,21 @@ export const CHANGE_DAYS_REFUSALS = [
 ] as const satisfies readonly ProgramRefusal[];
 export type ChangeDaysRefusal = (typeof CHANGE_DAYS_REFUSALS)[number];
 
+/**
+ * **What comparing one prescribed weight with one athlete's last found** (chunk 9 plan R19): not far
+ * above it, far above it, or no logged weight to compare with. One vocabulary for every write that
+ * checks; each says which outcomes make it ask (`./weight-check`). `near` is never sent.
+ */
+export const WEIGHT_OUTCOMES = ['near', 'far', 'no_history'] as const;
+export type WeightOutcome = (typeof WEIGHT_OUTCOMES)[number];
+export const WEIGHT_OUTCOME = keyBySelf(WEIGHT_OUTCOMES);
+
+/**
+ * **The workout save's own word: nothing was saved, and these weights need a look first** (R19). Not
+ * in `PROGRAM_REFUSALS`: it comes with the weights, and only the writes that check can answer it.
+ */
+export const CHECK_WEIGHTS = 'check_weights';
+
 /** What a program write resolves to: `{ ok: true }` plus what it made, or a typed refusal. */
 export type ProgramResult<T extends object = object> =
   ({ ok: true } & T) | { ok: false; reason: ProgramRefusal };
@@ -212,8 +228,12 @@ export interface ProgramActions {
   /** A program is created by naming it. `clientId` is one create attempt; a retry reuses it. */
   createProgram(input: CreateProgram): Promise<ProgramResult<{ programPublicId: string }>>;
   renameProgram(input: RenameProgram): Promise<ProgramResult>;
-  /** Parsed by `saveWorkoutSchema`: the draft, with a name. */
-  saveWorkout(draft: WorkoutDraft): Promise<ProgramResult<{ workoutPublicId: string }>>;
+  /**
+   * Parsed by `saveWorkoutSchema`: the draft, with a name. **With `keptWeights`, the save asks before
+   * it stores a weight far above an athlete's last** (`saveWorkoutResultSchema`, `./writes`): the
+   * check is last in the refusal order and before any write.
+   */
+  saveWorkout(draft: SaveWorkout): Promise<SaveWorkoutResult>;
   saveWeek(draft: WeekDraft): Promise<ProgramResult>;
   copyWorkout(draft: CopyDraft): Promise<ProgramResult<{ workoutPublicId: string }>>;
   /**
