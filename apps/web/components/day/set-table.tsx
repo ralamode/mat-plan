@@ -10,7 +10,7 @@ import {
   type RowCopyInput,
   type RowValues,
 } from '@mat-plan/shared';
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState, type Ref } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -82,11 +82,13 @@ export function SetItem({
   workoutKey,
   item,
   label,
+  cardRef,
 }: {
   workout: DayWorkout;
   workoutKey: string;
   item: DayItem;
   label: string | null;
+  cardRef: Ref<HTMLLIElement>;
 }) {
   const day = useDay();
   const addedFocus = useRef<HTMLInputElement | null>(null);
@@ -200,7 +202,10 @@ export function SetItem({
   }, [rows.length]);
 
   return (
-    <li className={cn(CARD_CLASS, allDone && LOGGED_CARD_CLASS, onTint && TINT_CLASS)}>
+    <li
+      ref={cardRef}
+      className={cn(CARD_CLASS, allDone && LOGGED_CARD_CLASS, onTint && TINT_CLASS)}
+    >
       <ItemHeading item={item} label={label} onTint={onTint} />
       {noteUnit ? <OtherUnitNote item={item} from={noteUnit} id={noteId} onTint={onTint} /> : null}
       <table className="mt-2 w-full table-fixed border-collapse text-sm">

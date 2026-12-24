@@ -14,12 +14,14 @@ import {
   copyTitle,
   copyToLabel,
   EDITOR_COPY,
+  FAR_WEIGHT_COPY,
   PUT_ON_COPY,
   putOnTitle,
   sameTargetsText,
   startingNamesText,
   addOnLabel,
   WEEK_COPY,
+  weightsToCheckText,
 } from '../components/program-builder/builder-text';
 import {
   atTheBottomText,
@@ -71,6 +73,9 @@ async function expectTheBar(page: Page, context: string): Promise<void> {
   await expectLinkTargets(page.getByRole('main'), context);
   await expectNoHorizontalOverflow(page, context);
 }
+
+/** The browser's default text size, which 200% doubles. */
+const BROWSER_TEXT_PX = 16;
 
 /**
  * Resizes the page and waits until the page itself reports the new width. Read straight after
@@ -565,6 +570,70 @@ test('a first move’s late line lifts the focused control clear; a move home of
   await toTomorrow.focus();
   await expect(toTomorrow).toBeFocused();
   expect(await scrollY(), 'focusing the bar’s button keeps the page where it was').toBe(200);
+});
+
+test('a save that asks about two far weights fits at 320px and at 200% text (chunk 9 plan P8)', async ({
+  page,
+}) => {
+  // The preview route: the real save does not ask yet (R19 b), the preview's fake does. Athlete Two
+  // lifts in kilograms and has no Goblet squat, so the two notes show every line a note has.
+  await page.goto(
+    previewHref({ screen: 'workout-editor', fixture: 'heavy-a-draft', failNext: false }),
+  );
+  for (const item of ['DB bench press', 'Goblet squat']) {
+    await page
+      .getByRole('group', { name: new RegExp(`${item}$`) })
+      .getByLabel(/^Weight/)
+      .fill('200');
+  }
+  await resizeTo(page, { width: 320, height: 640 });
+  const save = page.getByRole('button', { name: EDITOR_COPY.save, exact: true });
+  await save.click();
+  const notes = page.getByRole('group', { name: /Check the number/ });
+  await expect(notes).toHaveCount(2);
+  await expect(page.getByText(weightsToCheckText(2), { exact: true })).toBeVisible();
+  await expect(notes.first()).toBeFocused();
+  await expect(notes.first()).toContainText(FAR_WEIGHT_COPY.everyone);
+  const bar = page.locator('div.sticky', { has: save });
+  // The focused note's top is on screen and clear of the save bar.
+  await expect
+    .poll(async () => {
+      const [n, b] = [await notes.first().boundingBox(), await bar.boundingBox()];
+      return !!n && !!b && n.y >= 0 && n.y < b.y;
+    })
+    .toBe(true);
+  await expectNoAxeViolations(page, 'far-weight notes');
+  await expectTapTargets(page, 'far-weight notes at 320px');
+  await expectNoHorizontalOverflow(page, 'far-weight notes at 320px');
+
+  // 320px, then 320px with the browser's own text at 200% (Chromium's font-size setting over CDP,
+  // as the day page's L16 walk does: a root font-size override would leave media queries at 16px).
+  // Every line wraps inside its note, and the two buttons stay stacked, full width and 44px tall.
+  for (const doubled of [false, true]) {
+    const state = doubled ? '320px at 200% text' : '320px';
+    if (doubled) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 2 * BROWSER_TEXT_PX } });
+      await expect
+        .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize))
+        .toBe(`${2 * BROWSER_TEXT_PX}px`);
+      await expectNoHorizontalOverflow(page, 'far-weight notes at 320px with 200% text');
+    }
+    for (const note of await notes.all()) {
+      await expectNoOverflowWithin(note, `a far-weight note at ${state}`);
+      const box = (await note.boundingBox())!;
+      const buttons = await note.getByRole('button').all();
+      expect(buttons, `two buttons at ${state}`).toHaveLength(2);
+      const [fix, keep] = [(await buttons[0]!.boundingBox())!, (await buttons[1]!.boundingBox())!];
+      expect(keep.y, `Keep under Fix at ${state}`).toBeGreaterThanOrEqual(fix.y + fix.height - 1);
+      for (const b of [fix, keep]) {
+        expect(b.height, `a note's button is 44px tall at ${state}`).toBeGreaterThanOrEqual(44);
+        expect(b.x + b.width, `a note's button inside its note at ${state}`).toBeLessThanOrEqual(
+          box.x + box.width + 0.5,
+        );
+      }
+    }
+  }
 });
 
 test('all four pages pass axe at desktop width, with the rail', async ({ page }) => {

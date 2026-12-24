@@ -9,6 +9,8 @@ import type {
   AssignDraft,
   CopyDraft,
   CreateProgram,
+  KeptProgramWeight,
+  KeptWeight,
   NewItem,
   ProgramOrder,
   RenameProgram,
@@ -20,11 +22,14 @@ import type {
   AddExtra,
   ChangeDays,
   ChangeDaysResult,
+  CheckProgramWeight,
+  CheckWeight,
   CopyStarter,
   CopyStarterResult,
   ExtraResult,
   MoveWorkout,
   MoveWorkoutResult,
+  PutOnResult,
   RemoveExtra,
   RestoreExtra,
   SaveWorkoutResult,
@@ -176,10 +181,38 @@ export type WeightOutcome = (typeof WEIGHT_OUTCOMES)[number];
 export const WEIGHT_OUTCOME = keyBySelf(WEIGHT_OUTCOMES);
 
 /**
- * **The workout save's own word: nothing was saved, and these weights need a look first** (R19). Not
- * in `PROGRAM_REFUSALS`: it comes with the weights, and only the writes that check can answer it.
+ * **Nothing was stored, and these weights need a look first** (R19, R20): the workout save's word, and
+ * Put on's. Not in `PROGRAM_REFUSALS`: it comes with the weights, and only a write that checks can
+ * answer it.
  */
 export const CHECK_WEIGHTS = 'check_weights';
+
+/**
+ * **Keep a weight as the note showed it**: the entry a screen sends back in `keptWeights`, for the
+ * workout save.
+ */
+export function keptWeight(shown: CheckWeight): KeptWeight {
+  const { prescriptionClientId, slot, value, unit, athletes } = shown;
+  return {
+    prescriptionClientId,
+    slot,
+    value,
+    unit,
+    athletes: athletes.map((athlete) => ({
+      profilePublicId: athlete.profilePublicId,
+      last:
+        athlete.outcome === WEIGHT_OUTCOME.far
+          ? { value: athlete.last.value, unit: athlete.last.unit }
+          : null,
+    })),
+  };
+}
+
+/** The same for Put on and Restore, whose entries name the workout. */
+export const keptProgramWeight = (shown: CheckProgramWeight): KeptProgramWeight => ({
+  ...keptWeight(shown),
+  workoutPublicId: shown.workoutPublicId,
+});
 
 /** What a program write resolves to: `{ ok: true }` plus what it made, or a typed refusal. */
 export type ProgramResult<T extends object = object> =
@@ -265,7 +298,11 @@ export interface ProgramActions {
       isBodyweight: boolean;
     }>
   >;
-  putOn?(draft: AssignDraft): Promise<ProgramResult>;
+  /**
+   * **With `keptWeights`, it asks before anyone starts** (`putOnResultSchema`, `./writes`), about the
+   * weights far above an athlete's last and those they have nothing to compare with.
+   */
+  putOn?(draft: AssignDraft): Promise<PutOnResult>;
   /**
    * Resolves what it did, so the screen can say it truthfully (`takeOffSchema` has the rule):
    * `lastDay` is the day the athlete stays on through (today), or `null` when the start was removed
