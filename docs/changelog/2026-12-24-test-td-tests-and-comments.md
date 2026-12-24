@@ -8,6 +8,7 @@
 - Three notes on how closing a sheet returns focus cited an older version of the focus library. They
   were re-read against the installed 1.3.4 and still hold. `docs/lessons.md` keeps the old citation
   for now.
-- The edge error-reporting config's comment said it covers `proxy.ts`. The proxy runs on Node, so the
-  server config covers it; the comment now says so.
+- The edge error-reporting config's comment said it covers `proxy.ts`. The proxy runs on Node, so it
+  does not. The comment now says so, and that an error thrown in the proxy is not reported to Sentry
+  at all today.
 - Tests and comments only. No behaviour changes.

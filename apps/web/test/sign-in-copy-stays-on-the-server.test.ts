@@ -20,10 +20,10 @@ import { appSources, code, WEB_DIR } from './source-scan';
  */
 const NAME = /\bSIGN_IN_COPY\b/g;
 const HOME = 'lib/constants.ts';
-/** Add a file here only if it is a server component that no client code imports. */
+/** Add a file only if it is a server component that no client code imports (check that by hand). */
 const SERVER_READERS = ['app/sign-in/[[...rest]]/page.tsx'];
 
-/** Playwright specs, scripts and test helpers read it too, and never reach a browser bundle. */
+/** Playwright specs read it too, and nothing in these folders reaches a browser bundle. */
 const NOT_SHIPPED = /^(?:e2e|scripts|test)\//;
 
 const mentions = (file: string) => code(join(WEB_DIR, file)).match(NAME)?.length ?? 0;
@@ -38,7 +38,7 @@ describe('the sign-in screen’s copy stays out of the client bundle', () => {
       .filter((f) => mentions(f) > 0);
     expect(
       readers,
-      'a client read of SIGN_IN_COPY puts the sign-in screen’s text on every route: give the string its own constant, as PRIVACY_LINK_LABEL has',
+      'a client read of SIGN_IN_COPY puts the sign-in screen’s text on every route: give the string its own constant, as PRIVACY_LINK_LABEL has. A new server component that reads it: add it to SERVER_READERS',
     ).toEqual(SERVER_READERS);
   });
 
