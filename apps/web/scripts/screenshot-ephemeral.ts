@@ -704,17 +704,22 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
   },
   'items-saved': async (page) => {
     // The widths share one database, so a later one finds the item renamed: put it back first.
-    const renamed = page.getByRole('button', { name: RENAME_COPY.renameFor(OWN_ITEM_FIXED) });
+    const renamed = page.getByRole('button', {
+      name: RENAME_COPY.renameFor(OWN_ITEM_FIXED),
+      exact: true,
+    });
     if ((await renamed.count()) > 0) {
       await renamed.click();
       await page.getByLabel(RENAME_COPY.field, { exact: true }).fill(OWN_ITEM);
       await page.getByRole('button', { name: RENAME_COPY.save, exact: true }).click();
-      await page.getByRole('button', { name: RENAME_COPY.undoFor(OWN_ITEM_FIXED) }).waitFor();
+      await page
+        .getByRole('button', { name: RENAME_COPY.undoFor(OWN_ITEM_FIXED), exact: true })
+        .waitFor();
     }
     await openRename(page);
     await page.getByLabel(RENAME_COPY.field, { exact: true }).fill(OWN_ITEM_FIXED);
     await page.getByRole('button', { name: RENAME_COPY.save, exact: true }).click();
-    await page.getByRole('button', { name: RENAME_COPY.undoFor(OWN_ITEM) }).waitFor();
+    await page.getByRole('button', { name: RENAME_COPY.undoFor(OWN_ITEM), exact: true }).waitFor();
   },
   // PROF-1 a-r. Whitespace-only rather than empty: `required` stops a blank submit in the browser, so
   // an empty field would never reach the server's refusal — which is the state being captured.
