@@ -1,6 +1,6 @@
 # ADR 0008 — What "delete" means
 
-**Status:** **Accepted**, signed by the maintainer on 2026-10-18; **Amendment 1** records the maintainer's decisions of 2026-11-15; **Amendment 2** signed by the maintainer on 2026-11-16; **Amendment 3** proposed by BETA1-G2 chunk F0 and not signed until its signature line is filled in ·
+**Status:** **Accepted**, signed by the maintainer on 2026-10-18; **Amendment 1** records the maintainer's decisions of 2026-11-15; **Amendment 2** signed by the maintainer on 2026-11-16; **Amendment 3** signed by the maintainer on 2026-12-24 ·
 **Date:** 2026-10-18, amended 2026-11-15, 2026-11-16 and 2026-12-24 · **Scope:** Beta 0 and later ·
 **Relates:** [ADR 0007](./0007-scheduling-model.md) (program lifecycle — `program_assignments`,
 `active_to`, the act `RETIRE-1` actually needs), [ADR 0006](./0006-household-addressing.md) (the
@@ -411,9 +411,9 @@ S3's plan and its UX panel. A hidden athlete, household, membership, program, wo
 not a logged record, and this rule purges none of them; which of them a purge reaches stays requirement
 3 of PRIV-3's PR 4. Erasing an athlete or a group stays its own act and never waits for the 30 days.
 
-**Signature.** Not signed yet. The maintainer signs by filling in this line:
+**Signature.** The maintainer signed this text on PR #1218, accepting its three readings as written.
 
-_Signed:_
+_Signed: the maintainer, 2026-12-24._
 
 ## Review-response log
 
