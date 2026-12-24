@@ -74,8 +74,11 @@ export function setupOutcome(result: SetupResult): SetupOutcome {
   }
 }
 
-/** Failures in a row: the count changes the message's words each time. */
-type Failure = { tries: number };
+/**
+ * Failures in a row: the count changes the message's words each time. `atName`: one of them found the
+ * adult typing in the name, so it shows under that field too, until the failure clears.
+ */
+type Failure = { tries: number; atName: boolean };
 
 /** What the polite region says, keyed by one rising count so each new line is a new node. */
 type Spoken = { key: number; text: string };
@@ -91,9 +94,24 @@ function focusStayed(from: Element | null): boolean {
 }
 
 /**
+ * Shows the message to an adult who has moved on, without moving focus. Only while Create is on
+ * screen: someone who scrolled away to read is not pulled back. What has focus is scrolled to last,
+ * so at large text it stays in view when both do not fit.
+ */
+function revealMessage(message: HTMLElement | null, create: HTMLElement | null) {
+  const at = create?.getBoundingClientRect();
+  if (!at || at.bottom <= 0 || at.top >= window.innerHeight) return;
+  message?.scrollIntoView?.({ block: 'nearest' });
+  const active = document.activeElement;
+  if (active && active !== document.body && active !== message && active.id !== MAIN_CONTENT_ID) {
+    active.scrollIntoView?.({ block: 'nearest' });
+  }
+}
+
+/**
  * **Household setup** (Beta 1 spec O1, K13; lane O's plan § O-6): the privacy notice, the
  * household name and the adult's 13+ statement on one page, in the spec's order, then the existing Add an athlete page for the
- * first athlete. One screen, not a wizard: the notice is three lines.
+ * first athlete. One screen, not a wizard: the notice is a few lines.
  *
  * - **One `clientId` per mount**, from the composing page, held in a ref and reused on every retry,
  *   so a setup that did land answers its first result again rather than making a second household.
@@ -123,9 +141,15 @@ function focusStayed(from: Element | null): boolean {
  * - **A failed save says so below the button**, so the message never pushes the button down. Focus
  *   goes to it only if the adult has not moved on (`focusStayed`, and no edit since the send), and the
  *   page scrolls only as far as it takes to show it and its scroll margin (`Callout`'s, so its focus
- *   ring is not clipped). Otherwise focus and scroll stay put and a live region speaks the same words,
- *   never both. The message stays up while a retry is pending, and a repeat failure counts the tries,
- *   so its words change each time.
+ *   ring is not clipped). Otherwise focus stays put and a live region speaks the same words, never
+ *   both. The message stays up while a retry is pending, and a repeat failure counts the tries, so
+ *   its words change each time.
+ * - **Someone who moved on still sees it.** Not typing: the page scrolls to the message if Create is
+ *   on screen (`revealMessage`). Typing in the name: nothing scrolls, and a line under the field says
+ *   the group was not created, because a phone's keyboard can cover the message. 🔴 That line lasts
+ *   as long as the failure, never only while the field has focus: tapping Create blurs the field, and
+ *   a line that left then would move Create out from under the tap. It has no role and the field is
+ *   not marked invalid: the live region speaks, and the name is not what failed.
  *
  * Synchronous, with no server-only import: the preview's harness, a client component, imports it.
  */
@@ -143,6 +167,7 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
   const fieldRef = useRef<HTMLInputElement>(null);
   const statementRef = useRef<HTMLInputElement>(null);
   const calloutRef = useRef<HTMLDivElement>(null);
+  const createRef = useRef<HTMLButtonElement>(null);
   // Whether the name or the tick changed since the send: `onSubmit` closes over the old values.
   const edited = useRef(false);
   const [name, setName] = useState<string>(HOUSEHOLD_DEFAULT_NAME);
@@ -237,11 +262,13 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
         const speak = edited.current || onCallout || !focusStayed(from);
         // Unchanged since the tap: a send is refused while one is in flight, and typing keeps it.
         const tries = (failure?.tries ?? 0) + 1;
+        const typing = speak && document.activeElement === fieldRef.current;
+        const atName = typing || (failure?.atName ?? false);
         // Rendered at once, so the callout exists to focus and no keystroke lands between the
         // decision and the focus move. A frame callback ran before the render under CI load.
         flushSync(() => {
           setPending(false);
-          setFailure({ tries });
+          setFailure({ tries, atName });
           if (speak) say(retryText(tries));
         });
         if (!speak) {
@@ -249,6 +276,8 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
           // moves the button the adult is about to tap.
           calloutRef.current?.focus({ preventScroll: true });
           calloutRef.current?.scrollIntoView?.({ block: 'nearest' });
+        } else if (!typing) {
+          revealMessage(calloutRef.current, createRef.current);
         }
         return;
       }
@@ -277,22 +306,33 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
       </section>
 
       <form method="post" onSubmit={onSubmit} className="flex flex-col gap-5">
-        <NameField
-          ref={fieldRef}
-          id={nameId}
-          label={COPY.nameLabel}
-          hint={COPY.nameHint}
-          value={name}
-          max={HOUSEHOLD_NAME_MAX}
-          autoCapitalize="words"
-          enterKeyHint="go"
-          onChange={(value) => {
-            edited.current = true;
-            setName(value);
-            setError(null);
-          }}
-          error={error}
-        />
+        {/* Always here: a wrapper added on failure would remount the field and drop the cursor. */}
+        <div className="flex flex-col gap-1">
+          <NameField
+            ref={fieldRef}
+            id={nameId}
+            label={COPY.nameLabel}
+            hint={COPY.nameHint}
+            value={name}
+            max={HOUSEHOLD_NAME_MAX}
+            autoCapitalize="words"
+            enterKeyHint="go"
+            onChange={(value) => {
+              edited.current = true;
+              setName(value);
+              setError(null);
+            }}
+            error={error}
+          />
+          {failure?.atName ? (
+            <p className="flex gap-1.5 text-sm">
+              <span aria-hidden="true">⚠</span>
+              <span>
+                {failure.tries === 1 ? COPY.retryAtName : COPY.retryAgainAtName(failure.tries)}
+              </span>
+            </p>
+          ) : null}
+        </div>
         <div className="flex flex-col gap-1">
           <label className="flex min-h-11 cursor-pointer items-start gap-3 py-2.5 text-base">
             <input
@@ -328,6 +368,7 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
         </div>
         {/* `aria-disabled`, not `disabled`: a disabled button drops focus to <body> mid-save. */}
         <Button
+          ref={createRef}
           type="submit"
           aria-disabled={pending || undefined}
           aria-describedby={failure && !pending ? failureId : undefined}

@@ -163,6 +163,71 @@ test('setup, Create at the bottom edge: the page scrolls only as far as the mess
   await expect(create).toBeInViewport({ ratio: 1 });
 });
 
+/**
+ * Create, then the adult's next act, in one script step: the fake answers in a microtask, so this is
+ * the only way to act while the save is in flight. A script click moves no focus.
+ */
+const createThen = (page: Page, next: 'untick' | 'type') =>
+  page.evaluate((act) => {
+    const form = document.querySelector('main form')!;
+    form.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    if (act === 'untick') {
+      form.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+      return;
+    }
+    const name = form.querySelector<HTMLInputElement>('input[type="text"]')!;
+    name.focus();
+    // `insertText` is a real edit: React hears it, and the cursor moves as it does for a key.
+    document.execCommand('insertText', false, 's');
+  }, next);
+
+test('setup, a failed save after the tick changed: the page scrolls to the message, focus stays', async ({
+  page,
+}) => {
+  await open(page, SETUP_FAILING);
+  await statementBox(page).check();
+  const create = page.getByRole('button', { name: COPY.create });
+  await create.evaluate((button) =>
+    window.scrollBy(0, button.getBoundingClientRect().bottom - window.innerHeight),
+  );
+  await createThen(page, 'untick');
+  const callout = page.getByRole('group', { name: COPY.retry, exact: true });
+  await expect(callout).toBeInViewport({ ratio: 1, ...RENDERED });
+  await expect(callout).not.toBeFocused();
+  await expect(statementBox(page)).toBeInViewport({ ratio: 1 });
+  await expect(create).toBeInViewport({ ratio: 1 });
+});
+
+test('setup, a failed save while typing the name: a line under it, and a tap on Create still lands', async ({
+  page,
+}) => {
+  await open(page, SETUP_FAILING);
+  await statementBox(page).check();
+  const field = page.getByRole('textbox', { name: COPY.nameLabel });
+  const top = await field.evaluate((el) => {
+    el.scrollIntoView({ block: 'center' });
+    return el.getBoundingClientRect().top;
+  });
+  await createThen(page, 'type');
+  const line = page.getByText(COPY.retryAtName, { exact: true });
+  await expect(line).toBeInViewport({ ratio: 1, ...RENDERED });
+  await expect(field).toBeFocused();
+  expect(await field.evaluate((el) => el.getBoundingClientRect().top)).toBeCloseTo(top, 0);
+  await check(page, 'setup · failed while typing');
+
+  // The tap blurs the field first: a line that left on blur would move Create out from under it.
+  const create = page.getByRole('button', { name: COPY.create });
+  await create.scrollIntoViewIfNeeded();
+  const at = (await create.boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height - 4);
+  await page.mouse.down();
+  await expect(line).toBeVisible();
+  expect((await create.boundingBox())!.y).toBeCloseTo(at.y, 0);
+  await page.mouse.up();
+  // The second save succeeds and leaves the page's screen, or reads "Creating…" until it does.
+  await expect(create).toBeHidden(RENDERED);
+});
+
 test('setup at 200% text: the first view, each refusal, and the retry callout', async ({
   page,
 }) => {
@@ -186,6 +251,13 @@ test('setup at 200% text: the first view, each refusal, and the retry callout', 
   await enlarge();
   await failOnce(page);
   await check(page, 'setup · 200% · retry');
+
+  await open(page, SETUP_FAILING);
+  await enlarge();
+  await statementBox(page).check();
+  await createThen(page, 'type');
+  await expect(page.getByText(COPY.retryAtName, { exact: true })).toBeVisible(RENDERED);
+  await check(page, 'setup · 200% · failed while typing');
 });
 
 // ── The starter (§ O-8) ──────────────────────────────────────────────────────────────────────────
