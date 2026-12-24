@@ -48,6 +48,9 @@ import { listedAs, MovementPicker, type TodaysProgramForPicker } from './movemen
 // A phone, the device the picker is designed for: the sheet opens with focus on its title and no
 // keyboard (criterion 18). A test about a mouse says so with `stubPointer('fine')`.
 beforeEach(() => stubPointer('coarse'));
+// Every test starts with the sheet shut: an open sheet leaves a history entry, and the next test's
+// sheet would reopen from it before `open()` runs.
+beforeEach(stubSheetHistory);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -103,11 +106,10 @@ function Harness({
   );
 }
 
-const open = () => act(() => void trigger().click());
-/** `open`, for a test that must start shut: an entry an earlier test left would have reopened it. */
-const openFromShut = () => {
-  expect(screen.queryByRole('dialog')).toBeNull();
-  open();
+/** Taps the trigger. The sheet must be shut first, so a test about opening never checks a restore. */
+const open = () => {
+  expect(screen.queryByRole('dialog'), 'the sheet was open before the tap').toBeNull();
+  act(() => void trigger().click());
 };
 /** `cleanup` in the middle of a test: the history entry the open sheet leaves goes with it. */
 const unmountSheet = () => {
@@ -249,7 +251,7 @@ describe('the browse list, with no query (CAT-3 B3: P12, K24 to K27)', () => {
       expect(groups.length, `n=${n}`).toBeGreaterThan(0);
       for (const group of groups)
         expect(group.getAttribute('aria-expanded'), `n=${n}`).toBe(expanded);
-      cleanup();
+      unmountSheet();
     }
   });
 
@@ -267,7 +269,7 @@ describe('the browse list, with no query (CAT-3 B3: P12, K24 to K27)', () => {
       expect(!!screen.queryByRole('button', { name: /^Garage 1,/ }), `n=${n}`).toBe(
         expanded === 'true',
       );
-      cleanup();
+      unmountSheet();
     }
   });
 
@@ -301,7 +303,7 @@ describe('the browse list, with no query (CAT-3 B3: P12, K24 to K27)', () => {
     expect(groupHeading(3, COPY.household)).toBeNull();
     // Non-vacuity: the helper finds what is there.
     expect(groupHeading(4, MODALITY_LABELS.strength)).toBeTruthy();
-    cleanup();
+    unmountSheet();
     render(<Harness data={{ options: ALL_CATALOG, recentIds: [] }} />);
     open();
     expect(groupHeading(3, COPY.recent)).toBeNull();
@@ -350,7 +352,6 @@ describe('the browse list, with no query (CAT-3 B3: P12, K24 to K27)', () => {
 });
 
 describe('which groups are open (CAT-3 B3): one model, kept in the picker', () => {
-  beforeEach(stubSheetHistory);
   const GOBLET = libraryNamed('Goblet squat');
 
   it('🔴 the current row opens every group above it on open (single mode)', () => {
@@ -907,8 +908,6 @@ describe('"Use as typed"', () => {
 });
 
 describe('existingOnly: listed movements only (Beta 1 chunk 3a R2, "Add an extra")', () => {
-  beforeEach(stubSheetHistory);
-
   /** The picker as "Add an extra" mounts it: single mode, no typed name. */
   function ExistingOnly({ onPick = vi.fn() }: { onPick?: (p: { kind: 'existing' }) => void }) {
     const [isOpen, setOpen] = useState(false);
@@ -942,7 +941,7 @@ describe('existingOnly: listed movements only (Beta 1 chunk 3a R2, "Add an extra
 
   it('offers no "Use as typed", and Close is the footer’s one button', () => {
     render(<ExistingOnly />);
-    openFromShut();
+    open();
     for (const query of ['zercher squat', NOTHING, '🙂']) {
       type(query);
       expect(asTypedButton(), query).toBeNull();
@@ -951,14 +950,14 @@ describe('existingOnly: listed movements only (Beta 1 chunk 3a R2, "Add an extra
     // Control: the same picker without the prop offers it.
     unmountSheet();
     render(<Harness data={{ options: ALL_CATALOG }} />);
-    openFromShut();
+    open();
     type('zercher squat');
     expect(asTypedButton()).not.toBeNull();
   });
 
   it('says on screen that nothing matched (UX P1-1); without the prop, "Use as typed" is the sign', () => {
     render(<ExistingOnly />);
-    openFromShut();
+    open();
     type(NOTHING);
     expect(status()).toContain(COPY.statusNoMatches);
     expect(shownNoMatches()).toHaveLength(1);
@@ -968,26 +967,26 @@ describe('existingOnly: listed movements only (Beta 1 chunk 3a R2, "Add an extra
     // Control: the default picker keeps "No matches." in the status alone.
     unmountSheet();
     render(<Harness data={{ options: ALL_CATALOG }} />);
-    openFromShut();
+    open();
     type(NOTHING);
     expect(shownNoMatches()).toHaveLength(0);
   });
 
   it('its placeholder offers no new movement (UX P1-2)', () => {
     render(<ExistingOnly />);
-    openFromShut();
+    open();
     expect(search().getAttribute('placeholder')).toBe(COPY.searchLabel);
     // Control.
     unmountSheet();
     render(<Harness data={{ options: ALL_CATALOG }} />);
-    openFromShut();
+    open();
     expect(search().getAttribute('placeholder')).toBe(COPY.searchPlaceholder);
   });
 
   it('still picks a listed movement by Enter', () => {
     const onPick = vi.fn();
     render(<ExistingOnly onPick={onPick} />);
-    openFromShut();
+    open();
     type('front squat');
     act(() => void fireEvent.keyDown(search(), { key: 'Enter' }));
     expect(onPick).toHaveBeenCalledTimes(1);
@@ -1003,7 +1002,7 @@ describe('existingOnly: listed movements only (Beta 1 chunk 3a R2, "Add an extra
     // screen, Enter over listed rows…" below). The suite's pointer is coarse (top of file).
     const onPick = vi.fn();
     render(<ExistingOnly onPick={onPick} />);
-    openFromShut();
+    open();
     type(NOTHING);
     expect(shownNoMatches()).toHaveLength(1);
     act(() => search().focus());
@@ -1018,7 +1017,7 @@ describe('existingOnly: listed movements only (Beta 1 chunk 3a R2, "Add an extra
     vi.unstubAllGlobals();
     stubPointer('fine');
     render(<ExistingOnly onPick={onPick} />);
-    openFromShut();
+    open();
     type(NOTHING);
     act(() => search().focus());
     act(() => void fireEvent.keyDown(search(), { key: 'Enter' }));
@@ -1028,8 +1027,6 @@ describe('existingOnly: listed movements only (Beta 1 chunk 3a R2, "Add an extra
 });
 
 describe('the footer (panel 2 · 7)', () => {
-  beforeEach(stubSheetHistory);
-
   it('🔴 ALWAYS ends with Close — browsing, matching, and offering to create', () => {
     // The hazard: U0 renders a full-width outline Close when no footer is passed, so a conditional
     // footer swapped Close for an outline "Use as typed" at the SAME thumb position two keystrokes
@@ -1039,7 +1036,7 @@ describe('the footer (panel 2 · 7)', () => {
     // always truthy, so that line asserted nothing and the helper it named was never called. Caught
     // by the reuse review. The loop below is the whole test.
     render(<Harness data={{ options: ALL_CATALOG }} />);
-    openFromShut();
+    open();
     let checked = 0;
     for (const query of ['', 'front squat', 'pullups', 'zercher squat', '🙂']) {
       type(query);
@@ -1056,7 +1053,7 @@ describe('the footer (panel 2 · 7)', () => {
     // The precedence IS the hazard: Close existing somewhere while "Use as typed" sits where the
     // thumb expects Close is exactly the state panel 2 · 7 refused.
     render(<Harness data={{ options: ALL_CATALOG }} />);
-    openFromShut();
+    open();
     type('zercher squat');
     const labels = screen.getAllByRole('button').map((b) => b.textContent ?? '');
     const closeAt = labels.lastIndexOf(COPY.close);
@@ -1067,17 +1064,15 @@ describe('the footer (panel 2 · 7)', () => {
 });
 
 describe('where focus sits, with a mouse and on a touch screen (criterion 18)', () => {
-  beforeEach(stubSheetHistory);
-
   it('opens with focus in the search box with a mouse, and on the title on a touch screen', () => {
     stubPointer('fine');
     render(<Harness data={{ options: ALL_CATALOG }} />);
-    openFromShut();
+    open();
     expect(document.activeElement).toBe(search());
     unmountSheet();
     stubPointer('coarse');
     render(<Harness data={{ options: ALL_CATALOG }} />);
-    openFromShut();
+    open();
     expect(document.activeElement).toBe(screen.getByRole('heading', { name: COPY.title }));
   });
 
@@ -1086,7 +1081,7 @@ describe('where focus sits, with a mouse and on a touch screen (criterion 18)', 
     stubPointer('fine');
     const onPick = vi.fn();
     render(<Harness data={{ options: ALL_CATALOG }} onPick={onPick} />);
-    openFromShut();
+    open();
     type('bulgarain');
     // Rows are listed: with none, a touch screen keeps focus here too, and this could not fail.
     expect(screen.getByRole('button', { name: /^Bulgarian Split Squat,/ })).toBeTruthy();
@@ -1332,11 +1327,10 @@ describe('multi-select', () => {
   });
 
   it('after Enter selects, a mouse keeps focus in the search; a touch screen puts the keyboard away', () => {
-    stubSheetHistory();
     for (const pointer of ['fine', 'coarse'] as const) {
       stubPointer(pointer);
       render(<MultiHarness data={data} />);
-      openFromShut();
+      open();
       type('rdl', 'Search items');
       act(() => search('Search items').focus());
       act(() => void fireEvent.keyDown(search('Search items'), { key: 'Enter' }));
@@ -1523,7 +1517,7 @@ describe('search (CAT-3 B1: short forms and similar names)', () => {
       } else {
         expect(status(), query).not.toMatch(/Already in the list/);
       }
-      cleanup();
+      unmountSheet();
     }
     // Non-vacuity: the household row wins `RDL`, and `db bench` names nothing.
     expect(listedAs(withHousehold, 'RDL')?.publicId).toBe(HOUSEHOLD_RDL_ID);
@@ -1684,10 +1678,6 @@ describe('search (CAT-3 B1: short forms and similar names)', () => {
 });
 
 describe('the row: its second line, supervision label and "How to" (CAT-3 B2-i: P13, P14, P16)', () => {
-  // The sheet pops its history entry on close, and in jsdom that popstate lands in a LATER test and
-  // closes its sheet; these tests await, so it arrives. Stubbed as item-picker.test.tsx does.
-  beforeEach(stubSheetHistory);
-
   const SQUAT = catalogOption('Back Squat', {
     equipment: [EQUIPMENT_CODE.barbell, EQUIPMENT_CODE.bench],
   });
@@ -1790,7 +1780,7 @@ describe('the row: its second line, supervision label and "How to" (CAT-3 B2-i: 
       expect(howToButton('Back Squat')).toBeNull();
       // The row beside it still has its library data, so the loader is wired.
       expect(howToButton('Pull-Up')).toBeTruthy();
-      cleanup();
+      unmountSheet();
     }
   });
 
@@ -1811,7 +1801,7 @@ describe('the row: its second line, supervision label and "How to" (CAT-3 B2-i: 
       expect(row('Push-Ups').textContent).toContain(`· ${COPY.emptyEquipment}`);
       expect(row('Garage Circuit').textContent).toContain(`· ${COPY.customItem}`);
       expect(row('Garage Circuit').textContent).not.toContain(COPY.emptyEquipment);
-      cleanup();
+      unmountSheet();
     }
   });
 
@@ -1833,7 +1823,7 @@ describe('the row: its second line, supervision label and "How to" (CAT-3 B2-i: 
       expect(label!.className).toContain('text-foreground');
       expect(label!.className).not.toContain('text-muted-foreground');
       expect(row('Back Squat').textContent).not.toContain(SUPERVISION_LABELS.coach);
-      cleanup();
+      unmountSheet();
     }
   });
 
@@ -1849,7 +1839,7 @@ describe('the row: its second line, supervision label and "How to" (CAT-3 B2-i: 
     render(<RowHarness />);
     open();
     expect(howToButton('Pull-Up')).toBeNull();
-    cleanup();
+    unmountSheet();
     render(<RowHarness howTo={vi.fn(async () => STEPS)} />);
     open();
     expect(howToButton('Pull-Up')).toBeTruthy();
@@ -1907,7 +1897,7 @@ describe('the row: its second line, supervision label and "How to" (CAT-3 B2-i: 
     expect(status()).toBe(COPY.statusHowToFailed('Pull-Up'));
     fireEvent.click(screen.getByRole('button', { name: COPY.howToRetry }));
     await waitFor(() => expect(document.querySelectorAll('ol > li').length).toBe(2));
-    cleanup();
+    unmountSheet();
     render(<RowHarness howTo={vi.fn(async () => null)} />);
     open();
     fireEvent.click(howToButton('Pull-Up')!);
@@ -2049,7 +2039,7 @@ describe('the row: its second line, supervision label and "How to" (CAT-3 B2-i: 
     const spacer = row('Back Squat').parentElement!.lastElementChild!;
     expect(spacer.tagName).toBe('SPAN');
     expect(spacer.getAttribute('aria-hidden')).toBe('true');
-    cleanup();
+    unmountSheet();
     render(<RowHarness />);
     open();
     expect(row('Back Squat').parentElement!.children).toHaveLength(1);
