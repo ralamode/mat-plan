@@ -1448,6 +1448,33 @@
         max-width: 32rem;
         min-width: 0;
       }
+      /* The result, where the finger was. */
+      #spot {
+        position: fixed;
+        z-index: 6;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 7rem;
+        min-height: 4rem;
+        max-width: calc(100vw - 1rem);
+        margin: 0;
+        padding: 0.5rem 1.25rem;
+        border-radius: 999px;
+        background: var(--foreground);
+        color: var(--background);
+        font-weight: 600;
+        text-align: center;
+      }
+      #spot[hidden] {
+        display: none;
+      }
+      /* A tap that came too soon after a change: seen, and not acted on. */
+      .held {
+        opacity: 0.5;
+        outline: 3px dashed currentcolor;
+        outline-offset: 2px;
+      }
       #toast {
         position: fixed;
         left: 16px;
@@ -1488,6 +1515,7 @@
     </div>
     <div id="over" hidden></div>
     <p id="toast" hidden></p>
+    <p id="spot" aria-hidden="true" hidden></p>
     <div class="sr" role="status" aria-live="polite" id="live"></div>
     <script>
       'use strict';
@@ -2106,6 +2134,9 @@
           .join('');
       const btn = (label, act, { cls = 'outline', id, aria, by, off, pop } = {}) =>
         `<button type="button" class="btn ${cls}"${attrs({ id, 'aria-label': aria, 'aria-describedby': by, 'aria-disabled': off ? 'true' : undefined, 'aria-haspopup': pop ? 'dialog' : undefined, 'data-act': off ? 'none' : act })}>${esc(label)}</button>`;
+      /* It keeps its place, faded, so a tick never moves the rows. Pressed, it says why it's off. */
+      const inert = (label, id, of, why) =>
+        `<button type="button" class="btn ghost"${attrs({ id, 'aria-label': `${label} ${of}`, 'aria-disabled': 'true', 'data-act': `why|${why}` })}>${esc(label)}</button>`;
       const submit = (label, cls = 'primary', by) =>
         `<button type="submit" class="btn ${cls}"${attrs({ 'aria-describedby': by })}>${esc(label)}</button>`;
       const link = (label, act, { cls = 'navlink', id, aria, by, cur } = {}) =>
@@ -2168,10 +2199,14 @@
         const m = P.msg;
         if (!m || placed) return '';
         placed = true;
+        return msgBox(m);
+      }
+      /* A message at the top of the day stays there while sets are ticked, above the row's own one. */
+      function msgBox(m, id = 'msg') {
         const open = m.day
           ? link(`Open ${name(m.who)}’s ${fmt(m.day)}`, `whoday|${m.who}|${m.day}`)
           : '';
-        return `<div class="msg"><p id="msg" tabindex="-1">${esc(m.text)}</p>${m.undo ? btn('Undo the change', 'undo') : ''}${m.back && D.bin.some((r) => r.id === m.back) ? btn('Put back', `restore|${m.back}`, { aria: `Put back ${m.what}${nth(D.bin.find((r) => r.id === m.back))}` }) : ''}${open}${m.go ? link(m.go[0], m.go[1]) : ''}</div>`;
+        return `<div class="msg"><p id="${id}" tabindex="-1">${esc(m.text)}</p>${m.undo ? btn('Undo the change', 'undo') : ''}${m.back && D.bin.some((r) => r.id === m.back) ? btn('Put back', `restore|${m.back}`, { aria: `Put back ${m.what}${nth(D.bin.find((r) => r.id === m.back))}` }) : ''}${open}${m.go ? link(m.go[0], m.go[1]) : ''}</div>`;
       }
       const under = (key) => (P.msg && P.msg.at === key ? message() : '');
 
@@ -2502,7 +2537,7 @@
         const noted = last?.parts.some((p) => p.note);
         const open = P.note && P.note.sid === s.id && P.note.item === x.id;
         const words = `Last time${noted ? ', with a note' : ''}`;
-        return `<div class="itemacts">${last ? btn(words, `last|${x.name}`, { id: `lt-${s.id}-${x.id}`, aria: `${words}${noted ? ',' : ''} for ${x.name}`, pop: true }) : x.sets.some(Boolean) ? '' : '<p class="sm muted">Not logged before.</p>'}<button type="button" class="btn outline" id="more-${s.id}-${x.id}" aria-label="More for ${esc(x.name)}" aria-expanded="${Boolean(open)}" data-act="more|${s.id}|${x.id}">More</button></div>${noteBlock(s, x)}`;
+        return `<div class="itemacts">${last ? btn(words, `last|${x.name}`, { id: `lt-${s.id}-${x.id}`, aria: `${words}${noted ? ',' : ''} for ${x.name}`, pop: true }) : x.sets.some(Boolean) && !isLive(P.iso) ? '' : '<p class="sm muted">Not logged before.</p>'}<button type="button" class="btn outline" id="more-${s.id}-${x.id}" aria-label="More for ${esc(x.name)}" aria-expanded="${Boolean(open)}" data-act="more|${s.id}|${x.id}">More</button></div>${noteBlock(s, x)}`;
       }
       function band(s, level = 3) {
         const all = setsOf(s);
@@ -2510,11 +2545,17 @@
         const past = !isLive(P.iso);
         const offerAdd = s.program && done < all.length && canAddLate(P.iso) && !P.adding;
         const orig = s.instead && work(s.instead);
-        const canSwap = s.program && isLive(P.iso) && !live(s);
+        const canSwap = s.program && isLive(P.iso);
+        const lastOn =
+          P.iso === TODAY &&
+          s.program &&
+          !s.instead &&
+          D.on.some((o) => o.who === P.who && o.to === TODAY && o.prog === s.key.split('/')[0]);
         const hid = !live(s) && Object.keys(s.notes || {}).length;
         return `<section class="band" aria-labelledby="w-${s.id}"><h${level} id="w-${s.id}" tabindex="-1">${esc(s.name)}</h${level}>
     <p class="count">${s.program ? `${esc(s.program)}${orig ? ` · instead of ${esc(orig.name)}` : ''} · ${done} of ${all.length} sets` : `Not in a program · ${count(done, 'set')}`}</p>
-    ${canSwap ? btn('Not doing this one?', `swap|${s.instead || s.key}`, { cls: 'ghost', id: `open-swap-${s.id}`, aria: `Not doing this one? ${s.name}`, pop: true }) : ''}
+    ${lastOn ? `<p class="hint">Last day on ${esc(s.program)}. Editing ${esc(s.name)} there can still change this workout until a set is logged.</p>` : ''}
+    ${canSwap ? (live(s) ? inert('Not doing this one?', `open-swap-${s.id}`, s.name, `To do another workout instead, un-tick what is logged in ${s.name} first.`) : btn('Not doing this one?', `swap|${s.instead || s.key}`, { cls: 'ghost', id: `open-swap-${s.id}`, aria: `Not doing this one? ${s.name}`, pop: true })) : ''}
     ${offerAdd ? btn('Add forgotten sets', 'add-late|', { id: 'add-late' }) : ''}
     ${hid ? '<p class="notice" id="untick-line">Nothing is logged in this workout now, so its note is hidden. Tick a set and it comes back.</p>' : ''}
     <ul class="items" role="list">${s.items
@@ -2566,9 +2607,31 @@
         sess(r.who, r.iso).find((x) =>
           s.key ? x.key === s.key && x.instead === s.instead : x.id === s.id,
         );
+      /* One workout has one replacement: an empty one gives way, one with sets stays. */
+      const rivals = (r, s) =>
+        s.key
+          ? sess(r.who, r.iso).filter(
+              (x) =>
+                x.key &&
+                (x.instead || x.key) === (s.instead || s.key) &&
+                (x.key !== s.key || x.instead !== s.instead),
+            )
+          : [];
+      const inWay = (r, s) => rivals(r, s).find(live);
+      function giveWay(r, s) {
+        for (const x of rivals(r, s).filter((y) => y.instead)) {
+          putAside(x, r.who, r.iso);
+          D.db[r.who][r.iso].splice(D.db[r.who][r.iso].indexOf(x), 1);
+        }
+      }
+      const inPlace = (x) =>
+        x.instead
+          ? `${x.name} is logged instead of ${work(x.instead).name} that day, and a workout has one replacement.`
+          : `${x.name} itself is logged that day, so nothing can be put in instead of it.`;
       function fits(r) {
         let n = 0;
         for (const s of r.kept) {
+          if (inWay(r, s)) continue;
           if (s.kind === 'act') n++;
           else {
             const now = twinOf(r, s);
@@ -2583,12 +2646,12 @@
         const all = D.bin.filter((r) => r.kept && r.who === P.who && r.iso === P.iso);
         const c = all.findLast((x) => fits(x)) || all.at(-1);
         if (!c) return '';
-        const mine = P.msg?.cleared;
-        if (mine) placed = true;
+        const mine = [P.msg, P.msg?.above].find((m) => m?.cleared);
+        if (mine && mine === P.msg) placed = true;
         const n = fits(c);
         const held = c.n - n;
-        const text = `This day was cleared: ${count(c.n, 'record is', 'records are')} deleted. ${c.n === 1 ? 'It' : 'They'} can be put back until ${fmt(add(c.on, KEEP_DAYS))}, then ${c.n === 1 ? 'it is' : 'they are'} erased.${held ? ` ${count(held, 'place is', 'places are')} taken by what is logged now, which stays.` : ''}${mine ? ` ${P.msg.says}` : ''}`;
-        return `<div class="msg"><p id="${mine ? 'msg' : 'cleared'}" tabindex="-1">${esc(text.trim())}</p>${n ? btn(held ? `Restore ${count(n, 'record')}` : 'Restore all', `restore|${c.id}`, { cls: 'primary' }) : ''}</div>`;
+        const text = `This day was cleared: ${count(c.n, 'record is', 'records are')} deleted. ${c.n === 1 ? 'It' : 'They'} can be put back until ${fmt(add(c.on, KEEP_DAYS))}, then ${c.n === 1 ? 'it is' : 'they are'} erased.${held ? ` ${count(held, 'place is', 'places are')} taken by what is logged now, which stays.` : ''}${mine ? ` ${mine.says}` : ''}`;
+        return `<div class="msg"><p id="${mine && mine === P.msg ? 'msg' : 'cleared'}" tabindex="-1">${esc(text.trim())}</p>${n ? btn(held ? `Restore ${count(n, 'record')}` : 'Restore all', `restore|${c.id}`, { cls: 'primary' }) : ''}</div>`;
       }
       function pastNotice(sessions) {
         if (P.adding) return '';
@@ -2667,7 +2730,7 @@
             const swap = plan.find((x) => x.instead === s.key && !s.instead);
             if (!swap) return band(s);
             const fin = finished(swap);
-            return `<section class="band" aria-labelledby="w-${s.id}"><h3 id="w-${s.id}" tabindex="-1">${esc(s.name)}</h3><p>${fin ? `Done as ${esc(swap.name)} ✓` : `Replaced by ${esc(swap.name)}`}</p>${fin ? '' : `<p class="sm muted">Finishing ${esc(swap.name)} counts as ${esc(s.name)}. Until then, ${esc(s.name)} isn’t done.</p>`}${live(swap) ? (fin ? '' : `<p class="sm">To go back to ${esc(s.name)}, un-tick what is logged in ${esc(swap.name)} first.</p>`) : btn(`Go back to ${s.name}`, `unswap|${swap.id}`, { cls: 'ghost', id: 'undo-swap' })}</section>`;
+            return `<section class="band" aria-labelledby="w-${s.id}"><h3 id="w-${s.id}" tabindex="-1">${esc(s.name)}</h3><p>${fin ? `Done as ${esc(swap.name)} ✓` : `Replaced by ${esc(swap.name)}`}</p>${fin ? '' : `<p class="sm muted">Finishing ${esc(swap.name)} counts as ${esc(s.name)}. Until then, ${esc(s.name)} isn’t done.</p>`}${live(swap) ? inert(`Go back to ${s.name}`, 'undo-swap', '', `To go back to ${s.name}, un-tick what is logged in ${swap.name} first.`) : btn(`Go back to ${s.name}`, `unswap|${swap.id}`, { cls: 'ghost', id: 'undo-swap' })}</section>`;
           })
           .join('');
         /* Drawn first, so a message can find its row before the top claims it. */
@@ -2680,7 +2743,8 @@
             ? `<section class="stack" aria-labelledby="wi-h"><h3 id="wi-h">Bodyweight</h3>${w || wGone.length ? `<ul class="sets" role="list">${w ? `<li><button type="button" class="setrow" id="weigh-row" data-act="sheet|weigh"><span class="v">${w.n} lb</span> <span class="c">Change</span></button>${under('weigh')}</li>` : ''}${wGone.map((r) => goneRow(r, 'Weigh-in', 'weigh')).join('')}</ul>` : ''}${w || past ? '' : btn('+ Log a weigh-in', 'sheet|weigh', { id: 'log-weigh', pop: true })}</section>`
             : '';
         const cleared = clearedNotice();
-        const top = message();
+        const above = P.msg?.above;
+        const top = message() + (above && !above.cleared ? msgBox(above, 'msg-top') : '');
         return shell(`${dayHead(extra)}<div class="stack"><h2 class="sr">${esc(named(P.iso))}</h2>${top}${cleared}
     ${past ? pastNotice(sessions) : ago(P.iso) ? yesterdayBlock() : streakBlock()}
     ${past ? '' : `<p class="sm muted">${esc(programsOf(P.who))}</p>`}
@@ -2851,13 +2915,30 @@
       const prog = () => D.progs[P.prog];
       const onProg = (id) => D.on.filter((o) => o.prog === id && !o.to);
       const lastDay = (id) => D.on.filter((o) => o.prog === id && o.to === TODAY);
-      /* Someone whose last day is today, with nothing logged yet: a change here still reaches that day. */
-      const stillToday = (id) => {
-        const who = lastDay(id).filter((o) => !startedToday(o) && keyAt(o, TODAY));
-        return who.length
-          ? ` Today is the last day on it for ${list(who.map((o) => name(o.who)))}, so a change made now can still change ${who.length === 1 ? 'that workout' : 'those workouts'} today.`
-          : '';
-      };
+      /* Who a saved edit reaches today: due that workout today, with nothing logged yet. */
+      const dueToday = (id) =>
+        D.on.filter(
+          (o) =>
+            o.prog === id &&
+            o.from <= TODAY &&
+            (!o.to || o.to >= TODAY) &&
+            !startedToday(o) &&
+            keyAt(o, TODAY),
+        );
+      /* Someone whose last day is today: an edit still reaches that day, and nothing else here does. */
+      const stillToday = (id) => dueToday(id).filter((o) => o.to === TODAY);
+      const untilSet = (o, what) =>
+        `Until ${name(o.who)} logs a set today, ${what} still changes ${name(o.who)}’s workout today.`;
+      function usedBy(p, n) {
+        const last = stillToday(p.id);
+        const all = n === 1 ? names(p.id) : n === 2 ? 'both' : `all ${n}`;
+        if (!last.length)
+          return n
+            ? `Used by ${names(p.id)}. Changes apply to ${all}.`
+            : 'Nobody is on this program.';
+        const whose = list(last.map((o) => name(o.who)));
+        return `${last.map((o) => untilSet(o, `editing ${work(keyAt(o, TODAY)).name}`)).join(' ')} ${n ? `Used by ${names(p.id)}, and by ${whose} until today ends. Other changes reach only ${names(p.id)}.` : `Used by ${whose} until today ends, and by nobody from tomorrow.`}`;
+      }
       const since = (id) => {
         const from = onProg(id)
           .map((o) => o.from)
@@ -2985,7 +3066,7 @@
     ${btn('Give each workout its own days instead…', 'sheet|to-week', { cls: 'ghost', id: 'open-mode', pop: true })}</section>`;
         const week = `<section class="stack" aria-labelledby="turn-h"><h2 id="turn-h" tabindex="-1">Week</h2><p class="sm muted">Each workout has its days, the same every week.</p>${btn('Let workouts take turns instead…', 'sheet|to-turns', { cls: 'ghost', id: 'open-mode', pop: true })}
     <ul class="list" role="list">${[1, 2, 3, 4, 5, 6, 0].map((d) => `<li class="item"><p class="name">${DAYNAME[d]}</p><p class="sm${p.week[d] ? '' : ' muted'}">${esc(p.week[d] ? p.works[p.week[d]].name : 'Rest day')}</p></li>`).join('')}</ul></section>`;
-        return page(`<header class="stack">${link('← Programs', 'go|programs', { id: 'up-link' })}${h1(p.name)}<p class="sm muted">${n ? `Used by ${esc(names(p.id))}. Changes apply to ${n === 1 ? esc(names(p.id)) : n === 2 ? 'both' : `all ${n}`}.` : `Nobody is on this program${stillToday(p.id) ? ' from tomorrow' : ''}.`}${esc(stillToday(p.id))}</p>
+        return page(`<header class="stack">${link('← Programs', 'go|programs', { id: 'up-link' })}${h1(p.name)}<p class="sm muted">${esc(usedBy(p, n))}</p>
       <div class="tools">${btn('Copy…', 'sheet|copy', { id: 'open-copy', pop: true })}${btn('Archive…', 'archive-open', { id: 'open-archive', pop: true })}</div></header>
     ${message()}${whoIsOn(p)}${p.mode === 'turns' ? turns : week}
     <section class="stack" aria-labelledby="wk-h"><h2 id="wk-h" tabindex="-1">Workouts</h2><ul class="list" role="list">${Object.entries(
@@ -3000,8 +3081,9 @@
       function editor() {
         const e = P.edit;
         const n = onProg(P.prog).length;
+        const last = stillToday(P.prog).filter((o) => keyAt(o, TODAY) === `${P.prog}/${P.work}`);
         const allOpt = e.items.every((x, i) => typed(`opt-${i}`, x.opt));
-        return page(`<header class="stack">${link(`← ${prog().name}`, `prog|${P.prog}`, { id: 'up-link' })}${h1('Edit workout')}<p class="sm muted">${n ? `Used by ${esc(names(P.prog))}. Changes apply ${since(P.prog)}, except to a workout already started.` : `Nobody is on this program${stillToday(P.prog) ? ' from tomorrow' : ''}.`}${esc(stillToday(P.prog))}</p></header>
+        return page(`<header class="stack">${link(`← ${prog().name}`, `prog|${P.prog}`, { id: 'up-link' })}${h1('Edit workout')}<p class="sm muted">${last.map((o) => `${esc(untilSet(o, 'saving this'))} `).join('')}${n ? `Used by ${esc(names(P.prog))}. Changes apply ${since(P.prog)}, except to a workout already started.` : `Nobody is on this program${last.length ? ' from tomorrow' : ''}.`}</p></header>
     <form class="stack" data-submit="edit" novalidate>${field('w-name', 'Name', e.name)}
       <div class="stack-1">${check('w-counts', 'Needed for the streak', e.counts, { hint: 'On: a day it’s due isn’t complete without it. Off: it can be left out, and doing it when nothing else is due still counts. Days that have ended don’t change.' })}</div>
       <h2>Items</h2><ol class="list" role="list">${e.items
@@ -3087,7 +3169,7 @@
                 '',
               )}${x.tick ? '<p>A tick, with no numbers to change.</p>' : ''}<p class="hint">Planned that day: ${esc(target(x))}. Changing this set doesn’t change the plan.</p>${q.ask ? `<div class="ask" id="far" tabindex="-1" role="group" aria-labelledby="far-t"><p id="far-t">Not saved yet. ${esc(q.ask.text)}</p></div>` : ''}`,
             foot: q.ask
-              ? `${btn('Fix the number', 'change-fix')}${submit(`Save ${q.ask.n} lb`, 'outline')}${cancel()}`
+              ? `${btn('Fix the number', 'change-fix')}${submit(q.ask.save || `Save ${q.ask.n} lb`, 'outline')}${cancel()}`
               : `${x.tick ? '' : submit('Save')}${cancel()}${btn('Delete this set…', 'del-set', { cls: 'danger' })}`,
           };
         },
@@ -3330,7 +3412,7 @@
             .map((x) => name(x.who));
           return {
             title: `Give ${who} their own copy`,
-            body: `<p>${esc(who)} moves to a separate copy. Changing one never changes the other, so ${o.from > TODAY ? '' : 'from tomorrow '}later changes to ${esc(p.name)} won’t reach ${esc(who)}.</p><p class="sm">Only need different weights? Set them in Weights for each athlete instead, under Workouts.</p>
+            body: `${dueToday(p.id).includes(o) ? `<p class="notice">${esc(untilSet(o, `editing ${work(keyAt(o, TODAY)).name} in ${p.name}`))}</p>` : ''}<p>${esc(who)} moves to a separate copy${o.from > TODAY ? '. Changing' : ' tomorrow. From then on, changing'} one never changes the other, so later changes to ${esc(p.name)} won’t reach ${esc(who)}.</p><p class="sm">Only need different weights? Set them in Weights for each athlete instead, under Workouts.</p>
       ${field('own-n', 'Name of the copy', `${p.name} for ${who}`)}${
         p.mode === 'turns'
           ? select(
@@ -3343,7 +3425,7 @@
           : ''
       }
       ${n ? check('own-w', `Bring ${who}’s own weights`, true, { hint: `${mine.join('; ')}. Without them, the program’s weights apply.` }) : ''}
-      <p class="sm">${o.from > TODAY ? `${esc(who)} never starts ${esc(p.name)}, and the copy starts ${esc(fmt(o.from))}` : `${esc(who)}’s last day on ${esc(p.name)} is today, and the copy starts tomorrow`}, on the same days: ${dayWords(o.days)}. ${o.from <= TODAY && keyAt(o, TODAY) && !startedToday(o) ? `Until ${esc(who)} logs a set today, a change to ${esc(p.name)} can still change today’s workout. ` : ''}${rest.length ? `${esc(list(rest))} ${rest.length === 1 ? 'stays' : 'stay'} on ${esc(p.name)}. ` : ''}Everything ${esc(who)} logged stays.</p>`,
+      <p class="sm">${o.from > TODAY ? `${esc(who)} never starts ${esc(p.name)}, and the copy starts ${esc(fmt(o.from))}` : `${esc(who)}’s last day on ${esc(p.name)} is today, and the copy starts tomorrow`}, on the same days: ${dayWords(o.days)}. ${rest.length ? `${esc(list(rest))} ${rest.length === 1 ? 'stays' : 'stay'} on ${esc(p.name)}. ` : ''}Everything ${esc(who)} logged stays.</p>`,
             foot: `${submit(`Copy and move ${who}`)}${cancel()}`,
           };
         },
@@ -3515,21 +3597,42 @@
       }
       /* A second tap on the same ✓ within this time is the same tap. */
       const DOUBLE_TAP = 600;
-      const FAR_GRACE = 1000;
       let tapped = { id: '', t: 0 };
       const again_ = (id) => tapped.id === id && Date.now() - tapped.t < DOUBLE_TAP;
+      /* What was tapped stays where it was on the screen, whatever its redraw changed above it. */
+      function steady(from, to, fn) {
+        const top = (id) => document.getElementById(id)?.getBoundingClientRect().top;
+        const was = top(from);
+        fn();
+        const now = top(to);
+        if (was !== undefined && now !== undefined && Math.abs(now - was) > 0.5)
+          scrollBy(0, now - was);
+      }
+      /* The ✓ stays under the finger whatever changed above it, unless its answer would be off the screen. */
       function tick(sid, i, k, sure) {
+        const id = `tick-${sid}-${i}-${k}`;
+        steady(id, id, () => tickSet(sid, i, k, sure));
+        const box = document.activeElement.getBoundingClientRect();
+        if (box.bottom > innerHeight) document.activeElement.scrollIntoView({ block: 'nearest' });
+      }
+      function tickSet(sid, i, k, sure) {
         const s = find(sid);
         const x = s.items[i];
         const id = rowId(s, i, k);
         if (again_(id)) return undefined;
         const asked = P.far?.row === id ? P.far : null;
-        if (asked && !sure && Date.now() - asked.t < FAR_GRACE) return undefined;
+        /* Only "Save" answers the question. The ✓ goes back to it and logs nothing. */
+        if (asked && !sure) {
+          render('far');
+          return say(`Not logged yet. ${asked.text}`);
+        }
         const before = judge(P.who, P.iso);
         const was = x.sets[k];
         const v = {};
+        const top = P.msg && !document.getElementById('msg')?.closest('li') ? P.msg : null;
+        const above = P.msg?.above || top;
         P.err = null;
-        P.msg = null;
+        P.msg = above;
         P.far = null;
         for (const f of fieldsOf(x)) {
           const box = `in-${id}-${f}`;
@@ -3557,7 +3660,7 @@
           const typed_ = String(value(`in-${id}-load`) ?? '').trim() !== '' && v.load !== was?.load;
           const text = typed_ && farText(x, k, v.load);
           if (text && asked?.n !== v.load) {
-            P.far = { row: id, n: v.load, text, t: Date.now() };
+            P.far = { row: id, n: v.load, text };
             return render('far');
           }
           v.far = text ? true : v.load === was?.load ? was.far : false;
@@ -3570,14 +3673,14 @@
           x.sets[k] = now;
           return report(
             `${x.name}, set ${k + 1}: changed ${show(was)} to ${show(v)}. ${effect(P.who, P.iso, before)}`,
-            { undo, at: id },
+            { undo, at: id, above },
           );
         }
         if (was) {
           const r = drop(s, i, k);
           const text =
             `${r.what}: un-ticked.${x.tick ? '' : ' Its numbers stay in the boxes.'} ${effect(P.who, P.iso, before)}`.trim();
-          P.msg = { text, at: id };
+          P.msg = { text, at: id, above };
           render(`tick-${id}`);
           return say(text);
         }
@@ -3602,7 +3705,7 @@
           return report(`All of ${s.name} is logged. ${effect(P.who, P.iso, before)}`);
         }
         const more = effect(P.who, P.iso, before);
-        if (more) P.msg = { text: more, at: id };
+        if (more) P.msg = { text: more, at: id, above };
         render(`tick-${id}`);
         return say(`${x.name} set ${k + 1} logged. ${more}`);
       }
@@ -3639,7 +3742,11 @@
         const there = (D.db[r.who][r.iso] ||= []);
         if (r.kept) {
           let back = 0;
+          const stuck = r.kept.filter((s) => inWay(r, s));
+          const other = stuck[0] && inWay(r, stuck[0]);
           for (const s of r.kept) {
+            if (stuck.includes(s)) continue;
+            giveWay(r, s);
             const now = s.kind === 'workout' && twinOf(r, s);
             if (!now) {
               there.push(s);
@@ -3658,22 +3765,25 @@
             });
           }
           const left = r.n - back;
-          done();
+          if (stuck.length) {
+            r.kept = stuck;
+            r.n = stuck.flatMap(setsOf).filter(Boolean).length;
+            r.what = `Whole day, ${count(r.n, 'record')}`;
+          } else done();
+          if (stuck.length && !back) return report(`Not restored. ${inPlace(other)}`, where);
+          if (stuck.length)
+            return report(
+              `${count(back, 'record')} restored to ${fmt(r.iso)}. ${count(left, 'record')} stayed deleted. ${inPlace(other)} ${effect(r.who, r.iso, before).replace(' counts now.', ' counts again.')}`,
+              where,
+            );
           return report(
             `${count(back, 'record')} restored to ${fmt(r.iso)}. ${left ? `${left} stayed deleted, because something else is logged in ${left === 1 ? 'its' : 'their'} place. ` : ''}${effect(r.who, r.iso, before).replace(' counts now.', ' counts again.')}`,
             where,
           );
         }
-        /* One workout has one replacement: an empty one gives way, one with sets stays. */
-        const shell = r.slot?.shell;
-        const other =
-          shell?.instead && there.find((x) => x.instead === shell.instead && !sameSession(r, x));
-        if (other && setsOf(other).some(Boolean))
-          return report(
-            `Not restored. ${other.name} is logged instead of ${work(shell.instead).name} that day, and a workout has one replacement.`,
-            where,
-          );
-        if (other) there.splice(there.indexOf(other), 1);
+        const other = r.slot && inWay(r, r.slot.shell);
+        if (other) return report(`Not restored. ${inPlace(other)}`, where);
+        if (r.slot) giveWay(r, r.slot.shell);
         let key;
         if (r.session) {
           there.push(r.session);
@@ -3884,8 +3994,10 @@
       }
       let opener;
       let opened;
+      let sheetTap = null;
       function openSheet(q) {
         if (!P.sheet) opener = document.activeElement?.id;
+        sheetTap = lastTap;
         Object.assign(P, {
           sheet: q,
           err: null,
@@ -3908,6 +4020,7 @@
         D.zone = z;
         D.start = OLD_START;
         P.zone = 'saved';
+        spotText = 'Saved';
         render('zone-saved');
         say($('#zone-saved').textContent);
       }
@@ -3946,10 +4059,10 @@
         doneOn(`${name(q.who)} is on ${prog().name}, starting ${fmt(q.from)}.`);
       }
       /* A replacement that is taken off keeps its notes, for when it is picked again. */
-      const asideId = (key) => `${P.who}|${P.iso}|${key}`;
-      function putAside(s) {
+      const asideId = (key, who = P.who, iso = P.iso) => `${who}|${iso}|${key}`;
+      function putAside(s, who, iso) {
         if (!Object.keys(s.notes || {}).length) return false;
-        (D.aside ||= {})[asideId(s.key)] = s.notes;
+        (D.aside ||= {})[asideId(s.key, who, iso)] = s.notes;
         return true;
       }
       function doSwap(q) {
@@ -3973,6 +4086,7 @@
 
       const ACT = {
         none: () => {},
+        why: (text) => toast(text),
         help: () => toast('In the app this starts an email to us. Nothing is sent from here.'),
         soon: () => toast('Not part of this prototype. It works as it does today.'),
         go: (view) =>
@@ -4040,6 +4154,7 @@
         },
         zone: (z) => {
           P.zone = z;
+          if (z === 'later') spotText = 'Not now';
           delete P.typed['zone-list'];
           render({ question: 'zone-h', pick: 'zone-list', later: 'zone-later' }[z]);
         },
@@ -4058,6 +4173,7 @@
         'far-save': (sid, i, k) => tick(sid, Number(i), Number(k), true),
         'change-fix': () => {
           P.sheet.ask = null;
+          spotText = 'Change the weight';
           render('f-load');
         },
         change: (sid, i, k) => openSheet({ kind: 'change', sid, i: Number(i), k: Number(k) }),
@@ -4162,15 +4278,18 @@
           const to = Number(i) + Number(by);
           P.order.splice(to, 0, x);
           P.msg = null;
-          hold(); /* the next one is under the finger now, and moving it would undo this */
-          render(
-            by < 0
-              ? to
-                ? `up-${to}`
-                : 'down-0'
-              : to < P.order.length - 1
-                ? `down-${to}`
-                : `up-${to}`,
+          hold(); /* a double tap moves it once */
+          const side = by < 0 ? 'up' : 'down';
+          steady(`${side}-${i}`, `${side}-${to}`, () =>
+            render(
+              by < 0
+                ? to
+                  ? `up-${to}`
+                  : 'down-0'
+                : to < P.order.length - 1
+                  ? `down-${to}`
+                  : `up-${to}`,
+            ),
           );
           say(
             `${prog().works[x.w].name} is now turn ${to + 1} of ${P.order.length}. Not saved yet.`,
@@ -4180,6 +4299,7 @@
           P.order ||= prog().order.slice();
           const [x] = P.order.splice(Number(i), 1);
           P.msg = null;
+          spotText = 'Removed';
           render(P.order.length ? `rm-${Math.min(i, P.order.length - 1)}` : 'order-err');
           say(`${prog().works[x.w].name} removed from the order. Not saved yet.`);
         },
@@ -4252,20 +4372,24 @@
           const to = Number(i) + Number(by);
           P.edit.items.splice(to, 0, x);
           hold();
-          render(
-            by < 0
-              ? to
-                ? `iu-${to}`
-                : 'id-0'
-              : to < P.edit.items.length - 1
-                ? `id-${to}`
-                : `iu-${to}`,
+          const side = by < 0 ? 'iu' : 'id';
+          steady(`${side}-${i}`, `${side}-${to}`, () =>
+            render(
+              by < 0
+                ? to
+                  ? `iu-${to}`
+                  : 'id-0'
+                : to < P.edit.items.length - 1
+                  ? `id-${to}`
+                  : `iu-${to}`,
+            ),
           );
           say(`${x.name} is now item ${to + 1}. Not saved yet.`);
         },
         'item-drop': (i) => {
           keepEdit();
           const [x] = P.edit.items.splice(Number(i), 1);
+          spotText = 'Removed';
           render('page-h');
           say(`${x.name} removed. Not saved yet.`);
         },
@@ -4349,6 +4473,7 @@
           Object.assign(D.weigh, { [id]: [] });
           go('home');
           P.msg = { text: `${n} is in the group. Tap the name to log something.` };
+          spotText = 'Added';
           return render('msg');
         },
         find() {
@@ -4410,13 +4535,23 @@
           }
           /* Days that have ended keep the answer they had. */
           e.was ??= prog().works[P.work].counts;
+          const key = `${P.prog}/${P.work}`;
+          const due = dueToday(P.prog).filter((o) => keyAt(o, TODAY) === key);
+          const plan = (o) =>
+            JSON.stringify([
+              work(key).name,
+              session(o.who, key).items.map((x) => [x.name, target(x), Boolean(x.opt)]),
+            ]);
+          const old = due.map(plan);
           prog().works[P.work] = e;
+          const hit = due.filter((o, i) => plan(o) !== old[i]).map((o) => name(o.who));
+          const saved = `${e.name} saved.${hit.length ? (hit.length === 1 ? ` ${hit[0]}’s workout today changed too.` : ` Today’s workout changed too for ${list(hit)}.`) : ''}`;
           const w = P.work;
           P.touched = false;
           go('program');
-          P.msg = { text: `${e.name} saved.` };
+          P.msg = { text: saved };
           render(`ed-${w}`);
-          return say(`${e.name} saved.`);
+          return say(saved);
         },
         sheet() {
           const q = P.sheet;
@@ -4446,10 +4581,21 @@
             if (v.load) {
               const same = asItWas || (v.load === was.load && !unmarked(x, was));
               const text = same ? '' : farText(x, q.k, v.load);
-              if (text && q.ask?.n !== v.load) {
+              const total = !same && unmarked(x, was) && v.load === was.load;
+              if ((text || total) && q.ask?.n !== v.load) {
                 P.err = null;
                 for (const f of fieldsOf(x)) P.typed[`f-${f}`] = value(`f-${f}`);
-                q.ask = { n: v.load, text };
+                q.ask = {
+                  n: v.load,
+                  save: total ? `Save ${v.load} lb in each hand` : `Save ${v.load} lb`,
+                  text: [
+                    text,
+                    total &&
+                      `Save as ${v.load} lb in each hand? It was saved as ${v.load} lb, which may be both hands together.`,
+                  ]
+                    .filter(Boolean)
+                    .join(' '),
+                };
                 return render('far');
               }
               Object.assign(
@@ -5083,10 +5229,40 @@
         if (yes() === b) b.parentElement.append(b);
       }
       let spot_ = null;
+      /* What a slow second tap would land on is covered: the result shows where the button was, for a moment. */
+      const SPOT_MS = 2500;
+      let spotText = '';
+      let spotTimer;
+      function showSpot(e) {
+        const el = $('#spot');
+        clearTimeout(spotTimer);
+        el.hidden = true;
+        const text = spotText;
+        spotText = '';
+        if (!text || !e?.detail) return;
+        el.textContent = text;
+        el.hidden = false;
+        const fit = (at, size, room) => Math.max(8, Math.min(at - size / 2, room - size - 8));
+        el.style.left = `${fit(e.clientX, el.offsetWidth, document.documentElement.clientWidth)}px`;
+        el.style.top = `${fit(e.clientY, el.offsetHeight, innerHeight)}px`;
+        spotTimer = setTimeout(() => (el.hidden = true), SPOT_MS);
+      }
+      const SHEET_DONE = {
+        change: 'Saved',
+        act: 'Saved',
+        weigh: 'Saved',
+        del: 'Deleted',
+        'del-weigh': 'Deleted',
+        clear: 'Cleared',
+      };
       const tapped_ = (fn, e) => {
         const was = under_();
         const on = atPoint(e)?.dataset.act;
         fn();
+        change_(was, on, e);
+        showSpot(e);
+      };
+      const change_ = (was, on, e) => {
         if (under_() !== was) {
           hold();
           stepAside(e);
@@ -5106,14 +5282,26 @@
               (scrollY !== spot_[2] || Math.hypot(e.clientX - spot_[0], e.clientY - spot_[1]) > 24)
             )
               return;
+            /* Leaving answers nothing, so it works at once, unless it is the same spot tapped twice. */
+            const b = e.target.closest?.('button, a');
+            if (b && LEAVES.test(b.textContent.trim()) && !sameSpot(e, lastTap)) return;
             e.preventDefault();
             e.stopPropagation();
+            if (type !== 'click') return;
+            const on = b || document.activeElement.closest('button, a');
+            on?.classList.add('held');
+            setTimeout(() => on?.classList.remove('held'), 300);
           },
           true,
         );
       /* A form's submit comes after the click that asked for it, and knows no point of its own. */
       let lastTap = null;
+      const LEAVES = /^(←|Cancel$|Close$|Back to today$)/;
+      const sameSpot = (a, b) =>
+        Boolean(a?.detail && b?.detail) &&
+        Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) <= 24;
       document.addEventListener('click', (e) => {
+        if (e.target.id === 'spot') return;
         lastTap = e;
         tapped_(() => onTap(e), e);
       });
@@ -5152,7 +5340,8 @@
         }
         const a = e.target.closest('[data-act]');
         if (!a) {
-          if (e.target.classList.contains('scrim')) closeSheet();
+          /* The tap that opened a sheet, made twice, doesn't close it by landing beside it. */
+          if (e.target.classList.contains('scrim') && !sameSpot(e, sheetTap)) closeSheet();
           return undefined;
         }
         e.preventDefault();
@@ -5162,7 +5351,12 @@
       }
       document.addEventListener('submit', (e) => {
         e.preventDefault();
-        if (e.target.dataset.submit) tapped_(SUBMIT[e.target.dataset.submit], lastTap);
+        const kind = P?.sheet?.kind;
+        if (e.target.dataset.submit)
+          tapped_(() => {
+            SUBMIT[e.target.dataset.submit]();
+            if (kind && !P.sheet) spotText = SHEET_DONE[kind] || 'Done';
+          }, lastTap);
       });
       /* What is typed stays through any redraw, on the phone it was typed on. */
       document.addEventListener('input', (e) => {
