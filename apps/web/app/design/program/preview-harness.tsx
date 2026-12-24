@@ -49,7 +49,7 @@ import {
   PREVIEW_PROGRAM_VIEWS as VIEWS,
   type PreviewSelection,
 } from './preview-registry';
-import { EDITOR_WEIGHTS, SETUP_SEEDS, STARTER_SEEDS } from './preview-seeds';
+import { EDITOR_WEIGHTS, LONG_LIST_WEIGHTS, SETUP_SEEDS, STARTER_SEEDS } from './preview-seeds';
 
 /**
  * Mounts one screen with one named fixture and the fakes, exactly as a real route mounts it with
@@ -99,7 +99,7 @@ function PreviewScreen({ screen, fixture, failNext }: PreviewSelection) {
             programs: previewHouseholdOf(fixture, program),
             program,
             facts,
-            weights: EDITOR_WEIGHTS,
+            weights: fixture === 'starter-stand-in' ? LONG_LIST_WEIGHTS : EDITOR_WEIGHTS,
           }}
           failNext={failNext}
         >
