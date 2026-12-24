@@ -8,7 +8,6 @@ import {
   MAX_WORKOUT_ITEMS,
   newId,
   PROGRAM_REFUSAL,
-  SURE_GRACE_MS,
   WORKOUT_NAME_MAX,
   type ProgramActions,
   type ProgramListEntry,
@@ -84,6 +83,7 @@ import { noteArrival } from '@/lib/arrival';
 import { programPath } from '@/lib/program-routes';
 import { StatusLine, useStatusLine } from './status-line';
 import { linkWithNext, normalizeSupersets, unlinkFromNext } from './supersets';
+import { useSureGrace } from './sure-grace';
 import { focusField, holdUnderThumb, isSameTap, useAttempt } from '@/components/ui/use-attempt';
 import { BuilderLink } from './route-link';
 
@@ -187,8 +187,8 @@ export function WorkoutEditorScreen({
   const [kept, setKept] = useState<KeptWeight[]>([]);
   /** A save asked, and none has saved since: the bar's line shows. `named`: athletes the answer named. */
   const [asked, setAsked] = useState<{ named: number } | null>(null);
-  /** The last Keep: a Save within `SURE_GRACE_MS` of it is the same double tap. */
-  const lastKeepAt = useRef(Number.NEGATIVE_INFINITY);
+  /** One for all the notes and Save: a tap within it is the last answer's double tap. */
+  const grace = useSureGrace();
   const saveRef = useRef<HTMLButtonElement>(null);
   /** The cards as they are now, for an answer that arrives after an edit made while it was in flight. */
   const cardsRef = useRef(cards);
@@ -344,13 +344,13 @@ export function WorkoutEditorScreen({
   }
 
   /**
-   * Keep: the weight is recorded, never saved; focus goes to the next open note, else to Save. `at`
-   * is the tap's `event.timeStamp`.
+   * Keep: the weight is recorded, never saved; focus goes to the next open note after it, else to
+   * the first one left, else to Save.
    */
-  function keepWeight(note: WeightNote, at: number) {
-    lastKeepAt.current = at;
+  function keepWeight(note: WeightNote) {
     const key = weightKey(note);
-    const next = openNotes.find((open) => weightKey(open) !== key);
+    const at = openNotes.findIndex((open) => weightKey(open) === key);
+    const next = openNotes[at + 1] ?? openNotes.find((open) => weightKey(open) !== key);
     flushSync(() => {
       // Answering a note answers "Discard?" too: the person is still editing.
       setLeaving(false);
@@ -592,7 +592,7 @@ export function WorkoutEditorScreen({
     // A note still open is answered first: Save goes back to it and sends nothing.
     if (openNotes[0]) return focusNote(openNotes[0]);
     // A Save straight after the last Keep is that Keep's double tap.
-    if (at - lastKeepAt.current < SURE_GRACE_MS) return;
+    if (grace.within(at)) return;
     const read = readDraft(loaded.draft, { name, description, cards });
     if (!read.ok) {
       if (!read.errors.length) return refuse([], saveRefusal(PROGRAM_REFUSAL.invalid));
@@ -785,8 +785,9 @@ export function WorkoutEditorScreen({
                         headingId={cardHeadingId(id)}
                         lineId={WEIGHTS_LINE_ID}
                         everyone={everyoneGetsIt}
+                        grace={grace}
                         onFix={() => fixWeight(note)}
-                        onKeep={(at) => keepWeight(note, at)}
+                        onKeep={() => keepWeight(note)}
                       />
                     ))}
                   />
