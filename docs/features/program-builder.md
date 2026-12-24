@@ -338,7 +338,10 @@ flowchart LR
       (C15) shows for a copy into this program, and for another program once it answers
       `name_taken` (and takes focus on each such refusal, from an effect); it is prefilled with the shared `copyName` ("Heavy A (copy)", within
       `WORKOUT_NAME_MAX`), and a name already in this program is said on it before anything is
-      sent. A label typed by the person stays when To changes; only the prefill follows it. One
+      sent. A label typed by the person stays when To changes; only the prefill follows it.
+      **Enter copies only from the label**, the last field (maintainer, 2026-12-23): in Name it moves
+      to the first day that can be picked (the first day when all are full), and on To or a day it
+      does nothing, because browsers submit a form from those too. One
       `clientId` per opening, reused on a retry. "Put them on it
       instead" shows only when `putOn` is wired and the copy goes elsewhere.
     - **Put on lists every candidate**: someone on it is ticked and inactive ("on it"); someone taken
