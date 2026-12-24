@@ -7,6 +7,124 @@ plan. **Backlog id:** `API-1`. **Relates:** [ADR 0006](./0006-household-addressi
 403), [plan.md → SCALE-1](../plan.md#scale-1), [plan.md → v1.5](../plan.md) (the sync route),
 [SECURITY.md](../../.github/SECURITY.md) → "API shape" and "Tokens / secrets" (amended with this ADR).
 
+## Delta 2026-12-24
+
+**Source.** [BETA1-G2](../plan.md#beta1-g2)'s contract, checked against §1 to §6 before its freeze, as
+PR 7 of [F0's plan](../plans/beta1-g2-f0-contract.md). It records what the spec's
+[§ Checked against ADR 0010](../specs/beta-1-g2-three-to-five-groups.md#checked-against-adr-0010) and
+[Delta 1](../specs/beta-1-g2-three-to-five-groups.md#delta-1-2026-12-23-details-settled-before-the-freeze)
+settled. **Nothing here is built.** Where it and the sections below disagree, this block wins.
+
+**It rests on ADR 0007's Amendment 7, which is not signed yet** (PR #1206), for one thing: a day is
+captured when it ends and settled later. The bullets marked † are read again when it is signed.
+
+### §1: the day's zone, and where the new actions sit
+
+- **Once a group's time zone is stored, the day comes from the store.** It is the household's zone, or
+  the athlete's own where one is set. The `X-Time-Zone` header, like the web's cookie, then only
+  suggests the first zone an owner is asked to confirm. A device never changes a stored zone, and a
+  request whose header disagrees with it is not refused for that. Until a zone is stored, §1's rule
+  stands: the header gives the zone, and a missing one is refused.
+
+| Action                                                                                                                                                                                                    | Kind of call      | So                                                                                       |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------- | ---------------------------------------------------------------------------------------- |
+| `addForgottenSets`, `logUnplannedSet`, `logActivity`; the corrections `amendUnplannedSet` and `amendActivity`; delete and restore (`hideEntriesSchema`, `restoreHiddenSchema`, widened)                   | Logging writes    | A Server Action at G2; the sync route once v1.5 adds the outbox, and §5 covers them      |
+| `setItemNote`, `removeItemNote`                                                                                                                                                                           | Online only at G2 | The last save to arrive wins. No time is taken from the phone, so §5 does not cover them |
+| `replaceWorkout`, `cancelReplacement`; `saveRotation`, `setStartingSlot`; `setTarget`, `removeTarget`; `copyProgram`, `copyAndSwitch`; archiving and restoring a program or a movement; `setHideCounters` | Planning writes   | Online only                                                                              |
+| `setTrainingZone`, `setStreakPolicy`; `excuseDays`, `changeExcusal`, `revokeExcusal`; `changeRole`, `removeMember`, `leaveHousehold`; `askForExport` and its download                                     | Household admin   | Web only                                                                                 |
+
+- **`setHideCounters` is placed here, not by the spec.** Any adult may call it and it is not confirmed,
+  so it is not household admin.
+- **No table G2 adds takes a write from an outbox.** §5 applies to `entries` and `sessions`, as before.
+  An outbox that carries the item note would have to add `item_notes`.
+
+### §5 and §6: how a repeat is known, and what it answers
+
+The spec's [§ Writes](../specs/beta-1-g2-three-to-five-groups.md#writes) names one of four ways for each
+action:
+
+- **Row:** its `clientId` is UNIQUE on the row it made.
+- **Last:** its `clientId` is kept beside the thing it saved, until the next save replaces it. No read
+  returns it.
+- **State:** the thing is already as asked.
+- **Intent:** the `clientId` its audit row keeps.
+
+| Action                                           | Known by                                        | A repeat answers                                                                                             |
+| ------------------------------------------------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| `addForgottenSets`                               | Row, one `clientId` for each set                | One result for each set, in input order                                                                      |
+| `logUnplannedSet`, `logActivity`                 | Row: the entry's `clientId`                     | The first result                                                                                             |
+| Amend, un-tick, delete, restore                  | As today                                        | As today                                                                                                     |
+| `setItemNote`; `removeItemNote`                  | Last; state                                     | `ok`                                                                                                         |
+| `replaceWorkout`; `cancelReplacement`            | Row; state                                      | The first result; `ok`                                                                                       |
+| `saveWorkout`, `saveRotation`                    | Last: `saveClientId`, judged **before** `stale` | `ok`, while the saved version is still the one that save wrote. Changed since: `stale`, with the saved draft |
+| A new workout's first save (`editVersion: null`) | Its `workoutClientId`, then `saveClientId`      | As the row above; never a second workout                                                                     |
+| `setStartingSlot`, `setHideCounters`             | State                                           | `ok`                                                                                                         |
+| `setTarget`; `removeTarget`                      | Last; state                                     | `ok`                                                                                                         |
+| `copyProgram`, `copyAndSwitch`                   | Row: the new program's `clientId`               | The first result; never a second program                                                                     |
+| Archiving and restoring a program or a movement  | State                                           | `ok`                                                                                                         |
+| `setTrainingZone`, `setStreakPolicy`             | Row                                             | `ok`. The newest policy row for a start day applies, so a late repeat of an older one changes nothing        |
+| `excuseDays`; `changeExcusal`; `revokeExcusal`   | Row; last; state (the excusal's revoked mark)   | `ok`, never `settled`                                                                                        |
+| `changeRole`; `removeMember`                     | Intent; intent, then state                      | `ok`, never `last_owner`                                                                                     |
+| `leaveHousehold`                                 | State, by the membership's public id            | `ok`                                                                                                         |
+| `askForExport`                                   | Row, in `export_requests`                       | The first result. The download uses it up, once                                                              |
+
+- **The order inside a write:** signed in, in the household, allowed by role, the target found in the
+  caller's own group, **a repeat**, confirmed, then the state checks. One exception: a repeat of leaving,
+  or of lowering your own role, is recognized first and answers `ok`. Any other repeat from a person who
+  has since been removed is refused.
+- **The version key is `editVersion`.** `revision` and `confirmed` stay unused by every G2 shape: they
+  are the names §5's first rule for an outbox needs.
+
+**Stated limits,** as in § Delta 2026-11-30: a client repeats only a request that got no answer, within
+minutes.
+
+- **A repeat known by state, after someone undid the first call, is a new request.** An archive sent
+  again after a Restore archives again.
+- **So is a repeat known by its last save, after another save replaced it.** A note or a target is
+  written again. A workout or a rotation is not, because `editVersion` answers `stale`.
+- **Still owed, by the slice that builds each writer:** what a repeat of `addForgottenSets`,
+  `logUnplannedSet`, `logActivity`, `replaceWorkout` or `excuseDays` answers when its row was corrected,
+  hidden, cancelled or revoked since. The spec says how the repeat is known, not that answer. It rests
+  on a stored fact, as § Delta 2026-11-30 asks.
+
+### §5: a set that arrives late
+
+- **† It answers `closed_day`, never `settled`.** Only the three excusal writes answer `settled`. A
+  forgotten set's window shuts before its day can settle, for an offline client's set too.
+- **† A later program edit does not drop it.** The ended day was captured before that edit, and the
+  capture still lists the row. This is § Delta 2026-11-30's third rule, kept by a stored fact for an
+  ended day. For today it stays `API-1`'s decision.
+- **† A correction, a delete or a restore is never refused because the day is old.** On a settled day
+  its success carries `dayFinal: true`. A restore after the 30 days answers `expired`, judged from the
+  day in the token.
+- **The rule that a soft note never becomes a late refusal still holds.** `check_weights` refuses only
+  planning writes, which are online.
+
+### §6: two words about the caller, and refusals that carry data
+
+- **`not_owner` is the web's word for §6's `forbidden`:** the target is in the caller's own group, and
+  the caller's role does not permit the write. Over HTTP it is 403 with `forbidden`.
+- **`confirm_again` is new: 403, beside `forbidden`.** The role permits the write, but the sign-in is
+  not recent enough. A client signs the person in again and repeats the call; it does not treat it as a
+  lack of permission. Every G2 action that answers it is web only, so no native client meets it yet.
+- **Unlike `forbidden`, both words are members of the shared result types,** in the lists of the actions
+  that answer them. They are not transport envelopes.
+- **Every other word G2 adds is a domain word:** 409, no amendment needed.
+- **A refusal may carry data, and it travels as extension members beside `reason`:**
+
+| `reason`        | Carries                                                                                             |
+| --------------- | --------------------------------------------------------------------------------------------------- |
+| `settled`       | `firstAllowedDay`                                                                                   |
+| `overlaps`      | The public id and the two days of the excusal in the way, never its reason                          |
+| `in_use`        | The people on the program now, in the archive panel's row shape                                     |
+| `stale`         | From `saveWorkout` and `saveRotation`, the saved draft with its `editVersion`; from a copy, nothing |
+| `check_weights` | The weights asked about, the athletes, and each one's last weight and its day                       |
+
+- **What a refusal carries is as private as a read. Only `reason` may ever be logged or reported.**
+  Names, drafts, days and weights go to no log and no error report, on any transport. So a handler never
+  copies them into the problem's `title` or `detail`.
+- **No such key is named `type`, `title`, `status`, `detail` or `instance`,** which RFC 9457 defines.
+
 ## Delta 2026-12-10
 
 **Source.** [BETA1-G1](../plan.md#beta1-g1)'s spec § Delta 7, decision 1: the line the freeze was to
@@ -220,6 +338,7 @@ Three things do not, and each gets dearer as more code is written against today'
 - **Day and zone are explicit:** the day in the path or body, the zone in an `X-Time-Zone` header (an
   IANA name, validated as the cookie is). A missing zone is the schema's refusal (`invalid` or
   `bad_value`), never a silent UTC. A stored zone is `ID-1` keep-open item 4's.
+  ⚠️ Once a zone is stored, the header only suggests a first one (§ Delta 2026-12-24).
 - **No CORS.** Lists that can grow are cursor-paginated with a maximum page size (SECURITY.md).
 
 ### 2. Versioning and deprecation
@@ -306,6 +425,7 @@ the stale-tab clobber (C6) is an optimistic-concurrency item of its own.
 - **Errors are RFC 9457 Problem Details** (`application/problem+json`: `type`, `title`, `status`) that
   **also carry `ok: false` and `reason` as extension members**, so the body still parses as the typed
   result. Success bodies are the typed result.
+  ⚠️ A refusal's data travels the same way, and only `reason` may be logged (§ Delta 2026-12-24).
 
 | Outcome                                                                          | HTTP                                    | `reason`                                  |
 | -------------------------------------------------------------------------------- | --------------------------------------- | ----------------------------------------- |
@@ -325,6 +445,7 @@ the stale-tab clobber (C6) is an optimistic-concurrency item of its own.
   alone, before any id is read**, so it says nothing about any resource; ADR 0006's rule is untouched.
 - **403 is SECURITY.md's one exception** (an id inside the caller's household its scope does not
   permit: an owner-only action, a read-only token). Everything else that cannot be seen is 404.
+  ⚠️ `confirm_again` is a second 403 word, and `not_owner` maps to `forbidden` (§ Delta 2026-12-24).
 - **`unauthenticated`, `forbidden`, `upgrade_required`, `too_large` and `error` are transport
   envelopes**, not members of `PROGRAM_REFUSALS` or `ROW_REFUSALS`; the shared unions are unchanged,
   and the web keeps answering `not_found` for no session. `TRANSPORT_REFUSALS`' docblock is amended,

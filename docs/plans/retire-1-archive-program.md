@@ -11,6 +11,85 @@
 > ASSIGN-1 ↔ RETIRE-1 cross-plan contract the orchestrator settled on 2026-10-23 (applied verbatim; each
 > item is cited below as "contract N").
 
+## Amendment 1 (2026-12-24): Restore brings back the program only
+
+From [BETA1-G2](../plan.md#beta1-g2)'s spec
+([§ What this replaces](../specs/beta-1-g2-three-to-five-groups.md#what-this-replaces),
+[§ Writes](../specs/beta-1-g2-three-to-five-groups.md#writes), PG10, PG11, D2, D12, D30), as PR 7 of
+[F0's plan](./beta1-g2-f0-contract.md). **Where this and the text below disagree, this wins.** Each
+paragraph it changes carries a ⚠️ pointer to a point here. The review-response log is history and is not
+marked.
+
+This plan was written against ASSIGN-1's writers, which were never built. Slice **S6** of BETA1-G2 now
+builds archive. It refreshes this plan first: the points below are what that refresh starts from, not a
+file-by-file plan.
+
+**1. There is no Undo of an archive. There is Restore, and it brings back the program only.** When a
+program is archived and restored, its history, export, bests and streaks are unchanged, and nobody is put
+back on it (PG11). `restoreProgram` takes the program's id and nothing else. The message after an archive
+offers no Undo; the program is under "Archived programs (n)", and the message says so. This drops
+criterion 26's last clause.
+
+- **Putting someone back is Put on,** once the program is restored. On the same day it reopens the same
+  assignment (ADR 0007, Amendment 4), so a workout they had moved is due again on its new day. On a later
+  day, or where the start was dated that day and was removed, it is a new assignment and the moved workout
+  does not come back.
+- **The restored message still names who was on it.** It says to put them on again, and that nobody was.
+
+**2. The staged panel stays, and lists more.** It lists everyone on the program, **archived athletes
+included**, and any workout of it moved to today or later and not done. For someone whose assignment it
+ends, a workout due today stays owed today; the panel says that one on a later day will not be asked for.
+One **Archive** ends the assignments the person ticked and archives the program, in one write.
+
+- `lockAthletes` on `main` refuses an archived athlete, so archive needs its own lock that takes them.
+  Ending an archived athlete's assignment means that restoring that athlete later does not put them back
+  on this program.
+
+**3. Someone's last day is today, not yesterday.** `active_to` is the inclusive last day, and archive ends
+an assignment as Take off does on `main` (`writers/program/take-off.ts`): a start still to come, or dated
+today with nothing logged, is removed; any other gets `active_to = today`. So:
+
+- **If anyone's last day is today, the program moves to Archived tomorrow.** Otherwise it moves at once.
+  Either way nobody can be put on it from now: Put on answers `archived` until it is restored, for someone
+  who came off today too (PG10).
+- The marker is an **archive day**, not only a timestamp. Its name and type are S6's migration plan's.
+  It stays a marker of its own, never `deleted_at`. `programIsListed` therefore takes the day.
+- **The invariant** reads: no assignment **without a last day** points at an archived program.
+
+**4. A changed list answers `in_use`,** with the people on it now in the panel's row shape. It replaces
+`stale` with `onIt`. Nothing is written and the panel shows the new list. A changed list is any
+difference between who is on it and who was ticked, archived athletes and starts still to come included.
+
+**5. A repeat is known by state, so no change id and no `clientId`.** An archived program archived again
+answers `ok`; so does a live one restored again. What this plan took from ASSIGN-1 does not exist and is
+not to be built for it: `applyAssignmentChange`, `undoAssignmentChange`, `beginAssignmentTx`,
+`program_assignment_changes`, `ASSIGNMENT_CHANGE_KINDS`, `openAssignmentsForBlock`,
+`listHouseholdPrograms`. On `main` the same work is `lockProgram`, `openAssignments`, `putOn` and
+`takeOff` (`packages/db/src/writers/program/`) and `readProgramList`.
+
+- **Accepted:** a retry of an archive that lands after someone restored the program is a new request
+  ([ADR 0010](../decisions/0010-api-transports.md), § Delta 2026-12-24). It archives again if the list
+  still matches. Nothing is lost, and Restore brings it back. This replaces "replay first".
+
+**6. The locks are `main`'s,** as ADR 0007's Amendment 7 keeps them: the program `FOR NO KEY UPDATE`, then
+the athletes in id order, then their ended days are captured and settled (`bringUpToDate`), then the write.
+Put on takes the program's lock too, which is what makes PG10 hold on two connections. ⚠️ **Amendment 7 is
+not signed yet** (PR #1206). This point, and the owed-today rule in point 2, are read again when it is.
+
+**7. The open questions are answered.** Any adult of the group may archive and restore a program (D2, which
+replaces the 2026-10-23 answer). Take off is staged (the spec keeps the panel). Archive never deletes (D12),
+and an archived program counts toward the 100 a group may have (D30).
+
+**8. The staging and its gates are S6's.** S6 has three pull requests for archive. ASSIGN-1, CLONE-1's
+order and PROF-1's Undo line no longer gate anything. PR a's deploy window (Drizzle's INSERT names every
+column) still applies to the new column. S6 also owes one rollback rule: once a group has an archived
+program, the app is not rolled back to a version from before S6, which would list it as live and let
+someone be put on it.
+
+**What stands:** a marker of its own; archive filters lists and never history, dueness or export
+(Decision 4); the slug and the name stay taken; the staged panel with one **Archive**; the past
+byte-identical; the 360px layout.
+
 ## Goal
 
 CLONE-1 makes old programs pile up: every "save as a copy" leaves the source behind, and the household's
@@ -26,10 +105,14 @@ the archive and the assignments as one event."_ Archive composes with SCHED-1's 
 coexisting with an open assignment**: a program is archivable only once nobody is on it, and the server
 holds that invariant at every site that can open a period.
 
+⚠️ _Amended 2026-12-24: Amendment 1, points 1 and 3._ Restore no longer brings back assignments.
+
 RETIRE-1 also provides the three things V1-22 A4's last PR (**A4-4, "Start from The Daily Five"**) needs,
 because archiving every program is, after ONB-2, the only way a household reaches "no live program":
 `programIsListed`, the archived mode of `listHouseholdPrograms`, and `restoreProgram`. A4-4 itself stays
 A4's PR, gated on RETIRE-1 PR d (see "What A4-4 consumes").
+
+⚠️ _Amended 2026-12-24: Amendment 1, point 8._ It is BETA1-G2's S6 now, and the dependencies below are gone.
 
 Why now: PROG-1 step 8. Its real dependencies are ASSIGN-1 (the writer and Undo it calls) and V1-22
 chunk 4 (the list query it filters); CLONE-1 is the motivation, not a gate (Staging).
@@ -51,6 +134,8 @@ chunk 4 (the list query it filters); CLONE-1 is the motivation, not a gate (Stag
 >   refused, or it closes the open assignments; both are defensible, and the UX panel should weigh which
 >   one surprises a parent less.
 
+⚠️ _Amended 2026-12-24: Amendment 1, point 1._ "Undo" in the row is met by Restore.
+
 The open question is **answered by Q3**: resolve in place. The UX panel overturned "close all" (spec →
 "Review-response log", U25).
 
@@ -64,11 +149,18 @@ The open question is **answered by Q3**: resolve in place. The UX panel overturn
 >     source list, or the move-to list, and every past entry against it **shall** render and export as
 >     before. _(D6)_
 
+⚠️ _Amended 2026-12-24: Amendment 1, point 1._ Criterion 26's last clause, Undo restoring every assignment it closed, is
+dropped. The rest of it and criterion 27 stand.
+
 Criterion 33 ("Start from The Daily Five" / "Create a program" when the household has no live program)
 is **step 6's** (V1-22 A4, A4-4), not this plan's. RETIRE-1 supplies the predicate and the restore A4-4
 calls.
 
 ### Done when (observable)
+
+⚠️ _Amended 2026-12-24: Amendment 1, points 1 to 5._ Items 1, 2, 3, 4, 5, 7 and 10 change: the marker is a day; no
+change row; `in_use`, not `stale`; no Undo; two sites, not three; `restoreProgram` takes only the
+program. Items 6, 8 and 9 stand.
 
 1. `program_blocks.archived_at timestamptz NULL` exists in prod, applied by `migrate.yml` and confirmed
    green **before PR a's production deploy is promoted** (PR a checklist), and observed applied before
@@ -140,6 +232,8 @@ NULL` and re-resolves it by the same key (`packages/db/src/seed.ts:417-441`), an
 
 ## What this plan uses from the sibling plans (the settled seams)
 
+⚠️ _Amended 2026-12-24: Amendment 1, point 5._ None of the ASSIGN-1 seams below was built.
+
 Each row names the spec's "Seams the plans settled (2026-10-23)" row or a cross-plan contract item; the
 signature lives there, not here. All are plans, not code, so each RETIRE-1 PR re-checks the merged
 signature; a mismatch is a plan revision.
@@ -171,6 +265,8 @@ on it writes no change row"; and PR e (A4-4 stays A4's).
 ## Decisions
 
 ### 1. The marker: `program_blocks.archived_at timestamptz NULL`
+
+⚠️ _Amended 2026-12-24: Amendment 1, point 3._ The marker is an archive day, and its Undo guard is not needed.
 
 One nullable column on the block. `NULL` = live; a value = archived, and **when**.
 
@@ -209,6 +305,9 @@ One nullable column on the block. `NULL` = live; a value = archived, and **when*
 | **Free the slug on archive** (re-predicate the arbiter to `deleted_at IS NULL AND archived_at IS NULL`) | Restore could collide, the seed would resurrect archived seeded programs, and the migration is an index rebuild.                                                                                                                                                                                                            |
 
 ### 2. Archive composes with `active_to` by never coexisting with an open assignment
+
+⚠️ _Amended 2026-12-24: Amendment 1, points 2 to 6._ The closing date, the refusal, the locks, the sites, the repeat
+rule and the six steps of `archiveProgram` below are replaced. The staging of Take off in the panel stands.
 
 **The invariant:** _no `program_assignments` row with `active_to IS NULL AND deleted_at IS NULL` points at
 a block whose `archived_at IS NOT NULL`._ Writer-enforced (no CHECK can state a cross-table rule), at
@@ -301,6 +400,9 @@ round 1, below).
 
 ### 3. Undo and Restore: the change id wins, and the archive is one event
 
+⚠️ _Amended 2026-12-24: Amendment 1, points 1 and 5._ **This whole decision is replaced, its diagram included.** Only its
+"Restore … reopens nobody" stands.
+
 **The change id is the Undo key**, not `archived_at` or `updated_at` (ASSIGN-1 §4; spec seams row).
 Because every archive writes a change row (contract 2), every archive Undo is keyed by `changePublicId`.
 
@@ -366,6 +468,9 @@ sequenceDiagram
 
 ### 4. Archive filters lists — and only lists; `programIsListed` is THE live-program predicate
 
+⚠️ _Amended 2026-12-24: Amendment 1, points 3 and 5._ The decision stands. The predicate also takes the day, and
+`wasUsedBy` has no change row to read, so S6 says where it comes from.
+
 ```ts
 // packages/db/src/queries/program-blocks.ts — beside listHouseholdPrograms (contract 11)
 /** A program offered in LISTS: not hidden, not archived. THE live-program predicate — every list and
@@ -394,6 +499,8 @@ Named `programIsListed`, not `isLiveProgram`, so nobody reaches for it in a duen
 
 ### What A4-4 consumes (and what moved there)
 
+⚠️ _Amended 2026-12-24: Amendment 1, points 1 and 5._ `restoreProgram` has no `changePublicId`.
+
 "Start from The Daily Five" stays **V1-22 A4's PR A4-4**, gated on RETIRE-1 PR d. RETIRE-1 provides, and
 A4-4 calls rather than restates:
 
@@ -410,6 +517,8 @@ when the household's own Daily Five is restored rather than the shipped one ("Re
 maintainer's call), and the adult caution's next step.
 
 ## Staging
+
+⚠️ _Amended 2026-12-24: Amendment 1, point 8._
 
 Four PRs, one concern each. None starts before Beta 1's gate (D3).
 
@@ -428,6 +537,9 @@ them by the milestone's order anyway (the milestone chart's CL → RT edge is th
 that reason or drop).
 
 ## File-by-file changes
+
+⚠️ _Amended 2026-12-24: Amendment 1, points 1 to 8._ S6 writes its own list. Below, everything named for Undo, a change
+row, `onIt` or an ASSIGN-1 seam is dropped, the schemas and the four mutation patches included.
 
 The Programs list's path is `PROGRAMS_PATH`, defined by whichever PR first ships the list (A4's plan says
 so); this plan writes `<programs>` for its directory until then (spec Q5: under `/settings`).
@@ -542,6 +654,9 @@ RETIRE-1 adds none of its own.
 
 **Panel copy** (`PROGRAM_ARCHIVE_COPY`):
 
+⚠️ _Amended 2026-12-24: Amendment 1, points 1 to 4._ The archived line has no Undo, both "Undo refused" strings go, and
+"comes off today" must say that today is their last day. S6's UX pass owns the new words.
+
 - sentence (the group's label): _"{names} is/are on {program}. Move them or take them off, then archive.
   Taking someone off leaves them with no program until you choose one. Everything logged stays."_
 - staged row: _"{athlete} · comes off today"_ with **Keep on**;
@@ -566,6 +681,8 @@ RETIRE-1 adds none of its own.
   device"; if the re-render leaves nobody, the panel switches to the "Nobody is on it" confirm.
 
 **Semantics and focus.**
+
+⚠️ _Amended 2026-12-24: Amendment 1, point 1._ After **Archive**, focus has no Undo to go to; S6's UX pass picks its place.
 
 - Every repeated control names its subject: `"Archive {program}…"`, `"Move {athlete}"`,
   `aria-label="Take off {athlete} from {program}"` (label-in-name: it starts with the visible text),
@@ -608,6 +725,10 @@ the icon sizes), but every text button here measures above 44px. Screenshots at 
 (`ui-screenshot`): panel open with two athletes (one staged), after archive, disclosure open.
 
 ## Test plan
+
+⚠️ _Amended 2026-12-24: Amendment 1, points 1 to 6._ The Undo, replay and change-row cases go, here and in the e2e flows; PG10
+and PG11 replace them. PG10 runs on two connections (`db:concurrency`). The history, seed and
+cross-household cases stand.
 
 **`db:verify` (PGlite, PRs a and b).** Every fixture in a rolled-back transaction, the TEN-2a idiom.
 
@@ -663,6 +784,8 @@ modal; the Move sheet's checks are ASSIGN-1's.
 
 ## Risks / rollback
 
+⚠️ _Amended 2026-12-24: Amendment 1, points 5, 6 and 8._
+
 | Risk                                                                                                                     | Mitigation                                                                                                                                                                  |
 | ------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Archive and a concurrent put-on or Undo interleave** → an archived program with someone on it, due on Today            | Three writer sites under the block lock (Decision 2); `db:mutations` patches for each conjunct                                                                              |
@@ -694,7 +817,7 @@ have shipped, 1b/1c/1d have not. Before PR c:
    request** is authorized by the scope alone.
 2. **The unauth test's shape** after 1c ("no session", not "no gate cookie"), via WP-1's household suite.
 3. **The `'use server'` allowlist** (`pages-need-a-session.test.ts:228`) as WP-1 and 1c leave it.
-4. **Who may archive.** ADR 0008 decision 4 revisits authority at AUTH-1; beta-1 → Roles names
+4. ⚠️ _Amended 2026-12-24: Amendment 1, point 7._ **Who may archive.** ADR 0008 decision 4 revisits authority at AUTH-1; beta-1 → Roles names
    invite/remove/delete as owner acts (`docs/milestones/beta-1.md:423`). Archive is reversible and not a
    delete, so this plan **recommends any member**; if owner-only, c adds the role check and a wrong-role
    test.
@@ -713,6 +836,8 @@ have shipped, 1b/1c/1d have not. Before PR c:
 
 ## Open questions
 
+⚠️ _Amended 2026-12-24: Amendment 1, point 7._ All three are answered.
+
 > **Maintainer answers, 2026-10-23** (spec → review-response log, round 8): Archive authority after AUTH-1: the household owner, or the athlete themself when not a child (M45). Still open: staged Take off (asked again with the difference spelled out).
 
 1. **(Maintainer)** Staged Take off **deviates from the approved v8/v9 prototype's per-tap Take off**. The
@@ -723,6 +848,8 @@ have shipped, 1b/1c/1d have not. Before PR c:
 3. **(Maintainer, at AUTH-1)** Any member may archive, or owner only?
 
 ## Contradictions and drift found while planning
+
+⚠️ _Amended 2026-12-24: Amendment 1, point 1._ The first item, criterion 26, no longer needs resolving.
 
 - **Criterion 26 vs the approved prototype:** the prototype's per-tap Take off made the archive's change
   close at most the last athlete. Resolved by staging (Decision 2), which deviates from the prototype
