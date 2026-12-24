@@ -248,13 +248,14 @@ another slot, or a second one in the same slot, is the writer's to refuse.
 [Chunk 0 plan § Amendment (2026-12-01)](../plans/beta1-g1-chunk-0-contract.md#amendment-2026-12-01-where-the-write-schemas-live).
 A zod schema in the root barrel is client JavaScript on every route, so:
 
-| What                                                                                                                                                                             | From                                |
-| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------- |
-| Every type, a write's input and result included (`AddExtra`, …)                                                                                                                  | `@mat-plan/shared`, the root barrel |
-| Read shapes and the pieces they are made of (`dayPlanSchema`, …)                                                                                                                 | `@mat-plan/shared`                  |
-| Beta 1's write inputs and results, as schemas (`addExtraSchema`, …; setup's with `householdNameSchema`; `moveWorkoutSchema`, `changeDaysSchema`, `movementRenameSchema`)         | `@mat-plan/shared/program/writes`   |
-| What a client screen reads without zod (setup's `HOUSEHOLD_NAME_MAX`, `HOUSEHOLD_DEFAULT_NAME` and `SETUP_PUBLIC_REFUSAL`; a move's limits and `MOVE_REASONS`; a rename's words) | `@mat-plan/shared/values`           |
-| Another build's day (`tolerantDayPlanSchema`)                                                                                                                                    | `@mat-plan/shared/program/tolerant` |
+| What                                                                                                                                                                             | From                                         |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
+| Every type, a write's input and result included (`AddExtra`, …)                                                                                                                  | `@mat-plan/shared`, the root barrel          |
+| Read shapes and the pieces they are made of (`dayPlanSchema`, …)                                                                                                                 | `@mat-plan/shared`                           |
+| Beta 1's write inputs and results, as schemas (`addExtraSchema`, …; setup's with `householdNameSchema`; `moveWorkoutSchema`, `changeDaysSchema`, `movementRenameSchema`)         | `@mat-plan/shared/program/writes`            |
+| What a client screen reads without zod (setup's `HOUSEHOLD_NAME_MAX`, `HOUSEHOLD_DEFAULT_NAME` and `SETUP_PUBLIC_REFUSAL`; a move's limits and `MOVE_REASONS`; a rename's words) | `@mat-plan/shared/values`                    |
+| Restore's kept-weights form field (`KEPT_WEIGHTS_FIELD`, `keptWeightsToForm`, `keptWeightsFromForm`), without zod                                                                | `@mat-plan/shared/program/kept-weights-form` |
+| Another build's day (`tolerantDayPlanSchema`)                                                                                                                                    | `@mat-plan/shared/program/tolerant`          |
 
 **A client component that really parses on the client may import `/program/writes` explicitly**
 (as `row-values.ts` parses `rowValuesSchema` before a ✓): allowed, and the cost is that route's
@@ -876,7 +877,8 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
         still archived.
       - `PUT_ON_RESULTS` and `RESTORE_CHECK_WEIGHTS` (`fixtures/results.ts`) are the named answers.
     - **`keptWeight` and `keptProgramWeight`** (`program/actions.ts`) turn what the answer showed
-      into the entry that keeps it. A screen never builds one by hand.
+      into the entry that keeps it. A screen never builds one by hand. ⚠️ That module loads zod, so a
+      screen that sends kept weights does too; only the form field's module is zod-free.
     - The rule decides which numbers to ask about and never suggests or changes one. In `apps/web`
       only `fakes.ts` imports it (`program-imports.test.ts`). **The real writers do not check yet**
       (R19's and R20's second PRs): they ignore the list and never answer `check_weights`.

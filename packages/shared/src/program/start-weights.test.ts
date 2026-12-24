@@ -103,7 +103,9 @@ describe('restoreAthleteSchema', () => {
   });
 
   it('what a form writes is what the action reads, the empty list included', () => {
-    const lists = [[], keptProgramWeightsSchema.parse([kept(1), kept(2, 2)])];
+    // The third has an athlete with no history, whose `last` is null.
+    const none = { ...kept(3), athletes: [{ ...kept(3).athletes[0]!, last: null }] };
+    const lists = [[], keptProgramWeightsSchema.parse([kept(1), kept(2, 2), none])];
     for (const list of lists) {
       const read = restores(keptWeightsToForm(list));
       expect(read.success).toBe(true);

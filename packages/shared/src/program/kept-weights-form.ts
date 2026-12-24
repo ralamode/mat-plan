@@ -2,13 +2,17 @@ import type { KeptProgramWeight } from './program-shapes';
 import type { RestoreAthlete } from './writes';
 
 /**
- * **`keptWeights` in a form: one field, written and read here** (chunk 9 plan R20). A `<form>` can
- * send only text, so the list travels as JSON. **The form's encoding, not the contract's** (ADR 0010:
+ * **`keptWeights` in a form: one field, written and read here** (chunk 9 plan R20). The list
+ * travels as JSON text. **The form's encoding, not the contract's** (ADR 0010:
  * another client sends the list itself, `restoreAthleteSchema`).
  *
  * Its own subpath, `@mat-plan/shared/program/kept-weights-form`: the forms are client components, and
- * Settings loads no zod, so nothing here may import it at run time. Not in `/values`, whose modules
- * `quantityText` reaches: `quantity-text.test.ts` counts the type imports above.
+ * Settings loads no zod today, so nothing here may import it at run time. Not in `/values`, whose
+ * modules `quantityText` reaches: `quantity-text.test.ts` counts the type imports above. Here and not in
+ * `apps/web`, so the name and the text are tested against the schema they must match.
+ *
+ * ⚠️ Only the field is zod-free. `keptProgramWeight`, which makes an entry from the answer, is in
+ * `./actions`, which loads zod.
  */
 
 /** The field's name: the key Restore's schema gives the list. */
