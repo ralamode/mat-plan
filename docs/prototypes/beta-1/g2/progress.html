@@ -1040,6 +1040,9 @@
           background: transparent;
         }
       }
+      .chart .xs span:last-child {
+        margin-left: auto;
+      }
     </style>
   </head>
   <body>
@@ -1096,6 +1099,13 @@
           <option value="item">Also on the item</option>
         </select>
       </label>
+      <label
+        >More on a ticked-only item
+        <select id="v-check">
+          <option value="more">Yes (default)</option>
+          <option value="none">No</option>
+        </select>
+      </label>
       <button type="button" class="btn" id="b-about" aria-pressed="false">About</button>
       <p class="why" id="why"></p>
     </header>
@@ -1142,7 +1152,10 @@
         </li>
       </ul>
       <h2>Needs a decision</h2>
-      <p>The first of each is recommended and shown. The bar has the alternative for 1 to 3.</p>
+      <p>
+        The first of each is recommended and shown. The bar has the alternative for 1 to 4; 6 has
+        its own state.
+      </p>
       <ol>
         <li>
           <strong>Bodyweight on Progress.</strong> Recommended: a link with the last day and no
@@ -1153,8 +1166,10 @@
           reps with no weight. Or: also the most reps at each weight, which is a longer list.
         </li>
         <li>
-          <strong>Last time's note.</strong> Recommended: in the Last time sheet only. Or: also on
-          the item on Today, as the accepted Beta 1 prototype drew it, which makes each item taller.
+          <strong>Last time's note.</strong> Recommended: in the Last time sheet only, and the
+          button says there is one. Or: also on the item on Today, as the accepted Beta 1 prototype
+          drew it. One lens prefers that, since a note is written to be seen; two prefer the sheet,
+          since it is a shared phone and items are already tall.
         </li>
         <li>
           <strong>A note on something that is only ticked.</strong> Recommended: give those items
@@ -1162,7 +1177,14 @@
         </li>
         <li>
           <strong>The way in to Progress.</strong> Recommended: one link at the foot of Today. Or: a
-          link under the athlete's name, one scroll nearer but above the workout.
+          link under the athlete's name, above the workout. One lens adds that a real workout is
+          long, and would put a second link on All athletes.
+        </li>
+        <li>
+          <strong>Two people writing the same note.</strong> The spec says the last save wins, so a
+          note someone else just saved is replaced with no word, and that note is gone. Recommended:
+          show the note that is there now and ask before replacing it, which changes the spec. Or:
+          keep the spec's rule.
         </li>
       </ol>
       <h2>Not shown here, and whose it is</h2>
@@ -1174,6 +1196,10 @@
           Group settings. It has no screen on Progress.
         </li>
         <li>The dated privacy notice each adult gets before notes start.</li>
+        <li>
+          The sheet's shape. The app's own sheet is used: the full screen on a phone, a box in the
+          middle on a wide one, always with ✕ at the top.
+        </li>
       </ul>
     </div>
     <div class="sr" role="status" aria-live="polite" id="live"></div>
@@ -1221,7 +1247,7 @@
           days: [
             { on: '2027-01-07', where: A, sets: [lb(50, 8), lb(50, 8), lb(55, 8)] },
             { on: '2027-01-02', where: LOOSE, sets: [kg(24, 10), kg(24, 8)] },
-            { on: '2026-12-31', where: A, sets: [lb(50, 8), lb(50, 8), lb(50, 6)] },
+            { on: '2026-12-31', where: A, sets: [lb(50, 8), lb(50, 8), lb(55, 5)] },
             { on: '2026-12-24', where: A, sets: [lb(45, 10), lb(45, 10), lb(45, 8)] },
             { on: '2026-12-17', where: A, sets: [lb(45, 8), lb(45, 8), lb(45, 8)] },
             { on: '2026-08-20', where: SUMMER, sets: [lb(40, 10), lb(40, 10)] },
@@ -1286,6 +1312,14 @@
       ];
       MOVES.sort((a, b) => b.days[0].on.localeCompare(a.days[0].on));
       const DAYS_SHOWN = 4;
+      const MOVES_SHOWN = 8;
+      /* More names for a long list; only the six above open. */
+      const MANY = [
+        ...MOVES,
+        ...'Farmer carry,Romanian deadlift,Push-up,Lat pulldown,Landmine rotation,Box jump,Reverse lunge,Dead hang,Face pull,Step-up,Bear crawl,Hip thrust,Overhead press,Seated row,Calf raise,Wall sit,Plank,Sled push'
+          .split(',')
+          .map((name, i) => ({ name, days: [{ on: addDays('2027-01-06', -i * 3) }] })),
+      ];
 
       const secs = (s) =>
         s < 60 ? `${s} seconds` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`;
@@ -1300,18 +1334,25 @@
         return `${weightWords(x)} × ${x.r}${x.b === '?' ? ' (each hand or total: not recorded)' : ''}`;
       }
 
-      /* HP2 and HP3: one best per unit and per what the weight counts; an unknown is left out; the
-         earliest wins a tie. Computed from the sets above, so the page cannot disagree with itself. */
+      /* HP2 and HP3: one best per unit and per what the weight counts; an unknown is left out; at the
+         heaviest weight the most reps wins, and the earliest wins a tie on both. Computed from the sets above, so the page cannot disagree with itself. */
       function bestsOf(m) {
         const all = [...m.days]
           .reverse()
           .flatMap((d) => d.sets.map((x) => ({ ...x, on: d.on, where: d.where })));
-        const left = all.filter((x) => x.b === '?' || x.w === null).length;
+        const left = all.filter((x) => x.b === '?').length;
+        const noWeight = all.filter((x) => x.w === null).length;
         const known = all.filter((x) => x.b !== '?' && x.w !== null && !x.done);
-        const top = (list, k) => list.reduce((a, x) => (a === null || x[k] > a[k] ? x : a), null);
-        const again = (list, k, t) => list.filter((x) => x[k] === t[k] && x.on !== t.on).length > 0;
+        const top = (list, k) =>
+          list.reduce(
+            (a, x) =>
+              a === null || x[k] > a[k] || (k === 'w' && x.w === a.w && x.r > a.r) ? x : a,
+            null,
+          );
+        const again = (list, k, t) =>
+          list.some((x) => x[k] === t[k] && x.on !== t.on && (k !== 'w' || x.r === t.r));
         const out = [];
-        if (m.noBest) return { out, left };
+        if (m.noBest) return { out, left, noWeight };
         const holds = known.filter((x) => x.s);
         if (holds.length) {
           const t = top(holds, 's');
@@ -1345,7 +1386,7 @@
             tie: again(none, 'r', t),
           });
         }
-        return { out, left };
+        return { out, left, noWeight };
       }
 
       /* Weigh-ins, oldest first: [day, number, unit]. */
@@ -1468,7 +1509,7 @@
           'note-form',
           'Writing a note',
           'form',
-          'Empty and optional. Who can read it is beside the field before typing, with no tap, and the field is described by it (LT5). It doesn’t ask about health. Type something, then Cancel, to see the question about discarding it.',
+          'Empty and optional. Who can read it is beside the field before typing, with no tap, and the field is described by it (LT5). It doesn’t ask about health. Type something and tap Last time: the text is still here after. A set ticked meanwhile keeps it too. Cancel, or a link to another page, asks before discarding it.',
         ],
         [
           'note-discard',
@@ -1478,15 +1519,21 @@
         ],
         [
           'note-failed',
-          'The save failed',
+          'The save could not be confirmed',
           'failed',
-          'No connection. What was typed stays, the line says it is not saved, and focus is on the field. The note is online only in this release.',
+          'The connection dropped, so nobody knows whether it saved, and the line says only that (the app’s own words for it). What was typed stays. Cancel or Discard reads the note again and shows it if it did save. The note is online only in this release.',
         ],
         [
           'note-gone',
           'Refused: the workout has nothing logged now',
           'gone',
-          'Another phone un-ticked the only set while this was being typed. Same words as before typing, and the text stays.',
+          'Another phone un-ticked the only set while this was being typed. The set shows as it is now, the line says what happened, and the text stays.',
+        ],
+        [
+          'note-replaced',
+          'Someone else saved first (not in the spec)',
+          'replaced',
+          'Decision 6. The spec says the last save wins, so today Save replaces the other note with no word. This is the other way: show the note that is there now and ask.',
         ],
         [
           'note-saved',
@@ -1536,6 +1583,14 @@
           why: 'Leo’s Progress, before today’s workout. The streak is S1’s own line. Movements come most recent first; the six here open. Weigh-ins are one tap away with no number on this page (the bar shows the alternative).',
         },
         {
+          id: 'progress-many',
+          group: 'Progress',
+          label: 'Progress: 24 movements',
+          screen: 'progress',
+          many: true,
+          why: 'After a few months. The 8 most recent show, so Bodyweight stays in reach, and Show all has the rest, with focus on the first new one. Only the first six open here.',
+        },
+        {
           id: 'progress-find',
           group: 'Progress',
           label: 'Progress: no movement found',
@@ -1565,7 +1620,7 @@
           label: 'Goblet squat: two units',
           screen: 'move',
           move: 'squat',
-          why: 'Pounds and kilograms are two bests, never converted (HP2). Each names its day and links there (HP3). Show older adds two more days and puts focus on the first. It spans two programs.',
+          why: 'Pounds and kilograms are two bests, never converted (HP2). 55 lb was lifted for 5 and then for 8, so the best is the 8. Each names its day and links there (HP3). Show older adds the other three days and puts focus on the first. It spans two programs.',
         },
         {
           id: 'mv-bench',
@@ -1652,7 +1707,7 @@
           group: 'Last time',
           label: 'Today, with Last time',
           screen: 'today',
-          why: 'Each item has one Last time button. Side stretch was never logged, so it says so and has no button. DB bench press offers 25 because the last one, in kg, can’t fill a field in lb.',
+          why: 'Each item has one Last time button, which says when that day has a note. Side stretch was never logged, so it says so and has no button. DB bench press offers 25 because the last one, in kg, can’t fill a field in lb.',
         },
         {
           id: 'lt',
@@ -1697,7 +1752,7 @@
           screen: 'today',
           sheet: 'loading',
           from: 'lt-squat',
-          why: 'The detail is fetched on the tap, so a slow gym connection shows this first.',
+          why: 'The detail is fetched on the tap, so a slow gym connection shows this first. The sheet has one status line from the start, which says “Loading”, then the day or the failure, so a screen reader hears each.',
         },
         {
           id: 'lt-failed',
@@ -1724,7 +1779,7 @@
           under: 'note-saved',
           sheet: 'clear',
           from: 'clear-btn',
-          why: 'The app’s own Clear this day. The new part is the line about the note (LT7). The 30 days are S3’s.',
+          why: 'Simplified: the app’s dialog also asks for a typed word. The new part is the line about the note (LT7): it comes back with a restore or with anything logged in that workout again. The 30 days are S3’s.',
         },
       ];
 
@@ -1738,7 +1793,7 @@
         range: '3m',
         back: 0,
         all: {},
-        draft: '',
+        draft: null,
         find: null,
       });
 
@@ -1763,7 +1818,8 @@
       /* ── Progress ── */
       function progress(st) {
         const find = (ui.find ?? st.find ?? '').trim();
-        const found = MOVES.filter((m) => m.name.toLowerCase().includes(find.toLowerCase()));
+        const all = st.many ? MANY : MOVES;
+        const found = all.filter((m) => m.name.toLowerCase().includes(find.toLowerCase()));
         const head = `<header class="stack">
           <a class="navlink" href="#" data-go="today">← Leo’s today</a>
           <div class="stack-1"><h1 tabindex="-1" id="page-h">Leo’s progress</h1>
@@ -1779,13 +1835,18 @@
               <dl class="streak"><div class="now"><dt>Streak</dt><dd>5 days</dd></div><div class="best"><dt>Longest</dt><dd>12 days</dd></div></dl>
               <p class="proto-note">S1’s line. S2’s calendar goes here.</p></section>`;
         const list = found.length
-          ? `<ul class="rowlist">${found
+          ? `<ul class="rowlist">${(ui.all.moves ? found : found.slice(0, MOVES_SHOWN))
               .map(
-                (m) => `<li><a class="openrow" href="#" data-go="mv-${m.id}">
+                (
+                  m,
+                  i,
+                ) => `<li><a class="openrow" id="mv-row-${i}" href="#" ${m.id ? `data-go="mv-${m.id}"` : 'data-noop'}>
                 <span class="t">${esc(m.name)}</span>
                 <span class="sm muted">Last on ${esc(long(m.days[0].on))}</span></a></li>`,
               )
-              .join('')}</ul>`
+              .join(
+                '',
+              )}</ul>${found.length > MOVES_SHOWN && !ui.all.moves ? `<button type="button" class="btn outline" data-all-moves>Show all ${found.length} movements</button>` : ''}${find ? '<button type="button" class="btn outline" data-find-all>Clear the search</button>' : ''}`
           : `<div class="notice stack-1"><p tabindex="-1" id="find-none">Leo hasn’t logged a movement with “${esc(find)}” in its name.</p>
               <button type="button" class="btn outline" data-find-all>Show all movements</button></div>`;
         const last = WEIGHT[WEIGHT.length - 1];
@@ -1816,7 +1877,7 @@
 
       function move(st) {
         const m = MOVES.find((x) => x.id === st.move);
-        const { out, left } = bestsOf(m);
+        const { out, left, noWeight } = bestsOf(m);
         const days = ui.older ? m.days : m.days.slice(0, DAYS_SHOWN);
         const more = m.days.length - days.length;
         const best = out.length
@@ -1829,13 +1890,11 @@
               ${b.tie ? '<dd class="sm muted">Matched since. The first time is shown.</dd>' : ''}</div>`,
               )
               .join('')}</dl>`
-          : `<p class="notice">${esc(m.noBest)}</p>`;
-        const leftOut = left
-          ? `<p class="sm muted">${plural(left, 'older set is', 'older sets are')} left out. Nobody recorded whether the weight was in each hand or in total.</p>`
-          : '';
+          : `<p class="notice">${esc(m.noBest || 'Too little was recorded to compare these sets, so there is no best.')}</p>`;
+        const leftOut = `${left ? `<p class="sm muted">${plural(left, 'set is', 'sets are')} left out: nobody recorded whether the weight was in each hand or in total.</p>` : ''}${noWeight ? `<p class="sm muted">${plural(noWeight, 'set is', 'sets are')} left out: no weight was recorded.</p>` : ''}`;
         return shell(`<header class="stack">
             <a class="navlink" href="#" data-go="progress">← Leo’s progress</a>
-            <h1 tabindex="-1" id="page-h">${esc(m.name)}</h1>
+            <h1 tabindex="-1" id="page-h">${esc(m.name)}, Leo</h1>
           </header>
           <section class="stack" aria-labelledby="b-h"><h2 id="b-h">${out.length === 1 ? 'Best' : 'Bests'}</h2>${best}${leftOut}</section>
           <section class="stack" aria-labelledby="d-h"><h2 id="d-h">Every day it was logged</h2>
@@ -1855,7 +1914,8 @@
       const num = (n) => n.toFixed(1);
       function chart(s, from, to) {
         const inRange = s.rows.filter((x) => x.on >= from && x.on <= to);
-        const unit = 'lb';
+        /* The unit of the newest weigh-in is the chart's; the others stay in the table. */
+        const unit = s.rows[s.rows.length - 1].u;
         const pts = inRange.filter((x) => x.u === unit);
         if (pts.length < 2) return '';
         const vals = pts.map((x) => x.n);
@@ -1867,7 +1927,7 @@
         const span = gap(to, from);
         const x = (p) => (gap(p.on, from) / span) * 100;
         const y = (p) => ((hi - p.n) / (hi - lo)) * 100;
-        const name = `${s.name}, ${long(from)} to ${long(to)}. ${plural(pts.length, 'weigh-in', 'weigh-ins')} in ${unit}. The table has the same numbers.`;
+        const name = `${s.name}, ${long(from)} to ${long(to)}. ${plural(pts.length, 'weigh-in', 'weigh-ins')} in ${unit}. The numbers are in the table on Weigh-ins.`;
         return `<div class="stack-1"><div class="chart" role="img" aria-label="${esc(name)}">
             <div class="ys"><span>${hi} ${unit}</span><span>${(hi + lo) / 2}</span><span>${lo}</span></div>
             <div class="plot"><span class="mid"></span>
@@ -1911,7 +1971,7 @@
         const series = SERIES[st.series];
         const head = `<header class="stack">
             <a class="navlink" href="#" data-go="progress">← Leo’s progress</a>
-            <h1 tabindex="-1" id="page-h">Weigh-ins</h1></header>`;
+            <h1 tabindex="-1" id="page-h">Leo’s weigh-ins</h1></header>`;
         if (!series.length)
           return shell(`${head}<p class="notice">No weigh-ins are logged for Leo.</p>`);
         const all = series.flatMap((s) => s.rows);
@@ -1936,10 +1996,11 @@
           .map((s, k) => {
             const rows = s.rows.filter((r) => r.on >= from && r.on <= to);
             if (!rows.length) return '';
-            const other = rows.filter((r) => r.u !== 'lb').length;
+            const unit = s.rows[s.rows.length - 1].u;
+            const other = rows.filter((r) => r.u !== unit).length;
             return `<section class="stack" aria-labelledby="ws-${k}"><h2 id="ws-${k}">${esc(s.name)}</h2>
               ${chart(s, from, to)}
-              ${other ? `<p class="sm muted">${plural(other, 'weigh-in is', 'weigh-ins are')} in kg, so ${other === 1 ? 'it is' : 'they are'} in the table and not on this chart.</p>` : ''}
+              ${other ? `<p class="sm muted">${plural(other, 'weigh-in is', 'weigh-ins are')} in ${unit === 'lb' ? 'kg' : 'lb'}, so ${other === 1 ? 'it is' : 'they are'} in the table and not on this chart.</p>` : ''}
               ${seriesTable(s, k, from, to)}</section>`;
           })
           .join('');
@@ -1955,7 +2016,15 @@
           <button type="button" class="tick" aria-pressed="${!!o.logged}" aria-label="Log ${esc(item)} set ${i}"${o.id ? ` id="${o.id}"` : ''} data-tick>✓</button></div></li>`;
       }
       const UNDER = 'Tick a set in this workout first. A note is kept with what was logged.';
-      const typed = (id) => ui.draft || (id === 'change' ? NOTE : id === 'form' ? '' : NOTE);
+      const THEIRS = 'Used the blue mat. Three sets was plenty.';
+      const WRITING = ['form', 'change', 'failed', 'gone', 'discard', 'replaced'];
+      const typed = (id) => ui.draft ?? (id === 'form' ? '' : ui.saved || NOTE);
+      const wasSaved = () =>
+        STATES[current].note === 'change' || ui.changing ? ui.saved || NOTE : '';
+      const unsaved = () => {
+        const text = $('#note')?.value ?? ui.draft ?? '';
+        return text.trim() !== '' && text !== wasSaved();
+      };
 
       function noteBlock(mode) {
         const shown = `<div class="stack-1" id="note-shown"><p class="sm muted">Note</p><p class="note-text">${esc(ui.saved || NOTE)}</p></div>`;
@@ -1969,24 +2038,27 @@
         if (mode === 'saved') return shown;
         if (mode === 'untick')
           return `<p class="notice" id="untick-line">Nothing is logged in this workout now, so its note is hidden. Tick a set and it comes back.</p>`;
-        if (['form', 'failed', 'gone', 'change', 'discard'].includes(mode)) {
+        if (['form', 'failed', 'gone', 'change', 'discard', 'replaced'].includes(mode)) {
           const err =
             mode === 'failed'
-              ? 'Not saved. What you typed is still here. Check the connection and try again.'
+              ? 'Couldn’t confirm this saved. What you typed is still here. Check the connection and try again.'
               : mode === 'gone'
-                ? `Not saved. ${UNDER} What you typed is still here.`
+                ? 'Not saved. Set 1 was un-ticked on another phone, so nothing is logged in this workout now. Tick a set, then save. What you typed is still here.'
                 : '';
           const had = mode === 'change' || ui.changing;
           return `<form class="stack-1" id="note-form">
               <label class="field-label" for="note">Note for Goblet squat, today (optional)</label>
-              <textarea class="field" id="note" maxlength="500" aria-describedby="note-hint${err ? ' note-err' : ''}">${esc(typed(mode))}</textarea>
               <p class="hint" id="note-hint">${esc(HINT)}</p>
+              <textarea class="field" id="note" aria-describedby="note-hint${err ? ' note-err' : ''}"${err ? ' aria-invalid="true"' : ''}>${esc(typed(mode))}</textarea>
               ${err ? `<p class="err" id="note-err">${esc(err)}</p>` : ''}
               ${
-                mode === 'discard'
-                  ? `<div class="notice stack-1"><p id="discard-q" tabindex="-1">Discard what you typed?</p>
+                mode === 'replaced'
+                  ? `<div class="notice stack-1"><p id="replace-q" tabindex="-1">Someone saved a note here while you were writing:</p><p class="note-text">${THEIRS}</p>
+                    <div class="actions"><button type="submit" class="btn primary">Replace it with mine</button><button type="button" class="btn outline" data-theirs>Keep theirs</button></div></div>`
+                  : mode === 'discard'
+                    ? `<div class="notice stack-1"><p id="discard-q" tabindex="-1">Discard what you typed?</p>
                     <div class="actions"><button type="button" class="btn primary" data-keep>Keep writing</button><button type="button" class="btn outline" data-discard>Discard</button></div></div>`
-                  : `<div class="actions"><button type="submit" class="btn primary">Save note</button><button type="button" class="btn outline" data-note-cancel>Cancel</button>${had ? '<button type="button" class="btn ghost" id="note-remove-btn" data-note="note-remove">Remove note</button>' : ''}</div>`
+                    : `<div class="actions"><button type="submit" class="btn primary">Save note</button><button type="button" class="btn outline" data-note-cancel>Cancel</button>${had ? '<button type="button" class="btn ghost" id="note-remove-btn" data-note="note-remove">Remove note</button>' : ''}</div>`
               }
             </form>`;
         }
@@ -1996,19 +2068,19 @@
         return '';
       }
 
-      function item({ id, name, rx, rows, last, lastNote, hint, extra, open, more }) {
+      function item({ id, name, rx, rows, last, lastNote, hint, extra, open, more, bare }) {
         return `<li class="item"><div class="stack-1"><h4>${esc(name)}</h4><p class="sm muted">${esc(rx)}</p></div>
           <ol>${rows}</ol>${hint || ''}
           ${lastNote && $('#v-lastnote').value === 'item' ? `<p class="sm"><span class="muted">Note last time:</span> ${esc(lastNote)}</p>` : ''}
           <div class="itemacts">
-            ${last ? `<button type="button" class="btn outline" id="lt-${id}" aria-haspopup="dialog" aria-label="Last time for ${esc(name)}" data-go="${last}">Last time</button>` : '<p class="sm muted">Not logged before.</p>'}
-            <button type="button" class="btn outline" id="more-${id}" aria-label="More for ${esc(name)}" ${more ? `aria-expanded="${!!open}" data-more` : 'aria-expanded="false" data-noop'}>More</button>
+            ${last ? `<button type="button" class="btn outline" id="lt-${id}" aria-haspopup="dialog" aria-label="Last time${lastNote ? ', with a note,' : ''} for ${esc(name)}" data-go="${last}">Last time${lastNote ? ', with a note' : ''}</button>` : bare ? '' : '<p class="sm muted">Not logged before.</p>'}
+            ${bare && $('#v-check').value === 'none' ? '' : `<button type="button" class="btn outline" id="more-${id}" aria-label="More for ${esc(name)}" ${more ? `aria-expanded="${!!open}" data-more` : 'aria-expanded="false" data-noop'}>More</button>`}
           </div>${extra || ''}</li>`;
       }
 
       function today(st) {
         const mode = st.note || '';
-        const started = !['blocked', 'untick'].includes(mode);
+        const started = !['blocked', 'untick', 'gone'].includes(mode);
         const squat = item({
           id: 'squat',
           name: 'Goblet squat',
@@ -2016,7 +2088,7 @@
           last: 'lt',
           lastNote: LAST.squat.parts[0].note,
           more: true,
-          open: ['more', 'more-has', 'blocked'].includes(mode),
+          open: ['more', 'more-has', 'blocked', ...WRITING].includes(mode),
           rows:
             setRow('Goblet squat', 1, {
               prev: '50 lb × 8',
@@ -2082,6 +2154,15 @@
           rx: '1 × 30 seconds',
           rows: setRow('Side stretch', 1, { prev: 'none', fields: [['Sec', '', '30']] }),
         });
+        /* Ticked with no number: decision 4 is whether it gets More. */
+        const hips = item({
+          id: 'hips',
+          name: 'Hip openers',
+          rx: 'Tick when done',
+          last: null,
+          bare: true,
+          rows: '<li class="set"><div class="fields"><p>Done</p><button type="button" class="tick" aria-pressed="false" aria-label="Log Hip openers" data-tick>✓</button></div></li>',
+        });
         return shell(`<header class="stack">
             <a class="navlink" href="#" data-noop>← All athletes</a>
             <h1 tabindex="-1" id="page-h">Leo</h1>${chips()}
@@ -2090,35 +2171,33 @@
           <section class="band" aria-labelledby="wo-h">
             <h2 id="wo-h">Workouts</h2>
             <h3>Workout A</h3>
-            <ul class="rowlist">${squat}${bench}${side}</ul>
-            <p class="proto-note">Simplified: the fields and ✓s are drawn, not wired. Un-tick set 1 after saving a note to see what happens to it.</p>
+            <ul class="rowlist">${squat}${bench}${side}${hips}</ul>
+            <p class="proto-note">Simplified: the fields, ✓s and the other items’ More are drawn, not wired. Un-tick set 1 after saving a note to see what happens to it.</p>
           </section>
           <ul class="rowlist">
-            <li><a class="openrow" href="#" data-go="progress"><span class="t">Leo’s progress</span></a></li>
+            <li><nav aria-label="Progress"><a class="openrow" href="#" data-go="progress"><span class="t">Leo’s progress</span></a></nav></li>
             ${started ? '<li><button type="button" class="btn outline" id="clear-btn" aria-haspopup="dialog" data-go="clear">Clear this day</button></li>' : ''}
           </ul>`);
       }
 
       /* ── the sheet ── */
+      const hasNote = () => ['saved', 'more-has', 'change', 'remove'].includes(behind().note);
       function sheet(st) {
         const wrap = (title, body, label) =>
           `<div class="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-h">
-            <h2 id="sheet-h" tabindex="-1">${title}</h2>${body}
+            <h2 id="sheet-h" tabindex="-1">${title}</h2><p class="sr" role="status" id="sheet-status"></p>${body}
             <button type="button" class="btn outline" data-close>${label || 'Close'}</button></div></div>`;
         if (st.sheet === 'clear')
           return wrap(
             'Clear this day?',
             `<p>This removes what’s logged for Leo today:</p>
-             <ul class="stack-1"><li>Workout A: 1 set</li>${behind().note === 'saved' ? '<li>1 note. It goes with the workout, and comes back if you restore the day.</li>' : ''}</ul>
-             <p class="sm muted">You can restore it for 30 days. After that it’s erased${behind().note === 'saved' ? ', the note too' : ''}.</p>
-             <button type="button" class="btn primary" data-close>Clear day</button>`,
+             <ul class="stack-1"><li>Workout A: 1 set</li>${hasNote() ? '<li>1 note. It’s hidden with the workout. It comes back if you restore the day, or log anything in this workout again. To erase it now, remove the note first.</li>' : ''}</ul>
+             <p class="sm muted">You can restore it for 30 days. After that it’s erased${hasNote() ? ', the note too' : ''}.</p>
+             <button type="button" class="btn primary" data-clear-day>Clear day</button>`,
             'Cancel',
           );
         if (st.sheet === 'loading')
-          return wrap(
-            'Last time',
-            '<p>Goblet squat</p><p class="muted" role="status">Loading…</p>',
-          );
+          return wrap('Last time', '<p>Goblet squat</p><p class="muted">Loading…</p>');
         if (st.sheet === 'failed')
           return wrap(
             'Last time',
@@ -2145,8 +2224,11 @@
       }
 
       /* ── wiring ── */
+      let keepsDraft = true;
       function render(focusTarget) {
         const st = STATES[current];
+        if (keepsDraft && $('#note')) ui.draft = $('#note').value;
+        keepsDraft = true;
         $('#state').value = st.id;
         $('#why').textContent = st.why;
         const screen = $('#screen');
@@ -2154,6 +2236,18 @@
         screen.className = st.sheet ? 'modal' : '';
         screen.innerHTML = st.sheet ? `<div inert>${page}</div>${sheet(st)}` : page;
         if (focusTarget) document.getElementById(focusTarget)?.focus();
+        /* The status line is in the sheet, empty, from the start; its words come after. */
+        if (st.sheet && st.sheet !== 'clear')
+          setTimeout(() => {
+            const line = $('#sheet-status');
+            if (line)
+              line.textContent =
+                st.sheet === 'loading'
+                  ? 'Loading.'
+                  : st.sheet === 'failed'
+                    ? 'Couldn’t load. Try again is below.'
+                    : `Loaded: ${long(LAST[st.sheet].on)}.`;
+          }, 60);
       }
       let sayTimer;
       function say(text) {
@@ -2161,9 +2255,10 @@
         $('#live').textContent = '';
         sayTimer = setTimeout(() => ($('#live').textContent = text), 50);
       }
-      function go(id, focusTarget, keep) {
+      function go(id, focusTarget, keep, dropDraft) {
         current = STATES.findIndex((s) => s.id === id);
         ui = keep ? ui : freshUi();
+        keepsDraft = !!keep && !dropDraft;
         render(focusTarget || (STATES[current].sheet ? 'sheet-h' : 'page-h'));
       }
       /* Close goes back to the Today the sheet opened from, with focus on the button that opened it. */
@@ -2171,6 +2266,15 @@
       const behind = () => STATES.find((s) => s.id === (under || STATES[current].under || 'today'));
       function closeSheet() {
         go(behind().id, STATES[current].from, true);
+      }
+      /* Out of the form with nothing kept: a changed note goes back to what was saved. */
+      function leaveNote(changing) {
+        const saved = ui.saved;
+        go(changing ? 'note-saved' : 'today', 'more-squat');
+        if (changing && saved) {
+          ui.saved = saved;
+          render('more-squat');
+        }
       }
       const NOTE_FOCUS = {
         'note-form': 'note',
@@ -2195,11 +2299,20 @@
         let t;
         if ((t = on('[data-day]')))
           return say(`Prototype: this opens ${long(t.dataset.day)}, S3’s day page.`);
+        if (on('[data-clear-day]')) {
+          closeSheet();
+          return say('Prototype: the cleared day, with Restore, is S3’s.');
+        }
         if (on('[data-close]')) return closeSheet();
         if (on('[data-older]')) {
           ui.older = true;
           render(`dl-${DAYS_SHOWN}`);
           return say('Older days added.');
+        }
+        if (on('[data-all-moves]')) {
+          ui.all.moves = true;
+          render(`mv-row-${MOVES_SHOWN}`);
+          return say('The rest of the movements added.');
         }
         if ((t = on('[data-all]'))) {
           ui.all[t.dataset.all] = true;
@@ -2209,7 +2322,9 @@
           ui.range = t.dataset.range;
           ui.back = 0;
           render(`r-${ui.range}`);
-          return say($('#range-now').textContent);
+          return say(
+            `${$('#range-now').textContent}.${$('#screen .tbl') ? '' : ' No weigh-ins in these dates.'}`,
+          );
         }
         if ((t = on('[data-shift]'))) {
           ui.back += Number(t.dataset.shift);
@@ -2236,20 +2351,26 @@
         if ((t = on('[data-note]'))) return go(t.dataset.note, NOTE_FOCUS[t.dataset.note], true);
         if (on('[data-note-cancel]')) {
           const changing = STATES[current].note === 'change' || ui.changing;
-          const was = changing ? ui.saved || NOTE : '';
-          ui.draft = $('#note').value;
-          if (ui.draft === was || !ui.draft.trim())
-            return go(changing ? 'note-saved' : 'today', 'more-squat');
+          if (!unsaved()) return leaveNote(changing);
           ui.changing = changing;
           return go('note-discard', 'discard-q', true);
         }
-        if (on('[data-keep]')) return go(ui.changing ? 'note-change' : 'note-form', 'note', true);
-        if (on('[data-discard]')) return go(ui.changing ? 'note-saved' : 'today', 'more-squat');
+        if (on('[data-theirs]')) {
+          ui = { ...freshUi(), saved: THEIRS };
+          go('note-saved', 'more-squat', true, true);
+          return say('Kept the other note.');
+        }
+        if (on('[data-keep]')) {
+          ui.leaving = null;
+          go(ui.changing ? 'note-change' : 'note-form', 'note', true);
+        }
+        if (on('[data-discard]')) return ui.leaving ? go(ui.leaving) : leaveNote(ui.changing);
         if (on('[data-note-removed]')) {
           go('note-removed', 'more-squat');
           return say('Note removed.');
         }
-        if (on('[data-note-keep]')) return go('note-saved', 'more-squat', true);
+        if (on('[data-note-keep]'))
+          return unsaved() ? go('note-change', 'note', true) : go('note-saved', 'more-squat', true);
         if ((t = on('[data-tick]'))) {
           if (t.id !== 'tick-1') return;
           const mode = STATES[current].note;
@@ -2267,6 +2388,11 @@
           const next = STATES.find((s) => s.id === t.dataset.go);
           const cur = STATES[current];
           if (next.sheet && !cur.sheet) under = cur.id;
+          if (!next.sheet && !cur.sheet && WRITING.includes(cur.note) && unsaved()) {
+            ui.changing = cur.note === 'change' || ui.changing;
+            ui.leaving = next.id;
+            return go('note-discard', 'discard-q', true);
+          }
           go(next.id, null, !!next.sheet);
         }
       });
@@ -2275,7 +2401,7 @@
         if (e.target.id === 'find-form') {
           ui.find = $('#find').value;
           render('find');
-          const n = MOVES.filter((m) =>
+          const n = (STATES[current].many ? MANY : MOVES).filter((m) =>
             m.name.toLowerCase().includes(ui.find.trim().toLowerCase()),
           ).length;
           return say(n ? plural(n, 'movement', 'movements') : $('#find-none').textContent);
@@ -2288,17 +2414,15 @@
                 ? 'The note is empty. To take it away, use Remove note.'
                 : 'Write something first, or Cancel.';
             $('#note-err')?.remove();
-            $('#note-hint').insertAdjacentHTML(
-              'afterend',
-              `<p class="err" id="note-err">${words}</p>`,
-            );
+            $('#note').setAttribute('aria-invalid', 'true');
+            $('#note').insertAdjacentHTML('afterend', `<p class="err" id="note-err">${words}</p>`);
             $('#note').setAttribute('aria-describedby', 'note-hint note-err');
             $('#note').focus();
             return say(words);
           }
           ui.saved = text;
-          ui.draft = '';
-          go('note-saved', 'more-squat', true);
+          ui.draft = null;
+          go('note-saved', 'more-squat', true, true);
           say('Note saved for Goblet squat.');
         }
       });
@@ -2332,7 +2456,7 @@
         frame.style.width = w === 'fit' ? '100%' : `${w}px`;
         frame.style.maxWidth = w === 'fit' ? '100%' : 'none';
       }
-      const VARIANTS = ['v-weigh', 'v-best', 'v-lastnote'];
+      const VARIANTS = ['v-weigh', 'v-best', 'v-lastnote', 'v-check'];
       document.addEventListener('change', (e) => {
         const t = e.target;
         if (t.id === 'state') {
