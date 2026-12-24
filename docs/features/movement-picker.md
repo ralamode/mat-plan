@@ -401,9 +401,10 @@ path and **creating** the deliberate one.
   `stubPointer('fine')`. Other suites that render the picker or the add-extra sheet inherit jsdom's
   `matchMedia`, which since 31.1 reports a fine pointer: pin one before asserting where focus opens.
 - ⚠️ **A test that ends with the sheet open leaves its history entry, and the next test's sheet reopens
-  from it before `open()` runs.** A describe about opening, or that must start shut, uses
-  `beforeEach(stubSheetHistory)` and `openFromShut()`, and `unmountSheet()` before a second render in
-  one test. Most of `movement-picker.test.tsx` still starts reopened.
+  from it before `open()` runs**, so a test about opening checks a restore instead. In
+  `movement-picker.test.tsx` every test starts shut (`beforeEach(stubSheetHistory)`), `open()` fails if
+  the sheet is already open or the tap does not open it, and a second render in one test calls
+  `unmountSheet()` first, not `cleanup()`.
 - ⚠️ **In a jsdom test, query the trigger from the DOM, not through `screen`.** Radix's modal puts
   `aria-hidden` on the rest of the document, so a role query stops finding the opener the moment the
   sheet opens — and fails with an error that reads as "the harness did not render".
