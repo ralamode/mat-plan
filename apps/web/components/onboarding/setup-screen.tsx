@@ -93,15 +93,28 @@ function focusStayed(from: Element | null): boolean {
   return at === null || at === document.body || at === from || at.id === MAIN_CONTENT_ID;
 }
 
+/** Whether all of what has focus is on screen. Part of it is not enough: see {@link revealMessage}. */
+function focusOnScreen(): boolean {
+  const at = document.activeElement?.getBoundingClientRect();
+  return at !== undefined && at.top >= 0 && at.bottom <= window.innerHeight;
+}
+
 /**
  * Shows the message to an adult who has moved on, without moving focus. Only while Create is on
  * screen: someone who scrolled away to read is not pulled back. What has focus is scrolled to last,
- * so at large text it stays in view when both do not fit.
+ * so at large text it stays in view when both do not fit, but only if all of it was in view before
+ * the message was there (`keepFocus`): scrolling back to something already off screen, or half off
+ * it, would take the page away from the message.
  */
-function revealMessage(message: HTMLElement | null, create: HTMLElement | null) {
+function revealMessage(
+  message: HTMLElement | null,
+  create: HTMLElement | null,
+  keepFocus: boolean,
+) {
   const at = create?.getBoundingClientRect();
   if (!at || at.bottom <= 0 || at.top >= window.innerHeight) return;
   message?.scrollIntoView?.({ block: 'nearest' });
+  if (!keepFocus) return;
   const active = document.activeElement;
   if (active && active !== document.body && active !== message && active.id !== MAIN_CONTENT_ID) {
     active.scrollIntoView?.({ block: 'nearest' });
@@ -265,6 +278,8 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
         const tries = (failure?.tries ?? 0) + 1;
         const typing = speak && document.activeElement === fieldRef.current;
         const atName = typing || (failure?.atName ?? false);
+        // Before the render: the message moves everything below Create down.
+        const keepFocus = focusOnScreen();
         // Rendered at once, so the callout exists to focus and no keystroke lands between the
         // decision and the focus move. A frame callback ran before the render under CI load.
         flushSync(() => {
@@ -278,7 +293,7 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
           calloutRef.current?.focus({ preventScroll: true });
           calloutRef.current?.scrollIntoView?.({ block: 'nearest' });
         } else if (!typing) {
-          revealMessage(calloutRef.current, createRef.current);
+          revealMessage(calloutRef.current, createRef.current, keepFocus);
         }
         return;
       }
