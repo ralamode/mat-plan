@@ -8,8 +8,8 @@ import {
   type CatalogOptionTaxonomy,
 } from '@mat-plan/shared';
 import { CATALOG_FIXTURE, CATALOG_FIXTURE_IDS } from '@mat-plan/shared/catalog/fixture';
-import { fireEvent } from '@testing-library/react';
-import { vi } from 'vitest';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { expect, vi } from 'vitest';
 
 import type { MovementOptionDTO } from '@/lib/movements/movement-option';
 
@@ -119,6 +119,13 @@ export const householdOption = (name: string, publicId: string): MovementOptionD
 export const pickerTrigger = () =>
   [...document.querySelectorAll('main > button')].at(-1) as HTMLButtonElement;
 
+/** Taps the trigger, which must open a shut sheet: a test about opening never checks a restore. */
+export const openFromShut = () => {
+  expect(screen.queryByRole('dialog'), 'the sheet was open before the tap').toBeNull();
+  act(() => void pickerTrigger().click());
+  expect(screen.queryByRole('dialog'), 'the tap did not open the sheet').not.toBeNull();
+};
+
 /** More clicks than the test library has groups, with room to spare. */
 const EXPAND_BROWSE_MAX_CLICKS = 100;
 
@@ -151,3 +158,9 @@ export function stubSheetHistory() {
   window.history.replaceState(null, '');
   vi.spyOn(window.history, 'back').mockImplementation(() => {});
 }
+
+/** `cleanup` in the middle of a test: the history entry the open sheet leaves goes with it. */
+export const unmountSheet = () => {
+  cleanup();
+  window.history.replaceState(null, '');
+};

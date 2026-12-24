@@ -28,9 +28,10 @@ import {
   catalogOption,
   householdOption,
   LIBRARY_OPTIONS,
-  pickerTrigger,
+  openFromShut,
   stubSheetHistory,
   TEST_TAXONOMY,
+  unmountSheet,
   unreadRow,
 } from '@/test/movement-picker-fixtures';
 
@@ -123,7 +124,7 @@ function Harness({
   );
 }
 
-const open = () => act(() => void pickerTrigger().click());
+const open = openFromShut;
 const input = () => document.querySelector<HTMLInputElement>('input[type="search"]')!;
 const type = (value: string) => act(() => void fireEvent.change(input(), { target: { value } }));
 const enter = () => act(() => void fireEvent.keyDown(input(), { key: 'Enter' }));
@@ -318,7 +319,7 @@ describe('the panel (P7; panel rows 11 to 13, 17)', () => {
     type('qxqx zzvv');
     expect(shown()).toHaveLength(1);
     // Control: the default single mode leaves it to the status (and "Use as typed").
-    cleanup();
+    unmountSheet();
     render(<Harness />);
     open();
     withLats();

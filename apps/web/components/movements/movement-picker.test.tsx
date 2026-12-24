@@ -38,8 +38,9 @@ import {
   LIBRARY_OPTIONS,
   libraryNamed,
   expandBrowse,
-  pickerTrigger,
+  openFromShut,
   stubSheetHistory,
+  unmountSheet,
   unreadRow,
 } from '@/test/movement-picker-fixtures';
 
@@ -68,7 +69,6 @@ afterEach(() => {
 const ALL_CATALOG = MOVEMENT_SEED_ROWS.map((r) => catalogOption(r.name));
 /** A household item literally named `RDL`, beside the catalog's Romanian Deadlift (C30's tie). */
 const HOUSEHOLD_RDL_ID = '00000000-0000-7000-8000-00000000a0d1';
-const trigger = pickerTrigger;
 
 function Harness({
   data,
@@ -107,17 +107,7 @@ function Harness({
   );
 }
 
-/** Taps the trigger, which must open a shut sheet: a test about opening never checks a restore. */
-const open = () => {
-  expect(screen.queryByRole('dialog'), 'the sheet was open before the tap').toBeNull();
-  act(() => void trigger().click());
-  expect(screen.queryByRole('dialog'), 'the tap did not open the sheet').not.toBeNull();
-};
-/** `cleanup` in the middle of a test: the history entry the open sheet leaves goes with it. */
-const unmountSheet = () => {
-  cleanup();
-  window.history.replaceState(null, '');
-};
+const open = openFromShut;
 const search = (name: string = COPY.searchLabel) => screen.getByRole('searchbox', { name });
 let lastTyped = '';
 const type = (value: string, name: string = COPY.searchLabel) => {
