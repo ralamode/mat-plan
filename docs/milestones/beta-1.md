@@ -831,7 +831,8 @@ gantt
   already built. S1 also needs chunk 2w's move and Change days writers, so those and the migrations
   before them are on the critical path. S2 needs `JOIN-1`'s recent-sign-in check, and S7 needs the
   join and `DEL-1`. S4 is drawn whole after S2, which its report needs; the rest of it can start
-  sooner. About two thirds of the PRs share the contract owner's queue or the migrations', so where
+  sooner. S5 is drawn whole after S2 too, but its note ships only once S3's deleting and permanent
+  erasing work in production _(maintainer, 2026-12-24)_. About two thirds of the PRs share the contract owner's queue or the migrations', so where
   bars overlap the dates are the earliest possible.
 - **Two bars are calendar time and keep their length:** the household's two weeks of use, whose first
   week is chunk 6's, and the maintainer's group's week before the widening.
