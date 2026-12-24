@@ -2,7 +2,7 @@
 
 import type { ReactNode, Ref } from 'react';
 
-import { INPUT_CLASS } from '@/lib/constants';
+import { INPUT_CLASS, NAME_WRAP_CLASS } from '@/lib/constants';
 
 import { FieldLabel } from './field-label';
 
@@ -109,7 +109,12 @@ export function NameField({
         {value.length}/{max}
       </p>
       {error ? (
-        <p id={errorId} role={announce ? 'alert' : undefined} className="text-destructive text-sm">
+        <p
+          id={errorId}
+          role={announce ? 'alert' : undefined}
+          // A refusal can name a program, up to its full length, at 360px.
+          className={`text-destructive text-sm ${NAME_WRAP_CLASS}`}
+        >
           {error}
         </p>
       ) : null}
