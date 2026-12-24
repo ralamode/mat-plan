@@ -283,7 +283,7 @@ lane-b-builder-ui:
   - apps/web/app/p/[profileId]/program/
 lane-c-today-ui:
   - apps/web/app/p/[profileId]/day/' '  - packages/db/src/writers/strength-session.ts' 0 '3 lane(s) in 1 document(s)'
-# ── Beta 1's two gate specs are compared with each other (CONCURRENT_SPECS). ─────────────────────
+# ── Beta 1's two gate specs are compared with each other (concurrentSpecs). ─────────────────────
 G1=beta-1-g1-first-invited-family.md
 G2=beta-1-g2-three-to-five-groups.md
 # pair_case <name> <file-1> <lanes-1> <file-2, or ''> <lanes-2> <guide-owns> <want-exit> <want-text>

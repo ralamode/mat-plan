@@ -13,8 +13,9 @@ import { readFileSync } from 'node:fs';
  * `lane-imports.test.ts` reads their lanes together. Any other document's lanes run at another time
  * and stay apart. To move a spec or end its lanes, take it off this list in a PR of its own first:
  * `verifiers` runs `main`'s copy, which refuses a tree where one of the specs it names has gone.
+ * No underscore in the name: `run-base-verifiers.test.sh` refuses an import that has one.
  */
-export const CONCURRENT_SPECS = [
+export const concurrentSpecs = [
   'docs/specs/beta-1-g1-first-invited-family.md',
   'docs/specs/beta-1-g2-three-to-five-groups.md',
 ];

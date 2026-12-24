@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
-import { CONCURRENT_SPECS, readLanes } from '../../../.github/scripts/read-lanes.mjs';
+import { concurrentSpecs, readLanes } from '../../../.github/scripts/read-lanes.mjs';
 import {
   blindSpots,
   CODE_EXT,
@@ -159,7 +159,7 @@ export function emptyLaneProblems(
 }
 
 describe('no lane’s file imports another lane’s (BETA1-G1 P76)', () => {
-  const reads = CONCURRENT_SPECS.map((spec) => ({ spec, read: readLanes(join(REPO_DIR, spec)) }));
+  const reads = concurrentSpecs.map((spec) => ({ spec, read: readLanes(join(REPO_DIR, spec)) }));
   const declared = reads.flatMap(({ read }) => [...(read?.lanes ?? [])]);
   const lanes = new Map(declared);
   const tracked = (entries: string[]) => trackedAll(...entries);

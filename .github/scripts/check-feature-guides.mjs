@@ -19,7 +19,7 @@ import { readdirSync, readFileSync, existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { defaultBase } from './default-base.mjs';
-import { CONCURRENT_SPECS, readLanes } from './read-lanes.mjs';
+import { concurrentSpecs, readLanes } from './read-lanes.mjs';
 
 const GUIDE_DIR = 'docs/features';
 const SKIP_LABEL = 'docs-skip-feature-map';
@@ -102,7 +102,7 @@ function owingGuides(file, guides) {
 // ── Lanes (DX-14 item 8; .claude/skills/write-spec/SKILL.md → Lanes) ────────────────────────────────
 // A milestone or spec declares the lanes that run CONCURRENTLY as flat `lane-<name>:` frontmatter
 // lists, in the same entry syntax as `owns:`. Two lanes of one document, or of the two specs
-// CONCURRENT_SPECS (read-lanes.mjs) names, must not collide on a path, nor reach one feature
+// concurrentSpecs (read-lanes.mjs) names, must not collide on a path, nor reach one feature
 // guide: guides:check forces a PR touching an owned file to edit its guide, so two lanes under one
 // guide still serialise. That is parallel-work.md gate 1, made mechanical.
 // Whole-tree, not diff-based, so it runs before the "no changed files" exit below.
@@ -179,13 +179,13 @@ function checkLanes(guides) {
   }
   // The gate specs are found by path, so a rename, or a list that lost its lanes, would drop the
   // comparison and say nothing. One without the other is refused; neither is a tree without Beta 1.
-  const concurrent = docs.filter((d) => CONCURRENT_SPECS.includes(d.path));
+  const concurrent = docs.filter((d) => concurrentSpecs.includes(d.path));
   if (concurrent.length > 0) {
-    for (const path of CONCURRENT_SPECS) {
+    for (const path of concurrentSpecs) {
       if (!concurrent.some((d) => d.path === path))
         errors.push(
           `${path} is missing or declares no lanes. If it moved or its lanes ended, change ` +
-            'CONCURRENT_SPECS in .github/scripts/read-lanes.mjs',
+            'concurrentSpecs in .github/scripts/read-lanes.mjs, in a PR of its own first',
         );
     }
   }
