@@ -245,6 +245,9 @@ weights }`, where `weights` lists the `{ set, value, unit }` the page shows in t
       Undo may be withdrawn. Restored since: `{ ok: true, applied: false, sets }`, `sets` being what the first call
       removed. Either way nothing is written, so a retry never takes a newer weight. **Stated limit:** a
       copy delivered after its Undo, a second Remove and that one's Undo finds no id, and removes again.
+      This lookup, and the write that withdraws Undo (decision 8), read every weight under the item's
+      entries that day, those of a hidden set or entry included: a ✓ on an un-ticked or cleared set
+      hides that set, and the removed weight stays under it.
     - **Restore:** rows under `removedBy` that are live again answer the same success; neither live nor
       open is `item_changed`.
     - **Kind:** state. A column already at `to` answers the same.

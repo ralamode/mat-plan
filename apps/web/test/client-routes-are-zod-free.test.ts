@@ -243,6 +243,11 @@ describe('what the walk catches (fixtures)', () => {
     expect(caught("import { PROFILE_KIND_LABELS } from '@mat-plan/shared/values';")).toEqual([]);
   });
 
+  it('the kept weights’ form subpath is clean: Settings’ Restore form imports it', () => {
+    const subpath = '@mat-plan/shared/program/kept-weights-form';
+    expect(caught(`import { KEPT_WEIGHTS_FIELD } from '${subpath}';`)).toEqual([]);
+  });
+
   it('an inline `type` import from the barrel is a runtime edge', () => {
     throughEnums(caught("import { type ProfileKind } from '@mat-plan/shared';"));
   });

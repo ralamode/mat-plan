@@ -10,7 +10,8 @@ import {
   MAX_KEPT_PROGRAM_PAIRS,
   MAX_KEPT_PROGRAM_WEIGHTS,
 } from './program-shapes';
-import { keptWeightsFromForm, restoreAthleteSchema } from './writes';
+import { KEPT_WEIGHTS_FIELD, keptWeightsFromForm, keptWeightsToForm } from './kept-weights-form';
+import { restoreAthleteSchema } from './writes';
 
 /** The weights kept on Put on and on Restore (chunk 9 plan R20). */
 
@@ -81,10 +82,10 @@ describe('restoreAthleteSchema', () => {
   // As the action reads a form.
   const restores = (field: string | null) => {
     const form = new FormData();
-    if (field !== null) form.set('keptWeights', field);
+    if (field !== null) form.set(KEPT_WEIGHTS_FIELD, field);
     return restoreAthleteSchema.safeParse({
       profileId,
-      keptWeights: keptWeightsFromForm(form.get('keptWeights')),
+      [KEPT_WEIGHTS_FIELD]: keptWeightsFromForm(form.get(KEPT_WEIGHTS_FIELD)),
     });
   };
 
@@ -99,6 +100,19 @@ describe('restoreAthleteSchema', () => {
     expect(restores(null).success).toBe(true);
     expect(restores('[]').data?.keptWeights).toEqual([]);
     expect(restores(JSON.stringify([kept(1)])).data?.keptWeights).toEqual([kept(1)]);
+  });
+
+  it('what a form writes is what the action reads, the empty list included', () => {
+    const lists = [[], keptProgramWeightsSchema.parse([kept(1), kept(2, 2)])];
+    for (const list of lists) {
+      const read = restores(keptWeightsToForm(list));
+      expect(read.success).toBe(true);
+      expect(read.data?.keptWeights).toEqual(list);
+    }
+  });
+
+  it('pins the field’s name: a page open across a deploy still sends it', () => {
+    expect(KEPT_WEIGHTS_FIELD).toBe('keptWeights');
   });
 
   it.each([
