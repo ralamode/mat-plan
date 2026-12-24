@@ -411,8 +411,9 @@ export function keptWeightsFromForm(field: unknown): unknown {
  * says what each answer means in order. The screen and its action are PR 8.6.
  *
  * Checked against ADR 0010: a planning write (§1, online only); every refusal is a domain word or one
- * of the transport's two (`TRANSPORT_REFUSALS`); a replay is recognised by state (§5) and answers the
- * first success again, so the input needs no `clientId`.
+ * of the transport's two (`TRANSPORT_REFUSALS`); a replay is recognised by state (§5), so the input needs
+ * no `clientId`. It answers the first success again while the name is unchanged since; after a change to
+ * another name it is `stale`, and after a change back it is a new rename.
  */
 export const movementRenameSchema = z.object({
   movementPublicId: lowerCaseUuidSchema,
