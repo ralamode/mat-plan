@@ -140,6 +140,11 @@ export const DAY_COPY = {
   removeSet: (n: number) => `Remove set ${n}`,
   removeSetLabel: (item: string, n: number) => `Remove set ${n} of ${item}, not logged yet`,
   setRemoved: (item: string, n: number) => `Set ${n} of ${item} removed.`,
+  /**
+   * Said when the program cuts a set while this phone's focus is in its row, as focus moves to the
+   * exercise's name. Not worded as `setRemoved` is: the person did not remove it.
+   */
+  setCut: (item: string, n: number) => `Set ${n} of ${item} is no longer in this workout.`,
   /** L11: adds an extra to the day. */
   addExtra: '+ Add an extra',
   /**

@@ -362,8 +362,12 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     pair lost one and the other left the superset) hands it to the workout's name too, **without scrolling**
     (`cardRef`), only if focus is then nowhere. An item going does not remount the others, so their typed numbers stay:
     ungrouped cards are keyed in one list (`flatMap` in `workout-card.tsx`), a superset's box by its group.
-    ⚠️ Except a pair that loses one: the other moves out of the box and is remounted. Nothing is announced: the
-    focused button says it. The region keeps the bare name in both states.
+    ⚠️ Except a pair that loses one: the other moves out of the box and is remounted. **A set the program cuts
+    while its row holds focus** hands it to the exercise's own name (`rowGone`, `set-table.tsx`): the nearest
+    named thing still there. Never to another set or "+ Add set" (typing would land in the wrong set; Enter
+    would log one, or put the set back). It says "Set 3 of Push-ups is no longer in this workout.", except
+    while that set's ✓ is saving (it may come back logged) or once the day can't be written. The other hand-offs
+    announce nothing: the focused button says it. The region keeps the bare name in both states.
     **A removed item is keyed by the logged entries it has held this visit, never by its movement**
     (`removedSoFar`): one movement can be removed twice in a day, and two items on one key kept the day from
     opening. Un-ticking its first set must not change its key.
