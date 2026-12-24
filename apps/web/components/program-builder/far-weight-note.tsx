@@ -3,7 +3,7 @@
 import {
   type CheckWeight,
   type KeptWeight,
-  MASS_UNITS,
+  isMassUnit,
   type MassUnit,
   QUANTITY_SLOT_CODES,
   type QuantitySlot,
@@ -58,9 +58,6 @@ export const weightKey = (w: { card: string; slot: QuantitySlot } | KeptWeight) 
 export const weightNoteId = (card: string, slot: QuantitySlot) => `card-${card}-weight-${slot}`;
 export const weightNoteTextId = (card: string, slot: QuantitySlot) =>
   `${weightNoteId(card, slot)}-text`;
-
-const isMassUnit = (unit: string): unit is MassUnit =>
-  (MASS_UNITS as readonly string[]).includes(unit);
 
 /**
  * The notes an answer earns, in card order. An entry earns none when no athlete in it is far (it
