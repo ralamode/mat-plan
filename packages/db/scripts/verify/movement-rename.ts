@@ -277,6 +277,14 @@ async function verifyNamesTaken(): Promise<void> {
       'MOV-1: …and so is that item’s own name in another case',
     );
 
+    // An item never blocks itself: these two names read the same and have different slugs.
+    const own = await item(tx, scope, 'Porch push ups');
+    assert.equal(
+      (await rename(tx, scope, own, 'Porch push ups', 'Porch pushups')).ok,
+      true,
+      'MOV-1: an item can take a name that reads as its own',
+    );
+
     const press = LIBRARY.find((e) => e.slug === 'overhead_press')!;
     for (const name of [press.name, press.name.toUpperCase(), press.aliases[0]!]) {
       assert.deepEqual(
