@@ -382,13 +382,19 @@ describe('the preview harness', () => {
     });
   });
 
-  it('gives the starter’s stand-in the long list of weights for Put on to ask about', async () => {
-    const program = VIEWS['starter-stand-in'];
-    render(<PreviewHarness screen="program" fixture="starter-stand-in" failNext={false} />);
+  it.each([
+    ['starter-stand-in', 16],
+    ['family-program', 2],
+  ] as const)('on %s, Put on has %i weights to ask about', async (fixture, count) => {
+    const program = VIEWS[fixture];
+    render(<PreviewHarness screen="program" fixture={fixture} failNext={false} />);
     const answer = await act(() =>
       latest().actions.putOn!({
         programPublicId: program.programPublicId,
-        profilePublicIds: program.candidates.slice(0, 2).map((c) => c.profilePublicId),
+        profilePublicIds: program.candidates
+          .filter((c) => !c.on)
+          .slice(0, 2)
+          .map((c) => c.profilePublicId),
         from: program.today,
         weekdays: [1],
         keptWeights: [],
@@ -397,7 +403,7 @@ describe('the preview harness', () => {
     expect(answer).toEqual({
       ok: false,
       reason: CHECK_WEIGHTS,
-      weights: Array(16).fill(expect.anything()),
+      weights: Array(count).fill(expect.anything()),
     });
   });
 
