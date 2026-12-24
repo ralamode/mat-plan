@@ -81,8 +81,9 @@ action:
 minutes.
 
 - **A repeat known by state, after someone undid the first call, is a new request.** An archive sent
-  again after a Restore archives again. Accepted _(maintainer, 2026-12-24)_: nothing is lost, and Restore
-  is one tap.
+  again after a Restore archives again. Accepted _(maintainer, 2026-12-24)_. A program does so only if
+  the list sent still matches, and otherwise answers `in_use`. No history is lost. Restore is one tap,
+  and anyone put back on in between is put on again.
 - **So is a repeat known by its last save, after another save replaced it.** A note or a target is
   written again, and a change to an excusal is judged as a new one. A workout or a rotation is not,
   because `editVersion` answers `stale`.

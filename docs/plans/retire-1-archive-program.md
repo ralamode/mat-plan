@@ -79,7 +79,8 @@ list leaves out archived athletes. S6 owes that read.
 
 - **Accepted** _(maintainer, 2026-12-24)_**:** a retry of an archive that lands after someone restored the program is a new request
   ([ADR 0010](../decisions/0010-api-transports.md), § Delta 2026-12-24). It archives again if the list
-  still matches. Nothing is lost, and Restore brings it back. This replaces "replay first".
+  still matches. No history is lost, and Restore brings the program back;
+  anyone put back on in between is put on again. This replaces "replay first".
 
 **6. The locks are `main`'s,** as ADR 0007's Amendment 7 keeps them: the program `FOR NO KEY UPDATE`, then
 the athletes in id order, then their ended days are captured and settled (`bringUpToDate`), then the write.
