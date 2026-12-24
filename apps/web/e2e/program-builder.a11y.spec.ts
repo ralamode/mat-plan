@@ -19,8 +19,10 @@ import {
   putOnTitle,
   sameTargetsText,
   startingNamesText,
+  startLabel,
   addOnLabel,
   WEEK_COPY,
+  WEIGHTS_CHECK_COPY,
   weightsToCheckText,
 } from '../components/program-builder/builder-text';
 import {
@@ -632,6 +634,88 @@ test('a save that asks about two far weights fits at 320px and at 200% text (chu
           box.x + box.width + 0.5,
         );
       }
+    }
+  }
+});
+
+test('the weights Put on asks about fit at 320px and at 200% text (chunk 9 plan P9)', async ({
+  page,
+}) => {
+  // The preview route: the real action does not ask yet (R20 b), the preview's fake does.
+  const fixture = 'athlete-weekdays';
+  const view = PREVIEW_PROGRAM_VIEWS[fixture];
+  await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
+  await page.getByRole('button', { name: PUT_ON_COPY.open }).click();
+  const form = page.getByRole('dialog', { name: putOnTitle(view.name) });
+  const adult = view.candidates.find((c) => !c.on)!;
+  await form.getByRole('checkbox', { name: adult.name, exact: true }).check();
+  const monday = view.week[1].map(
+    (slot) => view.workouts.find((w) => w.workoutPublicId === slot.workoutPublicId)!.name,
+  );
+  await form.getByRole('checkbox', { name: dayWorkoutsLabel(1, monday), exact: true }).check();
+  await resizeTo(page, { width: 320, height: 640 });
+  await form.getByRole('button', { name: startLabel(1, view.name), exact: true }).click();
+
+  const dialog = page.getByRole('dialog', { name: WEIGHTS_CHECK_COPY.title });
+  await expect(dialog.getByRole('heading', { level: 2 })).toBeFocused();
+  const farRow = dialog
+    .getByRole('heading', { level: 3, name: WEIGHTS_CHECK_COPY.farHeading })
+    .locator('xpath=..')
+    .getByRole('listitem')
+    .first();
+  const back = dialog.getByRole('button', { name: WEIGHTS_CHECK_COPY.goBack });
+  const startWith = dialog.getByRole('button', { name: WEIGHTS_CHECK_COPY.startWith });
+  await expect(farRow).toBeInViewport({ ratio: 1 });
+  await expect(startWith).toBeInViewport({ ratio: 1 });
+  await expectNoAxeViolations(page, 'the weight check');
+  await expectTapTargets(page, 'the weight check at 320px');
+
+  // The longest the data allows, which no fixture holds, written into the page: a 40-character name
+  // with nowhere to break, a second athlete, a 60-character workout and fifteen weights.
+  await farRow.evaluate((row) => {
+    const lines = row.querySelectorAll('li');
+    const line = lines[lines.length - 1]!;
+    const long = line.cloneNode(true) as HTMLElement;
+    long.textContent = `${'W'.repeat(40)}’s last, 100 kg (220.5 lb) on Dec 22`;
+    line.after(long);
+    row.querySelector('p')!.textContent =
+      `${'Lower '.repeat(10).trim()} · ${'M'.repeat(40)}, 200 lb`;
+    for (let n = 0; n < 14; n++) row.after(row.cloneNode(true));
+  });
+  for (const doubled of [false, true]) {
+    const state = `the weight check at 320px${doubled ? ' with 200% text' : ''}`;
+    if (doubled) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 2 * BROWSER_TEXT_PX } });
+      await expect
+        .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize))
+        .toBe(`${2 * BROWSER_TEXT_PX}px`);
+    }
+    // First that the sheet is the screen: content inside a sheet wider than it would "fit".
+    const sheet = (await dialog.boundingBox())!;
+    expect([sheet.x, sheet.width], `${state}: the sheet is the screen`).toEqual([0, 320]);
+    await expectNoOverflowWithin(dialog, state);
+    // At the top, some of the first far weight shows, whatever the footer's height: at 200% text a
+    // pinned footer covered every one of them while Start stayed in view.
+    await dialog.getByRole('heading', { level: 2 }).focus();
+    await farRow.evaluate((row) => {
+      let scroller = row.parentElement!;
+      while (getComputedStyle(scroller).overflowY !== 'auto') scroller = scroller.parentElement!;
+      scroller.scrollTop = 0;
+    });
+    const seen = await farRow.evaluate((row) => {
+      const box = row.getBoundingClientRect();
+      const at = document.elementFromPoint(box.left + 4, box.top + 12);
+      return !!at && row.contains(at);
+    });
+    expect(seen, `${state}: the first far weight is in view`).toBe(true);
+    // Both buttons can be reached, stacked, each the footer's full width and 44px tall.
+    await startWith.scrollIntoViewIfNeeded();
+    const [b, s] = [(await back.boundingBox())!, (await startWith.boundingBox())!];
+    expect(s.y, `${state}: Start under Go back`).toBeGreaterThanOrEqual(b.y + b.height);
+    for (const box of [b, s]) {
+      expect(box.height, `${state}: 44px`).toBeGreaterThanOrEqual(44);
+      expect(box.x + box.width, `${state}: inside the sheet`).toBeLessThanOrEqual(320);
     }
   }
 });
