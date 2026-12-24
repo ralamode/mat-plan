@@ -143,8 +143,9 @@ export function expandBrowse(root: ParentNode = document) {
 }
 
 /**
- * The sheet pops its history entry on close, and in jsdom that popstate lands in a LATER test and
- * closes its sheet. Call in a `beforeEach`.
+ * Clears the history entry an open sheet leaves, which would reopen the next test's sheet, and stubs
+ * the `back()` a closing sheet calls: in jsdom that popstate lands in a LATER test and closes its
+ * sheet. Call in a `beforeEach`.
  */
 export function stubSheetHistory() {
   window.history.replaceState(null, '');

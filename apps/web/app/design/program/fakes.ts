@@ -2,6 +2,7 @@ import {
   addDays,
   dayOpenFor,
   assignDraftSchema,
+  CHECK_WEIGHTS,
   copyDraftSchema,
   copyName,
   createProgramSchema,
@@ -48,11 +49,14 @@ import {
   type ProgramList,
   type ProgramRefusal,
   type ProgramView,
+  type QuantitySlot,
   type RowRefusal,
   type RowResult,
+  type SaveWorkout,
   type SetupActions,
   type TrackingType,
   type SetupRefusal,
+  type WorkoutDraft,
   isCurrentAudienceStatement,
   publicSetupRefusal,
   SETUP_PUBLIC_REFUSAL,
@@ -68,6 +72,12 @@ import {
   decideMove,
   scheduleKeys,
 } from '@mat-plan/shared/program/schedule-rules';
+import {
+  changedWeights,
+  SAVE_ASKS_ON,
+  weightsToCheck,
+  type LoggedWeight,
+} from '@mat-plan/shared/program/weight-check';
 import {
   addExtraSchema,
   changeDaysSchema,
@@ -778,6 +788,19 @@ export type FakeProgramState = {
    * athlete's `days` and `occurrences` on the view are re-derived from them. Absent for a FAM-1 fixture, whose moves are `not_found`.
    */
   facts?: Record<string, ScheduleFacts>;
+  /**
+   * What the check on a prescribed weight reads (chunk 9 plan R19): the workouts as stored, so a save
+   * knows which weights it changes (a save updates them), and what each athlete logged. Absent: the
+   * fake checks nothing.
+   */
+  weights?: { stored: WorkoutDraft[]; logged: FakeLoggedWeight[] };
+};
+
+/** One logged set's weight, by athlete, item and slot. */
+export type FakeLoggedWeight = LoggedWeight & {
+  profilePublicId: string;
+  itemPublicId: string;
+  slot: QuantitySlot;
 };
 
 export type FakePrograms = {
@@ -799,6 +822,8 @@ const sameName = (a: string, b: string) => foldName(a) === foldName(b);
  *   athlete picked, a start day that is not today or tomorrow).
  * - A program's name is its own in the household, and a workout's in its program: `name_taken`.
  *   Names are compared folded (`foldName`), so a change of case or spacing is still the same name.
+ * - A save that sends `keptWeights` asks before it stores a weight far above what an athlete on the
+ *   program last logged: `check_weights`, last of its refusals, over the seed's `weights` (R19).
  * - A replayed create, save or copy (the same client id) answers as the first call did and adds
  *   nothing.
  * - A week names a workout at most once a day: `once_per_day`.
@@ -921,6 +946,28 @@ export function createFakeProgramActions(
       }));
     }
   };
+  /**
+   * The weights a save asks about (R19): each new or changed one, for everyone on the program as of
+   * today or starting later. The view lists no archived athlete.
+   */
+  const weightsToAsk = (view: ProgramView, saved: SaveWorkout, workoutPublicId: string | null) => {
+    if (!state.weights) return [];
+    const { stored, logged } = state.weights;
+    const before = stored.find((w) => w.workoutPublicId === workoutPublicId);
+    return weightsToCheck({
+      weights: changedWeights(saved.items, before?.items ?? []),
+      athletes: view.athletes.filter((a) => a.lastDay === null || a.lastDay >= view.today),
+      logged: (profilePublicId, weight) =>
+        logged.filter(
+          (set) =>
+            set.profilePublicId === profilePublicId &&
+            set.itemPublicId === weight.itemPublicId &&
+            set.slot === weight.slot,
+        ),
+      kept: saved.keptWeights ?? [],
+      asksOn: SAVE_ASKS_ON,
+    });
+  };
   const listed = (programPublicId: string) =>
     state.programs.find((p) => p.programPublicId === programPublicId);
   /** The program on screen, when it is the one this write names. */
@@ -999,9 +1046,17 @@ export function createFakeProgramActions(
         if (view?.workouts.some((w) => w !== existing && sameName(w.name, saved.name))) {
           return refuse(PROGRAM_REFUSAL.name_taken);
         }
+        // Last, and before any write (R19). A save without the list is not checked.
+        const weights = saved.keptWeights && view ? weightsToAsk(view, saved, known) : [];
+        if (weights.length > 0) return { ok: false, reason: CHECK_WEIGHTS, weights };
 
         const workoutPublicId = known ?? newId();
         minted.set(saved.workoutClientId, workoutPublicId);
+        if (state.weights) {
+          const { keptWeights: _, ...draft } = saved;
+          const others = state.weights.stored.filter((w) => w.workoutPublicId !== workoutPublicId);
+          state.weights.stored = [...others, { ...draft, workoutPublicId }];
+        }
         const summary = { name: saved.name, itemCount: saved.items.length };
         if (existing) Object.assign(existing, summary);
         else view?.workouts.push({ workoutPublicId, ...summary, usedOn: [], copiedFrom: null });

@@ -12,7 +12,7 @@ each day, and their weigh-ins. Each athlete logs their own day, usually on a pho
 ## Before you start
 
 - **mat-plan is for people 13 and older, and only adults (18 or older) sign in.** When you set up
-  your household you tick one statement: "I'm 18 or older, and everyone I add will be 13 or older."
+  your group you tick one statement: "I'm 18 or older, and everyone I add will be 13 or older."
 - **Nobody's age or date of birth is asked.** Each athlete is 13–17 or 18 or older, and that is all.
   Do not add an athlete under 13: we do not check ages.
 
@@ -34,7 +34,7 @@ add is 13 or older.
   weigh-ins.
 - Clerk, which runs sign-in, keeps the email you sign in with.
 - Creating the group deletes the app’s copy of the address you were invited at.
-- Anyone using a phone signed in to your household, every athlete included, can see every
+- Anyone using a phone signed in to your group, every athlete included, can see every
   athlete's history, each other's weigh-ins too.
 - The person who runs mat-plan can also see everything in the database.
 
@@ -60,11 +60,11 @@ in the project's public issues.
 
 Write to the same address: that is where a request arrives. **It is then confirmed with you at the
 address you sign in with**, never on whatever message arrived. (An adult athlete asking about their
-own record, rather than an owner, confirms the same way, at the address they sign in with; for an
-adult with no sign-in, the maintainer decides.) You can take the whole household out, or one
-athlete. When an owner asks for the whole household, or for any one athlete, any other owner of it
+own record, rather than an admin, confirms the same way, at the address they sign in with; for an
+adult with no sign-in, the maintainer decides.) You can take the whole group out, or one
+athlete. When an admin asks for the whole group, or for any one athlete, any other admin of it
 is told and can object; so is each athlete 18 or older the request would erase, at the address they
-sign in with (if one of them has no sign-in, the maintainer decides before anything happens). For an adult athlete's own request, each owner is told, but nobody
+sign in with (if one of them has no sign-in, the maintainer decides before anything happens). For an adult athlete's own request, each admin is told, but nobody
 can object: only that adult can cancel it. Nothing is removed for 7 days after that confirmation, and you can cancel in that
 time; you can take a full copy of your data first. Just before anything is removed, you are asked to
 confirm once more at the same address; if you don't answer within 7 days, nothing is removed.

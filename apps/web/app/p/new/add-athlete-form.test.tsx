@@ -901,6 +901,85 @@ describe('AddAthleteForm — an answer that arrives before hydration (td-unhydra
       expect(c.nameField().value).toBe('Ada B');
     });
 
+    it('name edited past the duplicate and Add another focused, before load: the field takes focus, once the warning has gone', async () => {
+      const { container } = arriveWith(duplicateAnswer);
+      const c = inContainer(container);
+      c.nameField().value = 'Ada B';
+      container.querySelector<HTMLButtonElement>('[role="group"] button')!.focus();
+      const describedAtFocus: (string | null)[] = [];
+      c.nameField().addEventListener('focus', () =>
+        describedAtFocus.push(c.nameField().getAttribute('aria-describedby')),
+      );
+      arrived.expectOnlyJsdomAutofocusMismatch(await arrived.hydrate(container, ui()));
+      expect(container.querySelector('[role="group"]')).toBeNull();
+      expect(document.activeElement).toBe(c.nameField());
+      // At the moment of focus the field is no longer described by the warning.
+      expect(describedAtFocus).toHaveLength(1);
+      expect(describedAtFocus[0] ?? '').not.toContain('duplicate');
+      expect(c.region().textContent).toBe('');
+    });
+
+    it('a kind error, and a kind chosen before load with focus on it: the line never points at the cleared error', async () => {
+      const { container } = arriveWith(kindError);
+      const c = inContainer(container);
+      const chosen = c.radios()[1]!;
+      chosen.checked = true;
+      chosen.focus();
+      const errors = await arrived.hydrate(container, ui());
+      expect(errors).toEqual([]);
+      expect(document.activeElement).toBe(chosen);
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+      expect(c.region().textContent).toBe('');
+    });
+
+    it('a DUPLICATE with focus in the name field: the line shows, and goes with the warning', async () => {
+      const { container } = arriveWith(duplicateAnswer);
+      const c = inContainer(container);
+      c.nameField().focus();
+      arrived.expectOnlyJsdomAutofocusMismatch(await arrived.hydrate(container, ui()));
+      expect(document.activeElement).toBe(c.nameField());
+      expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.notSavedCheckMessage);
+
+      fireEvent.change(c.nameField(), { target: { value: 'Ada B' } });
+      expect(container.querySelector('[role="group"]')).toBeNull();
+      expect(c.region().textContent).toBe('');
+    });
+
+    // Each reason keeps the line up by itself (`reasonShown`). Without its term the line would go,
+    // while the message it points at is still on the form.
+    const expectNoErrors = (errors: string[]) => expect(errors).toEqual([]);
+    it.each([
+      [
+        'a NAME error',
+        answer({
+          fieldErrors: { name: ['Enter a name.'] },
+          typed: { name: '   ', kind: PROFILE_KIND.kid },
+        }),
+        expectNoErrors,
+        'Enter a name.',
+      ],
+      [
+        'a FULL household',
+        answer({ error: HOUSEHOLD_FULL, typed: { name: TYPED, kind: PROFILE_KIND.kid } }),
+        arrived.expectOnlyJsdomAutofocusMismatch,
+        HOUSEHOLD_FULL,
+      ],
+    ])(
+      '%s with focus on a radio: the line shows, and stays through an edit, as its reason does',
+      async (_what, first, expectErrors, reason) => {
+        const { container } = arriveWith(first);
+        const c = inContainer(container);
+        c.radios()[0]!.focus();
+        expectErrors(await arrived.hydrate(container, ui()));
+        expect(document.activeElement).toBe(c.radios()[0]);
+        expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.notSavedCheckMessage);
+
+        fireEvent.change(c.nameField(), { target: { value: 'Ada B' } });
+        expect(container.querySelector('[role="alert"]')?.textContent).toBe(reason);
+        expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.notSavedCheckMessage);
+      },
+    );
+
     it('D6 failure with focus elsewhere: the failure sentence is the polite line', async () => {
       const { container } = arriveWith(null, { ok: false, error: NOPE });
       const c = inContainer(container);
