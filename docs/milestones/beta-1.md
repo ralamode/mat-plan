@@ -26,7 +26,8 @@ feedback is worth more than another month of guessing:
   The thinnest slice that is _safe_: isolation, identity, privacy, and
   just enough self-serve to start. **≈ 20–25 PRs.**
 - **Beta 1 — 3–5 groups, all the major features.** Program editing, schedules, streaks, invites,
-  in-place correction. **≈ 20–30 more.**
+  in-place correction. Its size is counted in its two specs: [gate 1](../specs/beta-1-g1-first-invited-family.md#chunks-in-order) and
+  [gate 2](../specs/beta-1-g2-three-to-five-groups.md#sizing).
 
 Everything after that is post-beta (offline, the engine, the MCP, NL logging).
 
@@ -34,7 +35,7 @@ Everything after that is post-beta (offline, the engine, the MCP, NL logging).
 older. Only adults (18 or older) hold accounts. An adult adds athletes, all 13 or older, and a known
 under-13 is never added. This holds from the first invite. In place of a signed consent form, each
 adult will tick "I'm 18 or older, and everyone I add will be 13 or older" at setup or when they
-join, its version and time stored (decided, not built: the 13+ bars below) ([spec D18](../specs/beta-1-g1-first-invited-family.md), § Delta
+join, its version and time stored (live at setup since 2026-12-23; not built for joining) ([spec D18](../specs/beta-1-g1-first-invited-family.md), § Delta
 10). No birthday or age is asked. On screen, a household is a "Group" and its owner an "Admin"; the
 code keeps its names. Beta 1 is therefore 3–5 groups. Dated text below that says "family" or "kid"
 is kept as written: read it as a group, and as an athlete aged 13–17.
@@ -477,8 +478,8 @@ Their deliverables are unchanged and still written below; only when they start h
       every entry point, including the movement catalog (TEN-1).
 - [ ] Every action, page and route handler rejects a caller with no session; a profile outside the
       session's household is a 404; per-user data is never cached across users (AUTH-1).
-- [ ] An uninvited Google account cannot create a household. Ray's existing household is reachable after
-      he signs in, and only by him.
+- [ ] An uninvited Google account cannot create a household. The maintainer's existing household is
+      reachable after they sign in, and only by them.
 - [ ] On iOS Safari and Android Chrome, with no help: sign in → add an athlete → log a day → delete a
       mis-logged entry.
 - [x] ✅ **2026-11-26.** Privacy notice, consent and retention policy are live; household deletion has been run once end
@@ -1289,7 +1290,8 @@ list below came first, and stays as the short form:
 
 ## Risks
 
-- **Scope.** Counted honestly, Beta 0 is ≈ 20–25 PRs and Beta 1 ≈ 20–30 more — most need a plan and a
+- **Scope.** Counted honestly, Beta 0 is ≈ 20–25 PRs and Beta 1 is several times that
+  ([gate 1](../specs/beta-1-g1-first-invited-family.md#chunks-in-order), [gate 2](../specs/beta-1-g2-three-to-five-groups.md#sizing)) — most need a plan and a
   panel. At ~4h/week that is several months to Beta 0. If it must shrink, shrink Beta 1, never TEN-1's
   proofs, the PII purge, or PRIV-1.
 - **TEN-1 is a sweep.** One missed scope is a cross-family leak, which is why the exit criterion is a
