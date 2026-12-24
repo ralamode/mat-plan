@@ -138,7 +138,7 @@ function revealMessage(message: HTMLElement | null, create: HTMLElement | null) 
  *   error before the hint. It has no `role`: the name's is the one alert. When the box already has
  *   focus (a phone does not move focus to a tapped button), focusing it reads nothing, so the polite
  *   region speaks the error instead.
- * - **A failed save says so below the button**, so the message never pushes the button down. Focus
+ * - **A failed save says so below the button**, so that message never pushes the button down. Focus
  *   goes to it only if the adult has not moved on (`focusStayed`, and no edit since the send), and the
  *   page scrolls only as far as it takes to show it and its scroll margin (`Callout`'s, so its focus
  *   ring is not clipped). Otherwise focus stays put and a live region speaks the same words, never
@@ -148,8 +148,9 @@ function revealMessage(message: HTMLElement | null, create: HTMLElement | null) 
  *   on screen (`revealMessage`). Typing in the name: nothing scrolls, and a line under the field says
  *   the group was not created, because a phone's keyboard can cover the message. 🔴 That line lasts
  *   as long as the failure, never only while the field has focus: tapping Create blurs the field, and
- *   a line that left then would move Create out from under the tap. It has no role and the field is
- *   not marked invalid: the live region speaks, and the name is not what failed.
+ *   a line that left then would move Create out from under the tap (its arrival moves Create down
+ *   once). It has no role and the field is not marked invalid: the live region speaks, and the name
+ *   is not what failed.
  *
  * Synchronous, with no server-only import: the preview's harness, a client component, imports it.
  */

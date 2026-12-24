@@ -193,7 +193,7 @@ test('setup, a failed save after the tick changed: the page scrolls to the messa
   await createThen(page, 'untick');
   const callout = page.getByRole('group', { name: COPY.retry, exact: true });
   await expect(callout).toBeInViewport({ ratio: 1, ...RENDERED });
-  await expect(callout).not.toBeFocused();
+  await expect(statementBox(page)).toBeFocused();
   await expect(statementBox(page)).toBeInViewport({ ratio: 1 });
   await expect(create).toBeInViewport({ ratio: 1 });
 });

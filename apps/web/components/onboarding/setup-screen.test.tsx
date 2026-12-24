@@ -497,6 +497,18 @@ describe('SetupScreen — a save that fails', () => {
     expect(spoken()).toBe(COPY.retry);
   });
 
+  it('tapping into the name during the save counts as typing, before any key', async () => {
+    const { answer } = held();
+    const calls = watchScroll(ON_SCREEN);
+    send();
+    field().focus();
+    await answer();
+    expect(document.activeElement).toBe(field());
+    expect(calls).toEqual([]);
+    expect(screen.getByText(COPY.retryAtName)).toBeTruthy();
+    expect(spoken()).toBe(COPY.retry);
+  });
+
   it('the line under the name outlives the next key, a blur and a retry, and counts the tries', async () => {
     const { answer } = held();
     fireEvent.click(box());
