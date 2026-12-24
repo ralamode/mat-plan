@@ -88,7 +88,7 @@ builder approves. The first line that fits decides, so each set gives one measur
 
 | #   | The set                                                                    | Measure                    | Compared only with                                                                            |
 | --- | -------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------- |
-| 1   | Has a band; or its movement is on the list where help is given             | None: used a band; or help |                                                                                               |
+| 1   | Has a band; or its movement is on the list where help is given             | None: help; or used a band |                                                                                               |
 | 2   | Has two weights, such as a bar and a vest                                  | None: two weights          |                                                                                               |
 | 3   | Has one weight, and it says what it counts                                 | Heaviest                   | The same unit, basis, kind (built in, or added and how), and answer to "on top of bodyweight" |
 | 4   | Has one weight that does not say                                           | None: unlabelled           |                                                                                               |
@@ -97,6 +97,7 @@ builder approves. The first line that fits decides, so each set gives one measur
 | 7   | A distance and nothing else                                                | Farthest                   | The same unit                                                                                 |
 | 8   | Anything else: a run or sprint's time, reps to a height, a machine's count | None                       |                                                                                               |
 
+- **A set that fits both reasons in line 1 is counted once, as help.**
 - **A weight of zero is no weight.** Twelve pull-ups with a zero typed are twelve reps.
 - **A best is the whole set:** its weight, reps, time or distance, whether it fell short, its date, and a link to its day. "185 lb × 1, fell short" and never
   "185 lb" alone, because a bare number invites someone to load it for eight.
@@ -135,7 +136,7 @@ name Recharts, in `AGENTS.md` and `docs/design.md`, to say that Insight v1 decid
 - Each reading is a dot, joined by a line. Its colour is pinned by a test at 3:1 or more in both themes, since only one of the five chart tokens passes in both, and it shows in forced colours.
 - Axis words are page text beside the drawing, so 200% text enlarges them. The heading names the series and the range.
 - **The table is one labelled tap away** (HP6), in a native disclosure for each series: "Show all 365 morning weigh-ins". Always open, a year of mornings would push the next series
-  some 17 phone screens down. The newest reading is always in view. At 320px and 200% text a row is wider than the screen (about 350px against 288), so there it stacks. The drawing is hidden from a screen reader, which gets the heading and the disclosure.
+  some 17 phone screens down. The newest reading is always in view. At 320px and 200% text a row is wider than the screen (about 350px against 288), so there it stacks, and stacked rows keep their table roles and each value its label. The drawing is hidden from a screen reader, which gets the heading and the disclosure.
 - **The axis has a smallest span,** a named constant the prototype settles, so a pound of ordinary change does not fill the whole height. Its ends are labelled.
 - The drawing is JSX elements with numbers in them, never markup built from text. `SECURITY.md` lists SVG as absent, and PR 8 updates that line.
 
@@ -162,6 +163,7 @@ broken file that looks finished, perhaps kept as the full record before an athle
 3. Does any of them ask for the file twice, look at it first, or resume part of it?
 
 A happy download answers none of the first. The branch carries a throw at a set month while its preview is tested, removed before the merge, and the PR records what each browser showed.
+For the second and third, the preview also runs a deliberately slow download and logs the method and `Range` of every request each browser sends.
 
 If a browser hides the failure, PR 9 stops and EX4 goes back to the spec. If one asks twice, a request that works once breaks it, and EX6 does.
 
@@ -173,7 +175,7 @@ Nothing reads the session's id today, so PR 12 adds one reader beside `getCurren
 
 1. **Ask.** `askForExport` takes the athlete. It refuses a Member (`not_owner`) and an old sign-in (`confirm_again`), counts against `EXPORT_RATE_LIMIT`, and stores the
    request and its audit row together. A repeat matches on login and session as well as client id. It lasts 10 minutes, and a login has at most five open.
-2. **Look, without a lock.** The `GET` keeps its address and takes the request's id. It refuses a prefetch and any navigation that a browser marks as from another site. Then it reads the request plainly;
+2. **Look, without a lock.** The `GET` keeps its address and takes the request's id. It refuses a prefetch and any navigation that a browser marks as from another site. Then it reads the request plainly, for the same login, session, group and athlete, unused and in time;
    a miss answers 404 there, so nobody can hold a lock by repeating a dead link.
 3. **Release, in one transaction and this order:** the membership row by group and login, `FOR SHARE`, and the role on it; the athlete, `FOR KEY SHARE`, live and of that group; the request, by one `UPDATE` that names the id, group,
    athlete, login and session and requires it unused and in time by `clock_timestamp()`; the "released" row. Then the first byte.
@@ -199,8 +201,8 @@ The request's id is in the download's address only, never the page's.
 
 **An old tab's link has no id and answers 404** until the page is reloaded. **Going back past PR 12 brings back a download with no confirmation, no single use and no record of it,** so PR 12 is fixed forward. **Decision 6.**
 
-**The purge.** `PURGE-1`'s own job deletes nothing, so PR 11 adds this delete to the scheduled run that S2 builds, on its pinned list. It runs once a day, so a request is gone within 48 hours, not 24, unless S2's run is
-more frequent. The spec says 24 (Delta 1, item 19), so **either S2's run is frequent enough or the contract owner changes the spec to 48 in F0's PR 10.** The notice says the number that is true. No request is stored until this runs in production.
+**The purge.** `PURGE-1`'s own job deletes nothing, so PR 11 adds this delete to the scheduled run that S2 builds, on its pinned list. It takes rows more than 24 hours old, so a request is gone within 24 hours plus the time between runs: 48 for a daily run, when every run succeeds.
+The spec says 24 (Delta 1, item 19), and no run frequency meets that exactly. So **the contract owner changes the spec to 48 in F0's PR 10, or this purge takes rows sooner,** since a request is dead after 10 minutes. The notice says the number that is true. No request is stored until this runs in production.
 
 ### PR 13, and files that other slices add
 
@@ -244,15 +246,15 @@ It has its version in its path. It covers a month with no log, which today's fil
 | Criterion | Where it is proved                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | EX1       | PR 1, in the app's case-table runner, calling the real `buildExportZip` over PGlite, so that `lib/dal/export.ts` itself is under test. Its fixture has a program row, an old strength entry with and without its frozen target, a skipped movement, a set that fell short, kilograms, a band, a worn weight, a check-in, a weigh-in, a hidden row, a formula-like note. Dropping one column in the DAL turns it red. A G1b PR that adds a column re-records it and says why |
-| HP2, HP3  | `bestsOf`'s vectors: each line of the table, each pair of lines that both fit, zero, labelled and unlabelled together, a set that fell short, a tie on two days and in one day, a shuttle run                                                                                                                                                                                                                                                                               |
+| HP2, HP3  | `bestsOf`'s vectors: each line of the table, each pair of lines that both fit, a banded set on a band-assisted movement, zero, labelled and unlabelled together, a set that fell short, a tie on two days and in one day, a shuttle run                                                                                                                                                                                                                                     |
 | HP4       | `db:verify`: correct, hide and restore the best set, reading after each                                                                                                                                                                                                                                                                                                                                                                                                     |
-| HP5, HP6  | Two names on one day; a unit that changes mid-range; a cleared weigh-in; one reading; a nearly flat series; the drawing's points equal the table's rows                                                                                                                                                                                                                                                                                                                     |
+| HP5, HP6  | Two names on one day; a unit that changes mid-range; a cleared weigh-in; one reading; a nearly flat series; the drawing's points equal the table's rows; no change over the range in the response or on the page, for a teenager and for an adult                                                                                                                                                                                                                           |
 | HP7       | PRs 3, 5 and 7, on PR 2's harness: 100 warm runs, 5 ms added to each statement as the ledger's lab does, on Postgres with nine other groups on the same library movements. The row goes in the ledger as lab context                                                                                                                                                                                                                                                        |
 | HP7, HP8  | No chart or Progress module in Today's import graph                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | LT6       | One unique note on a set, an entry and a weigh-in, looked for in every Progress response and in a failed one                                                                                                                                                                                                                                                                                                                                                                |
 | ST15      | The Progress route imports no streak read                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | EX2       | PR 13, on every fixture day                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| EX3       | `db:concurrency`: release against removal, both orders, and against an athlete's erasure; a mutation drops the lock. Neither a loop of dead links nor one of a demoted Admin's open links holds up a removal                                                                                                                                                                                                                                                                |
+| EX3       | `db:concurrency`: release against removal, both orders, and against an athlete's erasure; a mutation drops the lock. No loop of dead links, of a demoted Admin's open links, or of a link opened from the login's other session holds up a removal                                                                                                                                                                                                                          |
 | EX4       | PR 9: a slow reader never has more than one file built ahead of it; a read that throws half-way ends in an error; an athlete erased half-way does too; five years stays under 256 MB, with the database in another process. The first is the one that fails on today's code                                                                                                                                                                                                 |
 | EX5       | PR 13's columns, with each opening character and its full-width form                                                                                                                                                                                                                                                                                                                                                                                                        |
 | EX6       | Second use, another login, another session, no session, another athlete, 10 minutes later, two at once; a `HEAD`, a prefetch and a cross-site navigation use nothing up                                                                                                                                                                                                                                                                                                     |
@@ -265,19 +267,19 @@ It has its version in its path. It covers a month with no log, which today's fil
 
 ## What to check again
 
-| When this lands                              | Check                                                                                                                                                                                                         |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F0 PR 8                                      | The list of movements and its search; **that a best carries its whole set, whether it fell short, and what was left out and why**; the kind of an added weight; that a weigh-in's name is a word, not a label |
-| F0 PR 10                                     | The ask's result words; the audit's two event names; that a request names its athlete                                                                                                                         |
-| The Progress prototype                       | The way in from a phone; what the first screen holds; the words for sets left out; the range links; the chart and its smallest span at 320px                                                                  |
-| The export's confirm step, in S2's prototype | That it is drawn as a page, with its state after the tap and Ask again                                                                                                                                        |
-| G1b's 7(b) and chunk 9                       | The basis column's name and words; the new weight slots; whether the export's golden was re-recorded                                                                                                          |
-| S2                                           | The calendar read's month; what it shows for today and for days before the start                                                                                                                              |
-| PR 12 is live                                | Whether a signed-in request can still reach the previous deployment on the production host. If it can, for how long is written down                                                                           |
+| When this lands                              | Check                                                                                                                                                                                                                           |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F0 PR 8                                      | The list of movements and its search; **that a best carries its whole set, whether it fell short, and what was left out and why**; the kind of an added weight; that a weigh-in's name is a word, not a label                   |
+| F0 PR 10                                     | The ask's result words; the audit's two event names; that a request names its athlete; 24 hours or 48, in both places the spec says 24                                                                                          |
+| The Progress prototype                       | The way in from a phone; what the first screen holds; the words for sets left out; the range links; the chart and its smallest span at 320px                                                                                    |
+| The export's confirm step, in S2's prototype | That it is drawn as a page, with its state after the tap and Ask again                                                                                                                                                          |
+| G1b's 7(b) and chunk 9                       | The basis column's name and words; the new weight slots; whether the export's golden was re-recorded                                                                                                                            |
+| S2                                           | The calendar read's month; what it shows for today and for days before the start                                                                                                                                                |
+| PR 12, before it merges                      | Whether a signed-in request can still reach an older deployment, on the production host or at its own URL: is Skew Protection on, for how long, and can an old URL sign in. If either can, the PR says how that is closed first |
 
 ## Rollout
 
-Each Progress PR shows itself when it merges, and the way in arrives with PR 4. PR 9 changes no byte and can go back. PR 12 ships its action, its page and both links together, and is fixed forward. The rest go back to the previous build.
+Each Progress PR shows itself when it merges, and the way in arrives with PR 4. PR 9 changes no byte and can go back. PR 12 ships its action, its page and both links together, and is fixed forward. The rest go back to the previous build. **Once PR 12 is live, no rollback goes past it:** an older change is undone by a new version that reverts it.
 
 ## Out of scope
 
@@ -360,4 +362,13 @@ Smaller notes taken: the cursor is the spec's, not a day's end, since a correcti
 
 Every blocking finding is closed, and both partial acceptances and both rejections were judged sound. What was left, all **accepted**: focus and headings when a page ends inside a day; a band is not called help; a range
 change, an expired link and a narrow table for people who use a screen reader or large text; the inventory in the same PR as its code; the purge's 24 hours against a daily run; a demoted Admin's open links; requests to the
-previous deployment; and a way to make a download fail on a preview. These last fixes were checked by the author only.
+previous deployment; and a way to make a download fail on a preview. Round 3 read these last fixes.
+
+### Fix-only re-checks (round 3), on `5b5bf64e4`
+
+> Panel cost: security 70k · 48s, privacy 65k · 29s, correctness 70k · 32s, UX 64k · 28s
+> Models: high-stakes no (re-checks) · all four: opus, medium effort
+
+Round 2's last fixes and the recorded answers. No blocking or should-fix finding. Nine small ones, all **accepted** and fixed in a line or so: the look before a release names the login and session; an older deployment's own URL;
+no rollback past PR 12; what the preview must run to answer its second and third questions; the purge's true bound; which reason wins in line 1; a test that no change over a range is shown; a stacked table keeps its roles;
+and the 24 or 48 hours on the list of what to check again. The author checked these.
