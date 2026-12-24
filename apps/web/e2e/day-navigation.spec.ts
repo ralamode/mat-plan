@@ -244,6 +244,7 @@ test('a tap on a day in the week strip opens it and marks it, and a tap on today
   const yesterday = isoDaysAgo(1);
   // Another day in today's (Monday-first) week that the strip links to: yesterday, or on a Monday
   // tomorrow, which this athlete reaches as look-ahead (the seed puts them on a program).
+  // Only Mondays run that branch; day-page.spec.ts's 'tomorrow is look-ahead' covers it every day.
   const isMonday = localWeekStartIso(yesterday) !== localWeekStartIso(today);
   const other = isMonday ? isoDaysAgo(-1) : yesterday;
   const otherCell = nav.getByRole('link', { name: formatDayLong(other), exact: true });
