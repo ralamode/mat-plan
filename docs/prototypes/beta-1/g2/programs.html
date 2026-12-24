@@ -1056,7 +1056,7 @@
           'turns-leave',
           'Program page',
           'Leaving an unsaved order',
-          'Any link away from an unsaved order asks first, as the workout editor does.',
+          'Any link away from an unsaved order asks first, as the workout editor does. Discard goes on to what was tapped.',
         ],
         [
           'turns-saved',
@@ -1110,7 +1110,7 @@
           'put',
           'Program page',
           'Put someone on',
-          'Gate 1’s sheet, with the one field turns add: where this athlete starts. It is filled in with the first.',
+          'Gate 1’s sheet, with the one field turns add: where this athlete starts. It is filled in with the first. Someone whose last day is today has no such field: they carry on where they were, and the sheet says which workout that is.',
         ],
         [
           'put-check',
@@ -1285,7 +1285,7 @@
           'pick',
           'Not doing this one?',
           'Pick another workout',
-          'Any live workout of the group. One already on the day cannot be picked, and says why.',
+          'Any live workout of the group. One already on the day cannot be picked, and says why. The line about a missed day shows only when the workout is needed for the streak.',
         ],
         [
           'pick-check',
@@ -1504,7 +1504,7 @@
       function preview(o, lead) {
         if (!o.length) return '';
         const { m, l, a } = places(o);
-        return `<div class="card" id="preview"><p class="name">${esc(lead)}</p><ul class="list" role="list">
+        return `<div class="card" id="preview" role="group" aria-labelledby="preview-t"><p class="name" id="preview-t">${esc(lead)}</p><ul class="list" role="list">
           <li class="item"><p class="sm"><span class="name">Maya</span> · Today: ${esc(turn(o, m))}. Then Thu: ${esc(turn(o, m + 1))}.</p></li>
           <li class="item"><p class="sm"><span class="name">Leo</span> · Today stays Workout A, already started. Then Thu: ${esc(turn(o, l))}.</p></li>
           <li class="item"><p class="sm"><span class="name">Ava</span> · First, Thu: ${esc(turn(o, a))}.</p></li></ul></div>`;
@@ -1580,8 +1580,8 @@
             ${
               stale
                 ? `<p class="sm">Not saved. ${btn('Choose what to do', { cls: 'ghost', act: 'to-stale' })}</p>`
-                : `<div class="actions">${btn('Save order', { cls: 'primary', id: 'save-order', act: 'save-order', by: empty ? 'order-err' : 'order-hint' })}</div>
-            <p class="hint" id="order-hint">${dirty() ? 'Not saved yet. ' : ''}Anyone who has logged a set today keeps today’s workout. For everyone else, a new order can change today. Each athlete carries on from their place; nobody goes back to turn 1.</p>`
+                : `<div class="actions">${btn('Save order', { cls: 'primary', id: 'save-order', act: 'save-order', by: empty ? 'order-err' : dirty() ? 'preview-t order-hint' : 'order-hint' })}</div>
+            <p class="hint" id="order-hint">${dirty() ? 'Not saved yet. ' : ''}Anyone who has logged a set today keeps today’s workout. For everyone else, a new order can change today. Each athlete carries on from their place; the order doesn’t start over for anyone.</p>`
             }
             ${btn('Give each workout its own days instead…', { cls: 'ghost', id: 'open-fixed', go: 'to-fixed', focus: 'sheet-h' })}
           </section>
@@ -1593,7 +1593,7 @@
       }
 
       function workouts(ws) {
-        return `<section class="stack" aria-labelledby="wk-h"><h2 id="wk-h">Workouts</h2><ul class="list" role="list">${ws
+        return `<section class="stack" aria-labelledby="wk-h"><h2 id="wk-h" tabindex="-1">Workouts</h2><ul class="list" role="list">${ws
           .map(
             ([name, line, pills], i) => `<li class="item"><p class="name">${esc(name)}</p>
               <p class="sm muted">${esc(line)}</p>
@@ -1716,14 +1716,14 @@
               turns({ id: 'turns' }),
               'Discard your changes to this order?',
               '<p>The new order isn’t saved. Leave now and everyone keeps the order they have.</p>',
-              `${btn('Keep editing', { cls: 'primary', act: 'keep-editing', close: true })}${btn('Discard', { cls: 'ghost danger', go: 'list', focus: 'page-h', say: 'Your changes to the order were discarded.' })}`,
+              `${btn('Keep editing', { cls: 'primary', act: 'keep-editing', close: true })}${btn('Discard', { cls: 'ghost danger', go: next.go, focus: next.focus, say: 'Your changes to the order were discarded.' })}`,
             );
           case 'weights-leave':
             return over(
               weights({ id: 'weights' }),
               'Leave without saving?',
-              '<p>Leo’s weight for Goblet squat isn’t saved.</p>',
-              `${btn('Keep editing', { cls: 'primary', go: 'weights', focus: 'mv-1', close: true })}${btn('Discard', { cls: 'ghost danger', go: 'turns', focus: 'wt-go-0', say: 'Leo’s weight was not saved.' })}`,
+              `<p>Not saved, for Goblet squat: ${esc(unsaved.join(' and '))}’s weight.</p>`,
+              `${btn('Keep editing', { cls: 'primary', go: 'weights', focus: unsaved[0] === 'Maya' ? 'mv-0' : 'mv-1', close: true, mv: mv0 })}${btn('Discard', { cls: 'ghost danger', go: 'turns', focus: 'wt-go-0', say: 'Nothing was changed.' })}`,
             );
           case 'copy':
           case 'copy-name':
@@ -1744,7 +1744,7 @@
               turns({ id: 'turns' }),
               'Give Maya their own copy',
               `<p>Maya moves to a separate copy. Changing one never changes the other, so later changes to Mat strength won’t reach Maya.</p>
-              <p class="sm">Only need different weights? ${btn('Use Weights for each athlete', { cls: 'ghost', go: 'weights', focus: 'page-h' })}</p>
+              <p class="sm">Only need different weights? ${btn('Set weights in each workout instead', { cls: 'ghost', go: 'turns', focus: 'wk-h' })}</p>
               ${input('own-n', 'Name of the copy', 'Mat strength, Maya')}
               <div class="stack-1"><label class="field-label" for="own-slot">First workout on the copy</label>
                 <select id="own-slot" aria-describedby="own-slot-hint">${slots(3)}</select>
@@ -1854,7 +1854,7 @@
               const off = staged.has(n);
               return `<li class="item${off ? ' off' : ''}"><p class="name">${n}</p>
               <p class="sm muted">${off ? 'Will come off when you press Archive' : esc(since)}</p>
-              <p class="sm" id="mvd-${n}">${off ? '' : 'If taken off: '}${esc(moved)}</p>
+              <p class="sm" id="mvd-${n}">${off || n === 'Kit' ? '' : 'If taken off or moved: '}${esc(moved)}</p>
               <div class="tools">${off || n === 'Kit' ? '' : btn('Move…', { aria: `Move ${n} to another program` })}${btn(off ? 'Keep on' : 'Take off', { id: `off-${n}`, aria: `${off ? 'Keep on' : 'Take off'}: ${n}`, by: `mvd-${n}`, act: `off:${n}` })}</div></li>`;
             })
             .join('')}</ul>
@@ -1864,7 +1864,7 @@
         const left = onIt(st)
           .filter(([n]) => !staged.has(n))
           .map(([n]) => n);
-        return `<p class="sm" id="arch-left">Nothing is saved until you press Archive.${left.length ? ` Still on it: ${esc(left.join(', '))}.` : ''}</p>
+        return `<p class="sm" id="arch-left">Taking people off isn’t saved until you press Archive. A move is saved at once.${left.length ? ` Still on it: ${esc(left.join(', '))}.` : ''}</p>
           ${btn('Archive', { cls: 'primary', id: 'do-archive', off: left.length > 0, by: 'arch-left', go: 'archive-today', focus: 'result', say: 'Mat strength is archived from tomorrow.' })}
           ${btn('Cancel', { cls: 'ghost', go: 'turns', focus: 'open-archive', close: true })}`;
       }
@@ -1879,7 +1879,7 @@
             <p><span class="pill">Archived Dec 3</span></p>
             <p class="sm muted">Was used by Maya and Leo. It can be read and copied, not changed.</p>
             <div class="tools">${btn('Restore', { cls: 'primary', go: 'list-restored', focus: 'result', say: 'Fall base is back. Nobody is on it.' })}${btn('Copy…')}</div></header>
-          <section class="stack" aria-labelledby="wk-h"><h2 id="wk-h">Workouts</h2><ul class="list" role="list">
+          <section class="stack" aria-labelledby="wk-h"><h2 id="wk-h" tabindex="-1">Workouts</h2><ul class="list" role="list">
             <li class="item"><p class="name">Full body 1</p><p class="sm muted">5 items · Used Mon</p></li>
             <li class="item"><p class="name">Full body 2</p><p class="sm muted">5 items · Used Thu</p></li></ul></section>`);
       };
@@ -1957,6 +1957,11 @@
       /* ── One athlete's own weights ── */
       let mv0 = '25';
       let mv1 = '';
+      let sv0 = '25'; /* what is saved for Maya */
+      let unsaved = ['Leo'];
+      let next = { go: 'list', focus: 'page-h' }; /* where Discard goes on to */
+      let origin = 'turns';
+      let opener = -1; /* which control asked, so Keep editing goes back to it */
       function weights(st) {
         const far = st.id === 'weights-far';
         const bad = st.id === 'weights-bad';
@@ -1988,7 +1993,7 @@
             ${far ? ask('Check the number: 200 lb is far above:', 'Maya’s last, 25 lb on Jan 7', 'Fix the number', 'Keep 200 lb and save', 'Saved. Maya’s weight is 200 lb.', ['200', '200']) : ''}
             ${rem ? ask('Without their own weight, Maya gets the program’s 60 lb. That is far above:', 'Maya’s last, 25 lb on Jan 7', 'Keep Maya’s 25 lb', 'Remove it and use 60 lb', 'Removed. Maya gets the program’s 60 lb.', ['25', '']) : ''}
             ${far || rem ? '' : `<div class="tools">${btn('Save', { aria: 'Save Maya’s weight for Goblet squat', id: 'save-0', act: 'save-weight', say: 'Not saved yet. 1 weight to check.' })}${btn('Use the program’s number', { cls: 'ghost', aria: 'Use the program’s number for Maya, Goblet squat', go: 'weights-remove', focus: 'ask', say: 'Not saved yet. 1 weight to check.' })}</div>`}
-            <p class="sm" id="ns-0" hidden><span class="pill">Not saved</span></p>
+            <p class="sm" id="ns-0"${mv0 === sv0 || bad ? ' hidden' : ''}><span class="pill">Not saved</span></p>
             ${input('mv-1', 'Leo’s weight for Goblet squat (lb)', mv1, { mode: 'decimal', hint: 'Blank: 60 lb from the program. No logged weight to compare with, so a number typed here isn’t checked.' })}
             <p class="sm" id="ns-1"${mv1 ? '' : ' hidden'}><span class="pill">Not saved</span></p>
             <div class="tools">${btn('Save', { id: 'save-1', aria: 'Save Leo’s weight for Goblet squat', act: 'save-weight-1' })}</div>`,
@@ -2131,8 +2136,10 @@
         $('#state').value = st.id;
         $('#why').textContent = st.why;
         $('#screen').innerHTML = draw(st);
-        if (flash && !$('#result') && !$('.sheet') && !FOCUS[st.id])
+        if (flash && !$('#result') && !$('.sheet') && !FOCUS[st.id]) {
           $('#main > header')?.insertAdjacentHTML('afterend', result(flash));
+          focusId = 'result';
+        }
         if ($('#result') && focusId === 'page-h') focusId = 'result';
         flash = '';
         if (focusId) document.getElementById(focusId)?.focus();
@@ -2155,18 +2162,27 @@
             : [...ORDER];
         mv0 = '25';
         mv1 = id === 'weights-leave' ? '40' : '';
+        sv0 = '25';
+        unsaved = ['Leo'];
+        next = { go: 'list', focus: 'page-h' };
+        origin = 'turns';
       }
       function go(id, focusId, said, carry) {
         const from = STATES[current].id;
         const kept = [...order];
         const typed = mv1;
+        const had = sv0;
         enter(id);
         if (id === 'turns-saved') saved = order = kept.length ? kept : [...DRAFT];
         if (id === 'turns-leave') order = kept;
         if (from === 'turns-stale' && id === 'turns')
           saved = order = [ORDER[0], ORDER[1], ORDER[3]]; /* what the other adult saved */
-        if (id.startsWith('weights') && from.startsWith('weights')) mv1 = typed;
+        if (id.startsWith('weights') && from.startsWith('weights')) {
+          mv1 = typed;
+          sv0 = mv0 = had;
+        }
         if (carry !== undefined) mv0 = carry;
+        if (/^(Saved|Removed)/.test(said || '')) sv0 = mv0;
         flash = said || '';
         render(FOCUS[id] || focusId || ($('#sheet-h') ? 'sheet-h' : 'page-h'));
         if (said) say(said);
@@ -2194,20 +2210,25 @@
         if (verb === 'save-weight') {
           const v = Number($('#mv-0').value);
           /* The question compares with Maya's last, 25 lb; twice that or more is far above. */
-          if (!$('#mv-0').value.trim() || Number.isNaN(v)) go('weights-bad', 'mv-0', 'Not saved.');
+          if (!$('#mv-0').value.trim())
+            go('weights-remove', 'ask', 'Not saved yet. 1 weight to check.');
+          else if (Number.isNaN(v)) go('weights-bad', 'mv-0', 'Not saved.');
           else if (v >= 50) go('weights-far', 'ask', 'Not saved yet. 1 weight to check.');
           else go('weights', 'result', `Saved. Maya’s weight is ${v} lb.`, String(v));
           return;
         }
         if (verb === 'save-weight-1') {
           mv1 = '';
-          $('#ns-1').hidden = true;
+          $('#ns-1').hidden = false;
+          $('#ns-1').textContent = 'Saved.';
           say('Saved Leo’s weight.');
           return;
         }
         if (verb === 'keep-editing') {
-          at('turns');
-          render('add-turn');
+          at(origin);
+          render(origin === 'turns-stale' ? 'stale' : 'add-turn');
+          if (opener >= 0) document.querySelectorAll('#main [data-go]')[opener]?.focus();
+          opener = -1;
           return;
         }
         if (verb === 'open-add') {
@@ -2228,7 +2249,7 @@
           /* At an end, the same button is off: focus goes to the other one, which still works. */
           const end = verb === 'up' ? to === 0 : to === order.length - 1;
           focusId = `${end ? (verb === 'up' ? 'down' : 'up') : verb}-${to}`;
-          said = `${order[to].w} is now turn ${to + 1} of ${order.length}. Not saved yet.`;
+          said = `${order[to].w} is now turn ${to + 1} of ${order.length}. Not saved yet. Who gets what is above Save order.`;
         } else if (verb === 'rm') {
           const [gone] = order.splice(i, 1);
           focusId = order.length ? `rm-${Math.min(i, order.length - 1)}` : 'add-turn';
@@ -2283,19 +2304,31 @@
           return;
         }
         const here = STATES[current].id;
-        if (
-          t.dataset.go &&
-          here.startsWith('turns') &&
-          here !== 'turns-stale' &&
-          dirty() &&
-          !t.closest('.sheet')
-        ) {
+        const leaves = !t.closest('.sheet') && !t.closest('#stale');
+        if (t.dataset.go && leaves && here.startsWith('turns') && dirty()) {
+          const on = { go: t.dataset.go, focus: t.dataset.focus };
+          const from = [...document.querySelectorAll('#main [data-go]')].indexOf(t);
           go('turns-leave', 'sheet-h');
+          next = on;
+          opener = from;
+          if (here === 'turns-stale') origin = here;
+          render('sheet-h');
           return;
         }
-        if (t.dataset.go && t.matches('.navlink') && here === 'weights' && mv1) {
-          go('weights-leave', 'sheet-h');
-          return;
+        if (
+          t.matches('.navlink') &&
+          ['weights', 'weights-far', 'weights-bad', 'weights-remove'].includes(here)
+        ) {
+          const typed = $('#mv-0').value;
+          const names = [];
+          if (typed !== sv0 || here === 'weights-remove') names.push('Maya');
+          if (mv1) names.push('Leo');
+          if (names.length) {
+            go('weights-leave', 'sheet-h', '', typed);
+            unsaved = names;
+            render('sheet-h');
+            return;
+          }
         }
         if (t.dataset.go) go(t.dataset.go, t.dataset.focus, t.dataset.say, t.dataset.mv);
         else if (t.dataset.act) act(t.dataset.act);
