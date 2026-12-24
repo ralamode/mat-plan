@@ -795,8 +795,8 @@ only way a notice about minors' health data is worth anything.
 >   show the current name of the group's own item, as its other rows do.
 > - **§5:** any member can rename; the app records no author and keeps no old name on the item. If a log
 >   points at another group's item (a known fault), that group can now change the item after it was logged;
->   the day page shows, and the log keeps, its own text. That group's export and workout editor read the
->   item itself, so they follow the rename.
+>   the day page shows, and the log keeps, its own text. The export and workout editor of the
+>   group whose log or program it is read the item itself, so they follow the rename.
 > - **§6:** the export prints the item's current slug, so past rows follow a rename. The old text is in the
 >   full copy only.
 > - **§7:** a refused rename can send one public id, the movement's (`reportScopeMiss`).

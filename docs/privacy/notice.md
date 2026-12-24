@@ -364,7 +364,7 @@ as a formula.
 targets, the programs you build and who is on which program (only a workout's name and the targets of
 an exercise an athlete logged, in the "prescribed" column, go out), whether each logged number was
 typed, filled in or copied, and the name a movement had when it was logged, if your group has
-renamed it since (the export uses its current name, in lower case with underscores for spaces). The export covers your logged training; it is
+renamed it since (the export uses its current name, in lower case with hyphens for spaces). The export covers your logged training; it is
 not yet a complete copy.
 
 **An archived athlete still exports.** Archiving hides an athlete from the picker; it does not hide
