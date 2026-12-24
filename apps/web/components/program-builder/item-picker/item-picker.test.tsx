@@ -25,7 +25,7 @@ import { householdPickerOptions, pickerOptions } from '@/app/design/program/pick
 import { CUSTOM_OPEN_AT_MOST } from '@/lib/movements/browse-view';
 import type { MovementOptionDTO } from '@/lib/movements/movement-option';
 import { MOVEMENT_PICKER_COPY } from '@/lib/movements/movement-picker-copy';
-import { expandBrowse, unmountSheet } from '@/test/movement-picker-fixtures';
+import { expandBrowse, stubSheetHistory, unmountSheet } from '@/test/movement-picker-fixtures';
 
 import {
   addedText,
@@ -54,10 +54,7 @@ import { WorkoutEditorScreen } from '../workout-editor-screen';
 afterEach(cleanup);
 beforeEach(() => {
   push.mockReset();
-  // The sheet pops its history entry on close; in jsdom that popstate lands in the NEXT test and
-  // closes its sheet (sheet.test.tsx stubs it the same way).
-  window.history.replaceState(null, '');
-  vi.spyOn(window.history, 'back').mockImplementation(() => {});
+  stubSheetHistory();
 });
 
 const NEW_ID = '00000000-0000-7000-8000-000000009001';
