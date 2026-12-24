@@ -123,7 +123,7 @@ weight saved before this release states nothing.
      C28), or an added column's kind or unit isn't what that day's sets hold in its slot.
    - **`basis`, `kind` and `isBodyweight` never go inside `values`,** which is also the write's input:
      answers and the day read carry them beside it, as `origins` is, and the write schemas strip them.
-     A typed 0 is the only way to write bodyweight or no weight.
+     A 0 is the only way to type bodyweight or no weight.
    - **Without `weightColumns`** the write is from a page opened before the release. It is answered as
      today, `bad_value` included, never with a new word, and states no basis and no kind.
 3. **What an untouched weight shows and stores** (L2, one function for the page, the writer and the
