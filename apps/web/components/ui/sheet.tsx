@@ -522,8 +522,8 @@ export function Sheet({
             const el = returnFocusTo.current;
             if (el?.isConnected) {
               el.focus();
-              // Radix focuses with `preventScroll: true` (`react-focus-scope@1.3.1:239-245`), so
-              // after a full-screen sheet on a long form the target can be off-screen.
+              // Radix focuses with `preventScroll: true` (`react-focus-scope@1.3.4`, its `focus`
+              // helper), so after a full-screen sheet on a long form the target can be off-screen.
               el.scrollIntoView?.({ block: 'nearest' });
               onReturned?.();
               return;

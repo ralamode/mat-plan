@@ -94,7 +94,7 @@ const dialog = () => screen.getByRole('dialog');
  *  - once the sheet is open, Radix `aria-hidden`s every sibling of the portal, so `getByRole` can no
  *    longer see the trigger at all — the very mechanism criterion 46 relies on;
  *  - Radix returns focus from `FocusScope`'s cleanup behind a `setTimeout(0)`
- *    (`react-focus-scope@1.3.1:106-118`), so an assertion made synchronously after the click reads
+ *    (`react-focus-scope@1.3.4`, its unmount cleanup), so an assertion made synchronously after the click reads
  *    the state before the handler ran.
  */
 function openAndCapture() {

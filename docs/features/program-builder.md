@@ -488,6 +488,7 @@ flowchart LR
       retry is still said, since it answers the parent's tap, the retry naming where its button
       is. A newer move silences any held answer. The reload after a Move back runs at once, so an
       open Move a day lists the days as they are now.
+      How Radix returns focus was read at `@radix-ui/react-focus-scope` 1.3.4: re-read it on a bump.
     - **The button acts on the move it was made for** (`run` closes over it, with a `clientId`
       minted once per move); an answer that lands after a newer move refreshes and says nothing.
       **No Move back after a Move back**: its line names the day it left instead.
