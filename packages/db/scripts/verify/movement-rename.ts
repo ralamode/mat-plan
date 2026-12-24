@@ -279,9 +279,9 @@ async function verifyNamesTaken(): Promise<void> {
 
     // An item never blocks itself: these two names read the same and have different slugs.
     const own = await item(tx, scope, 'Porch push ups');
-    assert.equal(
-      (await rename(tx, scope, own, 'Porch push ups', 'Porch pushups')).ok,
-      true,
+    assert.deepEqual(
+      await rename(tx, scope, own, 'Porch push ups', 'Porch pushups'),
+      { ok: true, publicId: own, name: 'Porch pushups', previousName: 'Porch push ups' },
       'MOV-1: an item can take a name that reads as its own',
     );
 
