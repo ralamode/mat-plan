@@ -98,7 +98,7 @@ someone be put on it.
 
 **What stands:** a marker of its own; archive filters lists and never history, dueness or export
 (Decision 4); the slug and the name stay taken; the staged panel with one **Archive**; the past
-byte-identical; the 360px layout.
+byte-identical; the 360px layout, less Move… if S6 drops it.
 
 ## Goal
 
@@ -695,7 +695,7 @@ RETIRE-1 adds none of its own.
 
 **Semantics and focus.**
 
-⚠️ _Amended 2026-12-24: Amendment 1, point 1._ After **Archive**, focus has no Undo to go to; S6's UX pass picks its place.
+⚠️ _Amended 2026-12-24: Amendment 1, points 1 and 2._ After **Archive**, focus has no Undo to go to; S6's UX pass picks its place.
 
 - Every repeated control names its subject: `"Archive {program}…"`, `"Move {athlete}"`,
   `aria-label="Take off {athlete} from {program}"` (label-in-name: it starts with the visible text),

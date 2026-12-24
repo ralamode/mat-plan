@@ -98,7 +98,7 @@ minutes.
 - **† A later program edit does not drop it.** The ended day was captured before that edit, and the
   capture still lists the row. This keeps § Delta 2026-11-30's third rule for an ended day, against
   a program edit. A move is not captured, so one that arrived first can leave the set with no
-  workout that day (`not_started`). That case, and today, stay `API-1`'s decision.
+  workout that day (`not_scheduled` for a ✓, `not_started` for a forgotten set). That case, and today, stay `API-1`'s decision.
 - **† A correction, a delete or a restore is never refused because the day is old.** On a settled day
   its success carries `dayFinal: true`. A restore after the 30 days answers `expired`, judged from the
   day in the token.
