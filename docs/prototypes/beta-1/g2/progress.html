@@ -1,0 +1,2378 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Beta 1 gate 2, S4 and S5: Progress, Last time and the note</title>
+    <style>
+      /* Tokens mirror apps/web/app/globals.css (light and dark). No network: system fonts only. */
+      :root {
+        --background: oklch(1 0 0);
+        --foreground: oklch(0.145 0 0);
+        --card: oklch(1 0 0);
+        --primary: oklch(0.205 0 0);
+        --primary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.97 0 0);
+        --muted-foreground: oklch(0.54 0 0);
+        --accent: oklch(0.97 0 0);
+        --done: oklch(0.52 0.14 150);
+        --done-foreground: oklch(1 0 0);
+        --done-surface: oklch(0.96 0.04 150);
+        --done-muted-foreground: oklch(0.5 0.02 150);
+        --band: oklch(0.965 0 0);
+        --border: oklch(0.922 0 0);
+        --input: oklch(0.922 0 0);
+        --ring: oklch(0.556 0 0);
+        /* Prototype-only, as in ../index.html: a control edge that clears 3:1, and the review bar's surfaces. */
+        --edge: oklch(0.6 0 0);
+        --chart-line: oklch(0.556 0 0); /* --chart-2 */
+        --stage: oklch(0.955 0 0);
+        --note: oklch(0.97 0.035 85);
+        --note-foreground: oklch(0.38 0.07 70);
+        --radius: 0.625rem;
+        --font:
+          ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+          sans-serif;
+      }
+      :root[data-theme='dark'] {
+        --background: oklch(0.145 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --done: oklch(0.75 0.15 150);
+        --done-foreground: oklch(0.205 0 0);
+        --done-surface: oklch(0.3 0.05 150);
+        --done-muted-foreground: oklch(0.708 0 0);
+        --band: oklch(0.22 0 0);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.708 0 0);
+        --edge: oklch(0.62 0 0);
+        --chart-line: oklch(0.556 0 0); /* --chart-2 */
+        --stage: oklch(0.1 0 0);
+        --note: oklch(0.28 0.035 85);
+        --note-foreground: oklch(0.88 0.06 85);
+        color-scheme: dark;
+      }
+      /* "Text 200%" in the bar doubles the root size: the app's rem-based layout follows, the bar (px) does not. */
+      :root[data-text='200'] {
+        font-size: 200%;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      html {
+        font-family: var(--font);
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        background: var(--stage);
+        color: var(--foreground);
+        line-height: 1.5;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ul,
+      ol,
+      dl,
+      dd,
+      fieldset,
+      legend {
+        margin: 0;
+        padding: 0;
+      }
+      ul,
+      ol {
+        list-style: none;
+      }
+      fieldset {
+        border: 0;
+        min-width: 0;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      a {
+        color: inherit;
+      }
+      :focus-visible {
+        outline: 3px solid var(--ring);
+        outline-offset: 2px;
+      }
+      @media (forced-colors: active) {
+        :focus-visible {
+          outline: 3px solid Highlight;
+        }
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .wrap {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      /* ── the review bar: prototype chrome, not the app; sized in px so "Text 200%" leaves it alone ── */
+      .bar {
+        flex: none;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: flex-end;
+        padding: 8px 12px;
+        background: var(--background);
+        border-bottom: 1px solid var(--border);
+        font-size: 14px;
+      }
+      .bar label {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--muted-foreground);
+        min-width: 0;
+      }
+      .bar .pick {
+        flex: 1 1 260px;
+      }
+      .bar select,
+      .bar .btn {
+        min-height: 44px;
+        font-size: 14px;
+        border-radius: 10px;
+      }
+      .bar select {
+        width: 100%;
+        background: var(--background);
+        border: 1px solid var(--edge);
+        padding: 0 8px;
+      }
+      .bar .btn {
+        padding: 0 12px;
+        border: 1px solid var(--edge);
+        background: var(--background);
+        font-weight: 500;
+      }
+      .bar .btn[aria-pressed='true'] {
+        background: var(--foreground);
+        color: var(--background);
+      }
+      .bar .why {
+        flex-basis: 100%;
+        background: var(--note);
+        color: var(--note-foreground);
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-size: 14px;
+        overflow-wrap: anywhere;
+      }
+
+      .stage {
+        flex: 1;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        padding: 12px 0;
+      }
+      .frame {
+        container: app / inline-size;
+        width: 100%;
+        background: var(--background);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        overflow: hidden;
+        min-height: 640px;
+      }
+      .frame.fit {
+        border-radius: 0;
+        border-width: 1px 0;
+      }
+
+      /* ── the app shell: one centred column; a 16rem rail when there is room (design.md) ── */
+      .shell {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .rail {
+        display: none;
+      }
+      .page {
+        width: 100%;
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 2rem 1rem 3rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+      }
+      /* PAGE_GUTTER_CLASS: 0.5rem at or below 20rem (globals.css, the narrow: variant). */
+      @container app (max-width: 20rem) {
+        .page {
+          padding-left: 0.5rem;
+          padding-right: 0.5rem;
+        }
+      }
+      @container app (min-width: 64rem) {
+        .shell.with-rail {
+          grid-template-columns: 16rem minmax(0, 1fr);
+        }
+        .shell.with-rail .rail {
+          display: block;
+          border-right: 1px solid var(--border);
+          padding: 2rem 0.75rem;
+        }
+        .shell.with-rail .page {
+          margin: 0;
+          padding-left: 2rem;
+        }
+        .only-narrow {
+          display: none !important;
+        }
+      }
+      .rail ul {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .railrow {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-height: 44px;
+        padding: 8px 16px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+      .railrow[aria-current] {
+        border: 2px solid var(--foreground);
+        padding: 7px 15px;
+      }
+
+      h1 {
+        font-size: 1.875rem;
+        line-height: 1.2;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+        overflow-wrap: anywhere;
+      }
+      h2 {
+        font-size: 1.125rem;
+        font-weight: 600;
+        line-height: 1.4;
+      }
+      h3 {
+        font-size: 1.25rem;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      h1:focus,
+      h2:focus,
+      p:focus {
+        outline: none;
+      }
+      h1:focus-visible,
+      h2:focus-visible,
+      p:focus-visible {
+        outline: 3px solid var(--ring);
+        outline-offset: 4px;
+        border-radius: 4px;
+      }
+      .muted {
+        color: var(--muted-foreground);
+      }
+      .sm {
+        font-size: 0.875rem;
+      }
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      .stack-1 {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+      }
+
+      /* links and buttons: 44px both ways (AX1) */
+      .navlink {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        min-width: 44px;
+        width: fit-content;
+        font-size: 0.875rem;
+        font-weight: 500;
+        text-underline-offset: 4px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        min-width: 44px;
+        padding: 0.5rem 1rem;
+        border-radius: var(--radius);
+        border: 1px solid transparent;
+        font-weight: 500;
+        text-align: center;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+      .btn.primary {
+        background: var(--primary);
+        color: var(--primary-foreground);
+      }
+      .btn.outline {
+        background: var(--background);
+        border-color: var(--edge);
+      }
+      .btn.ghost {
+        background: transparent;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      @media (forced-colors: active) {
+        .btn {
+          border: 1px solid ButtonText;
+        }
+      }
+      /* Stacked, never a row: the widest pair at 320px with 200% text does not fit side by side. */
+      .actions {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.5rem;
+      }
+      @container app (min-width: 40rem) {
+        .actions {
+          flex-direction: row;
+          flex-wrap: wrap;
+          align-items: center;
+        }
+      }
+
+      .notice {
+        background: var(--muted);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 0.75rem 1rem;
+        overflow-wrap: anywhere;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--edge);
+        border-radius: 0.875rem;
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+
+      /* ── Home: the picker tiles (profile-tile.tsx) ── */
+      .tiles {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      .tile {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        min-height: 6rem;
+        padding: 1rem 1.25rem;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 0.875rem;
+        text-decoration: none;
+      }
+      .tile:hover {
+        border-color: var(--edge);
+      }
+      .avatar {
+        flex: none;
+        width: 3.5rem;
+        height: 3.5rem;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--primary);
+        color: var(--primary-foreground);
+        font-size: 1.5rem;
+        font-weight: 600;
+      }
+      @media (forced-colors: active) {
+        .avatar,
+        .tile {
+          border: 1px solid CanvasText;
+        }
+      }
+      .tile-text {
+        display: flex;
+        flex-direction: column;
+        gap: 0.125rem;
+        min-width: 0;
+      }
+      .tile-name {
+        font-size: 1.125rem;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+      }
+      .tile-line {
+        font-size: 0.875rem;
+        color: var(--muted-foreground);
+        overflow-wrap: anywhere;
+      }
+      /* At or below 20rem (320px, or up to 640px with 200% text) the avatar sits above the text:
+         beside it the text column is 62px at 320px with 200% text (UX panel, a11y P1-1). */
+      @container app (max-width: 20rem) {
+        .tile {
+          flex-direction: column;
+          align-items: flex-start;
+          gap: 0.5rem;
+          padding: 0.75rem;
+        }
+        .avatar {
+          width: 2.5rem;
+          height: 2.5rem;
+          font-size: 1.125rem;
+        }
+      }
+      .tile-add {
+        display: flex;
+        align-items: center;
+        min-height: 3.5rem;
+        padding: 0.75rem 1.25rem;
+        border: 1px dashed var(--edge);
+        border-radius: 0.875rem;
+        text-decoration: none;
+        font-weight: 500;
+      }
+      .navrows {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      .navrow {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        min-height: 44px;
+        padding: 0.5rem 1rem;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        text-decoration: none;
+        font-size: 0.875rem;
+        font-weight: 500;
+      }
+
+      /* ── Today: header, switcher, day nav (simplified from the day page) ── */
+      .switcher {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        min-width: 44px;
+        padding: 0 0.875rem;
+        border: 1px solid var(--edge);
+        border-radius: 999px;
+        font-size: 0.875rem;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+      .chip[aria-current] {
+        border: 2px solid var(--foreground);
+        font-weight: 600;
+      }
+      .daynav {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .daynav .day {
+        text-align: center;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+      }
+      .daynav .arrow {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        text-decoration: none;
+        font-size: 1.25rem;
+      }
+      .daynav .arrow[aria-disabled='true'] {
+        opacity: 0.45;
+      }
+
+      /* ── the streak (new in S1) ── */
+      .streak {
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: 1.25rem;
+        row-gap: 0.25rem;
+        align-items: baseline;
+      }
+      .streak div {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.375rem;
+        align-items: baseline;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .streak dt {
+        flex: none;
+        color: var(--muted-foreground);
+        font-size: 0.875rem;
+      }
+      .streak .now dd {
+        font-size: 1.25rem;
+        line-height: 1.3;
+        font-weight: 600;
+      }
+      .streak .now dd .qual {
+        font-size: 0.875rem;
+        font-weight: 400;
+        color: var(--muted-foreground);
+      }
+      .streak .best dd {
+        font-size: 0.875rem;
+      }
+      .open-note {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        align-items: flex-start;
+      }
+
+      /* ── a workout band, simplified: S1 changes nothing inside it ── */
+      .band {
+        background: var(--band);
+        border-top: 1px solid var(--border);
+        border-bottom: 1px solid var(--border);
+        margin: 0 -1rem;
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      @container app (max-width: 20rem) {
+        .band {
+          margin: 0 -0.5rem;
+          padding: 1rem 0.5rem;
+        }
+      }
+      .band .count {
+        font-size: 0.875rem;
+        color: var(--muted-foreground);
+      }
+      .rows {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      .row {
+        background: var(--background);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 0.75rem 1rem;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.25rem 1rem;
+        overflow-wrap: anywhere;
+      }
+      .row.done {
+        background: var(--done-surface);
+        border-color: var(--done);
+      }
+      .row .sets {
+        font-size: 0.875rem;
+        color: var(--muted-foreground);
+      }
+      .row.done .sets {
+        color: var(--done-muted-foreground);
+      }
+      .proto-note {
+        background: var(--note);
+        color: var(--note-foreground);
+        border-radius: 8px;
+        padding: 0.5rem 0.75rem;
+        font-size: 0.875rem;
+      }
+
+      /* ── setup and the zone question ── */
+      .field-label {
+        font-weight: 500;
+      }
+      .field,
+      .page select {
+        background: var(--background);
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        min-height: 44px;
+        padding: 0 0.75rem;
+        font-size: 1rem;
+        width: 100%;
+        min-width: 0;
+      }
+      .hint {
+        font-size: 0.875rem;
+        color: var(--muted-foreground);
+      }
+      .radios {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      .radio {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        min-height: 44px;
+        padding: 0.25rem 0.75rem;
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        cursor: pointer;
+      }
+      .radio input,
+      .check input {
+        width: 1.25rem;
+        height: 1.25rem;
+        margin: 0;
+        flex: none;
+        accent-color: var(--primary);
+      }
+      .check {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        min-height: 44px;
+        padding: 0.625rem 0.75rem;
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+      }
+      .privacy {
+        font-size: 0.875rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+
+      /* ── About, in place of the frame ── */
+      .doc {
+        max-width: 46rem;
+        margin: 0 auto;
+        padding: 24px 16px 48px;
+        background: var(--background);
+        font-size: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .doc h2 {
+        font-size: 20px;
+        margin-top: 8px;
+      }
+      .doc ol,
+      .doc ul {
+        list-style: revert;
+        padding-left: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .doc p,
+      .doc li {
+        max-width: 70ch;
+      }
+
+      /* ── rows that open a page: movements, weigh-ins, Progress ── */
+      .rowlist {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      .openrow {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-height: 3.5rem;
+        padding: 0.5rem 1rem;
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+      .openrow .t {
+        font-weight: 500;
+      }
+
+      /* ── bests ── */
+      .bests {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      .pb {
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--card);
+        padding: 0.75rem 1rem;
+      }
+      .pb dt {
+        font-size: 0.875rem;
+        color: var(--muted-foreground);
+      }
+      .pb .v {
+        font-size: 1.25rem;
+        font-weight: 600;
+        line-height: 1.3;
+        overflow-wrap: anywhere;
+      }
+
+      /* ── one day's sets, on a movement's page and in Last time ── */
+      .day-sets {
+        border-top: 1px solid var(--border);
+        padding-top: 0.5rem;
+      }
+      .day-sets h3 {
+        font-size: 1rem;
+      }
+      .sets-list li {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0 0.75rem;
+        padding: 0.25rem 0;
+        overflow-wrap: anywhere;
+      }
+      .sets-list .n {
+        flex: none;
+        min-width: 3rem;
+        color: var(--muted-foreground);
+        font-size: 0.875rem;
+        line-height: 1.7;
+      }
+
+      /* ── the weigh-in chart: labels are HTML so they grow with the text; only the line is SVG ── */
+      .chart {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr);
+        gap: 0.25rem 0.5rem;
+        margin: 0;
+      }
+      .chart .ys {
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        text-align: right;
+        font-size: 0.75rem;
+        line-height: 1;
+        color: var(--muted-foreground);
+        height: 11rem;
+      }
+      .chart .plot {
+        position: relative;
+        height: 11rem;
+        margin: 0 0.375rem;
+        border-top: 1px solid var(--border);
+        border-bottom: 1px solid var(--edge);
+      }
+      .chart .mid {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 50%;
+        border-top: 1px solid var(--border);
+      }
+      .chart svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        overflow: visible;
+      }
+      .chart polyline {
+        fill: none;
+        stroke: var(--chart-line);
+        stroke-width: 2px;
+        vector-effect: non-scaling-stroke;
+      }
+      .chart .dot {
+        position: absolute;
+        width: 8px;
+        height: 8px;
+        margin: -4px 0 0 -4px;
+        border-radius: 50%;
+        background: var(--chart-line);
+      }
+      .chart .xs {
+        grid-column: 2;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0 0.5rem;
+        font-size: 0.75rem;
+        color: var(--muted-foreground);
+      }
+      @media (forced-colors: active) {
+        .chart polyline {
+          stroke: CanvasText;
+        }
+        .chart .dot {
+          forced-color-adjust: none;
+          background: CanvasText;
+        }
+      }
+
+      /* A table that stacks its cells when there is no room; the roles in the markup keep it a table. */
+      .tbl {
+        width: 100%;
+        border-collapse: collapse;
+        text-align: left;
+      }
+      .tbl th,
+      .tbl td {
+        padding: 0 0.5rem 0 0;
+        border-top: 1px solid var(--border);
+        font-weight: 400;
+        vertical-align: middle;
+        overflow-wrap: anywhere;
+      }
+      .tbl thead th {
+        border-top: 0;
+        padding-bottom: 0.25rem;
+        font-size: 0.875rem;
+        color: var(--muted-foreground);
+      }
+      .tbl .navlink {
+        white-space: nowrap;
+      }
+      @container app (max-width: 20rem) {
+        .tbl thead {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          overflow: hidden;
+          clip-path: inset(50%);
+        }
+        .tbl,
+        .tbl tbody,
+        .tbl tr,
+        .tbl th,
+        .tbl td {
+          display: block;
+        }
+        .tbl tr {
+          border-top: 1px solid var(--border);
+          padding-bottom: 0.5rem;
+        }
+        .tbl th,
+        .tbl td {
+          border-top: 0;
+          padding: 0;
+        }
+        .tbl .navlink {
+          white-space: normal;
+        }
+      }
+
+      /* ── Today's items (simplified from the day page) ── */
+      .item {
+        background: var(--background);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 0.75rem 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+        overflow-wrap: anywhere;
+      }
+      .item h4 {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 600;
+      }
+      .set {
+        border-top: 1px solid var(--border);
+        padding: 0.5rem 0;
+      }
+      .set .fields {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        align-items: flex-end;
+      }
+      .set label {
+        flex: 1 1 4rem;
+        min-width: 0;
+        max-width: 9rem;
+        font-size: 0.875rem;
+        color: var(--muted-foreground);
+      }
+      .set .field {
+        color: var(--foreground);
+        padding: 0 0.5rem;
+      }
+      .set .field::placeholder {
+        color: var(--muted-foreground);
+        opacity: 1;
+      }
+      .tick {
+        flex: none;
+        width: 44px;
+        height: 44px;
+        margin-left: auto;
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        background: var(--muted);
+      }
+      .tick[aria-pressed='true'] {
+        background: var(--done);
+        border-color: var(--done);
+        color: var(--done-foreground);
+      }
+      @media (forced-colors: active) {
+        .tick[aria-pressed='true'] {
+          border-width: 4px;
+        }
+      }
+      .itemacts {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .note-text {
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+      }
+      textarea.field {
+        padding: 0.5rem 0.75rem;
+        min-height: 6rem;
+        resize: vertical;
+        font: inherit;
+        display: block;
+      }
+      .err {
+        border-left: 4px solid var(--foreground);
+        padding-left: 0.75rem;
+      }
+
+      /* ── the sheet: the page behind it is inert; both are clipped to one phone's height ── */
+      .modal {
+        position: relative;
+        height: min(46rem, 96vh);
+        overflow: hidden;
+      }
+      .scrim {
+        position: absolute;
+        inset: 0;
+        background: oklch(0 0 0 / 50%);
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+      }
+      .sheet {
+        width: 100%;
+        max-width: 32rem;
+        max-height: 92%;
+        overflow-y: auto;
+        background: var(--background);
+        border: 1px solid var(--edge);
+        border-radius: 0.875rem 0.875rem 0 0;
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      .sheet > * {
+        flex: none;
+      }
+      @container app (max-width: 20rem) {
+        .item {
+          padding: 0.5rem;
+        }
+        .item .notice {
+          padding: 0.5rem 0;
+          border-width: 1px 0;
+          border-radius: 0;
+          background: transparent;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="bar" aria-label="Prototype review bar">
+      <label class="pick"
+        >State
+        <select id="state"></select>
+      </label>
+      <button type="button" class="btn" data-bar="prev" aria-label="Previous state">‹</button>
+      <button type="button" class="btn" data-bar="next" aria-label="Next state">›</button>
+      <label
+        >Frame
+        <select id="frame-w">
+          <option value="fit">Fit the window</option>
+          <option value="320">320</option>
+          <option value="360" selected>360</option>
+          <option value="390">390</option>
+          <option value="820">820</option>
+          <option value="1280">1280</option>
+        </select>
+      </label>
+      <label
+        >Theme
+        <select id="theme">
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+      <label
+        >Text
+        <select id="text">
+          <option value="100">100%</option>
+          <option value="200">200%</option>
+        </select>
+      </label>
+      <label
+        >Bodyweight on Progress
+        <select id="v-weigh">
+          <option value="link">A link (default)</option>
+          <option value="chart">The chart</option>
+        </select>
+      </label>
+      <label
+        >Bests
+        <select id="v-best">
+          <option value="one">Heaviest (default)</option>
+          <option value="reps">Also most reps at each weight</option>
+        </select>
+      </label>
+      <label
+        >Last time’s note
+        <select id="v-lastnote">
+          <option value="sheet">In the sheet (default)</option>
+          <option value="item">Also on the item</option>
+        </select>
+      </label>
+      <button type="button" class="btn" id="b-about" aria-pressed="false">About</button>
+      <p class="why" id="why"></p>
+    </header>
+    <div class="stage" id="stage">
+      <div class="frame" id="frame"><div id="screen"></div></div>
+    </div>
+    <div class="doc" id="doc" hidden>
+      <h1 tabindex="-1" id="doc-h">About this prototype</h1>
+      <p>
+        Gate 2's slices S4 and S5 add a <strong>Progress</strong> page of plain numbers, a
+        <strong>Last time</strong> sheet on the day page, and a <strong>note</strong> on an item.
+        This page shows those screens for the UX panel and then the maintainer's yes. Spec:
+        <a href="../../../specs/beta-1-g2-three-to-five-groups.md"
+          >beta-1-g2-three-to-five-groups.md</a
+        >
+        (HP2 to HP8, LT1 to LT7, ST15, Delta 1). Plan:
+        <a href="../../../plans/beta1-g2-f0-contract.md">beta1-g2-f0-contract.md</a>, PRs 2 and 11.
+        Every name, date, weight and note is a fixture.
+      </p>
+      <h2>What the plan asked this page to settle</h2>
+      <ul>
+        <li>
+          <strong>A chart line at 3:1 on light.</strong> The line and its dots use
+          <code>--chart-2</code>, which is over 3:1 on the page in both themes.
+          <code>--chart-1</code> is under 2:1 on light, so a line never uses it.
+        </li>
+        <li>
+          <strong>Date fields at 320px with large text.</strong> Progress has none. Dates are chosen
+          with 4 weeks, 3 months or 1 year, then Earlier and Later.
+        </li>
+      </ul>
+      <h2>What the spec settles, shown here</h2>
+      <ul>
+        <li>Bests compare like with like, name their day, and leave an unknown out (HP2, HP3).</li>
+        <li>Each named weigh-in has its own chart and table. No colour, goal or rate (HP5).</li>
+        <li>Every chart has a table with the same values (HP6).</li>
+        <li>A best is on Progress only, never beside a weight field (HP8).</li>
+        <li>
+          Last time follows the movement, not the program, and opening it writes nothing (LT1, LT2).
+        </li>
+        <li>
+          Who can read a note is beside its field before typing. A removed note is erased at once.
+          Notes are never on Progress (LT5 to LT7).
+        </li>
+      </ul>
+      <h2>Needs a decision</h2>
+      <p>The first of each is recommended and shown. The bar has the alternative for 1 to 3.</p>
+      <ol>
+        <li>
+          <strong>Bodyweight on Progress.</strong> Recommended: a link with the last day and no
+          number, because Progress is open on a phone that others can see. Or: the chart itself.
+        </li>
+        <li>
+          <strong>Which bests.</strong> Recommended: the heaviest set, or the longest, or the most
+          reps with no weight. Or: also the most reps at each weight, which is a longer list.
+        </li>
+        <li>
+          <strong>Last time's note.</strong> Recommended: in the Last time sheet only. Or: also on
+          the item on Today, as the accepted Beta 1 prototype drew it, which makes each item taller.
+        </li>
+        <li>
+          <strong>A note on something that is only ticked.</strong> Recommended: give those items
+          the same More button. The accepted prototype gave them none, so they could have no note.
+        </li>
+        <li>
+          <strong>The way in to Progress.</strong> Recommended: one link at the foot of Today. Or: a
+          link under the athlete's name, one scroll nearer but above the workout.
+        </li>
+      </ol>
+      <h2>Not shown here, and whose it is</h2>
+      <ul>
+        <li>The streak calendar and why a day counted: S2.</li>
+        <li>The day page for an earlier day, correcting a set, and Restore: S3.</li>
+        <li>
+          The consistency report is a file inside the group's export, which an owner asks for in
+          Group settings. It has no screen on Progress.
+        </li>
+        <li>The dated privacy notice each adult gets before notes start.</li>
+      </ul>
+    </div>
+    <div class="sr" role="status" aria-live="polite" id="live"></div>
+    <script>
+      'use strict';
+      /* One file, no network, no build. Every name, date, weight and note below is a fixture. */
+
+      const TODAY = '2027-01-12';
+      const fmt = (iso, o) =>
+        new Intl.DateTimeFormat('en-GB', { timeZone: 'UTC', ...o }).format(
+          new Date(`${iso}T00:00:00Z`),
+        );
+      /* "Thursday 7 January"; the year is added when it is not this one. */
+      const long = (iso) =>
+        fmt(iso, {
+          weekday: 'long',
+          day: 'numeric',
+          month: 'long',
+          ...(iso.slice(0, 4) === TODAY.slice(0, 4) ? {} : { year: 'numeric' }),
+        }).replace(',', '');
+      const short = (iso) =>
+        fmt(iso, {
+          day: 'numeric',
+          month: 'short',
+          ...(iso.slice(0, 4) === TODAY.slice(0, 4) ? {} : { year: 'numeric' }),
+        });
+      const addDays = (iso, n) =>
+        new Date(Date.parse(`${iso}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+      const gap = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 864e5);
+      const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+      const A = 'Workout A, Mat strength';
+      const B = 'Workout B, Mat strength';
+      const SUMMER = 'Full body, Summer strength';
+      const LOOSE = 'Added outside a program';
+
+      /* A set: w weight (null: not recorded; 0: no weight), u unit, b what the weight counts,
+         r reps, s seconds, d distance in yards. Newest day first. */
+      const lb = (w, r, b = '') => ({ w, u: 'lb', b, r });
+      const kg = (w, r, b = '') => ({ w, u: 'kg', b, r });
+      const MOVES = [
+        {
+          id: 'squat',
+          name: 'Goblet squat',
+          days: [
+            { on: '2027-01-07', where: A, sets: [lb(50, 8), lb(50, 8), lb(55, 8)] },
+            { on: '2027-01-02', where: LOOSE, sets: [kg(24, 10), kg(24, 8)] },
+            { on: '2026-12-31', where: A, sets: [lb(50, 8), lb(50, 8), lb(50, 6)] },
+            { on: '2026-12-24', where: A, sets: [lb(45, 10), lb(45, 10), lb(45, 8)] },
+            { on: '2026-12-17', where: A, sets: [lb(45, 8), lb(45, 8), lb(45, 8)] },
+            { on: '2026-08-20', where: SUMMER, sets: [lb(40, 10), lb(40, 10)] },
+            { on: '2026-08-13', where: SUMMER, sets: [lb(35, 10), lb(35, 10)] },
+          ],
+        },
+        {
+          id: 'bench',
+          name: 'DB bench press',
+          days: [
+            {
+              on: '2027-01-10',
+              where: LOOSE,
+              sets: [kg(12, 8, ' in each hand'), kg(12, 8, ' in each hand')],
+            },
+            {
+              on: '2027-01-05',
+              where: B,
+              sets: [
+                lb(25, 10, ' in each hand'),
+                lb(25, 9, ' in each hand'),
+                lb(25, 8, ' in each hand'),
+              ],
+            },
+            { on: '2026-08-18', where: SUMMER, sets: [lb(40, 10, '?'), lb(40, 10, '?')] },
+          ],
+        },
+        {
+          id: 'pullup',
+          name: 'Pull-up',
+          days: [
+            { on: '2027-01-08', where: B, sets: [lb(10, 5, ' vest'), lb(0, 7), lb(0, 6)] },
+            { on: '2026-12-29', where: B, sets: [lb(0, 9), lb(0, 7), lb(0, 6)] },
+          ],
+        },
+        {
+          id: 'plank',
+          name: 'Side plank',
+          days: [
+            { on: '2027-01-08', where: B, sets: [{ s: 45 }, { s: 45 }] },
+            { on: '2026-12-29', where: B, sets: [{ s: 45 }, { s: 40 }] },
+          ],
+        },
+        {
+          id: 'sprint',
+          name: 'Sprint',
+          noBest:
+            'Sprint is logged by distance, and distance doesn’t say how fast it was. So no best is shown.',
+          days: [
+            { on: '2027-01-09', where: LOOSE, sets: [{ d: 40 }, { d: 40 }, { d: 40 }, { d: 20 }] },
+          ],
+        },
+        {
+          id: 'hips',
+          name: 'Hip openers',
+          noBest: 'This one is ticked, with no number, so there is no best.',
+          days: [
+            { on: '2027-01-11', where: 'Morning habits, Mat strength', sets: [{ done: true }] },
+            { on: '2027-01-10', where: 'Morning habits, Mat strength', sets: [{ done: true }] },
+          ],
+        },
+      ];
+      MOVES.sort((a, b) => b.days[0].on.localeCompare(a.days[0].on));
+      const DAYS_SHOWN = 4;
+
+      const secs = (s) =>
+        s < 60 ? `${s} seconds` : `${Math.floor(s / 60)} min${s % 60 ? ` ${s % 60} s` : ''}`;
+      const reps = (n) => plural(n, 'rep', 'reps');
+      const weightWords = (x) => `${x.w} ${x.u}${x.b === '?' ? '' : x.b}`;
+      function setWords(x) {
+        if (x.done) return 'Done ✓';
+        if (x.s) return secs(x.s);
+        if (x.d) return `${x.d} yards`;
+        if (x.w === null) return `weight not recorded × ${x.r}`;
+        if (x.w === 0) return `no weight × ${x.r}`;
+        return `${weightWords(x)} × ${x.r}${x.b === '?' ? ' (each hand or total: not recorded)' : ''}`;
+      }
+
+      /* HP2 and HP3: one best per unit and per what the weight counts; an unknown is left out; the
+         earliest wins a tie. Computed from the sets above, so the page cannot disagree with itself. */
+      function bestsOf(m) {
+        const all = [...m.days]
+          .reverse()
+          .flatMap((d) => d.sets.map((x) => ({ ...x, on: d.on, where: d.where })));
+        const left = all.filter((x) => x.b === '?' || x.w === null).length;
+        const known = all.filter((x) => x.b !== '?' && x.w !== null && !x.done);
+        const top = (list, k) => list.reduce((a, x) => (a === null || x[k] > a[k] ? x : a), null);
+        const again = (list, k, t) => list.filter((x) => x[k] === t[k] && x.on !== t.on).length > 0;
+        const out = [];
+        if (m.noBest) return { out, left };
+        const holds = known.filter((x) => x.s);
+        if (holds.length) {
+          const t = top(holds, 's');
+          out.push({ label: 'Longest', value: secs(t.s), set: t, tie: again(holds, 's', t) });
+        }
+        const groups = [...new Set(known.filter((x) => x.w > 0).map((x) => x.u + x.b))];
+        for (const g of groups) {
+          const list = known.filter((x) => x.w > 0 && x.u + x.b === g);
+          const t = top(list, 'w');
+          const label = `Heaviest${groups.length > 1 ? ` in ${t.u}` : ''}`;
+          out.push({ label, value: setWords(t), set: t, tie: again(list, 'w', t) });
+          if ($('#v-best').value === 'reps')
+            for (const w of [...new Set(list.map((x) => x.w))].sort((a, b) => b - a)) {
+              const at = list.filter((x) => x.w === w);
+              const r = top(at, 'r');
+              out.push({
+                label: `Most reps with ${weightWords(r)}`,
+                value: reps(r.r),
+                set: r,
+                tie: again(at, 'r', r),
+              });
+            }
+        }
+        const none = known.filter((x) => x.w === 0);
+        if (none.length) {
+          const t = top(none, 'r');
+          out.push({
+            label: 'Most reps, no weight',
+            value: reps(t.r),
+            set: t,
+            tie: again(none, 'r', t),
+          });
+        }
+        return { out, left };
+      }
+
+      /* Weigh-ins, oldest first: [day, number, unit]. */
+      const W = (rows) => rows.map(([on, n, u = 'lb']) => ({ on, n, u }));
+      const WEIGHT = W([
+        ['2026-02-10', 114.2],
+        ['2026-03-21', 115.0],
+        ['2026-05-02', 115.8],
+        ['2026-06-20', 116.4],
+        ['2026-08-15', 118.0],
+        ['2026-09-26', 119.2],
+        ['2026-10-17', 119.6],
+        ['2026-10-31', 120.4],
+        ['2026-11-14', 119.8],
+        ['2026-11-28', 121.0],
+        ['2026-12-12', 120.6],
+        ['2026-12-19', 120.6],
+        ['2026-12-26', 121.8],
+        ['2027-01-02', 121.2],
+        ['2027-01-09', 121.6],
+      ]);
+      const SERIES = {
+        simple: [{ name: 'Weight', rows: WEIGHT }],
+        named: [
+          { name: 'Weight', rows: WEIGHT },
+          {
+            name: 'Before practice',
+            rows: W([
+              ['2026-12-15', 121.4],
+              ['2026-12-22', 121.8],
+              ['2027-01-05', 122.0],
+            ]),
+          },
+          {
+            name: 'After practice',
+            rows: W([
+              ['2026-12-15', 119.8],
+              ['2027-01-05', 120.2],
+            ]),
+          },
+          { name: 'Before bed', rows: W([['2027-01-04', 122.4]]) },
+        ],
+        units: [
+          {
+            name: 'Weight',
+            rows: WEIGHT.map((x) =>
+              x.on === '2026-12-19'
+                ? { ...x, n: 54.7, u: 'kg' }
+                : x.on === '2026-12-26'
+                  ? { ...x, n: 55.2, u: 'kg' }
+                  : x,
+            ),
+          },
+        ],
+        empty: [{ name: 'Weight', rows: WEIGHT.slice(0, 6) }],
+        never: [],
+      };
+      const RANGES = [
+        ['4w', '4 weeks', 28],
+        ['3m', '3 months', 91],
+        ['1y', '1 year', 365],
+      ];
+      const ROWS_SHOWN = 5;
+
+      const LAST = {
+        squat: {
+          name: 'Goblet squat',
+          on: '2027-01-07',
+          parts: [
+            {
+              where: A,
+              sets: [lb(50, 8), lb(50, 8), lb(55, 8)],
+              note: 'Last set at 55 felt fine. Heels stayed down.',
+            },
+          ],
+        },
+        bench: {
+          name: 'DB bench press',
+          on: '2027-01-10',
+          parts: [{ where: LOOSE, sets: [kg(12, 8, ' in each hand'), kg(12, 8, ' in each hand')] }],
+          skipped:
+            'Today’s field is in lb, so it offers the weight from the last time in lb: 25 lb in each hand, on Tuesday 5 January.',
+        },
+        two: {
+          name: 'Goblet squat',
+          on: '2027-01-07',
+          parts: [
+            {
+              where: A,
+              sets: [lb(50, 8), lb(50, 8), lb(55, 8)],
+              note: 'Last set at 55 felt fine. Heels stayed down.',
+            },
+            { where: LOOSE, sets: [lb(45, 12)] },
+          ],
+        },
+        moved: {
+          name: 'Goblet squat',
+          on: '2026-08-20',
+          parts: [{ where: SUMMER, sets: [lb(40, 10), lb(null, 10)] }],
+        },
+      };
+
+      const NOTE = 'Rack was taken, so used the 50 kettlebell.';
+      const HINT =
+        'Everyone in your group can read, change or remove this, including people who join later.';
+      const NOTES = [
+        [
+          'note-more',
+          'More, open',
+          'more',
+          'The note is reached from More and nowhere else (LT5). A set of this workout is logged, so a note can be kept with it.',
+        ],
+        [
+          'note-blocked',
+          'More, before anything is logged',
+          'blocked',
+          'A note is kept with the workout’s record, so there is nothing to keep it with until a set is ticked (the server’s “not_started”). It says so here, before anyone types.',
+        ],
+        [
+          'note-form',
+          'Writing a note',
+          'form',
+          'Empty and optional. Who can read it is beside the field before typing, with no tap, and the field is described by it (LT5). It doesn’t ask about health. Type something, then Cancel, to see the question about discarding it.',
+        ],
+        [
+          'note-discard',
+          'Cancel with something typed',
+          'discard',
+          'Asked only when something was typed. Keep writing goes back to the field with the text still in it.',
+        ],
+        [
+          'note-failed',
+          'The save failed',
+          'failed',
+          'No connection. What was typed stays, the line says it is not saved, and focus is on the field. The note is online only in this release.',
+        ],
+        [
+          'note-gone',
+          'Refused: the workout has nothing logged now',
+          'gone',
+          'Another phone un-ticked the only set while this was being typed. Same words as before typing, and the text stays.',
+        ],
+        [
+          'note-saved',
+          'Saved',
+          'saved',
+          'The note shows under its item. Focus goes to More, and “Note saved” is announced. No name is shown with it: the app stores none (Delta 1, item 22).',
+        ],
+        [
+          'note-more-has',
+          'More, open, with a note',
+          'more-has',
+          'The same button, and the note can be changed from it.',
+        ],
+        [
+          'note-change',
+          'Changing a note',
+          'change',
+          'The field holds the saved note. The last save wins, whoever made it. Remove is here, away from Save.',
+        ],
+        [
+          'note-remove',
+          'Remove, asked',
+          'remove',
+          'A removed note is erased at once and nobody can restore it (LT7), so it is asked, and the line says so.',
+        ],
+        [
+          'note-removed',
+          'Removed',
+          'removed',
+          'The item is as it was before the note. Focus goes to More, and “Note removed” is announced.',
+        ],
+        [
+          'note-untick',
+          'Un-ticking the workout’s only set',
+          'untick',
+          'With nothing logged, the workout’s record goes and its notes with it. They come back with the first set ticked again (LT7). An un-tick has no dialog, so the item says it.',
+        ],
+      ];
+
+      /* A state is what the screen shows; `why` is the bar's line for the reviewer. */
+      const STATES = [
+        {
+          id: 'progress',
+          group: 'Progress',
+          label: 'Progress',
+          screen: 'progress',
+          why: 'Leo’s Progress, before today’s workout. The streak is S1’s own line. Movements come most recent first; the six here open. Weigh-ins are one tap away with no number on this page (the bar shows the alternative).',
+        },
+        {
+          id: 'progress-find',
+          group: 'Progress',
+          label: 'Progress: no movement found',
+          screen: 'progress',
+          find: 'deadlift',
+          why: 'Find looks only at what this athlete has logged, so an empty answer says that, and how to see them all.',
+        },
+        {
+          id: 'progress-hidden',
+          group: 'Progress',
+          label: 'Progress: counters hidden',
+          screen: 'progress',
+          hidden: true,
+          why: 'No streak number and no calendar mark, in text or in an accessible name (ST15). What was logged stays.',
+        },
+        {
+          id: 'progress-empty',
+          group: 'Progress',
+          label: 'Progress: nothing logged yet',
+          screen: 'progress',
+          empty: true,
+          why: 'A new athlete. It says what will be here and links to today, without urging anyone to train.',
+        },
+        {
+          id: 'mv-squat',
+          group: 'One movement',
+          label: 'Goblet squat: two units',
+          screen: 'move',
+          move: 'squat',
+          why: 'Pounds and kilograms are two bests, never converted (HP2). Each names its day and links there (HP3). Show older adds two more days and puts focus on the first. It spans two programs.',
+        },
+        {
+          id: 'mv-bench',
+          group: 'One movement',
+          label: 'DB bench press: something unknown',
+          screen: 'move',
+          move: 'bench',
+          why: 'Two old sets never said whether 40 lb was in each hand or in total. They are listed as logged and left out of the best, and the page says so (HP2).',
+        },
+        {
+          id: 'mv-pullup',
+          group: 'One movement',
+          label: 'Pull-up: with and without a vest',
+          screen: 'move',
+          move: 'pullup',
+          why: 'With a vest and with no weight are different things, so each has its own best. Band-assisted pull-up is a separate movement in the library.',
+        },
+        {
+          id: 'mv-plank',
+          group: 'One movement',
+          label: 'Side plank: a tie',
+          screen: 'move',
+          move: 'plank',
+          why: '45 seconds on two days. The first one is the best (HP3), and the line says it was matched since.',
+        },
+        {
+          id: 'mv-sprint',
+          group: 'One movement',
+          label: 'Sprint: no best',
+          screen: 'move',
+          move: 'sprint',
+          why: 'Nothing logged says how fast, so no “fastest” is shown, and the page says why (HP3).',
+        },
+        {
+          id: 'mv-hips',
+          group: 'One movement',
+          label: 'Hip openers: ticks only',
+          screen: 'move',
+          move: 'hips',
+          why: 'Something ticked with no number has days, and no best.',
+        },
+        {
+          id: 'weigh',
+          group: 'Weigh-ins',
+          label: 'Weigh-ins',
+          screen: 'weigh',
+          series: 'simple',
+          why: 'One series. The table under the chart has the same values, five at first and the rest one tap away (HP6). Each difference is from the weigh-in before it, in words, with no colour (HP5).',
+        },
+        {
+          id: 'weigh-named',
+          group: 'Weigh-ins',
+          label: 'Weigh-ins: named ones too',
+          screen: 'weigh',
+          series: 'named',
+          why: 'A group that logs Before practice, After practice and Before bed. Each has its own chart and table, never one line through all of them (HP5). One weigh-in alone draws no chart.',
+        },
+        {
+          id: 'weigh-units',
+          group: 'Weigh-ins',
+          label: 'Weigh-ins: two units',
+          screen: 'weigh',
+          series: 'units',
+          why: 'Two were logged in kg. They are listed as logged and not drawn on the lb chart, and no difference crosses the two units (HP5).',
+        },
+        {
+          id: 'weigh-empty',
+          group: 'Weigh-ins',
+          label: 'Weigh-ins: none in these dates',
+          screen: 'weigh',
+          series: 'empty',
+          why: 'The dates shown hold none. It names the last one, with a button that goes to its dates.',
+        },
+        {
+          id: 'weigh-never',
+          group: 'Weigh-ins',
+          label: 'Weigh-ins: never logged',
+          screen: 'weigh',
+          series: 'never',
+          why: 'Nothing logged, and nothing asks for one.',
+        },
+        {
+          id: 'today',
+          group: 'Last time',
+          label: 'Today, with Last time',
+          screen: 'today',
+          why: 'Each item has one Last time button. Side stretch was never logged, so it says so and has no button. DB bench press offers 25 because the last one, in kg, can’t fill a field in lb.',
+        },
+        {
+          id: 'lt',
+          group: 'Last time',
+          label: 'Last time',
+          screen: 'today',
+          sheet: 'squat',
+          from: 'lt-squat',
+          why: 'The latest earlier day with this movement, as logged, with its note. Opening it writes nothing (LT2). It has one link, to that day (LT4). Close and Escape put focus back on the button.',
+        },
+        {
+          id: 'lt-other',
+          group: 'Last time',
+          label: 'Last time: today’s field offers something else',
+          screen: 'today',
+          sheet: 'bench',
+          from: 'lt-bench',
+          why: 'Last time was in kg. The sheet shows it as logged, and one line says where the 25 in today’s field comes from (LT2).',
+        },
+        {
+          id: 'lt-two',
+          group: 'Last time',
+          label: 'Last time: twice on one day',
+          screen: 'today',
+          sheet: 'two',
+          from: 'lt-squat',
+          why: 'Two sessions that day stay apart, each under its own name (LT1).',
+        },
+        {
+          id: 'lt-program',
+          group: 'Last time',
+          label: 'Last time: another program, a weight missing',
+          screen: 'today',
+          sheet: 'moved',
+          from: 'lt-squat',
+          why: 'It follows the movement through a change of program or a new name (LT1). A weight nobody recorded says so; it is never a zero.',
+        },
+        {
+          id: 'lt-loading',
+          group: 'Last time',
+          label: 'Last time: loading',
+          screen: 'today',
+          sheet: 'loading',
+          from: 'lt-squat',
+          why: 'The detail is fetched on the tap, so a slow gym connection shows this first.',
+        },
+        {
+          id: 'lt-failed',
+          group: 'Last time',
+          label: 'Last time: could not load',
+          screen: 'today',
+          sheet: 'failed',
+          from: 'lt-squat',
+          why: 'Nothing about today is lost, and Try again is here.',
+        },
+        ...NOTES.map(([id, label, note, why]) => ({
+          id,
+          group: 'The note',
+          label,
+          screen: 'today',
+          note,
+          why,
+        })),
+        {
+          id: 'clear',
+          group: 'The note',
+          label: 'Clear this day, with a note',
+          screen: 'today',
+          under: 'note-saved',
+          sheet: 'clear',
+          from: 'clear-btn',
+          why: 'The app’s own Clear this day. The new part is the line about the note (LT7). The 30 days are S3’s.',
+        },
+      ];
+
+      const $ = (s) => document.querySelector(s);
+      const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+      let current = 0;
+      /* What a tap changes without leaving the state. */
+      let ui = {};
+      const freshUi = () => ({
+        older: false,
+        range: '3m',
+        back: 0,
+        all: {},
+        draft: '',
+        find: null,
+      });
+
+      const ATHLETES = ['Maya', 'Leo', 'Sam', 'Ava'];
+      const chips = () =>
+        `<nav class="only-narrow" aria-label="Switch athlete"><ul class="switcher">${ATHLETES.map(
+          (n) =>
+            `<li><a class="chip" href="#" data-noop${n === 'Leo' ? ' aria-current="page"' : ''}>${n}</a></li>`,
+        ).join('')}</ul></nav>`;
+      function shell(body) {
+        return `<div class="shell with-rail">
+          <nav class="rail" aria-label="Athletes"><ul>${ATHLETES.map(
+            (n) =>
+              `<li><a class="railrow" href="#" data-noop${n === 'Leo' ? ' aria-current="page"' : ''}>${n}</a></li>`,
+          ).join('')}<li><a class="railrow" href="#" data-noop>Group settings</a></li></ul></nav>
+          <main class="page" id="main">${body}</main>
+        </div>`;
+      }
+      const dayLink = (on, words) =>
+        `<a class="navlink" href="#" data-day="${on}">${esc(words || long(on))}</a>`;
+
+      /* ── Progress ── */
+      function progress(st) {
+        const find = (ui.find ?? st.find ?? '').trim();
+        const found = MOVES.filter((m) => m.name.toLowerCase().includes(find.toLowerCase()));
+        const head = `<header class="stack">
+          <a class="navlink" href="#" data-go="today">← Leo’s today</a>
+          <div class="stack-1"><h1 tabindex="-1" id="page-h">Leo’s progress</h1>
+          <p class="muted">What was logged, in plain numbers.</p></div>
+          ${chips()}
+        </header>`;
+        if (st.empty)
+          return shell(`${head}<p class="notice">Nothing is logged for Leo yet. Each movement and weigh-in shows here once it’s logged on a day.</p>
+            <a class="navlink" href="#" data-go="today">Open today</a>`);
+        const streak = st.hidden
+          ? ''
+          : `<section class="stack" aria-labelledby="s-h"><h2 id="s-h">Streak</h2>
+              <dl class="streak"><div class="now"><dt>Streak</dt><dd>5 days</dd></div><div class="best"><dt>Longest</dt><dd>12 days</dd></div></dl>
+              <p class="proto-note">S1’s line. S2’s calendar goes here.</p></section>`;
+        const list = found.length
+          ? `<ul class="rowlist">${found
+              .map(
+                (m) => `<li><a class="openrow" href="#" data-go="mv-${m.id}">
+                <span class="t">${esc(m.name)}</span>
+                <span class="sm muted">Last on ${esc(long(m.days[0].on))}</span></a></li>`,
+              )
+              .join('')}</ul>`
+          : `<div class="notice stack-1"><p tabindex="-1" id="find-none">Leo hasn’t logged a movement with “${esc(find)}” in its name.</p>
+              <button type="button" class="btn outline" data-find-all>Show all movements</button></div>`;
+        const last = WEIGHT[WEIGHT.length - 1];
+        const weigh =
+          $('#v-weigh').value === 'chart'
+            ? `${chart({ name: 'Weight', rows: WEIGHT }, addDays(TODAY, -90), TODAY)}
+               <a class="navlink" href="#" data-go="weigh">All weigh-ins</a>`
+            : `<a class="openrow" href="#" data-go="weigh"><span class="t">Weigh-ins</span>
+                <span class="sm muted">Last on ${esc(long(last.on))}</span></a>`;
+        return shell(`${head}${streak}
+          <section class="stack" aria-labelledby="m-h"><h2 id="m-h">Movements</h2>
+            <form class="stack-1" id="find-form" role="search" aria-label="Movements">
+              <label class="field-label" for="find">Find a movement</label>
+              <input class="field" id="find" type="search" autocomplete="off" value="${esc(find)}" />
+              <button type="submit" class="btn outline">Find</button>
+            </form>${list}
+          </section>
+          <section class="stack" aria-labelledby="w-h"><h2 id="w-h">Bodyweight</h2>${weigh}</section>`);
+      }
+
+      const setsList = (sets) =>
+        `<ol class="sets-list">${sets
+          .map(
+            (x, i) =>
+              `<li>${x.done ? '' : `<span class="n">Set ${i + 1}</span>`}<span>${esc(setWords(x))}</span></li>`,
+          )
+          .join('')}</ol>`;
+
+      function move(st) {
+        const m = MOVES.find((x) => x.id === st.move);
+        const { out, left } = bestsOf(m);
+        const days = ui.older ? m.days : m.days.slice(0, DAYS_SHOWN);
+        const more = m.days.length - days.length;
+        const best = out.length
+          ? `<dl class="bests">${out
+              .map(
+                (b) => `<div class="pb"><dt>${esc(b.label)}</dt>
+              <dd class="v">${esc(b.value)}</dd>
+              <dd class="sm muted">${esc(b.set.where)}</dd>
+              <dd>${dayLink(b.set.on, `${b.tie ? 'First on ' : ''}${long(b.set.on)}`)}</dd>
+              ${b.tie ? '<dd class="sm muted">Matched since. The first time is shown.</dd>' : ''}</div>`,
+              )
+              .join('')}</dl>`
+          : `<p class="notice">${esc(m.noBest)}</p>`;
+        const leftOut = left
+          ? `<p class="sm muted">${plural(left, 'older set is', 'older sets are')} left out. Nobody recorded whether the weight was in each hand or in total.</p>`
+          : '';
+        return shell(`<header class="stack">
+            <a class="navlink" href="#" data-go="progress">← Leo’s progress</a>
+            <h1 tabindex="-1" id="page-h">${esc(m.name)}</h1>
+          </header>
+          <section class="stack" aria-labelledby="b-h"><h2 id="b-h">${out.length === 1 ? 'Best' : 'Bests'}</h2>${best}${leftOut}</section>
+          <section class="stack" aria-labelledby="d-h"><h2 id="d-h">Every day it was logged</h2>
+            <p class="sm muted">Newest first. To fix a set, open its day.</p>
+            ${days
+              .map(
+                (d, i) => `<section class="day-sets" aria-labelledby="d-${i}">
+                <h3 id="d-${i}">${dayLink(d.on).replace('<a ', `<a id="dl-${i}" `)}</h3>
+                <p class="sm muted">${esc(d.where)}</p>${setsList(d.sets)}</section>`,
+              )
+              .join('')}
+            ${more > 0 ? '<button type="button" class="btn outline" data-older>Show older</button>' : m.days.length > DAYS_SHOWN ? '<p class="sm muted">That is all of them.</p>' : ''}
+          </section>`);
+      }
+
+      /* ── Weigh-ins ── */
+      const num = (n) => n.toFixed(1);
+      function chart(s, from, to) {
+        const inRange = s.rows.filter((x) => x.on >= from && x.on <= to);
+        const unit = 'lb';
+        const pts = inRange.filter((x) => x.u === unit);
+        if (pts.length < 2) return '';
+        const vals = pts.map((x) => x.n);
+        /* At least 10 lb tall, so an ordinary day-to-day change never looks like a cliff. */
+        const mid = (Math.min(...vals) + Math.max(...vals)) / 2;
+        const half = Math.max(5, Math.ceil((Math.max(...vals) - Math.min(...vals)) / 2) + 1);
+        const lo = Math.round(mid) - half;
+        const hi = Math.round(mid) + half;
+        const span = gap(to, from);
+        const x = (p) => (gap(p.on, from) / span) * 100;
+        const y = (p) => ((hi - p.n) / (hi - lo)) * 100;
+        const name = `${s.name}, ${long(from)} to ${long(to)}. ${plural(pts.length, 'weigh-in', 'weigh-ins')} in ${unit}. The table has the same numbers.`;
+        return `<div class="stack-1"><div class="chart" role="img" aria-label="${esc(name)}">
+            <div class="ys"><span>${hi} ${unit}</span><span>${(hi + lo) / 2}</span><span>${lo}</span></div>
+            <div class="plot"><span class="mid"></span>
+              <svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false"><polyline points="${pts.map((p) => `${x(p).toFixed(2)},${y(p).toFixed(2)}`).join(' ')}" /></svg>
+              ${pts.map((p) => `<span class="dot" style="left:${x(p).toFixed(2)}%;top:${y(p).toFixed(2)}%"></span>`).join('')}
+            </div>
+            <div class="xs"><span>${short(from)}</span><span>${short(to)}</span></div>
+          </div>
+          <p class="sm muted">Each dot is a weigh-in. The scale runs from ${lo} to ${hi} ${unit}, not from zero.</p></div>`;
+      }
+      function since(rows, i) {
+        const before = rows[i - 1];
+        if (!before) return 'first weigh-in';
+        if (before.u !== rows[i].u) return `the one before is in ${before.u}`;
+        const d = Math.round((rows[i].n - before.n) * 10) / 10;
+        return d === 0 ? 'the same' : `${num(Math.abs(d))} ${rows[i].u} ${d > 0 ? 'more' : 'less'}`;
+      }
+      function seriesTable(s, k, from, to) {
+        const rows = s.rows
+          .map((r, i) => ({ ...r, since: since(s.rows, i) }))
+          .filter((r) => r.on >= from && r.on <= to)
+          .reverse();
+        const shown = ui.all[k] ? rows : rows.slice(0, ROWS_SHOWN);
+        return `<table class="tbl" role="table"><caption class="sr">${esc(s.name)}, newest first</caption>
+            <thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Day</th><th role="columnheader" scope="col">Weight</th><th role="columnheader" scope="col">From the one before</th></tr></thead>
+            <tbody role="rowgroup">${shown
+              .map(
+                (
+                  r,
+                  i,
+                ) => `<tr role="row"><th role="rowheader" scope="row">${dayLink(r.on, short(r.on)).replace('<a ', `<a id="wr-${k}-${i}" `)}</th>
+                <td role="cell">${num(r.n)} ${r.u}</td><td role="cell" class="sm muted">${esc(r.since)}</td></tr>`,
+              )
+              .join('')}</tbody></table>
+          ${rows.length > shown.length ? `<button type="button" class="btn outline" data-all="${k}">Show all ${rows.length}<span class="sr"> of ${esc(s.name)}</span></button>` : ''}`;
+      }
+      function weigh(st) {
+        const len = RANGES.find(([id]) => id === ui.range)[2];
+        const to = addDays(TODAY, -ui.back * len);
+        const from = addDays(to, -len + 1);
+        const series = SERIES[st.series];
+        const head = `<header class="stack">
+            <a class="navlink" href="#" data-go="progress">← Leo’s progress</a>
+            <h1 tabindex="-1" id="page-h">Weigh-ins</h1></header>`;
+        if (!series.length)
+          return shell(`${head}<p class="notice">No weigh-ins are logged for Leo.</p>`);
+        const all = series.flatMap((s) => s.rows);
+        const has = all.some((r) => r.on >= from && r.on <= to);
+        const earlier = all.some((r) => r.on < from);
+        const controls = `<nav class="stack-1" aria-label="Dates shown">
+            <ul class="switcher">${RANGES.map(
+              ([id, words]) =>
+                `<li><a class="chip" href="#" id="r-${id}" data-range="${id}"${id === ui.range ? ' aria-current="true"' : ''}>${words}</a></li>`,
+            ).join('')}</ul>
+            <p id="range-now" tabindex="-1">${esc(long(from))} to ${esc(long(to))}</p>
+            <ul class="switcher">
+              ${earlier ? '<li><a class="chip" href="#" data-shift="1">‹ Earlier</a></li>' : ''}
+              ${ui.back ? '<li><a class="chip" href="#" data-shift="-1">Later ›</a></li>' : ''}
+            </ul></nav>`;
+        if (!has) {
+          const prev = [...all].reverse().find((r) => r.on < from);
+          return shell(`${head}${controls}<div class="notice stack-1"><p>No weigh-ins in these dates.${prev ? ` The last one before them is on ${esc(long(prev.on))}.` : ''}</p>
+            ${prev ? `<button type="button" class="btn outline" data-jump="${prev.on}">Show those dates</button>` : ''}</div>`);
+        }
+        const blocks = series
+          .map((s, k) => {
+            const rows = s.rows.filter((r) => r.on >= from && r.on <= to);
+            if (!rows.length) return '';
+            const other = rows.filter((r) => r.u !== 'lb').length;
+            return `<section class="stack" aria-labelledby="ws-${k}"><h2 id="ws-${k}">${esc(s.name)}</h2>
+              ${chart(s, from, to)}
+              ${other ? `<p class="sm muted">${plural(other, 'weigh-in is', 'weigh-ins are')} in kg, so ${other === 1 ? 'it is' : 'they are'} in the table and not on this chart.</p>` : ''}
+              ${seriesTable(s, k, from, to)}</section>`;
+          })
+          .join('');
+        return shell(`${head}${controls}${blocks}`);
+      }
+
+      /* ── Today ── */
+      function setRow(item, i, o) {
+        const field = (label, value, offered, hint) =>
+          `<label><span>${label}</span><input class="field" inputmode="decimal" autocomplete="off" aria-label="${esc(item)} set ${i}, ${label}"${value ? ` value="${value}"` : ''}${offered ? ` placeholder="${offered}"` : ''}${hint ? ` aria-describedby="${hint}"` : ''} /></label>`;
+        return `<li class="set stack-1"><p class="sm">Set ${i} <span class="muted">Previous: ${esc(o.prev)}</span></p>
+          <div class="fields">${o.fields.map(([l, v, f]) => field(l, v, f, o.hint)).join('')}
+          <button type="button" class="tick" aria-pressed="${!!o.logged}" aria-label="Log ${esc(item)} set ${i}"${o.id ? ` id="${o.id}"` : ''} data-tick>✓</button></div></li>`;
+      }
+      const UNDER = 'Tick a set in this workout first. A note is kept with what was logged.';
+      const typed = (id) => ui.draft || (id === 'change' ? NOTE : id === 'form' ? '' : NOTE);
+
+      function noteBlock(mode) {
+        const shown = `<div class="stack-1" id="note-shown"><p class="sm muted">Note</p><p class="note-text">${esc(ui.saved || NOTE)}</p></div>`;
+        const panel = (inner) =>
+          `<div class="stack-1" id="more-panel" role="group" aria-label="More for Goblet squat">${inner}</div>`;
+        if (mode === 'more' || mode === 'more-has')
+          return `${mode === 'more-has' ? shown : ''}${panel(`<button type="button" class="btn outline" id="note-open" data-note="${mode === 'more' ? 'note-form' : 'note-change'}">${mode === 'more' ? 'Add a note' : 'Change the note'}</button>
+            <p class="proto-note">G1b’s “Add another weight” sits here too.</p>`)}`;
+        if (mode === 'blocked')
+          return panel(`<p class="sm"><strong>Add a note:</strong> ${esc(UNDER)}</p>`);
+        if (mode === 'saved') return shown;
+        if (mode === 'untick')
+          return `<p class="notice" id="untick-line">Nothing is logged in this workout now, so its note is hidden. Tick a set and it comes back.</p>`;
+        if (['form', 'failed', 'gone', 'change', 'discard'].includes(mode)) {
+          const err =
+            mode === 'failed'
+              ? 'Not saved. What you typed is still here. Check the connection and try again.'
+              : mode === 'gone'
+                ? `Not saved. ${UNDER} What you typed is still here.`
+                : '';
+          const had = mode === 'change' || ui.changing;
+          return `<form class="stack-1" id="note-form">
+              <label class="field-label" for="note">Note for Goblet squat, today (optional)</label>
+              <textarea class="field" id="note" maxlength="500" aria-describedby="note-hint${err ? ' note-err' : ''}">${esc(typed(mode))}</textarea>
+              <p class="hint" id="note-hint">${esc(HINT)}</p>
+              ${err ? `<p class="err" id="note-err">${esc(err)}</p>` : ''}
+              ${
+                mode === 'discard'
+                  ? `<div class="notice stack-1"><p id="discard-q" tabindex="-1">Discard what you typed?</p>
+                    <div class="actions"><button type="button" class="btn primary" data-keep>Keep writing</button><button type="button" class="btn outline" data-discard>Discard</button></div></div>`
+                  : `<div class="actions"><button type="submit" class="btn primary">Save note</button><button type="button" class="btn outline" data-note-cancel>Cancel</button>${had ? '<button type="button" class="btn ghost" id="note-remove-btn" data-note="note-remove">Remove note</button>' : ''}</div>`
+              }
+            </form>`;
+        }
+        if (mode === 'remove')
+          return `${shown}<div class="notice stack-1"><p id="remove-q" tabindex="-1">Remove this note? It’s erased at once, for everyone, and can’t be brought back.</p>
+            <div class="actions"><button type="button" class="btn primary" data-note-removed>Remove note</button><button type="button" class="btn outline" data-note-keep>Keep it</button></div></div>`;
+        return '';
+      }
+
+      function item({ id, name, rx, rows, last, lastNote, hint, extra, open, more }) {
+        return `<li class="item"><div class="stack-1"><h4>${esc(name)}</h4><p class="sm muted">${esc(rx)}</p></div>
+          <ol>${rows}</ol>${hint || ''}
+          ${lastNote && $('#v-lastnote').value === 'item' ? `<p class="sm"><span class="muted">Note last time:</span> ${esc(lastNote)}</p>` : ''}
+          <div class="itemacts">
+            ${last ? `<button type="button" class="btn outline" id="lt-${id}" aria-haspopup="dialog" aria-label="Last time for ${esc(name)}" data-go="${last}">Last time</button>` : '<p class="sm muted">Not logged before.</p>'}
+            <button type="button" class="btn outline" id="more-${id}" aria-label="More for ${esc(name)}" ${more ? `aria-expanded="${!!open}" data-more` : 'aria-expanded="false" data-noop'}>More</button>
+          </div>${extra || ''}</li>`;
+      }
+
+      function today(st) {
+        const mode = st.note || '';
+        const started = !['blocked', 'untick'].includes(mode);
+        const squat = item({
+          id: 'squat',
+          name: 'Goblet squat',
+          rx: '3 × 8',
+          last: 'lt',
+          lastNote: LAST.squat.parts[0].note,
+          more: true,
+          open: ['more', 'more-has', 'blocked'].includes(mode),
+          rows:
+            setRow('Goblet squat', 1, {
+              prev: '50 lb × 8',
+              logged: started,
+              id: 'tick-1',
+              hint: started ? '' : 'sq-hint',
+              fields: started
+                ? [
+                    ['lb', '50'],
+                    ['Reps', '8'],
+                  ]
+                : [
+                    ['lb', '', '50'],
+                    ['Reps', '', '8'],
+                  ],
+            }) +
+            setRow('Goblet squat', 2, {
+              prev: '50 lb × 8',
+              hint: 'sq-hint',
+              fields: [
+                ['lb', '', '50'],
+                ['Reps', '', '8'],
+              ],
+            }) +
+            setRow('Goblet squat', 3, {
+              prev: '55 lb × 8',
+              hint: 'sq-hint',
+              fields: [
+                ['lb', '', '50'],
+                ['Reps', '', '8'],
+              ],
+            }),
+          hint: `<p class="hint" id="sq-hint">${started ? 'Sets 2–3 copy set 1 (50 lb × 8). Change any that differ.' : 'Set 1 offers last time’s weight. Sets 2–3 copy set 1.'}</p>`,
+          extra: noteBlock(mode),
+        });
+        const bench = item({
+          id: 'bench',
+          name: 'DB bench press',
+          rx: '2 × 10, lb in each hand',
+          last: 'lt-other',
+          rows:
+            setRow('DB bench press', 1, {
+              prev: '12 kg in each hand × 8',
+              hint: 'be-hint',
+              fields: [
+                ['lb each', '', '25'],
+                ['Reps', '', '10'],
+              ],
+            }) +
+            setRow('DB bench press', 2, {
+              prev: '12 kg in each hand × 8',
+              hint: 'be-hint',
+              fields: [
+                ['lb each', '', '25'],
+                ['Reps', '', '10'],
+              ],
+            }),
+          hint: '<p class="hint" id="be-hint">25 lb is from Tuesday 5 January, the last time in lb.</p>',
+        });
+        const side = item({
+          id: 'side',
+          name: 'Side stretch',
+          rx: '1 × 30 seconds',
+          rows: setRow('Side stretch', 1, { prev: 'none', fields: [['Sec', '', '30']] }),
+        });
+        return shell(`<header class="stack">
+            <a class="navlink" href="#" data-noop>← All athletes</a>
+            <h1 tabindex="-1" id="page-h">Leo</h1>${chips()}
+            <p class="day">Today, ${esc(long(TODAY))}</p>
+          </header>
+          <section class="band" aria-labelledby="wo-h">
+            <h2 id="wo-h">Workouts</h2>
+            <h3>Workout A</h3>
+            <ul class="rowlist">${squat}${bench}${side}</ul>
+            <p class="proto-note">Simplified: the fields and ✓s are drawn, not wired. Un-tick set 1 after saving a note to see what happens to it.</p>
+          </section>
+          <ul class="rowlist">
+            <li><a class="openrow" href="#" data-go="progress"><span class="t">Leo’s progress</span></a></li>
+            ${started ? '<li><button type="button" class="btn outline" id="clear-btn" aria-haspopup="dialog" data-go="clear">Clear this day</button></li>' : ''}
+          </ul>`);
+      }
+
+      /* ── the sheet ── */
+      function sheet(st) {
+        const wrap = (title, body, label) =>
+          `<div class="scrim"><div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-h">
+            <h2 id="sheet-h" tabindex="-1">${title}</h2>${body}
+            <button type="button" class="btn outline" data-close>${label || 'Close'}</button></div></div>`;
+        if (st.sheet === 'clear')
+          return wrap(
+            'Clear this day?',
+            `<p>This removes what’s logged for Leo today:</p>
+             <ul class="stack-1"><li>Workout A: 1 set</li>${behind().note === 'saved' ? '<li>1 note. It goes with the workout, and comes back if you restore the day.</li>' : ''}</ul>
+             <p class="sm muted">You can restore it for 30 days. After that it’s erased${behind().note === 'saved' ? ', the note too' : ''}.</p>
+             <button type="button" class="btn primary" data-close>Clear day</button>`,
+            'Cancel',
+          );
+        if (st.sheet === 'loading')
+          return wrap(
+            'Last time',
+            '<p>Goblet squat</p><p class="muted" role="status">Loading…</p>',
+          );
+        if (st.sheet === 'failed')
+          return wrap(
+            'Last time',
+            `<p>Goblet squat</p><p class="err">Couldn’t load. Check the connection and try again. Nothing on today changed.</p>
+             <button type="button" class="btn primary" data-go="lt">Try again</button>`,
+          );
+        const l = LAST[st.sheet];
+        const ago = gap(TODAY, l.on);
+        return wrap(
+          'Last time',
+          `<div><p><strong>${esc(l.name)}</strong></p><p>${esc(long(l.on))}, ${plural(ago, 'day', 'days')} ago</p></div>
+           ${l.parts
+             .map(
+               (
+                 p,
+                 i,
+               ) => `<section class="day-sets" aria-labelledby="p-${i}"><h3 id="p-${i}">${esc(p.where)}</h3>${setsList(p.sets)}
+             ${p.note ? `<p class="sm muted">Note that day</p><p class="note-text">${esc(p.note)}</p>` : ''}</section>`,
+             )
+             .join('')}
+           ${l.skipped ? `<p class="notice">${esc(l.skipped)}</p>` : ''}
+           ${dayLink(l.on, 'Open that day')}`,
+        );
+      }
+
+      /* ── wiring ── */
+      function render(focusTarget) {
+        const st = STATES[current];
+        $('#state').value = st.id;
+        $('#why').textContent = st.why;
+        const screen = $('#screen');
+        const page = { progress, move, weigh, today }[st.screen](st.sheet ? behind() : st);
+        screen.className = st.sheet ? 'modal' : '';
+        screen.innerHTML = st.sheet ? `<div inert>${page}</div>${sheet(st)}` : page;
+        if (focusTarget) document.getElementById(focusTarget)?.focus();
+      }
+      let sayTimer;
+      function say(text) {
+        clearTimeout(sayTimer);
+        $('#live').textContent = '';
+        sayTimer = setTimeout(() => ($('#live').textContent = text), 50);
+      }
+      function go(id, focusTarget, keep) {
+        current = STATES.findIndex((s) => s.id === id);
+        ui = keep ? ui : freshUi();
+        render(focusTarget || (STATES[current].sheet ? 'sheet-h' : 'page-h'));
+      }
+      /* Close goes back to the Today the sheet opened from, with focus on the button that opened it. */
+      let under = null;
+      const behind = () => STATES.find((s) => s.id === (under || STATES[current].under || 'today'));
+      function closeSheet() {
+        go(behind().id, STATES[current].from, true);
+      }
+      const NOTE_FOCUS = {
+        'note-form': 'note',
+        'note-change': 'note',
+        'note-discard': 'discard-q',
+        'note-remove': 'remove-q',
+      };
+
+      document.addEventListener('click', (e) => {
+        const on = (sel) => e.target.closest(sel);
+        const bar = on('[data-bar]');
+        if (bar) {
+          current =
+            (current + (bar.dataset.bar === 'next' ? 1 : STATES.length - 1)) % STATES.length;
+          ui = freshUi();
+          under = null;
+          return render();
+        }
+        const a = on('a[href="#"]');
+        if (a) e.preventDefault();
+        if (on('[data-noop]')) return;
+        let t;
+        if ((t = on('[data-day]')))
+          return say(`Prototype: this opens ${long(t.dataset.day)}, S3’s day page.`);
+        if (on('[data-close]')) return closeSheet();
+        if (on('[data-older]')) {
+          ui.older = true;
+          render(`dl-${DAYS_SHOWN}`);
+          return say('Older days added.');
+        }
+        if ((t = on('[data-all]'))) {
+          ui.all[t.dataset.all] = true;
+          return render(`wr-${t.dataset.all}-${ROWS_SHOWN}`);
+        }
+        if ((t = on('[data-range]'))) {
+          ui.range = t.dataset.range;
+          ui.back = 0;
+          render(`r-${ui.range}`);
+          return say($('#range-now').textContent);
+        }
+        if ((t = on('[data-shift]'))) {
+          ui.back += Number(t.dataset.shift);
+          return render('range-now');
+        }
+        if ((t = on('[data-jump]'))) {
+          const len = RANGES.find(([id]) => id === ui.range)[2];
+          ui.back = Math.floor(gap(TODAY, t.dataset.jump) / len);
+          return render('range-now');
+        }
+        if (on('[data-find-all]')) {
+          ui.find = '';
+          return render('find');
+        }
+        if (on('[data-more]')) {
+          const mode = STATES[current].note;
+          if (mode === 'more') return go('today', 'more-squat');
+          if (mode === 'saved') return go('note-more-has', 'more-squat', true);
+          if (mode === 'more-has') return go('note-saved', 'more-squat', true);
+          if (mode === 'blocked' || ['form', 'change', 'failed', 'gone', 'discard'].includes(mode))
+            return;
+          return go(mode === 'untick' ? 'note-blocked' : 'note-more', 'more-squat');
+        }
+        if ((t = on('[data-note]'))) return go(t.dataset.note, NOTE_FOCUS[t.dataset.note], true);
+        if (on('[data-note-cancel]')) {
+          const changing = STATES[current].note === 'change' || ui.changing;
+          const was = changing ? ui.saved || NOTE : '';
+          ui.draft = $('#note').value;
+          if (ui.draft === was || !ui.draft.trim())
+            return go(changing ? 'note-saved' : 'today', 'more-squat');
+          ui.changing = changing;
+          return go('note-discard', 'discard-q', true);
+        }
+        if (on('[data-keep]')) return go(ui.changing ? 'note-change' : 'note-form', 'note', true);
+        if (on('[data-discard]')) return go(ui.changing ? 'note-saved' : 'today', 'more-squat');
+        if (on('[data-note-removed]')) {
+          go('note-removed', 'more-squat');
+          return say('Note removed.');
+        }
+        if (on('[data-note-keep]')) return go('note-saved', 'more-squat', true);
+        if ((t = on('[data-tick]'))) {
+          if (t.id !== 'tick-1') return;
+          const mode = STATES[current].note;
+          if (mode === 'saved') {
+            go('note-untick', 'tick-1', true);
+            return say(`Set 1 un-checked. ${$('#untick-line').textContent}`);
+          }
+          if (mode === 'untick') {
+            go('note-saved', 'tick-1', true);
+            return say('Set 1 logged. The note is back.');
+          }
+          return;
+        }
+        if ((t = on('[data-go]'))) {
+          const next = STATES.find((s) => s.id === t.dataset.go);
+          const cur = STATES[current];
+          if (next.sheet && !cur.sheet) under = cur.id;
+          go(next.id, null, !!next.sheet);
+        }
+      });
+      document.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (e.target.id === 'find-form') {
+          ui.find = $('#find').value;
+          render('find');
+          const n = MOVES.filter((m) =>
+            m.name.toLowerCase().includes(ui.find.trim().toLowerCase()),
+          ).length;
+          return say(n ? plural(n, 'movement', 'movements') : $('#find-none').textContent);
+        }
+        if (e.target.id === 'note-form') {
+          const text = $('#note').value.trim();
+          if (!text) {
+            const words =
+              STATES[current].note === 'change'
+                ? 'The note is empty. To take it away, use Remove note.'
+                : 'Write something first, or Cancel.';
+            $('#note-err')?.remove();
+            $('#note-hint').insertAdjacentHTML(
+              'afterend',
+              `<p class="err" id="note-err">${words}</p>`,
+            );
+            $('#note').setAttribute('aria-describedby', 'note-hint note-err');
+            $('#note').focus();
+            return say(words);
+          }
+          ui.saved = text;
+          ui.draft = '';
+          go('note-saved', 'more-squat', true);
+          say('Note saved for Goblet squat.');
+        }
+      });
+      document.addEventListener('keydown', (e) => {
+        const box = $('.sheet');
+        if (!box) return;
+        if (e.key === 'Escape') return closeSheet();
+        if (e.key !== 'Tab') return;
+        const stops = [...box.querySelectorAll('a, button')];
+        const at = stops.indexOf(document.activeElement);
+        if (e.shiftKey ? at <= 0 : at === stops.length - 1) {
+          e.preventDefault();
+          stops[e.shiftKey ? stops.length - 1 : 0].focus();
+        }
+      });
+      function buildStateList() {
+        const groups = [...new Set(STATES.map((s) => s.group))];
+        $('#state').innerHTML = groups
+          .map(
+            (g) =>
+              `<optgroup label="${g}">${STATES.filter((s) => s.group === g)
+                .map((s) => `<option value="${s.id}">${esc(s.label)}</option>`)
+                .join('')}</optgroup>`,
+          )
+          .join('');
+      }
+      function applyFrame() {
+        const w = $('#frame-w').value;
+        const frame = $('#frame');
+        frame.classList.toggle('fit', w === 'fit');
+        frame.style.width = w === 'fit' ? '100%' : `${w}px`;
+        frame.style.maxWidth = w === 'fit' ? '100%' : 'none';
+      }
+      const VARIANTS = ['v-weigh', 'v-best', 'v-lastnote'];
+      document.addEventListener('change', (e) => {
+        const t = e.target;
+        if (t.id === 'state') {
+          current = STATES.findIndex((s) => s.id === t.value);
+          ui = freshUi();
+          under = null;
+          render();
+        }
+        if (t.id === 'frame-w') applyFrame();
+        if (t.id === 'theme') document.documentElement.dataset.theme = t.value;
+        if (t.id === 'text') document.documentElement.dataset.text = t.value;
+        if (VARIANTS.includes(t.id)) render();
+      });
+      $('#b-about').addEventListener('click', () => {
+        const open = $('#b-about').getAttribute('aria-pressed') !== 'true';
+        $('#b-about').setAttribute('aria-pressed', String(open));
+        $('#doc').hidden = !open;
+        $('#stage').hidden = open;
+        if (open) $('#doc-h').focus();
+      });
+
+      /* ?state=<id>&w=<width>&theme=dark&text=200&v-weigh=chart opens a state directly (the AX1 check uses it). */
+      const q = new URLSearchParams(location.search);
+      buildStateList();
+      for (const [key, id] of [
+        ['w', 'frame-w'],
+        ['theme', 'theme'],
+        ['text', 'text'],
+        ...VARIANTS.map((v) => [v, v]),
+      ])
+        if (q.get(key)) $(`#${id}`).value = q.get(key);
+      document.documentElement.dataset.theme = $('#theme').value;
+      document.documentElement.dataset.text = $('#text').value;
+      current = Math.max(
+        0,
+        STATES.findIndex((s) => s.id === q.get('state')),
+      );
+      ui = freshUi();
+      applyFrame();
+      render();
+    </script>
+  </body>
+</html>
