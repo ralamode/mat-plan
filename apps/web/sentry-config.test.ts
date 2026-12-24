@@ -64,7 +64,8 @@ describe('the Sentry route manifest', () => {
       .filter((dir) => existsSync(dir))
       .flatMap((dir) => readdirSync(dir));
     expect(files).toContain('next.config.ts');
-    // Any extension, or a folder: Next and Sentry resolve both names without one.
+    // Any extension, or a folder: Next resolves `instrumentation-client` without one.
+    // `sentry.client.config` is Sentry's older name for it, read only by webpack builds.
     const startUp = /^(instrumentation-client|sentry\.client\.config)(\.|$)/;
     expect(files.filter((file) => startUp.test(file))).toEqual([]);
     const { default: config } = await import('./next.config');
