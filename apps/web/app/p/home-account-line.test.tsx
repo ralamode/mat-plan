@@ -81,9 +81,10 @@ async function home(next: Partial<typeof world>) {
     { configured: true, address: null, state: 'none', athletes: [], eligible: false },
     next,
   );
-  render(await ProfilePickerPage());
+  const view = render(await ProfilePickerPage());
   const signOut = screen.getByRole('button', { name: SIGN_OUT_COPY.action });
   return {
+    view,
     line: document.getElementById(SIGNED_IN_AS_ID),
     describedBy: signOut.getAttribute('aria-describedby'),
   };
@@ -156,6 +157,7 @@ describe('Home shows household setup only to an invited adult with no group', ()
     expect(headings()).toEqual([ONBOARDING_COPY.setup.heading]);
     expect(screen.getByRole('button', { name: ONBOARDING_COPY.setup.create })).toBeTruthy();
     expect(page()).not.toContain(NO_HOUSEHOLD_COPY.subhead);
+    expect(page()).not.toContain(NO_HOUSEHOLD_COPY.what);
     expect(document.querySelectorAll(`#${SIGNED_IN_AS_ID}`)).toHaveLength(1);
     const signOut = screen.getByRole('button', { name: SIGN_OUT_COPY.action });
     expect(line?.parentElement?.contains(signOut)).toBe(true);
@@ -175,6 +177,27 @@ describe('Home shows household setup only to an invited adult with no group', ()
       name: HOUSEHOLD_DEFAULT_NAME,
       audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
     });
+  });
+
+  it('a refresh of Home keeps the typed name, and Create still sends the first clientId', async () => {
+    setupHouseholdAction.mockResolvedValue({ ok: false, reason: SETUP_PUBLIC_REFUSAL.retry });
+    const { view } = await home({ address: LIVE_ADDRESS, eligible: true });
+    fireEvent.change(screen.getByRole('textbox', { name: ONBOARDING_COPY.setup.nameLabel }), {
+      target: { value: 'Home team' },
+    });
+    tickAndCreate();
+    await screen.findByRole('group', { name: ONBOARDING_COPY.setup.retry });
+
+    // The server renders Home again and mints another id; the mounted screen keeps its own.
+    view.rerender(await ProfilePickerPage());
+    fireEvent.click(screen.getByRole('button', { name: ONBOARDING_COPY.setup.create }));
+    expect(setupHouseholdAction).toHaveBeenCalledTimes(2);
+    const [first, second] = setupHouseholdAction.mock.calls.map(([input]) =>
+      setupHouseholdSchema.parse(input),
+    );
+    expect(first?.name).toBe('Home team');
+    expect(second).toEqual(first);
+    await screen.findByRole('group', { name: ONBOARDING_COPY.setup.retryAgain(2) });
   });
 
   it('after a refused clientId, the next load of Home sends a new one', async () => {
@@ -203,6 +226,7 @@ describe('Home shows household setup only to an invited adult with no group', ()
   it('no group and no eligible invitation: the no-group state, with no setup form', async () => {
     await home({ address: LIVE_ADDRESS });
     expect(headings()).toEqual([NO_HOUSEHOLD_COPY.heading]);
+    expect(page()).toContain(NO_HOUSEHOLD_COPY.what);
     expect(screen.queryByRole('button', { name: ONBOARDING_COPY.setup.create })).toBeNull();
     expect((await generateMetadata()).title).toBe(NO_HOUSEHOLD_COPY.heading);
   });
