@@ -73,6 +73,13 @@ const send = () => {
   if (!box().checked) fireEvent.click(box());
   fireEvent.click(submit());
 };
+/** `send`, with the answer, its render and its focus move all done on return. */
+const sendAndSettle = async () => {
+  if (!box().checked) fireEvent.click(box());
+  await act(async () => {
+    fireEvent.click(submit());
+  });
+};
 const answering = (result: SetupResult) => () => Promise.resolve(result);
 const describedBy = (el: HTMLElement) =>
   (el.getAttribute('aria-describedby') ?? '')
@@ -235,9 +242,8 @@ describe('SetupScreen', () => {
     try {
       mount(() => Promise.resolve(SETUP_RESULTS.retry));
       fireEvent.change(field(), { target: { value: 'Home team' } });
-      send();
-      const shown = await findCallout();
-      await waitFor(() => expect(document.activeElement).toBe(shown));
+      await sendAndSettle();
+      expect(document.activeElement).toBe(callout());
     } finally {
       vi.unstubAllGlobals();
     }
@@ -246,20 +252,20 @@ describe('SetupScreen', () => {
   it('a second retry in a row moves focus back to the callout', async () => {
     mount(() => Promise.resolve(SETUP_RESULTS.retry));
     fireEvent.change(field(), { target: { value: 'Home team' } });
-    send();
-    await waitFor(() => expect(document.activeElement).toBe(callout()));
+    await sendAndSettle();
+    expect(document.activeElement).toBe(callout());
     field().focus();
-    send();
-    await waitFor(() => expect(document.activeElement).toBe(callout(COPY.retryAgain(2))));
+    await sendAndSettle();
+    expect(document.activeElement).toBe(callout(COPY.retryAgain(2)));
   });
 
   it('retry shows the callout, focuses it, keeps the name, and resends the same clientId', async () => {
     let answer: SetupResult = SETUP_RESULTS.retry;
     const { setupHousehold } = mount(() => Promise.resolve(answer));
     fireEvent.change(field(), { target: { value: 'Home team' } });
-    send();
-    const shown = await findCallout();
-    await waitFor(() => expect(document.activeElement).toBe(shown));
+    await sendAndSettle();
+    const shown = callout();
+    expect(document.activeElement).toBe(shown);
     expect(shown.getAttribute('tabindex')).toBe('-1');
     expect(field()).toHaveProperty('value', 'Home team');
     expect(submit().hasAttribute('aria-disabled')).toBe(false);
@@ -276,9 +282,8 @@ describe('SetupScreen', () => {
 
   it('a rejected action (a lost response) behaves as retry', async () => {
     mount(() => Promise.reject(new Error('network')));
-    send();
-    const shown = await findCallout();
-    await waitFor(() => expect(document.activeElement).toBe(shown));
+    await sendAndSettle();
+    expect(document.activeElement).toBe(callout());
     expect(replace).not.toHaveBeenCalled();
   });
 
