@@ -763,15 +763,15 @@
       <label
         >Zone question on Home
         <select id="v-card">
-          <option value="above">Above the tiles (default)</option>
-          <option value="below">Below the tiles</option>
-          <option value="line">One line above the tiles</option>
+          <option value="line">One line that opens it (decided)</option>
+          <option value="above">In full above the tiles</option>
+          <option value="below">In full below the tiles</option>
         </select>
       </label>
       <label
         >Zone at setup
         <select id="v-setup">
-          <option value="list">A filled-in list (default)</option>
+          <option value="list">A filled-in list (decided)</option>
           <option value="question">The question, Yes picked</option>
         </select>
       </label>
@@ -792,7 +792,8 @@
         >
         (§ The verdict, § The training day, AX1 and AX7). Plan:
         <a href="../../../plans/beta1-g2-f0-contract.md">beta1-g2-f0-contract.md</a>, PRs 2 and 11.
-        Round 3, after three UX lenses and their re-check. Every name, date and time is a fixture.
+        Three UX lenses reviewed it, and the maintainer approved it on 2026-12-24. Every name, date
+        and time is a fixture.
       </p>
       <h2>What the spec settles, shown here</h2>
       <ul>
@@ -819,8 +820,11 @@
         </li>
         <li>No screen urges training on a rest day (ST19).</li>
       </ul>
-      <h2>Choices this page makes that the spec leaves open</h2>
-      <p>Each is the default shown. Two have their alternatives in the bar.</p>
+      <h2>Choices the spec left open, now decided</h2>
+      <p>
+        The maintainer agreed to all twelve as described here. For two of them the bar still shows
+        the alternatives that were not chosen.
+      </p>
       <ol>
         <li>
           <strong>Where the number sits.</strong> On today's page, below the date and above the
@@ -854,16 +858,15 @@
           is saved to, not only streaks.
         </li>
         <li>
-          <strong>Home's question sits above the tiles.</strong> Streaks start only once it is
-          answered. The cost: a teen opening the app on a parent's phone meets it first, and may
-          answer it. Alternatives in the bar: below the tiles, or one line above them that opens the
-          question. The interaction lens prefers the one line, which leaves the tiles on the first
-          screen.
+          <strong>Home asks in one line above the tiles,</strong> with a Confirm time zone button
+          that opens the full question in the same place. The first athletes' tiles stay on the
+          first screen, and a teen opening the app on a parent's phone sees one line, not a question
+          with a Yes to tap. Not chosen, in the bar: the full question above the tiles, or below
+          them.
         </li>
         <li>
           <strong>"Not now" leaves one line and a Confirm time zone button,</strong> and says that
-          streaks stay off until it is answered. The full question is back on the next visit, as the
-          spec says (TD5).
+          streaks stay off until it is answered. The line that asks is back on the next visit (TD5).
         </li>
         <li>
           <strong>Today never asks it.</strong> It says why there is no streak and where the answer
@@ -882,27 +885,15 @@
           sets for a group that existed before S1, or tomorrow for one made after it.
         </li>
       </ol>
-      <h2>Needs a decision</h2>
-      <ol>
-        <li>
-          <strong>A wrong first zone cannot be changed in the app during S1.</strong> Changing a
-          zone is S2's, behind a sign-in (D21), and in S1 the zone already decides every saved date.
-          These screens say to write to us from Help, but an operator has no way to change a zone
-          yet, so that line is only true once one exists.
-          <ul>
-            <li>
-              <strong>Recommended:</strong> an operator correction, ready before the zone question
-              ships. It covers every group, at any time. Dates already saved stay as they are.
-            </li>
-            <li>
-              <strong>Could be added:</strong> an Admin may answer the question again until the
-              group's streaks start. The second answer replaces the first with no sign-in, which is
-              a spec Delta to D21. It helps a group that existed before S1. A new group's streaks
-              start at the next midnight, so it helps those very little.
-            </li>
-          </ul>
-        </li>
-      </ol>
+      <h2>Decided: a wrong first zone</h2>
+      <p>
+        Changing a zone in the app is S2's, behind a sign-in (D21), and in S1 the zone already
+        decides every saved date. So
+        <strong>an operator correction is built before the zone question ships</strong>, which is
+        what makes "write to us from Help" on these screens true. It covers every group, at any
+        time. Dates already saved stay as they are. An Admin cannot answer the question a second
+        time in the app for now.
+      </p>
       <h2>Not shown here, and whose it is</h2>
       <ul>
         <li>
@@ -1065,10 +1056,18 @@
         {
           id: 'home-ask',
           group: 'Home',
-          label: 'Home: the zone question, an Admin',
+          label: 'Home: the zone not confirmed, an Admin',
           screen: 'home',
           zone: 'ask',
-          why: 'A group that existed before S1, zone not yet confirmed. Nobody is tracked, so no tile shows a streak. The suggestion comes from this phone. The bar’s “Zone question on Home” switch shows the alternatives.',
+          why: 'A group that existed before S1, zone not yet confirmed. Nobody is tracked, so no tile shows a streak. One line asks, so the first tiles stay on the first screen; its button opens the question. The bar’s “Zone question on Home” switch shows the alternatives not chosen.',
+        },
+        {
+          id: 'home-question',
+          group: 'Home',
+          label: 'Home: the zone question, opened',
+          screen: 'home',
+          zone: 'question',
+          why: 'After Confirm time zone. Focus moves to the question’s heading. The suggestion comes from this phone.',
         },
         {
           id: 'home-pick',
@@ -1092,7 +1091,7 @@
           label: 'Home: after Not now',
           screen: 'home',
           zone: 'notnow',
-          why: 'One line stays until the zone is confirmed, with a button that opens the question again. The full question is back on the next visit (TD5). Focus moves to this line and it is announced.',
+          why: 'One line stays until the zone is confirmed, with a button that opens the question again. The line that asks is back on the next visit (TD5). Focus moves to this line and it is announced.',
         },
         {
           id: 'home-member',
@@ -1289,12 +1288,12 @@
           group: 'Setup',
           label: 'Setup: the time zone',
           screen: 'setup',
-          why: 'Setup fills the zone in from this phone, so a name and a tick are still all it needs. Creating the group stores the zone; streaks start the next day. The bar’s “Zone at setup” switch shows the question form.',
+          why: 'Setup fills the zone in from this phone, so a name and a tick are still all it needs. Creating the group stores the zone; streaks start the next day. The bar’s “Zone at setup” switch shows the question form, which was not chosen.',
         },
         {
           id: 'setup-pick',
           group: 'Setup',
-          label: 'Setup: the question form, Pick another',
+          label: 'Setup: the question form (not chosen), Pick another',
           screen: 'setup',
           form: 'question',
           pick: true,
@@ -1306,7 +1305,6 @@
       const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
       let current = 0;
       let lastAnswer = SUGGESTED;
-      let cardOpen = false;
 
       const startLine = (st) =>
         st.start === 'new'
@@ -1335,13 +1333,13 @@
       /* ── the zone question on Home ── */
       function zoneBlock(st) {
         const oneLine = $('#v-card').value === 'line';
-        if (st.zone === 'ask' && oneLine && !cardOpen)
+        if (st.zone === 'ask' && oneLine)
           return `<section class="card" aria-labelledby="zone-h">
             <h2 id="zone-h" tabindex="-1">Group time zone</h2>
             <p>Confirm the group’s time zone to start streaks.</p>
             <div class="actions"><button type="button" class="btn outline" data-open-card>Confirm time zone</button></div>
           </section>`;
-        if (st.zone === 'ask')
+        if (st.zone === 'ask' || st.zone === 'question')
           return `<section class="card" aria-labelledby="zone-h" aria-describedby="zone-q">
             <h2 id="zone-h" tabindex="-1">Group time zone</h2>
             <p id="zone-q">${esc(QUESTION)}</p>
@@ -1612,7 +1610,6 @@
 
       function go(id, focusTarget, said) {
         current = STATES.findIndex((s) => s.id === id);
-        cardOpen = false;
         render(focusTarget);
         if (said) say(said);
       }
@@ -1643,7 +1640,6 @@
         if (bar) {
           current =
             (current + (bar.dataset.bar === 'next' ? 1 : STATES.length - 1)) % STATES.length;
-          cardOpen = false;
           render();
           return;
         }
@@ -1652,15 +1648,11 @@
           return;
         }
         if (e.target.closest('[data-open-card]')) {
-          current = STATES.findIndex((s) => s.id === 'home-ask');
-          cardOpen = true;
-          render('zone-h');
+          go('home-question', 'zone-h');
           return;
         }
         if (e.target.closest('[data-cancel]')) {
-          go('home-ask', 'zone-pick-btn');
-          cardOpen = true;
-          render('zone-pick-btn');
+          go('home-question', 'zone-pick-btn');
           return;
         }
         const t = e.target.closest('[data-go]');
@@ -1688,7 +1680,6 @@
           document.getElementById(`${t.id}-now`).textContent = thereNow(t.value);
         if (t.id === 'state') {
           current = STATES.findIndex((s) => s.id === t.value);
-          cardOpen = false;
           render();
         }
         if (t.id === 'frame-w') applyFrame();
@@ -1704,7 +1695,7 @@
         if (open) $('#doc-h').focus();
       });
 
-      /* ?state=<id>&w=<width>&theme=dark&text=200&card=below|line&setup=question opens a state directly (the AX1 check uses it). */
+      /* ?state=<id>&w=<width>&theme=dark&text=200&card=above|below&setup=question opens a state directly (the AX1 check uses it). */
       const q = new URLSearchParams(location.search);
       buildStateList();
       if (q.get('w')) $('#frame-w').value = q.get('w');
