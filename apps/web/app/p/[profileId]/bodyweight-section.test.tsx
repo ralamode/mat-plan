@@ -282,7 +282,7 @@ describe('BodyweightSection — its states', () => {
     expect(screen.getByText(BODYWEIGHT_COPY.several(rows.map(shown)))).toBeTruthy();
   });
 
-  it('duplicates → one "ask the group’s admin" line, and NO Change control', () => {
+  it('duplicates → one "ask a group admin" line, and NO Change control', () => {
     for (const writable of [true, false]) {
       for (const rows of [
         [weight(84.5, 'a'), weight(84.5, 'b')], // the double submit
@@ -1537,15 +1537,15 @@ describe('BodyweightSection — one weight folds to one line (FAM-1 12c-iii)', (
 describe('BODYWEIGHT_COPY.duplicates — its wording per case', () => {
   it('the same value repeated: "twice"/"N times", the extra(s) can’t be removed in the app yet', () => {
     expect(BODYWEIGHT_COPY.duplicates(['84.5 lb', '84.5 lb'])).toBe(
-      'Logged twice — the extra can’t be removed in the app yet; ask the group’s admin, or write to us (Group settings → Help).',
+      'Logged twice — the extra can’t be removed in the app yet; ask a group admin, or write to us (Group settings → Help).',
     );
     expect(BODYWEIGHT_COPY.duplicates(['84.5 lb', '84.5 lb', '84.5 lb'])).toBe(
-      'Logged 3 times — the extras can’t be removed in the app yet; ask the group’s admin, or write to us (Group settings → Help).',
+      'Logged 3 times — the extras can’t be removed in the app yet; ask a group admin, or write to us (Group settings → Help).',
     );
   });
   it('different values: asks which is right, never "remove the extra"', () => {
     const differ =
-      'The weights differ — ask the group’s admin which is right, or write to us (Group settings → Help); it can’t be fixed in the app yet.';
+      'The weights differ — ask a group admin which is right, or write to us (Group settings → Help); it can’t be fixed in the app yet.';
     expect(BODYWEIGHT_COPY.duplicates(['84.5 lb', '845 lb'])).toBe(differ);
     expect(BODYWEIGHT_COPY.duplicates(['84.5 lb', '84.5 lb', '845 lb'])).toBe(differ);
   });

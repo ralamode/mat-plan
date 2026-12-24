@@ -364,6 +364,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     ungrouped cards are keyed in one list (`flatMap` in `workout-card.tsx`), a superset's box by its group.
     ⚠️ Except a pair that loses one: the other moves out of the box and is remounted. Nothing is announced: the
     focused button says it. The region keeps the bare name in both states.
+    **A removed item is keyed by the logged entries it has held this visit, never by its movement**
+    (`removedSoFar`): one movement can be removed twice in a day, and two items on one key kept the day from
+    opening. Un-ticking its first set must not change its key.
     **Bodyweight and Life** (PR 2) fold through `CollapsibleSection`, which keys itself on athlete
     and day (the page does not remount on a change of day): Bodyweight with exactly one weight,
     Life with every shown item logged, on a writable day. Their busy is `useSectionBusy`: the amend
@@ -616,7 +619,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       measures, and runs a failed ✓, Remove then Undo, and a closed day with `1012.5` written into
       its logged cells, one with the other weight unit's code (`1012.5 kg` under a lb column) (a CSS probe: no reachable
       closed day holds one; board day-page-11), re-counted after the measurement. Each state is measured only
-      once React has hydrated it (its internal `__reactFiber$` key on every control and cell). The
+      once React has hydrated it (its internal `__reactFiber$` key on every control and cell;
+      `expectHydrated` in `e2e/contexts.ts`, shared with the setup screens' spec). The
       failed ✓, the copied sets' ✓, Add an extra, Remove and Undo tap again until their effect
       shows, and a step that hangs fails after 17s, so the other states are still reported. ⚠️ Not reached: the line after a move (no
       Move day control on the preview until the move integration).

@@ -220,8 +220,17 @@ test('the Copy dialog meets the a11y bar at 360px', async ({ page }) => {
     true,
   );
   await resizeTo(page, { width: 195, height: 422 });
-  const [a2, c2] = [await action.boundingBox(), await cancel.boundingBox()];
-  expect(a2 && c2 && c2.y >= a2.y + a2.height, 'Cancel sits under the action at 195px').toBe(true);
+  // Polled: on the visual viewport's resize event the sheet shortens and, below 480px of height, its
+  // footer stops being pinned. That can land between the two reads.
+  await expect
+    .poll(
+      async () => {
+        const [a2, c2] = [await action.boundingBox(), await cancel.boundingBox()];
+        return !!a2 && !!c2 && c2.y >= a2.y + a2.height;
+      },
+      { message: 'Cancel sits under the action at 195px' },
+    )
+    .toBe(true);
   await expectNoOverflowWithin(dialog, 'Copy dialog at 195px');
   // The days: three columns at 195px (a 163px grid) and at 180px (200% text on a 360px phone: a
   // 148px grid, exactly 9.25rem, so three 44px boxes, the tightest), two at 176px (144px); four
@@ -326,7 +335,7 @@ test('Move a day meets the a11y bar at 360px: its rows and its sheet (Beta 1 spe
   expect(n && t && t.y >= n.y + n.height, 'Move a day sits under the name at 360px').toBe(true);
   await expectNoHorizontalOverflow(page, 'Who’s on it with Move a day');
   // At 200% zoom on a 390px phone (195 CSS px) the two buttons wrap rather than overflow.
-  await page.setViewportSize({ width: 195, height: 422 });
+  await resizeTo(page, { width: 195, height: 422 });
   await expectNoHorizontalOverflow(page, 'Who’s on it with Move a day at 195px');
   await page.setViewportSize(NARROW_VIEWPORT);
 
@@ -411,7 +420,7 @@ test('the bar with Move back meets the a11y bar at 360px and 195px (Beta 1 spec 
   await expectNoAxeViolations(page, 'the bar with Move back');
   await expectTapTargets(page, 'the bar with Move back');
   await expectNoHorizontalOverflow(page, 'the bar with Move back');
-  let [l, b] = [await line.boundingBox(), await back.boundingBox()];
+  const [l, b] = [await line.boundingBox(), await back.boundingBox()];
   expect(l && b && b.x >= l.x + l.width && b.y < l.y + l.height, 'Move back beside the line').toBe(
     true,
   );
@@ -421,10 +430,18 @@ test('the bar with Move back meets the a11y bar at 360px and 195px (Beta 1 spec 
   );
 
   // 200% zoom on a 390px phone: the button stacks under the line, and the bar grows over nothing.
-  await page.setViewportSize({ width: 195, height: 422 });
+  await resizeTo(page, { width: 195, height: 422 });
   await expectNoHorizontalOverflow(page, 'the bar with Move back at 195px');
-  [l, b] = [await line.boundingBox(), await back.boundingBox()];
-  expect(l && b && b.y >= l.y + l.height - 1, 'Move back under the line at 195px').toBe(true);
+  // Polled: the bar moves up with the page's bottom edge, and it can move between the two reads.
+  await expect
+    .poll(
+      async () => {
+        const [l2, b2] = [await line.boundingBox(), await back.boundingBox()];
+        return !!l2 && !!b2 && b2.y >= l2.y + l2.height - 1;
+      },
+      { message: 'Move back under the line at 195px' },
+    )
+    .toBe(true);
   await expect(trigger).toBeFocused();
   await expect
     .poll(
