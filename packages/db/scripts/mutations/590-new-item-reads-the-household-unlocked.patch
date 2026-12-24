@@ -1,7 +1,7 @@
-diff --git a/packages/db/src/writers/household-items.ts b/packages/db/src/writers/household-items.ts
-index 8a169e8ec..94a52716e 100644
---- a/packages/db/src/writers/household-items.ts
-+++ b/packages/db/src/writers/household-items.ts
+diff --git a/packages/db/src/writers/program/household-items.ts b/packages/db/src/writers/program/household-items.ts
+index 77bdd9430..fcc6ba1ec 100644
+--- a/packages/db/src/writers/program/household-items.ts
++++ b/packages/db/src/writers/program/household-items.ts
 @@ -40,8 +40,7 @@ export async function lockHouseholdItems(exec: Executor, scope: HouseholdScope):
        locked: sql`pg_advisory_xact_lock(${ADVISORY_LOCK.householdItems}, hashint8(${schema.households.id}))`,
      })

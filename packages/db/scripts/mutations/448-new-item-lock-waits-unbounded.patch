@@ -1,8 +1,8 @@
-diff --git a/packages/db/src/writers/household-items.ts b/packages/db/src/writers/household-items.ts
-index 8a169e8ec..864b74c66 100644
---- a/packages/db/src/writers/household-items.ts
-+++ b/packages/db/src/writers/household-items.ts
-@@ -34,7 +34,7 @@ import { householdRowIs, movementIsAvailableTo, movementIsGlobal } from './owner
+diff --git a/packages/db/src/writers/program/household-items.ts b/packages/db/src/writers/program/household-items.ts
+index 77bdd9430..3a81dc738 100644
+--- a/packages/db/src/writers/program/household-items.ts
++++ b/packages/db/src/writers/program/household-items.ts
+@@ -34,7 +34,7 @@ import { householdRowIs, movementIsAvailableTo, movementIsGlobal } from '../owne
   *   and this holds nothing the core waits on. An erasure slower than `lock_timeout` answers `55P03`.
   */
  export async function lockHouseholdItems(exec: Executor, scope: HouseholdScope): Promise<boolean> {
