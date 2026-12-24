@@ -1442,6 +1442,12 @@
         border-radius: 10px;
         font-size: 16px;
       }
+      .steps {
+        position: static;
+      }
+      .sbar:has(+ .steps) {
+        border-bottom: 0;
+      }
       #frame .page {
         padding-top: 1rem;
       }
@@ -1456,6 +1462,7 @@
   </head>
   <body>
     <header class="sbar" id="sbar" aria-label="Prototype: scenario" hidden></header>
+    <div class="sbar steps" id="steps" hidden></div>
     <main class="menu" id="menu"></main>
     <div class="stage" id="stage" hidden>
       <div class="frame" id="frame"><div id="screen"></div></div>
@@ -1890,7 +1897,7 @@
       /* Whoever has logged a set today keeps today's workout, whatever changes in the program (the spec). */
       const startedToday = (o) => {
         const s = sess(o.who, TODAY).find(
-          (x) => x.key && live(x) && (x.instead || x.key).split('/')[0] === o.prog,
+          (x) => x.key && (live(x) || x.instead) && (x.instead || x.key).split('/')[0] === o.prog,
         );
         return s && (s.instead || s.key);
       };
@@ -1905,9 +1912,16 @@
             if (s.instead && !out.includes(s.instead)) out.push(s.instead);
         return [...new Set(out)];
       }
+      /* What is being done for a planned workout: its replacement, when there is one. */
+      const doing = (who, iso, key) =>
+        work(sess(who, iso).find((s) => s.instead === key)?.key || key)?.name;
       const doneFor = (who, iso, key) =>
         sess(who, iso).some((s) => (s.key === key || s.instead === key) && finished(s));
-      const need = (who, iso) => dues(who, iso).filter((k) => (work(k) ? work(k).counts : true));
+      const need = (who, iso) =>
+        dues(who, iso).filter((k) => {
+          const w = work(k);
+          return w ? (iso < TODAY && w.was !== undefined ? w.was : w.counts) : true;
+        });
       const onAny = (who, iso) =>
         D.on.some((o) => o.who === who && o.from <= iso && (!o.to || iso <= o.to)) ||
         dues(who, iso).length > 0;
@@ -1997,7 +2011,7 @@
             .filter((x) => x.name === name && x.sets.some(Boolean))
             .map((x) => ({
               where: s.program ? `${s.name}, ${s.program}` : 'Added outside a program',
-              sets: x.sets.filter(Boolean),
+              sets: x.sets.map((v, k) => v && { ...v, k }).filter(Boolean),
               note: live(s) ? s.notes?.[x.id]?.text : '',
             })),
         );
@@ -2127,15 +2141,8 @@
             ['Europe/Athens', 'Eastern European time (Athens)'],
           ],
         ],
-        [
-          'Elsewhere',
-          [
-            ['Asia/Tokyo', 'Japan time (Tokyo)'],
-            ['Australia/Sydney', 'Eastern Australia time (Sydney)'],
-          ],
-        ],
       ];
-      const NOW = new Date('2027-01-13T00:42:00Z');
+      const NOW = new Date('2027-01-12T17:42:00Z');
       const zoneWords = (v) => ZONES.flatMap(([, z]) => z).find(([id]) => id === v)[1];
       const thereNow = (v) => {
         const part = (o) =>
@@ -2162,7 +2169,7 @@
         const card = (inner) =>
           `<section class="card" aria-labelledby="zone-h"><h2 id="zone-h" tabindex="-1">Group time zone</h2>${inner}</section>`;
         if (P.zone === 'question')
-          return card(`<p>Days change at midnight in ${zoneWords(GROUP_ZONE)}, where it’s 7:42 PM now. Is that right?</p>
+          return card(`<p>Days change at midnight in ${zoneWords(GROUP_ZONE)}, where it’s 12:42 PM now. Is that right?</p>
       <p class="hint">Suggested by this phone. ${DECIDES} Until it is answered, no streak is counted.</p>
       <div class="actions">${btn('Yes', 'zone-yes', { cls: 'primary' })}${btn('Pick another', 'zone|pick', { id: 'zone-pick-btn' })}${btn('Not now', 'zone|later', { cls: 'ghost' })}</div>`);
         if (P.zone === 'pick')
@@ -2209,12 +2216,12 @@
                       ? ' (last day today)'
                       : ''),
               )
-              .join(', ')
+              .join(' · ')
           : 'Not on a program';
       };
       function home() {
         return page(`<header class="stack-1">${h1('Who’s logging today?')}<p class="muted">Tap your name to start logging.</p></header>
-    ${message()}${zoneBlock()}
+    ${message()}${zoneBlock()}${D.zone && D.start && !counting() && P.zone !== 'saved' ? `<p class="sm muted">${esc(startLine())}</p>` : ''}
     <ul class="tiles" role="list" aria-label="Athletes">${Object.entries(D.people)
       .map(
         ([
@@ -2230,7 +2237,7 @@
       function settings() {
         return shell(
           `<header class="stack-1">${link('← All athletes', 'go|home')}${h1('Group settings')}</header>
-    <section class="stack-1" aria-labelledby="z-h"><h2 id="z-h">Time zone</h2><p>${D.zone ? `Days change at midnight in ${esc(zoneWords(D.zone))}.` : 'Not confirmed yet. Confirm it on Home to start streaks.'}</p></section>
+    <section class="stack-1" aria-labelledby="z-h"><h2 id="z-h">Time zone</h2><p>${D.zone ? `Days change at midnight in ${esc(zoneWords(D.zone))}.${counting() ? '' : ` ${esc(startLine())}`}` : 'Not confirmed yet. Confirm it on Home to start streaks.'}</p></section>
     <ul class="navrows" role="list"><li>${link(`Deleted records (${D.bin.length}) ›`, 'go|bin', { cls: 'navrow' })}</li></ul>
     <p class="proto-note">Members, Help and the rest of this page are unchanged and not drawn.</p>`,
           true,
@@ -2435,6 +2442,7 @@
             s.kind === 'act' ||
             live(s) ||
             s.instead ||
+            keys.includes(s.key) ||
             used(s) ||
             Object.keys(s.notes || {}).length,
         );
@@ -2497,7 +2505,7 @@
           else if (isFinal(P.iso))
             parts.push('This day’s streak result is final, so no change here affects it.');
         }
-        return `<p class="notice">${esc(parts.join(' '))}</p>`;
+        return `<p class="notice">${esc(parts.join(' '))} ${link('Back to today', `day|${TODAY}`)}</p>`;
       }
       const actRow = (s) =>
         `<li><button type="button" class="setrow" id="act-${s.id}" data-act="change-act|${s.id}"><span class="v">${esc(s.type)}</span> <span class="n">${s.min ? `${s.min} min` : 'Not timed'}</span> <span class="c">Change</span></button>${under(s.id)}</li>`;
@@ -2508,10 +2516,11 @@
         return `<header class="stack"><div class="topnav">${link('← All athletes', 'go|home')}${extra}</div>${h1(name())}${chips('day')}
     <nav class="daynav" aria-label="Day">${link('‹', `day|${add(P.iso, -1)}`, { cls: 'arrow', aria: named(add(P.iso, -1)) })}<p class="day">${esc(named(P.iso).replace(/\u00a0/g, ' '))}</p>${P.iso < cap ? link('›', `day|${next}`, { cls: 'arrow', aria: named(next) }) : '<span class="arrow" style="visibility:hidden"></span>'}</nav></header>`;
       }
+      const programLink = () => link(`← ${D.progs[P.prog].name}`, `prog|${P.prog}`);
       const historyLink = () => link(`${name()}’s history ›`, 'go|history');
       function comingDay() {
         const keys = dues(P.who, P.iso);
-        return shell(`${dayHead(historyLink())}<div class="stack"><h2 class="sr">${esc(named(P.iso))}</h2>${message()}
+        return shell(`${dayHead(P.from === 'program' ? programLink() : historyLink())}<div class="stack"><h2 class="sr">${esc(named(P.iso))}</h2>${message()}
     <p class="notice">This day hasn’t come yet, so nothing can be logged. ${link('Back to today', `day|${TODAY}`)}</p>
     ${
       keys
@@ -2535,14 +2544,16 @@
         const w = D.weigh[P.who].find((x) => x.on === P.iso);
         const wGone = D.bin.filter((r) => r.weigh && r.who === P.who && r.iso === P.iso);
         const extra =
-          P.from === 'bin'
-            ? link('← Deleted records', 'go|bin')
-            : P.from
-              ? link(
-                  `← ${name()}’s ${{ history: 'history', progress: 'progress', move: P.move, weigh: 'weigh-ins' }[P.from]}`,
-                  `go|${P.from}`,
-                )
-              : historyLink();
+          P.from === 'program'
+            ? programLink()
+            : P.from === 'bin'
+              ? link('← Deleted records', 'go|bin')
+              : P.from
+                ? link(
+                    `← ${name()}’s ${{ history: 'history', progress: 'progress', move: P.move, weigh: 'weigh-ins' }[P.from]}`,
+                    `go|${P.from}`,
+                  )
+                : historyLink();
         const bands = plan
           .map((s) => {
             const swap = plan.find((x) => x.instead === s.key && !s.instead);
@@ -2583,7 +2594,7 @@
         else {
           const all = setsOf(s);
           lines.push(
-            `${s.program} · ${all.filter(Boolean).length} of ${all.length} sets`,
+            `${s.program} · ${s.instead && work(s.instead) ? `instead of ${work(s.instead).name} · ` : ''}${all.filter(Boolean).length} of ${all.length} sets`,
             s.items
               .filter((x) => x.sets.some(Boolean))
               .map((x) => x.name)
@@ -2601,12 +2612,14 @@
         const gaps = Array.from({ length: LATE_DAYS + 1 }, (_, i) => add(TODAY, -i)).flatMap((d) =>
           dues(P.who, d).flatMap((key) => {
             if (doneFor(P.who, d, key) || !work(key)) return [];
-            const s = sess(P.who, d).find((x) => x.key === key && !x.instead);
+            const s =
+              sess(P.who, d).find((x) => x.instead === key) ||
+              sess(P.who, d).find((x) => x.key === key);
             const n = s ? setsOf(s).filter(Boolean).length : 0;
             return [
               [
                 d,
-                `${work(key).name}, ${n ? `${n} of ${setsOf(s).length} sets` : 'nothing logged'}`,
+                `${doing(P.who, d, key)}, ${n ? `${n} of ${setsOf(s).length} sets` : 'nothing logged'}`,
               ],
             ];
           }),
@@ -2635,12 +2648,12 @@
                 (out[x.name] ||= []).push({
                   on: d,
                   where: s.program ? `${s.name}, ${s.program}` : 'Added outside a program',
-                  sets: x.sets.filter(Boolean),
+                  sets: x.sets.map((v, k) => v && { ...v, k }).filter(Boolean),
                 });
         return out;
       }
       const setsList = (sets, move) =>
-        `<ol class="sets-list" role="list">${sets.map((v, i) => `<li><span class="n">Set ${i + 1}</span><span>${esc(show(v, move))}</span></li>`).join('')}</ol>`;
+        `<ol class="sets-list" role="list">${sets.map((v) => `<li><span class="n">Set ${v.k + 1}</span><span>${esc(show(v, move))}</span></li>`).join('')}</ol>`;
       function progress() {
         const m = movesOf(P.who);
         const find = P.find.trim();
@@ -2719,6 +2732,12 @@
       const prog = () => D.progs[P.prog];
       const onProg = (id) => D.on.filter((o) => o.prog === id && !o.to);
       const lastDay = (id) => D.on.filter((o) => o.prog === id && o.to === TODAY);
+      const since = (id) => {
+        const from = onProg(id)
+          .map((o) => o.from)
+          .sort()[0];
+        return from > TODAY ? `from ${fmt(from)}` : 'from today';
+      };
       const names = (id) => list(onProg(id).map((o) => name(o.who)));
       const turnWords = (p, order, i) =>
         `${p.works[order[i].w].name}, turn ${i + 1} of ${order.length}`;
@@ -2769,7 +2788,7 @@
             const { from, i } = place(o, P.order);
             const then = workdays(o, add(from, 1), 1)[0];
             const kept = startedToday(o)
-              ? `Today stays ${work(startedToday(o)).name}, already started. Then `
+              ? `Today stays ${doing(o.who, TODAY, startedToday(o))}. Then `
               : '';
             return `<li class="item"><p class="sm"><span class="name">${esc(name(o.who))}</span> · ${esc(kept)}${esc(short(from))}: ${esc(turnWords(p, P.order, i))}.${kept ? '' : ` Then ${esc(short(then))}: ${esc(turnWords(p, P.order, (i + 1) % P.order.length))}.`}</p></li>`;
           })
@@ -2797,11 +2816,15 @@
             ? null
             : workdays(o, TOMORROW > o.from ? TOMORROW : o.from, 7).find((d) => keyAt(o, d));
           const lines = [
-            started ? `Today: ${work(started).name}, started` : due ? `Today: ${words(TODAY)}` : '',
+            started
+              ? `Today: ${doing(o.who, TODAY, started)}, ${sess(o.who, TODAY).some((s) => (s.instead || s.key) === started && live(s)) ? 'started' : `instead of ${work(started).name}`}`
+              : due
+                ? `Today: ${words(TODAY)}`
+                : '',
             next ? `${o.from > TODAY ? 'First' : 'Next'}: ${words(next)}, ${fmt(next)}` : '',
           ].filter(Boolean);
           const who = name(o.who);
-          return `<li class="item"><p class="name">${esc(who)}</p><p class="sm muted">${o.to ? 'Last day today' : `${o.from > TODAY ? 'starts' : 'since'} ${esc(fmt(o.from))} · ${dayWords(o.days)}`}</p>${lines.map((l) => `<p class="sm">${esc(l)}</p>`).join('')}
+          return `<li class="item"><p class="name">${esc(who)}</p><p class="sm muted">${o.to ? 'Last day today' : `${o.from > TODAY ? 'starts' : 'since'} ${esc(fmt(o.from))} · ${dayWords(o.days)}`}</p>${lines.map((l) => `<p class="sm">${esc(l)}</p>`).join('')}${next ? link(`Open ${who}’s ${fmt(next)}`, `whoday|${o.who}|${next}`, { id: `next-${o.who}` }) : ''}
       ${o.to ? '' : `<div class="tools">${btn(`Give ${who} their own copy…`, `own|${o.id}`, { cls: 'ghost', id: `own-${o.who}`, pop: true })}${btn('Take off…', `take-off|${o.id}`, { cls: 'ghost danger', id: `off-${o.who}`, aria: `Take ${who} off`, pop: true })}</div>`}</li>`;
         };
         const rows = [...onProg(p.id), ...lastDay(p.id)];
@@ -2842,7 +2865,7 @@
         const e = P.edit;
         const n = onProg(P.prog).length;
         const allOpt = e.items.every((x, i) => typed(`opt-${i}`, x.opt));
-        return page(`<header class="stack">${link(`← ${prog().name}`, `prog|${P.prog}`)}${h1('Edit workout')}<p class="sm muted">${n ? `Used by ${esc(names(P.prog))}. Changes apply from today, except to a workout already started.` : 'Nobody is on this program.'}</p></header>
+        return page(`<header class="stack">${link(`← ${prog().name}`, `prog|${P.prog}`)}${h1('Edit workout')}<p class="sm muted">${n ? `Used by ${esc(names(P.prog))}. Changes apply ${since(P.prog)}, except to a workout already started.` : 'Nobody is on this program.'}</p></header>
     <form class="stack" data-submit="edit" novalidate>${field('w-name', 'Name', e.name)}
       <div class="stack-1">${check('w-counts', 'Needed for the streak', e.counts, { hint: 'On: a day it’s due isn’t complete without it. Off: it can be left out, and doing it when nothing else is due still counts. Days that have ended don’t change.' })}</div>
       <h2>Items</h2><ol class="list" role="list">${e.items
@@ -2861,7 +2884,7 @@
         const w = prog().works[P.work];
         const key = `${P.prog}/${P.work}`;
         const people = onProg(P.prog);
-        return page(`<header class="stack">${link(`← ${prog().name}`, `prog|${P.prog}`)}${h1('Weights for each athlete')}<p class="sm muted">${esc(w.name)} in ${esc(prog().name)}. Leave a field blank to use the program’s number. Changes apply from today.</p></header>
+        return page(`<header class="stack">${link(`← ${prog().name}`, `prog|${P.prog}`)}${h1('Weights for each athlete')}<p class="sm muted">${esc(w.name)} in ${esc(prog().name)}. Leave a field blank to use the program’s number. Changes apply ${since(P.prog)}.</p></header>
     ${people.length ? '' : '<p class="notice">Nobody is on this program, so there are no weights to set.</p>'}
     ${
       people.length
@@ -3135,7 +3158,7 @@
         'put-check': (q) => ({
           title: 'Check these weights',
           body: `${checkBody(q.c, prog().name, q.who)}<p class="sm">After starting, you can set ${esc(name(q.who))}’s own in Weights for each athlete.</p>`,
-          foot: `${submit('Start with these weights')}${btn('Go back', 'sheet|put')}`,
+          foot: `${submit('Start with these weights')}${btn('Go back', 'recheck')}`,
         }),
         own(q) {
           const p = prog();
@@ -3168,7 +3191,7 @@
         'own-check': (q) => ({
           title: 'Check these weights',
           body: `${checkBody(q.c, prog().name, q.who)}<p class="sm">You can change any number on the copy after this.</p>`,
-          foot: `${submit('Start with these weights')}${btn('Go back', `own|${q.oid}`)}`,
+          foot: `${submit('Start with these weights')}${btn('Go back', 'recheck')}`,
         }),
         copy: () => ({
           title: `Copy ${prog().name}`,
@@ -3230,13 +3253,25 @@
         say(text);
       }
       const snapshot = () => structuredClone({ db: D.db, bin: D.bin, weigh: D.weigh });
-      function report(text, more = {}) {
-        Object.assign(P, {
-          sheet: null,
-          err: null,
-          typed: {},
-          msg: { text: text.trim(), ...more },
+      /* A redraw keeps what is half-typed elsewhere: a note, or another athlete's weight. */
+      const kept = () =>
+        Object.fromEntries(
+          Object.entries(P.typed).filter(
+            ([k]) => (k === 'note' && noteDirty()) || (P.view === 'weights' && k.startsWith('mv-')),
+          ),
+        );
+      const dirtyWeights = () =>
+        P.view === 'weights' &&
+        Object.entries(P.typed).some(([k, v]) => {
+          const [, who, item] = k.split('-');
+          return (
+            k.startsWith('mv-') &&
+            String(v).trim() !== String(own(who, `${P.prog}/${P.work}`, item) ?? '')
+          );
         });
+      function report(text, more = {}) {
+        Object.assign(P, { typed: kept() });
+        Object.assign(P, { sheet: null, err: null, msg: { text: text.trim(), ...more } });
         render('msg');
       }
       function toBin(more) {
@@ -3404,7 +3439,9 @@
       }
       const owed = () => {
         const k = need(P.who, P.iso).find((x) => !doneFor(P.who, P.iso, x));
-        return k ? `${work(k).name} is still due ${ago(P.iso) ? 'from yesterday' : 'today'}.` : '';
+        return k
+          ? `${doing(P.who, P.iso, k)} is still due ${ago(P.iso) ? 'from yesterday' : 'today'}.`
+          : '';
       };
 
       /* Moving away: a half-written note or an unsaved order asks first. */
@@ -3415,14 +3452,104 @@
           render('discard-q');
           return;
         }
-        if ((P.view === 'program' && dirtyOrder()) || (P.view === 'editor' && P.touched)) {
+        if (
+          (P.view === 'program' && dirtyOrder()) ||
+          (P.view === 'editor' && P.touched) ||
+          dirtyWeights()
+        ) {
           P.pending = then;
           openSheet({ kind: 'leave' });
           return;
         }
         then();
       }
+      /* The phone's own Back goes one screen back. Each screen is a #s<n>, and its view is kept here. */
+      const VIEW = [
+        'view',
+        'who',
+        'iso',
+        'prog',
+        'work',
+        'move',
+        'from',
+        'pages',
+        'range',
+        'back',
+        'find',
+        'forgot',
+      ];
+      let here = 0;
+      const trail = [null];
+      const spot = () =>
+        app && { app, phone: P, v: Object.fromEntries(VIEW.map((k) => [k, P[k]])), y: 0 };
+      const leaving = () => {
+        if (trail[here]) Object.assign(trail[here], { v: spot()?.v || trail[here].v, y: scrollY });
+      };
+      function step() {
+        here++;
+        trail.length = here;
+        trail[here] = spot();
+        location.hash = `s${here}`;
+      }
+      function show_(n) {
+        const t = trail[n];
+        here = n;
+        if (`#s${n}` !== location.hash) location.hash = `s${n}`;
+        if (!t) {
+          app = null;
+          render();
+          $('#menu-h').focus();
+          scrollTo(0, 0);
+          return;
+        }
+        app = t.app;
+        D = app.data;
+        P = t.phone;
+        app.at = app.phones.indexOf(P);
+        if (P.adding) leaveAdding();
+        Object.assign(P, {
+          sheet: null,
+          err: null,
+          msg: null,
+          typed: {},
+          rows: {},
+          note: null,
+          ask: null,
+          order: null,
+          edit: null,
+          touched: false,
+          pending: null,
+          all: {},
+          ...t.v,
+        });
+        if (P.view === 'editor') P.edit = structuredClone(prog().works[P.work]);
+        render('page-h');
+        scrollTo(0, t.y);
+        say($('#page-h').textContent);
+      }
+      addEventListener('hashchange', () => {
+        const n = Number(location.hash.slice(2)) || 0;
+        if (n === here || n >= trail.length) return;
+        const stay = () => (location.hash = `s${here}`);
+        if (app && P.sheet) {
+          closeSheet();
+          stay();
+          return;
+        }
+        if (!app) {
+          show_(n);
+          return;
+        }
+        leaving();
+        const at_ = here;
+        away(() => show_(n));
+        if (here === at_) stay();
+      });
+      /* The list of steps scrolls away; the app's own top is just under the bar. */
+      const appTop = () => (app?.steps ? $('#stage').offsetTop - $('#sbar').offsetHeight : 0);
       function go(view, over = {}) {
+        leaving();
+        const last = trail[here - 1];
         if (P.adding) leaveAdding();
         Object.assign(P, {
           view,
@@ -3441,17 +3568,30 @@
           ...over,
         });
         if (view !== 'progress') P.find = over.find || '';
+        const again =
+          last &&
+          last.phone === P &&
+          last.v.view === view &&
+          P.view !== trail[here].v.view &&
+          last.v.who === P.who &&
+          last.v.iso === P.iso;
+        const card_ = opened;
+        step();
         render('page-h');
-        scrollTo(0, 0);
+        scrollTo(0, again ? last.y : appTop());
+        if (again && card_ && document.getElementById(card_))
+          document.getElementById(card_).focus({ preventScroll: true });
         say(view === 'day' ? named(P.iso) : $('#page-h').textContent);
       }
       let opener;
+      let opened;
       function openSheet(q) {
         if (!P.sheet) opener = document.activeElement?.id;
         Object.assign(P, {
           sheet: q,
           err: null,
-          typed: P.note && noteDirty() ? { note: P.typed.note } : {},
+          typed: q.kind === 'leave' ? P.typed : kept(),
+          ...(q.back ? { typed: q.back } : {}),
         });
         render('sheet-h');
       }
@@ -3460,7 +3600,7 @@
         render(opener || 'page-h');
       }
       const doneOn = (text, focus) => {
-        Object.assign(P, { sheet: null, err: null, typed: {}, msg: { text } });
+        Object.assign(P, { sheet: null, err: null, typed: kept(), msg: { text } });
         render(focus || 'msg');
       };
 
@@ -3532,7 +3672,7 @@
             });
           }),
         who: (who, view) =>
-          away(() => go(view || 'day', { who, iso: TODAY, from: null, pages: 1 })),
+          away(() => go(view || 'day', { who, iso: TODAY, from: null, pages: 1, forgot: false })),
         day: (iso) =>
           away(() =>
             go('day', {
@@ -3548,16 +3688,27 @@
             }),
           ),
         whoday: (who, iso) =>
-          away(() => go('day', { who, iso, from: P.view === 'bin' ? 'bin' : null })),
+          away(() =>
+            go('day', {
+              who,
+              iso,
+              from: P.view === 'bin' ? 'bin' : P.view === 'program' ? 'program' : null,
+            }),
+          ),
         move: (m) => away(() => go('move', { move: m })),
         prog: (id) => away(() => go('program', { prog: id })),
         older: () => {
-          P.pages++;
-          render('older');
+          const n = P.pages++ * PAGE;
+          render(`card-${cards(P.who)[n].s.id}`);
         },
         all: (k) => {
           P.all[k] = true;
-          render();
+          const y = scrollY;
+          render('page-h');
+          const rows = document.querySelectorAll('#screen .rowlist a, #screen .day-sets h3 a');
+          const el = { moves: rows[6], days: rows[5] }[k];
+          if (el) el.focus();
+          else scrollTo(0, y);
         },
         unfind: () => {
           P.find = '';
@@ -3579,7 +3730,10 @@
         },
         'zone-yes': () => confirmZone(GROUP_ZONE),
         'zone-save': () => confirmZone(value('zone-list')),
-        sheet: (kind) => openSheet({ kind }),
+        sheet: (kind) =>
+          ['copy', 'to-week'].includes(kind)
+            ? away(() => openSheet({ kind }))
+            : openSheet({ kind }),
         close: closeSheet,
         tick: (sid, i, k) => tick(sid, Number(i), Number(k)),
         change: (sid, i, k) => openSheet({ kind: 'change', sid, i: Number(i), k: Number(k) }),
@@ -3729,12 +3883,16 @@
           for (const [o, x] of where) o.base = { iso: x.from, slot: p.order[x.i].id };
           P.order = null;
           return doneOn(
-            `Order saved. ${kept.length ? `${list(kept)} ${kept.length === 1 ? 'keeps' : 'keep'} today’s workout, already started. ` : ''}Everyone carries on from their place; “Who’s on it” shows what comes next.`,
+            `Order saved. ${kept.length ? `${list(kept)} ${kept.length === 1 ? 'keeps' : 'keep'} today’s workout. ` : ''}Everyone carries on from their place; “Who’s on it” shows what comes next.`,
           );
         },
-        own: (oid) => openSheet({ kind: 'own', oid }),
+        own: (oid) => away(() => openSheet({ kind: 'own', oid })),
+        recheck: () => {
+          const q = P.sheet;
+          openSheet({ kind: q.kind.replace('-check', ''), oid: q.oid, back: q.form });
+        },
         'take-off': (oid) => openSheet({ kind: 'take-off', oid }),
-        'archive-open': () => openSheet({ kind: 'archive', off: [] }),
+        'archive-open': () => away(() => openSheet({ kind: 'archive', off: [] })),
         'stage-off': (oid) => {
           const q = P.sheet;
           q.off = q.off.includes(oid) ? q.off.filter((x) => x !== oid) : [...q.off, oid];
@@ -3747,7 +3905,14 @@
         },
         'discard-leave': () => {
           const then = P.pending;
-          Object.assign(P, { order: null, edit: null, touched: false, sheet: null });
+          Object.assign(P, {
+            order: null,
+            edit: null,
+            touched: false,
+            sheet: null,
+            pending: null,
+            typed: {},
+          });
           then();
         },
         edit: (w) =>
@@ -3825,6 +3990,7 @@
         }
         if (raw) D.own[`${who}|${key}|${item}`] = n;
         else delete D.own[`${who}|${key}|${item}`];
+        delete P.typed[id];
         return report(
           raw
             ? `Saved. ${name(who)}’s weight for ${x.name} is ${n} lb.`
@@ -3887,6 +4053,7 @@
             return ACT['note-close']();
           }
           (s.notes ||= {})[n.item] = { text, v: (D.v = (D.v || 1) + 1) };
+          P.msg = null;
           ACT['note-close']();
           return say('Note saved.');
         },
@@ -3909,6 +4076,8 @@
               ...(weighs(x) ? { load: num(x.load ?? '', false), weighed: true } : {}),
             });
           }
+          /* Days that have ended keep the answer they had. */
+          e.was ??= prog().works[P.work].counts;
           prog().works[P.work] = e;
           const w = P.work;
           P.touched = false;
@@ -4044,7 +4213,7 @@
             const cs = Object.keys(prog().works).map((w) => weightCheck(v.who, `${P.prog}/${w}`));
             const c = { far: cs.flatMap((x) => x.far), none: cs.flatMap((x) => x.none) };
             return c.far.length || c.none.length
-              ? openSheet({ ...v, kind: 'put-check', c })
+              ? openSheet({ ...v, kind: 'put-check', c, form: { ...P.typed } })
               : startPerson(v);
           }
           if (q.kind === 'put-check') return startPerson(q);
@@ -4072,7 +4241,7 @@
             );
             const c = { far: cs.flatMap((x) => x.far), none: cs.flatMap((x) => x.none) };
             return c.far.length || c.none.length
-              ? openSheet({ ...v, kind: 'own-check', c })
+              ? openSheet({ ...v, kind: 'own-check', c, form: { ...P.typed } })
               : makeCopy(v);
           }
           if (q.kind === 'own-check') return makeCopy(q);
@@ -4221,7 +4390,7 @@
           steps: [
             'Open Mat strength and press “Give Maya their own copy…”. Read the weights it asks about.',
             'On the copy, edit Workout C, or set one of Maya’s weights.',
-            'Follow the link to Maya’s Thursday and check the change is there. Then check Leo’s Thursday: it isn’t.',
+            'On the copy, open Maya’s Thursday under “Who’s on it” and check the change is there. Then open Leo’s Thursday from Mat strength: it isn’t.',
           ],
         },
         {
@@ -4383,8 +4552,9 @@
         const s = app.scene;
         $('#sbar').innerHTML =
           `<p class="title">${esc(s.title)}</p><button type="button" data-bar="again" id="bar-again">Start over</button><button type="button" data-bar="menu" id="bar-menu">Menu</button>
-    ${app.phones.length > 1 ? `<div class="phones" role="group" aria-label="Phone">${s.labels.map((l, i) => `<button type="button" data-bar="phone" data-n="${i}" id="phone-${i}" aria-pressed="${i === app.at}">${esc(l)}</button>`).join('')}</div>` : ''}
-    <details${app.steps ? ' open' : ''}><summary id="bar-steps">What to try</summary><ol>${s.steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol></details>`;
+    ${app.phones.length > 1 ? `<div class="phones" role="group" aria-label="Phone">${s.labels.map((l, i) => `<button type="button" data-bar="phone" data-n="${i}" id="phone-${i}" aria-pressed="${i === app.at}">${esc(l)}</button>`).join('')}</div>` : ''}`;
+        $('#steps').innerHTML =
+          `<details${app.steps ? ' open' : ''}><summary id="bar-steps">What to try</summary><ol>${s.steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol></details>`;
       }
       function menu() {
         const opt = (id, label, opts, v) =>
@@ -4415,7 +4585,7 @@
       Object.keys(STATES).map((k) => [k, k.replace(/-/g, ' ')]),
       'menu',
     )}</div>
-    <h2>Not in here</h2><ul class="dots"><li>Creating a program, picking a new exercise, renaming, moving a workout to another day, and members and roles: they work as they do today, or have their own prototype.</li><li>What happens with no signal, and two people saving a program at once.</li><li>The streak calendar, excused days and hiding streaks: they come in a later slice.</li></ul>`;
+    <h2>Not in here</h2><ul class="dots"><li>Creating a program, picking a new exercise, renaming, moving a workout to another day, and members and roles: they work as they do today, or have their own prototype.</li><li>What happens with no signal, and two people saving a program at once.</li><li>The streak calendar, excused days and hiding streaks: they come in a later slice.</li><li>The full list of time zones: only a few are listed here.</li></ul>`;
       }
       function render(focus) {
         placed = false;
@@ -4423,16 +4593,17 @@
         $('#menu').hidden = on;
         $('#stage').hidden = !on;
         $('#sbar').hidden = !on;
+        $('#steps').hidden = !on;
         if (!on) {
           $('#over').innerHTML = '';
-          for (const id of ['#stage', '#sbar']) $(id).inert = false;
+          for (const id of ['#stage', '#sbar', '#steps']) $(id).inert = false;
           return menu();
         }
         bar();
         $('#screen').innerHTML = DRAW[P.view]();
         $('#over').innerHTML = sheet();
         $('#over').hidden = !P.sheet;
-        for (const id of ['#stage', '#sbar']) $(id).inert = Boolean(P.sheet);
+        for (const id of ['#stage', '#sbar', '#steps']) $(id).inert = Boolean(P.sheet);
         document.body.style.overflow = P.sheet ? 'hidden' : '';
         const el = focus && document.getElementById(focus);
         if (el) el.focus();
@@ -4454,7 +4625,10 @@
         toastTimer = setTimeout(() => ($('#toast').hidden = true), 4000);
       }
       function openScene(id) {
+        leaving();
         begin(id);
+        app.data = D;
+        step();
         render('page-h');
         scrollTo(0, 0);
       }
@@ -4467,7 +4641,9 @@
         if (b) {
           if (b.dataset.bar === 'again') return openScene(app.scene.id);
           if (b.dataset.bar === 'menu') {
+            leaving();
             app = null;
+            step();
             render();
             $('#menu-h').focus();
             return scrollTo(0, 0);
@@ -4484,6 +4660,7 @@
         }
         e.preventDefault();
         const [act_, ...args] = a.dataset.act.split('|');
+        opened = a.id.startsWith('card-') ? a.id : opened;
         return ACT[act_](...args);
       });
       document.addEventListener('submit', (e) => {
@@ -4507,6 +4684,8 @@
         if (t.id === 'text') document.documentElement.dataset.text = t.value;
         if (t.id === 'state' && STATES[t.value]) {
           STATES[t.value]();
+          app.data = D;
+          step();
           render('page-h');
           scrollTo(0, 0);
         }
@@ -4516,7 +4695,7 @@
         'toggle',
         (e) => {
           if (!app) return;
-          if (e.target.closest('#sbar')) app.steps = e.target.open;
+          if (e.target.closest('#steps')) app.steps = e.target.open;
           if (e.target.querySelector?.('#forgot')) P.forgot = e.target.open;
         },
         true,
@@ -4532,6 +4711,8 @@
       if (STATES[query.get('state')]) {
         STATES[query.get('state')]();
         if (query.get('steps') === 'off') app.steps = false;
+        app.data = D;
+        trail[0] = spot();
       }
       render();
     </script>
