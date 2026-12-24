@@ -75,7 +75,6 @@ const send = () => {
 };
 /** `send`, with the answer, its render and its focus move all done on return. */
 const sendAndSettle = async () => {
-  // Outside the `act` below, so the tick has rendered when Create reads it.
   if (!box().checked) fireEvent.click(box());
   await act(async () => {
     fireEvent.click(submit());

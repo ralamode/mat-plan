@@ -6,5 +6,5 @@
 - The setup page is now tested to show none of the "no group for this account" explanation.
 - The setup and starter program tests that check where focus lands no longer poll for it. The
   answer, its render and the focus move all finish before the check, so timing plays no part.
-- Checked by breaking it: the page and both screens were changed nine ways in turn, and at least one
+- Checked by breaking it: the page and both screens were changed eleven ways in turn, and at least one
   test failed each time. No product code changed.

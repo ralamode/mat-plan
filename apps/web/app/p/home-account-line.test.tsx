@@ -91,6 +91,12 @@ async function home(next: Partial<typeof world>) {
 }
 
 const page = () => document.body.textContent;
+/** The no-group block's paragraphs. */
+const NO_GROUP_LINES = [
+  NO_HOUSEHOLD_COPY.what,
+  NO_HOUSEHOLD_COPY.wrongAccount,
+  NO_HOUSEHOLD_COPY.next,
+];
 
 afterEach(() => {
   cleanup();
@@ -157,7 +163,7 @@ describe('Home shows household setup only to an invited adult with no group', ()
     expect(headings()).toEqual([ONBOARDING_COPY.setup.heading]);
     expect(screen.getByRole('button', { name: ONBOARDING_COPY.setup.create })).toBeTruthy();
     expect(page()).not.toContain(NO_HOUSEHOLD_COPY.subhead);
-    expect(page()).not.toContain(NO_HOUSEHOLD_COPY.what);
+    for (const line of NO_GROUP_LINES) expect(page()).not.toContain(line);
     expect(document.querySelectorAll(`#${SIGNED_IN_AS_ID}`)).toHaveLength(1);
     const signOut = screen.getByRole('button', { name: SIGN_OUT_COPY.action });
     expect(line?.parentElement?.contains(signOut)).toBe(true);
@@ -185,10 +191,11 @@ describe('Home shows household setup only to an invited adult with no group', ()
     fireEvent.change(screen.getByRole('textbox', { name: ONBOARDING_COPY.setup.nameLabel }), {
       target: { value: 'Home team' },
     });
+    view.rerender(await ProfilePickerPage());
     tickAndCreate();
     await screen.findByRole('group', { name: ONBOARDING_COPY.setup.retry });
 
-    // The server renders Home again and mints another id; the mounted screen keeps its own.
+    // And after a failed save. Each render mints another id; the mounted screen keeps its own.
     view.rerender(await ProfilePickerPage());
     fireEvent.click(screen.getByRole('button', { name: ONBOARDING_COPY.setup.create }));
     expect(setupHouseholdAction).toHaveBeenCalledTimes(2);
@@ -226,7 +233,7 @@ describe('Home shows household setup only to an invited adult with no group', ()
   it('no group and no eligible invitation: the no-group state, with no setup form', async () => {
     await home({ address: LIVE_ADDRESS });
     expect(headings()).toEqual([NO_HOUSEHOLD_COPY.heading]);
-    expect(page()).toContain(NO_HOUSEHOLD_COPY.what);
+    for (const line of NO_GROUP_LINES) expect(page()).toContain(line);
     expect(screen.queryByRole('button', { name: ONBOARDING_COPY.setup.create })).toBeNull();
     expect((await generateMetadata()).title).toBe(NO_HOUSEHOLD_COPY.heading);
   });
