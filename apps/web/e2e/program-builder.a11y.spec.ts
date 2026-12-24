@@ -670,6 +670,10 @@ test('the weights Put on asks about fit at 320px and at 200% text (chunk 9 plan 
   await expectNoAxeViolations(page, 'the weight check');
   await expectTapTargets(page, 'the weight check at 320px');
 
+  // The page under the sheet, not the sheet: at 200% text the week's ↑ ↓ ✕ run past a 320px screen,
+  // and a phone then lays the whole document out 352px wide, this fixed sheet included (tech debt:
+  // "The week's buttons run past a 320px screen at 200% text"). Clipped, so this measures the sheet.
+  await page.locator('main').evaluate((main) => (main.style.overflowX = 'clip'));
   // The longest the data allows, which no fixture holds, written into the page: a 40-character name
   // with nowhere to break, a second athlete, a 60-character workout and fifteen weights.
   await farRow.evaluate((row) => {
@@ -691,9 +695,6 @@ test('the weights Put on asks about fit at 320px and at 200% text (chunk 9 plan 
         .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize))
         .toBe(`${2 * BROWSER_TEXT_PX}px`);
     }
-    // First that the sheet is the screen: content inside a sheet wider than it would "fit".
-    const sheet = (await dialog.boundingBox())!;
-    expect([sheet.x, sheet.width], `${state}: the sheet is the screen`).toEqual([0, 320]);
     await expectNoOverflowWithin(dialog, state);
     // At the top, some of the first far weight shows, whatever the footer's height: at 200% text a
     // pinned footer covered every one of them while Start stayed in view.
@@ -715,8 +716,12 @@ test('the weights Put on asks about fit at 320px and at 200% text (chunk 9 plan 
     expect(s.y, `${state}: Start under Go back`).toBeGreaterThanOrEqual(b.y + b.height);
     for (const box of [b, s]) {
       expect(box.height, `${state}: 44px`).toBeGreaterThanOrEqual(44);
-      expect(box.x + box.width, `${state}: inside the sheet`).toBeLessThanOrEqual(320);
+      expect(box.x + box.width, `${state}: the footer's padding`).toBe(320 - box.x);
     }
+    // Last, once the layout has settled, that the sheet is the screen: everything above would also
+    // hold inside a sheet wider than it.
+    const sheet = (await dialog.boundingBox())!;
+    expect([sheet.x, sheet.width], `${state}: the sheet is the screen`).toEqual([0, 320]);
   }
 });
 
