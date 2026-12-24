@@ -24,6 +24,8 @@ import {
   PRIVACY_PATH,
 } from '@/lib/constants';
 
+import { hydrate, reset as resetHydrated, serverRender } from '@/test/arrived-answer';
+
 import { ONBOARDING_COPY } from './onboarding-copy';
 import { SetupScreen, setupOutcome } from './setup-screen';
 
@@ -496,11 +498,43 @@ describe('SetupScreen — the 13+ statement', () => {
     fireEvent.click(submit());
     expect(setupHousehold).not.toHaveBeenCalled();
     expect(box().getAttribute('aria-invalid')).toBe('true');
-    expect(describedBy(box())).toEqual([COPY.statementHint, COPY.statementRequired]);
+    // The reason first: a screen reader may cut a description short, or read it after a pause.
+    expect(describedBy(box())).toEqual([COPY.statementRequired, COPY.statementHint]);
     expect(document.activeElement).toBe(box());
     // Focus reads it out; a second announcement would say it twice.
     expect(screen.queryByRole('alert')).toBeNull();
+    expect(spoken()).toBe('');
     expect(submit().hasAttribute('aria-disabled')).toBe(false);
+  });
+
+  it('the error is on the page, describing the box, at the moment focus reaches it', () => {
+    mount(answering(SETUP_RESULTS.created));
+    const atFocus: (string | null | undefined)[][] = [];
+    box().addEventListener('focus', () => atFocus.push(describedBy(box())));
+    fireEvent.click(submit());
+    expect(atFocus).toEqual([[COPY.statementRequired, COPY.statementHint]]);
+  });
+
+  it('with the box already focused (a phone leaves focus there), the error is spoken, again on each Create, and still scrolled to', () => {
+    const { setupHousehold } = mount(answering(SETUP_RESULTS.created));
+    const scrolled = vi.fn();
+    box().scrollIntoView = scrolled;
+    box().focus();
+    // jsdom, like iOS Safari, does not move focus to a clicked button.
+    fireEvent.click(submit());
+    expect(setupHousehold).not.toHaveBeenCalled();
+    expect(document.activeElement).toBe(box());
+    expect(spoken()).toBe(COPY.statementRequired);
+    expect(scrolled).toHaveBeenCalledTimes(1);
+    const first = screen.getByRole('status').firstElementChild;
+    fireEvent.click(submit());
+    // A new node, so the same words are read again (announcer.tsx, `messageKey`).
+    expect(spoken()).toBe(COPY.statementRequired);
+    expect(screen.getByRole('status').firstElementChild).not.toBe(first);
+    expect(scrolled).toHaveBeenCalledTimes(2);
+    // Ticking answers it, and the region falls silent.
+    fireEvent.click(box());
+    expect(spoken()).toBe('');
   });
 
   it('both missing: both errors show, focus goes to the name, and the name’s is the one alert', () => {
@@ -511,6 +545,7 @@ describe('SetupScreen — the 13+ statement', () => {
     expect(screen.getAllByRole('alert').map((el) => el.textContent)).toEqual([COPY.nameInvalid]);
     expect(screen.getByText(COPY.statementRequired)).toBeTruthy();
     expect(document.activeElement).toBe(field());
+    expect(spoken()).toBe('');
 
     // Typing a name answers the name's error only.
     fireEvent.change(field(), { target: { value: 'Home' } });
@@ -538,6 +573,12 @@ describe('SetupScreen — the 13+ statement', () => {
     expect(submit().compareDocumentPosition(shown) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
   });
 
+  it('is never restored by the browser: the box opts out of form-state restore', () => {
+    mount(answering(SETUP_RESULTS.created));
+    // Without it, Chromium and WebKit tick the box again on Back, and the mount sync would count it.
+    expect(box().getAttribute('autocomplete')).toBe('off');
+  });
+
   it('an outdated statement is a full load, and the button stays pending', async () => {
     const outdated = { ok: false, reason: SETUP_PUBLIC_REFUSAL.statement_outdated } as const;
     expect(setupOutcome(outdated)).toStrictEqual({ kind: 'reload', to: APP_HOME_PATH });
@@ -548,5 +589,48 @@ describe('SetupScreen — the 13+ statement', () => {
     fireEvent.click(screen.getByRole('button', { name: COPY.creating }));
     await act(async () => {});
     expect(setupHousehold).toHaveBeenCalledTimes(1);
+  });
+});
+
+/**
+ * **Typed or ticked before the page was ready.** React keeps the DOM's `value` and `checked` when it
+ * hydrates, while state starts from the defaults: without the mount sync, Create refused a tick that
+ * was on screen and sent the default name.
+ */
+describe('SetupScreen — before hydration', () => {
+  afterEach(resetHydrated);
+
+  it('a tick and a name made before hydration are what Create sends', async () => {
+    const setupHousehold = vi.fn(answering(SETUP_RESULTS.created));
+    const ui = <SetupScreen clientId={FIRST_ID} actions={{ setupHousehold }} />;
+    const { container } = serverRender(ui);
+    const tick = container.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    const name = container.querySelector<HTMLInputElement>(
+      'input[type="text"], input:not([type])',
+    )!;
+    expect(tick.checked).toBe(false);
+    expect(name.value).toBe(HOUSEHOLD_DEFAULT_NAME);
+    tick.checked = true;
+    name.value = 'The Smiths';
+    expect(await hydrate(container, ui)).toEqual([]);
+    expect(tick.checked).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: COPY.create }));
+    await waitFor(() => expect(replace).toHaveBeenCalledWith(ADD_ATHLETE_PATH));
+    expect(setupHousehold).toHaveBeenCalledWith({
+      clientId: FIRST_ID,
+      name: 'The Smiths',
+      audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
+    });
+    expect(screen.queryByText(COPY.statementRequired)).toBeNull();
+  });
+
+  it('a box left unticked before hydration is still refused', async () => {
+    const setupHousehold = vi.fn(answering(SETUP_RESULTS.created));
+    const ui = <SetupScreen clientId={FIRST_ID} actions={{ setupHousehold }} />;
+    const { container } = serverRender(ui);
+    expect(await hydrate(container, ui)).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: COPY.create }));
+    expect(setupHousehold).not.toHaveBeenCalled();
+    expect(screen.getByText(COPY.statementRequired)).toBeTruthy();
   });
 });
