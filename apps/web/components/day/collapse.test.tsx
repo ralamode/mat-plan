@@ -566,6 +566,28 @@ describe('focus when the program cuts the set someone is on', () => {
     expect(status()).toBe('');
   });
 
+  it('renamed in the same read: the name it has now is the one said', async () => {
+    const control = mount(todayTwoPrograms);
+    act(() => lastField().focus());
+    const next = cutTo(control.plan, count - 1);
+    const renamed = 'Push-ups on handles';
+    next.workouts.find((w) => w.name === HABITS)!.items.find((i) => i.name === ITEM)!.name =
+      renamed;
+    await act(async () => control.setPlan(next));
+    expect(document.activeElement?.textContent).toBe(renamed);
+    expect(status()).toBe(DAY_COPY.setCut(renamed, count));
+  });
+
+  it('its workout moved off this day, the day still open: said, since nothing else says it', async () => {
+    const control = mount(todayTwoPrograms);
+    act(() => lastField().focus());
+    const next = cutTo(control.plan, count - 1);
+    next.workouts.find((w) => w.name === HABITS)!.scheduled = false;
+    await act(async () => control.setPlan(next));
+    expect(document.activeElement).toBe(heading());
+    expect(status()).toBe(DAY_COPY.setCut(ITEM, count));
+  });
+
   it('the day turning read-only in the same read: focus moves, and nothing is said', async () => {
     const control = mount(todayTwoPrograms);
     act(() => lastField().focus());

@@ -216,24 +216,25 @@ export function SetItem({
   }, [rows.length]);
 
   // What the card holds after this commit, for `rowGone`'s microtask.
-  const latest = useRef({ writable, name: item.name, announce: day.announce });
+  const latest = useRef({ readOnly: day.readOnly, name: item.name, announce: day.announce });
   useLayoutEffect(() => {
-    latest.current = { writable, name: item.name, announce: day.announce };
+    latest.current = { readOnly: day.readOnly, name: item.name, announce: day.announce };
   });
   /**
    * A row that held focus is going (`SetRow`'s unmount): once the commit is done, the exercise's name
    * takes focus, if the card is still there (`useCollapse`'s `cardRef` has the other case) and focus is
-   * nowhere (StrictMode's simulated unmount leaves it in the row). Said too, unless the row was `saving` (its set may come back logged) or the
-   * day can no longer be written (the closed notice says why the rows went).
+   * nowhere (StrictMode's simulated unmount leaves it in the row). Said too, unless the row was
+   * `saving` (its set may come back logged) or the day is now read-only (the closed notice says why
+   * the rows went). A workout moved off this day is said: nothing else says it.
    */
   const rowGone = useCallback((set: number, saving: boolean) => {
     queueMicrotask(() => {
       const target = nameRef.current;
       if (!target || !isNowhere(document.activeElement, null)) return;
       target.focus({ preventScroll: true });
-      const { writable: open, name, announce } = latest.current;
+      const { readOnly, name, announce } = latest.current;
       // `elsewhere`: often on the refresh this phone's own ✓ brought, whose sentence is read too.
-      if (open && !saving) announce(DAY_COPY.setCut(name, set), 'elsewhere');
+      if (!readOnly && !saving) announce(DAY_COPY.setCut(name, set), 'elsewhere');
     });
   }, []);
 

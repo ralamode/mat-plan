@@ -366,7 +366,7 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     while its row holds focus** hands it to the exercise's own name (`rowGone`, `set-table.tsx`): the nearest
     named thing still there. Never to another set or "+ Add set" (typing would land in the wrong set; Enter
     would log one, or put the set back). It says "Set 3 of Push-ups is no longer in this workout.", except
-    while that set's ✓ is saving (it may come back logged) or once the day can't be written. The other hand-offs
+    while that set's ✓ is saving (it may come back logged) or once the day is read-only. The other hand-offs
     announce nothing: the focused button says it. The region keeps the bare name in both states.
     **A removed item is keyed by the logged entries it has held this visit, never by its movement**
     (`removedSoFar`): one movement can be removed twice in a day, and two items on one key kept the day from
