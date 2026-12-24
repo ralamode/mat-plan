@@ -17,6 +17,7 @@ import {
   DAY_TODAY_COPY,
   DAY_NAV_COPY,
 } from '../app/p/[profileId]/day-arrow';
+import { formatDayLong, localWeekStartIso } from '../lib/date';
 
 import { expectLinkTargets, expectNoAxeViolations } from './a11y-checks';
 import { DESKTOP_VIEWPORT, NARROW_VIEWPORT } from './contexts';
@@ -234,17 +235,40 @@ test('on no program, forward stops at today, the future renders today, and a mal
   await expect(archive).toHaveCount(0);
 });
 
-test('the week strip reaches a day in two taps, and marks the one being viewed', async ({
+test('a tap on a day in the week strip opens it and marks it, and a tap on today comes back', async ({
   page,
 }) => {
   await page.goto(SEED_PROFILE_ROUTE, { waitUntil: 'networkidle' });
   const nav = dayNav(page);
+  const today = isoDaysAgo(0);
+  const yesterday = isoDaysAgo(1);
+  // Another day in today's (Monday-first) week that the strip links to: yesterday, or on a Monday
+  // tomorrow, which this athlete reaches as look-ahead (the seed puts them on a program).
+  const isMonday = localWeekStartIso(yesterday) !== localWeekStartIso(today);
+  const other = isMonday ? isoDaysAgo(-1) : yesterday;
+  const otherCell = nav.getByRole('link', { name: formatDayLong(other), exact: true });
 
   // aria-current is how a screen reader user knows which day they are on (`true`, since FAM-1 12c:
-  // "date" read as "the current date" beside today's own ", today").
-  await expect(nav.locator('[aria-current="true"]')).toHaveCount(1);
+  // "date" read as "the current date" beside today's own ", today"). Exactly one, on the viewed day.
+  const viewed = nav.locator('[aria-current="true"]');
+  await expect(viewed).toHaveCount(1);
+  await expect(todayCell(page)).toHaveAttribute('aria-current', 'true');
 
-  await expect(todayCell(page)).toBeVisible();
+  // Tap 1: the other day opens, and the mark moves to its cell.
+  await otherCell.click();
+  await page.waitForURL((u) => u.searchParams.get('d') === other);
+  await expect(dayLineText(page, isMonday ? /^Tomorrow ·/ : /^Yesterday ·/)).toBeVisible();
+  await expect(otherCell).toHaveAttribute('aria-current', 'true');
+  await expect(todayCell(page)).not.toHaveAttribute('aria-current');
+  await expect(viewed).toHaveCount(1);
+
+  // Tap 2: today's cell opens today on the bare path, and the mark comes back with it.
+  await todayCell(page).click();
+  await page.waitForURL((u) => !u.searchParams.has('d'));
+  await expect(dayLineText(page, /^Today ·/)).toBeVisible();
+  await expect(todayCell(page)).toHaveAttribute('aria-current', 'true');
+  await expect(otherCell).not.toHaveAttribute('aria-current');
+  await expect(viewed).toHaveCount(1);
 });
 
 test.describe('the Today link on a phone (L14)', () => {
