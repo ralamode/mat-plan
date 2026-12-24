@@ -111,6 +111,8 @@ const LANE_DOC_DIRS = ['docs/milestones', 'docs/specs'];
  * Beta 1's two gate specs, whose lanes run beside each other, so they are compared with each other as
  * well as inside each (docs/plans/beta1-g2-f0-contract.md, PR 3). Any other document's lanes run at
  * another time and stay apart. `apps/web/test/lane-imports.test.ts` pins that it reads this same list.
+ * To move a spec or end its lanes, take it off both lists in a PR of its own first: `verifiers` runs
+ * `main`'s copy of this file, which refuses a tree where one of the specs it names has gone.
  */
 const CONCURRENT_SPECS = [
   'docs/specs/beta-1-g1-first-invited-family.md',
@@ -192,7 +194,10 @@ function checkLanes(guides) {
   if (concurrent.length > 0) {
     for (const path of CONCURRENT_SPECS) {
       if (!concurrent.some((d) => d.path === path))
-        errors.push(`${path} declares no lanes, but CONCURRENT_SPECS in this script names it`);
+        errors.push(
+          `${path} is missing or declares no lanes. If it moved or its lanes ended, change ` +
+            'CONCURRENT_SPECS in this script and SPECS in apps/web/test/lane-imports.test.ts',
+        );
     }
   }
   const declaredIn = new Map();

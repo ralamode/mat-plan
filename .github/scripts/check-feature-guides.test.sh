@@ -315,9 +315,22 @@ pair_case "gate specs: lane L's path planted in lane H"   $G1 "$L" $G2 "$H_IN_L"
   "docs/specs/$G1 and docs/specs/$G2: lane-l 'src/day' and lane-h 'src/day/a.ts' overlap"
 pair_case "gate specs: two lanes reach one guide"         $G1 "$L" $G2 "$H" '  - src/' 1 \
   "docs/specs/$G1 and docs/specs/$G2: lane-l 'src/day' and lane-h 'src/history' both reach docs/features/probe.md"
+# Two lanes in each spec, crossing first with second: comparing one lane of each would miss one.
+L_P="$L
+lane-p:
+  - src/programs/"
+pair_case "gate specs: first lane against second"         $G1 "$L_P" $G2 "$H
+lane-r:
+  - src/day/a.ts" "$FREE" 1 "lane-l 'src/day' and lane-r 'src/day/a.ts' overlap"
+pair_case "gate specs: second lane against first"         $G1 "$L_P" $G2 'lane-h:
+  - src/programs/a.ts
+lane-r:
+  - src/progress/' "$FREE" 1 "lane-p 'src/programs' and lane-h 'src/programs/a.ts' overlap"
+pair_case "gate specs: two lanes inside one still collide" $G1 "$L_P
+  - src/day/a.ts" $G2 "$H" "$FREE" 1 "docs/specs/$G1: lane-l 'src/day' and lane-p 'src/day/a.ts' overlap"
 pair_case "other documents: the same overlap passes"      one.md "$L" two.md "$H_IN_L" "$FREE" 0 '2 lane(s) in 2 document(s)'
-pair_case "gate specs: the first alone is refused"        $G1 "$L" '' '' "$FREE" 2 "docs/specs/$G2 declares no lanes"
-pair_case "gate specs: the second alone is refused"       $G2 "$H" '' '' "$FREE" 2 "docs/specs/$G1 declares no lanes"
+pair_case "gate specs: the first alone is refused"        $G1 "$L" '' '' "$FREE" 2 "docs/specs/$G2 is missing or declares no lanes"
+pair_case "gate specs: the second alone is refused"       $G2 "$H" '' '' "$FREE" 2 "docs/specs/$G1 is missing or declares no lanes"
 pair_case "gate specs: one lane in both is refused"       $G1 "$L" $G2 'lane-l:
   - src/history/' "$FREE" 2 "docs/specs/$G1 and docs/specs/$G2 both declare lane-l"
 git -C "$tmp" checkout -q main && rm -rf "$tmp/docs/milestones" "$tmp/docs/specs"
