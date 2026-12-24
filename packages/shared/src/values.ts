@@ -11,7 +11,9 @@
 // `app/settings/athlete-list.tsx`).
 // Elsewhere the barrel is fine. A type comes through `import type`; a new value a client needs moves
 // into a zod-free module and is re-exported both here and by its domain module. Every module this
-// file reaches imports nothing that imports zod; types cross only through `import type`.
+// file reaches imports nothing that imports zod; types cross only through `import type`. A module that
+// needs a type from a zod module takes its own subpath instead (`./program/kept-weights-form.ts`):
+// `quantityText` reaches this file, and its test counts type imports.
 //
 // Not in the root barrel (`./index.ts`): the barrel already publishes every name here.
 
