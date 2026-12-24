@@ -1,0 +1,1453 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Beta 1 gate 2, S1: the streak on Today and Home, and the time zone question</title>
+    <style>
+      /* Tokens mirror apps/web/app/globals.css (light and dark). No network: system fonts only. */
+      :root {
+        --background: oklch(1 0 0);
+        --foreground: oklch(0.145 0 0);
+        --card: oklch(1 0 0);
+        --primary: oklch(0.205 0 0);
+        --primary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.97 0 0);
+        --muted-foreground: oklch(0.54 0 0);
+        --accent: oklch(0.97 0 0);
+        --done: oklch(0.52 0.14 150);
+        --done-foreground: oklch(1 0 0);
+        --done-surface: oklch(0.96 0.04 150);
+        --done-muted-foreground: oklch(0.5 0.02 150);
+        --band: oklch(0.965 0 0);
+        --border: oklch(0.922 0 0);
+        --input: oklch(0.922 0 0);
+        --ring: oklch(0.556 0 0);
+        /* Prototype-only, as in ../index.html: a control edge that clears 3:1, and the review bar's surfaces. */
+        --edge: oklch(0.6 0 0);
+        --stage: oklch(0.955 0 0);
+        --note: oklch(0.97 0.035 85);
+        --note-foreground: oklch(0.38 0.07 70);
+        --radius: 0.625rem;
+        --font:
+          ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+          sans-serif;
+      }
+      :root[data-theme='dark'] {
+        --background: oklch(0.145 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --done: oklch(0.75 0.15 150);
+        --done-foreground: oklch(0.205 0 0);
+        --done-surface: oklch(0.3 0.05 150);
+        --done-muted-foreground: oklch(0.708 0 0);
+        --band: oklch(0.22 0 0);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.708 0 0);
+        --edge: oklch(0.62 0 0);
+        --stage: oklch(0.1 0 0);
+        --note: oklch(0.28 0.035 85);
+        --note-foreground: oklch(0.88 0.06 85);
+        color-scheme: dark;
+      }
+      /* "Text 200%" in the bar doubles the root size: the app's rem-based layout follows, the bar (px) does not. */
+      :root[data-text='200'] {
+        font-size: 200%;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      html {
+        font-family: var(--font);
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        background: var(--stage);
+        color: var(--foreground);
+        line-height: 1.5;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ul,
+      ol,
+      dl,
+      dd,
+      fieldset,
+      legend {
+        margin: 0;
+        padding: 0;
+      }
+      ul,
+      ol {
+        list-style: none;
+      }
+      fieldset {
+        border: 0;
+        min-width: 0;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      a {
+        color: inherit;
+      }
+      :focus-visible {
+        outline: 3px solid var(--ring);
+        outline-offset: 2px;
+      }
+      @media (forced-colors: active) {
+        :focus-visible {
+          outline: 3px solid Highlight;
+        }
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .wrap {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      /* ── the review bar: prototype chrome, not the app; sized in px so "Text 200%" leaves it alone ── */
+      .bar {
+        flex: none;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: flex-end;
+        padding: 8px 12px;
+        background: var(--background);
+        border-bottom: 1px solid var(--border);
+        font-size: 14px;
+      }
+      .bar label {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--muted-foreground);
+        min-width: 0;
+      }
+      .bar .pick {
+        flex: 1 1 260px;
+      }
+      .bar select,
+      .bar .btn {
+        min-height: 44px;
+        font-size: 14px;
+        border-radius: 10px;
+      }
+      .bar select {
+        width: 100%;
+        background: var(--background);
+        border: 1px solid var(--edge);
+        padding: 0 8px;
+      }
+      .bar .btn {
+        padding: 0 12px;
+        border: 1px solid var(--edge);
+        background: var(--background);
+        font-weight: 500;
+      }
+      .bar .btn[aria-pressed='true'] {
+        background: var(--foreground);
+        color: var(--background);
+      }
+      .bar .why {
+        flex-basis: 100%;
+        background: var(--note);
+        color: var(--note-foreground);
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-size: 14px;
+        overflow-wrap: anywhere;
+      }
+
+      .stage {
+        flex: 1;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        padding: 12px 0;
+      }
+      .frame {
+        container: app / inline-size;
+        width: 100%;
+        background: var(--background);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        overflow: hidden;
+        min-height: 640px;
+      }
+      .frame.fit {
+        border-radius: 0;
+        border-width: 1px 0;
+      }
+
+      /* ── the app shell: one centred column; a 16rem rail when there is room (design.md) ── */
+      .shell {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .rail {
+        display: none;
+      }
+      .page {
+        width: 100%;
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 2rem 1rem 3rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+      }
+      /* PAGE_GUTTER_CLASS: 0.5rem at or below 20rem (globals.css, the narrow: variant). */
+      @container app (max-width: 20rem) {
+        .page {
+          padding-left: 0.5rem;
+          padding-right: 0.5rem;
+        }
+      }
+      @container app (min-width: 64rem) {
+        .shell.with-rail {
+          grid-template-columns: 16rem minmax(0, 1fr);
+        }
+        .shell.with-rail .rail {
+          display: block;
+          border-right: 1px solid var(--border);
+          padding: 2rem 0.75rem;
+        }
+        .shell.with-rail .page {
+          margin: 0;
+          padding-left: 2rem;
+        }
+        .only-narrow {
+          display: none !important;
+        }
+      }
+      .rail ul {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .railrow {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-height: 44px;
+        padding: 8px 16px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+      .railrow[aria-current] {
+        border: 2px solid var(--foreground);
+        padding: 7px 15px;
+      }
+
+      h1 {
+        font-size: 1.875rem;
+        line-height: 1.2;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+        overflow-wrap: anywhere;
+      }
+      h2 {
+        font-size: 1.125rem;
+        font-weight: 600;
+        line-height: 1.4;
+      }
+      h3 {
+        font-size: 1.25rem;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      h1:focus,
+      h2:focus,
+      p:focus {
+        outline: none;
+      }
+      h1:focus-visible,
+      p:focus-visible {
+        outline: 3px solid var(--ring);
+        outline-offset: 4px;
+        border-radius: 4px;
+      }
+      .muted {
+        color: var(--muted-foreground);
+      }
+      .sm {
+        font-size: 0.875rem;
+      }
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      .stack-1 {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+      }
+
+      /* links and buttons: 44px both ways (AX1) */
+      .navlink {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        min-width: 44px;
+        width: fit-content;
+        font-size: 0.875rem;
+        font-weight: 500;
+        text-underline-offset: 4px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        min-width: 44px;
+        padding: 0.5rem 1rem;
+        border-radius: var(--radius);
+        border: 1px solid transparent;
+        font-weight: 500;
+        text-align: center;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+      .btn.primary {
+        background: var(--primary);
+        color: var(--primary-foreground);
+      }
+      .btn.outline {
+        background: var(--background);
+        border-color: var(--edge);
+      }
+      .btn.ghost {
+        background: transparent;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      @media (forced-colors: active) {
+        .btn {
+          border: 1px solid ButtonText;
+        }
+      }
+      /* Stacked, never a row: the widest pair at 320px with 200% text does not fit side by side. */
+      .actions {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.5rem;
+      }
+      @container app (min-width: 40rem) {
+        .actions {
+          flex-direction: row;
+          flex-wrap: wrap;
+          align-items: center;
+        }
+      }
+
+      .notice {
+        background: var(--muted);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 0.75rem 1rem;
+        overflow-wrap: anywhere;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--edge);
+        border-radius: 0.875rem;
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+
+      /* ── Home: the picker tiles (profile-tile.tsx) ── */
+      .tiles {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      .tile {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        min-height: 6rem;
+        padding: 1rem 1.25rem;
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 0.875rem;
+        text-decoration: none;
+      }
+      .tile:hover {
+        border-color: var(--edge);
+      }
+      .avatar {
+        flex: none;
+        width: 3.5rem;
+        height: 3.5rem;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--primary);
+        color: var(--primary-foreground);
+        font-size: 1.5rem;
+        font-weight: 600;
+      }
+      @media (forced-colors: active) {
+        .avatar,
+        .tile {
+          border: 1px solid CanvasText;
+        }
+      }
+      .tile-text {
+        display: flex;
+        flex-direction: column;
+        gap: 0.125rem;
+        min-width: 0;
+      }
+      .tile-name {
+        font-size: 1.125rem;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+      }
+      .tile-line {
+        font-size: 0.875rem;
+        color: var(--muted-foreground);
+        overflow-wrap: anywhere;
+      }
+      .tile-add {
+        display: flex;
+        align-items: center;
+        min-height: 3.5rem;
+        padding: 0.75rem 1.25rem;
+        border: 1px dashed var(--edge);
+        border-radius: 0.875rem;
+        text-decoration: none;
+        font-weight: 500;
+      }
+      .navrows {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      .navrow {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.5rem;
+        min-height: 44px;
+        padding: 0.5rem 1rem;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        text-decoration: none;
+        font-size: 0.875rem;
+        font-weight: 500;
+      }
+
+      /* ── Today: header, switcher, day nav (simplified from the day page) ── */
+      .switcher {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        min-width: 44px;
+        padding: 0 0.875rem;
+        border: 1px solid var(--edge);
+        border-radius: 999px;
+        font-size: 0.875rem;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+      .chip[aria-current] {
+        border: 2px solid var(--foreground);
+        font-weight: 600;
+      }
+      .daynav {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .daynav .day {
+        text-align: center;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+      }
+      .daynav .arrow {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        text-decoration: none;
+        font-size: 1.25rem;
+      }
+      .daynav .arrow[aria-disabled='true'] {
+        opacity: 0.45;
+      }
+
+      /* ── the streak (new in S1) ── */
+      .streak {
+        display: flex;
+        flex-wrap: wrap;
+        column-gap: 1.25rem;
+        row-gap: 0.25rem;
+        align-items: baseline;
+      }
+      .streak div {
+        display: flex;
+        gap: 0.375rem;
+        align-items: baseline;
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+      .streak dt {
+        color: var(--muted-foreground);
+        font-size: 0.875rem;
+      }
+      .streak .now dd {
+        font-size: 1.25rem;
+        font-weight: 600;
+      }
+      .streak .now dd .qual {
+        font-size: 0.875rem;
+        font-weight: 400;
+        color: var(--muted-foreground);
+      }
+      .streak .best dd {
+        font-size: 0.875rem;
+      }
+      .open-note {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+        align-items: flex-start;
+      }
+
+      /* ── a workout band, simplified: S1 changes nothing inside it ── */
+      .band {
+        background: var(--band);
+        border-top: 1px solid var(--border);
+        border-bottom: 1px solid var(--border);
+        margin: 0 -1rem;
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      @container app (max-width: 20rem) {
+        .band {
+          margin: 0 -0.5rem;
+          padding: 1rem 0.5rem;
+        }
+      }
+      .band .count {
+        font-size: 0.875rem;
+        color: var(--muted-foreground);
+      }
+      .rows {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      .row {
+        background: var(--background);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 0.75rem 1rem;
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 0.25rem 1rem;
+        overflow-wrap: anywhere;
+      }
+      .row.done {
+        background: var(--done-surface);
+        border-color: var(--done);
+      }
+      .row .sets {
+        font-size: 0.875rem;
+        color: var(--muted-foreground);
+      }
+      .row.done .sets {
+        color: var(--done-muted-foreground);
+      }
+      .proto-note {
+        background: var(--note);
+        color: var(--note-foreground);
+        border-radius: 8px;
+        padding: 0.5rem 0.75rem;
+        font-size: 0.875rem;
+      }
+
+      /* ── setup and the zone question ── */
+      .field-label {
+        font-weight: 500;
+      }
+      .field,
+      .page select {
+        background: var(--background);
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        min-height: 44px;
+        padding: 0 0.75rem;
+        font-size: 1rem;
+        width: 100%;
+        min-width: 0;
+      }
+      .hint {
+        font-size: 0.875rem;
+        color: var(--muted-foreground);
+      }
+      .radios {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      .radio {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+        min-height: 44px;
+        padding: 0.25rem 0.75rem;
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        cursor: pointer;
+      }
+      .radio input,
+      .check input {
+        width: 1.25rem;
+        height: 1.25rem;
+        margin: 0;
+        flex: none;
+        accent-color: var(--primary);
+      }
+      .check {
+        display: flex;
+        align-items: flex-start;
+        gap: 0.75rem;
+        min-height: 44px;
+        padding: 0.625rem 0.75rem;
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+      }
+      .privacy {
+        font-size: 0.875rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+
+      /* ── About, in place of the frame ── */
+      .doc {
+        max-width: 46rem;
+        margin: 0 auto;
+        padding: 24px 16px 48px;
+        background: var(--background);
+        font-size: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .doc h2 {
+        font-size: 20px;
+        margin-top: 8px;
+      }
+      .doc ol,
+      .doc ul {
+        list-style: revert;
+        padding-left: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .doc p,
+      .doc li {
+        max-width: 70ch;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="bar" aria-label="Prototype review bar">
+      <label class="pick"
+        >State
+        <select id="state"></select>
+      </label>
+      <button type="button" class="btn" data-bar="prev" aria-label="Previous state">‹</button>
+      <button type="button" class="btn" data-bar="next" aria-label="Next state">›</button>
+      <label
+        >Frame
+        <select id="frame-w">
+          <option value="fit">Fit the window</option>
+          <option value="320">320</option>
+          <option value="360" selected>360</option>
+          <option value="390">390</option>
+          <option value="820">820</option>
+          <option value="1280">1280</option>
+        </select>
+      </label>
+      <label
+        >Theme
+        <select id="theme">
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+      <label
+        >Text
+        <select id="text">
+          <option value="100">100%</option>
+          <option value="200">200%</option>
+        </select>
+      </label>
+      <label
+        >Zone question on Home
+        <select id="v-card">
+          <option value="above">Above the tiles (default)</option>
+          <option value="below">Below the tiles</option>
+        </select>
+      </label>
+      <label
+        >Zone at setup
+        <select id="v-setup">
+          <option value="question">The question, Yes picked (default)</option>
+          <option value="select">A filled-in list</option>
+        </select>
+      </label>
+      <button type="button" class="btn" id="b-about" aria-pressed="false">About</button>
+      <p class="why" id="why"></p>
+    </header>
+    <div class="stage" id="stage">
+      <div class="frame" id="frame"><div id="screen"></div></div>
+    </div>
+    <div class="doc" id="doc" hidden>
+      <h1 tabindex="-1" id="doc-h">About this prototype</h1>
+      <p>
+        Gate 2's first slice, S1, puts a streak number on Today and on Home's tiles, and asks an
+        Admin once to confirm the group's time zone. This page shows those screens and nothing else,
+        for the UX panel and then the maintainer's yes. Spec:
+        <a href="../../../specs/beta-1-g2-three-to-five-groups.md"
+          >beta-1-g2-three-to-five-groups.md</a
+        >
+        (§ The verdict, § The training day, AX1 and AX7). Plan:
+        <a href="../../../plans/beta1-g2-f0-contract.md">beta1-g2-f0-contract.md</a>, PRs 2 and 11.
+        Every name and date is a fixture.
+      </p>
+      <h2>What the spec settles, shown here</h2>
+      <ul>
+        <li>
+          The number on screen is the current streak plus each open day already earned, so finishing
+          today raises it today. The longest is never less than it.
+        </li>
+        <li>
+          While yesterday is open and unfinished, Today says so beside the number, because it can
+          still end the streak.
+        </li>
+        <li>
+          On a tile the streak is part of the description, next to the programs line, never the
+          name, and says when it is not final (AX7).
+        </li>
+        <li>
+          While counters are hidden for an athlete, no number appears on Today or their tile, in
+          text or in an accessible name or description (ST15).
+        </li>
+        <li>
+          The zone question's words, its Yes and Pick another, and "Not now" bringing it back. Until
+          it is answered nobody is tracked, and everyone else sees "Streaks start once an Admin
+          confirms the group's time zone." A group's first zone needs no sign-in (D21).
+        </li>
+        <li>No screen urges training on a rest day (ST19).</li>
+      </ul>
+      <h2>Choices this page makes that the spec leaves open</h2>
+      <p>Each is the default shown. Two have their alternative in the bar.</p>
+      <ol>
+        <li>
+          <strong>Where the number sits.</strong> On today's page only, below the date and above the
+          program line: "Streak 5 days · Longest 12 days" (a label above each number). Days before
+          today show no number, so it never reads as a fact about the day being looked at.
+        </li>
+        <li>
+          <strong>The not-final words.</strong> "6 days, including today" on Today and the tile. Not
+          "(not final)", which says less about what would change it.
+        </li>
+        <li>
+          <strong>Yesterday open.</strong> "Yesterday's workout isn't finished. It can still be
+          logged until midnight. If it isn't, the streak ends." with a link to yesterday. The tile
+          says "4 days, yesterday still open".
+        </li>
+        <li>
+          <strong>No streak.</strong> "Streak 0 days", the longest beside it only when it is above
+          0. Why a streak ended is S2's (ST16), so S1 shows the number alone.
+        </li>
+        <li>
+          <strong>The zone question on Home sits above the tiles.</strong> Streaks start only once
+          it is answered, and below the tiles a parent on a long list may never scroll to it. The
+          cost: until it is answered, a teen opening the app on a parent's phone meets it first, and
+          may answer it. A wrong answer is fixed by setting the right zone, at the cost of one
+          odd-length day. Alternative in the bar.
+        </li>
+        <li>
+          <strong>"Not now" lasts until the app is next opened</strong> on that phone (a browser
+          session), not until the next return to Home, which "← All athletes" makes every few
+          seconds. Today's "Confirm time zone" brings the question back at once.
+        </li>
+        <li>
+          <strong>At setup, the question is asked with Yes already picked,</strong> so setup still
+          needs only a name and a tick. Alternative in the bar: one list, filled in from the phone.
+        </li>
+        <li>
+          <strong>Pick another is the phone's own list</strong> (a native select): it works with a
+          keyboard, a screen reader and large text without custom code. The prototype lists a dozen
+          zones; the app lists every one, grouped by region, the group's likely ones first.
+        </li>
+        <li>
+          <strong>Before the zone is answered, Today tells whoever holds an Admin's phone</strong>
+          "Streaks start once the group's time zone is confirmed." with a Confirm time zone button,
+          and a Member the spec's line.
+        </li>
+        <li>
+          <strong>After the answer,</strong> Home and Today say when streaks start: tomorrow for a
+          group made after S1, or the date the operator sets for a group that existed before it.
+        </li>
+      </ol>
+      <h2>Not shown here, and whose it is</h2>
+      <ul>
+        <li>
+          Why a number changed, the calendar, excusals, the streak policy, the hide-counters setting
+          itself, and changing the zone later: S2, in the next prototype section.
+        </li>
+        <li>
+          The nav rail shows no streak. The spec names Today and the picker only, and the rail is
+          the contract owner's.
+        </li>
+        <li>The day page's workout cards are simplified. S1 changes nothing inside them.</li>
+      </ul>
+    </div>
+    <div class="sr" role="status" aria-live="polite" id="live"></div>
+    <script>
+      'use strict';
+      /* One file, no network, no build. Every name and date below is a fixture. */
+
+      const TODAY = 'Tuesday 12 January';
+      const TOMORROW = 'Wednesday 13 January';
+      const ZONES = [
+        [
+          'United States and Canada',
+          [
+            ['America/New_York', 'New York (Eastern)'],
+            ['America/Chicago', 'Chicago (Central)'],
+            ['America/Denver', 'Denver (Mountain)'],
+            ['America/Phoenix', 'Phoenix (Arizona)'],
+            ['America/Los_Angeles', 'Los Angeles (Pacific)'],
+            ['America/Anchorage', 'Anchorage (Alaska)'],
+            ['Pacific/Honolulu', 'Honolulu (Hawaii)'],
+          ],
+        ],
+        [
+          'Europe',
+          [
+            ['Europe/London', 'London'],
+            ['Europe/Berlin', 'Berlin'],
+            ['Europe/Athens', 'Athens'],
+          ],
+        ],
+        [
+          'Elsewhere',
+          [
+            ['Asia/Tokyo', 'Tokyo'],
+            ['Australia/Sydney', 'Sydney'],
+          ],
+        ],
+      ];
+      const ZONE_WORDS = {
+        'America/New_York': 'New York',
+        'America/Chicago': 'Chicago',
+      };
+
+      /* Streak lines: one source for Today and the tile, as the app would have. */
+      const STREAK = {
+        several: { n: 5, best: 12 },
+        today: { n: 6, best: 12, qual: 'including today' },
+        yesterday: { n: 4, best: 12, qual: null, open: 'yesterday' },
+        none: { n: 0, best: 12 },
+        fresh: { n: 0, best: 0 },
+      };
+      const days = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
+      const tileStreak = (s) =>
+        `Streak: ${days(s.n)}${s.qual ? `, ${s.qual}` : ''}${s.open ? ', yesterday still open' : ''}`;
+
+      const ATHLETES = [
+        {
+          id: 'maya',
+          name: 'Maya',
+          kind: 'Age 13–17',
+          programs: 'Program: Mat strength',
+          streak: 'several',
+        },
+        {
+          id: 'leo',
+          name: 'Leo',
+          kind: 'Age 13–17',
+          programs: 'Program: Mat strength',
+          streak: 'today',
+        },
+        {
+          id: 'sam',
+          name: 'Sam',
+          kind: 'Age 13–17',
+          programs: 'Programs: Mat strength, Running base',
+          streak: 'yesterday',
+        },
+        {
+          id: 'ava',
+          name: 'Ava',
+          kind: 'Age 18 or older',
+          programs: 'No program yet',
+          streak: 'none',
+        },
+      ];
+
+      /* A state is what the screen shows; `why` is the bar's line for the reviewer. */
+      const STATES = [
+        {
+          id: 'home',
+          group: 'Home',
+          label: 'Home: four streaks',
+          screen: 'home',
+          zone: 'set',
+          why: 'Maya has several days. Leo finished today, so his number already counts it. Sam has yesterday still open. Ava has none. Tap a tile to see that athlete’s Today.',
+        },
+        {
+          id: 'home-hidden',
+          group: 'Home',
+          label: 'Home: counters hidden for Leo',
+          screen: 'home',
+          zone: 'set',
+          hidden: ['leo'],
+          why: 'Leo’s counters are hidden (the setting is S2’s). His tile has no streak line and nothing in its accessible description; the others are unchanged.',
+        },
+        {
+          id: 'home-ask',
+          group: 'Home',
+          label: 'Home: the zone question, an Admin',
+          screen: 'home',
+          zone: 'ask',
+          why: 'A group that existed before S1, zone not yet confirmed. Nobody is tracked, so no tile shows a streak. The suggestion comes from this phone’s time zone.',
+        },
+        {
+          id: 'home-pick',
+          group: 'Home',
+          label: 'Home: Pick another',
+          screen: 'home',
+          zone: 'pick',
+          why: 'The question becomes one list, filled in with the suggestion. Save stores the first zone: no sign-in, because it changes no earlier setting (D21).',
+        },
+        {
+          id: 'home-saved',
+          group: 'Home',
+          label: 'Home: zone saved',
+          screen: 'home',
+          zone: 'saved',
+          why: 'After Yes or Save. Focus moves to this line and it is announced. It is gone on the next visit; the tiles show streaks from tomorrow.',
+        },
+        {
+          id: 'home-notnow',
+          group: 'Home',
+          label: 'Home: after Not now',
+          screen: 'home',
+          zone: 'notnow',
+          why: 'The question is gone until the app is next opened on this phone. Focus moves to the page heading and “Asked again next time the app is opened” is announced.',
+        },
+        {
+          id: 'home-member',
+          group: 'Home',
+          label: 'Home: zone not confirmed, a Member',
+          screen: 'home',
+          zone: 'member',
+          why: 'Members arrive with S7; the line is ready for them now. Every adult who joined before roles stays an Admin (D23).',
+        },
+        {
+          id: 'today',
+          group: 'Today',
+          label: 'Today: several days',
+          screen: 'today',
+          athlete: 'maya',
+          zone: 'set',
+          workout: 'part',
+          why: 'Maya’s workout is half done. Her number is 5: today is open and not yet earned, so it neither adds nor breaks.',
+        },
+        {
+          id: 'today-done',
+          group: 'Today',
+          label: 'Today: finished, including today',
+          screen: 'today',
+          athlete: 'leo',
+          zone: 'set',
+          workout: 'done',
+          why: 'Every required set is ticked, so today already counts: 6, including today. If a set is unticked it goes back to 5.',
+        },
+        {
+          id: 'today-yesterday',
+          group: 'Today',
+          label: 'Today: yesterday still open',
+          screen: 'today',
+          athlete: 'sam',
+          zone: 'set',
+          workout: 'none',
+          why: 'Yesterday had a workout due and it is not finished. It is still open until midnight, and if it closes unfinished the streak ends, so Today says so beside the number.',
+        },
+        {
+          id: 'today-none',
+          group: 'Today',
+          label: 'Today: no streak',
+          screen: 'today',
+          athlete: 'ava',
+          zone: 'set',
+          workout: 'extra',
+          why: 'Ava’s last streak ended. S1 shows the number and the longest; why it ended is S2’s (ST16).',
+        },
+        {
+          id: 'today-rest',
+          group: 'Today',
+          label: 'Today: a rest day',
+          screen: 'today',
+          athlete: 'maya',
+          zone: 'set',
+          workout: 'rest',
+          why: 'Nothing is due today. The number stays as it is, and nothing on the page asks for training (ST19).',
+        },
+        {
+          id: 'today-hidden',
+          group: 'Today',
+          label: 'Today: counters hidden',
+          screen: 'today',
+          athlete: 'leo',
+          zone: 'set',
+          workout: 'done',
+          hidden: ['leo'],
+          why: 'No number and no mark. The workout, its ticks and any move line stay (ST15).',
+        },
+        {
+          id: 'today-ask',
+          group: 'Today',
+          label: 'Today: zone not confirmed, an Admin',
+          screen: 'today',
+          athlete: 'maya',
+          zone: 'ask',
+          workout: 'part',
+          why: 'Whoever holds an Admin’s phone, a teen included, is told why there is no streak, with one way to fix it. The button opens Home’s question, even after Not now.',
+        },
+        {
+          id: 'today-member',
+          group: 'Today',
+          label: 'Today: zone not confirmed, a Member',
+          screen: 'today',
+          athlete: 'maya',
+          zone: 'member',
+          workout: 'part',
+          why: 'The spec’s line, with nothing to tap.',
+        },
+        {
+          id: 'today-starts',
+          group: 'Today',
+          label: 'Today: zone confirmed, streaks start tomorrow',
+          screen: 'today',
+          athlete: 'maya',
+          zone: 'saved',
+          workout: 'part',
+          why: 'The day the zone is confirmed. A group that existed before S1 shows the operator’s start date here instead of tomorrow.',
+        },
+        {
+          id: 'setup',
+          group: 'Setup',
+          label: 'Setup: the zone question',
+          screen: 'setup',
+          pick: false,
+          why: 'Group setup asks the question with Yes picked, so a name and a tick are still all it needs. Creating the group stores the zone; streaks start the next day.',
+        },
+        {
+          id: 'setup-pick',
+          group: 'Setup',
+          label: 'Setup: Pick another',
+          screen: 'setup',
+          pick: true,
+          why: 'Pick another shows the list, filled in with the suggestion.',
+        },
+      ];
+
+      const $ = (s) => document.querySelector(s);
+      const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+      let current = 0;
+      let chosenZone = 'America/Chicago';
+      let lastAnswer = 'America/New_York';
+
+      function zoneSelect(id, selected) {
+        return `<select id="${id}">${ZONES.map(
+          ([group, zones]) =>
+            `<optgroup label="${esc(group)}">${zones
+              .map(
+                ([v, t]) =>
+                  `<option value="${v}"${v === selected ? ' selected' : ''}>${esc(t)}</option>`,
+              )
+              .join('')}</optgroup>`,
+        ).join('')}</select>`;
+      }
+
+      /* ── the zone question on Home ── */
+      function zoneBlock(st) {
+        if (st.zone === 'ask')
+          return `<section class="card" aria-labelledby="zone-h">
+            <h2 id="zone-h" tabindex="-1">Time zone</h2>
+            <p>Days change at midnight in New York time. Is that right?</p>
+            <p class="hint">Streaks count each athlete’s days from midnight to midnight there. They start the day after this is answered.</p>
+            <div class="actions">
+              <button type="button" class="btn primary" data-go="home-saved" data-zone="America/New_York">Yes</button>
+              <button type="button" class="btn outline" data-go="home-pick">Pick another</button>
+              <button type="button" class="btn ghost" data-go="home-notnow">Not now</button>
+            </div>
+          </section>`;
+        if (st.zone === 'pick')
+          return `<section class="card" aria-labelledby="zone-h">
+            <h2 id="zone-h" tabindex="-1">Time zone</h2>
+            <div class="stack-1">
+              <label class="field-label" for="zone-list">Days change at midnight in</label>
+              ${zoneSelect('zone-list', 'America/New_York')}
+              <p class="hint" id="zone-list-hint">Pick the zone where the group lives. Streaks start the day after it is saved.</p>
+            </div>
+            <div class="actions">
+              <button type="button" class="btn primary" data-go="home-saved" data-zone-from="zone-list">Save time zone</button>
+              <button type="button" class="btn outline" data-go="home-ask">Cancel</button>
+            </div>
+          </section>`;
+        if (st.zone === 'saved')
+          return `<p class="notice" tabindex="-1" id="zone-saved">Saved. Days change at midnight in ${esc(ZONE_WORDS[lastAnswer] || 'the zone picked')} time. Streaks start tomorrow, ${TOMORROW}.</p>`;
+        if (st.zone === 'member')
+          return `<p class="notice">Streaks start once an Admin confirms the group’s time zone.</p>`;
+        return '';
+      }
+
+      function tile(a, st) {
+        const showStreak = st.zone === 'set' && !(st.hidden || []).includes(a.id);
+        const s = STREAK[a.streak];
+        const desc = [`t-${a.id}-p`].concat(showStreak ? [`t-${a.id}-s`] : []).join(' ');
+        return `<li><a class="tile" href="#" data-go="${todayStateFor(a.id)}" aria-labelledby="t-${a.id}-n t-${a.id}-k" aria-describedby="${desc}">
+          <span class="avatar" aria-hidden="true">${esc(a.name[0])}</span>
+          <span class="tile-text">
+            <span class="tile-name" id="t-${a.id}-n">${esc(a.name)}</span>
+            <span class="tile-line" id="t-${a.id}-k">${esc(a.kind)}</span>
+            <span class="tile-line" id="t-${a.id}-p">${esc(a.programs)}</span>
+            ${showStreak ? `<span class="tile-line" id="t-${a.id}-s">${esc(tileStreak(s))}</span>` : ''}
+          </span>
+        </a></li>`;
+      }
+
+      function todayStateFor(id) {
+        return { maya: 'today', leo: 'today-done', sam: 'today-yesterday', ava: 'today-none' }[id];
+      }
+
+      function home(st) {
+        const below = $('#v-card').value === 'below';
+        const card = zoneBlock(st);
+        return `<div class="shell"><main class="page" id="main">
+          <header class="stack-1">
+            <h1 tabindex="-1" id="page-h">Who’s logging today?</h1>
+            <p class="muted">Tap your name to start logging.</p>
+          </header>
+          ${below ? '' : card}
+          <ul class="tiles" aria-label="Athletes">
+            ${ATHLETES.map((a) => tile(a, st)).join('')}
+            <li><a class="tile-add" href="#" data-noop>+ Add an athlete</a></li>
+          </ul>
+          ${below ? card : ''}
+          <nav aria-label="Programs and settings"><ul class="navrows">
+            <li><a class="navrow" href="#" data-noop>Programs ›</a></li>
+            <li><a class="navrow" href="#" data-noop>Group settings ›</a></li>
+          </ul></nav>
+          <p class="proto-note">Below this, as today: the theme switch and Sign out.</p>
+        </main></div>`;
+      }
+
+      /* ── Today ── */
+      function streakBlock(st, a) {
+        if ((st.hidden || []).includes(a.id)) return '';
+        if (st.zone === 'ask')
+          return `<div class="open-note notice">
+            <p>Streaks start once the group’s time zone is confirmed.</p>
+            <button type="button" class="btn outline" data-go="home-ask">Confirm time zone</button>
+          </div>`;
+        if (st.zone === 'member')
+          return `<p class="notice">Streaks start once an Admin confirms the group’s time zone.</p>`;
+        if (st.zone === 'saved')
+          return `<p class="notice">Streaks start tomorrow, ${TOMORROW}.</p>`;
+        const s = st.workout === 'rest' ? STREAK.several : STREAK[a.streak];
+        const qual = s.qual ? `<span class="qual">, ${esc(s.qual)}</span>` : '';
+        const best =
+          s.best > 0 ? `<div class="best"><dt>Longest</dt><dd>${days(s.best)}</dd></div>` : '';
+        const dl = `<dl class="streak" aria-label="Streak">
+          <div class="now"><dt>Streak</dt><dd>${days(s.n)}${qual}</dd></div>${best}
+        </dl>`;
+        if (!s.open) return dl;
+        return `<div class="stack-1">${dl}
+          <div class="open-note notice">
+            <p>Yesterday’s workout isn’t finished. It can still be logged until midnight. If it isn’t, the streak ends.</p>
+            <a class="navlink" href="#" data-noop>Go to yesterday</a>
+          </div></div>`;
+      }
+
+      function workoutBlock(kind) {
+        if (kind === 'rest')
+          return `<p class="notice">Rest day. Nothing is scheduled on Tuesdays.</p>`;
+        if (kind === 'extra')
+          return `<p class="muted">Not on a program. Anything done today can be added below.</p>
+            <p class="proto-note">The day page’s Extras section, unchanged.</p>`;
+        const rows = [
+          ['Goblet squat', '3 × 8', kind === 'done' ? 3 : kind === 'part' ? 3 : 0],
+          ['Push-up', '3 × 10', kind === 'done' ? 3 : kind === 'part' ? 1 : 0],
+          ['Plank', '3 × 30 s', kind === 'done' ? 3 : 0],
+        ];
+        const done = rows.filter((r) => r[2] === 3).length;
+        return `<section class="band" aria-labelledby="w-h">
+          <h3 id="w-h">Workout A</h3>
+          <p class="count">${done} of 3 done</p>
+          <ul class="rows">${rows
+            .map(
+              ([name, rx, n]) => `<li class="row${n === 3 ? ' done' : ''}">
+                <span>${esc(name)} <span class="sets">${esc(rx)}</span></span>
+                <span class="sets">${n === 3 ? 'Done ✓' : `${n} of 3 sets`}</span>
+              </li>`,
+            )
+            .join('')}</ul>
+          <p class="proto-note">Simplified: S1 changes nothing inside a workout.</p>
+        </section>`;
+      }
+
+      function today(st) {
+        const a = ATHLETES.find((x) => x.id === st.athlete);
+        const others = ATHLETES.map(
+          (x) =>
+            `<li><a class="chip" href="#" data-go="${todayStateFor(x.id)}"${x.id === a.id ? ' aria-current="page"' : ''}>${esc(x.name)}</a></li>`,
+        ).join('');
+        const rail = ATHLETES.map(
+          (x) =>
+            `<li><a class="railrow" href="#" data-go="${todayStateFor(x.id)}"${x.id === a.id ? ' aria-current="page"' : ''}><span>${esc(x.name)}</span><span class="sm muted">${esc(x.kind)}</span></a></li>`,
+        ).join('');
+        const programLine =
+          st.workout === 'extra' ? '' : `<p class="sm muted">${esc(a.programs)}</p>`;
+        return `<div class="shell with-rail">
+          <nav class="rail" aria-label="Athletes"><ul>${rail}<li><a class="railrow" href="#" data-noop>Group settings</a></li></ul></nav>
+          <main class="page" id="main">
+            <header class="stack">
+              <a class="navlink" href="#" data-go="home">← All athletes</a>
+              <h1 tabindex="-1" id="page-h">${esc(a.name)}</h1>
+              <nav class="only-narrow" aria-label="Switch athlete"><ul class="switcher">${others}</ul></nav>
+              <nav class="daynav" aria-label="Day">
+                <a class="arrow" href="#" data-noop aria-label="Yesterday">‹</a>
+                <p class="day">Today, ${TODAY}</p>
+                <a class="arrow" href="#" data-noop aria-label="Tomorrow">›</a>
+              </nav>
+            </header>
+            ${streakBlock(st, a)}
+            ${programLine}
+            ${workoutBlock(st.workout)}
+          </main>
+        </div>`;
+      }
+
+      /* ── Setup ── */
+      function setup(st) {
+        const variant = $('#v-setup').value;
+        const zone =
+          variant === 'select'
+            ? `<div class="stack-1">
+                <label class="field-label" for="setup-zone">Days change at midnight in</label>
+                ${zoneSelect('setup-zone', 'America/New_York')}
+                <p class="hint">Filled in from this phone. Streaks count each athlete’s days from midnight to midnight there, starting the day after the group is made.</p>
+              </div>`
+            : `<fieldset class="stack-1" aria-describedby="setup-zone-hint">
+                <legend class="field-label">Days change at midnight in New York time. Is that right?</legend>
+                <div class="radios" style="margin-top:0.25rem">
+                  <label class="radio"><input type="radio" name="tz" value="yes" data-go="setup"${st.pick ? '' : ' checked'} /> Yes</label>
+                  <label class="radio"><input type="radio" name="tz" value="pick" data-go="setup-pick"${st.pick ? ' checked' : ''} /> Pick another</label>
+                </div>
+                ${st.pick ? `<div class="stack-1" style="margin-top:0.5rem"><label class="field-label" for="setup-zone">Time zone</label>${zoneSelect('setup-zone', 'America/New_York')}</div>` : ''}
+                <p class="hint" id="setup-zone-hint">Streaks count each athlete’s days from midnight to midnight there, starting the day after the group is made.</p>
+              </fieldset>`;
+        return `<div class="shell"><main class="page" id="main">
+          <header class="stack-1">
+            <h1 tabindex="-1" id="page-h">Set up your group</h1>
+            <p class="muted">Needed: a group name and a tick, then one athlete. Everything after that is optional.</p>
+          </header>
+          <p class="proto-note">The privacy notice section, unchanged, sits here.</p>
+          <form class="stack" onsubmit="return false">
+            <div class="stack-1">
+              <label class="field-label" for="g-name">Group name</label>
+              <input class="field" id="g-name" autocomplete="off" aria-describedby="g-name-hint" />
+              <p class="hint" id="g-name-hint">A label for your group, such as Home.</p>
+            </div>
+            ${zone}
+            <p class="proto-note">The 13+ statement and its box, unchanged.</p>
+            <button type="submit" class="btn primary">Create group</button>
+          </form>
+        </main></div>`;
+      }
+
+      /* ── wiring ── */
+      function render(focusTarget) {
+        const st = STATES[current];
+        $('#state').value = st.id;
+        $('#why').textContent = st.why;
+        const screen = $('#screen');
+        screen.innerHTML =
+          st.screen === 'home' ? home(st) : st.screen === 'today' ? today(st) : setup(st);
+        if (focusTarget) {
+          const el = document.getElementById(focusTarget);
+          if (el) el.focus();
+        }
+      }
+
+      function go(id, focusTarget, said) {
+        current = STATES.findIndex((s) => s.id === id);
+        render(focusTarget);
+        if (said) {
+          $('#live').textContent = '';
+          setTimeout(() => ($('#live').textContent = said), 50);
+        }
+      }
+
+      function buildStateList() {
+        const sel = $('#state');
+        const groups = [...new Set(STATES.map((s) => s.group))];
+        sel.innerHTML = groups
+          .map(
+            (g) =>
+              `<optgroup label="${g}">${STATES.filter((s) => s.group === g)
+                .map((s) => `<option value="${s.id}">${esc(s.label)}</option>`)
+                .join('')}</optgroup>`,
+          )
+          .join('');
+      }
+
+      function applyFrame() {
+        const w = $('#frame-w').value;
+        const frame = $('#frame');
+        frame.classList.toggle('fit', w === 'fit');
+        frame.style.width = w === 'fit' ? '100%' : `${w}px`;
+        frame.style.maxWidth = w === 'fit' ? '100%' : 'none';
+      }
+
+      document.addEventListener('click', (e) => {
+        const bar = e.target.closest('[data-bar]');
+        if (bar) {
+          current =
+            (current + (bar.dataset.bar === 'next' ? 1 : STATES.length - 1)) % STATES.length;
+          render();
+          return;
+        }
+        const noop = e.target.closest('[data-noop]');
+        if (noop) {
+          e.preventDefault();
+          return;
+        }
+        const t = e.target.closest('[data-go]');
+        if (!t || t.tagName === 'INPUT') return;
+        e.preventDefault();
+        const target = t.dataset.go;
+        if (target === 'home-saved') {
+          lastAnswer =
+            t.dataset.zone || document.getElementById(t.dataset.zoneFrom)?.value || chosenZone;
+          go(target, 'zone-saved');
+        } else if (target === 'home-notnow') {
+          go(target, 'page-h', 'Asked again next time the app is opened.');
+        } else if (target === 'home-pick') {
+          go(target, 'zone-list');
+        } else if (target === 'home-ask') {
+          go(target, 'zone-h');
+        } else {
+          go(target, 'page-h');
+        }
+      });
+      document.addEventListener('change', (e) => {
+        const t = e.target;
+        if (t.matches('input[type="radio"][data-go]'))
+          go(t.dataset.go, t.dataset.go === 'setup-pick' ? 'setup-zone' : null);
+        if (t.id === 'state') {
+          current = STATES.findIndex((s) => s.id === t.value);
+          render();
+        }
+        if (t.id === 'frame-w') applyFrame();
+        if (t.id === 'theme') document.documentElement.dataset.theme = t.value;
+        if (t.id === 'text') document.documentElement.dataset.text = t.value;
+        if (t.id === 'v-card' || t.id === 'v-setup') render();
+      });
+      $('#b-about').addEventListener('click', () => {
+        const open = $('#b-about').getAttribute('aria-pressed') !== 'true';
+        $('#b-about').setAttribute('aria-pressed', String(open));
+        $('#doc').hidden = !open;
+        $('#stage').hidden = open;
+        if (open) $('#doc-h').focus();
+      });
+
+      /* ?state=<id>&w=<width>&theme=dark&text=200 opens a state directly (the AX1 check uses it). */
+      const q = new URLSearchParams(location.search);
+      buildStateList();
+      if (q.get('w')) $('#frame-w').value = q.get('w');
+      if (q.get('theme')) {
+        $('#theme').value = q.get('theme');
+        document.documentElement.dataset.theme = q.get('theme');
+      }
+      if (q.get('text')) {
+        $('#text').value = q.get('text');
+        document.documentElement.dataset.text = q.get('text');
+      }
+      if (q.get('card')) $('#v-card').value = q.get('card');
+      if (q.get('setup')) $('#v-setup').value = q.get('setup');
+      current = Math.max(
+        0,
+        STATES.findIndex((s) => s.id === q.get('state')),
+      );
+      applyFrame();
+      render();
+    </script>
+  </body>
+</html>
