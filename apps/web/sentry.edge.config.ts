@@ -25,5 +25,7 @@ Sentry.init({
   beforeBreadcrumb: beforeBreadcrumbScrubbed,
   beforeSendLog: beforeSendLogScrubbed,
   tracesSampleRate: 0,
+  tracesSampler: () => 0, // A request's trace headers outrank the rate alone; see sentry.server.config.ts.
+  traceLifecycle: 'static', // Without it, `beforeSendTransaction` above is ignored.
   debug: false,
 });

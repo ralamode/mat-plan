@@ -35,6 +35,13 @@ Sentry.init({
   // Errors only for now. Tracing/replay/Web-Vitals are later ADR-0001 phases; sampling them here would
   // add cost and noise before anyone is reading the dashboard.
   tracesSampleRate: 0,
+  // The rate alone does not hold: Sentry takes the sampling decision in a request's own trace headers
+  // before it reads the rate, so a visitor could switch tracing on. It asks a sampler first.
+  // Pinned with the real SDK in sentry-tracing-off.test.ts.
+  tracesSampler: () => 0,
+  // Sentry 11 streams spans by default and then ignores `beforeSendTransaction`. This keeps that
+  // scrubber in the path if tracing is ever turned on.
+  traceLifecycle: 'static',
 
   // Quieter local runs; a DSN is normally absent locally anyway.
   debug: false,
