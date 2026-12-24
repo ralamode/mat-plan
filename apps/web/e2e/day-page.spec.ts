@@ -35,7 +35,9 @@ import { LIFE_ACTIVITIES } from '../lib/life/life-activities';
 import { expectNoAxeViolations, expectNoOverflowWithin, expectTapTargets } from './a11y-checks';
 import {
   DESKTOP_VIEWPORT,
+  expectHydrated,
   expectNoHorizontalOverflow,
+  HYDRATION_TIMEOUT_MS,
   MOBILE_VIEWPORT,
   NARROW_VIEWPORT,
   TABLET_VIEWPORT,
@@ -1192,8 +1194,6 @@ const STATE_BUDGET_MS = 2_500;
 const STEP_TIMEOUT_MS = 17_000;
 /** One tap's wait for its control, inside `tapUntilShown`'s retry. */
 const TAP_TIMEOUT_MS = 2_000;
-/** How long a loaded page may take to hydrate: past it the step fails and says so. */
-const HYDRATION_TIMEOUT_MS = 5_000;
 /** How long `tapUntilShown` goes on trying, or until its step ends if that is sooner. */
 const TAP_RETRY_MS = STEP_TIMEOUT_MS - HYDRATION_TIMEOUT_MS - 2_000;
 /** Matches a set's own line ("Set 2") for any set, from the copy that renders it. */
@@ -1610,32 +1610,6 @@ async function openDayPreview(
       'the browser text setting is at 200%',
     ).toBe(`${2 * BROWSER_TEXT_PX}px`);
   }
-}
-
-/**
- * React has taken over the day: every control and table cell in it carries React's own key. Until
- * then a typed number or a tap can be lost, and a value written into a cell (the closed-day probe)
- * is replaced. The key is React's internal name, so an upgrade that renames it fails here.
- */
-async function expectHydrated(page: Page): Promise<void> {
-  await expect
-    .poll(
-      () =>
-        page.evaluate(() => {
-          const main = document.querySelector('main');
-          return (
-            main !== null &&
-            [main, ...main.querySelectorAll('button, input, td')].every((el) =>
-              Object.keys(el).some((key) => key.startsWith('__reactFiber$')),
-            )
-          );
-        }),
-      {
-        message: 'the day has hydrated (every control and cell carries React’s __reactFiber$ key)',
-        timeout: HYDRATION_TIMEOUT_MS,
-      },
-    )
-    .toBe(true);
 }
 
 /** The widest value a field takes: a whole-number field's, or a decimal one's. */
