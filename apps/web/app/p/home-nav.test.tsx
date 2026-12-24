@@ -14,8 +14,8 @@ vi.mock('@/lib/dal/setup/setup', () => ({
 }));
 vi.mock('@/app/setup-actions', () => ({ setupHouseholdAction: vi.fn() }));
 vi.mock('@/lib/dal/household', () => ({
-  HOUSEHOLD_STATE: { none: 'none', member: 'member' },
-  householdState: vi.fn(async () => ({ state: 'member' })),
+  HOUSEHOLD_STATE: { none: 'none', resolved: 'resolved' },
+  householdState: vi.fn(async () => ({ state: 'resolved' })),
 }));
 vi.mock('@/lib/active-timezone', () => ({ getActiveLocalDay: vi.fn(async () => '2026-11-19') }));
 vi.mock('@/lib/dal/program/reads', () => ({ getProgramsByAthlete: vi.fn(async () => new Map()) }));

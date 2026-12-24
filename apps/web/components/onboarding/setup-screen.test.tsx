@@ -467,6 +467,21 @@ describe('SetupScreen — a save that fails', () => {
     expect(callout()).toBeTruthy();
   });
 
+  it('a blank name refused here also silences a failure that was spoken', async () => {
+    const { answer } = held();
+    send();
+    // Moved on during the send, so the failure is spoken rather than focused.
+    screen.getByRole('link', { name: PRIVACY_LINK_LABEL }).focus();
+    await answer();
+    expect(spoken()).toBe(COPY.retry);
+    fireEvent.change(field(), { target: { value: ' ' } });
+    // Typing does not silence it: the refusal does.
+    expect(spoken()).toBe(COPY.retry);
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert').textContent).toBe(COPY.nameInvalid);
+    expect(spoken()).toBe('');
+  });
+
   it('any other answer clears the message', async () => {
     const { answer } = held();
     send();
@@ -534,6 +549,18 @@ describe('SetupScreen — the 13+ statement', () => {
     expect(scrolled).toHaveBeenCalledTimes(2);
     // Ticking answers it, and the region falls silent.
     fireEvent.click(box());
+    expect(spoken()).toBe('');
+  });
+
+  it('refused again from the name field, focus reads the error, so the spoken one goes', () => {
+    mount(answering(SETUP_RESULTS.created));
+    box().focus();
+    fireEvent.click(submit());
+    expect(spoken()).toBe(COPY.statementRequired);
+    field().focus();
+    fireEvent.submit(field().closest('form')!);
+    expect(document.activeElement).toBe(box());
+    expect(describedBy(box())).toEqual([COPY.statementRequired, COPY.statementHint]);
     expect(spoken()).toBe('');
   });
 
