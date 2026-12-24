@@ -151,12 +151,13 @@ for (const [from, path] of [
   }) => {
     await page.setViewportSize(DESKTOP_VIEWPORT);
     const dayPath = athletePath(SEED_PROFILE_PUBLIC_ID);
-    const prefetched = page.waitForRequest(
-      (r) => new URL(r.url()).pathname === dayPath && 'next-router-prefetch' in r.headers(),
+    // The response, not the request: a click before it lands finds no fallback to show.
+    const prefetched = page.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname === dayPath && 'next-router-prefetch' in r.request().headers(),
     );
     await page.goto(path, { waitUntil: 'networkidle' });
-    await prefetched;
-    await page.waitForLoadState('networkidle');
+    await (await prefetched).finished();
 
     const marked = navRail(page).locator('[aria-current="page"]');
     const { held, release } = await holdNavigation(page, dayPath);
