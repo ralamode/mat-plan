@@ -32,7 +32,6 @@ import {
   PROGRAMS_LABEL,
   SAVE_FAILED,
 } from '@/lib/constants';
-import { WEIGH_IN_COPY } from '@/components/day/weigh-in-copy';
 import { formatDayShort, lastDayText, onDayText, unbrokenDay, weekdayName } from '@/lib/date';
 import { formatValueUnit } from '@/lib/entries/format-value-unit';
 import { APP_LOCALE } from '@/lib/i18n/locale';
@@ -867,8 +866,11 @@ export function weightDayText(day: string, today: string): string {
 
 /** The far-weight note's fixed words and the save bar's line after a save that asked (P8). */
 export const FAR_WEIGHT_COPY = {
-  /** The day page's far weigh-in note's button too: one wording for "fix what you typed". */
-  fixNumber: WEIGH_IN_COPY.fixNumber,
+  /**
+   * The same words as the day page's far weigh-in note (`WEIGH_IN_COPY.fixNumber`), written here
+   * because no lane imports another lane's file (`test/lane-imports.test.ts`).
+   */
+  fixNumber: 'Fix the number',
   everyone: 'Everyone on this program gets this number.',
   pressSaveToFinish: 'Not saved yet. Press Save to finish.',
 } as const;
