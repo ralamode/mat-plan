@@ -832,8 +832,8 @@
       <p>
         Gate 2's sixth slice, S6, lets a group copy, archive and restore programs, run one in turn
         instead of on set days, set one athlete's own weights, and do another workout in place of
-        one that is due. This page shows those screens and nothing else, for the UX panel and then
-        the maintainer's yes. Spec:
+        one that is due. This page shows those screens and nothing else. The maintainer approved
+        them on 2026-12-24, after the UX panel. Spec:
         <a href="../../../specs/beta-1-g2-three-to-five-groups.md"
           >beta-1-g2-three-to-five-groups.md</a
         >
@@ -850,6 +850,10 @@
         <li>
           Taking turns counts scheduled days, never finished ones. Skipping, moving or replacing a
           workout never changes whose turn is next (PG2). Each athlete has their own place.
+        </li>
+        <li>
+          When the order changes, anyone who has logged a set today keeps today's workout. For
+          anyone else, today can change (PG3). The maintainer kept this rule on 2026-12-24.
         </li>
         <li>
           A save that is out of date writes nothing. The draft stays, what differs is listed, and
@@ -871,22 +875,22 @@
         <li>At 100 programs, archived ones included, no more can be made (PG15).</li>
         <li>In a list that holds a workout twice, each control names its place (AX7).</li>
       </ul>
-      <h2>Choices this page makes that the spec leaves open</h2>
-      <p>The first option of each is the one drawn, and the one recommended.</p>
+      <h2>What was decided where the spec left a choice</h2>
+      <p>Decided by the maintainer, 2026-12-24. Each is drawn as decided.</p>
       <ol>
         <li>
           <strong>What "rotation" is called.</strong> "Workouts take turns, in order", against "Each
-          workout has its days". Other option: "Rotation" and "Fixed week", which are shorter but
-          need explaining.
+          workout has its days". Not chosen: "Rotation" and "Fixed week", which are shorter but need
+          explaining.
         </li>
         <li>
           <strong>Where each athlete's place shows.</strong> On their row under "Who's on it":
-          "Next: Workout C, Thu, Jan 14, turn 4 of 4". Other option: only on their day page, which
+          "Next: Workout C, Thu, Jan 14, turn 4 of 4". Not chosen: only on their day page, which
           hides a wrong starting place until the day comes.
         </li>
         <li>
           <strong>The turn list is saved with a button.</strong> It moves everybody's coming
-          workouts, so it is a draft with "Save order". Other option: save at each tap, as the week
+          workouts, so it is a draft with "Save order". Not chosen: save at each tap, as the week
           does, which shifts people half-way through a reorder. Before saving, it says who gets
           what.
         </li>
@@ -898,83 +902,63 @@
         </li>
         <li>
           <strong>An athlete's own weights have their own page,</strong> opened from the workout,
-          one item at a time. Other option: inside the workout editor, where one Save would mix a
+          one item at a time. Not chosen: inside the workout editor, where one Save would mix a
           change for everybody with a change for one person.
         </li>
         <li>
           <strong>Copy-and-switch starts from the athlete:</strong> "Give Maya their own copy…" on
-          Maya's row. Other option: a second step in "Copy…", which is harder to find for the case
-          it exists for, one athlete who needs something different.
+          Maya's row. Not chosen: a second step in "Copy…", which is harder to find for the case it
+          exists for, one athlete who needs something different.
         </li>
         <li>
           <strong>The switched athlete's first workout.</strong> The list is filled in with the one
-          they would have had next, and can be changed. Other option: the first in the list, which
-          the contract uses when nothing is picked, and which could repeat a workout they just did.
+          they would have had next, and can be changed. Not chosen: the first in the list, which the
+          contract uses when nothing is picked, and which could repeat a workout they just did.
         </li>
         <li>
           <strong
             >Their own weights come along when switching, and are not ticked when copying.</strong
           >
-          Switching is for that athlete; a plain copy has nobody on it. Other option: unticked in
+          Switching is for that athlete; a plain copy has nobody on it. Not chosen: unticked in
           both, so a switched athlete silently goes back to the program's weights.
         </li>
         <li>
           <strong>Archiving takes people off one at a time,</strong> with "Take off" and "Keep on"
-          on each row, then one Archive button. Other option: one tick for everybody, quicker with
+          on each row, then one Archive button. Not chosen: one tick for everybody, quicker with
           many athletes and easier to do by mistake.
         </li>
         <li>
           <strong>"Not doing this one?" sits under the workout's name,</strong> today and yesterday
           only, until its first set is logged. The sheet offers another workout, and a link to move
-          this one instead. It says what skipping does to the day. Other option: inside a menu,
-          which nobody would find.
+          this one instead. It says what skipping does to the day. Not chosen: inside a menu, which
+          nobody would find.
         </li>
         <li>
           <strong>A replaced workout folds to one line,</strong> above the one done instead:
-          "Workout A, replaced by Hotel workout". Other option: keep its items in view with no
-          ticks, which reads as a second workout to do.
+          "Workout A, replaced by Hotel workout". Not chosen: keep its items in view with no ticks,
+          which reads as a second workout to do.
         </li>
         <li>
           <strong>A withdrawn movement stays on the day in its place,</strong> with the reason and
-          "Leave it out. The workout can be finished without it." Other option: remove the row,
-          which makes a workout change with no explanation.
+          "Leave it out. The workout can be finished without it." Not chosen: remove the row, which
+          makes a workout change with no explanation.
         </li>
         <li>
           <strong>Your group's own movements</strong> are archived from Group settings, on the page
-          that renames them. Other option: from the movement picker, in the middle of building a
+          that renames them. Not chosen: from the movement picker, in the middle of building a
           workout.
         </li>
-      </ol>
-      <h2>Needs a decision</h2>
-      <ol>
         <li>
-          <strong>A group at 100 programs has no way down.</strong> Programs cannot be deleted in
-          the app, and archived ones count. The screen says to reuse one.
-          <ul>
-            <li>
-              <strong>Recommended:</strong> keep it as drawn. A group of three to five athletes is
-              unlikely to reach 100, and reuse works today.
-            </li>
-            <li>
-              <strong>Other option:</strong> count live programs only. That changes D30 and the
-              contract.
-            </li>
-          </ul>
+          <strong>Going back from turns to set days.</strong> The week comes back as it was last
+          saved, and the sheet shows what each athlete would get before anything changes. With no
+          week saved, it asks for one first (not drawn). The spec covered only switching to turns,
+          so this adds a line to it. Not chosen: no way back in the app, only a copy of the program
+          with its own days.
         </li>
         <li>
-          <strong>Going back from turns to set days.</strong> The spec covers switching to turns,
-          not back.
-          <ul>
-            <li>
-              <strong>Recommended:</strong> the week comes back as it was last saved, and the sheet
-              shows what each athlete gets before anything changes. With no week saved, it asks for
-              one first (not drawn).
-            </li>
-            <li>
-              <strong>Other option:</strong> no way back in the app. Copy the program and set the
-              copy's days.
-            </li>
-          </ul>
+          <strong>A group with 100 programs keeps the limit.</strong> Programs cannot be deleted in
+          the app, and archived ones count, so the page says to reuse a program nobody is on. Not
+          chosen: counting live programs only, which would change D30 and the contract.
         </li>
       </ol>
       <h2>Not shown here, and whose it is</h2>
@@ -1032,7 +1016,7 @@
           'list-limit',
           'Programs list',
           'At 100 programs',
-          'Create answers with the limit. There is no delete, so it says what to do instead (About, Needs a decision 1).',
+          'Create answers with the limit. There is no delete, so it says what to do instead (About, decided 15).',
         ],
         [
           'turns',
@@ -1104,7 +1088,7 @@
           'to-fixed',
           'Program page',
           'Switch back to set days',
-          'The spec does not cover this way round (About, Needs a decision 2).',
+          'The last saved week comes back, and each athlete’s result shows before anything changes (About, decided 14).',
         ],
         [
           'put',
