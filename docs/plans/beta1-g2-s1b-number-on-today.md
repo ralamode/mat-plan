@@ -51,7 +51,7 @@ the audit row (GR5, GR6). So S1 sets a zone only when there is none.
 - **The screen treats that answer as "already set".** It reads again and shows the zone, and never offers to sign in, which could not help.
 - **The writer is on the guard's exempt list,** with its reason: with no zone, there is nothing to capture.
 - **A group that asked for this to stop is refused by the writer,** not only spared the question. It reads the stop mark under the same lock and
-  answers a word of its own, `stopped`, so an old tab cannot start the records again. An Admin who wants it back writes to the operator, whose
+  answers a word of its own, `stopped`, which B3 adds to F0's shape, so an old tab cannot start the records again. An Admin who wants it back writes to the operator, whose
   script clears the mark.
 - **It takes no athlete.** The schema refuses an athlete's id. An athlete's own zone, a change of zone and their
   capture under the old one come with S2, which also settles their lock order against an erasure.
@@ -126,3 +126,13 @@ correctness: Fable · external: none owed · second pass: each lens on its own b
 | Privacy                         | SHOULD   | The notice missed what a removal leaves; a zone could be confirmed before its way back existed                      | **Hold.** B2, B3                     |
 | Security, privacy, on the fixes | SHOULD   | The stop only hid the question; the notice did not mention its mark                                                 | **Hold.** § Only a first zone, B2    |
 | Security, correctness           | NIT      | What happens past 366 days; which guard list B3 is on; why judging on each read is safe                             | **Fixed**                            |
+
+**Re-check of `16f517018`, 2026-12-23.** Everything raised before is closed.
+
+| Lens              | Severity | Finding                                                                                                                    | Verdict and answer                                                                                                                                                             |
+| ----------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Privacy, security | SHOULD   | The spec's new rule on showing an adult's sign-in address had no criterion, and did not say whose address may be asked for | **Holds.** GR13 in the spec                                                                                                                                                    |
+| Privacy           | SHOULD   | Existing adults were not told before that starts                                                                           | **Holds.** The spec's § Privacy                                                                                                                                                |
+| Security, privacy | NIT      | `stopped` was in no list; the walk of private values; a Privacy row; "to Admins only" where the step is described          | **Fixed**                                                                                                                                                                      |
+| Correctness       | SHOULD   | `stopped` was in no list of the contract                                                                                   | **Holds.** § Writes in the spec                                                                                                                                                |
+| Correctness       | SHOULD   | The address decision came in with a merge, outside any lens's diff                                                         | **Holds in part.** It stays here: the maintainer decided it and the desk asked for it in the next spec change. The PR's description names it, and privacy and security read it |

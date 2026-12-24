@@ -104,7 +104,7 @@ the helpers called only from a writer that captures. The test reads `src/writers
   behind. `set-tracking-start` stores it and opens a period, from that day, for every athlete not archived.
 - **Adding or restoring an athlete** opens a period from the later of the group's start and tomorrow.
 - **Archiving closes at the day before,** so archiving at 9pm never leaves that evening's workout as missed. The row is never deleted: it also
-  keeps the day it was closed. A period that had not begun, or began today, then covers no day, so the table has no check that the last day follows the first.
+  keeps the day it was closed. A period that had not begun, or began today, closes at the day before it begins, so it covers no day. The table checks that the last day is never earlier than that.
 - **Undo on the day it was closed** clears both, and the period is exactly what it was. A later restore that would start on the same day as a closed row reopens that row.
 - **`db:verify` cases:** archive, Undo, archive, Undo on one day; a period that began today; a restore before the group's start.
 - **Both scripts and `createProfile` take the same advisory lock** (`householdAthletes`), and the start is read after it. Archive and restore read it
@@ -117,9 +117,10 @@ Monday's missed workout is moved to Wednesday, and on Tuesday someone adds a row
 row, so Wednesday must not ask for it. If someone removes a row instead, the capture still asks for it, so Wednesday must show it and
 accept the ✓. Today both follow the live program. A12 makes the page and the writers agree with the verdict.
 
-**A workout removed on request is different.** Its capture stays, with the name blanked, so every ended day keeps its outcome, the day it was moved away from
-included. Where it still stands on today or a later day, A11 also marks it removed, and that day no longer asks for it, because nobody could finish
-a workout that has no name. The `db:verify` case is a missed workout moved to a later day and then removed.
+**A workout removed on request** keeps its capture, with the name blanked, so every ended day keeps its outcome. The `db:verify` case is a missed
+workout that is then removed. A workout that was ever moved cannot be removed on request: `remove-workout` refuses it today, by its move, and that
+stays, because the move is why the day it left asks for nothing. The group renames it instead, and A11's rename changes the name in its captures.
+If yesterday's is still open when the workout goes, nobody can finish it any more and it counts as missed, so the runbook has the operator look first and wait a day.
 
 ### The way back
 
@@ -142,14 +143,14 @@ athletes in id order. `set-tracking-start` refuses a group with no zone or with 
 
 ## Data, export, erasure and privacy
 
-| Table                      | Holds                                                                                                                                | Erased with | Exported    |
-| -------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------- | ----------- |
-| `household_training_zones` | A time zone, which says roughly where a family is, and when it was confirmed. **Not who confirmed it**                               | The group   | Not yet: S4 |
-| `household_tracking`       | One row for a group: the day its streak starts, the day its adults were told, and whether it asked for this to stop                  | The group   | Not yet: S4 |
-| `tracking_periods`         | An athlete's from and to days, and the day it was closed                                                                             | The athlete | Not yet: S4 |
-| `day_captures`             | An athlete, a day, and whether it was a planned rest day                                                                             | The athlete | Not yet: S4 |
-| `captured_occurrences`     | The day first due, whether it counts, whether it was removed on request, **the workout's name**; links to the assignment and workout | The athlete | Not yet: S4 |
-| `captured_rows`            | Position, number of sets, measure, optional; links to the prescription and its item                                                  | The athlete | Not yet: S4 |
+| Table                      | Holds                                                                                                               | Erased with | Exported    |
+| -------------------------- | ------------------------------------------------------------------------------------------------------------------- | ----------- | ----------- |
+| `household_training_zones` | A time zone, which says roughly where a family is, and when it was confirmed. **Not who confirmed it**              | The group   | Not yet: S4 |
+| `household_tracking`       | One row for a group: the day its streak starts, the day its adults were told, and whether it asked for this to stop | The group   | Not yet: S4 |
+| `tracking_periods`         | An athlete's from and to days, and the day it was closed                                                            | The athlete | Not yet: S4 |
+| `day_captures`             | An athlete, a day, and whether it was a planned rest day                                                            | The athlete | Not yet: S4 |
+| `captured_occurrences`     | The day first due, whether it counts, **the workout's name**; links to the assignment and workout                   | The athlete | Not yet: S4 |
+| `captured_rows`            | Position, number of sets, measure, optional; links to the prescription and its item                                 | The athlete | Not yet: S4 |
 
 - **The workout's name is the only typed text copied.** Instructions, notes, a typed movement's name, loads and an athlete's own numbers are not. A
   removed item leaves its row with no name.
@@ -204,10 +205,19 @@ correctness: Fable · external: none owed · second pass: each lens on its own b
 
 **Re-check of `602a67e4a`, 2026-12-23.** Every blocking finding closed.
 
-| Lens                  | Severity | Finding                                                                                                                                               | Verdict and answer                                     |
-| --------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------ |
-| Database, correctness | SHOULD   | Undo could not restore a deleted period; a restore could start before the group; the rollback rule stopped at A9; the spec still named the old script | **Hold.** § Tracking periods, § The way back, the spec |
-| Database              | SHOULD   | The catch-up limit had no rule in the app; an athlete added during a script; two todays in one save; no way back after S2                             | **Hold.** § Locks, § Tracking periods, § The way back  |
-| Correctness           | SHOULD   | A removed workout still owed on a later day could not be finished, and deleting its capture would have turned the day it left into a missed one       | **Holds.** § An ended day is read from its capture     |
-| Privacy, security     | SHOULD   | A stop that did not last; an adult athlete not told; a public dated record of who objected                                                            | **Hold.** § The way back                               |
-| All                   | NIT      | East as well as west; the generated year's own table; what an error may carry; the scripts' locks; where the told-date lives                          | **Fixed**                                              |
+| Lens                  | Severity | Finding                                                                                                                                               | Verdict and answer                                                             |
+| --------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| Database, correctness | SHOULD   | Undo could not restore a deleted period; a restore could start before the group; the rollback rule stopped at A9; the spec still named the old script | **Hold.** § Tracking periods, § The way back, the spec                         |
+| Database              | SHOULD   | The catch-up limit had no rule in the app; an athlete added during a script; two todays in one save; no way back after S2                             | **Hold.** § Locks, § Tracking periods, § The way back                          |
+| Correctness           | SHOULD   | A removed workout still owed on a later day could not be finished, and deleting its capture would have turned the day it left into a missed one       | **Holds.** Answered with a removed mark, then withdrawn: see the next re-check |
+| Privacy, security     | SHOULD   | A stop that did not last; an adult athlete not told; a public dated record of who objected                                                            | **Hold.** § The way back                                                       |
+| All                   | NIT      | East as well as west; the generated year's own table; what an error may carry; the scripts' locks; where the told-date lives                          | **Fixed**                                                                      |
+
+**Re-check of `16f517018`, 2026-12-23.** Everything raised before is closed.
+
+| Lens        | Severity | Finding                                                                                                      | Verdict and answer                                                                                                                                                                               |
+| ----------- | -------- | ------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Database    | SHOULD   | The removed mark and its test could never be reached: `remove-workout` refuses a workout that was ever moved | **Holds.** Both are gone. § An ended day is read from its capture                                                                                                                                |
+| Database    | NIT      | The spec still said a capture is never updated                                                               | **Fixed** in the spec                                                                                                                                                                            |
+| Privacy     | NIT      | The notice did not name the removed mark                                                                     | **Gone** with the mark                                                                                                                                                                           |
+| Correctness | NIT      | A workout removed while yesterday can still be finished; no check on a period's days                         | **Fixed.** The runbook step; the check, with a period that never began closing at the day before it begins, because the check as proposed would have refused an archive before the group's start |

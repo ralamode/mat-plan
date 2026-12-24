@@ -253,7 +253,7 @@ a group has at most 100 programs, archived ones included (D30).
 
 1. **How does an Admin tell two adults apart?** Answered _(maintainer, 2026-12-23)_: the step that removes an adult or
    changes their role shows the address they sign in with, to Admins only, never stored. The spec's Delta 1, item 22, has the
-   rule. S7 builds it; no shape in F0 changes.
+   rule and GR13 the test. S7 builds it and adds the address to the walk of private values; no shape in F0 changes.
 
 ## Review-response log
 
