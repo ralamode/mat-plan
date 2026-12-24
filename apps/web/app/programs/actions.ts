@@ -201,7 +201,13 @@ export async function putOnAction(draft: unknown): Promise<ProgramAnswer<'putOn'
       if (!parsed.success) return INVALID;
       if (parsed.data.weekdays.length !== WEEKDAYS.length) return INVALID;
       const result = await putOnHouseholdProgram(parsed.data, await getActiveLocalDay());
-      if (!result.ok) return { ok: false, reason: result.reason };
+      if (!result.ok) {
+        // Nobody was put on, and the weights to look at come with the word (chunk 9 plan R20).
+        if (result.reason === CHECK_WEIGHTS) {
+          return { ok: false, reason: result.reason, weights: result.weights };
+        }
+        return { ok: false, reason: result.reason };
+      }
       refreshAssignment(parsed.data.profilePublicIds);
       return { ok: true };
     },

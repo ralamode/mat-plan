@@ -1,10 +1,14 @@
 'use client';
 
 import {
+  CHECK_WEIGHTS,
+  type CheckWeight,
   FREE_TEXT_NOTE_MAX,
+  type KeptWeight,
   MAX_WORKOUT_ITEMS,
   newId,
   PROGRAM_REFUSAL,
+  SURE_GRACE_MS,
   WORKOUT_NAME_MAX,
   type ProgramActions,
   type ProgramListEntry,
@@ -33,6 +37,7 @@ import {
   backToLabel,
   BUILDER_COPY,
   EDITOR_COPY,
+  FAR_WEIGHT_COPY,
   ITEM_PICKER_COPY,
   fieldsToFixText,
   movedText,
@@ -45,6 +50,7 @@ import {
   unlinkedText,
   unitChangedText,
   usedByText,
+  weightsToCheckText,
   workoutFullText,
   workoutSavedText,
   type MoveDirection,
@@ -60,6 +66,16 @@ import {
   type EditorError,
   type EditorField,
 } from './editor-draft';
+import {
+  FarWeightNote,
+  inCardOrder,
+  keptFrom,
+  notesFromAnswer,
+  weightKey,
+  weightNoteId,
+  weightNoteTextId,
+  type WeightNote,
+} from './far-weight-note';
 import { ItemCard, type CardControl, type CardLink } from './item-card';
 import type { MovementPickerProps } from '@/components/movements/movement-picker';
 import { ItemPicker } from './item-picker/item-picker';
@@ -92,6 +108,13 @@ import { BuilderLink } from './route-link';
  * and remove (`normalizeSupersets`); Remove has no undo but Cancel, as the prototype; leaving with
  * changes asks first; Reps are a whole number; Sets are required. Enter never saves: Save is the
  * button.
+ *
+ * **A save can ask before it stores a far weight** (chunk 9 plan P8, `far-weight-note.tsx`). Save
+ * always sends `keptWeights`, empty on the first Save. An answer of `check_weights` saved nothing:
+ * each named card shows a note, focus goes to the first, and the save bar's own line says nothing was
+ * saved and how many weights are left to check. Keep records the weight with the athletes the note
+ * named; Fix leaves the note's text up and puts the caret in the weight field. An edit of the number
+ * or unit, or Remove, drops that card's note and its Keep.
  */
 export type WorkoutEditorScreenProps = {
   draft: WorkoutDraft;
@@ -111,6 +134,10 @@ const ITEMS_HEADING_ID = 'workout-items';
 const SAVE_ALERT_ID = 'workout-save-alert';
 const DISCARD_QUESTION_ID = 'workout-discard-question';
 const ITEMS_FULL_ID = 'workout-items-full';
+/** The save bar's "Not saved yet" line, after a save that asked about weights (P8). */
+export const WEIGHTS_LINE_ID = 'workout-weights-to-check';
+/** How far from the viewport's top, and above the save bar, a revealed note or field rests. */
+const REVEAL_MARGIN = 8;
 
 /**
  * Everything typed, as one comparable value: the screen is "changed" when it differs. Group keys
@@ -153,6 +180,22 @@ export function WorkoutEditorScreen({
   const { status, report } = useStatusLine();
   const { begin, isCurrent } = useAttempt();
 
+  // ── The weights a save asked about (P8) ─────────────────────────────────────────────────────────
+  /** The notes on screen: open ones ask, a fixed one only describes its field. */
+  const [notes, setNotes] = useState<WeightNote[]>([]);
+  /** The weights kept: every Save sends them, `[]` before any. */
+  const [kept, setKept] = useState<KeptWeight[]>([]);
+  /** A save asked, and none has saved since: the bar's line shows. `named`: athletes the answer named. */
+  const [asked, setAsked] = useState<{ named: number } | null>(null);
+  /** The last Keep: a Save within `SURE_GRACE_MS` of it is the same double tap. */
+  const lastKeepAt = useRef(Number.NEGATIVE_INFINITY);
+  const saveRef = useRef<HTMLButtonElement>(null);
+  /** The cards as they are now, for an answer that arrives after an edit made while it was in flight. */
+  const cardsRef = useRef(cards);
+  useEffect(() => {
+    cardsRef.current = cards;
+  });
+
   const lastRemoveAt = useRef(0);
   /** The last link tap per card: a second one on the same card is the same tap. */
   const lastLinkAt = useRef(new Map<string, number>());
@@ -191,6 +234,19 @@ export function WorkoutEditorScreen({
     ...picker.options,
     ...made.filter((option) => !listed.has(option.publicId)),
   ];
+
+  const openNotes = inCardOrder(
+    notes.filter((note) => !note.fixed),
+    cards,
+  );
+  /** Said once per count: the line's text changes only when the count does. */
+  const weightsLine = asked
+    ? openNotes.length
+      ? weightsToCheckText(openNotes.length)
+      : FAR_WEIGHT_COPY.pressSaveToFinish
+    : '';
+  // Everyone on the program gets the number; with no program, the answer's own names tell.
+  const everyoneGetsIt = program ? program.athletes.length > 1 : (asked?.named ?? 0) > 1;
 
   const back = programPath(loaded.draft.programPublicId);
   const workoutFull = cards.length >= MAX_WORKOUT_ITEMS;
@@ -246,6 +302,86 @@ export function WorkoutEditorScreen({
   const quiet = () => {
     if (status.message && status.tone === 'status') report('');
   };
+
+  /** An edit of a card's number or unit, or its Remove, wins over the answer: its note and Keep go. */
+  const dropWeights = (id: string) => {
+    if (notes.some((note) => note.card === id)) {
+      setNotes((all) => all.filter((note) => note.card !== id));
+    }
+    if (kept.some((k) => k.prescriptionClientId === id)) {
+      setKept((all) => all.filter((k) => k.prescriptionClientId !== id));
+    }
+  };
+
+  /**
+   * Focuses `element` and scrolls its top into view, clear of the sticky save bar as it measures
+   * now: the form's `scroll-mb-40` reaches only its controls, and the bar grows with its lines.
+   */
+  function reveal(element: HTMLElement | null) {
+    if (!element) return;
+    element.focus({ preventScroll: true });
+    const box = element.getBoundingClientRect();
+    const barTop = barRef.current?.getBoundingClientRect().top ?? window.innerHeight;
+    if (box.top < REVEAL_MARGIN) window.scrollBy(0, box.top - REVEAL_MARGIN);
+    else if (box.bottom > barTop - REVEAL_MARGIN) {
+      // As little as clears the bar, but never past the element's own top.
+      window.scrollBy(0, Math.min(box.top - REVEAL_MARGIN, box.bottom - barTop + REVEAL_MARGIN));
+    }
+  }
+
+  const focusNote = (note: WeightNote) =>
+    reveal(document.getElementById(weightNoteId(note.card, note.slot)));
+
+  /** The save answered `check_weights`: nothing was saved. The notes replace any before them. */
+  function ask(weights: readonly CheckWeight[], sent: WorkoutDraft) {
+    const next = notesFromAnswer(weights, sent, cardsRef.current);
+    const named = new Set(weights.flatMap((w) => w.athletes.map((a) => a.profilePublicId))).size;
+    flushSync(() => {
+      setNotes(next);
+      setAsked({ named });
+    });
+    if (next[0]) focusNote(next[0]);
+  }
+
+  /**
+   * Keep: the weight is recorded, never saved; focus goes to the next open note, else to Save. `at`
+   * is the tap's `event.timeStamp`.
+   */
+  function keepWeight(note: WeightNote, at: number) {
+    lastKeepAt.current = at;
+    const key = weightKey(note);
+    const next = openNotes.find((open) => weightKey(open) !== key);
+    flushSync(() => {
+      // Answering a note answers "Discard?" too: the person is still editing.
+      setLeaving(false);
+      setKept((all) => [...all.filter((k) => weightKey(k) !== key), keptFrom(note)]);
+      setNotes((all) => all.filter((n) => weightKey(n) !== key));
+    });
+    if (next) focusNote(next);
+    else saveRef.current?.focus();
+  }
+
+  /**
+   * Fix: the caret goes to the end of the card's weight field.
+   *
+   * ⚠️ **The note's text stays up** (UX verdict ux-2; the maintainer, 2026-12-23, B-20261223-2157):
+   * it holds the athlete's last weight, the reference the new number is typed against. Only its
+   * buttons and its count go; the first edit of the number or unit removes it (`dropWeights`). A
+   * number left as it was is not a Keep: it never enters `kept`, so the next Save asks again. The
+   * plan's first version closed the note here: `setNotes((all) => all.filter(...))`.
+   */
+  function fixWeight(note: WeightNote) {
+    const key = weightKey(note);
+    flushSync(() => {
+      setLeaving(false);
+      setNotes((all) => all.map((n) => (weightKey(n) === key ? { ...n, fixed: true } : n)));
+    });
+    const field = document.getElementById(fieldId(note.card, 'value'));
+    if (field instanceof HTMLInputElement) {
+      reveal(field);
+      field.setSelectionRange(field.value.length, field.value.length);
+    }
+  }
 
   const updateCard = (id: string, patch: Partial<EditorCard>) =>
     setCards((all) =>
@@ -419,7 +555,10 @@ export function WorkoutEditorScreen({
       }
     }
     const { settled, change } = settle(rest);
-    flushSync(() => setCards(settled));
+    flushSync(() => {
+      setCards(settled);
+      dropWeights(card.item.prescriptionClientId);
+    });
     const target = neighbour ? control(neighbour.item.prescriptionClientId, 'remove') : null;
     (target ?? itemsHeadingRef.current)?.focus();
     report(removedText(card.item.itemName, change));
@@ -428,6 +567,7 @@ export function WorkoutEditorScreen({
   function changeUnit(card: EditorCard, unit: Unit) {
     const typed = card.value.trim();
     updateCard(card.item.prescriptionClientId, { unit, dropped: null });
+    dropWeights(card.item.prescriptionClientId);
     // One write: the unit's refusal goes, and the number's too (its ceiling was the old unit's);
     // Save reads the number again under the new unit.
     const id = card.item.prescriptionClientId;
@@ -446,8 +586,13 @@ export function WorkoutEditorScreen({
     if (first) focusField(document.getElementById(fieldId(first.card, first.field)));
   }
 
-  async function save() {
+  /** `at` is the submit's `event.timeStamp`. */
+  async function save(at: number) {
     if (pending) return;
+    // A note still open is answered first: Save goes back to it and sends nothing.
+    if (openNotes[0]) return focusNote(openNotes[0]);
+    // A Save straight after the last Keep is that Keep's double tap.
+    if (at - lastKeepAt.current < SURE_GRACE_MS) return;
     const read = readDraft(loaded.draft, { name, description, cards });
     if (!read.ok) {
       if (!read.errors.length) return refuse([], saveRefusal(PROGRAM_REFUSAL.invalid));
@@ -458,17 +603,21 @@ export function WorkoutEditorScreen({
     const mine = begin();
     setPending(true);
     report('');
-    const result = await actions.saveWorkout(read.draft);
+    // Always with the list, `[]` before any Keep: a save without it is not checked (R19).
+    const result = await actions.saveWorkout({ ...read.draft, keptWeights: kept });
     if (!isCurrent(mine)) return;
     // `pending` stays set on success: the page changes, and Save must not read as ready again.
     // `replace`, never `push`, here and on every way out (7b plan, U1-1): Back after a Save never
     // returns to this editor, whose draft is the one from before the save, nor to `/workouts/new`.
     if (result.ok) {
+      setNotes([]);
+      setAsked(null);
       // The program page takes focus and says it, once it mounts: this page and its Save are gone.
       noteArrival(loaded.draft.programPublicId, workoutSavedText(read.draft.name));
       return router.replace(back);
     }
     setPending(false);
+    if (result.reason === CHECK_WEIGHTS) return ask(result.weights, read.draft);
     const message = saveRefusal(result.reason);
     refuse(
       result.reason === PROGRAM_REFUSAL.name_taken ? [{ card: null, field: 'name', message }] : [],
@@ -508,7 +657,7 @@ export function WorkoutEditorScreen({
         className="flex flex-col gap-6 [&_:is(input,select,textarea,button,a)]:scroll-mb-40"
         onSubmit={(event) => {
           event.preventDefault();
-          void save();
+          void save(event.timeStamp);
         }}
         onKeyDown={holdEnter}
         noValidate
@@ -597,6 +746,7 @@ export function WorkoutEditorScreen({
             <ol className="flex flex-col gap-3">
               {cards.map((card, index) => {
                 const id = card.item.prescriptionClientId;
+                const cardNotes = notes.filter((note) => note.card === id);
                 return (
                   <ItemCard
                     key={id}
@@ -615,6 +765,7 @@ export function WorkoutEditorScreen({
                         id,
                         field === 'value' ? { value, dropped: null } : { [field]: value },
                       );
+                      if (field === 'value') dropWeights(id);
                       quiet();
                       clearError(id, field);
                     }}
@@ -625,6 +776,19 @@ export function WorkoutEditorScreen({
                     onLink={(at) => toggleLink(index, at)}
                     restLetter={restLetterOf(index)}
                     onRest={(value) => changeRest(id, value)}
+                    weightNoteTextIds={cardNotes.map((note) => weightNoteTextId(id, note.slot))}
+                    weightNotes={cardNotes.map((note) => (
+                      <FarWeightNote
+                        key={weightKey(note)}
+                        note={note}
+                        item={card.item.itemName}
+                        headingId={cardHeadingId(id)}
+                        lineId={WEIGHTS_LINE_ID}
+                        everyone={everyoneGetsIt}
+                        onFix={() => fixWeight(note)}
+                        onKeep={(at) => keepWeight(note, at)}
+                      />
+                    ))}
                   />
                 );
               })}
@@ -664,7 +828,14 @@ export function WorkoutEditorScreen({
           ref={barRef}
           className="bg-background sticky bottom-0 flex flex-col gap-2 border-t pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
         >
-          <StatusLine status={status} alertId={SAVE_ALERT_ID} className="min-h-14 justify-end" />
+          <div className="flex flex-col">
+            <StatusLine status={status} alertId={SAVE_ALERT_ID} className="min-h-14 justify-end" />
+            {/* Its own polite line, mounted before it has words, so a status message (and the
+              edit that clears one) never erases it (UX verdict ux-1). Empty, it takes no height. */}
+            <p id={WEIGHTS_LINE_ID} aria-live="polite" className="text-sm font-medium">
+              {weightsLine}
+            </p>
+          </div>
           {leaving ? (
             <div role="group" aria-labelledby={DISCARD_QUESTION_ID} className="flex flex-col gap-2">
               <p id={DISCARD_QUESTION_ID} className="text-sm font-medium">
@@ -701,10 +872,15 @@ export function WorkoutEditorScreen({
                 {BUILDER_COPY.cancel}
               </Button>
               <Button
+                ref={saveRef}
                 type="submit"
                 className={`flex-1 ${PENDING_CLASS}`}
                 aria-disabled={pending || undefined}
-                aria-describedby={SAVE_ALERT_ID}
+                aria-describedby={`${SAVE_ALERT_ID} ${WEIGHTS_LINE_ID}`}
+                // A held Enter on the last Keep repeats here once focus lands: held back.
+                onKeyDown={(event) => {
+                  if (event.repeat && event.key === 'Enter') event.preventDefault();
+                }}
               >
                 {pending ? SAVING_LABEL : EDITOR_COPY.save}
               </Button>

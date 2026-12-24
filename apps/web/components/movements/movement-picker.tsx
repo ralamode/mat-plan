@@ -887,7 +887,7 @@ export function MovementPicker({
           // Wraps at 200 % text, where the button beside the box would leave it a few letters wide.
           <div hidden={panelOpen} className="flex flex-wrap items-center gap-2">
             <label className="sr-only" htmlFor={SEARCH_ID}>
-              {multiple?.searchLabel ?? COPY.searchLabel}
+              {multiple?.searchLabel ?? (existingOnly ? COPY.searchLabel : COPY.searchOrAddLabel)}
             </label>
             <input
               ref={searchRef}
@@ -939,7 +939,7 @@ export function MovementPicker({
               // `existingOnly` offers no new movement, so its placeholder does not invite one (R2).
               placeholder={
                 multiple?.searchPlaceholder ??
-                (existingOnly ? COPY.searchLabel : COPY.searchPlaceholder)
+                (existingOnly ? COPY.searchPlaceholder : COPY.searchOrAddPlaceholder)
               }
               aria-describedby={sheetStatusId(SHEET_ID)}
               // The placeholder is the field's only visible label: muted text, not the 3.74:1 default.

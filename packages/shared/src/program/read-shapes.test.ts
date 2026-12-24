@@ -160,6 +160,8 @@ describe('a write’s schemas are not client JavaScript (chunk 0 plan § Amendme
         'changeDaysSchema',
         'changeDaysResultSchema',
         'saveWorkoutResultSchema',
+        'putOnResultSchema',
+        'restoreAthleteSchema',
       ]),
     );
     for (const { name } of writes) {

@@ -108,9 +108,9 @@ function Harness({
 }
 
 const open = openFromShut;
-const search = (name: string = COPY.searchLabel) => screen.getByRole('searchbox', { name });
+const search = (name: string = COPY.searchOrAddLabel) => screen.getByRole('searchbox', { name });
 let lastTyped = '';
-const type = (value: string, name: string = COPY.searchLabel) => {
+const type = (value: string, name: string = COPY.searchOrAddLabel) => {
   lastTyped = value.trim();
   act(() => void fireEvent.change(search(name), { target: { value } }));
 };
@@ -921,6 +921,9 @@ describe('existingOnly: listed movements only (Beta 1 chunk 3a R2, "Add an extra
       </main>
     );
   }
+  // This mode's box only searches, so its name says so; the default name also offers to add.
+  const listedSearch = () => search(COPY.searchLabel);
+  const typeListed = (value: string) => type(value, COPY.searchLabel);
   const asTypedButton = () =>
     screen.queryAllByRole('button').find((b) => b.textContent === COPY.asTyped(lastTyped)) ?? null;
   /** "No matches." shown on screen: outside the status region, which is read aloud only. */
@@ -935,7 +938,7 @@ describe('existingOnly: listed movements only (Beta 1 chunk 3a R2, "Add an extra
     render(<ExistingOnly />);
     open();
     for (const query of ['zercher squat', NOTHING, '🙂']) {
-      type(query);
+      typeListed(query);
       expect(asTypedButton(), query).toBeNull();
       expect(screen.getAllByRole('button').at(-1)?.textContent, query).toBe(COPY.close);
     }
@@ -950,11 +953,11 @@ describe('existingOnly: listed movements only (Beta 1 chunk 3a R2, "Add an extra
   it('says on screen that nothing matched (UX P1-1); without the prop, "Use as typed" is the sign', () => {
     render(<ExistingOnly />);
     open();
-    type(NOTHING);
+    typeListed(NOTHING);
     expect(status()).toContain(COPY.statusNoMatches);
     expect(shownNoMatches()).toHaveLength(1);
     // A query with matches shows no such line.
-    type('front squat');
+    typeListed('front squat');
     expect(shownNoMatches()).toHaveLength(0);
     // Control: the default picker keeps "No matches." in the status alone.
     unmountSheet();
@@ -964,23 +967,23 @@ describe('existingOnly: listed movements only (Beta 1 chunk 3a R2, "Add an extra
     expect(shownNoMatches()).toHaveLength(0);
   });
 
-  it('its placeholder offers no new movement (UX P1-2)', () => {
+  it('its search offers no new movement, in its name or its placeholder (UX P1-2)', () => {
     render(<ExistingOnly />);
     open();
-    expect(search().getAttribute('placeholder')).toBe(COPY.searchLabel);
+    expect(listedSearch().getAttribute('placeholder')).toBe(COPY.searchPlaceholder);
     // Control.
     unmountSheet();
     render(<Harness data={{ options: ALL_CATALOG }} />);
     open();
-    expect(search().getAttribute('placeholder')).toBe(COPY.searchPlaceholder);
+    expect(search().getAttribute('placeholder')).toBe(COPY.searchOrAddPlaceholder);
   });
 
   it('still picks a listed movement by Enter', () => {
     const onPick = vi.fn();
     render(<ExistingOnly onPick={onPick} />);
     open();
-    type('front squat');
-    act(() => void fireEvent.keyDown(search(), { key: 'Enter' }));
+    typeListed('front squat');
+    act(() => void fireEvent.keyDown(listedSearch(), { key: 'Enter' }));
     expect(onPick).toHaveBeenCalledTimes(1);
     expect(onPick.mock.calls[0]?.[0]).toMatchObject({
       kind: 'existing',
@@ -995,11 +998,11 @@ describe('existingOnly: listed movements only (Beta 1 chunk 3a R2, "Add an extra
     const onPick = vi.fn();
     render(<ExistingOnly onPick={onPick} />);
     open();
-    type(NOTHING);
+    typeListed(NOTHING);
     expect(shownNoMatches()).toHaveLength(1);
-    act(() => search().focus());
-    expect(document.activeElement).toBe(search());
-    act(() => void fireEvent.keyDown(search(), { key: 'Enter' }));
+    act(() => listedSearch().focus());
+    expect(document.activeElement).toBe(listedSearch());
+    act(() => void fireEvent.keyDown(listedSearch(), { key: 'Enter' }));
     // Blurred, not moved: focus on another field in the sheet would keep the keyboard up.
     expect(document.activeElement).toBe(document.body);
     expect(screen.getByRole('dialog')).toBeTruthy();
@@ -1010,10 +1013,10 @@ describe('existingOnly: listed movements only (Beta 1 chunk 3a R2, "Add an extra
     stubPointer('fine');
     render(<ExistingOnly onPick={onPick} />);
     open();
-    type(NOTHING);
-    act(() => search().focus());
-    act(() => void fireEvent.keyDown(search(), { key: 'Enter' }));
-    expect(document.activeElement).toBe(search());
+    typeListed(NOTHING);
+    act(() => listedSearch().focus());
+    act(() => void fireEvent.keyDown(listedSearch(), { key: 'Enter' }));
+    expect(document.activeElement).toBe(listedSearch());
     expect(onPick).not.toHaveBeenCalled();
   });
 });

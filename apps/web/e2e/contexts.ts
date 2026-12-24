@@ -107,3 +107,59 @@ export async function expectNoHorizontalOverflow(page: Page, label: string): Pro
       `(scrollWidth ${overflow.scrollWidth} > clientWidth ${overflow.clientWidth})`,
   ).toBeLessThanOrEqual(overflow.clientWidth);
 }
+
+/**
+ * Holds the navigation to `pathname` (its RSC request; a prefetch, `next-router-prefetch`, passes)
+ * until `release()`, so a `loading.tsx` fallback stays on screen for as long as a test asserts it. A
+ * timing race cannot prove what a fallback shows. `held` resolves once the request is caught. Call
+ * `release()` in a `finally`, or a failed assertion leaves the request hanging.
+ */
+export async function holdNavigation(page: Page, pathname: string) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let markHeld = () => {};
+  const held = new Promise<void>((resolve) => (markHeld = resolve));
+  let holding = false;
+  await page.route(
+    (url) => url.pathname === pathname,
+    async (route) => {
+      const headers = route.request().headers();
+      if (!holding && 'rsc' in headers && !('next-router-prefetch' in headers)) {
+        holding = true;
+        markHeld();
+        await released;
+      }
+      await route.continue();
+    },
+  );
+  return { held, release };
+}
+
+/** How long a loaded page may take to hydrate: past it `expectHydrated` fails and says so. */
+export const HYDRATION_TIMEOUT_MS = 5_000;
+
+/**
+ * React has taken over the page: `<main>` and every control and table cell in it carry React's own
+ * key. Until then a typed value or a tap can be lost, and a value written into a cell is replaced. The
+ * key is React's internal name, so an upgrade that renames it fails here.
+ */
+export async function expectHydrated(page: Page): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const main = document.querySelector('main');
+          return (
+            main !== null &&
+            [main, ...main.querySelectorAll('button, input, td')].every((el) =>
+              Object.keys(el).some((key) => key.startsWith('__reactFiber$')),
+            )
+          );
+        }),
+      {
+        message: 'the page has hydrated (every control and cell carries React’s __reactFiber$ key)',
+        timeout: HYDRATION_TIMEOUT_MS,
+      },
+    )
+    .toBe(true);
+}
