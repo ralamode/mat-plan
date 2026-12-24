@@ -74,6 +74,9 @@ async function expectTheBar(page: Page, context: string): Promise<void> {
   await expectNoHorizontalOverflow(page, context);
 }
 
+/** The browser's default text size, which 200% doubles. */
+const BROWSER_TEXT_PX = 16;
+
 /**
  * Resizes the page and waits until the page itself reports the new width. Read straight after
  * `setViewportSize`, a box could still have the previous layout: the Copy dialog's footer check
@@ -603,20 +606,29 @@ test('a save that asks about two far weights fits at 320px and at 200% text (chu
   await expectTapTargets(page, 'far-weight notes at 320px');
   await expectNoHorizontalOverflow(page, 'far-weight notes at 320px');
 
-  // 200% text on a 320px phone: 160 CSS px. Every line wraps inside its note, and the two buttons
-  // stay stacked, full width and 44px tall.
-  for (const width of [320, 160]) {
-    await resizeTo(page, { width, height: width * 2 });
+  // 320px, then 320px with the browser's own text at 200% (Chromium's font-size setting over CDP,
+  // as the day page's L16 walk does: a root font-size override would leave media queries at 16px).
+  // Every line wraps inside its note, and the two buttons stay stacked, full width and 44px tall.
+  for (const doubled of [false, true]) {
+    const state = doubled ? '320px at 200% text' : '320px';
+    if (doubled) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 2 * BROWSER_TEXT_PX } });
+      await expect
+        .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize))
+        .toBe(`${2 * BROWSER_TEXT_PX}px`);
+      await expectNoHorizontalOverflow(page, 'far-weight notes at 320px with 200% text');
+    }
     for (const note of await notes.all()) {
-      await expectNoOverflowWithin(note, `a far-weight note at ${width}px`);
+      await expectNoOverflowWithin(note, `a far-weight note at ${state}`);
       const box = (await note.boundingBox())!;
       const buttons = await note.getByRole('button').all();
-      expect(buttons, `two buttons at ${width}px`).toHaveLength(2);
+      expect(buttons, `two buttons at ${state}`).toHaveLength(2);
       const [fix, keep] = [(await buttons[0]!.boundingBox())!, (await buttons[1]!.boundingBox())!];
-      expect(keep.y, `Keep under Fix at ${width}px`).toBeGreaterThanOrEqual(fix.y + fix.height - 1);
+      expect(keep.y, `Keep under Fix at ${state}`).toBeGreaterThanOrEqual(fix.y + fix.height - 1);
       for (const b of [fix, keep]) {
-        expect(b.height, `a note's button is 44px tall at ${width}px`).toBeGreaterThanOrEqual(44);
-        expect(b.x + b.width, `a note's button inside its note at ${width}px`).toBeLessThanOrEqual(
+        expect(b.height, `a note's button is 44px tall at ${state}`).toBeGreaterThanOrEqual(44);
+        expect(b.x + b.width, `a note's button inside its note at ${state}`).toBeLessThanOrEqual(
           box.x + box.width + 0.5,
         );
       }
