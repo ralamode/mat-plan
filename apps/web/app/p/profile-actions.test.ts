@@ -471,6 +471,8 @@ describe('archiveAthleteAction / restoreAthleteAction (PROF-1 b)', () => {
     vi.mocked(archiveAthlete).mockResolvedValueOnce({ ok: false, reason: 'not_owner' });
     const res = await archiveAthleteAction(initial, idForm(PROFILE_ID));
     expect(res).toEqual({ ok: false, error: OWNER_ONLY_ATHLETE });
+    // The words themselves, once: a group can have several admins, so never "the group's admin".
+    expect(OWNER_ONLY_ATHLETE).toBe('Only a group admin can archive an athlete.');
     // …and nothing was revalidated, because nothing changed.
     expect(revalidatePath).not.toHaveBeenCalled();
   });
