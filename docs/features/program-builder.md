@@ -422,7 +422,8 @@ flowchart LR
       🔴 **Start does nothing until this list is ticked** (`WeightsConfirm`, last in the body; held by
       the answer's key, so a new list is unticked): a slow second tap, past the grace, lands on Start.
       A tick, or a tap on the inactive Start, must move nothing on the screen, or one point could meet
-      the box and then an active Start; the e2e walk holds both. Go back and Escape
+      the box and then an active Start. The box's words tick it in our own handler: Chromium's label tap
+      scrolls the box into view. The e2e walk holds all of it. Go back and Escape
       return to the form, focus on Start, and forget what was shown, so the next Start asks afresh.
       The grace (invariant 22's hook) covers both buttons, and Start after Go back.
     - 🔴 **Once a check has shown, the picks outlive every close** (`put-on-picks.ts`), Cancel and a

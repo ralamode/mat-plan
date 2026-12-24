@@ -781,27 +781,69 @@ test('🔴 one point, tapped slowly again and again, never starts the program (c
   await expect(dialog).toBeVisible();
   await expect(startWith).toHaveAttribute('aria-disabled', 'true');
 
-  // Nothing moves on a tick, an untick or a tap on the inactive Start, pinned footer or scrolling:
-  // if it did, one point could meet the box and then an active Start.
+  // Nothing moves on a tick, an untick or a tap on the inactive Start: if it did, one point could
+  // meet the box and then an active Start. Real taps, on the box's words, with the box itself still
+  // below the fold: there the browser's own label tap scrolls it into view. A short screen's footer
+  // scrolls with the list, so Start could arrive under the finger.
   const cdp = await page.context().newCDPSession(page);
-  for (const text of [1, 2]) {
+  const words = dialog.getByText(WEIGHTS_CHECK_COPY.confirm, { exact: true });
+  for (const [width, height, text] of [
+    [360, 430, 1],
+    [360, 780, 2],
+  ] as const) {
+    const at = `${width}x${height}, ${text}x text`;
+    await page.setViewportSize({ width, height });
     await cdp.send('Page.setFontSizes', { fontSizes: { standard: text * BROWSER_TEXT_PX } });
     await expect
       .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize))
       .toBe(`${text * BROWSER_TEXT_PX}px`);
-    await box.scrollIntoViewIfNeeded();
     const places = async () => [await box.boundingBox(), await startWith.boundingBox()];
-    const before = await places();
+    /** The places once the last resize has stopped moving them. */
+    const settledPlaces = async () => {
+      let last = await places();
+      await expect
+        .poll(async () => {
+          const [was, now] = [JSON.stringify(last), await places()];
+          last = now;
+          return JSON.stringify(now) === was;
+        })
+        .toBe(true);
+      return last;
+    };
+    await settledPlaces();
+    // Scrolls the list until only the top 8px of the box's row show, and answers a point on it.
+    const point = await box.evaluate((el) => {
+      const row = el.closest('label')!;
+      let scroller = row.parentElement!;
+      while (!/auto|scroll/.test(getComputedStyle(scroller).overflowY))
+        scroller = scroller.parentElement!;
+      const { offsetLeft, offsetTop, height: seen } = window.visualViewport!;
+      const bottom = Math.min(scroller.getBoundingClientRect().bottom, offsetTop + seen);
+      scroller.scrollTop += row.getBoundingClientRect().top - (bottom - 8);
+      const { left, top } = row.getBoundingClientRect();
+      // A tap is placed in what is seen; the page under the sheet can be wider than that at 200%.
+      return {
+        x: left + 60 - offsetLeft,
+        y: top + 5 - offsetTop,
+        hidden: el.getBoundingClientRect().top >= bottom,
+      };
+    });
+    expect(point.hidden, `${at}: the box is below the fold, its words are not`).toBe(true);
+    const before = await settledPlaces();
     for (const checked of [true, false]) {
-      await box.dispatchEvent('click');
-      await expect(box).toBeChecked({ checked });
-      expect(await places(), `${text}x text, ticked: ${checked}`).toEqual(before);
+      await page.touchscreen.tap(point.x, point.y);
+      await expect(box, at).toBeChecked({ checked });
+      expect(await places(), `${at}, ticked: ${checked}`).toEqual(before);
     }
-    await startWith.dispatchEvent('click');
+    await words.scrollIntoViewIfNeeded();
+    await startWith.scrollIntoViewIfNeeded();
+    const settled = await settledPlaces();
+    const start = settled[1]!;
+    await page.touchscreen.tap(start.x + start.width / 2, start.y + start.height / 2);
     await expect(
       dialog.getByRole('status').filter({ hasText: WEIGHTS_CHECK_COPY.tickFirst }),
     ).toHaveCount(1);
-    expect(await places(), `${text}x text, a tap on the inactive Start`).toEqual(before);
+    expect(await places(), `${at}, a tap on the inactive Start`).toEqual(settled);
   }
 });
 

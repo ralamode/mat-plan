@@ -67,14 +67,6 @@ import { dropPicks, keepPicks, keptPicks } from './put-on-picks';
 import { BuilderLink } from './route-link';
 import { holdRepeat, useSureGrace } from './sure-grace';
 import { DaysFieldset } from './week-editor/days-label-fields';
-import {
-  changedRows,
-  summaryOf,
-  tooManyToKeep,
-  WeightsCheckFooter,
-  WeightsConfirm,
-  WeightsToCheck,
-} from './weights-to-check';
 import { useAttempt } from '@/components/ui/use-attempt';
 
 const SHEET_ID = 'put-on';
@@ -86,6 +78,8 @@ const NONE: ReadonlySet<string> = new Set();
 
 /** The weights the last Start was answered with; `key` is new for each answer (`focusKey`). */
 type Check = {
+  /** Loaded with the first answer that has weights: most Starts never show the check. */
+  ui: typeof import('./weights-to-check');
   key: number;
   weights: readonly CheckProgramWeight[];
   /** Rows changed since the list before, on a second answer; `null` on the first. */
@@ -330,6 +324,7 @@ export function PutOn({
     setPending(true);
     setMessage('');
     let result: Awaited<ReturnType<typeof putOn>>;
+    let ui: Check['ui'] | undefined;
     try {
       result = await putOn({
         programPublicId: program.programPublicId,
@@ -340,6 +335,8 @@ export function PutOn({
         weekdays: needsDays ? pickedDays : [...WEEKDAYS],
         keptWeights,
       });
+      // Nobody has started: if this load drops, saying the start failed is true.
+      if (!result.ok && result.reason === CHECK_WEIGHTS) ui = await import('./weights-to-check');
     } catch {
       // A dropped connection is a retry, as the week editor's saves.
       result = { ok: false, reason: PROGRAM_REFUSAL.retry };
@@ -349,13 +346,14 @@ export function PutOn({
     if (!isCurrent(mine)) return;
     setPending(false);
     if (!result.ok) {
-      if (result.reason === CHECK_WEIGHTS) {
+      if (ui && result.reason === CHECK_WEIGHTS) {
         const { weights } = result;
         rememberPicks();
         setCheck({
+          ui,
           key: ++checks.current,
           weights,
-          changed: check ? changedRows(check.weights, weights) : null,
+          changed: check ? ui.changedRows(check.weights, weights) : null,
         });
         grace.restart();
         return;
@@ -441,7 +439,7 @@ export function PutOn({
         focusKey={check?.key}
         footerScrolls={!!check}
         // Heard after the title: who hasn't started, and what the footer says about the weights.
-        status={check ? `${checkLead} ${summaryOf(check.weights)}` : ''}
+        status={check ? `${checkLead} ${check.ui.summaryOf(check.weights)}` : ''}
         statusKey={check?.key}
         onEscapeKeyDown={(event) => {
           if (!check) return;
@@ -450,7 +448,7 @@ export function PutOn({
         }}
         footer={
           check ? (
-            <WeightsCheckFooter
+            <check.ui.WeightsCheckFooter
               id={`${ids}-check`}
               weights={check.weights}
               confirmed={confirmed}
@@ -499,10 +497,10 @@ export function PutOn({
         {check ? (
           <div className="flex flex-col gap-4">
             <p className={`text-sm ${NAME_WRAP_CLASS}`}>{checkLead}</p>
-            <WeightsToCheck weights={check.weights} changed={check.changed ?? NONE} />
+            <check.ui.WeightsToCheck weights={check.weights} changed={check.changed ?? NONE} />
             <p className="text-muted-foreground text-sm">{WEIGHTS_CHECK_COPY.toChange}</p>
-            {tooManyToKeep(check.weights) ? null : (
-              <WeightsConfirm
+            {check.ui.tooManyToKeep(check.weights) ? null : (
+              <check.ui.WeightsConfirm
                 confirmed={confirmed}
                 onConfirmed={(yes) => setConfirmedKey(yes ? check.key : null)}
                 pending={pending}

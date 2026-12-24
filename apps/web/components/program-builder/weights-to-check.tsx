@@ -155,7 +155,9 @@ export function WeightsToCheck({
  * on the screen. It does not prove that anyone read the list, and its words don't claim it.
  *
  * 🔴 **A tick, or a tap on the inactive Start, moves nothing**: no text appears or goes, no focus,
- * no scroll. If the buttons moved, one point could meet the box and then an active Start.
+ * no scroll. If the buttons moved, one point could meet the box and then an active Start. So a tap
+ * on the words ticks the box here, not through the browser: Chromium's own label tap focuses the box
+ * and scrolls it into view, which on a short screen put Start under the same finger.
  */
 export function WeightsConfirm({
   confirmed,
@@ -169,7 +171,16 @@ export function WeightsConfirm({
   grace: ReturnType<typeof useSureGrace>;
 }) {
   return (
-    <label className="flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2 text-sm font-medium">
+    <label
+      className="flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2 text-sm font-medium"
+      onClick={(event) => {
+        const box = event.currentTarget.control;
+        if (!box || event.target === box) return;
+        event.preventDefault();
+        box.focus({ preventScroll: true });
+        box.click();
+      }}
+    >
       <input
         type="checkbox"
         className="size-4 shrink-0 aria-disabled:opacity-50"
