@@ -15,8 +15,8 @@ PR 7 of [F0's plan](../plans/beta1-g2-f0-contract.md). It records what the spec'
 [Delta 1](../specs/beta-1-g2-three-to-five-groups.md#delta-1-2026-12-23-details-settled-before-the-freeze)
 settled. **Nothing here is built.** Where it and the sections below disagree, this block wins.
 
-**It rests on ADR 0007's Amendment 7, which is not signed yet** (PR #1206), for one thing: a day is
-captured when it ends and settled later. The bullets marked † are read again when it is signed.
+**It rests on ADR 0007's Amendment 7** (PR #1206, signed by the maintainer on 2026-12-24) for one thing:
+a day is captured when it ends and settled later. The bullets marked † follow from it.
 
 ### §1: the day's zone, and where the new actions sit
 
@@ -35,8 +35,8 @@ captured when it ends and settled later. The bullets marked † are read again w
 
 - **Archiving and restoring an athlete leave §1's planning writes** ("profiles"), because an owner
   confirms them from G2's groups slice (S7) on. Adding and changing an athlete stay there.
-- **`setHideCounters` is placed here, not by the spec.** Any adult may call it and it is not confirmed,
-  so it is not household admin.
+- **`setHideCounters` is placed here, not by the spec** _(maintainer, 2026-12-24)_: online only, and open
+  to a native app. Any adult may call it and it is not confirmed, so it is not household admin.
 - **No table G2 adds takes a write from an outbox.** §5 applies to `entries` and `sessions`, as before.
   An outbox that carries the item note would have to add `item_notes`.
 
@@ -81,7 +81,8 @@ action:
 minutes.
 
 - **A repeat known by state, after someone undid the first call, is a new request.** An archive sent
-  again after a Restore archives again.
+  again after a Restore archives again. Accepted _(maintainer, 2026-12-24)_: nothing is lost, and Restore
+  is one tap.
 - **So is a repeat known by its last save, after another save replaced it.** A note or a target is
   written again, and a change to an excusal is judged as a new one. A workout or a rotation is not,
   because `editVersion` answers `stale`.

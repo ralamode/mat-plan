@@ -77,14 +77,14 @@ not to be built for it: `applyAssignmentChange`, `undoAssignmentChange`, `beginA
 None of them lists one program's open assignments: `openAssignments` reads one athlete's, and the Programs
 list leaves out archived athletes. S6 owes that read.
 
-- **Accepted:** a retry of an archive that lands after someone restored the program is a new request
+- **Accepted** _(maintainer, 2026-12-24)_**:** a retry of an archive that lands after someone restored the program is a new request
   ([ADR 0010](../decisions/0010-api-transports.md), § Delta 2026-12-24). It archives again if the list
   still matches. Nothing is lost, and Restore brings it back. This replaces "replay first".
 
 **6. The locks are `main`'s,** as ADR 0007's Amendment 7 keeps them: the program `FOR NO KEY UPDATE`, then
 the athletes in id order, then their ended days are captured and settled (`bringUpToDate`), then the write.
-Put on takes the program's lock too, which is what makes PG10 hold on two connections. ⚠️ **Amendment 7 is
-not signed yet** (PR #1206). This point, and the owed-today rule in point 2, are read again when it is.
+Put on takes the program's lock too, which is what makes PG10 hold on two connections. The maintainer
+signed Amendment 7 on 2026-12-24 (PR #1206); the owed-today rule in point 2 follows it too.
 
 **7. The open questions are answered.** Any adult of the group may archive and restore a program (D2, which
 replaces the 2026-10-23 answer). Take off is staged (the spec keeps the panel). Archive never deletes (D12),
