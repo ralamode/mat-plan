@@ -27,6 +27,40 @@ export const MOBILE_VIEWPORT = { width: 390, height: 844 };
  */
 export const NARROW_VIEWPORT = { width: 360, height: 780 };
 
+/** The narrowest width the Beta 1 spec's L16 measures. The app's contract is {@link NARROW_VIEWPORT}. */
+export const SMALLEST_VIEWPORT = { width: 320, height: 780 };
+
+/** The browser's text size at 200%, twice Chromium's default of 16px. */
+const DOUBLE_TEXT_PX = 32;
+
+/**
+ * Set the browser's own text setting to 200%, for a phone viewport. Call it before the page loads,
+ * and {@link expectDoubleText} after.
+ *
+ * It is Chromium's font-size setting (`Page.setFontSizes` over CDP), the one a person changes: a
+ * root `font-size` override leaves media queries at 16px, so a rem query (`narrow:`) would not see
+ * it, and page zoom changes the viewport instead. Chromium only: the suite's only browser.
+ */
+export async function setDoubleText(page: Page): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: DOUBLE_TEXT_PX } });
+}
+
+/**
+ * {@link setDoubleText} took, in the page's text and in its rem media queries, so a setting that
+ * silently failed to apply cannot pass as a fit. The query is `narrow:`'s, true up to 640px wide.
+ */
+export async function expectDoubleText(page: Page): Promise<void> {
+  expect(
+    await page.evaluate(() => getComputedStyle(document.documentElement).fontSize),
+    'the browser text setting is at 200%',
+  ).toBe(`${DOUBLE_TEXT_PX}px`);
+  expect(
+    await page.evaluate(() => matchMedia('(max-width: 20rem)').matches),
+    'the narrow layout sees the browser text setting',
+  ).toBe(true);
+}
+
 /**
  * ~iPad Air portrait. **Below Tailwind's `lg` (64rem), so this is still the phone layout** — which
  * is the whole reason `UI-5` measures it: a tablet must not get a half-built desktop.
@@ -69,7 +103,7 @@ export async function expectNoHorizontalOverflow(page: Page, label: string): Pro
   });
   expect(
     overflow.scrollWidth,
-    `${label}: the page scrolls horizontally at ${NARROW_VIEWPORT.width}px ` +
+    `${label}: the page scrolls horizontally ` +
       `(scrollWidth ${overflow.scrollWidth} > clientWidth ${overflow.clientWidth})`,
   ).toBeLessThanOrEqual(overflow.clientWidth);
 }
