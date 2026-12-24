@@ -8,7 +8,9 @@
 > [chunk 7](./beta1-g1b-chunk-7-migrations.md). Branch for this plan: `docs/beta1-g1b-chunk-8-plan`.
 > Mutations: `1030`–`1049`, assigned for these six PRs. The first PR that adds a patch appends the block
 > to the `migrations` entry in `packages/shared/src/program/fixtures/lanes.ts`, marked
-> `// 1030–1049: board, 2026-12-23`.
+> `// 1030–1049: board, 2026-12-23`. A second block, `1050`–`1054` (board, 2026-12-24), replaces the two
+> numbers 8.1's review used: 8.3 has `1038`–`1040`, `1050` and `1051`; 8.4 has `1041`–`1044` and `1052`;
+> 8.5 has `1045`–`1049`, `1053` and `1054`.
 
 ## Where this sits
 
@@ -244,7 +246,7 @@ new type reads exactly as its old one until chunk 9.
 **The other proofs:** a household's own item with a listed slug is untouched; a soft-deleted library
 row makes the correction refuse; a second `--apply` refuses; `--apply` with a wrong expected count
 refuses; a planted weight makes it refuse; the
-inverse restores every row, and refuses after a weight is written. Mutations `1036`–`1040`: the
+inverse restores every row, and refuses after a weight is written. Mutations `1038`–`1040`, `1050` and `1051`: the
 whole library predicate dropped (either half alone changes nothing, because a group's row can hold no
 modality); the `deleted_at` conjunct dropped; the stored-weight check dropped; the
 inverse's check dropped; the count gate dropped. The lock is proved on two connections in
@@ -329,7 +331,8 @@ library already has. Basis does not, for dumbbells and kettlebells.
 - **Seen applied:** the log shows 626 updated and 0 skipped, and the next push shows 0 updated.
 - **Proofs** in `verify/catalog.ts`: a fresh seed leaves no library row without a class; a database
   seeded before this PR has every class after one more run, and a third run writes nothing
-  (8.1's method); a household's row keeps NULL. Mutations `1041`–`1044`: the class left out of the
+  (8.1's method); a household's row keeps NULL. Mutation `1052`: the inverse's
+  class clearing. Mutations `1041`–`1044`: the class left out of the
   insert; left out of the comparison; the update reaching a household's row; a comparison that always
   finds a difference.
 - **`docs/features/catalog-data.md`:** a new batch now adds its lines to `load.json` too.
@@ -375,7 +378,8 @@ read the same; one wins and the other is told the item exists. `db:verify`: a lo
 group A's item still shows B the logged name after A renames it. B's export prints A's current slug, as
 the inventory already records for that fault; the test pins it. Mutations `1045`–`1049`: the household
 conjunct dropped; the advisory lock dropped (a race patch); the `stale` check dropped; a library item's
-as-typed name replaced; another group's item shown by its current name.
+as-typed name replaced; another group's item shown by its current name. `1053` and `1054`, from the diff's
+review: each of the two household conditions behind the name a refusal shows.
 
 A rename changes the item's slug. A listed library slug is refused as `catalog_name`, so a group's
 rename can never put its own row in the way of a library movement.

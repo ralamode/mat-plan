@@ -38,6 +38,7 @@ import {
   expectDoubleText,
   expectHydrated,
   expectNoHorizontalOverflow,
+  holdNavigation,
   HYDRATION_TIMEOUT_MS,
   MOBILE_VIEWPORT,
   NARROW_VIEWPORT,
@@ -295,22 +296,7 @@ test.describe('the athlete switcher through a switch', () => {
       if (isNavigation(request)) navigations += 1;
     });
 
-    let release = () => {};
-    const released = new Promise<void>((resolve) => (release = resolve));
-    let markHeld = () => {};
-    const held = new Promise<void>((resolve) => (markHeld = resolve));
-    let holding = false;
-    await page.route(
-      (url) => url.pathname === href,
-      async (route) => {
-        if (!holding && isNavigation(route.request())) {
-          holding = true;
-          markHeld();
-          await released;
-        }
-        await route.continue();
-      },
-    );
+    const { held, release } = await holdNavigation(page, href!);
 
     try {
       await target.click();

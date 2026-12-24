@@ -77,6 +77,11 @@ they appear as restorable items nobody deleted — and restoring one would answe
 the keeper the correction left in place. Showing them, hiding them, or labelling them is a product
 call; it returns if a per-item hidden region is ever built.
 
+**A hidden entry's item name follows the day page's rule** (`shownItemName`, `MOV-1`): the group's own
+item by its current name, anything else as it was logged. 🔴 The join is `movementInHousehold(scope)`: a
+log can name an item another household owns (a known data fault), and that household's current name must
+never show here (mutation 1049).
+
 **1b · `hide_reason` says which hides are a Clear this day (V1-9b B2-0), and its lifecycle is
 structural.** `'clear_day'` is written by `clearDay` alone: `hideEntries` takes no reason (a private
 `hideRows` core does), so a blank clear, an un-tick, a swap's holder and a correction all leave it
