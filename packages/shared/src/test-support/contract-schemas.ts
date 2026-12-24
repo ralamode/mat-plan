@@ -94,6 +94,8 @@ import {
   copyStarterSchema,
   extraResultSchema,
   householdNameSchema,
+  movementRenameResultSchema,
+  movementRenameSchema,
   moveWorkoutResultSchema,
   moveWorkoutSchema,
   putOnResultSchema,
@@ -389,6 +391,12 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
       weekdays: [1, 3, 5],
     },
   },
+  {
+    name: 'movementRenameSchema',
+    schema: movementRenameSchema,
+    class: 'input',
+    example: { movementPublicId: AN_ITEM, name: 'Grip', seenName: 'Gripp' },
+  },
 
   // Results
   {
@@ -438,6 +446,12 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     schema: putOnResultSchema,
     class: 'result',
     example: PUT_ON_RESULTS.checkWeights,
+  },
+  {
+    name: 'movementRenameResultSchema',
+    schema: movementRenameResultSchema,
+    class: 'result',
+    example: { ok: true, publicId: AN_ITEM, name: 'Grip', previousName: 'Gripp' },
   },
 
   // Pieces

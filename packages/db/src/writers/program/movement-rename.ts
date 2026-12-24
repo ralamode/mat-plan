@@ -2,12 +2,12 @@ import { and, eq, isNull, sql } from 'drizzle-orm';
 
 import {
   MOVEMENT_RENAME_REFUSAL,
-  movementRenameSchema,
   movementSlug,
   type CatalogMovement,
   type MovementRename,
   type MovementRenameResult,
 } from '@mat-plan/shared';
+import { movementRenameSchema } from '@mat-plan/shared/program/writes';
 
 import { schema } from '../../client';
 import { MOVEMENT_HOUSEHOLD_SLUG_UNIQUE_INDEX } from '../../schema';

@@ -3,7 +3,7 @@ import { keyBySelf } from './key-by-self';
 /**
  * **The words a rename answers with, and the cap on the name it sends back** (`MOV-1`). Zod-free, and
  * re-exported by `@mat-plan/shared/values`, because the rename screen is a client component. The
- * schemas built on them are in `./movement-rename`.
+ * schemas built on them are in `./program/writes`.
  */
 
 /**

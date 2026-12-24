@@ -36,8 +36,6 @@ owns:
   - packages/db/src/queries/shown-item-name.ts
   - packages/db/scripts/verify/movement-rename.ts
   - packages/db/scripts/concurrency/movement-rename.ts
-  - packages/shared/src/movement-rename.ts
-  - packages/shared/src/movement-rename-words.ts
   - packages/db/src/queries/live-sets.ts
   - packages/db/src/queries/last-bodyweight.ts
   # V1-22 chunk 2: the ONE renderer for the CSV's `prescribed` column, plus the live-match composer

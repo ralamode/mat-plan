@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { newId } from './id';
-import { movementRenameResultSchema, movementRenameSchema } from './movement-rename';
+import { movementRenameResultSchema, movementRenameSchema } from './program/writes';
 import { MOVEMENT_RENAME_REFUSAL, MOVEMENT_SEEN_NAME_MAX } from './movement-rename-words';
 import { MOVEMENT_NAME_MAX } from './movements';
 import { TRANSPORT_REFUSALS } from './program';

@@ -4,13 +4,13 @@ import {
   ENTRY_UNIT_WITHOUT_QUANTITY,
   MOVEMENT_RENAME_REFUSAL,
   movementNameKey,
-  movementRenameResultSchema,
   movementSlug,
   newId,
   PROFILE_KIND,
   SEED_ACTIVITY_TYPE_KEYS,
   TRACKING_TYPE,
 } from '@mat-plan/shared';
+import { movementRenameResultSchema } from '@mat-plan/shared/program/writes';
 import { CATALOG_FIXTURE } from '@mat-plan/shared/catalog/fixture';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 

@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/program/movement-rename.ts b/packages/db/src/writers/program/movement-rename.ts
+index 15782522e..3104270c7 100644
+--- a/packages/db/src/writers/program/movement-rename.ts
++++ b/packages/db/src/writers/program/movement-rename.ts
+@@ -65,7 +65,7 @@ export async function renameHouseholdMovement(
+     .select({ name: schema.movements.name })
+     .from(schema.movements)
+     .where(
+-      and(eq(schema.movements.slug, movementSlug(parsed.data.name)), movementInHousehold(scope)),
++      eq(schema.movements.slug, movementSlug(parsed.data.name)),
+     );
+   return holder
+     ? { ok: false, reason: MOVEMENT_RENAME_REFUSAL.name_taken, conflictName: holder.name }
