@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * Sentry is for errors only, and a visitor must not be able to change that. Each runtime config's own
  * options go into the real SDK, with a transport that records what would be sent: nothing leaves the
  * machine. Both configs run on the Node build here; the sampling decision is in the shared core.
+ * It reads the items sent, not the envelope's own header, which no hook of ours sees.
  */
 type InitOptions = NonNullable<Parameters<typeof SentrySdk.init>[0]>;
 type Send = ReturnType<NonNullable<SentrySdk.NodeOptions['transport']>>['send'];
@@ -24,7 +25,8 @@ const SAMPLED_TRACE = {
 };
 
 /** What a request to an athlete's page would put in a trace: made-up id. */
-const PATH = '/p/01890a5d-ac96-774b-bcce-b302099a8057';
+const ATHLETE_ID = '01890a5d-ac96-774b-bcce-b302099a8057';
+const PATH = `/p/${ATHLETE_ID}`;
 
 /** What Sentry would send for one request to that page that also reports an error. */
 async function sentFor(options: InitOptions, trace: typeof SAMPLED_TRACE) {
@@ -73,13 +75,13 @@ describe.each([
     expect(sent.map((item) => item.type).filter((type) => type !== 'client_report')).toEqual([
       'event',
     ]);
-    expect(JSON.stringify(sent)).not.toContain(PATH);
+    expect(JSON.stringify(sent)).not.toContain(ATHLETE_ID);
   });
 
   it('needs the sampler for that, and still masks ids in a trace if the sampler goes', async () => {
     expect(options.tracesSampleRate).toBe(0);
     const sent = await sentFor({ ...options, tracesSampler: undefined }, SAMPLED_TRACE);
     expect(sent.map((item) => item.type).sort()).toEqual(['event', 'transaction']);
-    expect(JSON.stringify(sent)).not.toContain(PATH);
+    expect(JSON.stringify(sent)).not.toContain(ATHLETE_ID);
   });
 });

@@ -40,7 +40,8 @@ Sentry.init({
   // Pinned with the real SDK in sentry-tracing-off.test.ts.
   tracesSampler: () => 0,
   // Sentry 11 streams spans by default and then ignores `beforeSendTransaction`. This keeps that
-  // scrubber in the path if tracing is ever turned on.
+  // scrubber in the path if tracing is ever turned on. It masks ids in a trace, not query strings:
+  // cut those too before turning tracing on.
   traceLifecycle: 'static',
 
   // Quieter local runs; a DSN is normally absent locally anyway.
