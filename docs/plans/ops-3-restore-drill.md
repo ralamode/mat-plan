@@ -344,7 +344,8 @@ flowchart LR
    marked `reversing`**: it **must refuse on H's ledger state**, by that refusal's own message, so a
    refusal from an earlier check (the source, the schema) does not count.
 4. **Mark H's `target:` line `reversing`; dry run**: every table `match`.
-5. **`--apply`**, then re-run the same command: it **must refuse "already present"**. Only then mark
+5. **`--apply`**, then the dry run again, without `--apply`: it **must refuse "already holds the
+   household"**. Only then mark
    the line `reversed`, with the commit time.
 6. **Bind** the second account with `household-claim`, sign in, and see the rows. Check the
    maintainer's real household's day-page counts, by eye, against a note taken before step 2.
@@ -352,7 +353,7 @@ flowchart LR
    and total check first), this time with its step 6 as written, which deletes the second account: it
    has no live membership elsewhere. Check the real household again; only then delete **both held
    branches** (the restore's source and the one the second erasure cut) and confirm each is gone;
-   delete the ledger export. The drill's ledger entries are **not** purged at the sitting: like every
+   make no copy of the ledger and never delete it (runbooks.md → The sitting, steps 3 and 7). The drill's ledger entries are **not** purged at the sitting: like every
    entry they are kept 7 days and 6 hours after the second apply (§4), since a branch cut later from
    a point before that apply could still hold the household. Before `unset`,
    `fc -l 1 | grep -c -- "$RESTORE_HOUSEHOLD_PUBLIC_ID"` prints 0; `unset` every variable including
@@ -384,7 +385,7 @@ a child branch's expiry can be set to its parent's.
 | 3   | the copy core (`feat/ops-3-restore-copy`)    | restore-drill | `scripts/restore/plan.ts` (`RESTORE_PLAN`, `CATALOG_KEYS`), `scripts/restore/copy.ts` (extract, copy, compare, sequence and catalog checks); `scripts/verify/restore.ts`; one mutation; the `populateEveryGraphTable` export. No environment, no runner, no ledger                                                                                                                                                                                                                                                                                                                                                                          |
 | 4a  | the ledger reader (`feat/ops-3-ledger-read`) | restore-drill | `scripts/restore/ledger.ts`, pure (no database, no environment), with colocated unit tests: split entries by their heading, parse `target:` and `source:` lines, refuse an entry without exactly one `target:`, malformed lines and non-canonical UUIDs, match by hex                                                                                                                                                                                                                                                                                                                                                                       |
 | 4b  | the runner (`feat/ops-3-restore-runner`)     | restore-drill | `scripts/restore-household.ts` (inputs, gate matrix, output discipline); its proofs; the two journal exports; `package.json`'s `db:restore-household`; runbooks.md's new section; `docs/features/erasure.md` one line                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| 5   | the drill record (`docs/ops-3-drill`)        | restore-drill | The Drill log row; Precondition 1's "not practically recoverable" becomes "recoverable for 7 days after the apply (drilled <date>)"; the beta-1 boxes and `plan.md`'s row, linking the log                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| 5   | the drill record (`docs/ops-3-drill`)        | restore-drill | The Drill log row; Precondition 1's "not practically recoverable" becomes "recoverable for 7 days after the apply (drilled <date>)"; the beta-1 boxes and `plan.md`'s row, linking the log; the notice changes the data inventory marks as owed by this PR                                                                                                                                                                                                                                                                                                                                                                                  |
 
 **Size.** PRIV-3's comparable scripts ran 1.6k to 2.2k lines with their proofs. Expect PR 3 at about
 500, 4a at about 250 and 4b at about 600, most of each in proofs; each stays one concern.
@@ -497,6 +498,8 @@ are listed for the maintainer's double-check.
 4. **Absent households only**; a partial loss takes §5's two paths. _Recommendation: yes._
 5. **Where the ledger lives for a run**: read from a file outside the repository and outside any synced
    or backed-up folder, created with `umask 077`, deleted after. _Recommendation: yes._
+   **Superseded** _(maintainer, 2026-12-23)_: the restore reads the ledger itself, in place; it is
+   never copied and never deleted (runbooks.md → The sitting, steps 3 and 7).
 
 ## Review-response log
 
