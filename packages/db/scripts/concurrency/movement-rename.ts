@@ -14,7 +14,7 @@ import { schema } from '../../src/client';
 import type { HouseholdScope } from '../../src/scope';
 import type { Executor } from '../../src/writers/executor';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
-import { renameHouseholdMovement } from '../../src/writers/movement-rename';
+import { renameHouseholdMovement } from '../../src/writers/program/movement-rename';
 import { insertMovementOwnedBy } from '../../src/writers/ownership';
 import { newItem } from '../../src/writers/program/new-item';
 

@@ -19,9 +19,9 @@ import { hiddenEntriesForDay } from '../../src/queries/hidden-entries';
 import { householdMovementRows } from '../../src/queries/household-movements';
 import { MOVEMENT_HOUSEHOLD_SLUG_UNIQUE_INDEX } from '../../src/schema';
 import type { HouseholdScope } from '../../src/scope';
-import { itemAlreadyNamed } from '../../src/writers/household-items';
+import { itemAlreadyNamed } from '../../src/writers/program/household-items';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
-import { renameHouseholdMovement } from '../../src/writers/movement-rename';
+import { renameHouseholdMovement } from '../../src/writers/program/movement-rename';
 import { insertMovementOwnedBy, movementIsGlobal } from '../../src/writers/ownership';
 import { newItem } from '../../src/writers/program/new-item';
 import { isUniqueViolationOn } from '../../src/writers/unique-violation';
@@ -51,7 +51,8 @@ async function household(tx: VerifyTx, name: string) {
     .insert(schema.households)
     .values({ publicId: newId(), name })
     .returning({ id: schema.households.id });
-  return { id: row!.id, scope: householdScopeForScript(row!.id) };
+  const scope = householdScopeForScript(row!.id);
+  return { id: row!.id, scope };
 }
 
 async function item(tx: VerifyTx, scope: HouseholdScope, name: string, slug = movementSlug(name)) {

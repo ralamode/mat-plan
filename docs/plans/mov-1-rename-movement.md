@@ -3,6 +3,7 @@
 > ⚠️ **2026-12-24: [Beta 1 G1b chunk 8](./beta1-g1b-chunk-8-catalog.md) § "PRs 8.5 and 8.6" updates this
 > plan and wins where the two differ.** It is built as two PRs: 8.5 (the writer and the reads) and 8.6
 > (the screen). D5 is replaced: the rename runs in one transaction, under the lock `newItem` takes.
+> The writer is `writers/program/movement-rename.ts`, beside `newItem`, so only the program DAL may call it.
 > 8.5 also adds two refusals to the result, `invalid` and `retry`, so the action can answer every case
 > with one type.
 

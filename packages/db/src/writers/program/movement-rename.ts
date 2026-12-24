@@ -9,13 +9,13 @@ import {
   type MovementRenameResult,
 } from '@mat-plan/shared';
 
-import { schema } from '../client';
-import { MOVEMENT_HOUSEHOLD_SLUG_UNIQUE_INDEX } from '../schema';
-import type { HouseholdScope } from '../scope';
-import type { Executor } from './executor';
+import { schema } from '../../client';
+import { MOVEMENT_HOUSEHOLD_SLUG_UNIQUE_INDEX } from '../../schema';
+import type { HouseholdScope } from '../../scope';
+import type { Executor } from '../executor';
 import { itemAlreadyNamed, lockHouseholdItems } from './household-items';
-import { movementInHousehold } from './ownership';
-import { isUniqueViolationOn } from './unique-violation';
+import { movementInHousehold } from '../ownership';
+import { isUniqueViolationOn } from '../unique-violation';
 
 /**
  * **A group renames an item it made** (`MOV-1`; Beta 1 G1b chunk 8, PR 8.5). In one transaction:

@@ -19,7 +19,7 @@ import { matchableOption } from '../../queries/program/catalog-arm-option';
 import { movementOptions } from '../../queries/program/movement-options';
 import type { HouseholdScope } from '../../scope';
 import type { Executor } from '../executor';
-import { lockHouseholdItems } from '../household-items';
+import { lockHouseholdItems } from './household-items';
 import { findOrCreateTypedMovement } from '../movement-catalog';
 import { movementIsAvailableTo, movementIsCatalog, movementIsGlobal } from '../ownership';
 import { refuse } from './refuse';
@@ -52,7 +52,7 @@ type NewItemResult = ProgramResult<{
  * **The household's own items are capped** (`MAX_HOUSEHOLD_ITEMS`, contract change C35, invariant 30):
  * step 3 answers `limit_reached` when the household already made that many. Steps 1 and 2 never do:
  * selecting an item adds nothing. The library's items do not count. Race-safe: the whole call holds a
- * transaction-scoped advisory lock on the household (`lockHouseholdItems`, `writers/household-items.ts`),
+ * transaction-scoped advisory lock on the household (`lockHouseholdItems`, `writers/program/household-items.ts`),
  * so two adds at once count one after the other, and the second sees the first's row (and selects it, if it is the same name).
  *
  * Refusals: a name or type the schema refuses is `invalid`; it is never `name_taken`; past the cap,

@@ -1052,7 +1052,7 @@ resolved by global-first for every household, and that closes at `TEN-2c-1`.
 Patches are context-sensitive: an edit to the mutated lines means regenerating the patch, and the
 gate fails loudly (`patch does not apply`) rather than passing vacuously.
 
-⚠️ **`MOV-1`'s writer (G1b 8.5) re-cut `374`, `448`, `496`–`498`, `590` and `597`**: `newItem`'s lock moved to `writers/household-items.ts`, where `448` and `590` now patch it, and the day resolver's item gained `ownName`. Each breaks the same behaviour, and no `.expect` changed.
+⚠️ **`MOV-1`'s writer (G1b 8.5) re-cut `374`, `448`, `496`–`498`, `590` and `597`**: `newItem`'s lock moved to `writers/program/household-items.ts`, where `448` and `590` now patch it, and the day resolver's item gained `ownName`. Each breaks the same behaviour, and no `.expect` changed.
 
 **Retired:** `410-seed-fixtures-reverses-the-order` (FAM-1 6d-iii, 2026-11-19). Put on now places each
 program by the household's Programs list (D41), and the fixture world lists every athlete's programs in

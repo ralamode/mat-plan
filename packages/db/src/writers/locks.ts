@@ -16,7 +16,7 @@
 export const ADVISORY_LOCK = {
   /**
    * A household's own items: `newItem` counts and adds them, and `renameHouseholdMovement` renames
-   * them, one at a time. Taken only through `lockHouseholdItems` (`writers/household-items.ts`).
+   * them, one at a time. Taken only through `lockHouseholdItems` (`writers/program/household-items.ts`).
    */
   householdItems: 600_001,
   /**

@@ -2,13 +2,13 @@ import { and, desc, eq, ne, sql } from 'drizzle-orm';
 
 import { existingItem, movementSlug, type CatalogMovement } from '@mat-plan/shared';
 
-import { schema } from '../client';
-import { matchableOption } from '../queries/program/catalog-arm-option';
-import { movementOptions } from '../queries/program/movement-options';
-import type { HouseholdScope } from '../scope';
-import { setLocalLockTimeout, type Executor } from './executor';
-import { ADVISORY_LOCK } from './locks';
-import { householdRowIs, movementIsAvailableTo, movementIsGlobal } from './ownership';
+import { schema } from '../../client';
+import { matchableOption } from '../../queries/program/catalog-arm-option';
+import { movementOptions } from '../../queries/program/movement-options';
+import type { HouseholdScope } from '../../scope';
+import { setLocalLockTimeout, type Executor } from '../executor';
+import { ADVISORY_LOCK } from '../locks';
+import { householdRowIs, movementIsAvailableTo, movementIsGlobal } from '../ownership';
 
 /**
  * What the writers of a household's own items share: the lock they take first (`newItem`,
