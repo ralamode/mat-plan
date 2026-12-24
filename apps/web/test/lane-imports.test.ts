@@ -1,10 +1,9 @@
-import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
-import { readLanes } from '../../../.github/scripts/read-lanes.mjs';
+import { CONCURRENT_SPECS, readLanes } from '../../../.github/scripts/read-lanes.mjs';
 import {
   blindSpots,
   CODE_EXT,
@@ -18,7 +17,8 @@ import {
 /**
  * 🔴 **No lane's file imports another lane's** (BETA1-G1 chunk 0 PR 13, P76). The lanes that run at
  * once are the two gate specs' `lane-*:` frontmatter lists, taken together and read with the parser
- * `guides:check` uses (`.github/scripts/read-lanes.mjs`). A file in one lane that imports a file in
+ * `guides:check` uses (`.github/scripts/read-lanes.mjs`, which also names the specs).
+ * A file in one lane that imports a file in
  * another makes the importing lane wait on, or edit, the other's file: the gate 1 failure
  * (`docs/parallel-work.md`) the freeze's dry run found by hand. Shared words, paths and parts belong
  * to the contract owner (`lib/`, `components/ui/`, `@mat-plan/shared`), which no lane list holds.
@@ -30,12 +30,6 @@ import {
  * `import(p)`, an unresolved first-party path, a `vi.mock` of a variable) is a failure, not a pass,
  * as `blindSpots` makes it for the import-pins guard.
  */
-const SPECS = [
-  'docs/specs/beta-1-g1-first-invited-family.md',
-  'docs/specs/beta-1-g2-three-to-five-groups.md',
-];
-/** The guard that compares the same specs' paths. It runs on import, so its list is read as text. */
-const PATHS_GUARD = '.github/scripts/check-feature-guides.mjs';
 /** The lanes the specs declare (L, P, O; H, R). One more, or one gone, is a change to this guard too. */
 const LANE_COUNT = 5;
 /**
@@ -165,7 +159,7 @@ export function emptyLaneProblems(
 }
 
 describe('no lane’s file imports another lane’s (BETA1-G1 P76)', () => {
-  const reads = SPECS.map((spec) => ({ spec, read: readLanes(join(REPO_DIR, spec)) }));
+  const reads = CONCURRENT_SPECS.map((spec) => ({ spec, read: readLanes(join(REPO_DIR, spec)) }));
   const declared = reads.flatMap(({ read }) => [...(read?.lanes ?? [])]);
   const lanes = new Map(declared);
   const tracked = (entries: string[]) => trackedAll(...entries);
@@ -180,13 +174,6 @@ describe('no lane’s file imports another lane’s (BETA1-G1 P76)', () => {
     // A name in both specs would leave one of its two lists unread.
     expect(lanes.size, 'a lane is declared in both specs').toBe(LANE_COUNT);
     for (const [lane, entries] of lanes) expect(entries.length, lane).toBeGreaterThan(0);
-  });
-
-  it('reads the specs guides:check compares', () => {
-    const source = readFileSync(join(REPO_DIR, PATHS_GUARD), 'utf8');
-    const list = /^const CONCURRENT_SPECS = \[([^\]]*)\];$/m.exec(source)?.[1];
-    expect(list, `${PATHS_GUARD} has no CONCURRENT_SPECS list`).toBeDefined();
-    expect([...list!.matchAll(/'([^']+)'/g)].map((m) => m[1])).toEqual(SPECS);
   });
 
   it('the tree: no import crosses a lane', () => {
