@@ -283,6 +283,43 @@ lane-b-builder-ui:
   - apps/web/app/p/[profileId]/program/
 lane-c-today-ui:
   - apps/web/app/p/[profileId]/day/' '  - packages/db/src/writers/strength-session.ts' 0 '3 lane(s) in 1 document(s)'
+# ── Beta 1's two gate specs are compared with each other (CONCURRENT_SPECS). ─────────────────────
+G1=beta-1-g1-first-invited-family.md
+G2=beta-1-g2-three-to-five-groups.md
+# pair_case <name> <file-1> <lanes-1> <file-2, or ''> <lanes-2> <guide-owns> <want-exit> <want-text>
+pair_case() {
+  git -C "$tmp" checkout -q main
+  rm -rf "$tmp/docs/milestones" "$tmp/docs/specs" && mkdir -p "$tmp/docs/specs"
+  write_guide "$6"
+  printf -- '---\n%s\n---\n' "$3" >"$tmp/docs/specs/$2"
+  [ -n "$4" ] && printf -- '---\n%s\n---\n' "$5" >"$tmp/docs/specs/$4"
+  git -C "$tmp" add -A && git -C "$tmp" commit -qm 'chore: two specs' >/dev/null 2>&1
+  out="$(cd "$tmp" && node "$guard" main 2>&1)"
+  code=$?
+  if [ "$code" -ne "$7" ] || ! grep -qF "$8" <<<"$out"; then
+    printf '✗ %s: want exit %s + "%s", got exit %s\n%s\n' "$1" "$7" "$8" "$code" "$out"
+    fails=$((fails + 1))
+  else
+    printf '✓ %s\n' "$1"
+  fi
+}
+L='lane-l:
+  - src/day/'
+H='lane-h:
+  - src/history/'
+H_IN_L='lane-h:
+  - src/history/
+  - src/day/a.ts'
+pair_case "gate specs: disjoint lanes pass"               $G1 "$L" $G2 "$H" "$FREE" 0 '2 lane(s) in 2 document(s)'
+pair_case "gate specs: lane L's path planted in lane H"   $G1 "$L" $G2 "$H_IN_L" "$FREE" 1 \
+  "docs/specs/$G1 and docs/specs/$G2: lane-l 'src/day' and lane-h 'src/day/a.ts' overlap"
+pair_case "gate specs: two lanes reach one guide"         $G1 "$L" $G2 "$H" '  - src/' 1 \
+  "docs/specs/$G1 and docs/specs/$G2: lane-l 'src/day' and lane-h 'src/history' both reach docs/features/probe.md"
+pair_case "other documents: the same overlap passes"      one.md "$L" two.md "$H_IN_L" "$FREE" 0 '2 lane(s) in 2 document(s)'
+pair_case "gate specs: the first alone is refused"        $G1 "$L" '' '' "$FREE" 2 "docs/specs/$G2 declares no lanes"
+pair_case "gate specs: the second alone is refused"       $G2 "$H" '' '' "$FREE" 2 "docs/specs/$G1 declares no lanes"
+pair_case "gate specs: one lane in both is refused"       $G1 "$L" $G2 'lane-l:
+  - src/history/' "$FREE" 2 "docs/specs/$G1 and docs/specs/$G2 both declare lane-l"
 git -C "$tmp" checkout -q main && rm -rf "$tmp/docs/milestones" "$tmp/docs/specs"
 
 scratch_git_unchanged || fails=$((fails + 1))
