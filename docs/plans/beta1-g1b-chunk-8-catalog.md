@@ -389,6 +389,81 @@ the plan's screen section (D7) against today's settings page and runs `ux-review
 this is a new screen. Boundary tests: signed out, another group's item, a library item, a bad body, a
 stale name, a replay.
 
+### 8.6's screen, refreshed 2026-12-24
+
+This replaces `MOV-1`'s D7 and its fallback copy. What stays from D7: one card per item, oldest first, so
+a rename never moves a card; the shared `UndoLine`; a blank or unchanged name writes nothing.
+
+**Way in.** `/settings` gains a section between Archived and Help: `<h2>` "Your custom items" (the
+picker's own words for them), one line, "Exercises your group added with + New item.", and a link,
+"See and rename them ›" (`NAV_LINK_CLASS`, 44px). With no items the link is still there. No count: it would cost
+Settings a query for a number nobody acts on.
+
+**The page, `/settings/movements`.** A back link to Group settings, `<h1>` "Your custom items", then a
+`<ul>`. Each card has:
+
+- the name (`dir="auto"`, `NAME_WRAP_CLASS`), on its own line;
+- "Logged 3 times" or "Not logged yet": live logs of the group's athletes, archived ones included;
+- when the name reads as a library movement (`existingItem` over the library's options, so no fuzzy
+  match): "The app's list has this as “Bulgarian Split Squat”.", plain text. The picker hides such an
+  item, so this page is the only place to find it;
+- **Rename** (`outline`, 44px, accessible name "Rename Box Jumpz").
+
+Empty: "Nothing here yet. When someone adds an exercise with + New item, it shows here so you can fix its name."
+
+Anyone signed in to the group can rename, as anyone can add. There is no search: the cap is 500, but a
+group has a handful today.
+
+**Editing.** Rename swaps the card's controls for a form named "Rename Box Jumpz"; one form is open at a
+time, and opening another closes the first. It holds the shared `NameField` (label "New name", prefilled,
+counter, `maxLength` `MOVEMENT_NAME_MAX`, `autoCapitalize` words, Go), focused inside the tap. Its hint:
+
+- logged: "Past days will show the new name too, and so will exports you make from now on. The old name
+  stays stored with sets already logged. To have it replaced there, ask us." with "ask us" linking to the notice's address;
+- not logged: "Everyone in your group sees this name."
+
+Then "Save name" and "Cancel" in a row that wraps. `seenName` is taken when the form opens and is never
+read from the page again while it is open.
+
+| Moment                                          | What happens                                                                                                                                                                                                                  |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Save, unchanged                                 | The form closes with no call                                                                                                                                                                                                  |
+| Save, blank, or a name the shared rule refuses  | Under the field, focus on it, no call: "Give it a name." or "Use letters or numbers, with no comma."                                                                                                                          |
+| Saving                                          | "Saving…"; both buttons are `aria-disabled` and Escape does nothing: the write cannot be recalled                                                                                                                             |
+| Saved                                           | The form closes. The line above the list says "Box Jumpz is now Box Jump." with **Undo**, focus goes to Undo, then the page's one live region says it. Undo is the same action with the names swapped                         |
+| Saved, and the old name fails today's name rule | The same line with no Undo; focus goes to that card's Rename                                                                                                                                                                  |
+| `catalog_name`                                  | Under the field: "The app's list already has “Bulgarian Split Squat”, so this one can't take that name. Next time, pick that one from the list. What was logged under this one stays as it is."                               |
+| `name_taken`                                    | Under the field: "“Box Jump” is already taken in your group. Choose a different name." It stays true if the holder is ever a hidden item                                                                                      |
+| `stale`                                         | The form closes; the card shows the current name from the re-rendered page; an alert: "Not saved. Someone changed this name first. The latest is showing now." Focus goes to that card's Rename                               |
+| `not_found`                                     | A full load of the page, which shows what is true                                                                                                                                                                             |
+| `retry`                                         | An alert in the form: "Couldn't save the name. Try again in a minute." The typed name stays                                                                                                                                   |
+| A lost connection: it may have been written     | An alert in the form: "We can't tell if the name was saved. Try again, or cancel to see the current name." Until an answer arrives, Save always sends and Cancel is a full load. Sent again, a write that landed answers `ok` |
+| Undo refused                                    | An alert above the list in the same words as the row above it; the Undo button goes away                                                                                                                                      |
+| Cancel, Escape                                  | Focus returns to that card's Rename                                                                                                                                                                                           |
+
+**360px.** The card's content is 294px wide (360 − 32 page − 32 card − 2 border). Name, count and match
+line each take their own line and wrap; "Save name" and "Cancel" take about 170px together. At 200%
+text they wrap whole.
+
+**Three sentences elsewhere stop being true** and change here: the picker's `asTypedHint`
+and `cardCreatedHint`, and the builder's `newItemWarning`, all say an item can't be deleted, and
+the last also says it can't be renamed. They become "It can't be deleted, but you can rename it in Group settings."
+No link: it would sit in a sheet that holds unsaved work.
+
+**Left out of D7:** the `?rename=` link into one card (nothing would link to it); the settings row's
+count; the fuzzy near-match line, because "looks like" beside a name with no way to merge asks a
+question the person cannot act on. The exact match above says the one thing that explains a refusal.
+
+**The third read** (`lib/dal/entries.ts`) joins the movement through `movementInHousehold(scope)` and
+returns `shownItemName`, so a day's earlier logs follow the same rule as the other two reads.
+
+**The action** is `renameMovementAction` in `app/settings/movements/actions.ts`: session and limiter, the
+shared schema, one DAL call inside `quietDbErrors`, an answer built field by field. On `ok` and `stale` it
+revalidates this page and the athletes' day pages. Neither name reaches Sentry. The list's DTO is
+`publicId`, `name`, `uses` and the match, never `createdAt`.
+
+### 8.6 and the privacy pages
+
 **Privacy.** A rename overwrites the name and slug on the movement. Each logged entry keeps the name the
 item had on the day it was logged. Someone who renames an item to remove something private would expect
 otherwise. Every `docs/privacy/` edit, and the notice text generated from it, is in **8.6**, the PR that
