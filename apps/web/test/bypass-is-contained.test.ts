@@ -11,9 +11,10 @@ import { appSources, code, WEB_DIR } from './source-scan';
 const REPO = resolve(WEB_DIR, '../..');
 
 /**
- * AUTH-1 1c-3a — **the test session bypass has exactly one armer and exactly one reader**, and
- * (td e2e athlete slots) **one other effect: the household athlete cap**, chosen in that same reader
- * and handed to the writer by one call, pinned at the end of this file.
+ * AUTH-1 1c-3a — **the test session bypass has exactly one armer and exactly one reader**, and two
+ * other effects, both in that same reader: (td e2e athlete slots) **the household athlete cap**,
+ * handed to the writer by one call, pinned at the end of this file; and (JOIN-1) **a sign-in that
+ * always counts as recent**, whose count of reads is pinned below.
  *
  * `E2E_SESSION_BYPASS_USER_ID` makes `getCurrentUser()` return a synthetic principal, so the
  * Playwright smoke and `screenshot:ephemeral` can reach a page that calls `requireSession()` with no
@@ -122,6 +123,23 @@ describe('the test session bypass is contained (AUTH-1 1c-3a)', () => {
       namers.sort(),
       'the stand-in principal enters the app in one place, beside the real one',
     ).toEqual([READS_PREDICATE]);
+  });
+
+  it('the principal module reads it for three answers and no fourth', () => {
+    // Who the user is, the athlete cap, and whether the sign-in is recent. The pin above cannot see
+    // a new effect added inside the one module it allows, so the symbol is counted: the import, then
+    // the three reads. The bare symbol, for the reason above.
+    const src = code(join(WEB_DIR, READS_PREDICATE));
+    expect(src.match(/\bsessionBypassUserId\b/g) ?? []).toHaveLength(1 + 3);
+  });
+
+  it('asks Clerk how old a sign-in is in the principal module alone (JOIN-1)', () => {
+    // `hasRecentSignIn()` cuts the window, refuses impersonation and fails closed; a second read of
+    // the claim would have to get all three right again.
+    const namers = appSources()
+      .filter((f) => /reverification|factorVerificationAge|\bfva\b/i.test(code(f)))
+      .map(relative);
+    expect(namers).toEqual([READS_PREDICATE]);
   });
 
   it('CI names the fixture id exactly once, step-scoped, with the committed value', () => {
