@@ -292,7 +292,7 @@ that registers it.
 | An extra with 500 lb today; tomorrow a program row of that movement, ✓ untouched, no other history    | `weight_required`: the extra is no source                                |
 
 **Checked against [ADR 0010](../decisions/0010-api-transports.md).** One line conflicts: its Delta
-2026-12-10 says nothing but the amend sets `entries.amended`. That ADR's § Delta 2026-12-24 amends it. The rest agrees:
+2026-12-10 says nothing but the amend sets `entries.amended`. That ADR's § Delta 2026-12-24 (weight writes) amends it. The rest agrees:
 
 - **§1:** the three new actions are logging writes. **§2:** every new key is optional or an answer's,
   and an old page never meets a new word (decision 2).
