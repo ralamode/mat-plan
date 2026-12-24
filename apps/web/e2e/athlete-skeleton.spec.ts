@@ -3,14 +3,22 @@ import { expect, test, type Page } from '@playwright/test';
 import { SEED_PROFILE_PUBLIC_ID } from '@mat-plan/db';
 import { SEED_PROFILE_NAME } from '@mat-plan/shared';
 
-import { DESKTOP_VIEWPORT, NARROW_VIEWPORT, TABLET_VIEWPORT } from './contexts';
+import {
+  DESKTOP_VIEWPORT,
+  holdNavigation,
+  NARROW_VIEWPORT,
+  navRail,
+  TABLET_VIEWPORT,
+} from './contexts';
+import { dayNav } from './steps';
 import {
   athleteEditPath,
   athletePath,
-  NAV_RAIL_COPY,
+  LOADING_LABEL,
   SETTINGS_COPY,
   SETTINGS_PATH,
 } from '@/lib/constants';
+import { PROGRAMS_PATH } from '@/lib/program-routes';
 
 /**
  * **Rename's loading skeleton is Rename's shape** (`app/p/[profileId]/loading.tsx` → "One fallback,
@@ -90,23 +98,7 @@ for (const viewport of [NARROW_VIEWPORT, TABLET_VIEWPORT, DESKTOP_VIEWPORT]) {
     await prefetched;
     await page.waitForLoadState('networkidle');
 
-    let release = () => {};
-    const released = new Promise<void>((resolve) => (release = resolve));
-    let markHeld = () => {};
-    const held = new Promise<void>((resolve) => (markHeld = resolve));
-    let holding = false;
-    await page.route(
-      (url) => url.pathname === editPath,
-      async (route) => {
-        const headers = route.request().headers();
-        if (!holding && 'rsc' in headers && !('next-router-prefetch' in headers)) {
-          holding = true;
-          markHeld();
-          await released;
-        }
-        await route.continue();
-      },
-    );
+    const { held, release } = await holdNavigation(page, editPath);
 
     let bars: number[];
     let box: { left: number; width: number };
@@ -120,9 +112,7 @@ for (const viewport of [NARROW_VIEWPORT, TABLET_VIEWPORT, DESKTOP_VIEWPORT]) {
         // The column's box alone would pass with an empty one: the rail is drawn, from the memory
         // Settings wrote, and marks the athlete Rename lands on.
         await expect(
-          page
-            .getByRole('navigation', { name: NAV_RAIL_COPY.label })
-            .locator(`a[href="${athletePath(SEED_PROFILE_PUBLIC_ID)}"]`),
+          navRail(page).locator(`a[href="${athletePath(SEED_PROFILE_PUBLIC_ID)}"]`),
           'the held fallback’s rail marks the athlete being opened',
         ).toHaveAttribute('aria-current', 'page');
       }
@@ -140,6 +130,76 @@ for (const viewport of [NARROW_VIEWPORT, TABLET_VIEWPORT, DESKTOP_VIEWPORT]) {
     expect(box, 'the fallback reserves the landed page’s column (the rail’s, at lg)').toEqual(
       await mainBox(page, 'main'),
     );
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+}
+
+/**
+ * **The same check for the day page, opened from the side menu at 1280px.** A click on an athlete in
+ * the rail from Settings or Programs enters `/p/…` from outside it, where Next can stream the outer
+ * `app/p/loading.tsx` (the docblock at the top), so the column, the rail's mark and the header's
+ * bars must be the day page's whichever file it picks. Only the header's bars: below the day nav the
+ * skeleton is a guess at a notice and two sections, which this athlete's day need not match.
+ * ⚠️ The same limit as above: with the outer file wrong, this fails only when Next streams it.
+ */
+for (const [from, path] of [
+  ['Settings', SETTINGS_PATH],
+  ['Programs', PROGRAMS_PATH],
+] as const) {
+  test(`at ${DESKTOP_VIEWPORT.width}px, ${from} → an athlete in the rail: the skeleton's column and header sit where the day page lands`, async ({
+    page,
+  }) => {
+    await page.setViewportSize(DESKTOP_VIEWPORT);
+    const dayPath = athletePath(SEED_PROFILE_PUBLIC_ID);
+    // The response, not the request: a click before it lands finds no fallback to show.
+    const prefetched = page.waitForResponse(
+      (r) =>
+        new URL(r.url()).pathname === dayPath && 'next-router-prefetch' in r.request().headers(),
+    );
+    await page.goto(path, { waitUntil: 'networkidle' });
+    await (await prefetched).finished();
+
+    const marked = navRail(page).locator('[aria-current="page"]');
+    const { held, release } = await holdNavigation(page, dayPath);
+    let bars: number[];
+    let box: { left: number; width: number };
+    try {
+      await navRail(page).locator(`a[href="${dayPath}"]`).click();
+      await held;
+      await expect(page.locator('main[aria-busy="true"]'), 'the fallback is on screen').toHaveCount(
+        1,
+      );
+      await expect(marked, 'the held fallback’s rail marks one row').toHaveCount(1);
+      await expect(marked, 'and it is the athlete being opened').toHaveAttribute('href', dayPath);
+      // The header's stack is the element after the screen-reader "Loading…"; its switcher bar is
+      // `display: none` at this width, so it has no height.
+      bars = await page
+        .locator('main')
+        .getByText(LOADING_LABEL, { exact: true })
+        .evaluate((el) =>
+          Array.from(el.nextElementSibling!.children)
+            .map((bar) => bar.getBoundingClientRect())
+            .filter(({ height }) => height > 0)
+            .map(({ top }) => Math.round(top)),
+        );
+      box = await mainBox(page, 'main[aria-busy="true"]');
+    } finally {
+      release();
+    }
+
+    await expect(page.locator('main[aria-busy="true"]')).toHaveCount(0);
+    await expect(dayNav(page)).toBeVisible();
+    // The back link, the name, then the day nav's two rows: the arrows and the week strip.
+    const landed = await dayNav(page).evaluate((nav) => {
+      const header = nav.closest('header')!;
+      const parts = [header.querySelector('a'), header.querySelector('h1'), ...nav.children];
+      return parts.map((el) => (el ? Math.round(el.getBoundingClientRect().top) : null));
+    });
+    expect(bars, 'one bar per part of the header, each at its top').toEqual(landed);
+    expect(box, 'the fallback reserves the landed page’s column, beside the rail').toEqual(
+      await mainBox(page, 'main'),
+    );
+    await expect(marked, 'the landed rail marks the same athlete').toHaveAttribute('href', dayPath);
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
 }

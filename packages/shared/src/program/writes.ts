@@ -3,7 +3,8 @@ import { z } from 'zod';
 import { isoDaySchema } from '../date';
 import { hiddenAtSchema } from '../hide';
 import { AUDIENCE_STATEMENT_VERSIONS } from '../audience-statement';
-import { MAX_HOUSEHOLD_ATHLETES } from '../profiles';
+import { movementLabelSchema } from '../movements';
+import { athleteActionSchema, MAX_HOUSEHOLD_ATHLETES } from '../profiles';
 import { quantitySlotSchema } from '../quantity-slots';
 import { HOUSEHOLD_NAME_MAX, SETUP_PUBLIC_REFUSALS } from '../setup-shapes';
 import { MASS_UNITS } from '../units';
@@ -15,14 +16,21 @@ import {
   WEIGHT_OUTCOME,
 } from './actions';
 import { dayExtraSchema, rowRefusalSchema, rowUntickSchema, SETS_WITH_AMOUNT } from './day-shapes';
-import { athleteWeekdaysSchema, STARTER_SLUGS, weekdayListSchema } from './program-shapes';
+import {
+  athleteWeekdaysSchema,
+  keptProgramWeightsSchema,
+  STARTER_SLUGS,
+  weekdayListSchema,
+} from './program-shapes';
 import {
   athleteLabelSchema,
   lowerCaseUuidSchema,
   moveReasonSchema,
+  programNameSchema,
   quantityValueSchema,
   setNumberSchema,
   shortTextSchema,
+  workoutNameSchema,
 } from './pieces';
 
 /**
@@ -33,8 +41,9 @@ import {
  * barrel they cost every program and day route 480–612 B of client JavaScript (the difference
  * between #876's two heads, CI runs 46667906236 and 46676049891), because a zod schema is built
  * at module scope and is not tree-shaken. Their types are in the barrel as `export type`, which costs nothing (`./index.ts`).
- * Setup's (PR 3), the move's and Change days' (PR 5), and the workout save's result (at the end) are
- * exported from here too. The save's input is FAM-1's `saveWorkoutSchema`, in the barrel.
+ * Setup's (PR 3), the move's and Change days' (PR 5), and the answers that ask about weights (the
+ * workout save's, Put on's) and Restore's input (at the end) are exported from here too. The save's and
+ * Put on's inputs are FAM-1's, in the barrel.
  *
  * What a day LISTS (`dayExtraSchema`, `DayPlan.extras`) is a read, and stays in `./day-shapes`.
  */
@@ -271,9 +280,9 @@ export const changeDaysResultSchema = z.discriminatedUnion('ok', [
 export type ChangeDaysResult = z.infer<typeof changeDaysResultSchema>;
 
 /**
- * **One prescribed weight to check before it is stored** (chunk 9 plan R19): the card, the slot, and
- * the athletes it was compared for, the `far` ones first. An athlete whose last weight is `near` is
- * never sent.
+ * **One prescribed weight to check before it is stored** (chunk 9 plan R19): the card, the slot, the
+ * number and unit, and the athletes it was compared for, the `far` ones first. An athlete whose last
+ * weight is `near` is never sent. `keptWeight` (`./actions`) makes the entry that keeps it.
  *
  * - `far`: `last` is the heaviest weight they logged on their latest day with one to compare, in the
  *   unit they logged it, with that day. `inTargetUnit` is the same weight in the prescribed weight's
@@ -286,6 +295,8 @@ export type ChangeDaysResult = z.infer<typeof changeDaysResultSchema>;
 export const checkWeightSchema = z.object({
   prescriptionClientId: lowerCaseUuidSchema,
   slot: quantitySlotSchema,
+  value: quantityValueSchema,
+  unit: z.enum(MASS_UNITS),
   athletes: z
     .array(
       z.discriminatedUnion('outcome', [
@@ -328,3 +339,61 @@ export const saveWorkoutResultSchema = z.union([
   }),
 ]);
 export type SaveWorkoutResult = z.infer<typeof saveWorkoutResultSchema>;
+
+/**
+ * **A weight to check before someone starts, or starts again** (R20): the same entry, with where it
+ * sits, because the person is not in that workout's editor. Here `no_history` alone makes an entry
+ * too, so one may have no `far` athlete. It names athletes and what they lifted: no log, no error
+ * report.
+ */
+export const checkProgramWeightSchema = checkWeightSchema.extend({
+  programName: programNameSchema,
+  workoutPublicId: lowerCaseUuidSchema,
+  workoutName: workoutNameSchema,
+  itemName: movementLabelSchema,
+});
+export type CheckProgramWeight = z.infer<typeof checkProgramWeightSchema>;
+
+/**
+ * What `putOn` answers. **`check_weights` means nobody was put on**: `weights` are the program's that
+ * are far above an athlete's last, or that an athlete has nothing to compare with, for those it would
+ * newly put on. Someone already on it, or kept on from today, is not compared. Last of its refusals,
+ * and only for a request that sent `keptWeights`.
+ */
+export const putOnResultSchema = z.union([
+  z.object({ ok: z.literal(true) }),
+  z.object({ ok: z.literal(false), reason: programRefusalSchema }),
+  z.object({
+    ok: z.literal(false),
+    reason: z.literal(CHECK_WEIGHTS),
+    weights: z.array(checkProgramWeightSchema).min(1),
+  }),
+]);
+export type PutOnResult = z.infer<typeof putOnResultSchema>;
+
+/**
+ * **Restore an athlete**: the archive body (`athleteActionSchema`), and the weights kept (R20). No
+ * list means "do not check", which is what Undo sends. Its answer is the page's `ActionState`, whose
+ * `checkWeights` lists the weights of every program the athlete is on as of today or starting later,
+ * and means they are still archived. An athlete who is not archived is never checked.
+ */
+export const restoreAthleteSchema = athleteActionSchema.extend({
+  keptWeights: keptProgramWeightsSchema.optional(),
+});
+export type RestoreAthlete = z.infer<typeof restoreAthleteSchema>;
+
+/**
+ * `keptWeights` as a form sends it: JSON text in one field, turned into the list for the schema to
+ * check. **The form's encoding, not the contract's** (ADR 0010: another client sends the list). An
+ * absent field, which `FormData.get` gives as `null`, is no list; anything unreadable is `null`,
+ * which the schema refuses. It never throws.
+ */
+export function keptWeightsFromForm(field: unknown): unknown {
+  if (field === null || field === undefined) return undefined;
+  if (typeof field !== 'string') return null;
+  try {
+    return JSON.parse(field);
+  } catch {
+    return null;
+  }
+}
