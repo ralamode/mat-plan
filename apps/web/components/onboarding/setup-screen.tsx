@@ -93,10 +93,10 @@ function focusStayed(from: Element | null): boolean {
   return at === null || at === document.body || at === from || at.id === MAIN_CONTENT_ID;
 }
 
-/** Whether all of what has focus is on screen. Part of it is not enough: see {@link revealMessage}. */
+/** Whether all of what has focus is on screen, give or take a pixel: layout lands on fractions. */
 function focusOnScreen(): boolean {
   const at = document.activeElement?.getBoundingClientRect();
-  return at !== undefined && at.top >= 0 && at.bottom <= window.innerHeight;
+  return at !== undefined && at.top >= -1 && at.bottom <= window.innerHeight + 1;
 }
 
 /**
@@ -104,7 +104,7 @@ function focusOnScreen(): boolean {
  * screen: someone who scrolled away to read is not pulled back. What has focus is scrolled to last,
  * so at large text it stays in view when both do not fit, but only if all of it was in view before
  * the message was there (`keepFocus`): scrolling back to something already off screen, or half off
- * it, would take the page away from the message.
+ * it, can take the page away from the message. So a control half in view may end up out of it.
  */
 function revealMessage(
   message: HTMLElement | null,
