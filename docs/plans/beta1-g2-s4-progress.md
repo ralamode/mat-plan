@@ -71,7 +71,7 @@ fell short is listed, and says so. Hiding a set takes it out of both reads, and 
 - **No Progress read selects a note.** Each returns named fields only.
 - **50 sets a page, with the spec's cursor:** date, session, item, then the set's number, each side's ties broken by id. The number is the one the
   prescription gave where there is one. Entries with no session come last in their day. A correction never moves a set in this order.
-- **Paging follows History's rule (AX6):** Show older keeps what is on the page, focus goes to the first new day, and coming back returns to the same place.
+- **Paging follows History's rule (AX6):** Show older keeps what is on the page, focus goes to the first new set, and coming back returns to the same place. A page can end inside a day; the rest then joins that day's heading, not a second one.
   At the end, a line saying so takes the button's place.
 - **Sets are a list under each day's heading, and the heading links to that day,** where a typing mistake can be corrected.
 
@@ -86,16 +86,16 @@ PR 8. An athlete with weigh-ins and no sets still gets the link to weigh-ins.
 `bestsOf(sets)` lives in `packages/shared/src/progress/bests.ts`, reads no clock and no database, and has a table of vectors that someone other than its
 builder approves. The first line that fits decides, so each set gives one measure or none:
 
-| #   | The set                                                                    | Measure           | Compared only with                                                                            |
-| --- | -------------------------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------- |
-| 1   | Has a band, or its movement is on the list where help is given             | None: help        |                                                                                               |
-| 2   | Has two weights, such as a bar and a vest                                  | None: two weights |                                                                                               |
-| 3   | Has one weight, and it says what it counts                                 | Heaviest          | The same unit, basis, kind (built in, or added and how), and answer to "on top of bodyweight" |
-| 4   | Has one weight that does not say                                           | None: unlabelled  |                                                                                               |
-| 5   | Reps, and nothing else                                                     | Most reps         | The same                                                                                      |
-| 6   | A time and nothing else, on a movement the map calls a static hold         | Longest           | The same unit                                                                                 |
-| 7   | A distance and nothing else                                                | Farthest          | The same unit                                                                                 |
-| 8   | Anything else: a run or sprint's time, reps to a height, a machine's count | None              |                                                                                               |
+| #   | The set                                                                    | Measure                    | Compared only with                                                                            |
+| --- | -------------------------------------------------------------------------- | -------------------------- | --------------------------------------------------------------------------------------------- |
+| 1   | Has a band; or its movement is on the list where help is given             | None: used a band; or help |                                                                                               |
+| 2   | Has two weights, such as a bar and a vest                                  | None: two weights          |                                                                                               |
+| 3   | Has one weight, and it says what it counts                                 | Heaviest                   | The same unit, basis, kind (built in, or added and how), and answer to "on top of bodyweight" |
+| 4   | Has one weight that does not say                                           | None: unlabelled           |                                                                                               |
+| 5   | Reps, and nothing else                                                     | Most reps                  | The same                                                                                      |
+| 6   | A time and nothing else, on a movement the map calls a static hold         | Longest                    | The same unit                                                                                 |
+| 7   | A distance and nothing else                                                | Farthest                   | The same unit                                                                                 |
+| 8   | Anything else: a run or sprint's time, reps to a height, a machine's count | None                       |                                                                                               |
 
 - **A weight of zero is no weight.** Twelve pull-ups with a zero typed are twelve reps.
 - **A best is the whole set:** its weight, reps, time or distance, whether it fell short, its date, and a link to its day. "185 lb × 1, fell short" and never
@@ -104,7 +104,7 @@ builder approves. The first line that fits decides, so each set gives one measur
   that say what the weight counts. 41 do not." Without it the page would call 95 the heaviest above a history that holds 135.
 - **Unlabelled weights are not only old ones.** G1b stores no basis for an added weight held or not labelled, nor on an item that has none
   ([chunk 7's plan](./beta1-g1b-chunk-7-migrations.md), D1). By HP2 they stay out. **Open question 1.**
-- **Longest is only for holds.** The library times sprints and shuttle runs too, where the longest is the worst. A group's own movement has no class, so no Longest.
+- **Longest is only for holds.** The library times sprints and shuttle runs too, where the longest is the worst. A group's own movement has no class, so no Longest. Nor have stretches and other timed skills, and the page says that.
 - **The list where help is given** names the library's one machine-assisted and four band-assisted movements, and a test holds that each exists. A group's own
   movement with "assist" in its name is treated the same. One that helps and does not say so is a limit the page states.
 - **Nothing is converted,** and a tie goes to the earliest day, then to the order within the day. The group logged most recently comes first.
@@ -114,7 +114,7 @@ builder approves. The first line that fits decides, so each set gives one measur
 
 - **Each name is its own series.** An empty name is the morning one. Two names are never joined or averaged.
 - **The read returns live weigh-ins only:** day, value, unit and name. Weigh-ins carry notes, and those are never selected.
-- **Three ranges and no date fields:** 3 months, 6 months, 1 year, as links, each with older and newer. The address holds the range; the data layer checks it and answers
+- **Three ranges and no date fields:** 3 months, 6 months, 1 year, as links, each with older and newer. The one in use is marked as current, and a tap announces the new range and how many readings it holds. The address holds the range; the data layer checks it and answers
   a bad one with the first range. The route passes the athlete's day, and the read reads no clock. A free range would let someone pick the start of a cut and read off the total.
 - **No difference between two ends is shown.** HP5 says when one may be, not that one must. The day page has the plain change since the last weigh-in. **Open question 4.**
 - **No goal, average, arrow, colour or praise,** and every line on the page, the chart's words included, joins G1's L17 test, which holds a 13–17's weigh-in lines
@@ -135,7 +135,7 @@ name Recharts, in `AGENTS.md` and `docs/design.md`, to say that Insight v1 decid
 - Each reading is a dot, joined by a line. Its colour is pinned by a test at 3:1 or more in both themes, since only one of the five chart tokens passes in both, and it shows in forced colours.
 - Axis words are page text beside the drawing, so 200% text enlarges them. The heading names the series and the range.
 - **The table is one labelled tap away** (HP6), in a native disclosure for each series: "Show all 365 morning weigh-ins". Always open, a year of mornings would push the next series
-  some 17 phone screens down. The newest reading is always in view. The drawing is hidden from a screen reader, which gets the heading and the disclosure.
+  some 17 phone screens down. The newest reading is always in view. At 320px and 200% text a row is wider than the screen (about 350px against 288), so there it stacks. The drawing is hidden from a screen reader, which gets the heading and the disclosure.
 - **The axis has a smallest span,** a named constant the prototype settles, so a pound of ordinary change does not fill the whole height. Its ends are labelled.
 - The drawing is JSX elements with numbers in them, never markup built from text. `SECURITY.md` lists SVG as absent, and PR 8 updates that line.
 
@@ -161,6 +161,8 @@ broken file that looks finished, perhaps kept as the full record before an athle
 2. How long may a download run there?
 3. Does any of them ask for the file twice, look at it first, or resume part of it?
 
+A happy download answers none of the first. The branch carries a throw at a set month while its preview is tested, removed before the merge, and the PR records what each browser showed.
+
 If a browser hides the failure, PR 9 stops and EX4 goes back to the spec. If one asks twice, a request that works once breaks it, and EX6 does.
 
 ### PRs 10 to 12: asking, then releasing
@@ -176,7 +178,7 @@ Nothing reads the session's id today, so PR 12 adds one reader beside `getCurren
 3. **Release, in one transaction and this order:** the membership row by group and login, `FOR SHARE`, and the role on it; the athlete, `FOR KEY SHARE`, live and of that group; the request, by one `UPDATE` that names the id, group,
    athlete, login and session and requires it unused and in time by `clock_timestamp()`; the "released" row. Then the first byte.
 
-- **Any miss is the one 404 of today.** A failed role leaves the request unused.
+- **Any miss is the one 404 of today.** A failed role also uses the request up, with no "released" row, so someone just demoted cannot hold up the change to their membership by repeating their open links.
 - **`HEAD` never releases.** Next answers `HEAD` by running `GET` unless the route has its own, so a download manager's look would use the request up with no byte sent. PR 12 adds one that opens no transaction.
 - **The order is membership, athlete, request,** because removal and an athlete's erasure lock in that order too. A whole group's erasure takes athletes before
   memberships, so it can still deadlock with a release. Postgres ends one of them: a release then sends no byte, and an erasure is run again, as its guide says.
@@ -190,13 +192,15 @@ stand after the tap, when the browser tells the page nothing. The spec's "step i
 
 - **Before:** what the file is, and "sign in again first" when the sign-in is too old, before the person confirms rather than after. The no-history sentence stays.
 - **After asking:** a real link with the athlete's name, and focus on it. Nothing starts by script. Beside it, always: it works once, for 10 minutes; the app cannot tell whether the file arrived; open it to check.
-- **Ask again** is always there and makes a new request with a new client id. It takes the link's place when the 10 minutes pass.
+- **Ask again** is always there and makes a new request with a new client id. It takes the link's place when the 10 minutes pass, which is announced; focus moves to it if it was on the link, and the time is checked again when the tab comes back into view.
 - **Each refusal in words, announced:** not an Admin, sign in again, too many.
+
+The request's id is in the download's address only, never the page's.
 
 **An old tab's link has no id and answers 404** until the page is reloaded. **Going back past PR 12 brings back a download with no confirmation, no single use and no record of it,** so PR 12 is fixed forward. **Open question 6.**
 
 **The purge.** `PURGE-1`'s own job deletes nothing, so PR 11 adds this delete to the scheduled run that S2 builds, on its pinned list. It runs once a day, so a request is gone within 48 hours, not 24, unless S2's run is
-more frequent. The notice must say the number that is true. No request is stored until this runs in production.
+more frequent. The spec says 24 (Delta 1, item 19), so **either S2's run is frequent enough or the contract owner changes the spec to 48 in F0's PR 10.** The notice says the number that is true. No request is stored until this runs in production.
 
 ### PR 13, and files that other slices add
 
@@ -214,12 +218,12 @@ It has its version in its path. It covers a month with no log, which today's fil
 
 ## Data and privacy
 
-| New                                         | Who sees it          | Kept                              | Erased with                                       |
-| ------------------------------------------- | -------------------- | --------------------------------- | ------------------------------------------------- |
-| `export_requests`                           | Nobody               | 24 hours, then the next daily run | The group, the athlete, the login                 |
-| The report, in a file on the Admin's device | Whoever has the file | Theirs to keep                    | Not reachable: the notice says so of any download |
+| New                                         | Who sees it          | Kept                        | Erased with                                       |
+| ------------------------------------------- | -------------------- | --------------------------- | ------------------------------------------------- |
+| `export_requests`                           | Nobody               | 24 hours, then the next run | The group, the athlete, the login                 |
+| The report, in a file on the Admin's device | Whoever has the file | Theirs to keep              | Not reachable: the notice says so of any download |
 
-**D22: the words come before the storage or the new use.** The edits are the privacy lane's, and each one is on `main` before the PR that needs it:
+**D22: the words come before the storage or the new use.** All of these edits are the privacy lane's to write. The notice is on `main` before the PR that needs it. The inventory changes in that PR, so it never describes what is not there:
 
 | PR     | Inventory                                               | Notice                                                                                                                |
 | ------ | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -248,13 +252,13 @@ It has its version in its path. It covers a month with no log, which today's fil
 | LT6       | One unique note on a set, an entry and a weigh-in, looked for in every Progress response and in a failed one                                                                                                                                                                                                                                                                                                                                                                |
 | ST15      | The Progress route imports no streak read                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | EX2       | PR 13, on every fixture day                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| EX3       | `db:concurrency`: release against removal, both orders, and against an athlete's erasure; a mutation drops the lock. A loop of dead links does not hold up a removal                                                                                                                                                                                                                                                                                                        |
+| EX3       | `db:concurrency`: release against removal, both orders, and against an athlete's erasure; a mutation drops the lock. Neither a loop of dead links nor one of a demoted Admin's open links holds up a removal                                                                                                                                                                                                                                                                |
 | EX4       | PR 9: a slow reader never has more than one file built ahead of it; a read that throws half-way ends in an error; an athlete erased half-way does too; five years stays under 256 MB, with the database in another process. The first is the one that fails on today's code                                                                                                                                                                                                 |
 | EX5       | PR 13's columns, with each opening character and its full-width form                                                                                                                                                                                                                                                                                                                                                                                                        |
 | EX6       | Second use, another login, another session, no session, another athlete, 10 minutes later, two at once; a `HEAD`, a prefetch and a cross-site navigation use nothing up                                                                                                                                                                                                                                                                                                     |
 | LG5       | PR 11: an old request is gone after one run, a live one is not, and a second run changes nothing                                                                                                                                                                                                                                                                                                                                                                            |
 | GR1, GR10 | Another group's athlete and movement on each of the four new reads; a planted request survives no kind of erasure. **One mutation patch for each condition** of those reads and of the release                                                                                                                                                                                                                                                                              |
-| AX1, AX2  | Playwright on the live pages: both themes, 360px, 320px at 200% text, keyboard and focus. States: the last page of sets, an empty range, two units, the export page before, after, expired and refused. Links are checked at 44px by name                                                                                                                                                                                                                                   |
+| AX1, AX2  | Playwright on the live pages: both themes, 360px, 320px at 200% text, keyboard and focus. States: the last page of sets, an empty range, two units, the export page before, after, expired and refused. The table is measured open. Links are checked at 44px by name                                                                                                                                                                                                       |
 
 **The index.** If a read misses 300 ms, or more than half of it is spent on other groups' rows, a migration adds one on athlete, movement and day, for live rows
 (`beta1_g2_entries_movement_history`). S5's Last time looks entries up the same way, so **one index serves both,** and whichever slice needs it first names it to the queue.
@@ -269,6 +273,7 @@ It has its version in its path. It covers a month with no log, which today's fil
 | The export's confirm step, in S2's prototype | That it is drawn as a page, with its state after the tap and Ask again                                                                                                                                        |
 | G1b's 7(b) and chunk 9                       | The basis column's name and words; the new weight slots; whether the export's golden was re-recorded                                                                                                          |
 | S2                                           | The calendar read's month; what it shows for today and for days before the start                                                                                                                              |
+| PR 12 is live                                | Whether a signed-in request can still reach the previous deployment on the production host. If it can, for how long is written down                                                                           |
 
 ## Rollout
 
@@ -346,3 +351,12 @@ Smaller notes taken: the cursor is the spec's, not a day's end, since a correcti
 | 4   | Nothing pins an athlete to a household     | Holds. `export_requests` has two separate keys and no index on the pair                          |
 | 5   | No permission by age                       | Holds. No read here asks an age or a `kind`                                                      |
 | 6   | Roles stay a shared constant and a check   | Holds. No role is added                                                                          |
+
+### Fix-only re-checks (round 2), on `7f58e2169`
+
+> Panel cost: privacy 20k · 44s, security 22k · 1m17s, correctness 24k · 1m30s, UX interaction 22k · 26s, UX accessibility 11k · 22s, UX trust 17k · 26s
+> Models: high-stakes no (re-checks) · the same six reviewers, each on its own findings
+
+Every blocking finding is closed, and both partial acceptances and both rejections were judged sound. What was left, all **accepted**: focus and headings when a page ends inside a day; a band is not called help; a range
+change, an expired link and a narrow table for people who use a screen reader or large text; the inventory in the same PR as its code; the purge's 24 hours against a daily run; a demoted Admin's open links; requests to the
+previous deployment; and a way to make a download fail on a preview. These last fixes were checked by the author only.
