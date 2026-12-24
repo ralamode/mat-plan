@@ -89,12 +89,13 @@ minutes.
 - **A repeat known by state, after someone undid the first call, is a new request.** An archive sent
   again after a Restore archives again. Accepted _(maintainer, 2026-12-24)_. A program does so only if
   the list sent still matches, and otherwise answers `in_use`. No history is lost. Restore is one tap,
-  and anyone put back on in between is put on again.
+  and anyone put back on in between is put on again. Removing a note is the exception: a
+  newer note there answers `stale` and stays.
 - **So is a repeat known by its last save, after another save replaced it.** A target is written
   again, and a change to an excusal is judged as a new one. A workout, a rotation or a note is not: the
-  version sent no longer matches, so the answer is `stale`. One exception: a note saved where
-  there was none, if someone removed it since, is written again, because a removed note leaves nothing to
-  compare with.
+  version sent no longer matches, so the answer is `stale`. One case the version alone
+  does not catch: a note saved where there was none, and removed by someone since. That repeat is refused
+  too, never written again; [ADR 0008](./0008-deletion.md) (Amendment 3, point 7) leaves how to S3's plan.
 - **‡ Still owed, by the F0 PR that writes each shape, before it is frozen:** what a repeat of
   `addForgottenSets`, `logUnplannedSet`, `logActivity`, `replaceWorkout` or `excuseDays` answers
   when its row was corrected, hidden, cancelled or revoked since. The spec says how the repeat is
