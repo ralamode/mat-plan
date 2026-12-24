@@ -1,7 +1,8 @@
 'use client';
 
 import { MONDAY_FIRST, slotLabelSchema, type ProgramView, type Weekday } from '@mat-plan/shared';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
 import { INPUT_CLASS } from '@/lib/constants';
@@ -16,7 +17,7 @@ import {
 } from '../builder-text';
 import { FieldLabel } from '@/components/ui/field-label';
 import { focusField } from '@/components/ui/use-attempt';
-import { DaysLabelFields } from './days-label-fields';
+import { DaysLabelFields, firstOpenDay } from './days-label-fields';
 import { daysWith, type Slot, type Week } from './week-draft';
 
 /** The workout select's id on a day: the editor focuses it in the tap that opens the form. */
@@ -30,7 +31,8 @@ export const addWorkoutId = (day: Weekday) => `${addFormId(day)}-workout`;
  * - **The workout has no default** unless exactly one workout is not on this day yet: the first in
  *   the list is usually on every day already (Daily Five), and Add would then do nothing.
  * - Workouts already on this day say so in the list.
- * - Add is inactive until a workout is chosen; with no day left to take it, it says so here.
+ * - Add is inactive until a workout is chosen. With no new day ticked, it says so under the days and
+ *   focuses the first that can be: from the label, a phone's keyboard could cover the message.
  */
 export function AddForm({
   day,
@@ -53,6 +55,7 @@ export function AddForm({
   const [error, setError] = useState<string | null>(null);
   const [workoutError, setWorkoutError] = useState<string | null>(null);
   const [labelError, setLabelError] = useState<string | null>(null);
+  const daysRef = useRef<HTMLFieldSetElement>(null);
   const hasIt = workout ? daysWith(week, workout) : new Set<Weekday>();
   // A full day can't be ticked (7b-i).
   const full = new Set(MONDAY_FIRST.filter((d) => dayIsFull(week[d].length)));
@@ -79,10 +82,17 @@ export function AddForm({
           setLabelError(WEEK_COPY.labelInvalid);
           return focusField(document.getElementById(`${prefix}-label`));
         }
-        if (!fresh.length) return setError(WEEK_COPY.pickADay);
+        if (!fresh.length) {
+          // Taken away first, so the same refusal again is a new alert and is heard again.
+          flushSync(() => setError(null));
+          flushSync(() => setError(WEEK_COPY.pickADay));
+          return focusField(firstOpenDay(daysRef.current));
+        }
         onAdd({ workoutPublicId: workout, label: parsed.data }, ticked);
       }}
       onKeyDown={(event) => {
+        // Enter on a day submits too, so a held one would repeat the refusal that moved focus there.
+        if (event.key === 'Enter' && event.repeat) event.preventDefault();
         if (event.key === 'Escape') {
           event.preventDefault();
           onCancel();
@@ -134,6 +144,7 @@ export function AddForm({
         hasIt={hasIt}
         full={full}
         daysError={error}
+        daysRef={daysRef}
       />
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>

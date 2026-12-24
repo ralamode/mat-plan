@@ -44,7 +44,7 @@ import { FieldLabel } from '@/components/ui/field-label';
 import { NameField } from '@/components/ui/name-field';
 import { workoutPath } from '@/lib/program-routes';
 import { focusField, useAttempt } from '@/components/ui/use-attempt';
-import { DaysFieldset, SlotLabelField } from './week-editor/days-label-fields';
+import { DaysFieldset, firstOpenDay, SlotLabelField } from './week-editor/days-label-fields';
 
 const SHEET_ID = 'copy-workout';
 const FORM_ID = 'copy-workout-form';
@@ -299,8 +299,7 @@ export function CopyWorkout({
     // An Enter that ends an input method's composition is not a "next" (Safari's reads as key 229).
     const composing = event.nativeEvent.isComposing || event.keyCode === 229;
     if (field.id !== NAME_ID || event.repeat || composing) return;
-    const day = (open: string) => daysRef.current?.querySelector<HTMLInputElement>(`input${open}`);
-    focusField(day(':not([aria-disabled])') ?? day(''));
+    focusField(firstOpenDay(daysRef.current));
   }
 
   const close = () => {
