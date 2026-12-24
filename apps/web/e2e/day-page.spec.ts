@@ -921,7 +921,8 @@ test.describe('Program order on real data', () => {
 const styleOf = (el: Locator, prop: string) =>
   el.evaluate((node, p) => getComputedStyle(node).getPropertyValue(p), prop);
 
-/** The page gutter at or below 20rem (`PAGE_GUTTER_CLASS`'s `narrow:px-2`). */
+/** The page gutter on a phone (`PAGE_GUTTER_CLASS`'s `px-4`), and at or below 20rem (`narrow:px-2`). */
+const PHONE_GUTTER_PX = 16;
 const NARROW_GUTTER_PX = 8;
 
 /**
@@ -936,6 +937,7 @@ async function expectBand(page: Page, region: Locator, heading: Locator, collaps
   const band = await box(region);
   expect(band.x, 'the band bleeds to the left edge at 360px').toBe(0);
   expect(band.width, 'and spans the viewport').toBe(NARROW_VIEWPORT.width);
+  expect((await box(heading)).x, 'the page gutter is not narrowed at 360px').toBe(PHONE_GUTTER_PX);
   await expectNoHorizontalOverflow(page, 'a workout band, 360px');
   const below = (await box(heading)).y + (await box(heading)).height;
   expect(
