@@ -6,5 +6,6 @@
   setting is off before that version arrives (#1201).
 - Nothing changes in the reports today's version sends. Under the next version, a report about the
   step that runs before each page is named by its method (`middleware GET`) and not also by the page.
-- A test runs Sentry's real build configuration and fails if the list comes back, or if a browser
-  version of the tool is added while the setting is off: there it could put page addresses in names.
+- A test runs Sentry's real build configuration and fails if the list comes back. It also fails if the
+  file where a browser version of the tool would start is added, because without the list that version
+  could put page addresses in the names of its reports.

@@ -80,13 +80,14 @@ const nextConfig: NextConfig = {
  *
  * THE ROUTE MANIFEST IS OFF. Sentry can inject a list of this app's routes and match request paths
  * against it to name events. In `@sentry/nextjs` 11.26.0 only browser code reads the list, and this
- * app ships no browser SDK. From 11.27.0 the server reads it too, to name proxy runs, and keeps the
- * last 1,000 paths it matched in memory (`common/utils/parameterization.js`), which here hold
+ * app ships no browser SDK. From 11.27.0 the server reads it too, to name proxy runs, and keeps up to
+ * 1,000 request paths it looked up in memory (`common/utils/parameterization.js`), which here hold
  * athletes' public ids. Without the list, a proxy run is named `middleware GET`, with no path, and no
  * other server name changes.
  *
  * ⚠️ Adding a browser SDK (`instrumentation-client.*`) reopens this: without the list, browser events
- * can be named by the raw path. `sentry-config.test.ts` fails if that file appears while this is off.
+ * can be named by the raw path, and turning the list on for the browser brings the server's copy back
+ * (11.27.0 has no setting for one side). `sentry-config.test.ts` fails if that file appears.
  */
 export default withSentryConfig(nextConfig, {
   sourcemaps: { disable: true },

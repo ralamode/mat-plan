@@ -1,4 +1,4 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -38,6 +38,8 @@ describe('the Sentry route manifest', () => {
   beforeEach(() => {
     vi.resetModules();
     vi.stubEnv('TURBOPACK', '1');
+    // next.config.ts sets this one on import; stubbing it first lets afterEach restore it.
+    vi.stubEnv('NEXT_TELEMETRY_DISABLED', '1');
   });
   afterEach(() => vi.unstubAllEnvs());
 
@@ -56,10 +58,16 @@ describe('the Sentry route manifest', () => {
     expect(JSON.stringify(withSentryConfig({}, { silent: true }))).toContain(MANIFEST);
   });
 
-  it('is off only while the app ships no browser SDK, whose events it would name', () => {
-    const found = ['', 'src/'].flatMap((dir) =>
-      ['ts', 'tsx', 'js', 'mjs'].map((ext) => `${dir}instrumentation-client.${ext}`),
-    );
-    expect(found.filter((file) => existsSync(resolve(import.meta.dirname, file)))).toEqual([]);
+  it('is off only while the app has no browser start-up file, where a browser SDK would go', async () => {
+    const files = ['.', 'src']
+      .map((dir) => resolve(import.meta.dirname, dir))
+      .filter((dir) => existsSync(dir))
+      .flatMap((dir) => readdirSync(dir));
+    expect(files).toContain('next.config.ts');
+    // Any extension, or a folder: Next and Sentry resolve both names without one.
+    const startUp = /^(instrumentation-client|sentry\.client\.config)(\.|$)/;
+    expect(files.filter((file) => startUp.test(file))).toEqual([]);
+    const { default: config } = await import('./next.config');
+    expect(config).not.toHaveProperty('instrumentationClientInject');
   });
 });
