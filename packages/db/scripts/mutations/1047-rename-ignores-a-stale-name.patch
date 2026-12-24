@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/program/movement-rename.ts b/packages/db/src/writers/program/movement-rename.ts
+index c18184799..4e75cb93c 100644
+--- a/packages/db/src/writers/program/movement-rename.ts
++++ b/packages/db/src/writers/program/movement-rename.ts
+@@ -96,7 +96,6 @@ async function rename(
+ 
+   const renamed = { ok: true, publicId: movementPublicId, name, previousName: seenName } as const;
+   if (item.name === name) return renamed;
+-  if (item.name !== seenName) return { ok: false, reason: MOVEMENT_RENAME_REFUSAL.stale };
+ 
+   const slug = movementSlug(name);
+   if (slug !== item.slug) {

@@ -51,7 +51,7 @@ import {
   type ValueOrigins,
 } from '@mat-plan/shared';
 import { CATALOG_FIXTURE } from '@mat-plan/shared/catalog/fixture';
-import { and, eq, inArray, isNull, ne } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 
 import { schema } from '../../src/client';
 import {
@@ -67,6 +67,7 @@ import { householdScopeForScript } from '../../src/writers/household-scope-scrip
 import {
   insertProgramBlockOwnedBy,
   insertWorkoutOwnedBy,
+  movementIsGlobal,
   programBlockByClientId,
 } from '../../src/writers/ownership';
 import { reorderPrograms, saveWeek, saveWorkout } from '../../src/writers/program';
@@ -972,6 +973,61 @@ async function verifyRules(): Promise<void> {
       );
     });
     console.log('✓ FAM-1 12a (f): a session on a foreign workout is dropped, with its rows');
+
+    // ── MOV-1: a logged item's name, once its card is gone ──────────────────────────────────────
+    // F's own item shows its current name, so a rename reaches past days; a library movement shows
+    // what was typed, which no rename touched. Both rows carry a typed name unlike the item's own.
+    await inSavepoint(tx, async (sp) => {
+      const [library] = await sp
+        .select({ id: schema.movements.id, publicId: schema.movements.publicId })
+        .from(schema.movements)
+        .where(
+          and(
+            movementIsGlobal(),
+            isNotNull(schema.movements.modality),
+            eq(schema.movements.trackingType, TRACKING_TYPE.reps),
+          ),
+        )
+        .limit(1);
+      assert.ok(library, 'MOV-1 day: the database holds a library movement counted in reps');
+      const sessionId = await plantSession(sp, {
+        profileId: fAthlete.id,
+        day: YESTERDAY,
+        workoutId: F.workouts.get('w900')!,
+        workoutName: ONE_OF_EACH,
+      });
+      const logged = (movementId: number, movementName: string) =>
+        plantRow(sp, {
+          profileId: fAthlete.id,
+          day: YESTERDAY,
+          sessionId,
+          movementId,
+          movementName,
+          set: 1,
+          snapshot: '',
+          unit: ENTRY_UNIT_WITHOUT_QUANTITY.reps,
+          activityTypeId,
+          values: { reps: 5, quantities: [] },
+        });
+      await logged(fMove, 'own item, as typed');
+      await logged(library.id, 'library movement, as typed');
+      const shown = workoutOf(await resolve(sp, F, 'a1', YESTERDAY), F, 'w900')!.items;
+      const nameOf = (publicId: string) =>
+        shown.find((it) => it.itemPublicId === publicId && it.prescriptionPublicId === null)?.name;
+      assert.equal(
+        nameOf(F.ids.get(fixtureIds.item('grip'))!),
+        F_WORLD.catalog.grip.name,
+        'MOV-1 day: a logged item the group owns shows its current name',
+      );
+      assert.equal(
+        nameOf(library.publicId),
+        'library movement, as typed',
+        'MOV-1 day: a logged library movement keeps the name it was logged with',
+      );
+    });
+    console.log(
+      '✓ MOV-1 day: the group’s own item by its current name, a library movement as typed',
+    );
 
     // ── (g): F's entry naming H's prescription, with H's rendering and superset label (E1) ──────
     const plantG = async (sp: VerifyTx, prescriptionId: number, snapshot: string) => {

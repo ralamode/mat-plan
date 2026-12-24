@@ -3,6 +3,11 @@ import { z } from 'zod';
 import { isoDaySchema } from '../date';
 import { hiddenAtSchema } from '../hide';
 import { AUDIENCE_STATEMENT_VERSIONS } from '../audience-statement';
+import {
+  MOVEMENT_RENAME_CONFLICTS,
+  MOVEMENT_RENAME_REFUSALS,
+  MOVEMENT_SEEN_NAME_MAX,
+} from '../movement-rename-words';
 import { movementLabelSchema } from '../movements';
 import { athleteActionSchema, MAX_HOUSEHOLD_ATHLETES } from '../profiles';
 import { quantitySlotSchema } from '../quantity-slots';
@@ -13,12 +18,14 @@ import {
   CHECK_WEIGHTS,
   MOVE_WORKOUT_REFUSALS,
   programRefusalSchema,
+  TRANSPORT_REFUSALS,
   WEIGHT_OUTCOME,
 } from './actions';
 import { dayExtraSchema, rowRefusalSchema, rowUntickSchema, SETS_WITH_AMOUNT } from './day-shapes';
 import {
   athleteWeekdaysSchema,
   keptProgramWeightsSchema,
+  newItemSchema,
   STARTER_SLUGS,
   weekdayListSchema,
 } from './program-shapes';
@@ -397,3 +404,48 @@ export function keptWeightsFromForm(field: unknown): unknown {
     return null;
   }
 }
+
+/**
+ * **Renaming an item a group made** (`MOV-1`; Beta 1 G1b chunk 8, PR 8.5): the input and the answer.
+ * The writer is `renameHouseholdMovement` (`packages/db/src/writers/program/movement-rename.ts`), which
+ * says what each answer means in order. The screen and its action are PR 8.6.
+ *
+ * Checked against ADR 0010: a planning write (§1, online only); every refusal is a domain word or one
+ * of the transport's two (`TRANSPORT_REFUSALS`); a replay is recognised by state (§5), so the input needs
+ * no `clientId`. It answers the first success again while the name is unchanged since; after a change to
+ * another name it is `stale`, and after a change back it is a new rename.
+ */
+export const movementRenameSchema = z.object({
+  movementPublicId: lowerCaseUuidSchema,
+  /** The rule a new item's name is held to (`newItemSchema`), so a rename can store nothing an add cannot. */
+  name: newItemSchema.shape.name,
+  /** The name the person saw when they opened the form, sent back untouched. */
+  seenName: z.string().max(MOVEMENT_SEEN_NAME_MAX),
+});
+export type MovementRename = z.infer<typeof movementRenameSchema>;
+
+/**
+ * What a rename answers. `previousName` is the name the caller saw, which an Undo sends back as `name`.
+ * ⚠️ Two limits on that Undo: a `previousName` that today's name rule refuses ("Old, name") answers
+ * `invalid`; and when the item already had the new name (a replay, or two people choosing it), nothing
+ * was replaced by this call.
+ */
+export const movementRenameResultSchema = z.union([
+  z.object({
+    ok: z.literal(true),
+    publicId: lowerCaseUuidSchema,
+    name: z.string(),
+    previousName: z.string(),
+  }),
+  z.object({ ok: z.literal(false), reason: z.enum(MOVEMENT_RENAME_REFUSALS) }),
+  z.object({
+    ok: z.literal(false),
+    reason: z.enum(MOVEMENT_RENAME_CONFLICTS),
+    conflictName: z.string(),
+  }),
+]);
+export type MovementRenameResult = z.infer<typeof movementRenameResultSchema>;
+
+// The transport's refusals must be reasons this result can carry, or `enterMutation`'s answer would
+// not type as one. Checked at compile time.
+TRANSPORT_REFUSALS satisfies Record<string, (typeof MOVEMENT_RENAME_REFUSALS)[number]>;
