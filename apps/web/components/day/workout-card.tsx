@@ -265,7 +265,7 @@ export const WorkoutCard = memo(function WorkoutCard({
         <ul className="flex flex-col gap-3">
           {/* `flatMap`, so every card is keyed in this one list: a nested array is keyed by its place,
               and an item removed above would then remount every card after it. */}
-          {groupsOf(items).flatMap((group) => {
+          {groupsOf(items).flatMap((group, place, groups) => {
             const cards = group.map(({ item, index }) => (
               <ItemCard
                 key={itemKeyOf(item)}
@@ -282,11 +282,15 @@ export const WorkoutCard = memo(function WorkoutCard({
             if (!superset) return cards;
             const letter = supersetLetterOf(labels[group[0]!.index] ?? '');
             const rest = workout.restAfter[superset.group];
+            const run = groups
+              .slice(0, place)
+              .filter((g) => g[0]!.item.superset?.group === superset.group).length;
             return (
-              // Keyed by its first item: a group whose items are not neighbours shows as two runs, and
-              // an item added above it must not remount it (typed text and un-tick tokens live inside).
+              // Keyed by its group, never by an item in it: an item of it going, or one added above, must
+              // not remount the ones that stay (typed text and un-tick tokens live inside). A group whose
+              // items are not neighbours shows as two runs, so the run's number is in the key too.
               <li
-                key={`superset:${itemKeyOf(group[0]!.item)}`}
+                key={`superset:${superset.group}:${run}`}
                 className="border-primary border-l-2 pl-3 narrow:pl-0"
               >
                 <p className="text-muted-foreground mb-2 text-xs font-medium tracking-wide uppercase narrow:pl-[6px]">
