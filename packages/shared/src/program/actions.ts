@@ -9,8 +9,6 @@ import type {
   AssignDraft,
   CopyDraft,
   CreateProgram,
-  KeptProgramWeight,
-  KeptWeight,
   NewItem,
   ProgramOrder,
   RenameProgram,
@@ -22,8 +20,6 @@ import type {
   AddExtra,
   ChangeDays,
   ChangeDaysResult,
-  CheckProgramWeight,
-  CheckWeight,
   CopyStarter,
   CopyStarterResult,
   ExtraResult,
@@ -171,14 +167,10 @@ export const CHANGE_DAYS_REFUSALS = [
 ] as const satisfies readonly ProgramRefusal[];
 export type ChangeDaysRefusal = (typeof CHANGE_DAYS_REFUSALS)[number];
 
-/**
- * **What comparing one prescribed weight with one athlete's last found** (chunk 9 plan R19): not far
- * above it, far above it, or no logged weight to compare with. One vocabulary for every write that
- * checks; each says which outcomes make it ask (`./weight-check`). `near` is never sent.
- */
-export const WEIGHT_OUTCOMES = ['near', 'far', 'no_history'] as const;
-export type WeightOutcome = (typeof WEIGHT_OUTCOMES)[number];
-export const WEIGHT_OUTCOME = keyBySelf(WEIGHT_OUTCOMES);
+// What comparing a weight found, and the entry that keeps one: defined zod-free in `./kept-weights`,
+// re-exported here, where their importers find them.
+export { keptProgramWeight, keptWeight, WEIGHT_OUTCOME, WEIGHT_OUTCOMES } from './kept-weights';
+export type { WeightOutcome } from './kept-weights';
 
 /**
  * **Nothing was stored, and these weights need a look first** (R19, R20): the workout save's word, and
@@ -186,33 +178,6 @@ export const WEIGHT_OUTCOME = keyBySelf(WEIGHT_OUTCOMES);
  * answer it.
  */
 export const CHECK_WEIGHTS = 'check_weights';
-
-/**
- * **Keep a weight as the note showed it**: the entry a screen sends back in `keptWeights`, for the
- * workout save.
- */
-export function keptWeight(shown: CheckWeight): KeptWeight {
-  const { prescriptionClientId, slot, value, unit, athletes } = shown;
-  return {
-    prescriptionClientId,
-    slot,
-    value,
-    unit,
-    athletes: athletes.map((athlete) => ({
-      profilePublicId: athlete.profilePublicId,
-      last:
-        athlete.outcome === WEIGHT_OUTCOME.far
-          ? { value: athlete.last.value, unit: athlete.last.unit }
-          : null,
-    })),
-  };
-}
-
-/** The same for Put on and Restore, whose entries name the workout. */
-export const keptProgramWeight = (shown: CheckProgramWeight): KeptProgramWeight => ({
-  ...keptWeight(shown),
-  workoutPublicId: shown.workoutPublicId,
-});
 
 /** What a program write resolves to: `{ ok: true }` plus what it made, or a typed refusal. */
 export type ProgramResult<T extends object = object> =

@@ -289,7 +289,7 @@ export type ChangeDaysResult = z.infer<typeof changeDaysResultSchema>;
 /**
  * **One prescribed weight to check before it is stored** (chunk 9 plan R19): the card, the slot, the
  * number and unit, and the athletes it was compared for, the `far` ones first. An athlete whose last
- * weight is `near` is never sent. `keptWeight` (`./actions`) makes the entry that keeps it.
+ * weight is `near` is never sent. `keptWeight` (`./kept-weights`) makes the entry that keeps it.
  *
  * - `far`: `last` is the heaviest weight they logged on their latest day with one to compare, in the
  *   unit they logged it, with that day. `inTargetUnit` is the same weight in the prescribed weight's

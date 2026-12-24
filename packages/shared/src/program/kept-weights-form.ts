@@ -7,12 +7,9 @@ import type { RestoreAthlete } from './writes';
  * another client sends the list itself, `restoreAthleteSchema`).
  *
  * Its own subpath, `@mat-plan/shared/program/kept-weights-form`: the forms are client components, and
- * Settings loads no zod today, so nothing here may import it at run time. Not in `/values`, whose
- * modules `quantityText` reaches: `quantity-text.test.ts` counts the type imports above. Here and not in
+ * Settings loads no zod today, so nothing here may import it at run time. Here and not in
  * `apps/web`, so the name and the text are tested against the schema they must match.
- *
- * ⚠️ Only the field is zod-free. `keptProgramWeight`, which makes an entry from the answer, is in
- * `./actions`, which loads zod.
+ * `keptProgramWeight`, which makes an entry from the answer, is in `@mat-plan/shared/values`.
  */
 
 /** The field's name: the key Restore's schema gives the list. */
