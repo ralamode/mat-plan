@@ -307,7 +307,7 @@ export function PutOn({
   async function start(keptWeights: KeptProgramWeight[] = []) {
     if (pending) return;
     if (!ticked.length) return setMessage(PUT_ON_COPY.pickSomeone);
-    if (needsDays && !days.size) {
+    if (needsDays && !pickedDays.length) {
       // Said with the days and in the footer, and focus goes to the first day (UX S3).
       const need = needDaysText(daysName);
       setDaysError(need);
@@ -477,7 +477,7 @@ export function PutOn({
                       ? keepLabel(ticked.length, program.name)
                       : startLabel(fresh.length, program.name)
                 }
-                inactive={!ticked.length || (needsDays && !days.size) || pending}
+                inactive={!ticked.length || (needsDays && !pickedDays.length) || pending}
                 onCancel={() => close(false)}
               />
             </div>
@@ -641,7 +641,7 @@ export function PutOn({
                   ))}
               {onlyBack ? null : (
                 <p id={effectId} className={`text-muted-foreground text-sm ${NAME_WRAP_CLASS}`}>
-                  {askDays && !days.size
+                  {askDays && !pickedDays.length
                     ? DAYS_COPY.pickToSee
                     : startEffectText(
                         when,

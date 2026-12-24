@@ -34,6 +34,7 @@ import {
   WEIGHTS_CHECK_COPY,
   weightsSummaryText,
 } from './builder-text';
+import { needDaysText } from './move-copy';
 import { ProgramScreen } from './program-screen';
 import { dropPicks } from './put-on-picks';
 
@@ -80,7 +81,11 @@ afterEach(() => {
 
 type Answer = PutOnResult | Promise<PutOnResult>;
 
-function page(answers: Answer[], program: ProgramView = familyProgram) {
+function page(
+  answers: Answer[],
+  program: ProgramView = familyProgram,
+  more: Partial<ProgramActions> = {},
+) {
   const putOn = vi.fn<NonNullable<ProgramActions['putOn']>>();
   for (const one of answers) putOn.mockImplementationOnce(() => Promise.resolve(one));
   putOn.mockResolvedValue({ ok: true });
@@ -92,6 +97,7 @@ function page(answers: Answer[], program: ProgramView = familyProgram) {
     copyWorkout: vi.fn(),
     newItem: vi.fn(),
     putOn,
+    ...more,
   };
   const { unmount } = render(<ProgramScreen program={program} actions={actions} />);
   return { putOn, unmount, sent: (n: number) => putOn.mock.calls[n]![0] };
@@ -427,6 +433,31 @@ describe('the picks outlive a check, so changing a weight costs none of them', (
     expect(sent(1).profilePublicIds).toHaveLength(2);
     // A first look for these two, not "the weights changed".
     expect(dialog().textContent).not.toContain(WEIGHTS_CHECK_COPY.changedSince);
+  });
+
+  it('🔴 the days are kept too, but one that became a rest day meanwhile is asked for again', async () => {
+    const asksDays = { changeDays: vi.fn() };
+    const day = (name: string) =>
+      within(dialog()).getByRole('checkbox', { name: new RegExp(`^${name}`) }) as HTMLInputElement;
+    const first = page([CHECK], familyProgram, asksDays);
+    openDialog();
+    tick(adult.name);
+    fireEvent.click(day('Monday'));
+    fireEvent.click(start());
+    await waitFor(() => expect(onCheck()).toBe(true));
+    fireEvent.click(button('Close'));
+    openDialog();
+    expect(day('Monday').checked).toBe(true);
+    first.unmount();
+
+    const noMonday = { ...familyProgram, week: { ...familyProgram.week, 1: [] } };
+    const { putOn } = page([], noMonday, asksDays);
+    openDialog();
+    expect(ticked(adult.name)).toBe(true);
+    expect(start().getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(start());
+    expect(putOn).not.toHaveBeenCalled();
+    expect(within(dialog()).getAllByText(needDaysText(adult.name))).toHaveLength(2);
   });
 
   it('without a check, closing forgets the picks, as before', () => {
