@@ -78,6 +78,9 @@ export const athleteRoutinePath = (publicId: string) => `${athletePath(publicId)
  */
 export const SETTINGS_PATH = '/settings';
 
+/** Where a group renames an exercise it added (`MOV-1`). */
+export const SETTINGS_MOVEMENTS_PATH = `${SETTINGS_PATH}/movements`;
+
 /** Where an athlete is added (PROF-1 a-1). A sibling of `/p`: the form is household-scoped. */
 export const ADD_ATHLETE_PATH = `${APP_HOME_PATH}/new`;
 
@@ -1205,7 +1208,7 @@ export const E2E_HOUSEHOLD_ATHLETES = 100;
  * Household settings' name. Import it as `SETTINGS_COPY.heading`; this binding exists only because
  * `ATHLETE_FORM_COPY`, declared before `SETTINGS_COPY`, names the screen in a sentence too.
  */
-const SETTINGS_HEADING = 'Group settings';
+export const SETTINGS_HEADING = 'Group settings';
 
 /**
  * The athlete form's copy (PROF-1 a-r; a-1's add form reuses it).

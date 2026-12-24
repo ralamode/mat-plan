@@ -575,6 +575,11 @@ describe('UI-5 · one <main>, declared in the shell', () => {
       nav: true,
       why: 'household settings renders a rail, so its fallback reserves one (and marks Settings)',
     },
+    {
+      path: 'settings/movements/loading.tsx',
+      nav: true,
+      why: 'the rename screen renders a rail, so its fallback reserves one (and marks Settings)',
+    },
   ] as const;
 
   // 🔴 **Anchored to the `<AppShell` TAG, not to the file.** `/\bbusy\b/` over the whole source is

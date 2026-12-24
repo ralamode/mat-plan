@@ -1,6 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui/button';
+import { PENDING_CLASS } from '@/components/ui/pending-class';
 import { NAME_WRAP_CLASS, UNDO_BUTTON_ATTR, UNDO_LABEL } from '@/lib/constants';
 
 /**
@@ -80,6 +81,7 @@ export function UndoLine({
           {...{ [UNDO_BUTTON_ATTR]: '' }}
           variant="outline"
           size="sm"
+          className={PENDING_CLASS}
           aria-describedby={messageId}
           aria-label={undoLabel}
           aria-disabled={pending || undefined}
