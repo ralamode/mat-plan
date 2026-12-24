@@ -3,11 +3,27 @@ import { z } from 'zod';
 import { isoDaySchema } from '../date';
 import { hiddenAtSchema } from '../hide';
 import { AUDIENCE_STATEMENT_VERSIONS } from '../audience-statement';
+import { MAX_HOUSEHOLD_ATHLETES } from '../profiles';
+import { quantitySlotSchema } from '../quantity-slots';
 import { HOUSEHOLD_NAME_MAX, SETUP_PUBLIC_REFUSALS } from '../setup-shapes';
-import { CHANGE_DAYS_REFUSALS, MOVE_WORKOUT_REFUSALS, programRefusalSchema } from './actions';
+import { MASS_UNITS } from '../units';
+import {
+  CHANGE_DAYS_REFUSALS,
+  CHECK_WEIGHTS,
+  MOVE_WORKOUT_REFUSALS,
+  programRefusalSchema,
+  WEIGHT_OUTCOME,
+} from './actions';
 import { dayExtraSchema, rowRefusalSchema, rowUntickSchema, SETS_WITH_AMOUNT } from './day-shapes';
 import { athleteWeekdaysSchema, STARTER_SLUGS, weekdayListSchema } from './program-shapes';
-import { lowerCaseUuidSchema, moveReasonSchema, setNumberSchema, shortTextSchema } from './pieces';
+import {
+  athleteLabelSchema,
+  lowerCaseUuidSchema,
+  moveReasonSchema,
+  quantityValueSchema,
+  setNumberSchema,
+  shortTextSchema,
+} from './pieces';
 
 /**
  * **Beta 1's write inputs and results** (spec K9, K11; chunk 0 plan, PR 2): the extras' three writes
@@ -17,7 +33,8 @@ import { lowerCaseUuidSchema, moveReasonSchema, setNumberSchema, shortTextSchema
  * barrel they cost every program and day route 480–612 B of client JavaScript (the difference
  * between #876's two heads, CI runs 46667906236 and 46676049891), because a zod schema is built
  * at module scope and is not tree-shaken. Their types are in the barrel as `export type`, which costs nothing (`./index.ts`).
- * Setup's (PR 3) and the move's and Change days' (PR 5, at the end) are exported from here too.
+ * Setup's (PR 3), the move's and Change days' (PR 5), and the workout save's result (at the end) are
+ * exported from here too. The save's input is FAM-1's `saveWorkoutSchema`, in the barrel.
  *
  * What a day LISTS (`dayExtraSchema`, `DayPlan.extras`) is a read, and stays in `./day-shapes`.
  */
@@ -252,3 +269,62 @@ export const changeDaysResultSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(false), reason: z.enum(CHANGE_DAYS_REFUSALS) }),
 ]);
 export type ChangeDaysResult = z.infer<typeof changeDaysResultSchema>;
+
+/**
+ * **One prescribed weight to check before it is stored** (chunk 9 plan R19): the card, the slot, and
+ * the athletes it was compared for, the `far` ones first. An athlete whose last weight is `near` is
+ * never sent.
+ *
+ * - `far`: `last` is the heaviest weight they logged on their latest day with one to compare, in the
+ *   unit they logged it, with that day. `inTargetUnit` is the same weight in the prescribed weight's
+ *   unit, rounded to `CONVERTED_WEIGHT_DECIMALS` for showing, and is there only when the units differ.
+ * - `no_history`: nothing they logged can be compared, so there is no weight to show.
+ *
+ * It names athletes and what they lifted, so it goes to no log and no error report. What a weight
+ * counts (`LOAD_BASES`) is not sent yet: no stored row says it. It is an additive key (ADR 0010 §2).
+ */
+export const checkWeightSchema = z.object({
+  prescriptionClientId: lowerCaseUuidSchema,
+  slot: quantitySlotSchema,
+  athletes: z
+    .array(
+      z.discriminatedUnion('outcome', [
+        z.object({
+          outcome: z.literal(WEIGHT_OUTCOME.far),
+          profilePublicId: lowerCaseUuidSchema,
+          name: athleteLabelSchema,
+          last: z.object({
+            value: quantityValueSchema,
+            unit: z.enum(MASS_UNITS),
+            day: isoDaySchema,
+            inTargetUnit: z.number().min(0).optional(),
+          }),
+        }),
+        z.object({
+          outcome: z.literal(WEIGHT_OUTCOME.no_history),
+          profilePublicId: lowerCaseUuidSchema,
+          name: athleteLabelSchema,
+        }),
+      ]),
+    )
+    .min(1)
+    .max(MAX_HOUSEHOLD_ATHLETES),
+});
+export type CheckWeight = z.infer<typeof checkWeightSchema>;
+
+/**
+ * What `saveWorkout` answers. **`check_weights` means nothing was saved**: `weights` are the new or
+ * changed ones far above an assigned athlete's last (each entry also names who had nothing to compare
+ * with). The person fixes a number or keeps it, and the next save sends what they kept as
+ * `keptWeights`. Answered only to a save that sent that list, and only when nothing else refuses it.
+ */
+export const saveWorkoutResultSchema = z.union([
+  z.object({ ok: z.literal(true), workoutPublicId: lowerCaseUuidSchema }),
+  z.object({ ok: z.literal(false), reason: programRefusalSchema }),
+  z.object({
+    ok: z.literal(false),
+    reason: z.literal(CHECK_WEIGHTS),
+    weights: z.array(checkWeightSchema).min(1),
+  }),
+]);
+export type SaveWorkoutResult = z.infer<typeof saveWorkoutResultSchema>;

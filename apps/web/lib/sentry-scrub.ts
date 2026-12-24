@@ -49,9 +49,12 @@ import type { Breadcrumb, ErrorEvent, Event, init, Log } from '@sentry/nextjs';
  *
  * So this runs on every error event and every transaction (spans included), and — through
  * `beforeBreadcrumbScrubbed` and `beforeSendLogScrubbed` — on every breadcrumb and every Sentry log. Its
- * test is the assertion that matters most in V1-14a. Not covered: spans sent standalone (span streaming,
- * `beforeSendSpan`), which this app does not enable (`tracesSampleRate: 0`). It strips rather than redacts: none of this is diagnostically useful, and a redacted marker
- * would only tempt someone to "temporarily" turn it off.
+ * test is the assertion that matters most in V1-14a. Not covered: spans sent standalone
+ * (`beforeSendSpan`) or streamed, a transaction's query strings (only its ids are masked), and the
+ * envelope's own header. We put no athlete's id in any of them today: `tracesSampler` in both runtime
+ * configs refuses every trace, `traceLifecycle: 'static'` turns streaming off, and Next names its
+ * request span by route pattern, not by path. It strips rather than redacts: none of this is
+ * diagnostically useful, and a redacted marker would only tempt someone to "temporarily" turn it off.
  */
 
 /** The `dataCollection` option's type, read off `Sentry.init` (the SDK does not export it by name). */

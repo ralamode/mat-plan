@@ -48,9 +48,13 @@ import { listedAs, MovementPicker, type TodaysProgramForPicker } from './movemen
 // A phone, the device the picker is designed for: the sheet opens with focus on its title and no
 // keyboard (criterion 18). A test about a mouse says so with `stubPointer('fine')`.
 beforeEach(() => stubPointer('coarse'));
+// Every test starts with the sheet shut: an open sheet leaves a history entry, and the next test's
+// sheet would reopen from it before `open()` runs.
+beforeEach(stubSheetHistory);
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 // ── Fixtures, built from the REAL seeded catalog ──────────────────────────────────────────────────
@@ -103,7 +107,17 @@ function Harness({
   );
 }
 
-const open = () => act(() => void trigger().click());
+/** Taps the trigger, which must open a shut sheet: a test about opening never checks a restore. */
+const open = () => {
+  expect(screen.queryByRole('dialog'), 'the sheet was open before the tap').toBeNull();
+  act(() => void trigger().click());
+  expect(screen.queryByRole('dialog'), 'the tap did not open the sheet').not.toBeNull();
+};
+/** `cleanup` in the middle of a test: the history entry the open sheet leaves goes with it. */
+const unmountSheet = () => {
+  cleanup();
+  window.history.replaceState(null, '');
+};
 const search = (name: string = COPY.searchLabel) => screen.getByRole('searchbox', { name });
 let lastTyped = '';
 const type = (value: string, name: string = COPY.searchLabel) => {
@@ -239,7 +253,7 @@ describe('the browse list, with no query (CAT-3 B3: P12, K24 to K27)', () => {
       expect(groups.length, `n=${n}`).toBeGreaterThan(0);
       for (const group of groups)
         expect(group.getAttribute('aria-expanded'), `n=${n}`).toBe(expanded);
-      cleanup();
+      unmountSheet();
     }
   });
 
@@ -257,7 +271,7 @@ describe('the browse list, with no query (CAT-3 B3: P12, K24 to K27)', () => {
       expect(!!screen.queryByRole('button', { name: /^Garage 1,/ }), `n=${n}`).toBe(
         expanded === 'true',
       );
-      cleanup();
+      unmountSheet();
     }
   });
 
@@ -291,7 +305,7 @@ describe('the browse list, with no query (CAT-3 B3: P12, K24 to K27)', () => {
     expect(groupHeading(3, COPY.household)).toBeNull();
     // Non-vacuity: the helper finds what is there.
     expect(groupHeading(4, MODALITY_LABELS.strength)).toBeTruthy();
-    cleanup();
+    unmountSheet();
     render(<Harness data={{ options: ALL_CATALOG, recentIds: [] }} />);
     open();
     expect(groupHeading(3, COPY.recent)).toBeNull();
@@ -340,7 +354,6 @@ describe('the browse list, with no query (CAT-3 B3: P12, K24 to K27)', () => {
 });
 
 describe('which groups are open (CAT-3 B3): one model, kept in the picker', () => {
-  beforeEach(stubSheetHistory);
   const GOBLET = libraryNamed('Goblet squat');
 
   it('🔴 the current row opens every group above it on open (single mode)', () => {
@@ -937,7 +950,7 @@ describe('existingOnly: listed movements only (Beta 1 chunk 3a R2, "Add an extra
       expect(screen.getAllByRole('button').at(-1)?.textContent, query).toBe(COPY.close);
     }
     // Control: the same picker without the prop offers it.
-    cleanup();
+    unmountSheet();
     render(<Harness data={{ options: ALL_CATALOG }} />);
     open();
     type('zercher squat');
@@ -954,7 +967,7 @@ describe('existingOnly: listed movements only (Beta 1 chunk 3a R2, "Add an extra
     type('front squat');
     expect(shownNoMatches()).toHaveLength(0);
     // Control: the default picker keeps "No matches." in the status alone.
-    cleanup();
+    unmountSheet();
     render(<Harness data={{ options: ALL_CATALOG }} />);
     open();
     type(NOTHING);
@@ -966,7 +979,7 @@ describe('existingOnly: listed movements only (Beta 1 chunk 3a R2, "Add an extra
     open();
     expect(search().getAttribute('placeholder')).toBe(COPY.searchLabel);
     // Control.
-    cleanup();
+    unmountSheet();
     render(<Harness data={{ options: ALL_CATALOG }} />);
     open();
     expect(search().getAttribute('placeholder')).toBe(COPY.searchPlaceholder);
@@ -1002,7 +1015,7 @@ describe('existingOnly: listed movements only (Beta 1 chunk 3a R2, "Add an extra
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(onPick).not.toHaveBeenCalled();
     // Control: with a mouse there is no keyboard to put away, so focus stays in the search.
-    cleanup();
+    unmountSheet();
     vi.unstubAllGlobals();
     stubPointer('fine');
     render(<ExistingOnly onPick={onPick} />);
@@ -1049,6 +1062,34 @@ describe('the footer (panel 2 · 7)', () => {
     const typedAt = labels.indexOf(COPY.asTyped('zercher squat'));
     expect(typedAt).toBeGreaterThanOrEqual(0);
     expect(closeAt).toBeGreaterThan(typedAt);
+  });
+});
+
+describe('where focus sits, with a mouse and on a touch screen (criterion 18)', () => {
+  it('opens with focus in the search box with a mouse, and on the title on a touch screen', () => {
+    stubPointer('fine');
+    render(<Harness data={{ options: ALL_CATALOG }} />);
+    open();
+    expect(document.activeElement).toBe(search());
+    unmountSheet();
+    stubPointer('coarse');
+    render(<Harness data={{ options: ALL_CATALOG }} />);
+    open();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: COPY.title }));
+  });
+
+  it('with a mouse, Enter over listed rows it cannot choose between keeps focus in the search', () => {
+    // The touch half is "on a touch screen, Enter over listed rows…" below.
+    stubPointer('fine');
+    const onPick = vi.fn();
+    render(<Harness data={{ options: ALL_CATALOG }} onPick={onPick} />);
+    open();
+    type('bulgarain');
+    // Rows are listed: with none, a touch screen keeps focus here too, and this could not fail.
+    expect(screen.getByRole('button', { name: /^Bulgarian Split Squat,/ })).toBeTruthy();
+    act(() => void fireEvent.keyDown(search(), { key: 'Enter' }));
+    expect(document.activeElement).toBe(search());
+    expect(onPick).not.toHaveBeenCalled();
   });
 });
 
@@ -1287,6 +1328,22 @@ describe('multi-select', () => {
     expect(onCreate).not.toHaveBeenCalled();
   });
 
+  it('after Enter selects, a mouse keeps focus in the search; a touch screen puts the keyboard away', () => {
+    for (const pointer of ['fine', 'coarse'] as const) {
+      stubPointer(pointer);
+      render(<MultiHarness data={data} />);
+      open();
+      type('rdl', 'Search items');
+      act(() => search('Search items').focus());
+      act(() => void fireEvent.keyDown(search('Search items'), { key: 'Enter' }));
+      expect(box('Romanian Deadlift').getAttribute('aria-checked'), pointer).toBe('true');
+      expect(document.activeElement, pointer).toBe(
+        pointer === 'fine' ? search('Search items') : document.body,
+      );
+      unmountSheet();
+    }
+  });
+
   it('an alias hit offers no create: "RDL" is Romanian Deadlift', () => {
     render(<MultiHarness data={data} />);
     open();
@@ -1462,7 +1519,7 @@ describe('search (CAT-3 B1: short forms and similar names)', () => {
       } else {
         expect(status(), query).not.toMatch(/Already in the list/);
       }
-      cleanup();
+      unmountSheet();
     }
     // Non-vacuity: the household row wins `RDL`, and `db bench` names nothing.
     expect(listedAs(withHousehold, 'RDL')?.publicId).toBe(HOUSEHOLD_RDL_ID);
@@ -1531,7 +1588,8 @@ describe('search (CAT-3 B1: short forms and similar names)', () => {
     type('bulgarain');
     act(() => search().focus());
     fireEvent.keyDown(search(), { key: 'Enter' });
-    expect(document.activeElement).not.toBe(search());
+    // Blurred, not moved: focus on another field in the sheet would keep the keyboard up.
+    expect(document.activeElement).toBe(document.body);
     expect(screen.getByRole('dialog')).toBeTruthy();
     type('zzzzz');
     act(() => search().focus());
@@ -1622,10 +1680,6 @@ describe('search (CAT-3 B1: short forms and similar names)', () => {
 });
 
 describe('the row: its second line, supervision label and "How to" (CAT-3 B2-i: P13, P14, P16)', () => {
-  // The sheet pops its history entry on close, and in jsdom that popstate lands in a LATER test and
-  // closes its sheet; these tests await, so it arrives. Stubbed as item-picker.test.tsx does.
-  beforeEach(stubSheetHistory);
-
   const SQUAT = catalogOption('Back Squat', {
     equipment: [EQUIPMENT_CODE.barbell, EQUIPMENT_CODE.bench],
   });
@@ -1728,7 +1782,7 @@ describe('the row: its second line, supervision label and "How to" (CAT-3 B2-i: 
       expect(howToButton('Back Squat')).toBeNull();
       // The row beside it still has its library data, so the loader is wired.
       expect(howToButton('Pull-Up')).toBeTruthy();
-      cleanup();
+      unmountSheet();
     }
   });
 
@@ -1749,7 +1803,7 @@ describe('the row: its second line, supervision label and "How to" (CAT-3 B2-i: 
       expect(row('Push-Ups').textContent).toContain(`· ${COPY.emptyEquipment}`);
       expect(row('Garage Circuit').textContent).toContain(`· ${COPY.customItem}`);
       expect(row('Garage Circuit').textContent).not.toContain(COPY.emptyEquipment);
-      cleanup();
+      unmountSheet();
     }
   });
 
@@ -1771,7 +1825,7 @@ describe('the row: its second line, supervision label and "How to" (CAT-3 B2-i: 
       expect(label!.className).toContain('text-foreground');
       expect(label!.className).not.toContain('text-muted-foreground');
       expect(row('Back Squat').textContent).not.toContain(SUPERVISION_LABELS.coach);
-      cleanup();
+      unmountSheet();
     }
   });
 
@@ -1787,7 +1841,7 @@ describe('the row: its second line, supervision label and "How to" (CAT-3 B2-i: 
     render(<RowHarness />);
     open();
     expect(howToButton('Pull-Up')).toBeNull();
-    cleanup();
+    unmountSheet();
     render(<RowHarness howTo={vi.fn(async () => STEPS)} />);
     open();
     expect(howToButton('Pull-Up')).toBeTruthy();
@@ -1845,7 +1899,7 @@ describe('the row: its second line, supervision label and "How to" (CAT-3 B2-i: 
     expect(status()).toBe(COPY.statusHowToFailed('Pull-Up'));
     fireEvent.click(screen.getByRole('button', { name: COPY.howToRetry }));
     await waitFor(() => expect(document.querySelectorAll('ol > li').length).toBe(2));
-    cleanup();
+    unmountSheet();
     render(<RowHarness howTo={vi.fn(async () => null)} />);
     open();
     fireEvent.click(howToButton('Pull-Up')!);
@@ -1987,7 +2041,7 @@ describe('the row: its second line, supervision label and "How to" (CAT-3 B2-i: 
     const spacer = row('Back Squat').parentElement!.lastElementChild!;
     expect(spacer.tagName).toBe('SPAN');
     expect(spacer.getAttribute('aria-hidden')).toBe('true');
-    cleanup();
+    unmountSheet();
     render(<RowHarness />);
     open();
     expect(row('Back Squat').parentElement!.children).toHaveLength(1);

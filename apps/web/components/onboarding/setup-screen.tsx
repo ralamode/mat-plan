@@ -10,7 +10,7 @@ import {
 } from '@mat-plan/shared/values';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 
 import { Announcer } from '@/components/ui/announcer';
@@ -74,8 +74,11 @@ export function setupOutcome(result: SetupResult): SetupOutcome {
   }
 }
 
-/** Failures in a row, and whether the last is spoken (`say`) because focus was left alone. */
-type Failure = { tries: number; say: boolean };
+/** Failures in a row: the count changes the message's words each time. */
+type Failure = { tries: number };
+
+/** What the polite region says, keyed by one rising count so each new line is a new node. */
+type Spoken = { key: number; text: string };
 
 /**
  * Whether focus is still where the send left it, so moving it interrupts nobody. `from` is what had
@@ -102,16 +105,27 @@ function focusStayed(from: Element | null): boolean {
  * - The name is prefilled with `HOUSEHOLD_DEFAULT_NAME`, so a parent who does not care types nothing
  *   and nobody is invited to type a surname (PRIV-3 RC D8). An empty name is refused here, with no
  *   call; the schema refuses the rest (`invalid`).
- * - **The 13+ statement is ticked, never assumed**: unticked on every mount, and Create without it
- *   makes no call and says why. That tick is the one tap setup asks for beyond Create, on purpose: a
- *   record of "tapped Create" would not be a tick. The wording beside the box and the version sent
- *   are read by the same const, so the record names what was on screen; the text is never sent. Its
- *   error has no `role`: focus lands on the box, which reads it, and the name's is the one alert.
+ * - **The 13+ statement is ticked, never assumed**: served unticked, and Create without it makes no
+ *   call and says why. That tick is the one tap setup asks for beyond Create, on purpose: a record of
+ *   "tapped Create" would not be a tick. The wording beside the box and the version sent are read by
+ *   the same const, so the record names what was on screen; the text is never sent.
+ * - **What was typed or ticked before hydration is kept.** React keeps the DOM's value and `checked`
+ *   when it hydrates while state starts from the defaults, so a mount effect copies them in (the add
+ *   form's idiom, `td-unhydrated-refusal.md` D7); otherwise Create refuses a tick that is on screen,
+ *   and the next render puts the default name back. 🔴 The box carries `autoComplete="off"`, which is
+ *   load-bearing: without it Chromium and WebKit restore its tick on Back, and the mount effect would
+ *   record a tick nobody made on this page. A page restored whole from the back-forward cache keeps
+ *   its tick, which is the person's own, on this wording; a newer wording answers `statement_outdated`.
+ * - **The box's refusal is on the page before focus reaches it**, so it is read with the box, the
+ *   error before the hint. It has no `role`: the name's is the one alert. When the box already has
+ *   focus (a phone does not move focus to a tapped button), focusing it reads nothing, so the polite
+ *   region speaks the error instead.
  * - **A failed save says so below the button**, so the message never pushes the button down. Focus
  *   goes to it only if the adult has not moved on (`focusStayed`, and no edit since the send), and the
- *   page scrolls only as far as it takes to show it. Otherwise focus and scroll stay put and a live
- *   region speaks the same words, never both. The message stays up while a retry is pending, and a
- *   repeat failure counts the tries, so its words change each time.
+ *   page scrolls only as far as it takes to show it and its scroll margin (`Callout`'s, so its focus
+ *   ring is not clipped). Otherwise focus and scroll stay put and a live region speaks the same words,
+ *   never both. The message stays up while a retry is pending, and a repeat failure counts the tries,
+ *   so its words change each time.
  *
  * Synchronous, with no server-only import: the preview's harness, a client component, imports it.
  */
@@ -137,14 +151,23 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
   // Its own state: only the box clears it, so typing a name never hides why Create refused.
   const [statementError, setStatementError] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
+  const [spoken, setSpoken] = useState<Spoken | null>(null);
   const [pending, setPending] = useState(false);
 
-  const failureText = !failure
-    ? ''
-    : failure.tries === 1
-      ? COPY.retry
-      : COPY.retryAgain(failure.tries);
+  useEffect(() => {
+    // Before hydration, the DOM took what was typed or ticked and state did not (docblock).
+    const typed = fieldRef.current?.value;
+    if (typed !== undefined) setName((current) => (typed === current ? current : typed));
+    const tickedBefore = statementRef.current?.checked;
+    if (tickedBefore) setTicked(true);
+  }, []);
 
+  const say = (text: string) => setSpoken((last) => ({ key: (last?.key ?? 0) + 1, text }));
+
+  const retryText = (tries: number) => (tries === 1 ? COPY.retry : COPY.retryAgain(tries));
+  const failureText = failure ? retryText(failure.tries) : '';
+
+  // Focus first, then the alert renders and is heard: no flush, so focus never cuts it off.
   const refuseName = () => {
     setError(COPY.nameInvalid);
     focusField(fieldRef.current);
@@ -154,12 +177,29 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
     event.preventDefault();
     if (sending.current) return;
     const trimmed = name.trim();
-    setStatementError(!ticked);
-    // Refused here: that is the problem now, not the last save.
-    if (!trimmed || !ticked) setFailure(null);
     // Both missing: both errors show, and focus goes to the first field.
-    if (!trimmed) return refuseName();
-    if (!ticked) return focusField(statementRef.current);
+    if (!trimmed) {
+      setStatementError(!ticked);
+      // Refused here: that is the problem now, not the last save.
+      setFailure(null);
+      setSpoken(null);
+      return refuseName();
+    }
+    if (!ticked) {
+      const box = statementRef.current;
+      const onBox = box !== null && document.activeElement === box;
+      // Rendered before focus moves, so the box is read with its error (docblock).
+      flushSync(() => {
+        setStatementError(true);
+        setFailure(null);
+        if (onBox) say(COPY.statementRequired);
+        else setSpoken(null);
+      });
+      // Already focused, this moves nothing, but it still scrolls the box into view.
+      return focusField(box);
+    }
+    setStatementError(false);
+    setSpoken(null);
     sending.current = true;
     edited.current = false;
     const from = document.activeElement;
@@ -194,14 +234,17 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
         // Focusing the callout when it already has focus reads nothing out, so that is spoken too.
         const onCallout =
           calloutRef.current !== null && document.activeElement === calloutRef.current;
-        const say = edited.current || onCallout || !focusStayed(from);
+        const speak = edited.current || onCallout || !focusStayed(from);
+        // Unchanged since the tap: a send is refused while one is in flight, and typing keeps it.
+        const tries = (failure?.tries ?? 0) + 1;
         // Rendered at once, so the callout exists to focus and no keystroke lands between the
         // decision and the focus move. A frame callback ran before the render under CI load.
         flushSync(() => {
           setPending(false);
-          setFailure((last) => ({ tries: (last?.tries ?? 0) + 1, say }));
+          setFailure({ tries });
+          if (speak) say(retryText(tries));
         });
-        if (!say) {
+        if (!speak) {
           // Not a plain `focus()`: that may scroll further than showing the message needs, which
           // moves the button the adult is about to tap.
           calloutRef.current?.focus({ preventScroll: true });
@@ -255,16 +298,19 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
             <input
               ref={statementRef}
               type="checkbox"
+              // Load-bearing: no browser restores a tick the person did not make here (docblock).
+              autoComplete="off"
               checked={ticked}
               onChange={(event) => {
                 edited.current = true;
                 setTicked(event.target.checked);
                 setStatementError(false);
+                setSpoken(null);
               }}
               aria-required="true"
               aria-invalid={statementError || undefined}
               aria-describedby={
-                statementError ? `${statementHintId} ${statementErrorId}` : statementHintId
+                statementError ? `${statementErrorId} ${statementHintId}` : statementHintId
               }
               className="mt-0.5 size-6 shrink-0 accent-current"
             />
@@ -290,10 +336,7 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
           {pending ? COPY.creating : COPY.create}
         </Button>
         {failure ? <Callout ref={calloutRef} messageId={failureId} message={failureText} /> : null}
-        <Announcer
-          message={failure?.say && !pending ? failureText : ''}
-          messageKey={failure?.tries}
-        />
+        <Announcer message={spoken?.text ?? ''} messageKey={spoken?.key} />
       </form>
     </section>
   );

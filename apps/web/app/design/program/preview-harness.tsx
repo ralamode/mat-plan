@@ -49,7 +49,7 @@ import {
   PREVIEW_PROGRAM_VIEWS as VIEWS,
   type PreviewSelection,
 } from './preview-registry';
-import { SETUP_SEEDS, STARTER_SEEDS } from './preview-seeds';
+import { EDITOR_WEIGHTS, SETUP_SEEDS, STARTER_SEEDS } from './preview-seeds';
 
 /**
  * Mounts one screen with one named fixture and the fakes, exactly as a real route mounts it with
@@ -107,7 +107,10 @@ function PreviewScreen({ screen, fixture, failNext }: PreviewSelection) {
       // Both draft fixtures are workouts of the Family program, so that is the program on screen,
       // and the one the editor is told it belongs to (`program`).
       return (
-        <ProgramsPreview seed={{ ...BUILDER, program: familyProgram }} failNext={failNext}>
+        <ProgramsPreview
+          seed={{ ...BUILDER, program: familyProgram, weights: EDITOR_WEIGHTS }}
+          failNext={failNext}
+        >
           {(state, actions) => {
             const draft = named(WORKOUT_DRAFT_FIXTURES, fixture);
             return (
