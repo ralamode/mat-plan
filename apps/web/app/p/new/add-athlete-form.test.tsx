@@ -901,6 +901,37 @@ describe('AddAthleteForm — an answer that arrives before hydration (td-unhydra
       expect(c.nameField().value).toBe('Ada B');
     });
 
+    it('name edited past the duplicate and Add another focused, before load: the field takes focus, once the warning has gone', async () => {
+      const { container } = arriveWith(duplicateAnswer);
+      const c = inContainer(container);
+      c.nameField().value = 'Ada B';
+      container.querySelector<HTMLButtonElement>('[role="group"] button')!.focus();
+      const describedAtFocus: (string | null)[] = [];
+      c.nameField().addEventListener('focus', () =>
+        describedAtFocus.push(c.nameField().getAttribute('aria-describedby')),
+      );
+      arrived.expectOnlyJsdomAutofocusMismatch(await arrived.hydrate(container, ui()));
+      expect(container.querySelector('[role="group"]')).toBeNull();
+      expect(document.activeElement).toBe(c.nameField());
+      // At the moment of focus the field is no longer described by the warning.
+      expect(describedAtFocus).toHaveLength(1);
+      expect(describedAtFocus[0] ?? '').not.toContain('duplicate');
+      expect(c.region().textContent).toBe('');
+    });
+
+    it('a kind error, and a kind chosen before load with focus on it: the line never points at the cleared error', async () => {
+      const { container } = arriveWith(kindError);
+      const c = inContainer(container);
+      const chosen = c.radios()[1]!;
+      chosen.checked = true;
+      chosen.focus();
+      const errors = await arrived.hydrate(container, ui());
+      expect(errors).toEqual([]);
+      expect(document.activeElement).toBe(chosen);
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+      expect(c.region().textContent).toBe('');
+    });
+
     it('D6 failure with focus elsewhere: the failure sentence is the polite line', async () => {
       const { container } = arriveWith(null, { ok: false, error: NOPE });
       const c = inContainer(container);

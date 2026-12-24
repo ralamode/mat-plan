@@ -110,7 +110,7 @@ flowchart LR
   P4 --> C2[C2 · PICK-2]
   P4 --> C4r[C4r · MOV-1 rename]
   P4 --> D2[D2 · editor Add uses it]
-  AU[AUTH-1 1c] -. page.tsx, serial .- P4
+  AU[AUTH-1 1c] -.-|"page.tsx, serial"| P4
 ```
 
 ## 🔴 Amendment — the prescription identity never reaches the wire (2026-11-11)
