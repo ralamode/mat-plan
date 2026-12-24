@@ -98,6 +98,8 @@ until Beta 1.** _"No one will use the app in this stage, until we can program ou
 - **The invite moves to Beta 1.** The chart's `invite family #1` node is Beta 1's first step, and the
   two-week check-in in "Beta 1" below now runs **on the first invited family, on Beta 1**, before
   widening to 3–5.
+  ⚠️ _Changed 2026-12-24 (maintainer):_ the invite is no longer the first step and has no date, and the
+  two weeks run on the maintainer's own household, beside G2's build.
 - **`ONB-2` moves to Beta 1** with the invite it existed for: its job is that a stranger's first day
   is not the maintainer's program. Its dose sign-off waits with it.
 
