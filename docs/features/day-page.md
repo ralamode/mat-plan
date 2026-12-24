@@ -357,7 +357,12 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     must never end another's (#773). Focus goes to "Collapse" after a tap on the line and to the line after "Collapse";
     when either control goes by itself while focused, to the part's name. A focused Collapse that
     turns held hands focus to the name too, whether the button keeps it (jsdom) or a browser drops
-    it to the page when it is disabled (`useCollapse` records that Collapse was focused last). Nothing is announced: the
+    it to the page when it is disabled (`useCollapse` records that Collapse was focused last). **An item's card that
+    goes while it holds focus** (a refresh removed its prescription, which keys the card, or a superset
+    pair lost one and the other left the superset) hands it to the workout's name too, **without scrolling**
+    (`cardRef`), only if focus is then nowhere. An item going does not remount the others, so their typed numbers stay:
+    ungrouped cards are keyed in one list (`flatMap` in `workout-card.tsx`), a superset's box by its group.
+    ⚠️ Except a pair that loses one: the other moves out of the box and is remounted. Nothing is announced: the
     focused button says it. The region keeps the bare name in both states.
     **Bodyweight and Life** (PR 2) fold through `CollapsibleSection`, which keys itself on athlete
     and day (the page does not remount on a change of day): Bodyweight with exactly one weight,
@@ -611,7 +616,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       measures, and runs a failed ✓, Remove then Undo, and a closed day with `1012.5` written into
       its logged cells, one with the other weight unit's code (`1012.5 kg` under a lb column) (a CSS probe: no reachable
       closed day holds one; board day-page-11), re-counted after the measurement. Each state is measured only
-      once React has hydrated it (its internal `__reactFiber$` key on every control and cell). The
+      once React has hydrated it (its internal `__reactFiber$` key on every control and cell;
+      `expectHydrated` in `e2e/contexts.ts`, shared with the setup screens' spec). The
       failed ✓, the copied sets' ✓, Add an extra, Remove and Undo tap again until their effect
       shows, and a step that hangs fails after 17s, so the other states are still reported. ⚠️ Not reached: the line after a move (no
       Move day control on the preview until the move integration).

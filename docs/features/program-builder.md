@@ -229,6 +229,8 @@ flowchart LR
       Add; items made in the picker are kept too, so a reopened picker lists them.
     - **Each row's second line is the movement picker's own** since CAT-3 B2-i (what it tracks,
       then what it needs; movement-picker invariant 14), so the item picker passes no `describe`.
+    - **The search box shows "Search" and is named "Search items"**: the longer words were cut at
+      320px with 200% text (movement-picker invariant 11, the search field).
     - **With no query the list is the movement picker's browse tree** since CAT-3 B3 (movement-picker
       invariant 11): the preview's list is longer than `BROWSE_OPEN_AT_MOST`, so its kinds and
       families start closed. Most of `item-picker.test.tsx` renders `shortList` instead, real rows
