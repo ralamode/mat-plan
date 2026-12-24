@@ -41,15 +41,17 @@ const PRE_PRACTICE = {
   of: WEIGH_IN_COPY.slotOf['pre-practice'],
   what: WEIGH_IN_COPY.slotWhat['pre-practice'],
 };
-/** A group's own lines: its strings, and its one-weight functions given `value`. */
-const linesOf = (group: object, value: string): string[] =>
-  Object.values(group).flatMap((line: unknown) =>
-    typeof line === 'string'
-      ? [line]
-      : typeof line === 'function' && line.length === 1
-        ? [String(line(value))]
-        : [],
-  );
+/**
+ * A group's own lines: its strings, its one-weight functions given `value`, and `given` for a member
+ * that takes more. A member it cannot render throws, so none goes unread.
+ */
+const linesOf = (group: object, value: string, given: Record<string, string> = {}): string[] =>
+  Object.entries(group).map(([key, line]: [string, unknown]) => {
+    if (key in given) return given[key]!;
+    if (typeof line === 'string') return line;
+    if (typeof line === 'function' && line.length === 1) return String(line(value));
+    throw new Error(`linesOf cannot render "${key}": pass it in \`given\``);
+  });
 
 /** Every line, rendered for the fixture. A new member is a type error here until it is added. */
 const RENDERED: Record<keyof typeof WEIGH_IN_COPY, string[]> = {
@@ -117,14 +119,12 @@ const RENDERED: Record<keyof typeof WEIGH_IN_COPY, string[]> = {
   diff: [WEIGH_IN_COPY.practice, WEIGH_IN_COPY.overnight].map((line) =>
     WEIGH_IN_COPY.diff(line.name, `−${w(KID.loss)}`, line.less(w(KID.loss))),
   ),
-  practice: [
-    ...linesOf(WEIGH_IN_COPY.practice, w(KID.loss)),
-    WEIGH_IN_COPY.practice.from(w(KID.reference), w(KID.weight)),
-  ],
-  overnight: [
-    ...linesOf(WEIGH_IN_COPY.overnight, w(KID.loss)),
-    WEIGH_IN_COPY.overnight.from(REF_WEEKDAY, w(KID.reference), w(KID.weight)),
-  ],
+  practice: linesOf(WEIGH_IN_COPY.practice, w(KID.loss), {
+    from: WEIGH_IN_COPY.practice.from(w(KID.reference), w(KID.weight)),
+  }),
+  overnight: linesOf(WEIGH_IN_COPY.overnight, w(KID.loss), {
+    from: WEIGH_IN_COPY.overnight.from(REF_WEEKDAY, w(KID.reference), w(KID.weight)),
+  }),
   cant: [WEIGH_IN_COPY.cant(WEIGH_IN_COPY.practice.name)],
   cantMark: [WEIGH_IN_COPY.cantMark],
   cantSaid: [WEIGH_IN_COPY.cantSaid],
@@ -282,8 +282,33 @@ describe('the named weigh-ins (L12 Detailed, L13 Detailed)', () => {
       'Practice: −0.4 lb (0.4 lb less after practice)',
       'Overnight: −0.4 lb (0.4 lb less in the morning)',
     ]);
+    expect(WEIGH_IN_COPY.practice.more('0.4 lb')).toBe('0.4 lb more after practice');
+    expect(WEIGH_IN_COPY.overnight.more('0.4 lb')).toBe('0.4 lb more in the morning');
     expect(RENDERED.practice).toContain('Before practice 70.9 lb → After practice 70.5 lb');
     expect(RENDERED.overnight).toContain('Before bed Tue 70.9 lb → Bodyweight 70.5 lb');
+  });
+
+  it('names a weigh-in’s controls and receipts as the default one’s are named', () => {
+    const change = BODYWEIGHT_COPY.changeSubject;
+    expect(linesOf(WEIGH_IN_COPY.slotCopy(change, BODYWEIGHT_COPY.heading), '70.5 lb')).toEqual([
+      BODYWEIGHT_COPY.changeSubject,
+      BODYWEIGHT_COPY.saveLabel,
+      BODYWEIGHT_COPY.clearLabel,
+      BODYWEIGHT_COPY.cancelLabel,
+      BODYWEIGHT_COPY.clearHint,
+      WEIGH_IN_COPY.blankLog,
+      BODYWEIGHT_COPY.announcedLogged,
+      BODYWEIGHT_COPY.announcedChanged('70.5 lb'),
+      BODYWEIGHT_COPY.announcedCleared('70.5 lb'),
+    ]);
+  });
+
+  it('says what is already logged, and what a far weight is measured from', () => {
+    expect(WEIGH_IN_COPY.taken(PRE_PRACTICE.what, '70.5 lb')).toBe(
+      'Before practice weigh-in is already logged (70.5 lb). Change that one, or pick another.',
+    );
+    expect(RENDERED.refDaySlot).toEqual(['Tuesday’s Before bed weigh-in, 70.9 lb']);
+    expect(RENDERED.refSameDay[1]).toBe(`the Before practice weigh-in at ${REF_TIME}, 70.9 lb`);
   });
 
   it('names no day a past day’s page would make false', () => {

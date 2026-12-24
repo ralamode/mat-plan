@@ -15,6 +15,18 @@ describe('a weight field’s name (L1, L16)', () => {
     );
   });
 
+  it('has a word for each stored kind and basis', () => {
+    expect(kindSaid).toEqual({
+      held: 'held weight',
+      pack: 'backpack',
+      vest: 'vest',
+      ankle: 'ankle weights',
+      wrist: 'wrist weights',
+      ankle_wrist: 'ankle and wrist weights',
+    });
+    expect(basisSaid).toEqual({ total: 'total', each_hand: 'each hand', each_side: 'each side' });
+  });
+
   it('is today’s name when a column has neither', () => {
     expect(WEIGHT_COPY.field(SET, 'pounds')).toBe(DAY_COPY.fieldLabel(SET, 'pounds'));
   });

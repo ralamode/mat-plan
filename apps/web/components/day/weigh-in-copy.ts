@@ -3,7 +3,7 @@ import { BODYWEIGHT_COPY, SETTINGS_COPY, type SingleValueCopy } from '@/lib/cons
 /** L13's button, which `otherUnit` names, so the hint cannot name a button that is not there. */
 const FIX_NUMBER = 'Fix the number';
 
-/** An empty ✓ on a named weigh-in, new or logged. */
+/** An empty ✓ on a new named weigh-in, or on an archived athlete's logged one (`blankSave`). */
 const ENTER_WEIGH_IN = 'Enter the weigh-in, then ✓.';
 
 /**
@@ -35,6 +35,7 @@ export const WEIGH_IN_COPY = {
   more: (n: string) => `${n} more`,
   less: (n: string) => `${n} less`,
   same: 'the same',
+  /** The default weigh-in only: a named one with none before it in its slot says nothing. */
   first: 'First weigh-in',
   /**
    * The ✓'s announcement for a new weigh-in, with the weight, so a typo is heard: "Bodyweight logged:
@@ -105,8 +106,9 @@ export const WEIGH_IN_COPY = {
   logLabel: (of: string) => `Log ${of}`,
   unitLabel: (of: string) => `Unit for ${of}`,
   blankLog: ENTER_WEIGH_IN,
+  /** A named slot that is already taken; the default one keeps `BODYWEIGHT_COPY.dayTaken`. */
   taken: (what: string, value: string) =>
-    `${what} is already logged for this day (${value}). Change that one, or pick another.`,
+    `${what} is already logged (${value}). Change that one, or pick another.`,
   /** A named weigh-in's Change editor, as `BODYWEIGHT_COPY` is the default one's. */
   slotCopy: (of: string, what: string) =>
     ({
@@ -126,7 +128,7 @@ export const WEIGH_IN_COPY = {
   /**
    * L13 Detailed: the weigh-in a far weight is measured from, when it has a name or is on the same
    * day. That day may be yesterday and that weigh-in a later one, so neither says "today" or
-   * "earlier". `slot` is a `slot` label.
+   * "earlier". `slot` is a named slot's own label, never `lastNight` or `morning`.
    */
   refDaySlot: (when: string, slot: string, value: string) => `${when} ${slot} weigh-in, ${value}`,
   refSameDay: (slot: string, value: string, time?: string) =>
