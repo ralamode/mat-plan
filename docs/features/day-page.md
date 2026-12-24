@@ -362,6 +362,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     pair lost one and the other left the superset) hands it to the workout's name too, **without scrolling**
     (`cardRef`), only if focus is then nowhere. An item going does not remount the others, so their typed numbers stay:
     ungrouped cards are keyed in one list (`flatMap` in `workout-card.tsx`), a superset's box by its group.
+    **A removed item is keyed by the logged entries it has held this visit, never by its movement**
+    (`removedSoFar`): one movement can be removed twice in a day, and two items on one key kept the day from
+    opening. Un-ticking its first set must not change its key.
     ⚠️ Except a pair that loses one: the other moves out of the box and is remounted. Nothing is announced: the
     focused button says it. The region keeps the bare name in both states.
     **Bodyweight and Life** (PR 2) fold through `CollapsibleSection`, which keys itself on athlete
