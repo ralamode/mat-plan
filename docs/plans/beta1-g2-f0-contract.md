@@ -10,13 +10,13 @@
 Every G2 slice reads the same shapes, rules and pictures. F0 writes them down once, so that the slices
 after it can run beside each other: three decision records, the write and read shapes with a named example
 of each, the 28 expected streak results, two guards that read both specs, and a prototype the maintainer
-says yes to before each slice's first screen. Nothing a person using the app sees changes in F0.
+says yes to before anything in G2 is built. Nothing a person using the app sees changes in F0.
 
 ## Where this sits
 
 - **Pillar:** Beta 1. **Milestone:** [beta-1.md](../milestones/beta-1.md), bar `gf0`.
 - **Comes after:** the approved spec. **Next:** S1, a streak number on Today, which needs PRs 1 to 5 and 7 here,
-  chunk 2w's move and change-days writers, and the invited family's two weeks of use.
+  chunk 2w's move and change-days writers, and the maintainer's yes to the one G2 prototype.
 - _Roadmap alignment (2026-12-23): advances `MOT-1`; walks `BLOCK-1`, `TIMER-1`, `SWAP-1`, `ID-1` and
   `HIST-1` below; gates every G2 slice. No roadmap item moves. Checked against the public rows; this session
   did not open the private roadmap._
@@ -29,7 +29,7 @@ says yes to before each slice's first screen. Nothing a person using the app see
    `judgeDay`.
 3. ADR 0007 Amendment 7 and ADR 0008 Amendment 3 are signed by the maintainer. ADR 0010 has its Delta.
 4. Both lane guards read both specs, and each fails on a planted crossing between them.
-5. The maintainer has said yes to S1's prototype screens before S1's first screen, and those screens pass AX1.
+5. The maintainer has clicked through the one prototype and said yes to it before PR 4, and its screens pass AX1.
 6. The gate below has no row left as a conflict.
 
 ## What `main` has today
@@ -71,25 +71,27 @@ spec. **No row is a conflict, and none needs a column now.** PR 1 runs
 
 ## The PRs
 
-| #   | PR                                              | Holds                                                                                                                                                        | Waits for                                    | Lines |
-| --- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------- | ----- |
-| 1   | ADR 0007 Amendment 7, and a pointer in ADR 0005 | Rotation by scheduled days; capture and settle; the two new branches of due; the locks; the header that calls Amendment 6 unsigned; ADR 0005 § 7's dead link | The maintainer's signature                   | ~250  |
-| 2   | Prototype: Today, the picker, the zone question | `docs/prototypes/beta-1/g2/`                                                                                                                                 | UX panel, then the maintainer's yes          | ~900  |
-| 3   | Lane guards read both specs                     | `check-feature-guides.mjs`, its self-test, `lane-imports.test.ts`                                                                                            | The maintainer (a verifier path)             | ~150  |
-| 4   | Shapes: the streak and the training day         | The registry's hole closed first; § Shape group 1                                                                                                            | 1; the privacy lens                          | ~450  |
-| 5   | The 28 vectors                                  | JSON, and the test that holds its form                                                                                                                       | 4; an approver who is not a builder          | ~350  |
-| 6   | ADR 0008 Amendment 3                            | Corrections and deletes at any age; restore for 30 days, then purge; who deleted it                                                                          | The maintainer's signature; the privacy lens | ~120  |
-| 7   | ADR 0010 Delta, and `RETIRE-1`'s plan amended   | § ADR 0010; Restore brings back the program only                                                                                                             | 1                                            | ~150  |
-| 8   | Shapes: History, Last time and Progress         | § Shape group 2                                                                                                                                              | 4, 6; the privacy lens                       | ~400  |
-| 9   | Shapes: programs                                | § Shape group 3                                                                                                                                              | 4, 7; G1b's R19 (a) and R20 (a) on `main`    | ~450  |
-| 10  | Shapes: groups, audit and export                | § Shape group 4                                                                                                                                              | 4, 7; the privacy lens                       | ~350  |
-| 11  | Prototype: every later slice's screens          | One section per slice, S2 to S7                                                                                                                              | 2; UX panel and a yes **per slice**          | ~1500 |
+| #   | PR                                              | Holds                                                                                                                                                        | Waits for                                           | Lines |
+| --- | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- | ----- |
+| 1   | ADR 0007 Amendment 7, and a pointer in ADR 0005 | Rotation by scheduled days; capture and settle; the two new branches of due; the locks; the header that calls Amendment 6 unsigned; ADR 0005 § 7's dead link | The maintainer's signature                          | ~250  |
+| 2   | Prototype: Today, the picker, the zone question | `docs/prototypes/beta-1/g2/`                                                                                                                                 | UX panel, then the maintainer's yes                 | ~900  |
+| 3   | Lane guards read both specs                     | `check-feature-guides.mjs`, its self-test, `lane-imports.test.ts`                                                                                            | The maintainer (a verifier path)                    | ~150  |
+| 4   | Shapes: the streak and the training day         | The registry's hole closed first; § Shape group 1                                                                                                            | 1, 11; the privacy lens                             | ~450  |
+| 5   | The 28 vectors                                  | JSON, and the test that holds its form                                                                                                                       | 4; an approver who is not a builder                 | ~350  |
+| 6   | ADR 0008 Amendment 3                            | Corrections and deletes at any age; restore for 30 days, then purge; who deleted it                                                                          | The maintainer's signature; the privacy lens        | ~120  |
+| 7   | ADR 0010 Delta, and `RETIRE-1`'s plan amended   | § ADR 0010; Restore brings back the program only                                                                                                             | 1                                                   | ~150  |
+| 8   | Shapes: History, Last time and Progress         | § Shape group 2                                                                                                                                              | 4, 6; the privacy lens                              | ~400  |
+| 9   | Shapes: programs                                | § Shape group 3                                                                                                                                              | 4, 7; G1b's R19 (a) and R20 (a) on `main`           | ~450  |
+| 10  | Shapes: groups, audit and export                | § Shape group 4                                                                                                                                              | 4, 7; the privacy lens                              | ~350  |
+| 11  | Prototype: later slices, then all in one        | One section per slice, S2 to S7; then one clickable page that joins them with PR 2's                                                                         | 2; UX panel; a yes per slice, then one to the whole | ~1500 |
 
-**Order, and why.** 1 to 5 and 7 come first because S1 needs exactly those: 7 settles where the day's zone comes
+**Order, and why.** **The prototype comes before anything is built:** the maintainer's yes to the whole of it (PRs 2 and 11) comes before
+PR 4, and so before every shape PR, the vectors and S1 _(maintainer, 2026-12-24)_. The decision records and the lane guards don't wait for it.
+Of the rest, 1 to 5 and 7 come first because S1 needs exactly those: 7 settles where the day's zone comes
 from, which S1's training day builds on. 1, 2 and 3 share no file and can
 run together. 8, 9 and 10 each edit the registry and the fixture index, so they land one at a time, and
-the contract owner orders them with G1b's own shape PRs. **6 and 8 to 11 do not hold S1.** 11 may land in parts: a
-slice waits only for its own section.
+the contract owner orders them with G1b's own shape PRs. **6 and 8 to 10 do not hold S1.** 11 may land in parts,
+but S1 waits for the yes to the whole.
 
 **The spec's twelfth PR is not needed.** Its stale text is fixed where the file is already open: ADR 0007's
 header and ADR 0005's link in PR 1. The two `schema.ts` docblocks are true today, so each is changed by the
@@ -144,13 +146,17 @@ answers it, with the edits to `use-row.ts` and `log-row.ts` that needs.
 refusal words and what each word carries, so the five data-carrying words are written one way. It starts
 in PR 4 with `settled` and `overlaps`.
 
-| Group | Module (`packages/shared/src/`)                          | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ----- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1     | `streak/shapes.ts`, `streak/facts.ts`                    | `DayFacts`, outcome, finality and the ten `because` words, one per line of the verdict table; `streakFor`, `streakCalendar`, `streakSettings`; `setTrainingZone`, `setStreakPolicy`, `setHideCounters`; the three excusal writes and `excusalsOf`; `not_owner`, `confirm_again`, the list of owner actions and the list that needs a recent sign-in; `dayFinal` on the row, extra, practice and clear-day results                        |
-| 2     | `history-shapes.ts`, `progress-shapes.ts`                | `historyPage`, `lastTime`, `movementHistory`, `bests`, `weightSeries`, `deletedRecords`; `addForgottenSets`, `logUnplannedSet`, `logActivity`, `amendUnplannedSet`, `amendActivity`; the day read's keys for these (Delta 1, item 14); the item note; hide and restore widened                                                                                                                                                           |
-| 3     | `program/library-writes.ts`, `program/library-shapes.ts` | `programLibrary`; copy, copy-and-switch, archive and restore; rotation, its slots and the starting slot; `editVersion` and `saveClientId`; counting and optional; targets; replacement; movement archive and withdrawal; the day read's replaced, optional and withdrawn marks; `cancelReplacement`. **Put on and an athlete's restore, with `check_weights`, are already on `main` by then** (G1b's R20 (a)), and are not defined again |
-| 4     | `group-shapes.ts`                                        | `GROUP_REFUSALS`, with `last_owner`; roles, removal and leaving; `groupPeople`; `confirm_again` on athlete archive and restore, added to R20 (a)'s restore answer, which is the page's `ActionState` and not a result union; audit event names and their typed columns; asking for an export                                                                                                                                             |
+| Group | Module (`packages/shared/src/`)                          | Holds                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ----- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1     | `streak/shapes.ts`, `streak/facts.ts`                    | `DayFacts`, outcome, finality and the ten `because` words, one per line of the verdict table; `streakFor`, `streakCalendar`, `streakSettings`; `setTrainingZone`, `setStreakPolicy`, `setHideCounters`; the three excusal writes and `excusalsOf`; `not_owner`, `confirm_again`, the list of owner actions and the list that needs a recent sign-in; `dayFinal` on the row, extra, practice and clear-day results                                                                                                                          |
+| 2     | `history-shapes.ts`, `progress-shapes.ts`                | `historyPage`, `lastTime`, `movementHistory`, `bests`, `weightSeries`, `deletedRecords`; `addForgottenSets`, `logUnplannedSet`, `logActivity`, `amendUnplannedSet`, `amendActivity`; the day read's keys for these (Delta 1, item 14); the item note; hide and restore widened                                                                                                                                                                                                                                                             |
+| 3     | `program/library-writes.ts`, `program/library-shapes.ts` | `programLibrary`; copy, copy-and-switch, archive and restore; rotation, its slots and the starting slot; switching to turns and back, its preview, the day it starts for each athlete and what it refuses; `editVersion` and `saveClientId`; counting and optional; targets; replacement; movement archive and withdrawal; the day read's replaced, optional and withdrawn marks; `cancelReplacement`. **Put on and an athlete's restore, with `check_weights`, are already on `main` by then** (G1b's R20 (a)), and are not defined again |
+| 4     | `group-shapes.ts`                                        | `GROUP_REFUSALS`, with `last_owner`; roles, removal and leaving; `groupPeople`; `confirm_again` on athlete archive and restore, added to R20 (a)'s restore answer, which is the page's `ActionState` and not a result union; audit event names and their typed columns; asking for an export                                                                                                                                                                                                                                               |
 
+- **PRs 4, 8 and 9 each settle what a late repeat answers,** for their own writes, before the shapes freeze: the same
+  call arriving again after something else changed what it wrote. PR 8's cases include a note's first save, repeated after
+  someone removed that note. PR 4 also corrects the refusals table in
+  `program-contract.md` and the docblock on `TRANSPORT_REFUSALS`.
 - **F0 ships shapes, not rules.** `judgeDay`, `settlesOn` and `trainingDay` are S1's; the rotation and
   replacement branches of `dueness.ts`, with the facts they read, are S6's. A type field that no function
   reads would look built, so none is added.
@@ -233,7 +239,7 @@ route.
   optional key is additive, and a wrong one is a Delta to the spec with the contract owner's read. S1 uses
   group 1 within days, so its faults show first.
 - **F0 grows past eleven.** G1's grew from 11 to 16. The stop: at the fourteenth PR, the desk decides what
-  leaves F0. Groups 2 to 4 and the later prototype pages can each move into the slice that needs them.
+  leaves F0. Groups 2 to 4 can each move into the slice that needs them.
 - **Shapes sit unused for weeks.** S6 may start long after PR 9. That is the cost of slices that can run
   side by side. PR 9 comes late in the order for that reason.
 - **G1b's weights shapes slip.** Only PR 9 waits for them.

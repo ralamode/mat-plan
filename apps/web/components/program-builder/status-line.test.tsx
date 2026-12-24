@@ -10,6 +10,7 @@ import {
   type Report,
   type StatusAction,
 } from './status-line';
+import { manualFrames } from './test-frames';
 
 afterEach(() => {
   cleanup();
@@ -18,20 +19,6 @@ afterEach(() => {
 
 /** Waits past the status line's clear-then-set frame. */
 const frames = () => act(() => new Promise((resolve) => setTimeout(resolve, 60)));
-
-/**
- * Frames by hand: `requestAnimationFrame` queues, and the returned `flush` runs one frame (what
- * the frame queues runs at the next `flush`). A test can then tell "a frame later" from "a task
- * later", and no timer races the assertions.
- */
-function manualFrames() {
-  const queue: FrameRequestCallback[] = [];
-  vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => queue.push(cb));
-  return () =>
-    act(() => {
-      for (const frame of queue.splice(0)) frame(0);
-    });
-}
 
 /** Lets a task run (a `setTimeout(0)`), with no frame. */
 const afterATask = () => act(() => new Promise((resolve) => setTimeout(resolve, 0)));
