@@ -67,7 +67,14 @@ import { dropPicks, keepPicks, keptPicks } from './put-on-picks';
 import { BuilderLink } from './route-link';
 import { holdRepeat, useSureGrace } from './sure-grace';
 import { DaysFieldset } from './week-editor/days-label-fields';
-import { changedRows, summaryOf, WeightsCheckFooter, WeightsToCheck } from './weights-to-check';
+import {
+  changedRows,
+  summaryOf,
+  tooManyToKeep,
+  WeightsCheckFooter,
+  WeightsConfirm,
+  WeightsToCheck,
+} from './weights-to-check';
 import { useAttempt } from '@/components/ui/use-attempt';
 
 const SHEET_ID = 'put-on';
@@ -149,7 +156,8 @@ function firstWorkoutDay(program: ProgramView, day: string, days: ReadonlySet<We
  * **It asks about the weights before anyone starts** (chunk 9 plan P9). Start from the form always
  * sends an empty `keptWeights`; when the answer is `check_weights`, nobody was put on, and the same
  * sheet shows those weights in place of the form (`WeightsToCheck`). "Start with these weights"
- * sends back exactly what was shown; an answer that differs shows the new list. Go back and Escape
+ * works once that list is ticked (`WeightsConfirm`: no one point, tapped again and again, starts
+ * anyone), and sends back exactly what was shown; an answer that differs shows the new list. Go back and Escape
  * return to the form with every pick, and what was shown is forgotten, so any Start after it asks
  * afresh. ✕ and Back close and store nothing. Once a check has shown, the picks outlive every close,
  * and a visit to the workout to change a number, until a Start succeeds (`put-on-picks.ts`).
@@ -190,6 +198,9 @@ export function PutOn({
   const { begin, isCurrent, cancel } = useAttempt();
   const [check, setCheck] = useState<Check | null>(null);
   const checks = useRef(0);
+  // The answer that was ticked, never a plain yes: a new list is unticked in its first render.
+  const [confirmedKey, setConfirmedKey] = useState<number | null>(null);
+  const confirmed = !!check && confirmedKey === check.key;
   const grace = useSureGrace();
   const startRef = useRef<HTMLButtonElement>(null);
   const ids = useId();
@@ -442,6 +453,7 @@ export function PutOn({
             <WeightsCheckFooter
               id={`${ids}-check`}
               weights={check.weights}
+              confirmed={confirmed}
               message={message}
               pending={pending}
               grace={grace}
@@ -489,6 +501,14 @@ export function PutOn({
             <p className={`text-sm ${NAME_WRAP_CLASS}`}>{checkLead}</p>
             <WeightsToCheck weights={check.weights} changed={check.changed ?? NONE} />
             <p className="text-muted-foreground text-sm">{WEIGHTS_CHECK_COPY.toChange}</p>
+            {tooManyToKeep(check.weights) ? null : (
+              <WeightsConfirm
+                confirmed={confirmed}
+                onConfirmed={(yes) => setConfirmedKey(yes ? check.key : null)}
+                pending={pending}
+                grace={grace}
+              />
+            )}
           </div>
         ) : (
           <form

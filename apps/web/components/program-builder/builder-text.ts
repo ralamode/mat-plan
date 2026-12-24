@@ -911,6 +911,10 @@ export const WEIGHTS_CHECK_COPY = {
   noneFar: 'No logged weights to compare these with. Check each number yourself.',
   toChange:
     'To change a weight, close this and open its workout. What you picked here is kept. Everyone on the program gets the new number.',
+  /** The tick box after the list: "tick", since "check" here means reading the weights. */
+  confirm: 'I’ve checked these weights',
+  /** In the footer, always, ticked or not: it must never appear or go, which would move the buttons. */
+  tickFirst: 'To start, tick the box under the list.',
   goBack: 'Go back',
   startWith: 'Start with these weights',
   tooMany: 'Too many weights to start at once. Go back and pick fewer athletes.',

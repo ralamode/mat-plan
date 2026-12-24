@@ -1,7 +1,7 @@
 'use client';
 
 import { type CheckProgramWeight, MAX_KEPT_PROGRAM_PAIRS, WEIGHT_OUTCOME } from '@mat-plan/shared';
-import type { MouseEvent } from 'react';
+import { useState, type MouseEvent } from 'react';
 
 import { Announcer } from '@/components/ui/announcer';
 import { Button } from '@/components/ui/button';
@@ -149,12 +149,52 @@ export function WeightsToCheck({
 }
 
 /**
+ * **The tick that lets these weights start**, last in the body, after the list. It stops an
+ * accidental start: a slow second tap, past the grace, lands on "Start with these weights", which
+ * sits where the button that opened the list was. With the tick, a start needs two different points
+ * on the screen. It does not prove that anyone read the list, and its words don't claim it.
+ *
+ * 🔴 **A tick, or a tap on the inactive Start, moves nothing**: no text appears or goes, no focus,
+ * no scroll. If the buttons moved, one point could meet the box and then an active Start.
+ */
+export function WeightsConfirm({
+  confirmed,
+  onConfirmed,
+  pending,
+  grace,
+}: {
+  confirmed: boolean;
+  onConfirmed: (confirmed: boolean) => void;
+  pending: boolean;
+  grace: ReturnType<typeof useSureGrace>;
+}) {
+  return (
+    <label className="flex min-h-11 items-center gap-3 rounded-lg border px-3 py-2 text-sm font-medium">
+      <input
+        type="checkbox"
+        className="size-4 shrink-0 aria-disabled:opacity-50"
+        checked={confirmed}
+        aria-disabled={pending || undefined}
+        onChange={(event) => {
+          if (pending || grace.within(event.nativeEvent.timeStamp)) return;
+          onConfirmed(event.target.checked);
+        }}
+      />
+      <span className={cn('min-w-0 flex-1', NAME_WRAP_CLASS)}>{WEIGHTS_CHECK_COPY.confirm}</span>
+    </label>
+  );
+}
+
+/**
  * The check's footer: what to know before starting, then "Go back" and "Start with these weights",
  * stacked and both outline (a load that reaches a child is never the filled default). A tap on
  * either inside the grace is the double tap that opened the check, and a held Enter is held back.
+ * Start does nothing until the list is ticked (`WeightsConfirm`); a tap on it then underlines the
+ * line that says so and has it read out, and moves nothing.
  */
 export function WeightsCheckFooter({
   weights,
+  confirmed,
   message,
   pending,
   grace,
@@ -163,6 +203,8 @@ export function WeightsCheckFooter({
   id,
 }: {
   weights: readonly CheckProgramWeight[];
+  /** Whether this list is ticked (`WeightsConfirm`). */
+  confirmed: boolean;
   /** A failed send, seen and heard. */
   message: string;
   pending: boolean;
@@ -172,15 +214,37 @@ export function WeightsCheckFooter({
   id: string;
 }) {
   const tooMany = tooManyToKeep(weights);
+  // Taps on Start before the tick, for the list they were on: a new list starts from none.
+  const [early, setEarly] = useState<{ weights: typeof weights; taps: number }>();
+  const earlyTaps = !confirmed && early?.weights === weights ? early.taps : 0;
   const answer = (act: () => void, inactive: boolean) => (event: MouseEvent) => {
     if (inactive || grace.within(event.timeStamp)) return;
     act();
+  };
+  const startOrSay = () => {
+    if (confirmed) onStart();
+    else setEarly({ weights, taps: earlyTaps + 1 });
   };
   return (
     <div className="flex flex-col gap-2">
       <p id={`${id}-summary`} className={cn('text-sm font-medium', NAME_WRAP_CLASS)}>
         {tooMany ? WEIGHTS_CHECK_COPY.tooMany : summaryOf(weights)}
       </p>
+      {tooMany ? null : (
+        <>
+          <p
+            id={`${id}-tick`}
+            className={cn('text-sm', earlyTaps ? 'underline' : 'text-muted-foreground')}
+          >
+            {WEIGHTS_CHECK_COPY.tickFirst}
+          </p>
+          {/* `sr-only` takes no space: the visible line above never changes size. */}
+          <Announcer
+            message={earlyTaps ? WEIGHTS_CHECK_COPY.tickFirst : ''}
+            messageKey={earlyTaps}
+          />
+        </>
+      )}
       <Announcer
         id={`${id}-message`}
         message={message}
@@ -202,10 +266,10 @@ export function WeightsCheckFooter({
         variant="outline"
         size="lg"
         className={cn('w-full text-base', PENDING_CLASS)}
-        aria-disabled={pending || tooMany || undefined}
-        aria-describedby={`${id}-summary ${id}-message`}
+        aria-disabled={!confirmed || pending || tooMany || undefined}
+        aria-describedby={`${id}-summary ${tooMany ? '' : `${id}-tick `}${id}-message`}
         onKeyDown={holdRepeat}
-        onClick={answer(onStart, pending || tooMany)}
+        onClick={answer(startOrSay, pending || tooMany)}
       >
         {pending ? PUT_ON_COPY.startPending : WEIGHTS_CHECK_COPY.startWith}
       </Button>

@@ -4,6 +4,7 @@ import {
   PROGRAM_NAME_MAX,
   SEED_PROFILE_2_NAME,
   SEED_PROFILE_NAME,
+  SURE_GRACE_MS,
 } from '@mat-plan/shared';
 import { familyProgram } from '@mat-plan/shared/program/fixtures';
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -739,6 +740,68 @@ test('the weights Put on asks about fit at 320px and at 200% text (chunk 9 plan 
     // hold inside a sheet wider than it.
     const sheet = (await dialog.boundingBox())!;
     expect([sheet.x, sheet.width], `${state}: the sheet is the screen`).toEqual([0, 320]);
+  }
+});
+
+test('🔴 one point, tapped slowly again and again, never starts the program (chunk 9 plan P9)', async ({
+  page,
+}) => {
+  // Past the double-tap grace, a second tap on Start landed on "Start with these weights".
+  const fixture = 'athlete-weekdays';
+  const view = PREVIEW_PROGRAM_VIEWS[fixture];
+  await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
+  await page.getByRole('button', { name: PUT_ON_COPY.open }).click();
+  const form = page.getByRole('dialog', { name: putOnTitle(view.name) });
+  const adult = view.candidates.find((c) => !c.on)!;
+  await form.getByRole('checkbox', { name: adult.name, exact: true }).check();
+  const monday = view.week[1].map(
+    (slot) => view.workouts.find((w) => w.workoutPublicId === slot.workoutPublicId)!.name,
+  );
+  await form.getByRole('checkbox', { name: dayWorkoutsLabel(1, monday), exact: true }).check();
+  const dialog = page.getByRole('dialog', { name: WEIGHTS_CHECK_COPY.title });
+  const startWith = dialog.getByRole('button', { name: WEIGHTS_CHECK_COPY.startWith });
+  const box = dialog.getByRole('checkbox', { name: WEIGHTS_CHECK_COPY.confirm });
+
+  const opener = (await form
+    .getByRole('button', { name: startLabel(1, view.name), exact: true })
+    .boundingBox())!;
+  const [x, y] = [opener.x + opener.width / 2, opener.y + opener.height / 2];
+  await page.touchscreen.tap(x, y);
+  await expect(dialog).toBeVisible();
+  // The hazard is still there at this size: without the tick, this tap would start the program.
+  const under = await startWith.evaluate(
+    (el, at) => el.contains(document.elementFromPoint(...at)),
+    [x, y] as [number, number],
+  );
+  expect(under, 'Start with these weights is under the tap that opened the list').toBe(true);
+  for (let tap = 0; tap < 3; tap++) {
+    await page.waitForTimeout(SURE_GRACE_MS + 100);
+    await page.touchscreen.tap(x, y);
+  }
+  await expect(dialog).toBeVisible();
+  await expect(startWith).toHaveAttribute('aria-disabled', 'true');
+
+  // Nothing moves on a tick, an untick or a tap on the inactive Start, pinned footer or scrolling:
+  // if it did, one point could meet the box and then an active Start.
+  const cdp = await page.context().newCDPSession(page);
+  for (const text of [1, 2]) {
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: text * BROWSER_TEXT_PX } });
+    await expect
+      .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize))
+      .toBe(`${text * BROWSER_TEXT_PX}px`);
+    await box.scrollIntoViewIfNeeded();
+    const places = async () => [await box.boundingBox(), await startWith.boundingBox()];
+    const before = await places();
+    for (const checked of [true, false]) {
+      await box.dispatchEvent('click');
+      await expect(box).toBeChecked({ checked });
+      expect(await places(), `${text}x text, ticked: ${checked}`).toEqual(before);
+    }
+    await startWith.dispatchEvent('click');
+    await expect(
+      dialog.getByRole('status').filter({ hasText: WEIGHTS_CHECK_COPY.tickFirst }),
+    ).toHaveCount(1);
+    expect(await places(), `${text}x text, a tap on the inactive Start`).toEqual(before);
   }
 });
 

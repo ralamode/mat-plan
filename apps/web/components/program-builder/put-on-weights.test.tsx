@@ -111,6 +111,13 @@ const button = (name: string) => within(dialog()).getByRole('button', { name });
 const start = (count = 1) => button(startLabel(count, familyProgram.name));
 const goBack = () => button(WEIGHTS_CHECK_COPY.goBack);
 const startWith = () => button(WEIGHTS_CHECK_COPY.startWith);
+const box = () =>
+  within(dialog()).getByRole('checkbox', { name: WEIGHTS_CHECK_COPY.confirm }) as HTMLInputElement;
+/** Past the grace, ticks the list. */
+const confirm = () => {
+  pass();
+  fireEvent.click(box());
+};
 const title = () => within(dialog()).getByRole('heading', { level: 2 });
 const onCheck = () => screen.queryByRole('dialog', { name: WEIGHTS_CHECK_COPY.title }) !== null;
 /** The list under a heading of the check. */
@@ -131,7 +138,8 @@ describe('the check: what it shows', () => {
     await askedFor(adult.name);
     expect(putOn).toHaveBeenCalledTimes(1);
     expect(sent(0).keptWeights).toEqual([]);
-    expect(within(dialog()).queryByRole('checkbox')).toBeNull();
+    // Only the tick for this list: the form's own are gone.
+    expect(within(dialog()).getAllByRole('checkbox')).toEqual([box()]);
     expect(within(dialog()).getByText(notStartedText([adult.name]))).toBeTruthy();
     expect(under(WEIGHTS_CHECK_COPY.farHeading).textContent).toContain(
       itemInWorkoutText('Heavy A', itemWeightText('DB bench press', 25, 'lb')),
@@ -233,7 +241,7 @@ describe('Start with these weights', () => {
   it('sends the same start with exactly the weights shown, and says who started', async () => {
     const { putOn, sent } = page([CHECK]);
     await askedFor(adult.name);
-    pass();
+    confirm();
     fireEvent.click(startWith());
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(putOn).toHaveBeenCalledTimes(2);
@@ -244,7 +252,7 @@ describe('Start with these weights', () => {
     const { sent } = page([CHECK, answer({ ...bench, value: 45 }, goblet)]);
     await askedFor(adult.name);
     expect(dialog().textContent).not.toContain(WEIGHTS_CHECK_COPY.changed);
-    pass();
+    confirm();
     fireEvent.click(startWith());
     await waitFor(() => expect(dialog().textContent).toContain(WEIGHTS_CHECK_COPY.changedSince));
     expect(onCheck()).toBe(true);
@@ -254,7 +262,7 @@ describe('Start with these weights', () => {
     expect(under(WEIGHTS_CHECK_COPY.noneHeading).textContent).not.toContain(mark);
     // The grace starts again with the new list.
     fireEvent.click(startWith());
-    pass();
+    confirm();
     fireEvent.click(startWith());
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(sent(2).keptWeights![0]!.value).toBe(45);
@@ -263,7 +271,7 @@ describe('Start with these weights', () => {
   it('a failed send stays on the check and says so in the footer', async () => {
     const { putOn } = page([CHECK, { ok: false, reason: PROGRAM_REFUSAL.retry }]);
     await askedFor(adult.name);
-    pass();
+    confirm();
     fireEvent.click(startWith());
     await waitFor(() => expect(within(dialog()).getByText(PUT_ON_COPY.failed)).toBeTruthy());
     expect(onCheck()).toBe(true);
@@ -275,7 +283,7 @@ describe('Start with these weights', () => {
     let settle!: (r: PutOnResult) => void;
     const { putOn } = page([CHECK, new Promise<PutOnResult>((r) => (settle = r))]);
     await askedFor(adult.name);
-    pass();
+    confirm();
     fireEvent.click(startWith());
     const sending = button(PUT_ON_COPY.startPending);
     expect(sending.getAttribute('aria-disabled')).toBe('true');
@@ -292,7 +300,7 @@ describe('Start with these weights', () => {
   it('a stale program closes the sheet and refreshes, as from the form', async () => {
     page([CHECK, { ok: false, reason: PROGRAM_REFUSAL.not_found }]);
     await askedFor(adult.name);
-    pass();
+    confirm();
     fireEvent.click(startWith());
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(refresh).toHaveBeenCalled();
@@ -307,6 +315,8 @@ describe('Start with these weights', () => {
     await waitFor(() => expect(onCheck()).toBe(true));
     pass();
     expect(within(dialog()).getByText(WEIGHTS_CHECK_COPY.tooMany)).toBeTruthy();
+    expect(within(dialog()).queryByRole('checkbox')).toBeNull();
+    expect(dialog().textContent).not.toContain(WEIGHTS_CHECK_COPY.tickFirst);
     expect(startWith().getAttribute('aria-disabled')).toBe('true');
     fireEvent.click(startWith());
     expect(putOn).toHaveBeenCalledTimes(1);
@@ -348,6 +358,73 @@ describe('the double tap', () => {
     fireEvent.click(goBack());
     expect(held(start())).toBe(false);
     expect(fireEvent.keyDown(start(), { key: 'Enter' })).toBe(true);
+  });
+});
+
+describe('🔴 a slow second tap: Start does nothing until this list is ticked', () => {
+  const says = () =>
+    within(dialog())
+      .getAllByRole('status')
+      .filter((s) => s.textContent === WEIGHTS_CHECK_COPY.tickFirst).length;
+
+  it('taps on Start past the grace send nothing; each says to tick the box, and focus stays', async () => {
+    const { putOn } = page([CHECK]);
+    await askedFor(adult.name);
+    expect(startWith().getAttribute('aria-disabled')).toBe('true');
+    expect(says()).toBe(0);
+    for (let tap = 0; tap < 3; tap++) {
+      pass();
+      fireEvent.click(startWith());
+      expect(says()).toBe(1);
+    }
+    expect(putOn).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(title());
+    // The line is there before the tap and after the tick, so it never moves the buttons.
+    const line = () => within(dialog()).getAllByText(WEIGHTS_CHECK_COPY.tickFirst);
+    confirm();
+    expect(says()).toBe(0);
+    expect(line()).toHaveLength(1);
+    expect(startWith().getAttribute('aria-disabled')).toBeNull();
+    fireEvent.click(box());
+    fireEvent.click(startWith());
+    expect(putOn).toHaveBeenCalledTimes(1);
+  });
+
+  it('a changed list is not ticked, whatever was ticked before', async () => {
+    const { putOn } = page([CHECK, answer({ ...bench, value: 45 }, goblet)]);
+    await askedFor(adult.name);
+    confirm();
+    fireEvent.click(startWith());
+    await waitFor(() => expect(dialog().textContent).toContain(WEIGHTS_CHECK_COPY.changedSince));
+    expect(box().checked).toBe(false);
+    for (let tap = 0; tap < 3; tap++) {
+      pass();
+      fireEvent.click(startWith());
+    }
+    expect(putOn).toHaveBeenCalledTimes(2);
+  });
+
+  it('Go back forgets the tick', async () => {
+    page([CHECK, CHECK]);
+    await askedFor(adult.name);
+    confirm();
+    fireEvent.click(goBack());
+    pass();
+    fireEvent.click(start());
+    await waitFor(() => expect(onCheck()).toBe(true));
+    expect(box().checked).toBe(false);
+  });
+
+  it('a tick inside the grace, or while sending, does nothing', async () => {
+    page([CHECK, new Promise<PutOnResult>(() => {})]);
+    await askedFor(adult.name);
+    fireEvent.click(box());
+    expect(box().checked).toBe(false);
+    confirm();
+    fireEvent.click(startWith());
+    expect(box().getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(box());
+    expect(box().checked).toBe(true);
   });
 });
 
@@ -473,7 +550,7 @@ describe('the picks outlive a check, so changing a weight costs none of them', (
     let settle!: (r: PutOnResult) => void;
     page([CHECK, new Promise<PutOnResult>((r) => (settle = r))], two);
     await askedFor(adult.name);
-    pass();
+    confirm();
     fireEvent.click(startWith());
     fireEvent.click(button('Close'));
     await act(async () => settle({ ok: true }));

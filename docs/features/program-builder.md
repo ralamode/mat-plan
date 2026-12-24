@@ -416,7 +416,11 @@ flowchart LR
       shows the weights in place of the form**, never a second dialog. Far above an athlete's last
       comes first, then nothing to compare with; one weight can be in both, each with its own
       athletes. "Start with these weights" sends back exactly what was shown (`keptProgramWeight`);
-      a different answer shows the new list with "Changed" beside what differs. Go back and Escape
+      a different answer shows the new list with "Changed" beside what differs.
+      🔴 **Start does nothing until this list is ticked** (`WeightsConfirm`, last in the body; held by
+      the answer's key, so a new list is unticked): a slow second tap, past the grace, lands on Start.
+      A tick, or a tap on the inactive Start, must move nothing on the screen, or one point could meet
+      the box and then an active Start; the e2e walk holds both. Go back and Escape
       return to the form, focus on Start, and forget what was shown, so the next Start asks afresh.
       The grace (invariant 22's hook) covers both buttons, and Start after Go back.
     - 🔴 **Once a check has shown, the picks outlive every close** (`put-on-picks.ts`), Cancel and a
