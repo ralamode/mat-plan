@@ -3597,6 +3597,7 @@
       }
       /* A second tap on the same ✓ within this time is the same tap. */
       const DOUBLE_TAP = 600;
+      const SLOW_TAP = 1200;
       let tapped = { id: '', t: 0 };
       const again_ = (id) => tapped.id === id && Date.now() - tapped.t < DOUBLE_TAP;
       /* What was tapped stays where it was on the screen, whatever its redraw changed above it. */
@@ -3995,8 +3996,10 @@
       let opener;
       let opened;
       let sheetTap = null;
+      let pageTap = null;
       function openSheet(q) {
         if (!P.sheet) opener = document.activeElement?.id;
+        pageTap = P.sheet || q.kind === 'leave' ? null : lastTap;
         sheetTap = lastTap;
         Object.assign(P, {
           sheet: q,
@@ -5275,9 +5278,18 @@
         document.addEventListener(
           type,
           (e) => {
-            if (Date.now() - changedAt >= DOUBLE_TAP) return;
+            /* The tap that opened a sheet, made twice slowly, doesn't press what the sheet put there.
+               A question is left out: what sits there is its safe answer. */
+            const again =
+              P?.sheet &&
+              pageTap === lastTap &&
+              e.target.closest?.('button, a') &&
+              sameSpot(e, pageTap) &&
+              e.timeStamp - pageTap.timeStamp < SLOW_TAP;
+            if (!again && Date.now() - changedAt >= DOUBLE_TAP) return;
             /* A row that only moved holds the same spot, so another set can be ticked straight away. */
             if (
+              !again &&
               spot_ &&
               (scrollY !== spot_[2] || Math.hypot(e.clientX - spot_[0], e.clientY - spot_[1]) > 24)
             )
