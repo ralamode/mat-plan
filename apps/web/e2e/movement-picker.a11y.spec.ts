@@ -269,3 +269,45 @@ test("the movement picker's states meet the a11y bar at 360px (P15)", async ({ p
     await check(page, 'new-item form');
   });
 });
+
+/** Text sizes and widths at which the search box is narrowest: large text, and a page zoomed in. */
+const NARROW_SEARCH = [
+  { name: '320px at 200% text', width: 320, rootText: '200%' },
+  { name: '360px at 200% text', width: NARROW_VIEWPORT.width, rootText: '200%' },
+  { name: '195 CSS px (390px zoomed to 200%)', width: 195, rootText: '' },
+] as const;
+
+test('the search box shows the whole of its placeholder at large text and zoom', async ({
+  page,
+}) => {
+  await page.goto(EDITOR);
+  await page.getByRole('button', { name: ITEM_PICKER_COPY.open, exact: true }).click();
+  const box = search(page);
+  await expect(box).toHaveAttribute('placeholder', ITEM_PICKER_COPY.searchPlaceholder);
+
+  /**
+   * Whether the box cuts `text`. A cut placeholder changes no measurement, so the text is typed in:
+   * the same font in the same room, beside the clear button Chromium keeps space for either way.
+   */
+  const cuts = async (text: string) => {
+    await box.fill(text);
+    return box.evaluate((el) => el.scrollWidth > el.clientWidth);
+  };
+
+  for (const size of NARROW_SEARCH) {
+    await page.setViewportSize({ width: size.width, height: NARROW_VIEWPORT.height });
+    await page.evaluate((text) => {
+      document.documentElement.style.fontSize = text;
+    }, size.rootText);
+    // Control: the check sees a cut. This label was the day page's placeholder until it was cut here.
+    expect(await cuts(COPY.searchLabel), `${size.name}: the control`).toBe(true);
+    // One box in every mode: the builder's words, the day page's, and the mode that can also create.
+    for (const text of [
+      ITEM_PICKER_COPY.searchPlaceholder,
+      COPY.searchPlaceholder,
+      COPY.searchOrAddPlaceholder,
+    ]) {
+      expect(await cuts(text), `${size.name}: "${text}" is cut`).toBe(false);
+    }
+  }
+});

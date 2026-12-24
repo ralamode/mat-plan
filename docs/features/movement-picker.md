@@ -198,7 +198,9 @@ path and **creating** the deliberate one.
     - **The search field has no minimum width** (`min-w-0 flex-1 basis-48`): `basis-48` puts Filters
       on a line of its own when the row has no room, and the field then shrinks to the sheet. A
       `min-w-48` floor (12rem, 384px at 200% text) made the sheet 416px wide on a 320px or 390px
-      phone (Beta 1 L1-7, proved by `e2e/day-page.spec.ts`'s Add an extra step).
+      phone (Beta 1 L1-7, proved by `e2e/day-page.spec.ts`'s Add an extra step). **So its placeholder stays
+      short**: it is the only visible label, and at 320px with 200% text the box holds about 180px
+      (Chromium keeps room for the clear button). The full words are the `sr-only` label's.
     - **e2e** (`e2e/movement-picker.a11y.spec.ts`): a kind (from the keyboard) and a family at
       360px, with Goblet squat's "How to" beside its name at 100% text; the filtered tree's
       headings; and the open Squats family at 200% text and at 195 CSS px: no text-bearing span
@@ -369,8 +371,8 @@ path and **creating** the deliberate one.
     extra", which stores a movement id and cannot make one, K9). A third arm of the props union
     (invariant 12): single mode, whose `onPick` takes only `{ kind: 'existing' }`, so the caller
     has no typed branch to write. `offersTyped` is false, so no "Use as typed" and no hint; the
-    footer is Close alone; the placeholder is the search's label (`COPY.searchLabel`), not the
-    invitation to type a new movement; and a query that finds nothing shows `COPY.statusNoMatches`
+    footer is Close alone; the placeholder is "Search" (`COPY.searchPlaceholder`), not the
+    typed mode's "Find or add"; and a query that finds nothing shows `COPY.statusNoMatches`
     as a line above All movements, because the status region is read aloud only and "Use as typed"
     is the only visible no-match sign elsewhere (UX P1-1, the prototype's "No item matches.").
     On a phone, Enter with nothing to pick puts the keyboard away even with nothing listed, so the
