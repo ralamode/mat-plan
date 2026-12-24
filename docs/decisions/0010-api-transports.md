@@ -57,7 +57,7 @@ action:
 | `logUnplannedSet`, `logActivity`                 | Row: the entry's `clientId`                     | The first result, while the row is unchanged ‡                                                               |
 | Amend, un-tick, delete, restore                  | As today                                        | As today                                                                                                     |
 | `setItemNote`                                    | Last, judged **before** `stale`                 | `ok`, while the note is still the one that save wrote. Changed since: `stale`                                |
-| `removeItemNote`                                 | State                                           | `ok`, while no note is there. A newer note there: `stale`                                                    |
+| `removeItemNote`                                 | State                                           | `ok`, while no note is there. Another note there: `stale`                                                    |
 | `replaceWorkout`; `cancelReplacement`            | Row; state                                      | The first result, while the row is unchanged ‡; `ok`                                                         |
 | `saveWorkout`, `saveRotation`                    | Last: `saveClientId`, judged **before** `stale` | `ok`, while the saved version is still the one that save wrote. Changed since: `stale`, with the saved draft |
 | A new workout's first save (`editVersion: null`) | Its `workoutClientId`, then `saveClientId`      | As the row above; never a second workout                                                                     |
@@ -73,8 +73,10 @@ action:
 
 - **Two people on one note** _(maintainer, 2026-12-24)_. Saving or removing a note sends the version the
   person saw, or says they saw none. If the note there now is a different one, or the one they saw is gone
-  when they save, nothing is written and the answer is `stale`. The page then reads the newer note, keeps
-  what was typed, and asks before replacing or removing it. This replaces "the last save wins" in the
+  when they save, nothing is written and the answer is `stale`. The page then shows the newer note, or
+  says it was removed, keeps what was typed in the open page only, and asks before replacing or removing
+  anything. The version is the note's own saved time, never its save id. A note hidden with its session is
+  not gone: removing it erases it, and no restore brings it back. This replaces "the last save wins" in the
   spec's Delta 1, item 12; the spec takes the change in its own pull request.
 - **The order inside a write:** signed in, in the household, allowed by role, the target found in the
   caller's own group, **a repeat**, confirmed, then the state checks. One exception: a repeat of leaving,
@@ -95,7 +97,8 @@ minutes.
   again, and a change to an excusal is judged as a new one. A workout, a rotation or a note is not: the
   version sent no longer matches, so the answer is `stale`. One case the version alone
   does not catch: a note saved where there was none, and removed by someone since. That repeat is refused
-  too, never written again; [ADR 0008](./0008-deletion.md) (Amendment 3, point 7) leaves how to S3's plan.
+  too, never written again; [ADR 0008](./0008-deletion.md) (Amendment 3, point 7) leaves how to
+  S3's plan, and F0's PR 8 settles what it answers before the shape is frozen.
 - **‡ Still owed, by the F0 PR that writes each shape, before it is frozen:** what a repeat of
   `addForgottenSets`, `logUnplannedSet`, `logActivity`, `replaceWorkout` or `excuseDays` answers
   when its row was corrected, hidden, cancelled or revoked since. The spec says how the repeat is
