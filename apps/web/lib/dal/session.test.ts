@@ -1,8 +1,10 @@
+import { createHmac } from 'node:crypto';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MAX_HOUSEHOLD_ATHLETES } from '@mat-plan/shared';
 
-import { E2E_HOUSEHOLD_ATHLETES, SIGN_IN_PATH } from '@/lib/constants';
+import { E2E_HOUSEHOLD_ATHLETES, RECENT_SIGN_IN_MINUTES, SIGN_IN_PATH } from '@/lib/constants';
 
 /**
  * AUTH-1 1c-1 — the principal's FAIL-CLOSED contract, which is the whole reason this module lands
@@ -46,7 +48,7 @@ vi.mock('react', async (orig) => ({
   cache: <T>(fn: T) => fn,
 }));
 
-const { getCurrentUser, sessionUserOrNull, requireSession, householdAthleteCap } =
+const { getCurrentUser, sessionUserOrNull, requireSession, hasRecentSignIn, householdAthleteCap } =
   await import('./session');
 
 describe('getCurrentUser — fails closed, three ways (AUTH-1 1c-1)', () => {
@@ -201,6 +203,145 @@ describe('getCurrentUser — the test session bypass (AUTH-1 1c-3a)', () => {
     auth.mockResolvedValue({ userId: null });
 
     expect(await getCurrentUser()).toBeNull();
+  });
+});
+
+/**
+ * JOIN-1 — was this session signed in recently?
+ *
+ * 🔴 **Clerk's own code answers here, from token claims, not a stubbed `has`.** The real `getAuth`
+ * decodes a session token the way `auth()` does, so these cases break if a Clerk update renames the
+ * age claim (`fva`), changes its shape or changes what a level means. Clerk labels the option a beta.
+ */
+const { getAuth } =
+  await vi.importActual<typeof import('@clerk/nextjs/server')>('@clerk/nextjs/server');
+
+/** `auth()` answers for a signed-in session whose token carries these claims. */
+function signedInWith(claims: object) {
+  const secretKey = 'sk_test_not_a_real_key';
+  const part = (value: object | string) =>
+    Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)).toString('base64url');
+  const token = [
+    part({ alg: 'RS256', typ: 'JWT' }),
+    part({ sid: 'sess_abc', sub: 'user_abc', sts: 'active', ...claims }),
+    part('signature'),
+  ].join('.');
+  // The headers `clerkMiddleware()` hands on once it has verified a token.
+  const headers = new Headers({
+    'x-clerk-auth-status': 'signed-in',
+    'x-clerk-auth-token': token,
+    'x-clerk-auth-signature': createHmac('sha1', secretKey).update(token).digest('hex'),
+  });
+  auth.mockResolvedValue(getAuth({ headers } as Parameters<typeof getAuth>[0], { secretKey }));
+}
+
+describe('hasRecentSignIn — true only on proof of a recent sign-in (JOIN-1)', () => {
+  beforeEach(() => {
+    auth.mockReset();
+    clerkIsConfigured.mockReset();
+    clerkIsConfigured.mockReturnValue(true);
+    sessionBypassUserId.mockReset();
+    sessionBypassUserId.mockReturnValue(null);
+  });
+
+  it('the window is ten minutes', () => {
+    // The one deliberate pin of the value: `docs/plans/beta1-join.md` J5.
+    expect(RECENT_SIGN_IN_MINUTES).toBe(10);
+  });
+
+  // `fva` is [first factor's age, second factor's age] in minutes; -1 means "never verified".
+  it.each([
+    ['just signed in', [0, -1], true],
+    ['half a minute ago, if Clerk ever sends a fraction', [0.5, -1], true],
+    ['nine minutes ago', [9, -1], true],
+    ['ten minutes ago', [10, -1], false],
+    ['yesterday', [1440, -1], false],
+    ['a second factor, both fresh', [0, 0], true],
+    ['a fresh second factor on an old sign-in', [1440, 0], true],
+    ['🔴 a fresh sign-in whose second factor is old', [0, 11], false],
+    ['neither factor ever verified', [-1, -1], false],
+  ])('%s: %j → %s', async (_name, fva, expected) => {
+    signedInWith({ fva });
+    expect(await hasRecentSignIn()).toBe(expected);
+  });
+
+  it.each([
+    ['absent', {}],
+    ['null', { fva: null }],
+    ['a string', { fva: '0,-1' }],
+    ['one number', { fva: [0] }],
+    ['three numbers', { fva: [0, -1, 0] }],
+    ['not numbers', { fva: ['0', '-1'] }],
+    ['a negative age', { fva: [-5, -1] }],
+  ])('🔴 the age claim is %s → false', async (_name, claims) => {
+    signedInWith(claims);
+    expect(await hasRecentSignIn()).toBe(false);
+  });
+
+  it('a caller may ask for a shorter window', async () => {
+    signedInWith({ fva: [4, -1] });
+    expect(await hasRecentSignIn(5)).toBe(true);
+    signedInWith({ fva: [5, -1] });
+    expect(await hasRecentSignIn(5)).toBe(false);
+  });
+
+  it.each([60, Infinity])('🔴 a caller cannot ask for a longer one: %s', async (minutes) => {
+    signedInWith({ fva: [RECENT_SIGN_IN_MINUTES, -1] });
+    expect(await hasRecentSignIn(minutes)).toBe(false);
+  });
+
+  it.each([0, -1, NaN])('a window that is no window at all is never met: %s', async (minutes) => {
+    signedInWith({ fva: [0, -1] });
+    expect(await hasRecentSignIn(minutes)).toBe(false);
+  });
+
+  it('🔴 an impersonated session is not a sign-in by that person', async () => {
+    signedInWith({ fva: [0, -1], act: { sub: 'user_support' } });
+    expect(await hasRecentSignIn()).toBe(false);
+  });
+
+  it('🔴 a session a Clerk Agent Task opened is not a sign-in by that person', async () => {
+    signedInWith({ fva: [0, -1], agt: { id: 'agent_abc', tsk: 'task_abc' } });
+    expect(await hasRecentSignIn()).toBe(false);
+  });
+
+  it('no session → false', async () => {
+    auth.mockResolvedValue({ userId: null, has: () => true });
+    expect(await hasRecentSignIn()).toBe(false);
+  });
+
+  it('no Clerk keys → false, and `auth()` is never called', async () => {
+    clerkIsConfigured.mockReturnValue(false);
+    expect(await hasRecentSignIn()).toBe(false);
+    expect(auth).not.toHaveBeenCalled();
+  });
+
+  it('🔴 `auth()` THREW → false', async () => {
+    auth.mockRejectedValue(new Error('clerkMiddleware() did not run on this request'));
+    expect(await hasRecentSignIn()).toBe(false);
+  });
+
+  it('🔴 the check itself threw → false', async () => {
+    auth.mockResolvedValue({
+      userId: 'user_abc',
+      has: () => {
+        throw new Error('unreadable claim');
+      },
+    });
+    expect(await hasRecentSignIn()).toBe(false);
+  });
+
+  it("Next's prerender-bailout is still RETHROWN", async () => {
+    auth.mockRejectedValue(
+      Object.assign(new Error('Dynamic server usage'), { digest: 'DYNAMIC_SERVER_USAGE' }),
+    );
+    await expect(hasRecentSignIn()).rejects.toThrow('Dynamic server usage');
+  });
+
+  it('the local-only test login counts as recent, and `auth()` is never called', async () => {
+    sessionBypassUserId.mockReturnValue('user_000000000000000000000000e2e');
+    expect(await hasRecentSignIn()).toBe(true);
+    expect(auth).not.toHaveBeenCalled();
   });
 });
 

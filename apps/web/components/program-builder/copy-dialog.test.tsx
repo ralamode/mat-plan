@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
 import {
   copyName,
+  MAX_DAY_SLOTS,
+  MONDAY_FIRST,
   PROGRAM_REFUSAL,
+  SLOT_LABEL_SUGGESTIONS,
   WORKOUT_NAME_MAX,
   type ProgramActions,
   type ProgramView,
+  type Weekday,
 } from '@mat-plan/shared';
 import { familyProgram, programsList } from '@mat-plan/shared/program/fixtures';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
@@ -23,6 +27,7 @@ import {
   copyTakenText,
   copyTitle,
   copyToLabel,
+  dayFullLabel,
   doubleText,
   targetPeopleText,
   thisProgramOption,
@@ -130,13 +135,77 @@ describe('Copy to a program (FAM-1 10b)', () => {
     fireEvent.click(day(1));
     const label = within(dialog()).getByLabelText(/^Label/) as HTMLInputElement;
     expect(label.value).toBe('After school');
-    // Enter copies from either field, so a phone's key must not read "done".
-    expect(name.getAttribute('enterkeyhint')).toBe('go');
+    // Enter moves on from Name and copies from the label, and a phone's key says which.
+    expect(name.getAttribute('enterkeyhint')).toBe('next');
     expect(label.getAttribute('enterkeyhint')).toBe('go');
     fireEvent.click(copyButton());
     expect(within(dialog()).getByText(copyTakenText(copyName(heavyA.name)))).toBeTruthy();
     expect(document.activeElement).toBe(name);
     expect(all.copyWorkout).not.toHaveBeenCalled();
+  });
+
+  describe('Enter copies only from the label', () => {
+    // jsdom does not submit a form on Enter, so each case reads whether the key's default (the
+    // browser's submit) was prevented: `fireEvent` answers false when it was.
+    const enter = (field: HTMLElement, init = {}) =>
+      fireEvent.keyDown(field, { key: 'Enter', ...init });
+    const nameField = () => within(dialog()).getByLabelText(/^Name/);
+    /** The dialog, copying into this program, with these days of its week full. */
+    function openHere(fullDays: readonly Weekday[] = []) {
+      const slot = MONDAY_FIRST.flatMap((d) => familyProgram.week[d])[0]!;
+      const week = { ...familyProgram.week };
+      for (const d of fullDays) week[d] = Array.from({ length: MAX_DAY_SLOTS }, () => slot);
+      const all = page({}, { ...familyProgram, week });
+      openCopy();
+      fireEvent.change(to(), { target: { value: familyProgram.programPublicId } });
+      nameField().focus();
+      return all;
+    }
+    const fullDay = (k: Weekday) =>
+      within(dialog()).getByRole('checkbox', { name: dayFullLabel(k) });
+
+    it('in Name it moves to the first day and does not submit', () => {
+      openHere();
+      expect(enter(nameField())).toBe(false);
+      expect(document.activeElement).toBe(day(1));
+    });
+
+    it('in Name it skips a full day; with every day full it stops on the first', () => {
+      openHere([1]);
+      enter(nameField());
+      expect(document.activeElement).toBe(day(2));
+      cleanup();
+      openHere(MONDAY_FIRST);
+      expect(enter(nameField())).toBe(false);
+      expect(document.activeElement).toBe(fullDay(1));
+    });
+
+    it.each([
+      ['a held key', { repeat: true }],
+      ['the end of a composition', { isComposing: true }],
+      ['the end of a composition in Safari', { keyCode: 229 }],
+    ])('in Name, %s neither moves nor submits', (_, init) => {
+      openHere();
+      expect(enter(nameField(), init)).toBe(false);
+      expect(document.activeElement).toBe(nameField());
+    });
+
+    it('on To, an open day or a full day it does nothing; in the label it submits', () => {
+      openHere([2]);
+      expect(enter(to())).toBe(false);
+      // Not the first day, so an Enter that moved to it would show.
+      fireEvent.click(day(3));
+      day(3).focus();
+      expect(enter(day(3))).toBe(false);
+      expect(document.activeElement).toBe(day(3));
+      expect(enter(fullDay(2))).toBe(false);
+      const label = within(dialog()).getByLabelText(/^Label/);
+      expect(enter(label)).toBe(true);
+      // Every other key, and Enter on a button (a suggested label), is left alone.
+      expect(fireEvent.keyDown(nameField(), { key: 'a' })).toBe(true);
+      const suggested = within(dialog()).getByRole('button', { name: SLOT_LABEL_SUGGESTIONS[0] });
+      expect(enter(suggested)).toBe(true);
+    });
   });
 
   it('into this program, the name typed is the one sent, and the bar names it', async () => {
