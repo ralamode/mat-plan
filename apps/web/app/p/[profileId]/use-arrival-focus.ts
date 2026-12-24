@@ -22,7 +22,9 @@ export function focusIsLost(): boolean {
  */
 export function nameStillRefused(state: ActionState, text: string): boolean {
   if ((state.fieldErrors?.name?.length ?? 0) === 0) return false;
-  return text === state.typed?.name || !athleteNameSchema.safeParse(text).success;
+  // No echo to compare with: keep showing it, as nothing says the text has changed.
+  if (!state.typed) return true;
+  return text === state.typed.name || !athleteNameSchema.safeParse(text).success;
 }
 
 /**

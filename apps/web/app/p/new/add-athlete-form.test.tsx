@@ -319,6 +319,16 @@ describe('AddAthleteForm (PROF-1 a-1u)', () => {
       type('Ada B');
       expect(shown()).toEqual(GONE);
     });
+
+    it('a refusal that does not echo the name is shown, and stays', async () => {
+      renderForm();
+      type('Ada');
+      await submitExpecting({ fieldErrors: { name: ['No.'] } });
+      expect(shown()).toEqual(['No.', 'true']);
+      expect(document.activeElement).toBe(nameField());
+      type('Ada B');
+      expect(shown()).toEqual(['No.', 'true']);
+    });
   });
 
   /**

@@ -676,6 +676,23 @@ describe('RenameForm — an answer that arrives before hydration (td-unhydrated-
       expect(shown()).toEqual(['', '']);
     });
 
+    it('a NAME error corrected before load, nothing focused: focus is not moved, and nothing is said', async () => {
+      const { container } = arriveWith(
+        answer({
+          fieldErrors: { name: [NAME_REQUIRED_MESSAGE] },
+          typed: { name: '   ', seenName: SHOWN },
+        }),
+      );
+      const c = inContainer(container);
+      c.nameField().value = 'Bea';
+      const focused: EventTarget[] = [];
+      container.addEventListener('focusin', (e) => focused.push(e.target!));
+      expect(await arrived.hydrate(container, ui())).toEqual([]);
+      expect(focused).toEqual([]);
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+      expect(c.region().textContent).toBe('');
+    });
+
     it('arrived STALE, then Save anyway answered duplicate: the form compares against the STORED name', async () => {
       // The `seenName` initializer takes the stale answer's stored name before the echo's. Seeded
       // from the echo instead (SHOWN), the plain Save after this duplicate would post the old shown
