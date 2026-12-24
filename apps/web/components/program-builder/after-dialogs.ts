@@ -20,7 +20,7 @@
  */
 
 const DIALOG = '[role="dialog"], [role="alertdialog"]';
-/** `hideOthers`' marker (the `aria-hidden` package's default `markerName`, which Radix uses). */
+/** `hideOthers`' marker (the default `markerName` in `@radix-ui/utils/aria-hidden`). */
 const HIDDEN = '[data-aria-hidden]';
 
 /**
