@@ -723,6 +723,9 @@ flowchart TD
   N -- "no, or same slug" --> U["update name and slug; ok"]
 ```
 
+Two answers are not drawn: `invalid`, for an input that does not parse, before the lock; and, when only
+the unique index sees the clash, `name_taken`, or `retry` if the other row is gone by then.
+
 ```mermaid
 erDiagram
   households ||--o{ profiles : "scopes"

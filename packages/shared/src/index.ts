@@ -55,3 +55,4 @@ export * from './programming';
 export * from './program';
 // MOV-1 (Beta 1 G1b PR 8.5): renaming an item a group made, its input and its answer.
 export * from './movement-rename';
+export * from './movement-rename-words';

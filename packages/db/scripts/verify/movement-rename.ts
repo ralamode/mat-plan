@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   ENTRY_UNIT_WITHOUT_QUANTITY,
   MOVEMENT_RENAME_REFUSAL,
+  movementNameKey,
   movementRenameResultSchema,
   movementSlug,
   newId,
@@ -109,6 +110,11 @@ async function verifyRename(): Promise<void> {
   await rolledBack(async (tx) => {
     const a = await household(tx, 'Verify rename A');
     const b = await household(tx, 'Verify rename B');
+    // B holds the slug A will rename to, spelled its own way, and first, so a check that forgot its
+    // group would meet B's row before A's.
+    const sameSlug = await item(tx, b.scope, 'garden HOP');
+    assert.equal(movementSlug('garden HOP'), movementSlug('Garden Hop'));
+    const beforeSameSlug = await stored(tx, sameSlug);
     const mine = await item(tx, a.scope, 'Garden Hopz');
     const theirs = await item(tx, b.scope, 'Porch Hold');
     const [library] = await tx
@@ -156,7 +162,11 @@ async function verifyRename(): Promise<void> {
       rename(tx, a.scope, mine, 'Garden Hopz', 'Garden Hop'),
     );
     const renamed = { ok: true, publicId: mine, name: 'Garden Hop', previousName: 'Garden Hopz' };
-    assert.deepEqual(first, renamed, 'MOV-1: a group renames its own item');
+    assert.deepEqual(
+      first,
+      renamed,
+      'MOV-1: a group renames its own item, whatever name another group’s item has',
+    );
     assert.ok(timeoutSet, 'MOV-1: the rename sets lock_timeout before it waits on a lock');
     const after = await stored(tx, mine);
     assert.deepEqual(
@@ -218,7 +228,12 @@ async function verifyRename(): Promise<void> {
     assert.deepEqual(
       await rename(tx, a.scope, live, 'Yard Weave', 'Garden Hop'),
       { ok: false, reason: MOVEMENT_RENAME_REFUSAL.name_taken, conflictName: 'Garden Hop' },
-      'MOV-1: a name only the unique index refuses is name_taken, never a throw',
+      'MOV-1: a name only the unique index refuses is name_taken, with the group’s own spelling',
+    );
+    assert.deepEqual(
+      await stored(tx, sameSlug),
+      beforeSameSlug,
+      'MOV-1: another group’s item with the same name is never written',
     );
     assert.equal((await stored(tx, live)).name, 'Yard Weave', 'MOV-1: …and writes nothing');
 
@@ -273,12 +288,18 @@ async function verifyNamesTaken(): Promise<void> {
 
     // A group's row already on a library movement's key, by a plural: "skip the check when it reads
     // as the same movement" would hand it the library's slug here.
-    const plural = `${press.name}s`;
+    const squat = LIBRARY.find((e) => e.slug === 'goblet_squat')!;
+    const plural = `${squat.name}s`;
     const shadow = await item(tx, scope, plural);
-    assert.notEqual(movementSlug(plural), press.slug, 'MOV-1: the plural has a slug of its own');
+    assert.equal(
+      movementNameKey(plural),
+      movementNameKey(squat.name),
+      'MOV-1: the plural reads as the library movement',
+    );
+    assert.notEqual(movementSlug(plural), squat.slug, 'MOV-1: the plural has a slug of its own');
     assert.deepEqual(
-      await rename(tx, scope, shadow, plural, press.name),
-      catalogName(press.name),
+      await rename(tx, scope, shadow, plural, squat.name),
+      catalogName(squat.name),
       'MOV-1: a plural of a library movement cannot take the library’s own slug',
     );
     assert.equal(

@@ -48,6 +48,13 @@ export {
   MOVE_REASONS,
 } from './program/schedule';
 export type { MoveReason } from './program/schedule';
+// Renaming an item a group made (MOV-1, PR 8.5): the words the rename screen routes an answer by.
+export {
+  MOVEMENT_RENAME_CONFLICTS,
+  MOVEMENT_RENAME_REFUSAL,
+  MOVEMENT_RENAME_REFUSALS,
+  MOVEMENT_SEEN_NAME_MAX,
+} from './movement-rename-words';
 
 /**
  * How many athletes one household may hold _(maintainer, 2026-11-09: **25**)_.

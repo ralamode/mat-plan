@@ -37,6 +37,7 @@ owns:
   - packages/db/scripts/verify/movement-rename.ts
   - packages/db/scripts/concurrency/movement-rename.ts
   - packages/shared/src/movement-rename.ts
+  - packages/shared/src/movement-rename-words.ts
   - packages/db/src/queries/live-sets.ts
   - packages/db/src/queries/last-bodyweight.ts
   # V1-22 chunk 2: the ONE renderer for the CSV's `prescribed` column, plus the live-match composer
@@ -860,7 +861,7 @@ flowchart is [architecture.md §4](../architecture.md)). What a change to it mus
 - **A library movement, another group's item and an unknown id are one answer**, `not_found`
   (`movementInHousehold`; mutation 1045).
 - **The name check is skipped only when the slug does not change.** Never when the "same movement" key
-  matches: the key drops a plural `s`, so a group's "Overhead Presses" could take the library's slug.
+  matches: the key drops a plural `s`, so a group's "Goblet Squats" could take the library's slug.
 - **`itemAlreadyNamed` and `newItem` must find the same item for a name.** `newItem` keeps its own two
   steps because it answers with the whole item; `db:verify` compares the two over every library name
   and alias.

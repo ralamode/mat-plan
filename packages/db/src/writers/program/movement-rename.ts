@@ -60,6 +60,7 @@ export async function renameHouseholdMovement(
   } catch (error) {
     if (!isUniqueViolationOn(error, MOVEMENT_HOUSEHOLD_SLUG_UNIQUE_INDEX)) throw error;
   }
+  // The holder can be a deleted item: its row keeps its slug, and the answer then carries its name.
   const [holder] = await exec
     .select({ name: schema.movements.name })
     .from(schema.movements)
