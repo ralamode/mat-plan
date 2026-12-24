@@ -239,7 +239,7 @@ route.
   optional key is additive, and a wrong one is a Delta to the spec with the contract owner's read. S1 uses
   group 1 within days, so its faults show first.
 - **F0 grows past eleven.** G1's grew from 11 to 16. The stop: at the fourteenth PR, the desk decides what
-  leaves F0. Groups 2 to 4 and the later prototype pages can each move into the slice that needs them.
+  leaves F0. Groups 2 to 4 can each move into the slice that needs them.
 - **Shapes sit unused for weeks.** S6 may start long after PR 9. That is the cost of slices that can run
   side by side. PR 9 comes late in the order for that reason.
 - **G1b's weights shapes slip.** Only PR 9 waits for them.
