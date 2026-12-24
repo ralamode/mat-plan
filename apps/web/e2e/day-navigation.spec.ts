@@ -20,7 +20,7 @@ import {
 import { formatDayLong, localWeekStartIso } from '../lib/date';
 
 import { expectLinkTargets, expectNoAxeViolations } from './a11y-checks';
-import { DESKTOP_VIEWPORT, NARROW_VIEWPORT } from './contexts';
+import { DESKTOP_VIEWPORT, holdNavigation, NARROW_VIEWPORT } from './contexts';
 
 import {
   bodyweightSection,
@@ -357,30 +357,7 @@ test.describe('the loading skeleton reserves the day nav the page lands with', (
     test(`${what}: the skeleton's header ends where the landed day nav ends`, async ({ page }) => {
       await page.goto(SEED_PROFILE_2_ROUTE, { waitUntil: 'networkidle' });
       const target = `${SEED_PROFILE_ROUTE}${query}`;
-      const isNavigation = (request: { url(): string; headers(): Record<string, string> }) => {
-        const headers = request.headers();
-        return (
-          new URL(request.url()).pathname === SEED_PROFILE_ROUTE &&
-          'rsc' in headers &&
-          !('next-router-prefetch' in headers)
-        );
-      };
-      let release = () => {};
-      const released = new Promise<void>((resolve) => (release = resolve));
-      let markHeld = () => {};
-      const held = new Promise<void>((resolve) => (markHeld = resolve));
-      let holding = false;
-      await page.route(
-        (url) => url.pathname === SEED_PROFILE_ROUTE,
-        async (route) => {
-          if (!holding && isNavigation(route.request())) {
-            holding = true;
-            markHeld();
-            await released;
-          }
-          await route.continue();
-        },
-      );
+      const { held, release } = await holdNavigation(page, SEED_PROFILE_ROUTE);
 
       let skeletonBottom: number;
       try {
