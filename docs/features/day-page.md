@@ -605,11 +605,15 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       and 1280px. Per state: no sideways scroll, each set table inside its card's content box, each
       cell holding its content (a zero-width cell only with screen-reader-only text), each control
       44px wide and tall, and at 200% nothing past a card's edge. It asserts the layout each size
-      gets ("Set N" lines only at 320px with 200% text), types the widest values into every field
-      (a typed-over Change field included) and into Add an extra's sheet, and runs a failed ✓,
-      Remove then Undo, and a closed day with `1012.5` written into its logged cells (a CSS
-      capacity probe: no reachable closed day holds one; board day-page-11). ⚠️ Not reached: the
-      line after a move (no Move day control on the preview until the move integration).
+      gets ("Previous:" lines at both 200% sizes, "Set N" lines only at 320px with 200% text, and
+      neither at 100%), types the widest values into every field (a typed-over Change field
+      included) and into Add an extra's sheet, asserting each still holds its value before it
+      measures, and runs a failed ✓, Remove then Undo, and a closed day with `1012.5` written into
+      its logged cells, one with the other weight unit's code (`1012.5 lb`) (a CSS probe: no reachable
+      closed day holds one; board day-page-11), re-counted after the measurement. Its taps repeat
+      until their effect shows (a tap before hydration does nothing), and a step that hangs fails
+      after 15s, so the other states are still reported. ⚠️ Not reached: the line after a move (no
+      Move day control on the preview until the move integration).
     - **A copied set's "as set n"** (invariant 32) is its own `text-xs` line under the logged reps,
       breaking only after "as": the reps column's content is 52px (`w-14` less `px-0.5`), or
       2.9rem at `compact:`, and "as set 12" at 12px Geist is about 56px, wider than either. The
