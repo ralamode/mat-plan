@@ -847,8 +847,8 @@ The G1 spec, signed off on 2026-11-30, re-cut all of it, so the list is gone;
 - **When:** the chart above.
 
 **Gate 2, 3 to 5 groups, is specified** in [its own spec](../specs/beta-1-g2-three-to-five-groups.md), approved at 103 to 130 PRs
-_(maintainer, 2026-12-23)_ and not built. ⚠️ _Changed 2026-12-24 (maintainer):_ the two weeks of use are the maintainer's own
-household's, and they run beside G2's build instead of before it. The maintainer still reads the
+_(maintainer, 2026-12-23)_, now 110 to 134 with S1 planned at 20, and not built.
+⚠️ _Changed 2026-12-24 (maintainer):_ the two weeks of use are the maintainer's own household's, and they run beside G2's build instead of before it. The maintainer still reads the
 feedback before widening.
 
 **What the old list named, and where it is now:**
@@ -1163,7 +1163,7 @@ reason. Sequencing changes nothing but the order book.
 
 #### G2
 
-**[G2's spec](../specs/beta-1-g2-three-to-five-groups.md) is approved as sized, 103 to 130 PRs** _(maintainer, 2026-12-23)_. It holds the
+**[G2's spec](../specs/beta-1-g2-three-to-five-groups.md) is approved as sized, 103 to 130 PRs** _(maintainer, 2026-12-23)_, now 110 to 134 with S1 planned at 20. It holds the
 order ([§ Chunks and order](../specs/beta-1-g2-three-to-five-groups.md#chunks-and-order)), who builds each part
 ([§ Lanes](../specs/beta-1-g2-three-to-five-groups.md#lanes)) and the size ([§ Sizing](../specs/beta-1-g2-three-to-five-groups.md#sizing)), so none of them is
 repeated here. It replaces the provisional order this section held. What matters to the lanes above:
