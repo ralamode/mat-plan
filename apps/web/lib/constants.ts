@@ -845,7 +845,8 @@ export const BODYWEIGHT_COPY = {
   logged: LOGGED_SR_LABEL,
   /**
    * The muted hint over the unlogged row (plan W10): `Last time 72.5 lb`, with the day when it was not
-   * yesterday (`· Tue`, or `· Nov 3` from a week back). Never a placeholder or a prefill.
+   * yesterday (`· Tue`, `· Nov 3` from a week back, `· Nov 3, 2025` from 300 days back). Never a
+   * placeholder or a prefill.
    */
   lastTime: (value: string, when: string | null) =>
     when ? `${LAST_TIME_PREFIX} ${value} · ${when}` : `${LAST_TIME_PREFIX} ${value}`,

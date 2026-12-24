@@ -61,13 +61,16 @@ export function Callout({
       // the two together double-announce.
       role="group"
       aria-labelledby={messageId}
-      // `scroll-mt-4` so focusing it does not jam against the viewport edge.
+      // `scroll-mt-4` and `scroll-mb-4` so a scroll to it stops 16px short of either viewport edge,
+      // where its focus ring (3px) and forced colours' outline (3px at a 2px offset, `globals.css`)
+      // would be clipped. Chromium's plain `focus()` honours them too: a callout already within 16px
+      // of the bottom edge moves up by the difference.
       // `outline-none` + `focus-visible:ring-3` is this repo's idiom (`INPUT_CLASS` is the same
       // pair): the browser's default outline is suppressed and replaced by a ring that only shows
       // for keyboard focus. ⚠️ The ring matters here even though the focus move is programmatic —
       // the sentinel means an Enter press re-focuses this container, and for that user it really is
       // where focus lives.
-      className="border-input focus-visible:ring-ring flex scroll-mt-4 flex-col gap-3 rounded-lg border p-4 outline-none focus-visible:ring-3"
+      className="border-input focus-visible:ring-ring flex scroll-mt-4 scroll-mb-4 flex-col gap-3 rounded-lg border p-4 outline-none focus-visible:ring-3"
     >
       <div className="flex gap-2.5">
         <span aria-hidden="true" className="text-base leading-6">

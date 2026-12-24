@@ -1,7 +1,7 @@
 # ADR 0007 — The scheduling model
 
-**Status:** **Accepted** with Amendments 1 and 2, signed by the maintainer by merging PR #402 (2026-11-14); **Amendment 3** proposed by the FAM-1 plan (d2) and signed by merging it; **Amendment 4** signed by the maintainer on 2026-11-16; **Amendment 6** proposed by BETA1-G1 chunk 0 and not signed until its signature line is filled in ·
-**Date:** 2026-10-07, amended 2026-11-13, 2026-11-14, 2026-11-15, 2026-11-16, 2026-11-18 and 2026-11-30 · **Scope:** Beta 0's last milestone (FAM-1) and later ·
+**Status:** **Accepted** with Amendments 1 and 2, signed by the maintainer by merging PR #402 (2026-11-14); **Amendment 3** proposed by the FAM-1 plan (d2) and signed by merging it; **Amendment 4** signed by the maintainer on 2026-11-16; **Amendment 5** decided by the maintainer on 2026-11-18; **Amendment 6** proposed by BETA1-G1 chunk 0 and signed by the maintainer by merging PR #866 (2026-12-01); **Amendment 7** proposed by BETA1-G2 chunk F0 and signed by the maintainer by merging PR #1206 (2026-12-24) ·
+**Date:** 2026-10-07, amended 2026-11-13, 2026-11-14, 2026-11-15, 2026-11-16, 2026-11-18, 2026-11-30 and 2026-12-23 · **Scope:** Beta 0's last milestone (FAM-1) and later ·
 **Continues:** [ADR 0005](./0005-programming-model.md), whose "What this does not settle" is this
 document's charter · **Relates:** [ADR 0002](./0002-calisthenics-ramp-targets.md) (the one
 materialized-plan table this repo already has)
@@ -26,6 +26,7 @@ Decided by the maintainer in the
   other mode, and a block has one or the other.
 - **Decision 2: unchanged** for rotation. The resolver's contract becomes an **ordered list** of the
   workouts due on a date (empty on a rest day). Rotation yields a list of one.
+  ⚠️ _Amendment 7 (point 1) moves the rotation's anchor onto the assignment and counts scheduled days._
 - **Decision 3, the `workouts` arc: re-priced, and now the path.** The cap on workouts goes (R1), so
   workouts need real identity: `prescriptions` key on `workout_id`. Two of the five named costs
   existed only for the export (the slug grammar and the export's `DAY_ROLES` gate), and they fall
@@ -34,6 +35,7 @@ Decided by the maintainer in the
   time, never a live join to an editable name.
 - **Decision 5: unchanged.** Dueness stays derived, and the recorded verdict judges the day's ordered
   list.
+  ⚠️ _Amendment 7 (points 3 and 4) changes when a verdict is recorded and what it judges._
 
 ### Amendment 2 (2026-11-14): what FAM-1 needs, authorized
 
@@ -473,6 +475,9 @@ weekdays.
 - **Who calls it:** the resolver, the ✓, un-tick and amend checks, and `isScheduledOn`, which gains
   the profile. A re-tick is checked as a ✓ is, because it puts a logged set back on that day.
 
+⚠️ _Amendment 7 (point 2) adds two branches: a rotation, inside the regular branch, and a live
+replacement. `workoutDueOn` stays the one function._
+
 **5. A later edit never invalidates a logged destination.** Once a set is logged on a move's
 destination:
 
@@ -506,6 +511,8 @@ live or hidden.
   before it.
 - **A program edit is outside the domain,** because it belongs to no one athlete. Point 5 is what
   makes that safe: a set that landed stays valid.
+  ⚠️ _Superseded by Amendment 7 (point 5): a program edit locks the program, then the athletes whose
+  days it must capture._
 
 **7. The way back is the same write, sent again. No schedule change has an Undo.**
 
@@ -542,6 +549,8 @@ and no mechanism:**
 - **A move is not itself an excusal record,** with a reason or without one. _(maintainer,
   2026-12-01): a move isn't an excuse; the day it left has nothing due, which is neutral._ How move
   facts feed a verdict is `MOT-1`'s decision.
+  ⚠️ _Amendment 7 (point 4): that day is neutral under the schedule-based policy only. Amendment 7
+  (point 3) is the settle mechanism this point leaves to `MOT-1`._
 - **Left to `MOT-1`, with the streak policy:** when a day's due set is snapshotted, and whether the
   outcome is settled later, or settled and then replaced, keeping a trace.
 - **Why no number is fixed here:** settling every day late would leave its due set open to a
@@ -565,13 +574,200 @@ it, or onto a later day, and completed there.
   effective days. G2 never recomputes them from a newly stored zone.
 
 **What this amendment does not decide:** `MOT-1`'s settle mechanism, and how move facts feed a
-verdict; whether moves join the export (they stay out of G1's, and that is decided under `MOT-1`
+verdict (⚠️ _both decided by Amendment 7, points 3 and 4_); whether moves join the export (they stay out of G1's, and that is decided under `MOT-1`
 before streaks ship); the rules a later out-of-order transport needs, which are ADR 0010's; a
 stored time zone; the outcome of the probe in point 1.
 
-**Signature.** Not signed yet. The maintainer signs by filling in this line:
+**Signature.**
 
 _Signed: the maintainer, 2026-12-01 (by merging PR #866)._
+
+### Amendment 7 (2026-12-23): rotation by scheduled days, capture and settle, and two more branches of due
+
+Proposed by [BETA1-G2](../plan.md#beta1-g2) chunk F0, as PR 1 of
+[its plan](../plans/beta1-g2-f0-contract.md). It records as rules of this model what the approved spec
+decides in [§ The streak contract](../specs/beta-1-g2-three-to-five-groups.md#the-streak-contract),
+[§ Rotation](../specs/beta-1-g2-three-to-five-groups.md#rotation) and
+[Delta 1](../specs/beta-1-g2-three-to-five-groups.md#delta-1-2026-12-23-details-settled-before-the-freeze),
+with the maintainer's decisions there
+([D2, D4, D6, D11 and D24](../specs/beta-1-g2-three-to-five-groups.md#decisions-already-made)). It says
+nothing the spec does not. The spec keeps the detail: each constant's value, the verdict's ten lines,
+the shapes and refusal words, and the cases (`ST…`, `PG…`, the vectors). Nothing is stored by this
+amendment. The tables are G2's slices', each with its own plan.
+
+It changes **decision 2**, **decision 5** and the 2026-11-14 notes under it, and Amendment 6's
+**points 4, 6 and 8**. Each carries a ⚠️ pointer here. **Where this amendment and an earlier one
+disagree, this one wins**, as an amendment wins over the body. Below, W is a workout, D a day, and an
+**ended day** is one before the athlete's today.
+
+**1. Rotation counts scheduled days, from a dated place per assignment** _(maintainer, 2026-12-16,
+D11)_. It replaces decision 2's single anchor indexed by calendar days, and the 2026-09-24 override
+that decision kept.
+
+- **A program is `fixed_week` or `rotation`.** `fixed_week` is Amendment 1's week template and stays
+  the default. A rotation is an ordered list of **slots**. A slot has its own id and names a workout of
+  the same program, so one workout may fill several slots.
+- **The place belongs to the assignment, not the block.** An **anchor** is a dated row
+  `(assignment, from day, slot)`. A day uses the newest anchor on or before it. Its slot is the
+  anchor's, moved on by the number of days in between that the athlete's dated weekday rows
+  (Amendment 6, point 1) cover, wrapping round. So a day the athlete is not on the program no longer
+  moves the rotation on, and athletes on one program may be on different workouts. Every screen names
+  the athlete's own.
+- **Nothing an athlete does moves it.** Skips, moves, excusals, extras and replacements are not inputs.
+  It counts scheduled days, never completed ones, so it is not the session-indexed rotation decision 2
+  set aside.
+- **A new assignment** starts at the first slot, or at one the person picks. A `fixed_week` program
+  switched to `rotation` anchors each of its assignments at the first slot.
+- **An edit never changes what a past day had,** which is ADR 0005 decision 7's "stable list". Changing
+  the athlete's weekdays or the list writes a new anchor on the first scheduled day with nothing logged.
+  It takes the slot after the latest one already due, started or moved, so a workout moved out of the
+  old week is not asked for twice; if that slot was removed, the next surviving one in the old order. A
+  today with anything logged keeps its slot: the same write first anchors today on the slot it had. A
+  removed slot keeps its row while an anchor names it.
+- **An empty list schedules nothing,** and saving one is refused as `invalid`.
+- **Two slots with the same workout, or two assignments, are two occurrences.** Amendment 6's
+  occurrence key is unchanged. After a list or weekday edit, a pending move whose first due day no
+  longer matches keeps its destination, as for any program edit; moving it home answers `not_scheduled`.
+- **There is no second resolver.** Rotation is a new branch of `regularlyDueOn`, fed by
+  `ScheduleFacts`. The day page, the writers, previews, capture and the export all call `occurrencesOn`.
+
+**2. Due gains two branches, and stays one function** (Amendment 6, point 4). `workoutDueOn` is still
+the one eligibility function that the resolver and every ✓, un-tick and amend check call. Its regular
+branch now also reads a rotation (point 1). That is the first new branch. The second is its own:
+
+- **The replacement branch:** a live replacement names W for this athlete on D. So a ✓ on a
+  replacement's rows is accepted.
+- **A replacement** is picked for today or yesterday, with any live workout of the group, from a
+  program the athlete is on or not. It is due for that athlete on that day only. The original stays on
+  the day, marked. While the replacement counts, the original's own rows take no ✓ and answer
+  `program_changed`; once it no longer counts, by a cancel or otherwise, they take one again. A replaced
+  workout cannot be moved, and a moved one can be replaced where it now is. `replaceWorkout` answers
+  `already_on_day` when the workout it picks is on that day in any way.
+- **Until its day is captured** (point 3), a replacement counts only while its workout and its program
+  have not been removed and the assignment it replaces still covers the day, as a move does under
+  Amendment 6, point 4. Archiving is not removing. **Once its day is captured, the captured rows
+  stand,** whatever is removed later, because that edit captured the day first.
+- **A replacement with a set logged** stands as a logged destination does under Amendment 6, point 5:
+  if its workout is then removed, the set and the replacement stay readable, and its other rows take no
+  more ✓.
+
+**3. An ended day is captured, and settled later** (decision 5; Amendment 6, point 8). This is the
+mechanism Amendment 6 left to `MOT-1`. Two facts are stored, at two times.
+
+- **Capture** freezes what an ended day asked for before anything can rewrite it: one row per athlete
+  and day, **even when nothing was due**, holding whether the day was recognized rest; and one row per
+  occurrence, taken when the first of its two days ends, holding its name, whether it counts, and every
+  prescribed row with its sets, measure and optional flag. A live replacement's workout is captured
+  under the occurrence it stands in for. **A replacement picked or cancelled for a day already captured
+  adds or removes those rows in its own write.** Captures begin the day a group's time zone is confirmed.
+- **A captured row is never updated** (`ON CONFLICT DO NOTHING`). Two writes change which rows a capture
+  holds: a replacement picked or cancelled for a captured day, above; and a move that leaves an
+  occurrence with neither of its days ended, which deletes that occurrence's capture, so it is captured
+  afresh when a day ends. Moves themselves are not captured. They stay live facts, applied over the
+  capture, until the day settles.
+- **From then on every consumer reads the capture,** never the program: the verdict, the day page of the day a workout was
+  moved to, Move day's list, History and the report. A set is accepted against a captured row even if a later edit
+  removed it from the program. Decision 5's snapshot is this capture.
+- **Settle** stores the final verdict, on a date that depends on the day's occurrences, not on a fixed
+  number of days: `settlesOn(day)` is the later of the day and the latest first due day of the
+  occurrences now on it, plus the longer of the missed-move and forgotten-work windows, plus one. A day
+  is **settled once that date has come, whether or not its row is stored yet,** and it never opens
+  again. That holds Amendment 6's invariant: no schedule write the windows allow can reach a settled
+  day.
+- **`bringUpToDate(tx, profile, today)`** stores what is due, oldest first: captures for ended days,
+  then verdicts for settled ones. It runs before the write in every program, week, rotation, counting,
+  optional and archive write; every schedule write (Put on, Take off, Change days, Move day, replace,
+  excuse, policy, zone, copy-and-switch); archiving or restoring an athlete, and removing a program,
+  workout or item on request; any log, correction, hide, restore or purge on a day older than
+  yesterday; and a nightly job, in bounded batches. This keeps decision 5's settle-before-edit.
+- **Logging today or yesterday never captures or settles,** so it cannot fail because of either. This
+  replaces decision 5's settle-on-write inside the athlete's next log. A fault on an older day refuses
+  that write with `retry` and is reported.
+- **Reads never write.** A page judges a day from its capture, or from the live program when it has
+  none, which is safe because no edit lands without capturing first.
+- **One guard holds the list.** One const names the tables and columns that feed a verdict, and a test
+  fails when a writer touches one without calling `bringUpToDate`. A second const names the only
+  exemptions, the writers that log today and yesterday, and each owes a test that it refuses an older
+  day.
+- **`settled` is the excusals' word only.** `excuseDays`, `changeExcusal` and `revokeExcusal` answer it.
+  Every other write that reaches a past day has a window that shuts before the day can settle, and keeps
+  the word it has: `closed_day` for a forgotten set, `out_of_window` for a move, a late set from an
+  offline client included. A settled day found behind an open window is a defect: the write rolls back,
+  answers `retry` and is reported. **A correction, a delete or a restore is never refused for age;** on a
+  settled day its success says so (`dayFinal`). Its rules are ADR 0008's Amendment 3.
+- **Repair** of a wrong settled verdict stays an operator correction, as decision 5 has it. It adds a
+  new revision beside the old row, with an audit row, and the calendar says the day was corrected.
+  There is no in-app control.
+
+**4. What the 2026-11-14 notes become.** The verdict is one pure function, `judgeDay`, in
+`packages/shared/src/streak/`, with golden vectors. Each athlete has one of two policies, schedule-based
+(the default) or daily activity _(D4)_. Three of the notes under decision 5 change:
+
+- **"A day with no counting workout due is neutral"** becomes: a day on no program with no activity is
+  **missed**, under both policies _(D24)_. Under the schedule-based policy, recognized rest (a day
+  with no counting workout regularly due, for an athlete on at least one program that schedules one on some day) is
+  not missed: it is neutral, or earned if there was activity.
+- **"An adult excuses their own day and a parent a child's"** becomes: only an owner of the group
+  excuses a day _(D2)_.
+- **"Consider a fixed reason category with optional free text"** becomes: one of five reasons, no free
+  text and no health category, seen only by owners _(D6)_. Decision 5's "a reason is required", which
+  Amendment 6 kept, stands as one of the five.
+
+Amendment 6 point 8's **"the day a workout was moved off is neutral" now holds under the
+schedule-based policy only.** A move is still not an excuse _(D5)_. The spec's
+[§ The verdict](../specs/beta-1-g2-three-to-five-groups.md#the-verdict) holds every line.
+
+**5. A program edit takes the lock domain** (Amendment 6, point 6). A program edit is no longer outside
+it, because it must capture the days of the athletes it changes. The order is the one `main` already
+keeps:
+
+1. the program, `FOR NO KEY UPDATE`;
+2. the athletes, in id order, archived ones included: everyone whose assignment to it covers an ended
+   day with no capture, counted from the day the group's zone was confirmed, and everyone with a live
+   replacement that uses one of its workouts on such a day. Put on needs the program's lock, so nobody
+   can be added meanwhile;
+3. capture and settle, then the write.
+
+- **An athlete-only write starts at 2.** Amendment 6's two modes stand: a schedule write takes the
+  profile row exclusively, and a logging write takes it `FOR SHARE`.
+- **A zone change for the household** locks every athlete with no zone of their own, archived ones
+  included, in id order, and brings each up to date before it is stored.
+- **A membership write** takes the household, then the membership, and no athlete.
+- **Each sets the lock timeout and answers `retry`.** The settled check is its own statement after the
+  lock, every time. The athlete's today is read inside the lock; if a day at or after it is already
+  captured, the action takes the day again and runs once more.
+
+**6. Twelve cases, settled here,** which G2's program slice turns into tests:
+
+| Case                                                                                                                | Answer                                                                   |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------ |
+| A replacement from a program the athlete is not on                                                                  | Accepted. Due for that athlete on that day only                          |
+| Its workout is removed from its program with no set logged, and the day is not captured yet                         | The original is owed again                                               |
+| The same, once the day is captured                                                                                  | The captured replacement stands                                          |
+| Its program is archived                                                                                             | It stands                                                                |
+| A move puts workout W on a day where W already stands in for another                                                | `already_on_day`                                                         |
+| A program edit or a change of days makes W due on a day where W already stands in                                   | The day lists W once; its sets count for both                            |
+| A rotation holds W twice, and Wednesday's W is moved to Friday, whose own slot is W                                 | `already_on_day`                                                         |
+| ✓ on the original's own row while a replacement counts                                                              | `program_changed`; cancel the replacement first                          |
+| Its workout is removed from its program with a set already logged                                                   | The set and the replacement stand, and its other rows take no more ✓     |
+| A workout is moved past what becomes the last day, by Take off or by archiving, even if put on again on a later day | It is owed nowhere, and the old day stays neutral                        |
+| The same, and the athlete is put on again the same day                                                              | The assignment is reopened, and the moved workout is owed on its new day |
+| The same, but the start was dated today, so Take off removed it                                                     | A new assignment; the workout is due on its home day                     |
+
+The last three follow from Amendments 4 and 6, with archiving a program ending its assignments as
+Take off does. "Neutral" there is under the schedule-based policy, as point 4 has it.
+
+**What this amendment does not decide:** the shapes, words and constants, which are the spec's and F0's
+shape PRs'; the athlete's day and the stored time zone (the spec's
+[§ The training day](../specs/beta-1-g2-three-to-five-groups.md#the-training-day), with AGENTS.md's
+Time rule changed in the PR that builds it); corrections and deletes at any age, which are
+[ADR 0008](./0008-deletion.md)'s Amendment 3 (F0 PR 6); what a replay answers, which is
+[ADR 0010](./0010-api-transports.md)'s Delta (F0 PR 7); a third program mode (`BLOCK-1`) and a swap
+inside a workout (`SWAP-1`), each additive later as the plan's gate records.
+
+**Signature.**
+
+_Signed: the maintainer, 2026-12-24 (by merging PR #1206)._
 
 ### Signature
 
@@ -581,7 +777,7 @@ may now be planned and built against them.
 **Amendment 4 was signed by the maintainer on 2026-11-16**, having read its three points as written
 above.
 
-**Amendment 6 carries its own signature line,** at its end.
+**Amendments 6 and 7 each carry their own signature line,** at their end.
 
 > **This is the second draft.** The first decided the same five questions and then **authorized five
 > new tables and a `DROP COLUMN` on live data** on the strength of them. A five-lens panel found that
@@ -719,6 +915,11 @@ one household can author."_ That editor drags a **mandatory UX panel** with it (
 rules). Both belong in SCHED-1's estimate.
 
 ### 2. Rotation becomes data as an ANCHOR plus an ORDERED LIST — on the BLOCK — and stays calendar-indexed
+
+⚠️ **Superseded by [Amendment 7](#amendment-7-2026-12-23-rotation-by-scheduled-days-capture-and-settle-and-two-more-branches-of-due) (point 1):** the place in a rotation is a dated anchor
+per assignment, moved on by the athlete's scheduled days, not one anchor on the block indexed by
+calendar days _(maintainer, 2026-12-16)_. The reasoning below is kept as written.
+`day-role-schedule.ts`, which it cites, was deleted in #725; `git show d725b4e8a:apps/web/lib/programming/day-role-schedule.ts` prints its last version.
 
 The A/B letter is computed today and stays computed. "Rotation as data" moves the **inputs** out of an
 app const: a `rotation_anchor_date` and ordered rows `(block, idx, workout)`. The resolver stays pure:
@@ -905,6 +1106,11 @@ day's due set. The frozen-verdict rule below is superseded only that far. Duenes
 workout (`workoutDueOn`, point 4), because a move can make one due on a day its weekday does not
 name.
 
+⚠️ **Amended by [Amendment 7](#amendment-7-2026-12-23-rotation-by-scheduled-days-capture-and-settle-and-two-more-branches-of-due) (points 3 and 4):** an ended day is captured, then
+settled on a date of its own. Logging today or yesterday never captures or settles, so the
+settle-on-write trigger below is replaced; settle-before-edit is kept, as `bringUpToDate`. Three of
+the 2026-11-14 notes at the end of this decision change.
+
 **A scheduled-but-not-yet-logged session gets no row.** Not today, not tomorrow, not for any future
 date. The plan is a function of (assignment, schedule, date) and stays one.
 
@@ -1002,7 +1208,8 @@ helper**, not six copies (the `resolveDeclaredDay` precedent — _"ONE seam shar
 writers"_, `declared-day.ts:12-18`); a **bounded** batch, because an athlete back after three weeks
 otherwise pays ~21 inserts on a log tap; a failure that is **swallowed with Sentry context**, never a
 typed field error and never a thrown `error.tsx`, because a failed verdict must not fail the athlete's
-log; and `revalidatePath('/p')` **as well as** the per-profile path — MOT-1's streak renders in both
+log (⚠️ _Amendment 7, point 3: a log today or yesterday never settles, and on an older day a fault
+refuses the write with `retry`_); and `revalidatePath('/p')` **as well as** the per-profile path — MOT-1's streak renders in both
 places (`docs/plan.md:1729-1740`) and all 13 existing `revalidatePath` calls target only
 `` `/p/${profile.id}` ``.
 
@@ -1016,6 +1223,8 @@ weigh-in gaps; ADR 0005's panel corrected a mis-cite of that exact line and it i
 
 ⚠️ **What the maintainer settled for MOT-1 (2026-11-14).** Recorded here, not authorized: every
 table and column below ships with MOT-1 (Beta 1), and adding them then is cheap.
+⚠️ _Amendment 7 (point 4) changes three of these: a day with nothing counting due, who excuses a
+day, and the reason category._
 
 - **Open question 1 is answered:** a day with **no counting workout due is neutral**.
 - **The rule:** every counting workout due that day must be done. **Done** means every prescribed row
@@ -1043,6 +1252,7 @@ is it transparent? MOT-1's constraint 1 only requires that it not **break** the 
 (`docs/plan.md:1742-1745`). Recommendation: **transparent** — neither breaks nor increments, so the
 number counts training days rather than calendar days. Cheap to decide late, but it must be decided
 before the first verdict row is written.
+⚠️ _Decided otherwise: Amendment 7, point 4 (D24)._
 
 ## What this ADR does not authorize
 
@@ -1188,6 +1398,11 @@ existing rows.
 
 ## Proofs owed, so a plan does not have to re-derive them
 
+⚠️ _[Amendment 7](#amendment-7-2026-12-23-rotation-by-scheduled-days-capture-and-settle-and-two-more-branches-of-due) changes three rows below: the `resolveDayRole` equivalence row no longer applies, because that
+function is deleted and point 1 is not calendar-indexed; the verdict boundary is `settlesOn` (point 3), not
+`WRITABLE_DAY_RADIUS`; and a repair adds a revision beside the old verdict row, so its key is not
+`(profile, date)` alone._
+
 Named here because AGENTS.md requires a `db:verify` section per DB chunk and the first draft named one.
 
 | What                            | Proof                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
@@ -1207,7 +1422,7 @@ does not assume otherwise.
 
 ## Open questions
 
-1. ✅ _Answered (decision 5's ⚠️ note): neutral._ **Does a nothing-due day extend the streak, or is it transparent?** Recommendation: transparent. The
+1. ✅ _Answered (decision 5's ⚠️ note): neutral; ⚠️ changed by Amendment 7, point 4 (D24)._ **Does a nothing-due day extend the streak, or is it transparent?** Recommendation: transparent. The
    maintainer's call, before the first verdict row is written.
 2. ✅ _Moot for FAM-1 (Amendment 2 §1)._ **Is the one-block→N read change's export resolution "one designated assignment" or "a discriminated
    match key"?** Decision 4 names the collision; the choice belongs to whoever owns the CSV seam

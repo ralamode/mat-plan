@@ -3,6 +3,8 @@ import {
   addDays,
   DEFAULT_BODYWEIGHT_UNIT,
   localWeekday,
+  MASS_UNITS,
+  MAX_REPS_PER_SET,
   PROFILE_KIND,
   TRACKING_TYPE,
 } from '@mat-plan/shared';
@@ -14,6 +16,7 @@ import {
 
 import { PREVIEW_DAY_PLANS, previewHref } from '../app/design/program/preview-registry';
 import { DAY_COPY, EXTRA_COPY, PROGRAM_COPY } from '../components/day/day-copy';
+import { unitSuffix } from '../components/day/row-values';
 import { WEIGH_IN_COPY } from '../components/day/weigh-in-copy';
 import {
   AMEND_COPY,
@@ -1174,20 +1177,38 @@ const COPY_ITEM = 'Push press';
 const COPY_REPS = '12';
 /** The widest value each field takes (`set-table.tsx` sizes the compact columns for them). */
 const WIDEST_LOAD = '1012.5';
-const WIDEST_REPS = '1000';
+const WIDEST_REPS = String(MAX_REPS_PER_SET);
 /** The narrowest width L16 measures (the spec's 320px; the app's contract is 360). */
 const SMALLEST_VIEWPORT = { width: 320, height: 780 };
 /** The browser's default text size, which 200% doubles. */
 const BROWSER_TEXT_PX = 16;
 /** What a test may spend on one state: a page load and its measurements. */
 const STATE_BUDGET_MS = 2_500;
+/**
+ * What one step may spend before it is recorded as a failure and the walk goes on, so one stuck
+ * action cannot use the whole test's timeout and lose the report of every other state. Well inside
+ * the test's spare 30s; the longest step (the extras sheets) takes a few seconds.
+ */
+const STEP_TIMEOUT_MS = 17_000;
+/** One tap's wait for its control, inside `tapUntilShown`'s retry. */
+const TAP_TIMEOUT_MS = 2_000;
+/** How long a loaded page may take to hydrate: past it the step fails and says so. */
+const HYDRATION_TIMEOUT_MS = 5_000;
+/** How long `tapUntilShown` goes on trying, or until its step ends if that is sooner. */
+const TAP_RETRY_MS = STEP_TIMEOUT_MS - HYDRATION_TIMEOUT_MS - 2_000;
+/** Matches a set's own line ("Set 2") for any set, from the copy that renders it. */
+const ANY_SET = 987;
+const SET_LINE = new RegExp(
+  `^${escapeRegExp(DAY_COPY.setLine(ANY_SET)).replace(String(ANY_SET), '\\d+')}$`,
+);
 
 /**
  * Which layout a size must put a set table in (`day-page.md` invariant 31), so a check that passes
- * because the intended layout never applied cannot pass: `two-line` shows "Set N" on its own line;
- * `one-line` shows none.
+ * because the intended layout never applied cannot pass: `full` shows neither seen-only line;
+ * `compact` shows a "Previous:" line under each set that has one; `two-line` shows that and "Set N"
+ * on its own line.
  */
-type SetLayout = 'two-line' | 'one-line';
+type SetLayout = 'full' | 'compact' | 'two-line';
 
 /**
  * **BETA1-G1 3a, L1-7 — the day page fits every width it is used at, with large text** (spec L16;
@@ -1219,26 +1240,26 @@ type SetLayout = 'two-line' | 'one-line';
  * - with 200% text, nothing in a card past the card's right edge.
  *
  * A failure names its size and state and the walk goes on, so one run lists every state that is
- * wrong. ⚠️ Not reachable here: the line after a move with Move back (the preview passes no Move day
+ * wrong; a step that hangs fails after `STEP_TIMEOUT_MS`, never the whole test's timeout. ⚠️ Not reachable here: the line after a move with Move back (the preview passes no Move day
  * control until the move integration wires one; Tech-Debt "The day page's line after a move has no
  * screenshots"). It is `position: fixed`-free today; if it becomes fixed, `shown()` below skips it.
  */
 test.describe('the day page at every width, and at 320px with 200% text (L16)', () => {
   const SIZES = [
-    { name: '390px', viewport: MOBILE_VIEWPORT, doubleText: false, all: true, layout: 'one-line' },
+    { name: '390px', viewport: MOBILE_VIEWPORT, doubleText: false, all: true, layout: 'full' },
     {
       name: '320px',
       viewport: SMALLEST_VIEWPORT,
       doubleText: false,
       all: true,
-      layout: 'one-line',
+      layout: 'full',
     },
     {
       name: '390px at 200% text',
       viewport: MOBILE_VIEWPORT,
       doubleText: true,
       all: true,
-      layout: 'one-line',
+      layout: 'compact',
     },
     {
       name: '320px at 200% text',
@@ -1247,13 +1268,13 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
       all: true,
       layout: 'two-line',
     },
-    { name: '820px', viewport: TABLET_VIEWPORT, doubleText: false, all: false, layout: 'one-line' },
+    { name: '820px', viewport: TABLET_VIEWPORT, doubleText: false, all: false, layout: 'full' },
     {
       name: '1280px',
       viewport: DESKTOP_VIEWPORT,
       doubleText: false,
       all: false,
-      layout: 'one-line',
+      layout: 'full',
     },
   ] as const satisfies readonly {
     name: string;
@@ -1271,18 +1292,50 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
       if (size.doubleText) await setDoubleText(page);
 
       const failures: string[] = [];
-      const step = async (label: string, body: () => Promise<void>) =>
-        test.step(label, async () => {
-          try {
-            await body();
-          } catch (error) {
-            const message = error instanceof Error ? error.message : String(error);
-            // The assertion's own text and its received value, without the stack.
-            failures.push(`${size.name} · ${label}: ${message.split('\n    at ')[0]}`);
-          }
-        });
+      const fail = (label: string, error: unknown) => {
+        const message = error instanceof Error ? error.message : String(error);
+        // The assertion's own text and its received value, without the stack.
+        failures.push(`${size.name} · ${label}: ${message.split('\n    at ')[0]}`);
+      };
+      type TapUntil = (
+        control: Locator,
+        shows: Locator,
+        canTap?: () => Promise<boolean>,
+      ) => Promise<void>;
+      const step = async (label: string, body: (tapUntil: TapUntil) => Promise<void>) => {
+        // Each step's own deadline, handed to its body: a body left running after its step was given
+        // up on must not tap by the next step's.
+        const endsAt = Date.now() + STEP_TIMEOUT_MS;
+        const tapUntil: TapUntil = (control, shows, canTap) =>
+          tapUntilShown(control, shows, endsAt, canTap);
+        // A step that times out is recorded once: its body, left running, may fail later (when the
+        // next step navigates away), and that second report is dropped.
+        let over = false;
+        try {
+          await test.step(
+            label,
+            async () => {
+              try {
+                await body(tapUntil);
+              } catch (error) {
+                if (!over) fail(label, error);
+              }
+            },
+            { timeout: STEP_TIMEOUT_MS },
+          );
+        } catch (error) {
+          over = true;
+          fail(label, error);
+        } finally {
+          over = true;
+        }
+      };
       const measure = (label: string) => expectDayFits(page, `${size.name} · ${label}`, size);
       let tables = 0;
+
+      // Once before the walk and outside a step: if hydration can never be seen (React renamed its
+      // key), the test stops here with that message instead of waiting it out in every state.
+      await openDayPreview(page, fixtures[0]!, size.doubleText);
 
       for (const fixture of fixtures) {
         await step(fixture, async () => {
@@ -1295,14 +1348,24 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
       await step('the set tables are in the layout this size gets', async () => {
         expect(tables, 'set tables measured').toBeGreaterThan(0);
         await openDayPreview(page, LAYOUT_FIXTURE, size.doubleText);
-        const setLines = page.getByRole('main').locator('table tr[aria-hidden="true"]', {
-          hasText: new RegExp(`^${DAY_COPY.set}\\s*\\d+$`),
-        });
-        const shownLines = await setLines.evaluateAll(
-          (rows) => rows.filter((row) => (row as HTMLElement).offsetParent !== null).length,
-        );
-        if (size.layout === 'two-line') expect(shownLines, '"Set N" lines').toBeGreaterThan(0);
-        else expect(shownLines, '"Set N" lines').toBe(0);
+        // The seen-only lines a set table can add: rendered at every size, shown only in their layout.
+        const lines = async (text: RegExp) => {
+          const rows = page.getByRole('main').locator('table tr[aria-hidden="true"]', {
+            hasText: text,
+          });
+          return rows.evaluateAll((all) => ({
+            rendered: all.length,
+            shown: all.filter((row) => (row as HTMLElement).offsetParent !== null).length,
+          }));
+        };
+        const setLines = await lines(SET_LINE);
+        const previousLines = await lines(new RegExp(`^${escapeRegExp(DAY_COPY.previousLine)}\\s`));
+        // Not vacuous at a size that hides them: the fixture's sets have a Previous to show.
+        expect(previousLines.rendered, '"Previous:" lines rendered').toBeGreaterThan(0);
+        if (size.layout === 'two-line') expect(setLines.shown, '"Set N" lines').toBeGreaterThan(0);
+        else expect(setLines.shown, '"Set N" lines').toBe(0);
+        if (size.layout === 'full') expect(previousLines.shown, '"Previous:" lines').toBe(0);
+        else expect(previousLines.shown, '"Previous:" lines').toBeGreaterThan(0);
       });
 
       // The widest value in every field: an unlogged set's, and a logged set's typed over (Change's
@@ -1310,13 +1373,16 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
       await step('every field holds its widest value', async () => {
         await openDayPreview(page, WIDEST_FIELDS_FIXTURE, size.doubleText);
         const main = page.getByRole('main');
+        // Each field by its own name, never its position: leaving a typed-over row re-renders it.
         const fields: { field: Locator; logged: boolean }[] = [];
         for (const field of await main.locator('table input').all()) {
           if (!(await field.isVisible()) || !(await field.isEditable())) continue;
           const logged = await field.evaluate(
             (el) => el.closest('tr')?.querySelector('button[aria-pressed="true"]') != null,
           );
-          fields.push({ field, logged });
+          const name = (await field.getAttribute('aria-label')) ?? '';
+          expect(name, 'the name of a set table field').not.toBe('');
+          fields.push({ field: main.getByRole('textbox', { name, exact: true }), logged });
         }
         expect(fields.filter((f) => !f.logged).length, 'unlogged fields').toBeGreaterThan(0);
         expect(fields.filter((f) => f.logged).length, 'logged fields').toBeGreaterThan(0);
@@ -1325,62 +1391,88 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
           await field.fill(await widestFor(field));
         }
         await expect(main.getByText(DAY_COPY.change.notSavedLead).first()).toBeVisible();
+        // Still the widest values: a reset or re-render would leave a short one, which always fits.
+        await expectFieldsHoldWidest(fields.map((f) => f.field));
         await expectFieldsHoldTheirText(main, 'every field typed');
         await measure('every field typed');
       });
 
       // A set's ✓, not a single-value card's: the refusal line and Reload under a set row.
-      await step('a ✓ that fails', async () => {
+      await step('a ✓ that fails', async (tapUntil) => {
         await openDayPreview(page, FAILING_FIXTURE, size.doubleText, true);
-        const table = page
-          .getByRole('main')
+        const main = page.getByRole('main');
+        // Fixed by name once found, so neither locator moves when the ✓ changes state.
+        const first = main
           .locator('table')
           .filter({ has: page.locator('button[aria-pressed="false"]') })
           .first();
-        await table.locator('button[aria-pressed="false"]').first().click();
-        await expect(table.getByText(SAVE_FAILED)).toBeVisible();
+        const caption = ((await first.locator('caption').textContent()) ?? '').trim();
+        const table = main.locator('table', {
+          has: page.locator('caption', { hasText: new RegExp(`^${escapeRegExp(caption)}$`) }),
+        });
+        const tickName =
+          (await table
+            .locator('button[aria-pressed="false"]')
+            .first()
+            .getAttribute('aria-label')) ?? '';
+        const tick = table.getByRole('button', { name: tickName, exact: true });
+        const failed = table.getByText(SAVE_FAILED);
+        // Tapped again only while still un-ticked with no refusal: never a second tap on a save in flight.
+        await tapUntil(
+          tick,
+          failed,
+          async () => (await tick.getAttribute('aria-pressed')) === 'false',
+        );
         await measure('a ✓ that fails');
       });
 
       // L4: the copy line under a set table, then a copied set's "as set 2" under its logged reps
       // (invariant 31: its own small line, which breaks only after "as").
-      await step('a set that copies the set before: its line, then "as set 2"', async () => {
-        await openDayPreview(page, COPY_FIXTURE, size.doubleText);
-        const table = page
-          .getByRole('main')
-          .locator('table', { has: page.locator('caption', { hasText: COPY_ITEM }) });
-        const reps = (set: number) =>
-          table.getByRole('textbox', {
-            name: DAY_COPY.fieldLabel(
-              DAY_COPY.setLabel(COPY_ITEM, set),
-              DAY_COPY.reps.toLowerCase(),
-            ),
-            exact: true,
-          });
-        const tickOf = (set: number) =>
-          table.getByRole('button', {
-            name: DAY_COPY.logLabel(DAY_COPY.setLabel(COPY_ITEM, set)),
-            exact: true,
-          });
-        await reps(2).fill(COPY_REPS);
-        await tickOf(2).click();
-        await expect(tickOf(2)).toHaveAttribute('aria-pressed', 'true');
-        await expect(
-          page.getByRole('main').getByText(DAY_COPY.copyLine(3, 4, 2, COPY_REPS), { exact: true }),
-        ).toBeVisible();
-        await expect(reps(3)).toHaveAttribute('placeholder', COPY_REPS);
-        await measure('a copy line under a set table');
-        await tickOf(3).click();
-        await expect(tickOf(3)).toHaveAttribute('aria-pressed', 'true');
-        await expect(table.getByText(/^as\s+set\s+2$/)).toBeVisible();
-        await measure('a copied set, "as set 2"');
-      });
+      await step(
+        'a set that copies the set before: its line, then "as set 2"',
+        async (tapUntil) => {
+          await openDayPreview(page, COPY_FIXTURE, size.doubleText);
+          const table = page
+            .getByRole('main')
+            .locator('table', { has: page.locator('caption', { hasText: COPY_ITEM }) });
+          const reps = (set: number) =>
+            table.getByRole('textbox', {
+              name: DAY_COPY.fieldLabel(
+                DAY_COPY.setLabel(COPY_ITEM, set),
+                DAY_COPY.reps.toLowerCase(),
+              ),
+              exact: true,
+            });
+          const tickOf = (set: number, pressed: boolean) =>
+            table.getByRole('button', {
+              name: DAY_COPY.logLabel(DAY_COPY.setLabel(COPY_ITEM, set)),
+              exact: true,
+              pressed,
+            });
+          // Tapped again only while un-ticked: a second tap on a ticked ✓ would un-tick it.
+          const tickSet = (set: number) => tapUntil(tickOf(set, false), tickOf(set, true));
+          await reps(2).fill(COPY_REPS);
+          await tickSet(2);
+          await expect(
+            page
+              .getByRole('main')
+              .getByText(DAY_COPY.copyLine(3, 4, 2, COPY_REPS), { exact: true }),
+          ).toBeVisible();
+          await expect(reps(3)).toHaveAttribute('placeholder', COPY_REPS);
+          await measure('a copy line under a set table');
+          await tickSet(3);
+          await expect(table.getByText(/^as\s+set\s+2$/)).toBeVisible();
+          await measure('a copied set, "as set 2"');
+        },
+      );
 
-      await step('extras: Add an extra, both sheets, the widest numbers', async () => {
+      await step('extras: Add an extra, both sheets, the widest numbers', async (tapUntil) => {
         await openDayPreview(page, EXTRAS_FIXTURE, size.doubleText);
-        await page.getByRole('button', { name: EXTRA_COPY.add, exact: true }).click();
         const sheet = page.getByRole('dialog');
-        await expect(sheet.getByRole('searchbox')).toBeVisible();
+        await tapUntil(
+          page.getByRole('button', { name: EXTRA_COPY.add, exact: true }),
+          sheet.getByRole('searchbox'),
+        );
         await expectSheetFits(page, sheet, `${size.name} · the extra picker`, size);
         await sheet.getByRole('searchbox').fill(EXTRA_WITH_FIELDS);
         await sheet
@@ -1394,21 +1486,28 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
         const fields = await details.locator('input:not([type=hidden])').all();
         expect(fields.length, 'the extra’s fields').toBeGreaterThan(0);
         for (const field of fields) await field.fill(await widestFor(field));
+        await expectFieldsHoldWidest(fields);
         await expectFieldsHoldTheirText(details, `${size.name} · the extra's numbers`);
         await expectSheetFits(page, details, `${size.name} · the extra's numbers`, size);
       });
 
-      await step('extras: Remove, then Undo', async () => {
+      await step('extras: Remove, then Undo', async (tapUntil) => {
         await openDayPreview(page, EXTRAS_FIXTURE, size.doubleText);
         const main = page.getByRole('main');
-        const remove = main.getByRole('button', { name: /^Remove the extra / }).first();
-        const label = (await remove.getAttribute('aria-label')) ?? '';
-        await remove.click();
-        const undo = main.getByRole('button', { name: /^Undo: put / });
-        await expect(undo).toBeVisible();
+        // The item's name from the first Remove's label, so both buttons are found by their full copy.
+        const removeLead = EXTRA_COPY.removeLabel('');
+        const label =
+          (await main
+            .getByRole('button', { name: new RegExp(`^${escapeRegExp(removeLead)}`) })
+            .first()
+            .getAttribute('aria-label')) ?? '';
+        const item = label.slice(removeLead.length);
+        expect(item, 'the extra Remove names').not.toBe('');
+        const remove = main.getByRole('button', { name: label, exact: true });
+        const undo = main.getByRole('button', { name: EXTRA_COPY.undoLabel(item), exact: true });
+        await tapUntil(remove, undo);
         await measure('an extra removed, with Undo');
-        await undo.click();
-        await expect(main.getByRole('button', { name: label, exact: true })).toBeVisible();
+        await tapUntil(undo, remove);
         await measure('an extra put back');
       });
 
@@ -1420,10 +1519,14 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
         // 320px with 200% text has no width for its logged values").
         await step('a closed day with the widest logged values (probe)', async () => {
           await openDayPreview(page, CLOSED_FIXTURE, true);
-          const written = await page.getByRole('main').evaluate(
-            (main, widest) => {
+          const main = page.getByRole('main');
+          // Each widened value is marked with what it should read, so a re-render that put the
+          // short value back (or a new element) is caught after the measurement.
+          const written = await main.evaluate(
+            (root, widest) => {
               let count = 0;
-              for (const table of main.querySelectorAll('table')) {
+              let suffixed = 0;
+              for (const table of root.querySelectorAll('table')) {
                 const headers = [...table.querySelectorAll('thead th')].map((th) =>
                   (th.textContent ?? '').trim(),
                 );
@@ -1431,16 +1534,48 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
                   const value = cell.querySelector('span.font-medium');
                   if (!value?.textContent?.trim()) continue;
                   const header = headers[(cell as HTMLTableCellElement).cellIndex] ?? '';
-                  value.textContent = /reps/i.test(header) ? widest.reps : widest.load;
+                  if (header === widest.repsHeader) {
+                    value.textContent = widest.reps;
+                  } else {
+                    // One load under a weight column is shown as logged in the other unit, its
+                    // code after a space (`QuantityCellText`), the widest a logged load reads.
+                    const other = widest.massSuffixes.find((code) => code !== header);
+                    if (suffixed === 0 && widest.massSuffixes.includes(header) && other) {
+                      value.textContent = `${widest.load} `;
+                      const code = document.createElement('span');
+                      code.setAttribute('aria-hidden', 'true');
+                      code.textContent = other;
+                      value.append(code);
+                      suffixed++;
+                    } else {
+                      value.textContent = widest.load;
+                    }
+                  }
+                  value.setAttribute('data-l16-widest', value.textContent ?? '');
                   count++;
                 }
               }
-              return count;
+              return { count, suffixed };
             },
-            { load: WIDEST_LOAD, reps: WIDEST_REPS },
+            {
+              load: WIDEST_LOAD,
+              reps: WIDEST_REPS,
+              repsHeader: DAY_COPY.reps,
+              massSuffixes: MASS_UNITS.map(unitSuffix),
+            },
           );
-          expect(written, 'logged values to widen').toBeGreaterThan(0);
+          expect(written.count, 'logged values to widen').toBeGreaterThan(0);
+          expect(written.suffixed, 'a logged load shown with its other unit').toBe(1);
           await measure('a closed day, widest logged values');
+          const kept = await main
+            .locator('[data-l16-widest]')
+            .evaluateAll(
+              (values) =>
+                values.filter((v) => v.textContent === v.getAttribute('data-l16-widest')).length,
+            );
+          expect(kept, 'widened values still on the page after the measurement').toBe(
+            written.count,
+          );
         });
       }
 
@@ -1468,6 +1603,7 @@ async function openDayPreview(
   await page.waitForLoadState('load');
   // The fields are sized in Geist: measure once it has loaded, never in the fallback font.
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await expectHydrated(page);
   if (doubleText) {
     expect(
       await page.evaluate(() => getComputedStyle(document.documentElement).fontSize),
@@ -1476,9 +1612,63 @@ async function openDayPreview(
   }
 }
 
+/**
+ * React has taken over the day: every control and table cell in it carries React's own key. Until
+ * then a typed number or a tap can be lost, and a value written into a cell (the closed-day probe)
+ * is replaced. The key is React's internal name, so an upgrade that renames it fails here.
+ */
+async function expectHydrated(page: Page): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const main = document.querySelector('main');
+          return (
+            main !== null &&
+            [main, ...main.querySelectorAll('button, input, td')].every((el) =>
+              Object.keys(el).some((key) => key.startsWith('__reactFiber$')),
+            )
+          );
+        }),
+      {
+        message: 'the day has hydrated (every control and cell carries React’s __reactFiber$ key)',
+        timeout: HYDRATION_TIMEOUT_MS,
+      },
+    )
+    .toBe(true);
+}
+
 /** The widest value a field takes: a whole-number field's, or a decimal one's. */
 async function widestFor(field: Locator): Promise<string> {
   return (await field.getAttribute('inputmode')) === 'numeric' ? WIDEST_REPS : WIDEST_LOAD;
+}
+
+/** Each field still holds the widest value it takes, so the measurement after is of that value. */
+async function expectFieldsHoldWidest(fields: readonly Locator[]): Promise<void> {
+  for (const field of fields) await expect(field).toHaveValue(await widestFor(field));
+}
+
+/**
+ * Tap `control` until `shows` is visible: a tap before the page hydrates does nothing (as
+ * `openCollapsed` in `steps.ts` handles), so a step would otherwise fail on timing and be hidden by
+ * CI's retry. `canTap` says when another tap is safe (a ✓ already saving must not be tapped again).
+ */
+async function tapUntilShown(
+  control: Locator,
+  shows: Locator,
+  stepEndsAt: number,
+  canTap: () => Promise<boolean> = async () => true,
+): Promise<void> {
+  // `toPass` stops waiting at its deadline but does not stop the pass it is in, and a step that times
+  // out does not stop its body: so no tap starts that could outlive either, and land on the next
+  // step's page. At least 1ms, since Playwright reads 0 as no limit.
+  const retryFor = Math.max(1, Math.min(TAP_RETRY_MS, stepEndsAt - Date.now()));
+  const lastTapAt = Date.now() + retryFor - TAP_TIMEOUT_MS;
+  await expect(async () => {
+    const tap = !(await shows.isVisible()) && (await control.isVisible()) && (await canTap());
+    if (tap && Date.now() < lastTapAt) await control.click({ timeout: TAP_TIMEOUT_MS });
+    await expect(shows).toBeVisible({ timeout: 1_000 });
+  }).toPass({ timeout: retryFor });
 }
 
 /** No field in `root` clips the text it holds. */

@@ -348,6 +348,20 @@ const STATES = {
   // BETA1-G1 3a L2-3 — the same note on Change: today's weight changed to one far from the weigh-in
   // two days back, then ✓; the note shows under Change's field.
   'bodyweight-change-far-note': seedWeightChange,
+  // The earlier weigh-in 400 days back, so its date carries the year: under "Last time" and in the far
+  // note; then in the change line, folded and opened.
+  'bodyweight-far-note-year': (dbUrl: string) =>
+    seedWeighIns(dbUrl, [{ daysAgo: 400, value: '70.9' }]),
+  'bodyweight-change-year': (dbUrl: string) =>
+    seedWeighIns(dbUrl, [
+      { daysAgo: 400, value: '70.9' },
+      { daysAgo: 0, value: '83.3' },
+    ]),
+  'bodyweight-change-open-year': (dbUrl: string) =>
+    seedWeighIns(dbUrl, [
+      { daysAgo: 400, value: '70.9' },
+      { daysAgo: 0, value: '83.3' },
+    ]),
   // V1-24 3b-bw — the editor with its field emptied (the ✓ named Clear), and the row after the clear.
   // Interaction states on top of the already-logged fixture.
   'bodyweight-clear-armed': seedAlreadyLogged,
@@ -1338,6 +1352,21 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await page.getByLabel(AMEND_WEIGHT_FIELD).fill('93');
     await page.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel, exact: true }).click();
     await page.getByRole('group', { name: /^Check the number/ }).waitFor();
+  },
+  'bodyweight-far-note-year': async (page) => {
+    const section = page.getByRole('region', { name: BODYWEIGHT_COPY.heading });
+    await section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true }).fill('83.3');
+    await section.getByRole('button', { name: BODYWEIGHT_COPY.logLabel }).click();
+    await section.getByRole('group', { name: /from the \w+ \d+, \d{4} weigh-in/ }).waitFor();
+  },
+  'bodyweight-change-year': async (page) => {
+    const section = page.getByRole('region', { name: BODYWEIGHT_COPY.heading });
+    await section.getByRole('heading').getByRole('button', { expanded: false }).waitFor();
+  },
+  'bodyweight-change-open-year': async (page) => {
+    await openBodyweight(page);
+    const section = page.getByRole('region', { name: BODYWEIGHT_COPY.heading });
+    await section.getByText(/^Since \w+ \d+, \d{4}: /).waitFor();
   },
   /**
    * The setup screen's failed save, from `/design/program?screen=setup&fixture=setup-created&fail=next`:
