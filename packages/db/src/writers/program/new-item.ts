@@ -18,15 +18,10 @@ import { schema } from '../../client';
 import { matchableOption } from '../../queries/program/catalog-arm-option';
 import { movementOptions } from '../../queries/program/movement-options';
 import type { HouseholdScope } from '../../scope';
-import { setLocalLockTimeout, type Executor } from '../executor';
+import type { Executor } from '../executor';
+import { lockHouseholdItems } from '../household-items';
 import { findOrCreateTypedMovement } from '../movement-catalog';
-import {
-  householdRowIs,
-  movementIsAvailableTo,
-  movementIsCatalog,
-  movementIsGlobal,
-} from '../ownership';
-import { ADVISORY_LOCK } from '../locks';
+import { movementIsAvailableTo, movementIsCatalog, movementIsGlobal } from '../ownership';
 import { refuse } from './refuse';
 
 type NewItemResult = ProgramResult<{
@@ -57,9 +52,8 @@ type NewItemResult = ProgramResult<{
  * **The household's own items are capped** (`MAX_HOUSEHOLD_ITEMS`, contract change C35, invariant 30):
  * step 3 answers `limit_reached` when the household already made that many. Steps 1 and 2 never do:
  * selecting an item adds nothing. The library's items do not count. Race-safe: the whole call holds a
- * transaction-scoped advisory lock on the household (`ADVISORY_LOCK.householdItems`, `writers/locks.ts`; the second key
- * is `hashint8` of the household's id, so any bigint id fits), so two adds at once count one
- * after the other, and the second sees the first's row (and selects it, if it is the same name).
+ * transaction-scoped advisory lock on the household (`lockHouseholdItems`, `writers/household-items.ts`),
+ * so two adds at once count one after the other, and the second sees the first's row (and selects it, if it is the same name).
  *
  * Refusals: a name or type the schema refuses is `invalid`; it is never `name_taken`; past the cap,
  * `limit_reached`. D25's races are closed by the lock: a second add at the same moment waits, then
@@ -87,27 +81,8 @@ async function addOrSelect(
   trackingType: TrackingType,
   library: readonly CatalogMovement[],
 ): Promise<NewItemResult> {
-  // The wait below is bounded: a stuck holder cannot keep this request queued (`setLocalLockTimeout`).
-  await setLocalLockTimeout(exec);
-  // Held until the transaction ends. Reached through the household row, so the tenant id is never
-  // unwrapped here. No row means the household is gone: `not_found`, so the count below never runs
-  // without the lock.
-  //
-  // 🔴 **`FOR KEY SHARE` on the household row: an erasure mid-call answers `not_found`, never a 23503.**
-  // The erasure core locks the household `FOR UPDATE` before it deletes it (`erasure/erase.ts`). A plain
-  // read would see the row the erasure is about to delete, and the insert below would then fail its
-  // foreign key once the erasure commits. With the row lock this read waits for the erasure; under READ
-  // COMMITTED it re-checks the row, finds it gone, and returns nothing. No deadlock: the core never takes
-  // the advisory lock below, and this holds nothing the core waits on. The wait is bounded by the
-  // `lock_timeout` above, so an erasure slower than that answers `55P03` instead.
-  const locked = await exec
-    .select({
-      locked: sql`pg_advisory_xact_lock(${ADVISORY_LOCK.householdItems}, hashint8(${schema.households.id}))`,
-    })
-    .from(schema.households)
-    .where(householdRowIs(scope))
-    .for('key share');
-  if (locked.length !== 1) return refuse(PROGRAM_REFUSAL.not_found);
+  // Held until the transaction ends. `false`: the household is gone, so nothing below runs without it.
+  if (!(await lockHouseholdItems(exec, scope))) return refuse(PROGRAM_REFUSAL.not_found);
 
   const options = await movementOptions(exec, scope, library);
   const hit = existingItem(options.map(matchableOption), name);

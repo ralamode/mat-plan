@@ -56,6 +56,11 @@ export * from './queries/last-bodyweight';
 // catalog's CROSS-HOUSEHOLD behaviour against the same function the app runs — `movements` has no
 // `household_id`, so that behaviour is TEN-2's verdict, not something this seam can close.
 export * from './writers/movement-catalog';
+// MOV-1 (Beta 1 G1b PR 8.5): a group renames an item it made, the list of its own items, and the one
+// rule for which name a logged item shows (8.6's day read is its third caller).
+export { renameHouseholdMovement } from './writers/movement-rename';
+export { householdMovementRows, type HouseholdMovementRow } from './queries/household-movements';
+export { shownItemName } from './queries/shown-item-name';
 // PROF-1 a-r: the profile-identity write core (rename today; archive/restore at PROF-1 b). Extracted
 // so `db:verify` runs the real UPDATE against two households — criterion 4 ("write nothing") is a
 // row count, which only a real database can report.

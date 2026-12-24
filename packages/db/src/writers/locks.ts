@@ -14,7 +14,10 @@
  * whole run and releases in `finally`; a run that finds it held refuses rather than waits.
  */
 export const ADVISORY_LOCK = {
-  /** A household's own items: `newItem` counts and adds them one at a time (`writers/program/new-item.ts`). */
+  /**
+   * A household's own items: `newItem` counts and adds them, and `renameHouseholdMovement` renames
+   * them, one at a time. Taken only through `lockHouseholdItems` (`writers/household-items.ts`).
+   */
   householdItems: 600_001,
   /**
    * A household's athletes: `createProfile` counts and adds them one at a time, against
