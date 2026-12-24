@@ -1287,6 +1287,29 @@ describe('the item picker (FAM-1 9)', () => {
       );
     });
 
+    it('Create tapped again before the failure’s frame: the old failure does not come back', async () => {
+      const newItem = vi
+        .fn()
+        .mockResolvedValueOnce({ ok: false, reason: PROGRAM_REFUSAL.retry })
+        .mockImplementationOnce(() => new Promise(() => {}));
+      editor({ newItem });
+      openForm();
+      typeReps();
+      const button = within(sheet()).getByRole('button', { name: ITEM_PICKER_COPY.create });
+      const nextFrame = manualFrames();
+      try {
+        fireEvent.click(button);
+        expect(button.textContent).not.toBe(ITEM_PICKER_COPY.create);
+        await waitFor(() => expect(button.textContent).toBe(ITEM_PICKER_COPY.create));
+        fireEvent.click(button);
+        expect(newItem).toHaveBeenCalledTimes(2);
+        nextFrame();
+        expect(within(sheet()).queryAllByText(ITEM_PICKER_COPY.failed)).toHaveLength(0);
+      } finally {
+        vi.restoreAllMocks();
+      }
+    });
+
     it('a create answered after Escape ticks nothing in the closed sheet', async () => {
       let answer!: (value: unknown) => void;
       editor({ newItem: vi.fn(() => new Promise((resolve) => (answer = resolve))) as never });

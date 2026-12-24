@@ -114,18 +114,26 @@ export function ItemPicker({
   /** Once per close, after focus is back: the moment for a page-level message ("3 items added."). */
   onReturned?: () => void;
 }) {
-  const [notice, setNoticeNow] = useState('');
+  const [{ text: notice }, setNoticeNow] = useState({ text: '' });
   /** The row to bring on screen before focusing it (`MovementPicker`'s `reveal`). */
   const [reveal, setReveal] = useState<{ id: string; revision: number } | null>(null);
   /**
    * Cleared first and set a frame later, so the same message twice is said twice. That needs the
-   * clear on the page before the frame, and it always is: a tap or a key renders at once, and
-   * Create clears at its tap, before its `await`. 🔴 A call after any other `await` needs the same
-   * clear first, or a new key for each message (as `StatusLine`).
+   * clear on the page before the frame: a tap or a key renders at once, and Create clears at its
+   * tap, before its `await`. 🔴 A call after any other `await` needs the same clear first, or a new
+   * key for each message (as `StatusLine`).
+   *
+   * The frame fills in only its own clear (the same object), so a message still waiting does not
+   * come back after a later clear.
    */
   const setNotice = (message: string) => {
-    setNoticeNow('');
-    if (message) requestAnimationFrame(() => setNoticeNow(message));
+    const cleared = { text: '' };
+    setNoticeNow(cleared);
+    if (message) {
+      requestAnimationFrame(() =>
+        setNoticeNow((now) => (now === cleared ? { text: message } : now)),
+      );
+    }
   };
   /** When the form last closed: a tap within `DOUBLE_TAP_MS` of it is the same tap, not Add. */
   const formClosedAt = useRef<number | undefined>(undefined);
@@ -153,7 +161,7 @@ export function ItemPicker({
     setWasOpen(open);
     if (!open) {
       setForm(null);
-      setNoticeNow('');
+      setNotice('');
     }
   }
   const typeRef = useRef<HTMLSelectElement>(null);
@@ -232,7 +240,7 @@ export function ItemPicker({
     // Cancel: an answer still in flight no longer belongs to the screen, nor does its message.
     if (!focusId) {
       cancel();
-      setNoticeNow('');
+      setNotice('');
     }
     // The tap that closed it: a second tap within `DOUBLE_TAP_MS` lands on what took its place.
     formClosedAt.current = at;
@@ -282,7 +290,7 @@ export function ItemPicker({
     const trackingType = form.type as TrackingType;
     const mine = begin();
     setForm({ ...form, pending: true, error: null });
-    setNoticeNow('');
+    setNotice('');
     const result = await newItem({ name: cleaned, trackingType });
     const known = result.ok ? byId.get(result.itemPublicId) : undefined;
     // The answer carries the item's owner, unit and bodyweight flag (CAT-3 Q6), so an unlisted
@@ -379,7 +387,7 @@ export function ItemPicker({
                 error={form.error ?? (form.tried ? nameIssue : null)}
                 onChange={(name) => {
                   setForm({ ...form, name, error: null });
-                  setNoticeNow('');
+                  setNotice('');
                 }}
               />
               {/* Not a refusal: the name is fine, and Create becomes "Select …". A polite status,
@@ -403,7 +411,7 @@ export function ItemPicker({
                   value={form.type}
                   onChange={(event) => {
                     setForm({ ...form, type: event.target.value as TrackingType | '' });
-                    setNoticeNow('');
+                    setNotice('');
                   }}
                   aria-describedby={TYPE_HINT_ID}
                   aria-invalid={(form.tried && !form.type) || undefined}
@@ -505,7 +513,7 @@ export function ItemPicker({
         noMatchHint: householdFull ? COPY.noMatchAtCap : COPY.noMatch,
         createDescribedBy: householdFullShown ? HOUSEHOLD_FULL_ID : undefined,
         notice,
-        onQueryChange: () => setNoticeNow(''),
+        onQueryChange: () => setNotice(''),
         searchLabel: COPY.searchLabel,
         searchPlaceholder: COPY.searchPlaceholder,
         takeover,
