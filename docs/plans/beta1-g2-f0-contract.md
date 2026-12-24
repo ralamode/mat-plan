@@ -251,9 +251,9 @@ Answered _(maintainer, 2026-12-23)_ and folded into the spec: a role change or a
 Google sign-in within 10 minutes and a step showing who and what, with the group told for 14 days (D21); and
 a group has at most 100 programs, archived ones included (D30).
 
-1. **How does an Admin tell two adults apart?** Open, for S7; it does not hold F0. The app stores no name, so each is
-   "Admin, joined 24 December", and two who joined on one day look alike on the step that removes one. The question is
-   with the maintainer. Any answer is an added key later.
+1. **How does an Admin tell two adults apart?** Answered _(maintainer, 2026-12-23)_: the step that removes an adult or
+   changes their role shows the address they sign in with, to Admins only, never stored. The spec's Delta 1, item 22, has the
+   rule and GR13 the test. S7 builds it and adds the address to the walk of private values; no shape in F0 changes.
 
 ## Review-response log
 

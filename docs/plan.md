@@ -2090,7 +2090,9 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   [docs/specs/beta-1-g2-three-to-five-groups.md](./specs/beta-1-g2-three-to-five-groups.md): streaks,
   history, progress, programs that rotate, and roles, in nine chunks. It covers `MOT-1`, `V1-16`, `CLONE-1`,
   `RETIRE-1`, `TGT-1` and the roles half of `INVITE-1`. Chunk F0's plan (the contract and the prototype):
-  [docs/plans/beta1-g2-f0-contract.md](./plans/beta1-g2-f0-contract.md).
+  [docs/plans/beta1-g2-f0-contract.md](./plans/beta1-g2-f0-contract.md). Chunk S1's plans, twenty pull requests:
+  [each day's plan is kept](./plans/beta1-g2-s1a-days-kept.md), then
+  [a number on Today](./plans/beta1-g2-s1b-number-on-today.md).
 
 <a id="invite-1"></a>
 
