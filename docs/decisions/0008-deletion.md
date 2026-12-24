@@ -308,25 +308,28 @@ That covers a set, an extra, unplanned work, a practice or other activity, and a
 - **It counts whole days.** A restore works on day 30 and answers `expired` on day 31. **Reading:** the
   delete's day is day 0, and both days are UTC, because the hide token is UTC text. So no device's or
   group's time zone moves the end. A screen names the last full local day before that end, never the
-  UTC date. West of UTC that can be the 29th day after the delete, not the 30th.
+  UTC date. Away from UTC, on either side, that can be the 29th day after the delete, not the 30th.
 - **`expired` is judged from the day in the token,** for one record or a whole cleared day, so the
-  answer is the same before and after the purge has run. Two answers come first: a record that is live
-  again answers `ok`, and one deleted again under a newer token answers `changed`. The token must still
-  match the stored one, so a made-up token never extends the window. **The purge never erases a record
-  before `expired` would be its answer.** It may run later, so no text promises "30 days at most". This
-  replaces requirement 1 of [PRIV-3's PR
+  answer is the same before and after the purge has run. For one record, two answers come first: one
+  that is live again answers `ok`, and one deleted again under a newer token answers `changed`. A
+  cleared day names no records, so past its end it answers `expired` whatever became of them. The token
+  must still match the stored one, so a made-up token never extends the window. **The purge never
+  erases a record before `expired` would be its answer.** It may run later, so no text promises "30
+  days at most". This replaces requirement 1 of [PRIV-3's PR
   4](../plans/priv-3-guarded-deletion.md#pr-4-the-purge-window-n-deferred-section-re-panelled-before-it-is-built),
   which counted to the instant and made the purge the exact complement of the restore. Requirements 2
   to 5 there stand.
-- **A restore never replaces a newer record by itself.** It answers `slot_taken`. Where the screen
-  offers the choice, as a weigh-in's does, the person can keep the older one, which deletes the newer
-  (point 4). Decision 2's other refusals stand. A cleared day still comes back as one event.
+- **A restore never replaces a newer record by itself.** It answers `slot_taken`. Where a screen offers
+  the choice, which the writer on `main` supports for a weigh-in only, the person can keep the older
+  one, which deletes the newer (point 4). Decision 2's other refusals stand. A cleared day still comes
+  back as one event.
 - **The purge can run twice, or fail and run again, with the same result.** The statement that erases
   tests again that the record is still deleted and past its end, so a restore that commits first wins.
   If no run has succeeded for 36 hours, the check that watches it opens an issue.
 - **Reading: numbers left under a live record are purged too.** A ✓ on an un-ticked set brings the
-  record back with new numbers and hides the old ones beneath it. Those old numbers are erased on the
-  same clock. They cannot be restored, and the owners' list does not show them.
+  record back with new numbers and hides the old ones beneath it. Those old numbers are erased 30 days
+  after the ✓ that hid them, counted as above, and a full copy on request includes them until then.
+  They cannot be restored, and the owners' list does not show them.
 
 **3. Any adult in the group can correct, delete and restore; owners see the whole list** _(maintainer,
 2026-12-16 and 2026-12-23, D2 and D26)_. This is the revisit Decision 4 asked for after `AUTH-1`:
@@ -395,8 +398,8 @@ could write it again. S3's plan says how it is refused.
   than the purge, so every record on it has a day it goes.
 - **No writer stores a login until the purge runs in production,** so none is kept without an end. The
   login's inventory row, its place in the erasure graph and in each copy, and the notice are done
-  before the first one is stored. Existing adults are told by the notice's dated "What changed" text,
-  and the date is recorded.
+  before the first one is stored. Existing adults are told before then, by the notice's dated "What
+  changed" text, and the date is recorded.
 - **The first purge also erases what was hidden before it shipped** and is past its 30 days
   (requirement 4 of PRIV-3's PR 4). Its dry run counts those records first. The notice says today that
   nothing automatically removes a hidden row, so the notice changes before that run.
