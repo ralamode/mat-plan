@@ -648,8 +648,12 @@
         padding-block: 0;
         color: var(--muted-foreground);
       }
+      .setrow.none .btn {
+        color: var(--foreground);
+      }
       .sets .msg {
-        margin-top: 0.5rem;
+        margin: 0.5rem -0.5rem 0;
+        padding-inline: 0.5rem;
       }
       .live .field {
         color: var(--foreground);
@@ -957,7 +961,8 @@
             <li>A day with a workout due: nothing, because practice never covers a workout.</li>
             <li>
               An athlete on no program, or on the daily-activity policy: the day is missed and the
-              streak breaks, with no way to repair it.
+              streak breaks. It can't be logged later; only an Admin excusing the day, before it
+              settles, keeps the streak.
             </li>
             <li>
               <strong>Recommended:</strong> keep the rule for S3, say it on the day as here, and see
@@ -978,8 +983,10 @@
             <li>
               <strong>Recommended, and shown here:</strong> the day keeps the record's place, “Set 3
               · Deleted · Put back”, for every adult until it is erased. It shows no numbers and not
-              who deleted it. The group could see the record before. It needs the day read to say
-              which places hold a deleted record.
+              who deleted it. A place deleted twice shows both, first and last. A set un-ticked
+              today or yesterday has no mark: its number stays in the boxes, as now. The group could
+              see the record before. It needs the day read to say which places hold a deleted
+              record.
             </li>
             <li>
               <strong>Instead:</strong> an Undo that lasts until the next change, then only an
@@ -1233,7 +1240,7 @@
         if (isLive(iso))
           return after === 'earned'
             ? ''
-            : `${ago(iso) ? 'Yesterday' : 'Today'} no longer counts yet. ${numbers(who)}`;
+            : `${ago(iso) ? 'Yesterday' : 'Today'} doesn’t count yet. ${numbers(who)}`;
         const last = until(add(iso, LATE_DAYS));
         if (after === 'earned')
           return `${fmt(iso)} counts${before === 'missed' ? ' now' : ' again'}. ${numbers(who)}`;
@@ -1509,6 +1516,21 @@
           why: 'Each deleted record keeps its place for 30 days, with Put back for any adult. It shows no number and does not say who deleted it. The other way, an Undo that lasts only until the next change, is in About under Needs a decision.',
         },
         {
+          id: 'cleared-twice',
+          group: 'Delete and restore',
+          label: 'A day cleared twice',
+          set: { view: 'day', who: 'leo', iso: '2027-01-07' },
+          run: () => {
+            clearDay();
+            S.adding = true;
+            tickAll(2);
+            leaveAdding();
+            clearDay();
+            S.msg = null;
+          },
+          why: 'The last clear goes back first, as on today’s page, and the line says the earlier one is still there.',
+        },
+        {
           id: 'bin',
           group: 'Delete and restore',
           label: 'Deleted records, an Admin',
@@ -1782,7 +1804,7 @@
           m.undo
             ? '<button type="button" class="btn outline" data-undo>Undo the change</button>'
             : ''
-        }${m.back ? `<button type="button" class="btn outline" data-restore="${m.back}">Put it back</button>` : ''}${
+        }${m.back ? `<button type="button" class="btn outline" data-restore="${m.back}" aria-label="Put back ${esc(m.what)}">Put back</button>` : ''}${
           m.day
             ? `<a class="navlink" href="#" data-day="${m.day}" data-who="${m.who}">Open ${esc(ATHLETES[m.who].name)}’s ${esc(fmt(m.day))}</a>`
             : ''
@@ -1802,6 +1824,8 @@
       function liveRow(s, it, i, k) {
         const v = it.sets[k];
         const id = `${s.id}-${i}-${k}`;
+        /* As on main: on an open day an un-ticked set leaves its number in the boxes, for the next ✓. */
+        const was = v || (isLive(S.iso) && slotBin(s, i, k)?.slot.v);
         const bad = S.rowErr && S.rowErr.id === id ? S.rowErr : null;
         return `<li class="stack-1"><div class="live">
           <span class="n" aria-hidden="true">Set ${k + 1}</span>
@@ -1810,7 +1834,7 @@
               (
                 f,
               ) => `<label>${f === 'load' ? 'lb' : FIELD[f]}<span class="sr">, ${esc(it.name)} set ${k + 1}</span>
-                <input class="field" id="in-${id}-${f}" data-row inputmode="${f === 'load' ? 'decimal' : 'numeric'}" autocomplete="off" value="${esc(S.rows[`in-${id}-${f}`] ?? (v ? v[f] : ''))}"${it.own ? '' : ` placeholder="${it[f]}"`}${bad && bad.f === f ? ` aria-invalid="true" aria-describedby="e-${id}"` : ''} /></label>`,
+                <input class="field" id="in-${id}-${f}" data-row inputmode="${f === 'load' ? 'decimal' : 'numeric'}" autocomplete="off" value="${esc(S.rows[`in-${id}-${f}`] ?? (was ? was[f] : ''))}"${it.own ? '' : ` placeholder="${it[f]}"`}${bad && bad.f === f ? ` aria-invalid="true" aria-describedby="e-${id}"` : S.adding && !v && f === fieldsOf(it)[0] ? ' aria-describedby="adding-how"' : ''} /></label>`,
             )
             .join('')}
           <button type="button" class="tick" id="tick-${id}" aria-pressed="${Boolean(v)}" aria-label="Log ${esc(it.name)} set ${k + 1}" data-tick="${s.id}|${i}|${k}">✓</button>
@@ -1819,19 +1843,46 @@
 
       /* A deleted record keeps its place on the day until it is erased: what it was, never its numbers or
          who deleted it, and a way back for any adult. */
-      const slotBin = (sid, i, k) =>
-        S.bin.find((r) => r.slot && r.slot.sid === sid && r.slot.i === i && r.slot.k === k);
+      const sameSession = (r, s) => (r.slot.key ? r.slot.key === s.key : r.slot.sid === s.id);
+      /* Every deleted set of one place, oldest first. A place is a workout and a number, never the row's
+         id, so it still matches after the day is cleared and restored. */
+      const slotAll = (s, i, k) =>
+        S.bin.filter(
+          (r) =>
+            r.slot &&
+            !r.quiet &&
+            r.who === S.who &&
+            r.iso === S.iso &&
+            sameSession(r, s) &&
+            r.slot.i === i &&
+            r.slot.k === k,
+        );
+      const slotBin = (s, i, k) => slotAll(s, i, k).at(-1);
+      /* Two deleted records of one place or one kind are told apart by the order they were deleted in. */
+      function nth(r) {
+        const twins = S.bin.filter((x) => x.who === r.who && x.iso === r.iso && x.what === r.what);
+        if (twins.length < 2) return '';
+        const at = twins.indexOf(r);
+        return at === twins.length - 1
+          ? ', deleted last'
+          : at
+            ? `, deleted ${['', '2nd', '3rd'][at] || `${at + 1}th`}`
+            : ', deleted first';
+      }
       const goneRow = (r, label, key) =>
-        `<li><div class="setrow none"><span class="v">${esc(label)} · Deleted<span class="sr">, ${esc(r.what)}</span></span>
-          <button type="button" class="btn outline" id="back-${r.id}" data-restore="${r.id}" aria-label="Put back ${esc(r.what)}">Put back</button></div>${at_(key)}</li>`;
+        `<li><div class="setrow none"><span class="v">${esc(label)} · ${esc(nth(r).slice(2).replace('d', 'D') || 'Deleted')}<span class="sr">, ${esc(r.what)}</span></span>
+          ${S.msg && S.msg.back === r.id ? '' : `<button type="button" class="btn outline" id="back-${r.id}" data-restore="${r.id}" aria-label="Put back ${esc(r.what + nth(r))}">Put back</button>`}</div>${at_(key)}</li>`;
 
       /* A set on an old day: one full-width row that opens its sheet. */
       function pastRow(s, it, i, k) {
         const v = it.sets[k];
         const id = `${s.id}-${i}-${k}`;
         if (!v) {
-          const r = slotBin(s.id, i, k);
-          if (r) return goneRow(r, `Set ${k + 1}`, id);
+          const gone = slotAll(s, i, k);
+          if (gone.length)
+            return gone
+              .map((r) => goneRow(r, `Set ${k + 1}`, r === gone.at(-1) ? id : ''))
+              .join('');
           if (s.program && canAddLate(S.iso) && !S.shut)
             return `<li><button type="button" class="setrow none" id="row-${id}" data-add-late="${id}"><span class="sr">${esc(it.name)},</span><span class="n">Set ${k + 1}</span> <span class="v">Not logged</span> <span class="c">Add</span></button></li>`;
           return `<li><div class="setrow empty"><span class="n">Set ${k + 1}</span><span class="v">Not logged</span></div></li>`;
@@ -1863,7 +1914,7 @@
                 .map((v, k) =>
                   asFields(v)
                     ? liveRow(s, it, i, k)
-                    : it.own && !v && !slotBin(s.id, i, k)
+                    : it.own && !v && !slotBin(s, i, k)
                       ? ''
                       : pastRow(s, it, i, k),
                 )
@@ -1904,7 +1955,9 @@
       }
 
       /* A cleared day, and one logged again since: what can go back never replaces what is there now. */
-      const clearOf = () => S.bin.find((r) => r.kept && r.who === S.who && r.iso === S.iso);
+      const clears = () => S.bin.filter((r) => r.kept && r.who === S.who && r.iso === S.iso);
+      /* Cleared twice: the last clear goes back first, as on main. */
+      const clearOf = () => clears().at(-1);
       function fits(r) {
         let n = 0;
         for (const s of r.kept) {
@@ -1924,16 +1977,23 @@
         const mine = S.msg && S.msg.cleared;
         const n = fits(c);
         const held = c.n - n;
+        const earlier = clears()
+          .slice(0, -1)
+          .reduce((sum, x) => sum + x.n, 0);
+        const one = c.n === 1;
         const words = [
-          `This day was cleared: ${count(c.n, 'record is', 'records are')} deleted. ${c.n === 1 ? 'It' : 'They'} can be put back until ${fmt(goes(c))}, then ${c.n === 1 ? 'it is' : 'they are'} erased.`,
+          `This day was cleared${earlier ? ' more than once. Last time' : ''}: ${count(c.n, 'record is', 'records are')} deleted. ${one ? 'It' : 'They'} can be put back until ${fmt(goes(c))}, then ${one ? 'it is' : 'they are'} erased.`,
           held
-            ? `${count(held, 'one has', 'have').replace(/^1 one/, '1')} something newer logged in ${held === 1 ? 'its' : 'their'} place, which stays.`
+            ? `${held === c.n ? (one ? 'Its place is' : 'Their places are') : held === 1 ? '1 place is' : `${held} places are`} taken by what is logged now, which stays. To put the deleted ${held === 1 ? 'one' : 'ones'} back, delete what is there first.`
+            : '',
+          earlier
+            ? `${count(earlier, 'record')} from an earlier clear can be put back after ${one ? 'it' : 'these'}.`
             : '',
           mine ? S.msg.says : '',
         ];
         if (mine) S.placed = true;
         return `<div class="msg"><p id="${mine ? 'msg' : 'cleared'}" tabindex="-1">${esc(words.filter(Boolean).join(' '))}</p>
-          ${n ? `<button type="button" class="btn primary" data-restore="${c.id}">${held ? `Restore ${count(n, 'record')}` : 'Restore all'}</button>` : ''}</div>`;
+          ${n ? `<button type="button" class="btn primary" data-restore="${c.id}">${held || clears().length > 1 ? `Restore ${count(n, 'record')}` : 'Restore all'}</button>` : ''}</div>`;
       }
 
       function day() {
@@ -1949,7 +2009,10 @@
           all.unshift(plan);
         }
         S.placed = false;
-        const inBin = (s) => S.bin.some((r) => r.slot && r.slot.sid === s.id);
+        const inBin = (s) =>
+          S.bin.some(
+            (r) => r.slot && !r.quiet && r.who === S.who && r.iso === S.iso && sameSession(r, s),
+          );
         const sessions = all.filter(
           (s) => s.kind === 'workout' && (live(s) || s.key === key || inBin(s)),
         );
@@ -1999,7 +2062,7 @@
             ${
               S.adding
                 ? `<section class="notice stack" aria-labelledby="adding-h"><h3 id="adding-h" tabindex="-1">Adding to ${esc(fmt(S.iso))}</h3>
-                <p>Tick only what was done that day. ✓ with the boxes empty saves the planned numbers, so type over them if it was different. Each set keeps that date and is marked added late.</p></section>`
+                <p id="adding-how">Tick only what was done that day. ✓ with the boxes empty saves the planned numbers, so type over them if it was different. Each set keeps that date and is marked added late.</p></section>`
                 : ''
             }
             ${bands}
@@ -2028,11 +2091,11 @@
               ? `<ul class="cards" role="list" aria-label="Deleted records, soonest to be erased first">${rows
                   .map(
                     (r) => `<li class="card" id="${r.id}">
-                <div class="stack-1"><h2>${esc(ATHLETES[r.who].name)} · ${esc(r.what)}</h2>
+                <div class="stack-1"><h2>${esc(ATHLETES[r.who].name)} · ${esc(r.what + nth(r))}</h2>
                 <p class="sm">Logged for ${esc(fmt(r.iso))}</p>
                 <p class="sm">Deleted ${esc(said(r.on))}. Signed in: ${esc(r.by)}</p>
                 <p class="sm"><strong>Can be restored until ${esc(until(goes(r)))}</strong></p></div>
-                <button type="button" class="btn outline" data-restore="${r.id}" aria-label="Restore ${esc(`${ATHLETES[r.who].name}, ${r.what}, ${fmt(r.iso)}`)}">Restore</button></li>`,
+                <button type="button" class="btn outline" data-restore="${r.id}" aria-label="Restore ${esc(`${ATHLETES[r.who].name}, ${r.what}${nth(r)}, ${fmt(r.iso)}`)}">Restore</button></li>`,
                   )
                   .join('')}</ul>`
               : `<p class="notice">Nothing is waiting to be erased.</p>`
@@ -2283,27 +2346,34 @@
         let r;
         let at;
         if (q.k === undefined) {
-          const twins = S.db[S.who][S.iso].filter((x) => x.type === s.type);
-          const nth =
-            twins.length > 1
-              ? `, ${['1st', '2nd', '3rd'][twins.indexOf(s)] || 'one'} of that day`
-              : '';
           S.db[S.who][S.iso] = S.db[S.who][S.iso].filter((x) => x !== s);
-          r = toBin({ what: `${s.type}${nth}`, session: s });
+          r = toBin({ what: s.type, session: s });
           at = s.id;
         } else {
           r = drop(s, q.i, q.k);
           at = `${q.sid}-${q.i}-${q.k}`;
         }
-        return report(`${r.what}: deleted. ${effect(S.who, S.iso, before)}`, { at });
+        return report(`${r.what}: deleted. ${effect(S.who, S.iso, before)}`, {
+          at,
+          back: r.id,
+          what: r.what,
+        });
       }
       function drop(s, i, k) {
         const it = s.items[i];
-        S.bin = S.bin.filter((r) => r !== slotBin(s.id, i, k));
         const r = toBin({
           what: `${it.name}, set ${k + 1}`,
-          slot: { sid: s.id, i, k, v: it.sets[k] },
+          slot: {
+            sid: s.id,
+            key: s.key,
+            i,
+            k,
+            v: it.sets[k],
+            shell: { ...s, items: s.items.map((x) => ({ ...x, sets: x.sets.map(() => null) })) },
+          },
         });
+        /* Ticked and un-ticked in one adding step: Deleted records has it, the day shows no mark. */
+        if (it.sets[k].fresh) r.quiet = true;
         it.sets[k] = null;
         return r;
       }
@@ -2369,7 +2439,7 @@
             Object.assign(r, { kept: held, n: left, what: `Whole day, ${count(left, 'record')}` });
           else done();
           return report(
-            `${count(back, 'record')} restored to ${fmt(r.iso)}. ${left ? `${left} ${left === 1 ? 'wasn’t' : 'weren’t'}, because something newer is logged in ${left === 1 ? 'its' : 'their'} place. ` : ''}${effect(r.who, r.iso, before)}`,
+            `${count(back, 'record')} restored to ${fmt(r.iso)}. ${left ? `${left} ${left === 1 ? 'wasn’t' : 'weren’t'}, because something else is logged in ${left === 1 ? 'its' : 'their'} place. ` : ''}${effect(r.who, r.iso, before)}`,
             link,
           );
         }
@@ -2378,13 +2448,13 @@
           (S.db[r.who][r.iso] ||= []).push(r.session);
           at = r.session.id;
         } else if (r.slot) {
-          at = `${r.slot.sid}-${r.slot.i}-${r.slot.k}`;
-          const s =
-            (S.db[r.who][r.iso] || []).find((x) => x.id === r.slot.sid) ||
-            S.db[r.who][r.iso].find((x) => x.key);
+          const there = (S.db[r.who][r.iso] ||= []);
+          let s = there.find((x) => sameSession(r, x));
+          if (!s) there.push((s = structuredClone(r.slot.shell)));
+          at = `${s.id}-${r.slot.i}-${r.slot.k}`;
           if (s.items[r.slot.i].sets[r.slot.k])
             return report(
-              `Not restored. A newer set is logged in its place. Delete that one first if this is the right one.`,
+              `Not restored. Another set is logged in its place. Delete that one first if this is the right one. Both then wait here, and either can be put back.`,
               link,
             );
           s.items[r.slot.i].sets[r.slot.k] = r.slot.v;
@@ -2433,12 +2503,19 @@
         if (was) {
           const r = drop(s, i, k);
           /* The boxes keep the number, so a second ✓ logs the same again. */
-          if (isLive(S.iso) || S.adding) for (const [f, box] of boxes) S.rows[box] = String(was[f]);
-          return report(`${r.what}: un-ticked. ${effect(S.who, S.iso, before)}`, { at: id });
+          if (S.adding) for (const [f, box] of boxes) S.rows[box] = String(was[f]);
+          const text = `${r.what}: un-ticked. ${effect(S.who, S.iso, before)}`.trim();
+          if (!isLive(S.iso) && !S.adding)
+            return report(text, { at: id, back: r.id, what: r.what });
+          S.msg = { text, at: id };
+          render(`tick-${id}`);
+          return say(text);
         }
         if (S.adding) Object.assign(v, { late: true, fresh: true });
         it.sets[k] = v;
-        S.bin = S.bin.filter((r) => r !== slotBin(sid, i, k) || show(r.slot.v) !== show(v));
+        /* The same number again is the same set back, not a second one. */
+        const same = slotBin(s, i, k);
+        if (same && show(same.slot.v) === show(v)) S.bin = S.bin.filter((r) => r !== same);
         if (S.adding && finished(s)) {
           leaveAdding();
           return report(`All of ${s.name} is logged. ${effect(S.who, S.iso, before)}`);
