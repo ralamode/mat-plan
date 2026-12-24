@@ -49,6 +49,19 @@ function refusalFocusTarget(state: ActionState): 'duplicate' | 'kind' | 'name' |
 }
 
 /**
+ * The kind checked in the DOM, which before hydration is ahead of state. A `RadioNodeList`'s `value`
+ * is the CHECKED radio's (`''` when none is); a lone input's would be its value whether checked or
+ * not, hence the type check.
+ */
+function checkedKind(form: HTMLFormElement | null | undefined): ProfileKind | null {
+  const radios = form?.elements.namedItem('kind');
+  const chosen = profileKindSchema.safeParse(
+    radios instanceof RadioNodeList ? radios.value : undefined,
+  );
+  return chosen.success ? chosen.data : null;
+}
+
+/**
  * The add-athlete form (PROF-1 a-1u) — the client island of `/p/new`.
  *
  * Colocated with its route (PROF-1 D9), and **not** a parametrised `AthleteForm` shared with the
@@ -284,8 +297,16 @@ export function AddAthleteForm({
     // The answer this page ARRIVED with (D5): focus only if nothing else is, else a spoken line.
     // Unless the parent already edited the name past a duplicate before load: that warning is about
     // to unmount, so there is nothing to focus or point at (`useWarningEditedAway`).
+    // The same for a kind chosen before load: the D7 sync clears that error, and the first radio
+    // would read as "not checked" to a parent who chose the other. Only a name error still standing
+    // is worth the move; one already retyped is not, as focus would read out a corrected refusal.
     if (state !== firstAnswer) target?.focus();
-    else if (!(state.duplicate && warningEditedAway(state.duplicate.folded))) {
+    else if (which === 'kind' && checkedKind(nameRef.current?.form) !== null) {
+      const nameStillWrong =
+        (state.fieldErrors?.name?.length ?? 0) > 0 &&
+        nameRef.current?.value === (state.typed?.name ?? '');
+      if (nameStillWrong) settleArrival(nameRef.current);
+    } else if (!(state.duplicate && warningEditedAway(state.duplicate.folded))) {
       settleArrival(target);
     }
   }, [state, firstAnswer, settleArrival, warningEditedAway]);
@@ -297,13 +318,8 @@ export function AddAthleteForm({
     if (!field) return;
     const typed = field.value;
     setName((current) => (typed === current ? current : typed));
-    const radios = field.form?.elements.namedItem('kind');
-    // A `RadioNodeList`'s `value` is the CHECKED radio's (`''` when none is); a lone input's would be
-    // its value whether checked or not, hence the type check.
-    const chosen = profileKindSchema.safeParse(
-      radios instanceof RadioNodeList ? radios.value : undefined,
-    );
-    if (chosen.success) setKind((current) => (chosen.data === current ? current : chosen.data));
+    const chosen = checkedKind(field.form);
+    if (chosen !== null) setKind((current) => (chosen === current ? current : chosen));
   }, []);
 
   useEffect(() => {

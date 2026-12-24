@@ -70,7 +70,10 @@ const logged = (
  * **What the workout editor's save checks a weight against** (chunk 9 plan R19): Heavy A as stored,
  * and what the Family program's two athletes logged of it. Athlete Two lifts in kilograms and has
  * never logged a Goblet squat, so 200 lb there and on the DB bench press shows every line a note has
- * (`SAVE_WORKOUT_RESULTS.checkWeights`).
+ * (`SAVE_WORKOUT_RESULTS.checkWeights`). **Adult One is for Put on** (R20): not on the Family program,
+ * with a light DB bench press logged and no Goblet squat, so starting them asks about both
+ * (`PUT_ON_RESULTS.checkWeights`). ⚠️ Only Heavy A's weights are here, so the preview's Put on asks
+ * about no other workout's, a copied program's included.
  */
 export const EDITOR_WEIGHTS: NonNullable<FakeProgramState['weights']> = {
   stored: [heavyADraft],
@@ -79,5 +82,6 @@ export const EDITOR_WEIGHTS: NonNullable<FakeProgramState['weights']> = {
     logged('a1', 'dbbench', '2026-11-13', 20, 'lb'),
     logged('a2', 'dbbench', '2026-11-11', 10, 'kg'),
     logged('a1', 'goblet', '2026-11-13', 30, 'lb'),
+    logged('a3', 'dbbench', '2026-11-13', 10, 'lb'),
   ],
 };

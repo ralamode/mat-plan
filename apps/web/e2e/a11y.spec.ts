@@ -39,6 +39,7 @@ import {
 import {
   DESKTOP_VIEWPORT,
   expectNoHorizontalOverflow,
+  holdNavigation,
   MOBILE_VIEWPORT,
   NARROW_VIEWPORT,
   navRail,
@@ -103,33 +104,6 @@ const ROUTES = [
   // leaves with the harness when UI-3 picks a set.
   { name: 'token sets', path: TOKEN_SETS_PATH },
 ] as const;
-
-/**
- * Holds the navigation to `pathname` (its RSC request; a prefetch, `next-router-prefetch`, passes)
- * until `release()`, so a `loading.tsx` fallback stays on screen for as long as a test asserts it. A
- * timing race cannot prove what a fallback shows. `held` resolves once the request is caught. Call
- * `release()` in a `finally`, or a failed assertion leaves the request hanging.
- */
-async function holdNavigation(page: Page, pathname: string) {
-  let release = () => {};
-  const released = new Promise<void>((resolve) => (release = resolve));
-  let markHeld = () => {};
-  const held = new Promise<void>((resolve) => (markHeld = resolve));
-  let holding = false;
-  await page.route(
-    (url) => url.pathname === pathname,
-    async (route) => {
-      const headers = route.request().headers();
-      if (!holding && 'rsc' in headers && !('next-router-prefetch' in headers)) {
-        holding = true;
-        markHeld();
-        await released;
-      }
-      await route.continue();
-    },
-  );
-  return { held, release };
-}
 
 test.use({ viewport: MOBILE_VIEWPORT });
 
