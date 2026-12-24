@@ -9,7 +9,7 @@ import {
   type DayRow,
   type DayWorkout,
 } from '@mat-plan/shared';
-import { memo, useId, useRef } from 'react';
+import { memo, useId, useRef, type Ref } from 'react';
 
 import { cn } from '@/lib/utils';
 
@@ -45,26 +45,44 @@ export const ItemCard = memo(function ItemCard({
   workoutKey,
   item,
   label,
+  cardRef,
 }: {
   workout: DayWorkout;
   workoutKey: string;
   item: DayItem;
   label: string | null;
+  /** On the card's `<li>`: `useCollapse` hands focus on when the card goes. */
+  cardRef: Ref<HTMLLIElement>;
 }) {
   const row = item.rows[0];
   if (!row) {
     // A look-ahead day: the item, with no row to log (for a single row and a set table alike).
     return (
-      <li className={CARD_CLASS}>
+      <li ref={cardRef} className={CARD_CLASS}>
         <ItemHeading item={item} label={label} onTint={false} />
       </li>
     );
   }
   if (hasSetRows(item.trackingType)) {
-    return <SetItem workout={workout} workoutKey={workoutKey} item={item} label={label} />;
+    return (
+      <SetItem
+        workout={workout}
+        workoutKey={workoutKey}
+        item={item}
+        label={label}
+        cardRef={cardRef}
+      />
+    );
   }
   return (
-    <SingleItem workout={workout} workoutKey={workoutKey} item={item} row={row} label={label} />
+    <SingleItem
+      workout={workout}
+      workoutKey={workoutKey}
+      item={item}
+      row={row}
+      label={label}
+      cardRef={cardRef}
+    />
   );
 });
 
@@ -82,12 +100,14 @@ function SingleItem({
   item,
   row,
   label,
+  cardRef,
 }: {
   workout: DayWorkout;
   workoutKey: string;
   item: DayItem;
   row: DayRow;
   label: string | null;
+  cardRef: Ref<HTMLLIElement>;
 }) {
   const fields = useRef<Partial<Record<RowField, HTMLInputElement | null>>>({});
   const tickRef = useRef<HTMLButtonElement>(null);
@@ -114,6 +134,7 @@ function SingleItem({
 
   return (
     <li
+      ref={cardRef}
       {...changeRowProps(rowId, change)}
       className={cn(CARD_CLASS, r.logged && LOGGED_CARD_CLASS, onTint && TINT_CLASS)}
     >
