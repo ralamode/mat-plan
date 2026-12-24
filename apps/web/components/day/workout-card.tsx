@@ -110,7 +110,7 @@ export const WorkoutCard = memo(function WorkoutCard({
   // unusable) until finished and while busy: so it never comes or goes under a thumb (12c-iii review).
   const slot = !readOnly && !future && total > 0;
   const held = busy || !finished;
-  const { folded, bodyId, lineRef, collapseRef, nameRef, open, collapse } = useCollapse(
+  const { folded, bodyId, lineRef, collapseRef, nameRef, cardRef, open, collapse } = useCollapse(
     finished,
     held,
   );
@@ -194,7 +194,8 @@ export const WorkoutCard = memo(function WorkoutCard({
                   ) : null}
                 </span>
               ) : null}
-              {/* The focus target when the line or "Collapse" goes by itself (`useCollapse`). */}
+              {/* The focus target when the line, "Collapse" or an item's card goes by itself
+                  (`useCollapse`). */}
               <span
                 id={headingId}
                 ref={nameRef}
@@ -262,7 +263,9 @@ export const WorkoutCard = memo(function WorkoutCard({
           </p>
         ) : null}
         <ul className="flex flex-col gap-3">
-          {groupsOf(items).map((group) => {
+          {/* `flatMap`, so every card is keyed in this one list: a nested array is keyed by its place,
+              and an item removed above would then remount every card after it. */}
+          {groupsOf(items).flatMap((group) => {
             const cards = group.map(({ item, index }) => (
               <ItemCard
                 key={itemKeyOf(item)}
@@ -270,6 +273,7 @@ export const WorkoutCard = memo(function WorkoutCard({
                 workoutKey={workoutKey}
                 item={item}
                 label={labels[index] ?? null}
+                cardRef={cardRef}
               />
             ));
             const superset = group[0]!.item.superset;

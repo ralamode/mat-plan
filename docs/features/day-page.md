@@ -357,7 +357,10 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     must never end another's (#773). Focus goes to "Collapse" after a tap on the line and to the line after "Collapse";
     when either control goes by itself while focused, to the part's name. A focused Collapse that
     turns held hands focus to the name too, whether the button keeps it (jsdom) or a browser drops
-    it to the page when it is disabled (`useCollapse` records that Collapse was focused last). Nothing is announced: the
+    it to the page when it is disabled (`useCollapse` records that Collapse was focused last). **An item's card that
+    goes while it holds focus** (a refresh removed its prescription, which keys the card, or its superset's first item)
+    hands it to the workout's name too, **without scrolling** (`cardRef`), only if focus is then nowhere. Cards that stay are not remounted by one going: every card is keyed in one list (`flatMap` in `workout-card.tsx`), so a
+    typed number below a removed item is kept. Nothing is announced: the
     focused button says it. The region keeps the bare name in both states.
     **Bodyweight and Life** (PR 2) fold through `CollapsibleSection`, which keys itself on athlete
     and day (the page does not remount on a change of day): Bodyweight with exactly one weight,

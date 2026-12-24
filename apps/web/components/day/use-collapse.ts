@@ -20,6 +20,11 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
  * after the commit, not in the ref cleanup: a cleanup also runs for StrictMode's simulated detach in
  * development, where the node stays connected, so only a node that has really left (and taken focus
  * with it) hands focus on.
+ *
+ * **An item's card that goes while it holds focus** hands it to the name in the same way (`cardRef`,
+ * on each card's `<li>`): a refresh that removes an item's prescription replaces its card, since the
+ * card is keyed by the prescription. That hand-off never scrolls: a ✓ takes focus on a tap, and a
+ * long workout jumping up to its name would put another row under the thumb (invariant 24).
  */
 export function useCollapse(finished: boolean, held = false) {
   const [folded, setFolded] = useState(finished);
@@ -89,25 +94,37 @@ export function useCollapse(finished: boolean, held = false) {
   }, [held]);
 
   /**
-   * A control's ref: kept, and when it goes while focused and no tap moved focus, the open name
-   * takes focus once the commit is done, if the node really left and focus fell to the page.
+   * `node` is going: if it holds focus and no tap moved it, the open name takes focus once the
+   * commit is done, if the node really left and focus fell to the page.
    */
+  const handOn = useCallback((node: HTMLElement, options?: FocusOptions) => {
+    if (tapping.current || !node.contains(document.activeElement)) return;
+    queueMicrotask(() => {
+      if (node.isConnected) return; // StrictMode's simulated detach: it never left
+      const active = document.activeElement;
+      if (active && active !== document.body) return; // focus is somewhere on purpose
+      name.current?.focus(options);
+    });
+  }, []);
+  /** A control's ref: kept in its slot, and handed on when it goes. */
   const watched = useCallback(
     (slot: { current: HTMLElement | null }) => (node: HTMLElement | null) => {
       if (!node) return;
       slot.current = node;
       return () => {
         if (slot.current === node) slot.current = null;
-        if (tapping.current || document.activeElement !== node) return;
-        queueMicrotask(() => {
-          if (node.isConnected) return; // StrictMode's simulated detach: it never left
-          const active = document.activeElement;
-          if (active && active !== document.body) return; // focus is somewhere on purpose
-          name.current?.focus();
-        });
+        handOn(node);
       };
     },
-    [],
+    [handOn],
+  );
+  /** Every item card's ref. Stable, so it never re-renders a memoized card. */
+  const cardRef = useCallback(
+    (node: HTMLLIElement | null) => {
+      if (!node) return;
+      return () => handOn(node, { preventScroll: true });
+    },
+    [handOn],
   );
   const lineRef = useCallback((node: HTMLButtonElement | null) => watched(line)(node), [watched]);
   const collapseRef = useCallback(
@@ -129,6 +146,7 @@ export function useCollapse(finished: boolean, held = false) {
     lineRef,
     collapseRef,
     nameRef,
+    cardRef,
     open: () => {
       tapping.current = true;
       setFolded(false);
