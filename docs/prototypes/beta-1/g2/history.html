@@ -601,7 +601,12 @@
         gap: 0.5rem;
         overflow-wrap: anywhere;
       }
-      .item h4 {
+      .band > h4 {
+        margin: 0;
+        font-size: 1.125rem;
+      }
+      .item h4,
+      .item h5 {
         margin: 0;
         font-size: 1rem;
         font-weight: 600;
@@ -637,6 +642,17 @@
         font-size: 0.875rem;
         text-decoration: underline;
         text-underline-offset: 4px;
+      }
+      .setrow.empty {
+        border: 0;
+        padding-block: 0;
+        color: var(--muted-foreground);
+      }
+      .sets .msg {
+        margin-top: 0.5rem;
+      }
+      .live .field {
+        color: var(--foreground);
       }
       .setrow.none {
         border-style: dashed;
@@ -816,7 +832,7 @@
         (§ Logging, § History and Progress, Delta 1). Plan:
         <a href="../../../plans/beta1-g2-f0-contract.md">beta1-g2-f0-contract.md</a>, PR 11. Every
         name, date and number is a fixture, and today is Tue, Jan 12. The controls work: change a
-        set, delete it, undo it, and see what History then says.
+        set, delete it, put it back, and see what History then says.
       </p>
       <h2>What the spec settles, shown here</h2>
       <ul>
@@ -840,7 +856,7 @@
         </li>
         <li>
           A change to a day whose streak result is final is saved, and says that the result stays
-          (ST8).
+          (ST8), a restore included.
         </li>
         <li>
           Strength, practices and other activities can be logged with no program, today and
@@ -868,9 +884,9 @@
         </li>
         <li>
           <strong>A streak that changed because an activity was deleted.</strong> “Wed, Jan 6 was a
-          rest day and nothing else is logged on it, so it no longer adds to the streak. Streak: 4
-          days. That can change until Wed, Jan 13.” It names the day, the reason, the number and the
-          deadline (ST16).
+          rest day and no other training is logged on it, so it no longer adds to the streak.
+          Streak: 4 days. Longest: 12 days. Put it back by Wed, Jan 13 and the day counts again.” It
+          names the day, the reason, both numbers, the last day it can change, and how (ST16).
         </li>
         <li>
           <strong>A day from before streaks started.</strong> “This day is from before streaks
@@ -882,28 +898,36 @@
       <ol>
         <li>
           <strong>Sets on an old day are rows that open a sheet.</strong> Someone reading an old day
-          can't change it with a stray tap. The alternative keeps today's fields and ticks: fewer
-          taps to fix several sets, and an accidental un-tick on a day nobody will look at again.
+          can't change it with a stray tap, and the result shows under the row, so the next set is
+          right there. The alternative keeps today's fields and ticks: fewer taps to fix several
+          sets, but one tap on a ✓ deletes a set without asking.
         </li>
         <li>
-          <strong>Extras and Other training stay two sections.</strong> An extra belongs to today's
-          program; other training belongs to none. The alternative is one button that asks which.
+          <strong>Extras and Other training stay two sections.</strong> An extra exercise belongs to
+          today's program; other training belongs to none, so on a program day it offers no
+          strength. The alternative drops Extras and offers that exercise under “Log something
+          else”.
         </li>
         <li>
-          <strong>History is reached from the athlete's day,</strong> beside the back link. A place
+          <strong>Other training sits above the workouts,</strong> where Life is today, and practice
+          keeps its own button. On main its minutes box is on the page; here it is one tap away.
+        </li>
+        <li>
+          <strong>History is reached from the athlete's day,</strong> beside “All athletes”. A place
           in the navigation rail is the contract owner's to give.
         </li>
         <li>
-          <strong>A forgotten day is found from History,</strong> under “Forgot to log something?”,
-          because a day with nothing logged has no card.
+          <strong>“Forgot to log something?” names the days with sets missing.</strong> A day with
+          nothing logged has no card. This needs which workout was due and how many sets are logged,
+          for the last seven days, which the History read does not carry yet.
         </li>
         <li>
-          <strong>Adding forgotten sets is a step you enter and leave.</strong> The ticks appear
-          only then, and the page says the sets keep that day's date.
+          <strong>Adding forgotten sets is a step you enter and leave.</strong> A missing set's row
+          opens it at that set. The page says that an empty box saves the planned number.
         </li>
         <li>
           <strong>Deleting one record asks once; clearing a day asks for a typed word,</strong> as
-          clearing does today. Both say the last day the record can come back.
+          clearing does today. Both can be put back in the same way, for as long.
         </li>
         <li>
           <strong>“Delete”, not “hide”,</strong> on every screen: after 30 days the record is
@@ -915,7 +939,7 @@
         </li>
         <li>
           <strong>Deleted records is a page in Group settings.</strong> A Member has no link to it.
-          They can still undo, and restore a day they can see was cleared.
+          It says whose sign-in was used, because a teen may be holding a parent's phone.
         </li>
         <li>
           <strong>Practice minutes keep today's range, 10 to 300,</strong> when they are given. The
@@ -925,31 +949,42 @@
       <h2>Needs a decision</h2>
       <ol>
         <li>
-          <strong>A practice forgotten for two days or more can't be added.</strong> Forgotten work
-          covers sets on a workout. Other training is today and yesterday only (LG1), so a practice
-          on a rest day that nobody logged in time is lost, and the streak with it.
+          <strong>Can a practice or walk be added more than a day late?</strong> The spec says no:
+          forgotten work is sets of a workout, and other training is today and yesterday (LG1). What
+          a forgotten practice costs depends on the day:
           <ul>
+            <li>A rest day: the streak is one day shorter. It does not break.</li>
+            <li>A day with a workout due: nothing, because practice never covers a workout.</li>
             <li>
-              <strong>Recommended:</strong> keep the spec's rule for S3, say it plainly on the day,
-              and see whether groups ask.
+              An athlete on no program, or on the daily-activity policy: the day is missed and the
+              streak breaks, with no way to repair it.
             </li>
             <li>
-              <strong>Could be added:</strong> other training for the same seven days. It is a spec
-              change, and it lets a missed day be turned into an earned one with one tap.
+              <strong>Recommended:</strong> keep the rule for S3, say it on the day as here, and see
+              whether groups ask. The third case is the one to watch.
+            </li>
+            <li>
+              <strong>Could be added:</strong> the same seven days for other training, marked added
+              late. It is a spec change. It repairs the third case, and one tap could then also mend
+              a day that really was missed.
             </li>
           </ul>
         </li>
         <li>
-          <strong>A Member who deletes one record can't get it back after leaving the page.</strong>
-          Undo is there until then. After that only an Admin sees the record, in Deleted records.
+          <strong>Where does a Member put back one deleted record?</strong> The spec lets any adult
+          restore, but only Admins get the list of deleted records. A cleared day already shows
+          Restore all to everyone.
           <ul>
             <li>
-              <strong>Recommended:</strong> the question before deleting says so: “You can undo it
-              until you leave this page. After that, an Admin can put it back until Thu, Feb 11.”
+              <strong>Recommended, and shown here:</strong> the day keeps the record's place, “Set 3
+              · Deleted · Put back”, for every adult until it is erased. It shows no numbers and not
+              who deleted it. The group could see the record before. It needs the day read to say
+              which places hold a deleted record.
             </li>
             <li>
-              <strong>Could be added:</strong> the day itself lists what was deleted from it, to
-              everyone. It is a new read, and it shows the group what one person chose to delete.
+              <strong>Instead:</strong> an Undo that lasts until the next change, then only an
+              Admin. Nothing new to read, and the day does not show that something was deleted.
+              Within seven days a Member could also log a program's set again by hand.
             </li>
           </ul>
         </li>
@@ -963,7 +998,14 @@
         <li>Bests and charts, which follow a corrected number: S4 and S5. No best appears here.</li>
         <li>Last time's numbers and the note on an exercise: S4.</li>
         <li>Weigh-ins on a day, which are corrected and deleted the same way.</li>
-        <li>The movement picker, and the inside of today's workout card, which are simplified.</li>
+        <li>
+          The movement picker, Add an extra, and the inside of today's workout card, which are
+          simplified.
+        </li>
+        <li>
+          The app's own sheet. It fills a phone's screen, scrolls inside and keeps its buttons in
+          view; here the sheet is drawn whole. Large text in the sheet is checked when it is built.
+        </li>
       </ul>
     </div>
     <div class="sr" role="status" aria-live="polite" id="live"></div>
@@ -1172,28 +1214,40 @@
       }
       const days = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
 
-      /* What a save says about the streak: nothing while counters are hidden, and never "missed" about
-         a day that is still open. */
+      /* Fixtures: each athlete's longest streak before today. */
+      const LONGEST = { maya: 12, leo: 12, sam: 12, ava: 12 };
+      const numbers = (who) => {
+        const n = streak(who);
+        return `Streak: ${days(n)}. Longest: ${days(Math.max(n, LONGEST[who]))}.`;
+      };
+      /* What a save says about the streak. Nothing while counters are hidden, and never "missed" about a
+         day that is still open. After a loss: the last day it can change, and how (ST16). */
       const FINAL_LINE = 'This day’s streak result is final, so this doesn’t change it.';
       const BEFORE_LINE = `This day is from before streaks started (${fmt(START)}), so it isn’t part of one.`;
       function effect(who, iso, before) {
-        if (S.hidden || isLive(iso)) return '';
+        if (S.hidden) return '';
         if (iso < START) return BEFORE_LINE;
         if (isFinal(iso)) return FINAL_LINE;
         const after = judge(who, iso);
         if (after === before) return '';
-        const now = `Streak: ${days(streak(who))}. That can change until ${until(add(iso, LATE_DAYS))}.`;
+        if (isLive(iso))
+          return after === 'earned'
+            ? ''
+            : `${ago(iso) ? 'Yesterday' : 'Today'} no longer counts yet. ${numbers(who)}`;
+        const last = until(add(iso, LATE_DAYS));
         if (after === 'earned')
-          return `${dueKey(who, iso) ? `The workout due that day is finished now, so ${fmt(iso)} counts.` : `${fmt(iso)} counts again.`} ${now}`;
+          return `${fmt(iso)} counts${before === 'missed' ? ' now' : ' again'}. ${numbers(who)}`;
+        const back = `Put it back by ${last} and the day counts again.`;
         if (after === 'neutral')
-          return `${fmt(iso)} was a rest day and nothing else is logged on it, so it no longer adds to the streak. ${now}`;
-        return dueKey(who, iso)
-          ? `${PLANS[dueKey(who, iso)].name} isn’t finished now, so ${fmt(iso)} counts as missed. ${now}`
-          : `Nothing else is logged that day, so ${fmt(iso)} counts as missed. ${now}`;
+          return `${fmt(iso)} was a rest day and no other training is logged on it, so it no longer adds to the streak. ${numbers(who)} ${back}`;
+        const why = dueKey(who, iso)
+          ? `${PLANS[dueKey(who, iso)].name} isn’t finished now`
+          : 'No other training is logged that day';
+        return `${why}, so ${fmt(iso)} counts as missed. ${numbers(who)} ${back}`;
       }
 
       /* ── deleted records ── */
-      const BIN = [
+      const BIN = () => [
         {
           id: 'b1',
           who: 'leo',
@@ -1201,6 +1255,7 @@
           what: 'Weigh-in',
           by: 'Not recorded',
           on: '2026-12-13',
+          weigh: true,
         },
         {
           id: 'b2',
@@ -1209,22 +1264,25 @@
           what: 'Wrestling practice',
           by: 'Someone no longer in the group',
           on: '2026-12-28',
+          session: act('Wrestling practice', 90),
         },
         {
           id: 'b3',
           who: 'sam',
           iso: '2027-01-08',
-          what: 'Calf raise, 1 set',
+          what: 'Walk',
           by: `Admin, joined ${fmt('2026-11-16')}`,
           on: '2027-01-09',
+          session: act('Walk', 25),
         },
         {
           id: 'b4',
           who: 'ava',
           iso: '2027-01-09',
           what: 'Weigh-in',
-          by: 'You',
+          by: 'Your sign-in',
           on: '2027-01-10',
+          weigh: true,
           taken: true,
         },
       ];
@@ -1239,7 +1297,7 @@
           iso: TODAY,
           pages: 1,
           db: fixtures(),
-          bin: BIN.map((r) => ({ ...r })),
+          bin: null,
           sheet: null,
           err: null,
           msg: null,
@@ -1247,8 +1305,10 @@
           hidden: false,
           from: null,
           typed: {},
+          rows: {},
           ...over,
         };
+        S.bin ||= BIN();
       }
       const S_ = (who, iso, i) => (S.db[who][iso] || [])[i].id;
 
@@ -1295,7 +1355,7 @@
           group: 'An old day',
           label: 'Five days ago: finished, can still change',
           set: { view: 'day', iso: '2027-01-07', from: 'history' },
-          why: 'Every set is there, so there is nothing to add. Delete one, and the line that comes back says what it did to the streak.',
+          why: 'Every set is there, so there is nothing to add. Delete one: the line under it says what that did to the streak and how to bring the day back.',
         },
         {
           id: 'past-before',
@@ -1361,7 +1421,7 @@
             saveChange({ load: '45', reps: '8' });
           },
           focus: () => 'msg',
-          why: 'The line says what changed, that the streak result stays (ST8), and offers Undo. History and Progress follow the new number.',
+          why: 'The line says what changed, that the streak result stays (ST8), and offers Undo. It shows under the row that changed, so the next set is right there. History and Progress follow the new number.',
         },
         {
           id: 'change-act',
@@ -1386,7 +1446,7 @@
           set: { view: 'day', iso: '2027-01-07', from: 'history' },
           run: () => remove({ sid: S_('maya', '2027-01-07', 0), i: 0, k: 2 }),
           focus: () => 'msg',
-          why: 'Thursday’s result was not final, so the deletion changes it. The line says so, with the new number and how long it can still change. Undo is beside it.',
+          why: 'Thursday’s result was not final, so the deletion changes it. The line says so, with the current and longest streak, and the last day putting it back still counts (ST16).',
         },
         {
           id: 'delete-only',
@@ -1403,7 +1463,7 @@
           set: { view: 'day', iso: '2027-01-06', from: 'history' },
           run: () => remove({ sid: S_('maya', '2027-01-06', 0) }),
           focus: () => 'msg',
-          why: 'The words the plan asks for when a streak changed because an activity was deleted. Wednesday was a rest day, so it is not missed: it just stops adding.',
+          why: 'The words the plan asks for when a streak changed because an activity was deleted. Wednesday was a rest day, so it is not missed: it just stops adding. Putting it back is the only way to change that, and the line says until when.',
         },
         {
           id: 'clear',
@@ -1420,23 +1480,49 @@
           set: { view: 'day', who: 'leo', iso: '2027-01-07' },
           run: () => clearDay(),
           focus: () => 'msg',
-          why: 'The second of the two lines: “They are kept, not erased.” It is true for 30 days only, so the line gives the last day. Restore all stays on the page until then, for any adult.',
+          why: 'The second of the two lines: “They are kept, not erased.” It is true for 30 days only, so the line gives the last day. Restore all stays on the day until then, for any adult.',
+        },
+        {
+          id: 'cleared-again',
+          group: 'Delete and restore',
+          label: 'A cleared day, logged again since',
+          set: { view: 'day', who: 'leo', iso: '2027-01-07' },
+          run: () => {
+            clearDay();
+            S.adding = true;
+            tickAll(2);
+            leaveAdding();
+            S.msg = null;
+          },
+          why: 'Two sets were added after the clear. A restore fills the empty places and leaves those two alone (LG4). The button says how many it brings back.',
+        },
+        {
+          id: 'deleted-kept',
+          group: 'Delete and restore',
+          label: 'Two sets deleted, still on the day',
+          set: { view: 'day', iso: '2027-01-07', from: 'history' },
+          run: () => {
+            remove({ sid: S_('maya', '2027-01-07', 0), i: 0, k: 1 });
+            remove({ sid: S_('maya', '2027-01-07', 0), i: 0, k: 2 });
+            S.msg = null;
+          },
+          why: 'Each deleted record keeps its place for 30 days, with Put back for any adult. It shows no number and does not say who deleted it. The other way, an Undo that lasts only until the next change, is in About under Needs a decision.',
         },
         {
           id: 'bin',
           group: 'Delete and restore',
           label: 'Deleted records, an Admin',
           set: { view: 'bin' },
-          why: 'In Group settings, for Admins only (LG7, D26). Soonest to go first; who deleted it, as role and day joined; never the numbers or a note. A Member has no such page and no link to it.',
+          why: 'In Group settings, for Admins only (LG7, D26). Soonest to go first; whose sign-in deleted it, as role and day joined; never the numbers or a note. A Member has no such page and no link to it.',
         },
         {
           id: 'bin-restored',
           group: 'Delete and restore',
           label: 'Deleted records: one put back',
           set: { view: 'bin' },
-          run: () => restoreRow('b3'),
+          run: () => restoreRow('b2'),
           focus: () => 'msg',
-          why: 'The row leaves the list, and the line links to the day it is back on.',
+          why: 'The row leaves the list, the line says the streak result was final, and it links to the day.',
         },
         {
           id: 'bin-taken',
@@ -1468,7 +1554,7 @@
           group: 'Forgotten work',
           label: 'A week ago: nothing was logged',
           set: { view: 'day', who: 'sam', iso: '2027-01-05' },
-          why: 'Due that day, nothing logged, and today is the last day it can be added (D25, LG2). A missed day has no History card, so it is reached by the day arrows, or from “Forgot to log something?” on History.',
+          why: 'Due that day, nothing logged, and today is the last day it can be added (D25, LG2). A missed day has no History card, so it is reached by the day arrows, or from “Forgot to log something?” on History, which names the days with sets missing.',
         },
         {
           id: 'forgot-adding',
@@ -1477,7 +1563,7 @@
           set: { view: 'day', who: 'sam', iso: '2027-01-05', adding: true },
           run: () => tickAll(5),
           focus: () => 'adding-h',
-          why: 'The same fields and ticks as today, for the workout as it was that day. Every set keeps that date and is marked added late. Tick the last four to finish it.',
+          why: 'The same fields and ticks as today, for the workout as it was that day. Every set keeps that date and is marked added late. Tick the last four to finish it, or tap Done adding below them.',
         },
         {
           id: 'forgot-done',
@@ -1486,7 +1572,7 @@
           set: { view: 'day', who: 'sam', iso: '2027-01-05', adding: true },
           run: () => tickAll(9),
           focus: () => 'msg',
-          why: 'Sam’s 4 days join the 3 before the gap. Said only when the last set goes in, not on every tick.',
+          why: 'Sam’s 4 days join the 3 before the gap, and Tuesday itself counts. Said only when the last set goes in, not on every tick.',
         },
         {
           id: 'forgot-closed',
@@ -1524,7 +1610,7 @@
           label: 'What was done?',
           set: { view: 'day', who: 'ava' },
           open: () => ({ kind: 'pick' }),
-          why: 'One short list: strength, and the activities that count.',
+          why: 'One short list: strength, and the activities that count. Practice has its own button on the day.',
         },
         {
           id: 'other-act',
@@ -1585,7 +1671,7 @@
             saveAct('');
           },
           focus: () => 'msg',
-          why: 'Extra work never covers a workout that is due (ST2). It says the walk is saved first, then what is still due, as a fact. The bar’s “Add an extra” switch joins the two buttons into one.',
+          why: 'Extra work never covers a workout that is due (ST2). It says the walk is saved first, then what is still due, as a fact. Other training sits above the workouts, where Life is today. The bar’s last switch drops Extras and puts that exercise in Something else.',
         },
       ];
 
@@ -1628,9 +1714,9 @@
           if (late) lines.push(`${count(late, 'set')} added late`);
           if (s.moved) lines.push(`Moved here from ${fmt(s.moved)}`);
         }
-        return `<li><a class="hcard" id="card-${s.id}" href="#" data-day="${iso}" data-card="${s.id}" aria-describedby="cd-${s.id}">
-          <span class="line">${esc(named(iso))}</span>
-          <span class="what">${esc(s.kind === 'act' ? s.type : s.name)}</span>
+        return `<li><a class="hcard" id="card-${s.id}" href="#" data-day="${iso}" data-card="${s.id}" aria-labelledby="cn-${s.id}" aria-describedby="cd-${s.id}">
+          <span id="cn-${s.id}"><span class="line" style="display:block">${esc(named(iso))}</span>
+          <span class="what">${esc(s.kind === 'act' ? s.type : s.name)}</span></span>
           <span id="cd-${s.id}">${lines.map((l) => `<span class="line" style="display:block">${esc(l)}</span>`).join('')}</span>
         </a></li>`;
       }
@@ -1638,19 +1724,46 @@
       function history() {
         const all = cards(S.who);
         const shown = all.slice(0, S.pages * PAGE);
-        const recent = Array.from({ length: LATE_DAYS + 1 }, (_, i) => add(TODAY, -i));
+        /* Only days that can take something: open ones, and any with sets missing. */
+        const gaps = Array.from({ length: LATE_DAYS + 1 }, (_, i) => add(TODAY, -i)).flatMap(
+          (d) => {
+            const key = dueKey(S.who, d);
+            const s = key && (S.db[S.who][d] || []).find((x) => x.key === key);
+            const done = s ? setsOf(s).filter(Boolean).length : 0;
+            if (key && done < 9)
+              return [[d, `${PLANS[key].name}, ${done ? `${done} of 9 sets` : 'nothing logged'}`]];
+            return isLive(d)
+              ? [
+                  [
+                    d,
+                    key
+                      ? `${PLANS[key].name}, all logged`
+                      : logged(S.who, d).length
+                        ? 'training logged'
+                        : 'nothing logged',
+                  ],
+                ]
+              : [];
+          },
+        );
+        const older = gaps.some(([d]) => !isLive(d));
+        const anyDue = Array.from({ length: LATE_DAYS - 1 }, (_, i) => add(TODAY, -2 - i)).some(
+          (d) => dueKey(S.who, d),
+        );
+        const from = S.backDay || TODAY;
         return shell(`<header class="stack-1">
-            <a class="navlink" href="#" data-day="${TODAY}">← ${esc(name())}’s day</a>
+            <a class="navlink" href="#" data-day="${from}" data-plain>← ${esc(from === TODAY ? 'Today' : named(from))}</a>
             <h1 tabindex="-1" id="page-h">${esc(name())}’s history</h1>
             <p class="muted">Every workout and activity logged, newest first.</p>
           </header>
-          <details class="more"><summary>Forgot to log something?</summary><div>
-            <p class="sm">Sets for a workout that was due can be added up to ${LATE_DAYS} days later. Other training can be added to today and yesterday. Pick the day:</p>
-            <ul class="daylinks">${recent.map((d) => `<li><a href="#" data-day="${d}">${esc(named(d))}</a></li>`).join('')}</ul>
+          <details class="more"${S.forgotOpen ? ' open' : ''}><summary>Forgot to log something?</summary><div>
+            <p class="sm">Sets of a workout that was due can be added up to ${LATE_DAYS} days later. Other training can be added to today and yesterday.</p>
+            <ul class="daylinks" role="list">${gaps.map(([d, w]) => `<li><a href="#" id="gap-${d}" data-day="${d}" data-gap>${esc(named(d))} · ${esc(w)}</a></li>`).join('')}</ul>
+            ${older ? '' : `<p class="sm">${anyDue ? 'Every older workout due in that time is logged in full.' : 'No older workout was due in that time.'}</p>`}
           </div></details>
           ${
             all.length
-              ? `<ol class="cards" aria-label="Logged training">${shown.map(card).join('')}</ol>
+              ? `<ol class="cards" role="list" aria-label="Logged training">${shown.map(card).join('')}</ol>
             ${S.olderFailed ? `<p class="err" id="older-err">Couldn’t load older training. Check the connection and try again.</p>` : ''}
             ${
               all.length > shown.length
@@ -1667,19 +1780,29 @@
         const m = S.msg;
         return `<div class="msg"><p id="msg" tabindex="-1">${esc(m.text)}</p>${
           m.undo
-            ? `<button type="button" class="btn outline" data-undo aria-describedby="msg">${esc(m.undoLabel || 'Undo')}</button>`
+            ? '<button type="button" class="btn outline" data-undo>Undo the change</button>'
             : ''
-        }${m.day ? `<a class="navlink" href="#" data-day="${m.day}" data-who="${m.who}">Open ${esc(ATHLETES[m.who].name)}’s ${esc(fmt(m.day))}</a>` : ''}</div>`;
+        }${m.back ? `<button type="button" class="btn outline" data-restore="${m.back}">Put it back</button>` : ''}${
+          m.day
+            ? `<a class="navlink" href="#" data-day="${m.day}" data-who="${m.who}">Open ${esc(ATHLETES[m.who].name)}’s ${esc(fmt(m.day))}</a>`
+            : ''
+        }</div>`;
       }
+      /* The result shows under the row it is about, so the page never jumps away from it. */
+      const at_ = (key) => {
+        if (!S.msg || S.msg.at !== key || S.placed) return '';
+        S.placed = true;
+        return message();
+      };
 
       const fieldsOf = (it) => (it.sec ? ['sec'] : it.load ? ['load', 'reps'] : ['reps']);
       const FIELD = { load: 'Weight (lb)', reps: 'Reps', sec: 'Seconds', min: 'Minutes' };
 
-      /* A set with its fields and ✓, as on today's page. */
+      /* A set with its fields and ✓, as on today's page. What was typed stays through any redraw. */
       function liveRow(s, it, i, k) {
         const v = it.sets[k];
         const id = `${s.id}-${i}-${k}`;
-        const bad = S.rowErr === id;
+        const bad = S.rowErr && S.rowErr.id === id ? S.rowErr : null;
         return `<li class="stack-1"><div class="live">
           <span class="n" aria-hidden="true">Set ${k + 1}</span>
           ${fieldsOf(it)
@@ -1687,58 +1810,75 @@
               (
                 f,
               ) => `<label>${f === 'load' ? 'lb' : FIELD[f]}<span class="sr">, ${esc(it.name)} set ${k + 1}</span>
-                <input class="field" id="in-${id}-${f}" inputmode="${f === 'load' ? 'decimal' : 'numeric'}" autocomplete="off" value="${v ? v[f] : ''}"${it.own ? '' : ` placeholder="${it[f]}"`}${bad ? ` aria-invalid="true" aria-describedby="e-${id}"` : ''} /></label>`,
+                <input class="field" id="in-${id}-${f}" data-row inputmode="${f === 'load' ? 'decimal' : 'numeric'}" autocomplete="off" value="${esc(S.rows[`in-${id}-${f}`] ?? (v ? v[f] : ''))}"${it.own ? '' : ` placeholder="${it[f]}"`}${bad && bad.f === f ? ` aria-invalid="true" aria-describedby="e-${id}"` : ''} /></label>`,
             )
             .join('')}
           <button type="button" class="tick" id="tick-${id}" aria-pressed="${Boolean(v)}" aria-label="Log ${esc(it.name)} set ${k + 1}" data-tick="${s.id}|${i}|${k}">✓</button>
-        </div>${v && v.late ? '<p class="tag">Added late</p>' : ''}${bad ? `<p class="err" id="e-${id}">Enter a number, then ✓.</p>` : ''}</li>`;
+        </div>${v && v.late ? '<p class="tag">Added late</p>' : ''}${bad ? `<p class="err" id="e-${id}">${esc(bad.text)}</p>` : ''}${at_(id)}</li>`;
       }
+
+      /* A deleted record keeps its place on the day until it is erased: what it was, never its numbers or
+         who deleted it, and a way back for any adult. */
+      const slotBin = (sid, i, k) =>
+        S.bin.find((r) => r.slot && r.slot.sid === sid && r.slot.i === i && r.slot.k === k);
+      const goneRow = (r, label, key) =>
+        `<li><div class="setrow none"><span class="v">${esc(label)} · Deleted<span class="sr">, ${esc(r.what)}</span></span>
+          <button type="button" class="btn outline" id="back-${r.id}" data-restore="${r.id}" aria-label="Put back ${esc(r.what)}">Put back</button></div>${at_(key)}</li>`;
 
       /* A set on an old day: one full-width row that opens its sheet. */
       function pastRow(s, it, i, k) {
         const v = it.sets[k];
-        if (!v)
-          return `<li class="setrow none"><span class="n">Set ${k + 1}</span><span class="v">Not logged</span></li>`;
-        return `<li><button type="button" class="setrow" id="row-${s.id}-${i}-${k}" data-change="${s.id}|${i}|${k}">
+        const id = `${s.id}-${i}-${k}`;
+        if (!v) {
+          const r = slotBin(s.id, i, k);
+          if (r) return goneRow(r, `Set ${k + 1}`, id);
+          if (s.program && canAddLate(S.iso) && !S.shut)
+            return `<li><button type="button" class="setrow none" id="row-${id}" data-add-late="${id}"><span class="sr">${esc(it.name)},</span><span class="n">Set ${k + 1}</span> <span class="v">Not logged</span> <span class="c">Add</span></button></li>`;
+          return `<li><div class="setrow empty"><span class="n">Set ${k + 1}</span><span class="v">Not logged</span></div></li>`;
+        }
+        return `<li><button type="button" class="setrow" id="row-${id}" data-change="${s.id}|${i}|${k}">
           <span class="sr">${esc(it.name)},</span><span class="n">Set ${k + 1}</span> <span class="v">${esc(show(v))}${v.late ? ' <span class="tag">· added late</span>' : ''}</span> <span class="c">Change</span>
-        </button></li>`;
+        </button>${at_(id)}</li>`;
       }
 
-      function band(s, ticks) {
+      function band(s, ticks, level = 3) {
+        const h = `h${level}`;
+        const h2 = `h${level + 1}`;
         const all = setsOf(s);
         const done = all.filter(Boolean).length;
-        const missing = all.length > done;
-        const offer = s.program && missing && canAddLate(S.iso) && !S.adding && !S.shut;
+        const offer = s.program && all.length > done && canAddLate(S.iso) && !S.adding && !S.shut;
+        const past = !isLive(S.iso);
         return `<section class="band" aria-labelledby="w-${s.id}">
-          <h3 id="w-${s.id}">${esc(s.name)}</h3>
+          <${h} id="w-${s.id}">${esc(s.name)}</${h}>
           <p class="count">${s.program ? `${esc(s.program)} · ${done} of ${all.length} sets` : `Not in a program · ${count(done, 'set')}`}${s.moved ? ` · Moved here from ${esc(fmt(s.moved))}` : ''}</p>
-          ${offer ? `<button type="button" class="btn primary" data-add-late>Add forgotten sets</button>` : ''}
-          <ul class="items">${s.items
+          ${offer ? `<button type="button" class="btn ${clearOf() ? 'outline' : 'primary'}" id="add-late" data-add-late>Add forgotten sets</button>` : ''}
+          <ul class="items" role="list">${s.items
             .map((it, i) => {
-              const rows =
-                it.own && isLive(S.iso) && it.sets.every(Boolean) ? [...it.sets, null] : it.sets;
+              const rows = it.own && !past && it.sets.every(Boolean) ? [...it.sets, null] : it.sets;
               /* While forgotten sets are added, one already there stays a row: a tick can't delete it. */
-              return `<li class="item"><h4>${esc(it.name)}</h4>
+              const asFields = (v) => (S.adding ? !v || v.fresh : ticks && (!past || v));
+              return `<li class="item"><${h2}>${esc(it.name)}</${h2}>
               ${it.own ? '' : `<p class="hint">Planned ${esc(target(it))}</p>`}
-              <ul class="sets">${rows
+              <ul class="sets" role="list">${rows
                 .map((v, k) =>
-                  ticks || (S.adding && (!v || v.fresh))
+                  asFields(v)
                     ? liveRow(s, it, i, k)
-                    : it.own && !v
+                    : it.own && !v && !slotBin(s.id, i, k)
                       ? ''
                       : pastRow(s, it, i, k),
                 )
                 .join('')}</ul></li>`;
             })
             .join('')}</ul>
-          ${!s.program && isLive(S.iso) ? `<button type="button" class="btn outline" data-sheet="strength">Add an exercise</button>` : ''}
+          ${S.adding && s.program ? '<button type="button" class="btn primary" data-done-adding>Done adding</button>' : ''}
+          ${!s.program && !past ? `<button type="button" class="btn outline" id="add-ex" data-sheet="strength">Add an exercise</button>` : ''}
         </section>`;
       }
 
       const actRow = (
         s,
       ) => `<li><button type="button" class="setrow" id="act-${s.id}" data-act="${s.id}">
-        <span class="v">${esc(s.type)}</span> <span class="n">${s.min ? `${s.min} min` : 'Not timed'}</span> <span class="c">Change</span></button></li>`;
+        <span class="v">${esc(s.type)}</span> <span class="n">${s.min ? `${s.min} min` : 'Not timed'}</span> <span class="c">Change</span></button>${at_(s.id)}</li>`;
 
       function pastNotice(sessions) {
         const due = dueKey(S.who, S.iso);
@@ -1747,9 +1887,7 @@
         const parts = [];
         if (S.adding) return '';
         if (!any && !due)
-          parts.push(
-            'Nothing was due on this day and nothing is logged, so there is no workout to add sets to.',
-          );
+          parts.push('No workout was due on this day, so there are no sets to add.');
         else if (missing && canAddLate(S.iso) && !S.shut)
           parts.push(
             `Sets done on this day but not logged can be added until ${until(add(S.iso, LATE_DAYS))}.`,
@@ -1765,12 +1903,37 @@
         return `<p class="notice">${esc(parts.join(' '))}</p>`;
       }
 
+      /* A cleared day, and one logged again since: what can go back never replaces what is there now. */
+      const clearOf = () => S.bin.find((r) => r.kept && r.who === S.who && r.iso === S.iso);
+      function fits(r) {
+        let n = 0;
+        for (const s of r.kept) {
+          if (s.kind === 'act') n++;
+          else {
+            const now = (S.db[r.who][r.iso] || []).find((x) => s.key && x.key === s.key);
+            s.items.forEach((it, i) =>
+              it.sets.forEach((v, k) => v && !(now && now.items[i].sets[k]) && n++),
+            );
+          }
+        }
+        return n;
+      }
       function clearedNotice() {
-        const c = S.cleared;
-        if (!c || c.who !== S.who || c.iso !== S.iso) return '';
-        const id = S.msg && !S.msg.cleared ? 'cleared' : 'msg';
-        return `<div class="msg"><p id="${id}" tabindex="-1">${esc(`This day was cleared: ${count(c.n, 'record is', 'records are')} deleted. ${c.n === 1 ? 'It' : 'They'} can be put back until ${fmt(add(TODAY, KEEP_DAYS))}, then ${c.n === 1 ? 'it is' : 'they are'} erased. ${S.msg && S.msg.cleared ? S.clearedSays : ''}`.trim())}</p>
-          <button type="button" class="btn outline" data-restore-all aria-describedby="${id}">Restore all</button></div>`;
+        const c = clearOf();
+        if (!c) return '';
+        const mine = S.msg && S.msg.cleared;
+        const n = fits(c);
+        const held = c.n - n;
+        const words = [
+          `This day was cleared: ${count(c.n, 'record is', 'records are')} deleted. ${c.n === 1 ? 'It' : 'They'} can be put back until ${fmt(goes(c))}, then ${c.n === 1 ? 'it is' : 'they are'} erased.`,
+          held
+            ? `${count(held, 'one has', 'have').replace(/^1 one/, '1')} something newer logged in ${held === 1 ? 'its' : 'their'} place, which stays.`
+            : '',
+          mine ? S.msg.says : '',
+        ];
+        if (mine) S.placed = true;
+        return `<div class="msg"><p id="${mine ? 'msg' : 'cleared'}" tabindex="-1">${esc(words.filter(Boolean).join(' '))}</p>
+          ${n ? `<button type="button" class="btn primary" data-restore="${c.id}">${held ? `Restore ${count(n, 'record')}` : 'Restore all'}</button>` : ''}</div>`;
       }
 
       function day() {
@@ -1785,20 +1948,39 @@
           (S.db[S.who][S.iso] ||= []).unshift(plan);
           all.unshift(plan);
         }
-        const sessions = all.filter((s) => s.kind === 'workout' && (live(s) || s.key === key));
+        S.placed = false;
+        const inBin = (s) => S.bin.some((r) => r.slot && r.slot.sid === s.id);
+        const sessions = all.filter(
+          (s) => s.kind === 'workout' && (live(s) || s.key === key || inBin(s)),
+        );
         const planned = sessions.filter((s) => s.program);
         const owns = sessions.filter((s) => !s.program);
         const acts = all.filter((s) => s.kind === 'act');
+        const gone = S.bin.filter((r) => r.session && r.who === S.who && r.iso === S.iso);
         const next = S.iso < TODAY ? add(S.iso, 1) : null;
-        const other = owns.length || acts.length;
-        const back =
-          S.from === 'history'
-            ? `<a class="navlink" href="#" data-history>← ${esc(name())}’s history</a>`
-            : S.from === 'bin'
-              ? `<a class="navlink" href="#" data-bin>← Deleted records</a>`
-              : `<a class="navlink" href="#" data-noop>← All athletes</a>`;
+        const beside = planned.length && S.iso === TODAY;
+        const extra =
+          S.from === 'bin'
+            ? '<a class="navlink" href="#" data-bin>← Deleted records</a>'
+            : `<a class="navlink" href="#" data-history>${S.from === 'history' ? '← ' : ''}${esc(name())}’s history${S.from === 'history' ? '' : ' ›'}</a>`;
+        const cleared = clearedNotice();
+        const other =
+          owns.length || acts.length || gone.length || !past
+            ? `<section class="stack" aria-labelledby="other-h"><h3 id="other-h">Other training</h3>
+                ${acts.length || gone.length ? `<ul class="sets" role="list">${acts.map(actRow).join('')}${gone.map((r) => goneRow(r, r.what, r.session.id)).join('')}</ul>` : ''}
+                ${owns.map((s) => band(s, ticks, 4)).join('')}
+                ${
+                  past
+                    ? ''
+                    : `<button type="button" class="btn outline" id="log-practice" data-type="Wrestling practice">+ Log wrestling practice</button>
+                <button type="button" class="btn outline" id="log-other" data-sheet="pick">+ Log something else</button>
+                <p class="hint">${beside && !one ? 'A walk, conditioning or another activity. For one more exercise, use Extras below the workout.' : 'A walk, conditioning, strength or another activity.'}</p>`
+                }</section>`
+            : '';
+        const bands = planned.map((s) => band(s, ticks)).join('');
+        const top = S.placed ? '' : message();
         return shell(`<header class="stack">
-            <div class="topnav">${back}${S.from === 'history' ? '' : `<a class="navlink" href="#" data-history>History ›</a>`}</div>
+            <div class="topnav"><a class="navlink" href="#" data-noop>← All athletes</a>${extra}</div>
             <h1 tabindex="-1" id="page-h">${esc(name())}</h1>
             <nav class="daynav" aria-label="Day">
               <a class="arrow" href="#" data-day="${add(S.iso, -1)}" aria-label="${esc(named(add(S.iso, -1)))}">‹</a>
@@ -1808,37 +1990,27 @@
           </header>
           <div class="stack">
             <h2 id="day-h" class="sr">${esc(named(S.iso))}</h2>
-            ${S.msg && S.msg.cleared ? '' : message()}
-            ${clearedNotice()}
+            ${top}${cleared}
             ${past ? pastNotice(sessions) : ''}
+            ${ATHLETES[S.who].programs && !past ? `<p class="sm muted">${esc(ATHLETES[S.who].programs)}</p>` : ''}
+            ${!key && !past ? `<p class="notice">${S.who === 'ava' ? 'Not on a program.' : 'Rest day. Nothing is scheduled.'}</p>` : ''}
+            ${other}
+            ${past && !S.adding ? '<p class="hint">Other training can be added to today and yesterday only.</p>' : ''}
             ${
               S.adding
                 ? `<section class="notice stack" aria-labelledby="adding-h"><h3 id="adding-h" tabindex="-1">Adding to ${esc(fmt(S.iso))}</h3>
-                <p>Tick only what was done that day. Each set keeps that date and is marked added late.</p>
-                <button type="button" class="btn outline" data-done-adding>Done adding</button></section>`
+                <p>Tick only what was done that day. ✓ with the boxes empty saves the planned numbers, so type over them if it was different. Each set keeps that date and is marked added late.</p></section>`
                 : ''
             }
-            ${ATHLETES[S.who].programs && !past ? `<p class="sm muted">${esc(ATHLETES[S.who].programs)}</p>` : ''}
-            ${!key && !past ? `<p class="notice">${S.who === 'ava' ? 'Not on a program.' : 'Rest day. Nothing is scheduled.'}</p>` : ''}
-            ${planned.map((s) => band(s, ticks)).join('')}
+            ${bands}
             ${
-              !past && planned.length && !one && S.iso === TODAY
+              beside && !one
                 ? `<section class="stack" aria-labelledby="extras-h"><h3 id="extras-h">Extras</h3>
                 <p class="hint">One more exercise beside today’s program.</p>
                 <button type="button" class="btn outline" data-noop>+ Add an extra</button></section>`
                 : ''
             }
-            ${
-              other || !past
-                ? `<section class="stack" aria-labelledby="other-h"><h3 id="other-h">Other training</h3>
-                ${past ? '' : `<p class="hint">A practice, a walk, or strength that isn’t in a program.</p>`}
-                ${acts.length ? `<ul class="sets">${acts.map(actRow).join('')}</ul>` : ''}
-                ${owns.map((s) => band(s, ticks)).join('')}
-                ${past ? '' : `<button type="button" class="btn outline" id="log-other" data-sheet="pick">+ Log other training</button>`}</section>`
-                : ''
-            }
-            ${past ? `<p class="hint">Other training can be added to today and yesterday only.</p>` : ''}
-            ${logged(S.who, S.iso).length ? `<button type="button" class="btn ghost" id="clear-btn" data-sheet="clear">Clear this day…</button>` : ''}
+            ${logged(S.who, S.iso).length && !S.adding ? `<button type="button" class="btn ghost" id="clear-btn" data-sheet="clear">Clear this day…</button>` : ''}
           </div>`);
       }
 
@@ -1848,17 +2020,17 @@
         return shell(`<header class="stack-1">
             <a class="navlink" href="#" data-noop>← Group settings</a>
             <h1 tabindex="-1" id="page-h">Deleted records</h1>
-            <p class="muted">Anything deleted from an athlete’s log waits here for ${KEEP_DAYS} days, then it is erased. Only Admins see this page.</p>
+            <p class="muted">Deleted sets, activities and weigh-ins wait here for ${KEEP_DAYS} days, then they are erased. A removed note is erased at once. Only Admins see this page.</p>
           </header>
           ${message()}
           ${
             rows.length
-              ? `<ul class="cards" aria-label="Deleted records, soonest to be erased first">${rows
+              ? `<ul class="cards" role="list" aria-label="Deleted records, soonest to be erased first">${rows
                   .map(
                     (r) => `<li class="card" id="${r.id}">
                 <div class="stack-1"><h2>${esc(ATHLETES[r.who].name)} · ${esc(r.what)}</h2>
                 <p class="sm">Logged for ${esc(fmt(r.iso))}</p>
-                <p class="sm">Deleted ${esc(said(r.on))} by: ${esc(r.by)}</p>
+                <p class="sm">Deleted ${esc(said(r.on))}. Signed in: ${esc(r.by)}</p>
                 <p class="sm"><strong>Can be restored until ${esc(until(goes(r)))}</strong></p></div>
                 <button type="button" class="btn outline" data-restore="${r.id}" aria-label="Restore ${esc(`${ATHLETES[r.who].name}, ${r.what}, ${fmt(r.iso)}`)}">Restore</button></li>`,
                   )
@@ -1891,15 +2063,10 @@
       const lastWords = (s) =>
         s.kind === 'act'
           ? 'It leaves History.'
-          : `It is the last set in ${s.name}, so the workout leaves History${s.note ? ', and its notes go with it' : ''}.`;
-      const keepWords = (n = 1, day = false) => {
+          : `It is the last set in ${s.name}, so the workout leaves History${s.note ? '. Its notes go with it, and come back with the first set put back' : ''}.`;
+      const keepWords = (n = 1) => {
         const [it, is] = n === 1 ? ['it', 'it is'] : ['them', 'they are'];
-        const last = fmt(add(TODAY, KEEP_DAYS));
-        return `${
-          day
-            ? `Anyone in the group can put ${it} back from this day until ${last}.`
-            : `You can undo it until you leave this page. After that, an Admin can put it back until ${last}.`
-        } Then ${is} erased. Admins can see who deleted ${it}.`;
+        return `Any adult in the group can put ${it} back from this day until ${fmt(add(TODAY, KEEP_DAYS))}. Then ${is} erased. Admins can see whose sign-in deleted ${it}.`;
       };
 
       function sheet() {
@@ -1939,16 +2106,22 @@
             ? `Delete set ${q.k + 1} of ${it.name}?`
             : `Delete this ${s.type.toLowerCase()}?`;
           body = `<p class="sm muted">${where}</p>
-            <p>${esc(it ? show(it.sets[q.k]) : s.min ? `${s.min} min` : 'Not timed')}. ${last ? `${esc(lastWords(s))} ` : ''}${esc(keepWords())}</p>
+            <p id="sheet-d">${esc(it ? show(it.sets[q.k]) : s.min ? `${s.min} min` : 'Not timed')}. ${last ? `${esc(lastWords(s))} ` : ''}${esc(keepWords())}</p>
             <div class="stack"><button type="submit" class="btn danger">Delete</button><button type="button" class="btn outline" data-close>Keep it</button></div>`;
         } else if (q.kind === 'pick') {
+          const one = $('#v-add').value === 'one';
+          const beside = S.iso === TODAY && dueKey(S.who, S.iso);
           title = 'What was done?';
           body = `<p class="sm muted">${where}</p>
-            <ul class="sets"><li><button type="button" class="pickrow" data-sheet="strength">Strength</button></li>${TYPES.map(
-              (t) =>
-                `<li><button type="button" class="pickrow" data-type="${esc(t)}">${esc(t)}</button></li>`,
-            ).join('')}
-            ${$('#v-add').value === 'one' && dueKey(S.who, S.iso) && S.iso === TODAY ? '<li><button type="button" class="pickrow" data-noop>One extra beside today’s program</button></li>' : ''}</ul>${cancel}`;
+            <ul class="sets" role="list">${beside && !one ? '' : beside ? '<li><button type="button" class="pickrow" data-noop>One more exercise, beside today’s program</button></li>' : '<li><button type="button" class="pickrow" data-sheet="strength">Strength</button></li>'}${TYPES.slice(
+              1,
+            )
+              .map(
+                (t) =>
+                  `<li><button type="button" class="pickrow" data-type="${esc(t)}">${esc(t)}</button></li>`,
+              )
+              .join('')}
+            </ul>${cancel}`;
         } else if (q.kind === 'strength') {
           const move = typed('f-move', MOVES[0][0]);
           const loaded = MOVES.find(([m]) => m === move)[1];
@@ -1971,17 +2144,26 @@
             0,
           );
           title = `Clear ${fmt(S.iso)}?`;
-          body = `<p>This deletes everything logged for ${esc(name())} that day, for everyone in your group: ${esc(list(parts))}.${there.some((s) => s.note) ? ' Notes on its exercises go with it, and come back with it.' : ''}</p>
-            <p>${esc(keepWords(n, true))}</p>
+          body = `<div id="sheet-d" class="stack"><p>This deletes everything logged for ${esc(name())} that day, for everyone in your group: ${esc(list(parts))}.${there.some((s) => s.note) ? ' Notes on its exercises go with it, and come back with the first record restored.' : ''}</p>
+            <p>${esc(keepWords(n))}</p></div>
             ${field('f-word', 'Type clear to go on', '', '', 'text')}
             <div class="stack"><button type="submit" class="btn danger">Clear day</button>${cancel}</div>`;
         }
-        return `<div class="scrim"><form class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-h" novalidate>
+        return `<div class="scrim"><form class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-h"${q.kind === 'del' || q.kind === 'clear' ? ' aria-describedby="sheet-d"' : ''} novalidate>
           <h2 id="sheet-h" tabindex="-1">${esc(title)}</h2>${body}</form></div>`;
       }
 
       const shell = (body) =>
-        `<div class="shell"><main class="page" id="main">${body}</main></div>`;
+        `<div class="shell with-rail"><nav class="rail" aria-label="Athletes"><ul role="list">${Object.entries(
+          ATHLETES,
+        )
+          .map(
+            ([id, a]) =>
+              `<li><a class="railrow" href="#" data-athlete="${id}"${S.view !== 'bin' && id === S.who ? ' aria-current="page"' : ''}>${esc(a.name)}</a></li>`,
+          )
+          .join(
+            '',
+          )}<li><a class="railrow" href="#" data-noop${S.view === 'bin' ? ' aria-current="page"' : ''}>Group settings</a></li></ul></nav><main class="page" id="main">${body}</main></div>`;
 
       /* ── what the controls do ── */
       /* `null` for a number that can't be saved. */
@@ -2001,18 +2183,14 @@
         S.err = { field: fieldId, text };
         render(fieldId);
       }
-      const snapshot = () => ({
-        db: structuredClone(S.db),
-        bin: structuredClone(S.bin),
-        cleared: S.cleared ? { ...S.cleared } : undefined,
-      });
-      function report(text, undo, undoLabel, focus = 'msg') {
+      const snapshot = () => ({ db: structuredClone(S.db), bin: structuredClone(S.bin) });
+      /* Focus lands on the result, which is what a screen reader then reads: no second announcement. */
+      function report(text, more = {}) {
         S.sheet = null;
         S.err = null;
         S.typed = {};
-        S.msg = { text: text.trim(), undo, undoLabel };
-        render(focus);
-        say(S.msg.text);
+        S.msg = { text: text.trim(), ...more };
+        render('msg');
       }
 
       function saveChange(raw) {
@@ -2029,11 +2207,11 @@
         const undo = snapshot();
         it.sets[q.k] = { ...was, ...next };
         const what = `${it.name}, set ${q.k + 1}`;
-        if (show(next) === from) return report(`${what} is still ${from}.`);
+        const at = `${q.sid}-${q.i}-${q.k}`;
+        if (show(next) === from) return report(`${what} is still ${from}.`, { at });
         return report(
           `${what}: changed ${from} to ${show(next)}. ${effect(S.who, S.iso, before)}`,
-          undo,
-          'Undo the change',
+          { undo, at },
         );
       }
 
@@ -2052,19 +2230,15 @@
         if (s) {
           const from = words(s.min);
           s.min = min;
-          if (from === words(min)) return report(`${type} is still ${from}.`);
+          if (from === words(min)) return report(`${type} is still ${from}.`, { at: s.id });
           return report(
             `${type}: changed ${from} to ${words(min)}. ${effect(S.who, S.iso, before)}`,
-            undo,
-            'Undo the change',
+            { undo, at: s.id },
           );
         }
-        (S.db[S.who][S.iso] ||= []).push(act(type, min));
-        return report(
-          `${type} saved, ${words(min)}. ${owed()}`,
-          undo,
-          `Undo: remove this ${type.toLowerCase()}`,
-        );
+        const made = act(type, min);
+        (S.db[S.who][S.iso] ||= []).push(made);
+        return report(`${type} saved, ${words(min)}. ${owed()}`, { at: made.id });
       }
       /* ST2: work beside an open workout says the workout is still due. */
       function owed() {
@@ -2080,53 +2254,58 @@
           v[f] = number(raw[f], f !== 'load');
           if (v[f] === null) return refuse(`f-${f}`, problem(raw[f]));
         }
-        const undo = snapshot();
         const there = (S.db[S.who][S.iso] ||= []);
         const open = there.find((s) => s.kind === 'workout' && !s.program);
         const it = { name: raw.move, own: true, load: loaded, sets: [v] };
-        if (open) open.items.push(it);
-        else there.push(own([it]));
-        return report(
-          `${raw.move}, set 1 saved: ${show(v)}. ${owed()}`,
-          undo,
-          'Undo: remove this set',
-        );
+        const home = open || own([]);
+        if (!open) there.push(home);
+        home.items.push(it);
+        return report(`${raw.move}, set 1 saved: ${show(v)}. ${owed()}`, {
+          at: `${home.id}-${home.items.length - 1}-0`,
+        });
       }
 
-      function toBin(who, iso, what, key) {
-        S.bin.push({
-          id: `x${S.bin.length}${nextId++}`,
-          who,
-          iso,
-          what,
-          by: 'You',
+      function toBin(more) {
+        const r = {
+          id: `x${nextId++}`,
+          who: S.who,
+          iso: S.iso,
+          by: 'Your sign-in',
           on: TODAY,
-          key,
-          back: true,
-        });
+          ...more,
+        };
+        S.bin.push(r);
+        return r;
       }
       function remove(q) {
         const s = find(q.sid);
-        const undo = snapshot();
         const before = judge(S.who, S.iso);
-        let what;
+        let r;
+        let at;
         if (q.k === undefined) {
-          what = s.type;
+          const twins = S.db[S.who][S.iso].filter((x) => x.type === s.type);
+          const nth =
+            twins.length > 1
+              ? `, ${['1st', '2nd', '3rd'][twins.indexOf(s)] || 'one'} of that day`
+              : '';
           S.db[S.who][S.iso] = S.db[S.who][S.iso].filter((x) => x !== s);
-          toBin(S.who, S.iso, s.type);
-          S.bin[S.bin.length - 1].session = s;
+          r = toBin({ what: `${s.type}${nth}`, session: s });
+          at = s.id;
         } else {
-          const it = s.items[q.i];
-          what = `${it.name}, set ${q.k + 1},`;
-          toBin(S.who, S.iso, `${it.name}, 1 set`);
-          Object.assign(S.bin[S.bin.length - 1], { slot: { ...q, v: it.sets[q.k] } });
-          it.sets[q.k] = null;
+          r = drop(s, q.i, q.k);
+          at = `${q.sid}-${q.i}-${q.k}`;
         }
-        return report(
-          `${what} deleted. ${effect(S.who, S.iso, before)}`,
-          undo,
-          'Undo: put it back',
-        );
+        return report(`${r.what}: deleted. ${effect(S.who, S.iso, before)}`, { at });
+      }
+      function drop(s, i, k) {
+        const it = s.items[i];
+        S.bin = S.bin.filter((r) => r !== slotBin(s.id, i, k));
+        const r = toBin({
+          what: `${it.name}, set ${k + 1}`,
+          slot: { sid: s.id, i, k, v: it.sets[k] },
+        });
+        it.sets[k] = null;
+        return r;
       }
       function clearDay() {
         const before = judge(S.who, S.iso);
@@ -2135,54 +2314,86 @@
           (sum, s) => sum + (s.kind === 'act' ? 1 : setsOf(s).filter(Boolean).length),
           0,
         );
-        const kept = S.db[S.who][S.iso];
         S.db[S.who][S.iso] = [];
-        S.cleared = { who: S.who, iso: S.iso, n, kept };
-        toBin(S.who, S.iso, `Whole day, ${count(n, 'record')}`);
-        S.bin[S.bin.length - 1].day = true;
-        S.clearedSays = effect(S.who, S.iso, before);
-        report(`${fmt(S.iso)} cleared. ${S.clearedSays}`);
-        S.msg.cleared = true;
-        render('msg');
+        toBin({ what: `Whole day, ${count(n, 'record')}`, n, kept: there });
+        report('', {
+          cleared: true,
+          says: effect(S.who, S.iso, before).replace('Put it back', 'Put them back'),
+        });
       }
-      function restoreAll() {
-        const before = judge(S.who, S.iso);
-        const c = S.cleared;
-        S.db[c.who][c.iso] = c.kept;
-        S.cleared = undefined;
-        S.bin = S.bin.filter((r) => !(r.day && r.who === c.who && r.iso === c.iso));
-        report(
-          `${fmt(c.iso)} is back: ${count(c.n, 'record')} restored. ${effect(S.who, S.iso, before)}`,
-        );
-      }
+      /* A restore fills empty places only, and never replaces something newer (LG4). */
       function restoreRow(id) {
         const r = S.bin.find((x) => x.id === id);
         const label = `${ATHLETES[r.who].name}’s ${r.what.charAt(0).toLowerCase()}${r.what.slice(1)}`;
+        const link = S.view === 'bin' ? { day: r.iso, who: r.who } : {};
+        const before = judge(r.who, r.iso);
+        const done = () => (S.bin = S.bin.filter((x) => x !== r));
         if (S.lapsed === id) {
-          S.bin = S.bin.filter((x) => x !== r);
+          done();
           S.lapsed = null;
           return report(
             `Not restored. ${label} from ${fmt(r.iso)} passed its ${KEEP_DAYS} days, so it can’t come back.`,
           );
         }
-        if (r.taken) {
-          report(
+        if (r.taken)
+          return report(
             `Not restored. A newer weigh-in is logged for ${ATHLETES[r.who].name} on ${fmt(r.iso)}, and a day holds one. Delete that one first if this is the right one.`,
+            link,
           );
-        } else {
-          if (r.day && S.cleared) {
-            S.db[r.who][r.iso] = S.cleared.kept;
-            S.cleared = undefined;
-          } else if (r.session) (S.db[r.who][r.iso] ||= []).push(r.session);
-          else if (r.slot)
-            S.db[r.who][r.iso].find((s) => s.id === r.slot.sid).items[r.slot.i].sets[r.slot.k] =
-              r.slot.v;
-          S.bin = S.bin.filter((x) => x !== r);
-          report(`Restored: ${label}, ${fmt(r.iso)}.`);
+        if (r.kept) {
+          const back = fits(r);
+          const held = [];
+          let left = 0;
+          for (const s of r.kept) {
+            const now = s.key && (S.db[r.who][r.iso] || []).find((x) => x.key === s.key);
+            if (!now) (S.db[r.who][r.iso] ||= []).push(s);
+            else {
+              now.note = now.note || s.note;
+              const stay = {
+                ...s,
+                items: s.items.map((it) => ({ ...it, sets: it.sets.map(() => null) })),
+              };
+              s.items.forEach((it, i) =>
+                it.sets.forEach((v, k) => {
+                  if (!v) return;
+                  if (now.items[i].sets[k]) {
+                    stay.items[i].sets[k] = v;
+                    left++;
+                  } else now.items[i].sets[k] = v;
+                }),
+              );
+              if (setsOf(stay).some(Boolean)) held.push(stay);
+            }
+          }
+          if (left)
+            Object.assign(r, { kept: held, n: left, what: `Whole day, ${count(left, 'record')}` });
+          else done();
+          return report(
+            `${count(back, 'record')} restored to ${fmt(r.iso)}. ${left ? `${left} ${left === 1 ? 'wasn’t' : 'weren’t'}, because something newer is logged in ${left === 1 ? 'its' : 'their'} place. ` : ''}${effect(r.who, r.iso, before)}`,
+            link,
+          );
         }
-        S.msg.day = r.iso;
-        S.msg.who = r.who;
-        return render('msg');
+        let at;
+        if (r.session) {
+          (S.db[r.who][r.iso] ||= []).push(r.session);
+          at = r.session.id;
+        } else if (r.slot) {
+          at = `${r.slot.sid}-${r.slot.i}-${r.slot.k}`;
+          const s =
+            (S.db[r.who][r.iso] || []).find((x) => x.id === r.slot.sid) ||
+            S.db[r.who][r.iso].find((x) => x.key);
+          if (s.items[r.slot.i].sets[r.slot.k])
+            return report(
+              `Not restored. A newer set is logged in its place. Delete that one first if this is the right one.`,
+              link,
+            );
+          s.items[r.slot.i].sets[r.slot.k] = r.slot.v;
+        }
+        done();
+        return report(
+          `Restored: ${label}, ${fmt(r.iso)}. ${r.weigh ? '' : effect(r.who, r.iso, before)}`,
+          S.view === 'bin' ? link : { at },
+        );
       }
 
       function tick(sid, i, k) {
@@ -2190,33 +2401,59 @@
         const it = s.items[i];
         const id = `${sid}-${i}-${k}`;
         const before = judge(S.who, S.iso);
+        const boxes = fieldsOf(it).map((f) => [f, `in-${id}-${f}`]);
+        const was = it.sets[k];
         S.rowErr = null;
-        S.msg = null;
-        if (it.sets[k]) {
-          it.sets[k] = null;
-          render(`tick-${id}`);
-          const words = effect(S.who, S.iso, before);
-          return say(`${it.name} set ${k + 1} un-ticked. ${words}`);
-        }
         const v = {};
-        for (const f of fieldsOf(it)) {
-          const text = document.getElementById(`in-${id}-${f}`)?.value ?? '';
-          /* As on main: an empty field on a planned set takes the plan's own number. */
+        for (const [f, box] of boxes) {
+          const text = document.getElementById(box)?.value ?? '';
+          /* As on main: an empty box on a planned set takes the plan's own number. */
           v[f] = !text.trim() && !it.own ? it[f] : number(text, f !== 'load');
           if (v[f] === null) {
-            S.rowErr = id;
-            return render(`in-${id}-${f}`);
+            S.rows[box] = text;
+            S.rowErr = {
+              id,
+              f,
+              text: `Enter the ${f === 'load' ? 'weight' : f === 'sec' ? 'seconds' : 'reps'} as a number, then ✓.`,
+            };
+            return render(box);
           }
+        }
+        for (const [, box] of boxes) delete S.rows[box];
+        S.msg = null;
+        if (was && show(v) !== show(was)) {
+          /* The number was typed over: ✓ saves it. */
+          const undo = snapshot();
+          it.sets[k] = { ...was, ...v };
+          return report(
+            `${it.name}, set ${k + 1}: changed ${show(was)} to ${show(v)}. ${effect(S.who, S.iso, before)}`,
+            { undo, at: id },
+          );
+        }
+        if (was) {
+          const r = drop(s, i, k);
+          /* The boxes keep the number, so a second ✓ logs the same again. */
+          if (isLive(S.iso) || S.adding) for (const [f, box] of boxes) S.rows[box] = String(was[f]);
+          return report(`${r.what}: un-ticked. ${effect(S.who, S.iso, before)}`, { at: id });
         }
         if (S.adding) Object.assign(v, { late: true, fresh: true });
         it.sets[k] = v;
-        const words = effect(S.who, S.iso, before);
+        S.bin = S.bin.filter((r) => r !== slotBin(sid, i, k) || show(r.slot.v) !== show(v));
         if (S.adding && finished(s)) {
-          S.adding = false;
-          return report(`All of ${s.name} is logged. ${words}`);
+          leaveAdding();
+          return report(`All of ${s.name} is logged. ${effect(S.who, S.iso, before)}`);
         }
         render(`tick-${id}`);
-        return say(`${it.name} set ${k + 1} logged. ${words}`);
+        return say(`${it.name} set ${k + 1} logged. ${effect(S.who, S.iso, before)}`);
+      }
+      /* Ends the step, and answers how many sets it added. */
+      function leaveAdding() {
+        const added = (S.db[S.who][S.iso] || [])
+          .flatMap((s) => (s.items ? setsOf(s) : []))
+          .filter((v) => v && v.fresh);
+        added.forEach((v) => delete v.fresh);
+        Object.assign(S, { adding: false, rows: {}, rowErr: null });
+        return added.length;
       }
       /* A starting point for the bar: the first n sets of the planned workout, added late. */
       function tickAll(n) {
@@ -2258,7 +2495,6 @@
         S.opener = opener || S.opener;
         S.err = null;
         S.typed = {};
-        S.msg = null;
         render('sheet-h');
       }
       function closeSheet() {
@@ -2274,6 +2510,8 @@
           msg: null,
           adding: false,
           shut: false,
+          rows: {},
+          rowErr: null,
         });
         render('page-h');
         say(named(iso));
@@ -2309,16 +2547,28 @@
         if (!t) return;
         if (t.tagName === 'A') e.preventDefault();
         const d = t.dataset;
-        if (d.day) {
-          if (S.view === 'history') Object.assign(S, { from: 'history', card: d.card });
+        if (d.athlete) {
+          /* Switching athlete stays on the same screen: History stays History. */
+          if (S.view === 'history') {
+            Object.assign(S, { who: d.athlete, pages: 1, backDay: TODAY, forgotOpen: false });
+            render('page-h');
+          } else {
+            S.from = null;
+            goDay(S.view === 'day' ? S.iso : TODAY, d.athlete);
+          }
+        } else if (d.day) {
+          if ('plain' in d) S.from = null;
+          else if (S.view === 'history')
+            Object.assign(S, { from: 'history', card: t.id, forgotOpen: 'gap' in d });
           else if (S.view === 'bin') S.from = 'bin';
           goDay(d.day, d.who);
         } else if ('history' in d) {
-          /* Back to the card it was opened from; if that card is gone, the heading. */
-          const card = S.from === 'history' && S.card ? `card-${S.card}` : '';
+          /* Back to the card or day link it was opened from; if that is gone, the heading. */
+          const back = S.from === 'history' ? S.card : '';
+          if (S.from !== 'history') Object.assign(S, { backDay: S.iso, forgotOpen: false });
           Object.assign(S, { view: 'history', msg: null, adding: false, from: null });
           render();
-          (document.getElementById(card) || $('#page-h')).focus();
+          (document.getElementById(back) || $('#page-h')).focus();
         } else if ('bin' in d) {
           Object.assign(S, { view: 'bin', msg: null });
           render('page-h');
@@ -2338,8 +2588,8 @@
           openSheet({ kind: 'change', sid, i: Number(i), k: Number(k) }, t.id);
         } else if (d.act) openSheet({ kind: 'changeAct', sid: d.act }, t.id);
         else if ('del' in d) openSheet({ ...S.sheet, kind: 'del' });
-        else if (d.sheet) openSheet({ kind: d.sheet }, S.sheet ? '' : t.id || 'log-other');
-        else if (d.type) openSheet({ kind: 'act', type: d.type });
+        else if (d.sheet) openSheet({ kind: d.sheet }, S.sheet ? '' : t.id);
+        else if (d.type) openSheet({ kind: 'act', type: d.type }, S.sheet ? '' : t.id);
         else if ('close' in d) closeSheet();
         else if (d.tick) {
           const [sid, i, k] = d.tick.split('|');
@@ -2347,17 +2597,19 @@
         } else if ('addLate' in d) {
           Object.assign(S, { adding: true, msg: null });
           render('adding-h');
+          /* From a set's own row: straight to that set. */
+          if (d.addLate) document.querySelector(`[id^="in-${d.addLate}-"]`).focus();
         } else if ('doneAdding' in d) {
-          const n = (S.db[S.who][S.iso] || [])
-            .flatMap((s) => (s.items ? setsOf(s) : []))
-            .filter((v) => v && v.fresh).length;
-          S.adding = false;
+          const n = leaveAdding();
           report(n ? `${count(n, 'set')} added to ${fmt(S.iso)}.` : 'Nothing was added.');
         } else if ('undo' in d) {
+          const { at } = S.msg;
           Object.assign(S, S.msg.undo);
-          report('Undone. It is as it was before.');
-        } else if ('restoreAll' in d) restoreAll();
-        else if (d.restore) restoreRow(d.restore);
+          report('Undone. It is as it was before.', { at });
+        } else if (d.restore) restoreRow(d.restore);
+      });
+      document.addEventListener('input', (e) => {
+        if ('row' in e.target.dataset) S.rows[e.target.id] = e.target.value;
       });
       document.addEventListener('change', (e) => {
         const t = e.target;
