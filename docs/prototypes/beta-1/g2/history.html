@@ -829,7 +829,9 @@
       <p>
         Gate 2's third slice, S3: a History page for each athlete, adding work that was forgotten,
         correcting or deleting a record of any age, putting a deleted one back, and logging training
-        that is in no program. It is for the UX panel and then the maintainer's yes. Spec:
+        that is in no program. The UX panel has read it, and the maintainer said yes to it as shown
+        on 2026-12-24. Nothing is built from it until the maintainer has clicked through gate 2's
+        prototype. Spec:
         <a href="../../../specs/beta-1-g2-three-to-five-groups.md"
           >beta-1-g2-three-to-five-groups.md</a
         >
@@ -898,7 +900,10 @@
         </li>
       </ol>
       <h2>Choices this page makes that the spec leaves open</h2>
-      <p>Each is the default shown. The first two have their alternatives in the bar.</p>
+      <p>
+        The maintainer's yes covers the default shown for each. The first two still have their
+        alternatives in the bar, for comparison.
+      </p>
       <ol>
         <li>
           <strong>Sets on an old day are rows that open a sheet.</strong> Someone reading an old day
@@ -950,12 +955,13 @@
           other activities take 1 to 300.
         </li>
       </ol>
-      <h2>Needs a decision</h2>
+      <h2>Decided by the maintainer, 2026-12-24</h2>
       <ol>
         <li>
-          <strong>Can a practice or walk be added more than a day late?</strong> The spec says no:
-          forgotten work is sets of a workout, and other training is today and yesterday (LG1). What
-          a forgotten practice costs depends on the day:
+          <strong>A practice or walk forgotten for two days or more can't be added.</strong> Only a
+          workout's sets can, for seven days. This is the spec's rule: forgotten work is sets of a
+          workout, and other training is today and yesterday (LG1). What a forgotten practice costs
+          depends on the day:
           <ul>
             <li>A rest day: the streak is one day shorter. It does not break.</li>
             <li>A day with a workout due: nothing, because practice never covers a workout.</li>
@@ -965,33 +971,31 @@
               settles, keeps the streak.
             </li>
             <li>
-              <strong>Recommended:</strong> keep the rule for S3, say it on the day as here, and see
-              whether groups ask. The third case is the one to watch.
+              The day says so, as here. The third case is the one to watch once groups use it.
             </li>
             <li>
-              <strong>Could be added:</strong> the same seven days for other training, marked added
-              late. It is a spec change. It repairs the third case, and one tap could then also mend
-              a day that really was missed.
+              <strong>Not chosen:</strong> the same seven days for other training, marked added
+              late. It would change the spec. It repairs the third case, but one tap could then also
+              mend a day that really was missed.
             </li>
           </ul>
         </li>
         <li>
-          <strong>Where does a Member put back one deleted record?</strong> The spec lets any adult
-          restore, but only Admins get the list of deleted records. A cleared day already shows
-          Restore all to everyone.
+          <strong>A deleted record keeps its place on the day until it is erased.</strong> The spec
+          lets any adult restore, but only Admins get the list of deleted records. A cleared day
+          already shows Restore all to everyone.
           <ul>
             <li>
-              <strong>Recommended, and shown here:</strong> the day keeps the record's place, “Set 3
-              · Deleted · Put back”, for every adult until it is erased. It shows no numbers and not
+              It reads “Set 3 · Deleted · Put back”, for every adult. It shows no numbers and not
               who deleted it. A place deleted twice shows both, first and last. A set un-ticked
               today or yesterday has no mark: its number stays in the boxes, as now. Nor has one
               ticked and un-ticked within one adding step. The group could see the record before. It
               needs the day read to say which places hold a deleted record.
             </li>
             <li>
-              <strong>Instead:</strong> an Undo that lasts until the next change, then only an
-              Admin. Nothing new to read, and the day does not show that something was deleted.
-              Within seven days a Member could also log a program's set again by hand.
+              <strong>Not chosen:</strong> an Undo that lasts until the next change, then only an
+              Admin. There is nothing new to read, and the day does not show that something was
+              deleted. Within seven days a Member could also log a program's set again by hand.
             </li>
           </ul>
         </li>
@@ -1513,7 +1517,7 @@
             remove({ sid: S_('maya', '2027-01-07', 0), i: 0, k: 2 });
             S.msg = null;
           },
-          why: 'Each deleted record keeps its place for 30 days, with Put back for any adult. It shows no number and does not say who deleted it. The other way, an Undo that lasts only until the next change, is in About under Needs a decision.',
+          why: 'Each deleted record keeps its place for 30 days, with Put back for any adult. It shows no number and does not say who deleted it. The maintainer chose this on 2026-12-24; About names the other way.',
         },
         {
           id: 'cleared-twice',
@@ -1617,7 +1621,7 @@
           group: 'Forgotten work',
           label: 'Nothing was due, nothing logged',
           set: { view: 'day', iso: '2027-01-10' },
-          why: 'There is no workout to add sets to (`not_started`). Other training can be added to today and yesterday only, so a practice forgotten for two days cannot be added. About raises it.',
+          why: 'There is no workout to add sets to (`not_started`). Other training can be added to today and yesterday only, so a practice forgotten for two days cannot be added. The maintainer kept that rule on 2026-12-24; About says why.',
         },
         {
           id: 'other',
