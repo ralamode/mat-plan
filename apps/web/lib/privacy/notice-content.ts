@@ -37,7 +37,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
-            "text": "Last updated: 2026-12-23. This is a beta."
+            "text": "Last updated: 2026-12-24. This is a beta."
           }
         ]
       }
@@ -531,7 +531,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": "; and, in the program builder, a program's name, a workout's name and\ndescription, each exercise's instructions and rest note, the name of a superset, the label\nof a workout on a day (in the week and when copying), and the name of a movement you add with\n\"+ New item\". Whatever goes in is stored exactly as typed — and a name is now typed when an athlete is "
+        "text": "; and, in the program builder, a program's name, a workout's name and\ndescription, each exercise's instructions and rest note, the name of a superset, the label\nof a workout on a day (in the week and when copying), and the name of a movement you add with\n\"+ New item\" or rename. Whatever goes in is stored exactly as typed — and a name is now typed when an athlete is "
       },
       {
         "k": "strong",
@@ -1610,7 +1610,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "children": [
       {
         "k": "text",
-        "text": "One thing is sent on purpose: when a signed-in request asks for an athlete, a program, a workout or\na workout item that the app will not show it, the app sends Sentry a security event with that item's\nid and whether it belongs to another group. The id is a random-looking code that also shows when\nthe item was created. The event carries no name and nothing that was logged. This is how an attempt\nto reach another group's data gets noticed."
+        "text": "One thing is sent on purpose: when a signed-in request asks for an athlete, a program, a workout or\na workout item that the app will not show it, or asks to rename a movement that is not in the group's\nown list, the app sends Sentry a security event with that item's id and whether it belongs to another group. The id is a random-looking code that also shows when\nthe item was created. The event carries no name and nothing that was logged. This is how an attempt\nto reach another group's data gets noticed."
       }
     ]
   },
@@ -2408,7 +2408,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ", so you are not surprised: the group's name, the daily readiness colour, the \"how it felt\" notes, the per-athlete prescribed\ntargets, the programs you build and who is on which program (only a workout's name and the targets of\nan exercise an athlete logged, in the \"prescribed\" column, go out), whether each logged number was\ntyped, filled in or copied, and the name a movement had when it was logged, if your group has\nrenamed it since (the export uses its current name). The export covers your logged training; it is\nnot yet a complete copy."
+        "text": ", so you are not surprised: the group's name, the daily readiness colour, the \"how it felt\" notes, the per-athlete prescribed\ntargets, the programs you build and who is on which program (only a workout's name and the targets of\nan exercise an athlete logged, in the \"prescribed\" column, go out), whether each logged number was\ntyped, filled in or copied, and the name a movement had when it was logged, if your group has\nrenamed it since (the export uses its current name, in lower case with underscores for spaces). The export covers your logged training; it is\nnot yet a complete copy."
       }
     ]
   },
@@ -3823,6 +3823,19 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
+            "text": "2026-12-24:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " re-reviewed against renaming a movement your group added: any signed-in member can do it, past days and new exports then use the new name, and the old name stays on what was already logged until you ask us to replace it. A refused rename can send Sentry that movement's id. No new kind of information is stored.\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
             "text": "Previously re-reviewed 2026-11-03"
           }
         ]
@@ -3876,6 +3889,60 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "k": "text",
         "text": "."
       }
+    ]
+  },
+  {
+    "k": "h2",
+    "children": [
+      {
+        "k": "text",
+        "text": "What changed on 24 December 2026"
+      }
+    ]
+  },
+  {
+    "k": "ul",
+    "items": [
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "Anyone in your group can now rename a movement the group added."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " Past days and new exports use\nthe new name."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "The old name is not erased by a rename."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " It stays on what was already logged, and in a full\ncopy, until you ask us to replace it."
+            }
+          ]
+        }
+      ]
     ]
   },
   {

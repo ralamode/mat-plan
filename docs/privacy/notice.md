@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-12-23. This is a beta.**
+**Last updated: 2026-12-24. This is a beta.**
 
 mat-plan is a training log for athletes 13 and older. It records what an athlete did in a session:
 the movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. Some
@@ -100,7 +100,7 @@ below. Nothing is bought, imported or inferred.
 **The text boxes have no filter.** The **group's name**; an **athlete's name**; and, in the program builder, a program's name, a workout's name and
 description, each exercise's instructions and rest note, the name of a superset, the label
 of a workout on a day (in the week and when copying), and the name of a movement you add with
-"+ New item". Whatever goes in is stored exactly as typed — and a name is now typed when an athlete is **created**, not only when one is renamed, so it
+"+ New item" or rename. Whatever goes in is stored exactly as typed — and a name is now typed when an athlete is **created**, not only when one is renamed, so it
 is the first thing the app asks about an athlete. A first name or a nickname is enough; the app never needs a legal
 name, and does not ask for a birthdate.
 Worth knowing, because of who is usually typing. A typed movement appears in your export only
@@ -250,8 +250,8 @@ recording anywhere. The honest version is **"designed and tested to carry none o
 "cannot" — an unexpected fragment in an error message is always possible.
 
 One thing is sent on purpose: when a signed-in request asks for an athlete, a program, a workout or
-a workout item that the app will not show it, the app sends Sentry a security event with that item's
-id and whether it belongs to another group. The id is a random-looking code that also shows when
+a workout item that the app will not show it, or asks to rename a movement that is not in the group's
+own list, the app sends Sentry a security event with that item's id and whether it belongs to another group. The id is a random-looking code that also shows when
 the item was created. The event carries no name and nothing that was logged. This is how an attempt
 to reach another group's data gets noticed.
 
@@ -364,7 +364,7 @@ as a formula.
 targets, the programs you build and who is on which program (only a workout's name and the targets of
 an exercise an athlete logged, in the "prescribed" column, go out), whether each logged number was
 typed, filled in or copied, and the name a movement had when it was logged, if your group has
-renamed it since (the export uses its current name). The export covers your logged training; it is
+renamed it since (the export uses its current name, in lower case with underscores for spaces). The export covers your logged training; it is
 not yet a complete copy.
 
 **An archived athlete still exports.** Archiving hides an athlete from the picker; it does not hide
@@ -606,6 +606,7 @@ the fresh start, covering every re-review above.
 **2026-12-21:** the notice now says "group" and "admin" where it said "household" and "owner", as the app's screens do. Nothing about what is stored, who can see it, how long it is kept or who may ask changed. The other dated lines in this section and the change history below keep the words they were written in.
 **2026-12-23:** re-reviewed against the setup screen asking for the 13+ statement: the setup screen now makes a group only with the tick, and which version was ticked, and when, is stored in the two fields that were already there for it. No new kind of information is stored.
 **2026-12-23:** re-reviewed against the setup screen going live: an invited adult now types the group's name, which no screen shows, the export leaves out and only we can change; and a refused setup, or a failed check with Clerk, sends Sentry a report with one fixed word.
+**2026-12-24:** re-reviewed against renaming a movement your group added: any signed-in member can do it, past days and new exports then use the new name, and the old name stays on what was already logged until you ask us to replace it. A refused rename can send Sentry that movement's id. No new kind of information is stored.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
@@ -615,6 +616,13 @@ direction of understating what the app protects.
 **This notice must be reviewed again when** a new company starts receiving data, a retention period
 changes, a new kind of information starts being stored, sign-in goes live, or anything is made
 publicly visible. The engineering triggers are in [data-inventory.md](./data-inventory.md).
+
+## What changed on 24 December 2026
+
+- **Anyone in your group can now rename a movement the group added.** Past days and new exports use
+  the new name.
+- **The old name is not erased by a rename.** It stays on what was already logged, and in a full
+  copy, until you ask us to replace it.
 
 ## What changed on 23 December 2026
 
