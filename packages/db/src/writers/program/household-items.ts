@@ -30,8 +30,9 @@ import { householdRowIs, movementIsAvailableTo, movementIsGlobal } from '../owne
  *   The erasure core locks the household `FOR UPDATE` before it deletes it (`erasure/erase.ts`). A
  *   plain read would see the row the erasure is about to delete, and a later insert would then fail its
  *   foreign key. With the row lock this read waits for the erasure; under READ COMMITTED it re-checks
- *   the row, finds it gone, and returns nothing. No deadlock: the core never takes the advisory lock,
- *   and this holds nothing the core waits on. An erasure slower than `lock_timeout` answers `55P03`.
+ *   the row, finds it gone, and returns nothing. The core never takes the advisory lock, but it does
+ *   wait on the household row this holds: with a log write between them, all three can deadlock, and
+ *   Postgres aborts one whole (`40P01`). An erasure slower than `lock_timeout` answers `55P03`.
  */
 export async function lockHouseholdItems(exec: Executor, scope: HouseholdScope): Promise<boolean> {
   await setLocalLockTimeout(exec);
