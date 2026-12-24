@@ -27,7 +27,7 @@ import {
   UNDO_LABEL,
 } from '@/lib/constants';
 
-import type { OwnItemDTO } from '@/lib/dal/program/own-items';
+import type { OwnItemDTO } from '@/lib/movements/own-item';
 
 import { RENAME_COPY } from './rename-copy';
 

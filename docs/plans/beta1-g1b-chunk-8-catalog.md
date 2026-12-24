@@ -424,8 +424,9 @@ from the page again while it is open. One form is open at a time: another card's
 unchanged form, and moves focus to a form whose name was changed.
 
 While a save or an undo is in flight, every Rename, Save name, Cancel and Undo on the page is
-`aria-disabled` with `PENDING_CLASS` and does nothing, Escape included, and the field is `readOnly`. An
-answer is acted on only once the refreshed page is in, so a button never takes focus under its old name.
+`aria-disabled` with `PENDING_CLASS` and does nothing, Escape included, and the field is `readOnly`. A
+saved name is drawn from the answer until the page carries it, and `stale` waits for the page that holds
+the newer name (a full load after 5 seconds), so a button never takes focus under its old name.
 Focus moves first; the page's one live region, or the alert, speaks after `ANNOUNCE_AFTER_FOCUS_MS`.
 
 | Moment                                         | What happens                                                                                                                                                                                                                  |
@@ -463,8 +464,9 @@ count; the fuzzy near-match line, because with no way to merge it asks a questio
 returns `shownItemName`, so a day's earlier logs follow the same rule as the other two reads.
 
 **The action** is `renameMovementAction` in `app/settings/movements/actions.ts`: session and limiter, the
-shared schema, one DAL call inside `quietDbErrors`, an answer built field by field. On `ok`, `stale` and
-`not_found` it revalidates this page and the athletes' day pages. Neither name reaches Sentry. The list's DTO is
+shared schema, one DAL call inside `quietDbErrors`, an answer built field by field. On `ok` and
+`stale` it revalidates this page, the program pages and the athletes' day pages. `not_found` revalidates
+nothing, since it must answer exactly as no session does; the screen refreshes itself. Neither name reaches Sentry. The list's DTO is
 `publicId`, `name`, `inLogs` and the library name it reads as, never `createdAt` or the count.
 
 **Tests.** Component tests hold the focus target of every row above (focus moved elsewhere first), the

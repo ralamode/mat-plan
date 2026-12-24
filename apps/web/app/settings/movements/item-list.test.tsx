@@ -8,7 +8,7 @@ const refresh = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 
 import { ANNOUNCE_AFTER_FOCUS_MS, SAVING_LABEL } from '@/lib/constants';
-import type { OwnItemDTO } from '@/lib/dal/program/own-items';
+import type { OwnItemDTO } from '@/lib/movements/own-item';
 
 import { ItemList, STALE_WAIT_MS } from './item-list';
 import { RENAME_COPY as COPY } from './rename-copy';

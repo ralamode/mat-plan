@@ -471,7 +471,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " screen, opened from the home screen): anyone\nsigned in to your group can create and rename a program, write and change its workouts, add\na movement of your own, set its week and copy a workout, put an athlete on a program or take\nthem off it, and, from an athlete's page, change the order their programs show in. What is\nstored: a program's name, its\nworkouts' names and descriptions, the label you give a workout on a day of the week, and, when you\ncopy a workout from another of your programs, that program's name as it was when you copied it.\nFor each exercise in a workout: its instructions and rest note, the name you give a superset\n(exercises done together), and the targets you set (sets, reps, and a weight, time, distance or\ncount). These belong to the group, so removing one athlete does not\nremove them; deleting the group does. A movement name someone in your group types with \"+ New item\" is added to the list that anyone signed in to your group picks from, and it\nstays in that list whether or not any program still uses it. It can't be renamed or removed in the\napp. Please type only the name of an exercise, never a person's name or anything personal.\nIn the builder, a workout taken off a day of the week or moved to another day (with its label) is hidden, not erased, and so is an exercise you remove from a workout or swap for another, a target you clear and a workout you save with nothing in it. These pile up: nothing in the app can show,\nrestore, export or erase them, and they stay until the program or the group is removed.\n"
+              "text": " screen, opened from the home screen): anyone\nsigned in to your group can create and rename a program, write and change its workouts, add\na movement of your own, rename a movement your group added, set its week and copy a workout, put an athlete on a program or take\nthem off it, and, from an athlete's page, change the order their programs show in. What is\nstored: a program's name, its\nworkouts' names and descriptions, the label you give a workout on a day of the week, and, when you\ncopy a workout from another of your programs, that program's name as it was when you copied it.\nFor each exercise in a workout: its instructions and rest note, the name you give a superset\n(exercises done together), and the targets you set (sets, reps, and a weight, time, distance or\ncount). These belong to the group, so removing one athlete does not\nremove them; deleting the group does. A movement name someone in your group types with \"+ New item\" is added to the list that anyone signed in to your group picks from, and it\nstays in that list whether or not any program still uses it. Anyone signed in to your group can rename it, in Group settings; it can't be removed in the\napp. Please type only the name of an exercise, never a person's name or anything personal.\nIn the builder, a workout taken off a day of the week or moved to another day (with its label) is hidden, not erased, and so is an exercise you remove from a workout or swap for another, a target you clear and a workout you save with nothing in it. These pile up: nothing in the app can show,\nrestore, export or erase them, and they stay until the program or the group is removed.\n"
             },
             {
               "k": "strong",
@@ -484,7 +484,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ": which athlete is on it, from which day and through which day, and on\nwhich days of the week. That belongs to the athlete, and goes with them if they are removed. Taking\nan athlete off a program keeps the record that they were on it. If they had not started yet, or the\nprogram only started that day and nothing was logged in it, the record is hidden rather than kept on the athlete's list; it is\nstill held until the athlete or the group is erased.\nWhen an athlete logs a workout, its name as it was that day, and the name you gave a superset\n(exercises done together), are kept with the session, so renaming or deleting the workout later\ndoes not change what was logged."
+              "text": ": which athlete is on it, from which day and through which day, and on\nwhich days of the week. That belongs to the athlete, and goes with them if they are removed. Taking\nan athlete off a program keeps the record that they were on it. If they had not started yet, or the\nprogram only started that day and nothing was logged in it, the record is hidden rather than kept on the athlete's list; it is\nstill held until the athlete or the group is erased.\nWhen an athlete logs a workout, its name as it was that day, and the name you gave a superset\n(exercises done together), are kept with the session, so renaming or deleting the workout later\ndoes not change what was logged. A movement your group added is different: when someone renames it, the\napp shows the new name on past days too, and each log still holds the name it had when it was logged."
             }
           ]
         }
@@ -2320,7 +2320,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ": the finest grain for\nremoving logs is an athlete. Ask, and that is done. (One program, workout or typed item can be removed\non request.) If a person's name was typed as a movement and your logs hold it, ask, and it can\nbe replaced with a neutral name on that movement and on your group's logs; the logs themselves stay.\nIt is not done, and we tell you why, if the same words were also typed into a note or label on those\nlogs, or if the new name is already in use."
+        "text": ": the finest grain for\nremoving logs is an athlete. Ask, and that is done. (One program, workout or typed item can be removed\non request.) If a person's name was typed as a movement and your logs hold it, renaming the\nmovement in the app changes what the app shows, not the name your logs hold. Ask, and it can\nbe replaced with a neutral name on that movement and on your group's logs; the logs themselves stay.\nIt is not done, and we tell you why, if the same words were also typed into a note or label on those\nlogs, or if the new name is already in use."
       }
     ]
   },
@@ -2408,7 +2408,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ", so you are not surprised: the group's name, the daily readiness colour, the \"how it felt\" notes, the per-athlete prescribed\ntargets, the programs you build and who is on which program (only a workout's name and the targets of\nan exercise an athlete logged, in the \"prescribed\" column, go out), and whether each logged number was\ntyped, filled in or copied. The export covers your logged training; it is not yet a complete copy."
+        "text": ", so you are not surprised: the group's name, the daily readiness colour, the \"how it felt\" notes, the per-athlete prescribed\ntargets, the programs you build and who is on which program (only a workout's name and the targets of\nan exercise an athlete logged, in the \"prescribed\" column, go out), whether each logged number was\ntyped, filled in or copied, and the name a movement had when it was logged, if your group has renamed it\nsince (the export uses its current name). The export covers your logged training; it is not yet a complete copy."
       }
     ]
   },
@@ -2777,7 +2777,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "children": [
       {
         "k": "text",
-        "text": "What athletes logged keeps its names: a workout's name as it was on the day, the movement\nnames, the targets as they were prescribed and the name of a superset stay on their logs,\nso a movement something logged still uses is not removed. The athletes' record of being on a removed\nprogram, and the targets set for them on it, are deleted with it, and their logs no longer count toward that program or workout in a per-program report. How it is done is in the public\nrunbook, \"Remove one program, workout or typed item on request\"."
+        "text": "What athletes logged keeps its names: a workout's name as it was on the day, the movement\nnames, the targets as they were prescribed and the name of a superset stay on their logs,\nso a movement something logged still uses is not removed. For a movement your group has renamed, the app\nshows its current name there, and the log still holds the old one. The athletes' record of being on a removed\nprogram, and the targets set for them on it, are deleted with it, and their logs no longer count toward that program or workout in a per-program report. How it is done is in the public\nrunbook, \"Remove one program, workout or typed item on request\"."
       }
     ]
   },
@@ -3194,7 +3194,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " Every name the app supplies is written by the project. The other names in your\nlist were typed in your group (with the one exception below): a name that is not already in\nthe list is stored as your group's own, and it is deleted with your group. No other\ngroup sees it, with one exception: if, through a fault in the app, another group's records\nuse one of those names, that group may keep the name, so its records still read. We tell you\nbefore we start deleting your group; the name may stay even if you then cancel. Nothing else you wrote goes with it. Please type only the name of an exercise there, "
+              "text": " Every name the app supplies is written by the project. The other names in your\nlist were typed in your group (with the one exception below): a name that is not already in\nthe list is stored as your group's own, and it is deleted with your group. Each log\nkeeps the name the movement had when it was logged. If your group renames one, the app and the export\nuse the current name; the old name stays on the log, and is in a full copy but not in the export. Ask,\nand it is replaced on your group's logs, as the deletion section above says. No other\ngroup sees it, with one exception: if, through a fault in the app, another group's records\nuse one of those names, that group may keep the name, so its records still read. We tell you\nbefore we start deleting your group; the name may stay even if you then cancel. Nothing else you wrote goes with it. Please type only the name of an exercise there, "
             },
             {
               "k": "strong",

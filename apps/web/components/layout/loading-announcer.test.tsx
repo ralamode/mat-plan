@@ -13,6 +13,7 @@ import NewAthleteLoading from '@/app/p/new/loading';
 import DayLoading from '@/app/p/[profileId]/loading';
 import ProgramsLoading from '@/app/programs/loading';
 import SettingsLoading from '@/app/settings/loading';
+import CustomItemsLoading from '@/app/settings/movements/loading';
 
 import { LOADING_ANNOUNCE_DELAY_MS, LoadingAnnouncer, LoadingStatus } from './loading-announcer';
 
@@ -40,6 +41,7 @@ const FALLBACKS = {
   'app/p/[profileId]/loading.tsx': DayLoading,
   'app/programs/loading.tsx': ProgramsLoading,
   'app/settings/loading.tsx': SettingsLoading,
+  'app/settings/movements/loading.tsx': CustomItemsLoading,
 };
 
 beforeEach(() => {

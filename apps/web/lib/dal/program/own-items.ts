@@ -9,6 +9,7 @@ import {
 } from '@mat-plan/shared';
 
 import { matchable } from '@/lib/movements/movement-option';
+import type { OwnItemDTO } from '@/lib/movements/own-item';
 
 import { CATALOG_LIBRARY } from '../catalog-library';
 import { db } from '../db';
@@ -21,16 +22,6 @@ import { reportOwnItemMiss } from './report-miss';
  * The exercises a group added itself, and renaming one (`MOV-1`; Beta 1 G1b chunk 8, PR 8.6), through
  * the caller's household. The screen is `/settings/movements`, its action `app/settings/movements/`.
  */
-
-/** One exercise the group added, as the rename screen lists it. */
-export type OwnItemDTO = {
-  publicId: string;
-  name: string;
-  /** Whether a live log of the group's own athletes names it. Never how many: a row is one set. */
-  inLogs: boolean;
-  /** The library movement this name reads as, or `null`: the picker's own rule, nothing fuzzier. */
-  libraryName: string | null;
-};
 
 /** The group's own exercises, oldest first, or `null` with no household. */
 export async function listOwnItems(): Promise<OwnItemDTO[] | null> {

@@ -1427,9 +1427,9 @@ a 404 (page / export handler) or the shared `No profile found…` envelope (a Se
 → "What a wrong-household request returns". Nothing leaked; this is the signal that the refusal
 happened.
 
-**Four kinds of id since FAM-1** (contract change C11; the maintainer's decision, 2026-11-16). The
-same event is raised for a program, a workout and a prescription id, each under its own message, so
-each kind is its own Sentry issue:
+**Five kinds of id**: four since FAM-1 (contract change C11; the maintainer's decision, 2026-11-16),
+and a movement's since `MOV-1`. The same event is raised for each under its own message, so each kind
+is its own Sentry issue:
 
 | Message                                    | The id that was asked for                          | `scope_kind`   | `scope_action`         |
 | ------------------------------------------ | -------------------------------------------------- | -------------- | ---------------------- |
@@ -1437,14 +1437,15 @@ each kind is its own Sentry issue:
 | `program scope miss: cross_household`      | a program's (the program builder)                  | `program`      | `resolve_program`      |
 | `workout scope miss: cross_household`      | a workout's (the program builder, or a ✓ on a day) | `workout`      | `resolve_workout`      |
 | `prescription scope miss: cross_household` | one item of a workout's (a ✓ or a Change on a day) | `prescription` | `resolve_prescription` |
+| `movement scope miss: cross_household`     | an exercise's, on the rename screen                | `movement`     | `resolve_movement`     |
 
-All four carry the tag `scope_outcome: cross_household`. The program builder's pages and actions and
+All five carry the tag `scope_outcome: cross_household`. The program builder's pages and actions and
 the day page's row actions call it since FAM-1 steps 7a and 12b; on a day, a ✓ reports a workout or
 a prescription id, at most one event per refused ✓.
 
-For the three new kinds `cross_household` means exactly **"a live row with this id exists in a
+For every kind but a profile, `cross_household` means exactly **"a live row with this id exists in a
 household that is not the caller's"**. The caller's own id that the page does not serve (an older
-seeded program, or an item asked for an athlete who is not on its program) is reported as
+seeded program, an item asked for an athlete who is not on its program, or a library movement) is reported as
 `unknown_resource`, at `info`, and is not a probe.
 
 **Why the event exists at all.** The scoped predicate (`public_id ∧ deleted_at IS NULL ∧
@@ -1459,7 +1460,7 @@ household conjunct and emits one structured event.
 | -------- | ------------------------------------------------------------------------------------ |
 | Name     | "Scope miss: cross-household probe (any kind)" (alert `6358619`), project `mat-plan` |
 | Triggers | a new issue is created · an issue escalates · a resolved issue regresses             |
-| Filter   | the event's `message` contains `scope miss: cross_household` (all four kinds)        |
+| Filter   | the event's `message` contains `scope miss: cross_household` (all five kinds)        |
 | Action   | notify the issue's suggested assignees, else the recently active members             |
 | Throttle | none: it notifies on every trigger                                                   |
 
@@ -3578,7 +3579,7 @@ machine (Retention above) _(maintainer, 2026-12-17)_; nothing else of it is kept
 
 **When:** the household asks for one program it built, one workout in such a program, or one item it
 typed (a movement of its own) to be removed, and nothing else. The app can rename a program, and a
-workout (since FAM-1 7b-ii), but delete neither, and it can neither rename nor delete a typed item, so FAM-1 7b-i's notice
+workout (since FAM-1 7b-ii), but delete neither, and it can rename a typed item (`MOV-1`) but not delete one, so FAM-1 7b-i's notice
 sentence tells the household to ask. **A program no one's data refers to is removed by a script**,
 `remove-programs` (`PRIV-3` 3b; "A program" below), and **so are a workout and a typed item**,
 `remove-workout` and `remove-item` (`PRIV-3` 3c-ii; their cases below). What stays a hand
@@ -4033,6 +4034,10 @@ one spelling:
     catalog's names and its aliases ("Squats" next to "Squat" is refused, not only an exact slug).
     **No command runs this yet: `PRIV-3` PR 3c-iii scripts it.** Until then, type the new name into the app's
     item picker for this household, without saving, and refuse any name it offers as an existing item.
+- **Already renamed in the app?** The app's rename (`MOV-1`) changes the item and no log. The item's
+  current name may be `:new` only if it passes every check above and differs from each other logged
+  spelling by more than case or spacing. The stop below leaves only `:new` out of the words it searches
+  for; a current name that is not chosen is searched like the rest.
 - **psql history:** `:old` is the text being removed. Run this session with `PSQL_HISTORY=/dev/null`,
   so it does not land in `~/.psql_history`.
 - **Cut the restore branch first**, held 3 days, as for a removal.
@@ -4047,10 +4052,11 @@ spelling the item's logs hold:
 SELECT count(*) FROM movements                                         -- must be 0
  WHERE slug = :new_slug AND (household_id = :H OR household_id IS NULL) AND id <> :M;
 
-WITH spelling AS (
+WITH held AS (
   SELECT DISTINCT lower(e.movement_name) AS s FROM entries e JOIN profiles p ON p.id = e.profile_id
    WHERE e.movement_id = :M AND p.household_id = :H
   UNION SELECT lower(name) FROM movements WHERE id = :M
+), spelling AS (SELECT s FROM held WHERE s <> lower(:new)
 )
 SELECT 'superset' k, count(*) FROM supersets ss
   JOIN sessions s ON s.id = ss.session_id JOIN profiles p ON p.id = s.profile_id, spelling

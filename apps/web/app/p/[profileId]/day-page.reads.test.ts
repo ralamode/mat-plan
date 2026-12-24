@@ -134,14 +134,17 @@ function rowsFor(name: Read, values: unknown[]): unknown[][] {
       return [[ENTRY.previous, ID.movement, 1]];
     case 'entries':
       // The same ✓, as the page's own entries read sees it: it carries a movement, so its sets are
-      // read too. A weigh-in, when the world has one, carries none.
+      // read too. A weigh-in, when the world has one, carries none. The `null` after the logged name is
+      // the group's own item's current name (MOV-1): the squat is the library's.
       return tomorrow
         ? []
         : [
-            [ENTRY.today, ENTRY_ID, null, 'reps', 'Squat', ID.movement, null, 'done', ...nulls(11)],
+            [ENTRY.today, ENTRY_ID, null, 'reps', 'Squat', null, ID.movement, null, 'done'].concat(
+              nulls(11),
+            ),
             ...(world.weighedIn
               ? [
-                  [ENTRY.weighIn, WEIGH_IN_ID, null, 'lb', null, null, '84.5', 'done', null]
+                  [ENTRY.weighIn, WEIGH_IN_ID, null, 'lb', null, null, null, '84.5', 'done', null]
                     .concat(['bodyweight'])
                     .concat(nulls(10)),
                 ]
