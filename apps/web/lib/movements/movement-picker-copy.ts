@@ -63,7 +63,14 @@ export const MOVEMENT_PICKER_COPY = {
   title: 'Choose a movement',
   /** The search field's label. `sr-only` — the sheet's title already says what this is. */
   searchLabel: 'Search movements',
-  searchPlaceholder: 'Search or type a new movement',
+  /** The label where the box can also create ("Use as typed"): it holds the words shown in the box. */
+  searchOrAddLabel: 'Find or add a movement',
+  /**
+   * ⚠️ The words shown in the box stay short: at 320px with 200 % text it holds about 180px, and
+   * "Search movements" is cut there (`e2e/movement-picker.a11y.spec.ts` measures each).
+   */
+  searchPlaceholder: 'Search',
+  searchOrAddPlaceholder: 'Find or add',
   close: 'Close',
 
   // ── Section headings ────────────────────────────────────────────────────────────────────────────
