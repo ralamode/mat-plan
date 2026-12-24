@@ -15,6 +15,21 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
+### A program can ask the athlete to note something, and the day page has nowhere to write it (added 2026-12-23, seen on a phone)
+
+- **What & why it's debt:** an item's instructions are free text, so a program can say "floor or
+  feet-elevated (your level; note it)". The day page shows that text
+  (`components/day/row-parts.tsx`) and has no note field.
+- **Impact:** the athlete is asked for something the app cannot take, and which version they did is
+  not recorded.
+- **Proposed fix:** the item note in
+  [three to five groups](./specs/beta-1-g2-three-to-five-groups.md), slice S5 ("Last time and
+  note"; D14, LT5 to LT7), after its privacy review and the notice. That spec gives the note its own
+  table; the older `V1-9a` row in [plan.md](./plan.md) reuses `entries.notes`, which sits on one set
+  and would go when that set is un-ticked, so S5 settles `V1-9a` too. Until S5 ships, write
+  instructions that do not ask for a note.
+- **Severity:** low (nothing logged is lost or wrong).
+
 ### `create-household`'s Applied row says `pending` after it has run (added 2026-12-23, the by-hand group setup's review)
 
 - **What & why it's debt:** the corrections register's Applied column (`packages/db/scripts/corrections/README.md`,
