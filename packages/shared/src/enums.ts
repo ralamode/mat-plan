@@ -66,7 +66,7 @@ export const muscleRoleSchema = z.enum(MUSCLE_ROLES);
 export const MUSCLE_ROLE = keyBySelf(MUSCLE_ROLES);
 
 // The household's default name: defined zod-free in `./setup-shapes` (the setup screen prefills it),
-// re-exported here so the barrel is unchanged. Its docblock is there.
+// re-exported here for this module's importers. Its docblock is there.
 export { HOUSEHOLD_DEFAULT_NAME } from './setup-shapes';
 
 /** v0 entry discriminator — the thin-slice stand-in for the activity_type catalog (V1-1). */

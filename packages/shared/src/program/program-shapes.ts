@@ -6,7 +6,6 @@ import { keyBySelf } from '../enums';
 import { movementNameKey } from '../movement-search';
 import { movementLabelSchema, movementNameSchema, trackingTypeSchema } from '../movements';
 import { MAX_HOUSEHOLD_ATHLETES } from '../profiles';
-import { MAX_WORKOUT_ITEMS } from '../programming';
 import { quantitySlotSchema } from '../quantity-slots';
 import { MAX_SETS_PER_MOVEMENT } from '../strength-session';
 import { hasControlChar } from '../text';
@@ -17,6 +16,7 @@ import {
   MAX_KEPT_PROGRAM_PAIRS,
   MAX_KEPT_PROGRAM_WEIGHTS,
   MAX_PROGRAM_WORKOUTS,
+  MAX_WORKOUT_ITEMS,
 } from './limits';
 import {
   athleteLabelSchema,

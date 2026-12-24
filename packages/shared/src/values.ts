@@ -63,10 +63,12 @@ export {
   MOVEMENT_SEEN_NAME_MAX,
 } from './movement-rename-words';
 // The weights to check before a Put on or a Restore (chunk 9 plan R19, R20): what the lists show, how
-// a number is spelled, the entry that keeps one, how many one request takes, and the grace after they show.
+// a number is spelled, how old a last weight is, the entry that keeps one, how many one request takes, and
+// the grace after they show.
 export { keptProgramWeight, keptWeight, WEIGHT_OUTCOME } from './program/kept-weights';
 export { MAX_KEPT_PROGRAM_PAIRS, MAX_KEPT_PROGRAM_WEIGHTS } from './program/limits';
 export { quantityText } from './program/quantity-text';
+export { isoDayDiff } from './iso-day-diff';
 export { SURE_GRACE_MS } from './soft-notes';
 
 /**

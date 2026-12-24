@@ -49,7 +49,7 @@ import type {
  *
  * `limit_reached` (contract change C35): the write would take the household's own items, a
  * program's workouts or a weekday's workouts past its cap (`MAX_HOUSEHOLD_ITEMS`,
- * `MAX_PROGRAM_WORKOUTS`, `MAX_DAY_SLOTS` in `./program-shapes`). Its own word, because `invalid`
+ * `MAX_PROGRAM_WORKOUTS`, `MAX_DAY_SLOTS` in `./limits`). Its own word, because `invalid`
  * reads as "something you typed is wrong" and a screen marks a field for it. A move answers it too, onto
  * a day that already holds the most moved workouts it may (RG03); a move home never does.
  *

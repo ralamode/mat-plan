@@ -4,8 +4,8 @@ import type { CheckProgramWeight, CheckWeight } from './writes';
 
 /**
  * **What a screen needs to show the weights a write asked about, and to keep them** (chunk 9 plan
- * R19, R20). Zod-free, and re-exported by `@mat-plan/shared/values`, because Settings asks before a
- * restore and loads no zod. The shapes are types here; their schemas are in `./program-shapes`
+ * R19, R20). Zod-free, and re-exported by `@mat-plan/shared/values`, because Settings will ask before a
+ * restore (P10) and loads no zod. The shapes are types here; their schemas are in `./program-shapes`
  * (what is kept) and `./writes` (what is asked). How many one request keeps is in `./limits`.
  */
 

@@ -21,7 +21,7 @@ import { keyBySelf } from './key-by-self';
 export const HOUSEHOLD_NAME_MAX = 60;
 
 /**
- * The name every household-creating writer gives a household (`PRIV-3` RC, D8), and the value the
+ * The name a household gets unless the adult types another (`PRIV-3` RC, D8): the value the
  * setup screen prefills (Beta 1 spec O1, K13): a fixed, neutral name, so an adult who does not care
  * submits it with one tap and nobody is invited to type a surname. Here, zod-free, because that
  * screen is a client component; `./enums` and `./values` re-export it. It names REAL households, not seed rows

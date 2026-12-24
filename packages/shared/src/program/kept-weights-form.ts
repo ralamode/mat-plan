@@ -7,7 +7,8 @@ import type { RestoreAthlete } from './writes';
  * another client sends the list itself, `restoreAthleteSchema`).
  *
  * Its own subpath, `@mat-plan/shared/program/kept-weights-form`: the forms are client components, and
- * Settings loads no zod today, so nothing here may import it at run time. Here and not in
+ * Settings loads no zod today, so nothing here may import it at run time. Not in `/values`, whose every
+ * name the root barrel publishes too: a form's encoding stays off the barrel. Here and not in
  * `apps/web`, so the name and the text are tested against the schema they must match.
  * `keptProgramWeight`, which makes an entry from the answer, is in `@mat-plan/shared/values`.
  */
