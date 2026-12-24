@@ -570,10 +570,12 @@ describe('RenameForm — an answer that arrives before hydration (td-unhydrated-
 
     // Each reason keeps the line up by itself (`reasonShown`). Without its term the line would go,
     // while the message it points at is still on the form.
+    const expectNoErrors = (errors: string[]) => expect(errors).toEqual([]);
     it.each([
       [
         'a STALE refusal',
         staleAnswer,
+        arrived.expectOnlyJsdomAutofocusMismatch,
         (container: HTMLElement) =>
           expect(container.querySelector('[role="group"]')?.textContent).toContain(
             ATHLETE_FORM_COPY.renameStale(STORED),
@@ -585,23 +587,24 @@ describe('RenameForm — an answer that arrives before hydration (td-unhydrated-
           fieldErrors: { name: ['Enter a name.'] },
           typed: { name: '   ', seenName: SHOWN },
         }),
+        expectNoErrors,
         (container: HTMLElement) =>
           expect(container.querySelector('[role="alert"]')?.textContent).toBe('Enter a name.'),
       ],
       [
         'a PAGE-level refusal',
         answer({ error: NO_ATHLETE_SAVE }),
+        arrived.expectOnlyJsdomAutofocusMismatch,
         (container: HTMLElement) =>
           expect(container.querySelector('[role="alert"]')?.textContent).toBe(NO_ATHLETE_SAVE),
       ],
     ])(
       '%s with focus in the field: the line shows, and stays through an edit, as its reason does',
-      async (_what, first, expectReason) => {
+      async (_what, first, expectErrors, expectReason) => {
         const { container } = arriveWith(first);
         const c = inContainer(container);
         c.nameField().focus();
-        // Errors not asserted: a `div` target reports jsdom's autofocus mismatch, an input does not.
-        await arrived.hydrate(container, ui());
+        expectErrors(await arrived.hydrate(container, ui()));
         expect(document.activeElement).toBe(c.nameField());
         expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.notSavedCheckMessage);
 
