@@ -4,6 +4,7 @@ import { previewHref } from '../app/design/program/preview-registry';
 import { EDITOR_COPY } from '../components/program-builder/builder-text';
 import {
   expectDoubleText,
+  expectHydrated,
   expectNoHorizontalOverflow,
   NARROW_VIEWPORT,
   setDoubleText,
@@ -25,6 +26,9 @@ const EDITOR = previewHref({
 /** The widest weight a card is likely to hold: a loaded barbell in half pounds. */
 const WIDE_WEIGHT = '1002.5';
 
+/** What Chromium keeps for a select's own arrow, inside its padding, at any text size (measured). */
+const SELECT_ARROW_PX = 17;
+
 /**
  * Each field of a card's grid: where it is, and its room for text against its text's width. The room
  * is taken from the box, not `clientWidth`, which in Chromium leaves an input's padding out and a
@@ -34,21 +38,23 @@ const fieldBoxes = (card: Locator) =>
   card
     .locator('.grid')
     .locator('input, select')
-    .evaluateAll((fields) =>
-      (fields as (HTMLInputElement | HTMLSelectElement)[]).map((field) => {
-        const style = getComputedStyle(field);
-        const context = document.createElement('canvas').getContext('2d')!;
-        context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
-        const text =
-          field instanceof HTMLSelectElement ? field.selectedOptions[0]!.text : field.value;
-        const { x, y, width } = field.getBoundingClientRect();
-        const { paddingLeft, paddingRight, borderLeftWidth, borderRightWidth } = style;
-        const room = [paddingLeft, paddingRight, borderLeftWidth, borderRightWidth].reduce(
-          (left, side) => left - parseFloat(side),
-          width,
-        );
-        return { text, x, y, width, room, needs: context.measureText(text).width };
-      }),
+    .evaluateAll(
+      (fields, arrow) =>
+        (fields as (HTMLInputElement | HTMLSelectElement)[]).map((field) => {
+          const style = getComputedStyle(field);
+          const context = document.createElement('canvas').getContext('2d')!;
+          context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+          const text =
+            field instanceof HTMLSelectElement ? field.selectedOptions[0]!.text : field.value;
+          const { x, y, width } = field.getBoundingClientRect();
+          const { paddingLeft, paddingRight, borderLeftWidth, borderRightWidth } = style;
+          const room = [paddingLeft, paddingRight, borderLeftWidth, borderRightWidth].reduce(
+            (left, side) => left - parseFloat(side),
+            field instanceof HTMLSelectElement ? width - arrow : width,
+          );
+          return { text, x, y, width, room, needs: context.measureText(text).width };
+        }),
+      SELECT_ARROW_PX,
     );
 
 test('a weight shows whole in the workout editor at 320px, at normal text and at 200%', async ({
@@ -56,6 +62,7 @@ test('a weight shows whole in the workout editor at 320px, at normal text and at
 }) => {
   await page.setViewportSize(SMALLEST_VIEWPORT);
   await page.goto(EDITOR);
+  await expectHydrated(page);
   const card = page.getByRole('group', { name: /DB bench press$/ });
   await card.getByLabel(/^Weight/).fill(WIDE_WEIGHT);
   await card.getByLabel(EDITOR_COPY.unit, { exact: true }).selectOption('kg');
@@ -98,6 +105,7 @@ test('linking or unlinking two exercises keeps the card’s fields in place at 2
   await page.setViewportSize(SMALLEST_VIEWPORT);
   await setDoubleText(page);
   await page.goto(EDITOR);
+  await expectHydrated(page);
   await expectDoubleText(page);
   const card = page.getByRole('listitem').filter({
     has: page.getByRole('group', { name: /DB bench press$/ }),
@@ -111,6 +119,7 @@ test('linking or unlinking two exercises keeps the card’s fields in place at 2
   // The fixture's first two exercises are linked. One tap shows both states: a second one would fall
   // within the editor's double-tap guard.
   const linked = await across();
+  expect(linked, 'sets, reps, weight, unit').toHaveLength(4);
   expect(await border(), 'linked: the superset’s rule').toBe('4px');
   await card.getByRole('button', { name: new RegExp(`^${EDITOR_COPY.unlinkNext}`) }).click();
   await expect.poll(border, 'unlinked: a plain border').toBe('1px');
