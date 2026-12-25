@@ -19,6 +19,7 @@ import {
   NAV_RAIL_COPY,
   PRIVACY_PATH,
   SETTINGS_COPY,
+  SETTINGS_MOVEMENTS_PATH,
   SETTINGS_PATH,
   SIGN_IN_COPY,
   SIGN_IN_PATH,
@@ -88,6 +89,7 @@ const ROUTES = [
   // renders two lists of the same row shape, so an axe or heading-order defect here is the kind that
   // would be fixed in one section and missed in the other.
   { name: 'household settings', path: SETTINGS_PATH },
+  { name: 'custom items', path: SETTINGS_MOVEMENTS_PATH },
   // PROF-1 a-1u. The add screen is the app's only RADIO GROUP and its only multi-field form, so it
   // is the one place a fieldset/legend or grouping defect can exist at all. It also carries the one
   // irreversible choice in the app, which is the worst place for a label a screen reader cannot

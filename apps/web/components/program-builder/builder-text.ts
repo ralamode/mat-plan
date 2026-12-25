@@ -510,10 +510,11 @@ export const TRACKING_TYPE_EXAMPLES: Record<TrackingType, string> = {
 
 /**
  * The permanence warning (the single picker's, `asTypedHint`, made true for the builder): an item
- * is the household's, it cannot be deleted or renamed, and its type is set once (plan D25).
+ * is the household's, it cannot be deleted, its type is set once (plan D25), and it can be renamed in Group settings
+ * (`MOV-1`).
  */
 export const newItemWarning = (name: string) =>
-  `Adds ${name ? quote(name) : 'this item'} for everyone in your group. It can’t be deleted or renamed, and what it tracks can’t be changed. Check both.`;
+  `Adds ${name ? quote(name) : 'this item'} for everyone in your group. Check the spelling and what it tracks. It can’t be deleted, and what it tracks can’t be changed. You can rename it in Group settings.`;
 
 /** The form's Create, when the name is already an item: it selects that one instead. */
 export const selectExistingText = (name: string) => `Select ${name}`;

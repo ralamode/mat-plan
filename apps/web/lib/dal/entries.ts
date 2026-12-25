@@ -13,9 +13,11 @@ import {
   insertBodyweightEntry,
   lastBodyweightBefore,
   isLiveProfile,
+  movementInHousehold,
   readLiveSets,
   restoreClear,
   schema,
+  shownItemName,
   updateBodyweightEntryById,
   updatePracticeEntryById,
   writeCheckinEntries,
@@ -142,7 +144,8 @@ export async function listEntriesForDay(profilePublicId: string, day: string): P
       publicId: schema.entries.publicId,
       kind: schema.entries.kind,
       unit: schema.entries.unit,
-      movementName: schema.entries.movementName,
+      loggedName: schema.entries.movementName,
+      ownName: schema.movements.name,
       // internal — the set-fetch discriminant (never returned): a set-bearing sc_lift entry is the
       // only row with movement_id. Replaces the `kind === 'strength'` dispatch so V1-8 session
       // members (kind NULL) also fetch their sets, decoupling reads from the V1-1d `kind` drop.
@@ -172,6 +175,12 @@ export async function listEntriesForDay(profilePublicId: string, day: string): P
     .innerJoin(schema.profiles, eq(schema.entries.profileId, schema.profiles.id))
     .leftJoin(schema.metricDefinitions, eq(schema.entries.metricKey, schema.metricDefinitions.key))
     .leftJoin(schema.activityTypes, eq(schema.entries.activityTypeId, schema.activityTypes.id))
+    // MOV-1: 🔴 only THIS household's own item joins, so a log that points at another household's item
+    // (a known data fault) keeps the name it was logged with, never that household's current one.
+    .leftJoin(
+      schema.movements,
+      and(eq(schema.entries.movementId, schema.movements.id), movementInHousehold(scope)),
+    )
     // V1-8-3a: the `deleted_at IS NULL` guard is in the ON (NOT the WHERE) — in the WHERE it would drop
     // the live member entries of a soft-deleted session (matched row → whole entry vanishes = data loss);
     // in the ON a deleted session just fails to match, so its members still render (as flat rows).
@@ -233,7 +242,7 @@ export async function listEntriesForDay(profilePublicId: string, day: string): P
     id: r.publicId,
     kind: r.kind as EntryKind | null,
     unit: r.unit as Unit,
-    movementName: r.movementName,
+    movementName: shownItemName(r.ownName, r.loggedName),
     // numeric comes back as a string from pg; coerce to number for the DTO.
     value: r.valueNum === null ? null : Number(r.valueNum),
     status: r.status as EntryStatus,

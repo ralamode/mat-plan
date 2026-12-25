@@ -353,6 +353,7 @@ describe('every Server Action re-checks the boundary itself (AUTH-1 1b-bis)', ()
       'app/p/[profileId]/row-actions.ts', // the day page's row writes (FAM-1 12b)
       'app/p/profile-actions.ts', // athlete management (PROF-1)
       'app/programs/actions.ts', // the program builder (FAM-1 7a-i)
+      'app/settings/movements/actions.ts', // renaming an exercise the group added (MOV-1)
       'app/setup-actions.ts', // household setup (Beta 1 G1, chunk 2w PR 2w1)
     ]);
   });
@@ -574,6 +575,11 @@ describe('UI-5 · one <main>, declared in the shell', () => {
       path: 'settings/loading.tsx',
       nav: true,
       why: 'household settings renders a rail, so its fallback reserves one (and marks Settings)',
+    },
+    {
+      path: 'settings/movements/loading.tsx',
+      nav: true,
+      why: 'the rename screen renders a rail, so its fallback reserves one (and marks Settings)',
     },
   ] as const;
 

@@ -21,6 +21,7 @@ import {
   E2E_SESSION_BYPASS_USER,
   ENTRY_STATUS,
   METRIC_KEYS,
+  movementSlug,
   newId,
   PROFILE_KIND,
   PROFILE_KIND_LABELS,
@@ -63,6 +64,7 @@ import {
   dayLineText,
   AMEND_WEIGHT_FIELD,
 } from '../e2e/steps';
+import { RENAME_COPY } from '../app/settings/movements/rename-copy';
 import { captureScreenshot, routeSlug } from './capture';
 import { DAY_COPY, EXTRA_COPY, PROGRAM_COPY } from '../components/day/day-copy';
 import { ONBOARDING_COPY } from '../components/onboarding/onboarding-copy';
@@ -517,6 +519,12 @@ const STATES = {
   'setup-save-failed': null,
   // The same failure met while typing the name: the line under the field (see INTERACTIONS).
   'setup-save-failed-typing': null,
+  // MOV-1 — the rename screen with three items it has something to say about: the list as it arrives, the open form,
+  // a refused name, and the line with Undo after a save (see INTERACTIONS).
+  'items-list': seedOwnItems,
+  'items-form': seedOwnItems,
+  'items-refused': seedOwnItems,
+  'items-saved': seedOwnItems,
 } as const;
 type StateName = keyof typeof STATES;
 
@@ -588,6 +596,15 @@ async function openItemPicker(page: Page) {
     }
   }
 }
+/** MOV-1: the seeded item the captures rename, its corrected name, and a library name it cannot take. */
+const OWN_ITEM = 'Porch Jumpz';
+const OWN_ITEM_FIXED = 'Porch Jump';
+const LIBRARY_ITEM = 'Squat jump';
+async function openRename(page: Page) {
+  await page.getByRole('button', { name: RENAME_COPY.renameFor(OWN_ITEM), exact: true }).click();
+  await page.getByLabel(RENAME_COPY.field, { exact: true }).waitFor();
+}
+
 /** CAT-3 B2-ii: open the workout editor's item picker, then its filter panel. */
 async function openPickerFilters(page: Page) {
   await openItemPicker(page);
@@ -674,6 +691,36 @@ async function holdLastSetTick(page: Page, state = 'day-set-saving') {
 }
 
 const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = {
+  'items-form': async (page) => {
+    await openRename(page);
+  },
+  'items-refused': async (page) => {
+    await openRename(page);
+    await page.getByLabel(RENAME_COPY.field, { exact: true }).fill(LIBRARY_ITEM);
+    await page.getByRole('button', { name: RENAME_COPY.save, exact: true }).click();
+    await page
+      .getByText(RENAME_COPY.catalogName(LIBRARY_ITEM, OWN_ITEM), { exact: true })
+      .waitFor();
+  },
+  'items-saved': async (page) => {
+    // The widths share one database, so a later one finds the item renamed: put it back first.
+    const renamed = page.getByRole('button', {
+      name: RENAME_COPY.renameFor(OWN_ITEM_FIXED),
+      exact: true,
+    });
+    if ((await renamed.count()) > 0) {
+      await renamed.click();
+      await page.getByLabel(RENAME_COPY.field, { exact: true }).fill(OWN_ITEM);
+      await page.getByRole('button', { name: RENAME_COPY.save, exact: true }).click();
+      await page
+        .getByRole('button', { name: RENAME_COPY.undoFor(OWN_ITEM_FIXED), exact: true })
+        .waitFor();
+    }
+    await openRename(page);
+    await page.getByLabel(RENAME_COPY.field, { exact: true }).fill(OWN_ITEM_FIXED);
+    await page.getByRole('button', { name: RENAME_COPY.save, exact: true }).click();
+    await page.getByRole('button', { name: RENAME_COPY.undoFor(OWN_ITEM), exact: true }).waitFor();
+  },
   // PROF-1 a-r. Whitespace-only rather than empty: `required` stops a blank submit in the browser, so
   // an empty field would never reach the server's refusal — which is the state being captured.
   /**
@@ -1580,6 +1627,34 @@ async function seedHouseholdAtCap(dbUrl: string): Promise<void> {
         kind: PROFILE_KIND.kid,
       })),
     );
+  } finally {
+    await pool.end();
+  }
+}
+
+/** MOV-1 — three items the group typed: a misspelling, a library movement's name, and the longest. */
+async function seedOwnItems(dbUrl: string): Promise<void> {
+  assertDbTargetAllowed(dbUrl, false);
+  const pool = createDbPool(dbUrl);
+  const db = createDb(pool);
+  try {
+    const [household] = await db
+      .select({ id: schema.profiles.householdId })
+      .from(schema.profiles)
+      .where(eq(schema.profiles.publicId, SEED_PROFILE_PUBLIC_ID))
+      .limit(1);
+    if (!household?.id) throw new Error('seeded profile has no household — did db:seed run?');
+    const householdId = household.id;
+    const names = [
+      OWN_ITEM,
+      'Squat jumps',
+      'Slow Step Over With A Long Reach '.repeat(4).slice(0, 100).trim(),
+    ];
+    await db
+      .insert(schema.movements)
+      .values(
+        names.map((name) => ({ householdId, publicId: newId(), name, slug: movementSlug(name) })),
+      );
   } finally {
     await pool.end();
   }
