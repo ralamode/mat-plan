@@ -226,7 +226,8 @@ export function AddAthleteForm({
     state.duplicate && foldName(name) === state.duplicate.folded ? state.duplicate : null;
 
   /** The matched athlete is the one whose weights need the check: another match has had no answer. */
-  const matchNeedsCheck = !!duplicate && toCheck?.profilePublicId === duplicate.match.publicId;
+  const matchNeedsCheck =
+    !!duplicate?.match.archived && toCheck?.profilePublicId === duplicate.match.publicId;
 
   const matchKindLabel = duplicate ? PROFILE_KIND_LABELS[duplicate.match.kind] : '';
   /**
@@ -625,51 +626,49 @@ export function AddAthleteForm({
             autoFocus={autoFocusOn === 'duplicate'}
             messageId={duplicateMessageId}
             message={
-              // Alone, in place of the warning: focus reads this message, and it is the news.
-              matchNeedsCheck ? (
-                <span className={NAME_WRAP_CLASS}>{stillArchived}</span>
-              ) : (
-                <>
-                  <span className={NAME_WRAP_CLASS}>
-                    {duplicate.match.archived
+              <>
+                {/* The news replaces the warning's first sentence; why a choice is wrong or missing stays. */}
+                <span className={NAME_WRAP_CLASS}>
+                  {matchNeedsCheck
+                    ? stillArchived
+                    : duplicate.match.archived
                       ? ATHLETE_FORM_COPY.duplicateArchived(duplicate.match.name, matchKindLabel)
                       : ATHLETE_FORM_COPY.duplicateLive(duplicate.match.name, matchKindLabel)}
-                  </span>
-                  {/* The Restore benefit, only when the kinds AGREE — see the copy's docblock. With
+                </span>
+                {/* The Restore benefit, only when the kinds AGREE — see the copy's docblock. With
                   them differing it would recommend Restore in the sentence before the one saying
                   Restore is permanent and wrong. */}
-                  {duplicate.match.archived && !kindsDiffer ? (
-                    <> {ATHLETE_FORM_COPY.duplicateArchivedRestoreNote}</>
-                  ) : null}
-                  {kindsDiffer ? (
-                    <>
-                      {' '}
-                      <span className={NAME_WRAP_CLASS}>
-                        {ATHLETE_FORM_COPY.duplicateArchivedOtherKind(
-                          duplicate.match.name,
-                          matchKindLabel,
-                          chosenKindLabel,
-                        )}
-                      </span>
-                    </>
-                  ) : null}
-                  {showDisambiguation ? (
-                    <>
-                      {' '}
-                      <span className={NAME_WRAP_CLASS}>
-                        {ATHLETE_FORM_COPY.duplicateDisambiguate(duplicate.match.name)}
-                      </span>
-                    </>
-                  ) : null}
-                  {/* 🔴 **At the cap, say why the choice is missing.** `addAnotherButton` returns
+                {duplicate.match.archived && !kindsDiffer && !matchNeedsCheck ? (
+                  <> {ATHLETE_FORM_COPY.duplicateArchivedRestoreNote}</>
+                ) : null}
+                {kindsDiffer ? (
+                  <>
+                    {' '}
+                    <span className={NAME_WRAP_CLASS}>
+                      {ATHLETE_FORM_COPY.duplicateArchivedOtherKind(
+                        duplicate.match.name,
+                        matchKindLabel,
+                        chosenKindLabel,
+                      )}
+                    </span>
+                  </>
+                ) : null}
+                {showDisambiguation ? (
+                  <>
+                    {' '}
+                    <span className={NAME_WRAP_CLASS}>
+                      {ATHLETE_FORM_COPY.duplicateDisambiguate(duplicate.match.name)}
+                    </span>
+                  </>
+                ) : null}
+                {/* 🔴 **At the cap, say why the choice is missing.** `addAnotherButton` returns
                   `null` when `atCap`, and without this the parent of two genuinely different Adas
                   reads "…who is already on your list", sees one button, and is given no reason and
                   no route. The action answers this path with `error: null` — it is a duplicate
                   envelope, not a refusal — so `HOUSEHOLD_FULL` never rendered anywhere. Reusing that
                   constant keeps one sentence for the cap across the whole app. */}
-                  {duplicate.atCap ? <> {HOUSEHOLD_FULL}</> : null}
-                </>
-              )
+                {duplicate.atCap ? <> {HOUSEHOLD_FULL}</> : null}
+              </>
             }
           >
             {/* 🔴 Choices STACK full-width. `Button` is `whitespace-nowrap`, so "Add another " plus a

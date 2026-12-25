@@ -414,6 +414,8 @@ export function AthleteList({
   const [firstCheck] = useState(() => arrivedCheck(arrivedState));
   const [check, setCheck] = useState(firstCheck);
   const [confirmed, setConfirmed] = useState(false);
+  /** The answer whose failure "Keep archived" put away. */
+  const [dismissed, setDismissed] = useState<typeof sent>(null);
   const grace = useSureGrace();
 
   const [announcement, setAnnouncement] = useState({ text: '', key: 0 });
@@ -442,6 +444,11 @@ export function AthleteList({
   useOnActionSuccess(archiveState, () => {
     if (!archiveState.savedId) return;
     setResult({ kind: 'archived', id: archiveState.savedId });
+    // Restored elsewhere and archived again here: a check left from before is out of date.
+    if (check?.id === archiveState.savedId) {
+      setCheck(null);
+      setConfirmed(false);
+    }
     focusOn(UNDO_FOCUS);
   });
   // The hook's idiom, for an answer that has a third outcome: the weights to check first.
@@ -489,7 +496,7 @@ export function AthleteList({
   const live = athletes.filter((a) => !a.archived);
   const archived = athletes.filter((a) => a.archived);
   const failure =
-    sent?.answer.error && !restorePending
+    sent?.answer.error && sent !== dismissed && !restorePending
       ? { id: sent.id, text: failureText(sent.answer.error, nameOf(sent.id)) }
       : null;
   const inRow = !!failure && sent?.kept !== null && archived.some((a) => a.id === failure.id);
@@ -503,6 +510,8 @@ export function AthleteList({
     const heading = firstCheck && document.getElementById(checkHeadingId(firstCheck.id));
     if (!heading || arrivalSettled.current) return;
     arrivalSettled.current = true;
+    // The box and the buttons appear now, and push the rows below down.
+    grace.restart();
     const active = document.activeElement;
     if (!active || active === document.body) heading.focus();
     else
@@ -510,7 +519,7 @@ export function AthleteList({
         () => setAnnouncement({ text: heading.textContent ?? '', key: 0 }),
         ANNOUNCE_AFTER_FOCUS_MS,
       );
-  }, [firstCheck]);
+  }, [firstCheck, grace]);
 
   /** Restore, for the hydrated page. No `kept`: Undo's, which never asks. */
   function restore(id: string, kept?: string) {
@@ -531,6 +540,7 @@ export function AthleteList({
   function keepArchived() {
     if (!check) return;
     setCheck(null);
+    setDismissed(sent);
     focusOn(restoreButtonId(check.id), { say: '', moved: true });
   }
 

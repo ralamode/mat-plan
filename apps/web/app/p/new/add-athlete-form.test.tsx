@@ -599,31 +599,59 @@ describe('AddAthleteForm (PROF-1 a-1u)', () => {
     expect(keptWeightsFromForm(new FormData(form).get(KEPT_WEIGHTS_FIELD))).toEqual([]);
   });
 
-  it('weights to check: the callout says they are still archived and takes focus; Restore is a link', async () => {
-    await warnWith(duplicateState({ archived: true }));
-    const { match } = duplicateState({ archived: true }).duplicate!;
+  /** Restore the archived match and have it answered with weights to check, for `who` (the match). */
+  const answeredWithWeights = async (state: ActionState, who = state.duplicate!.match) => {
+    await warnWith(state);
     const checkWeights: CheckProgramWeight[] = RESTORE_CHECK_WEIGHTS.map((w) => ({
       ...w,
-      athletes: w.athletes.map((a) => ({
-        ...a,
-        name: match.name,
-        profilePublicId: match.publicId,
-      })),
+      athletes: w.athletes.map((a) => ({ ...a, name: who.name, profilePublicId: who.publicId })),
     }));
     vi.mocked(restoreAthleteAction).mockResolvedValue({ ok: false, error: null, checkWeights });
     const restore = screen.getByRole('button', { name: /Restore Ada/ });
+    restore.focus();
     await act(async () => {
       fireEvent.submit(document.getElementById(restore.getAttribute('form')!) as HTMLFormElement);
     });
+    vi.mocked(restoreAthleteAction).mockReset();
+  };
+
+  it('weights to check: the callout says they are still archived and takes focus; Restore is a link', async () => {
+    const state = duplicateState({ archived: true });
+    await answeredWithWeights(state);
     const callout = screen.getByRole('group', { name: RESTORE_CHECK_COPY.stillArchived('Ada') });
     expect(document.activeElement).toBe(callout);
     expect(screen.queryByRole('button', { name: /Restore Ada/ })).toBeNull();
     const link = within(callout).getByRole('link', {
       name: RESTORE_CHECK_COPY.checkInSettings('Ada', SETTINGS_COPY.heading),
     });
-    expect(link.getAttribute('href')).toBe(`${SETTINGS_PATH}#athlete-${match.publicId}`);
+    expect(link.getAttribute('href')).toBe(
+      `${SETTINGS_PATH}#athlete-${state.duplicate!.match.publicId}`,
+    );
     expect(routerReplace).not.toHaveBeenCalled();
-    vi.mocked(restoreAthleteAction).mockReset();
+  });
+
+  it('weights to check keep the warning’s other reasons: the full group', async () => {
+    const state = duplicateState({ archived: true });
+    await answeredWithWeights({ ...state, duplicate: { ...state.duplicate!, atCap: true } });
+    const callout = screen.getByRole('group', { name: /Ada is still archived/ });
+    expect(callout.textContent).toContain(HOUSEHOLD_FULL);
+    expect(within(callout).queryByRole('button')).toBeNull();
+  });
+
+  it('weights to check, then restored elsewhere: a live match is not called archived', async () => {
+    await answeredWithWeights(duplicateState({ archived: true }));
+    vi.mocked(addAthleteAction).mockResolvedValue(duplicateState({ archived: false }));
+    await act(async () => {
+      fireEvent.submit(screen.getByRole('textbox').closest('form')!);
+    });
+    expect(screen.getByRole('link', { name: /Open Ada/ })).toBeTruthy();
+    expect(screen.queryByText(/still archived/)).toBeNull();
+  });
+
+  it('weights to check for somebody else leave this match its Restore button', async () => {
+    const state = duplicateState({ archived: true });
+    await answeredWithWeights(state, { ...state.duplicate!.match, publicId: 'p-other' });
+    expect(screen.getByRole('button', { name: /Restore Ada/ })).toBeTruthy();
   });
 
   it('a successful Restore opens the athlete rather than adding a second', async () => {

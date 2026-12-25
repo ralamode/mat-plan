@@ -291,6 +291,46 @@ describe('the double tap', () => {
     await click(restoreOf(BEA));
     expect(requests()).toBe(2);
   });
+
+  it('a check opening holds back Undo for somebody else, which would restore them unasked', async () => {
+    const { rerender } = render(list([BEA], [TWO]));
+    vi.mocked(archiveAthleteAction).mockResolvedValue(back(TWO));
+    await click(screen.getByRole('button', { name: SETTINGS_COPY.archiveFor(TWO.name) }));
+    rerender(list([TWO, BEA], []));
+    const undo = () => screen.getByRole('button', { name: SETTINGS_COPY.undoLabel(TWO.name) });
+    answers(asks(BEA), back(TWO));
+    await click(restoreOf(BEA));
+    await click(undo());
+    expect(requests()).toBe(1);
+    pass();
+    await click(undo());
+    expect(requests()).toBe(2);
+  });
+
+  it('a restore that closes an open check holds back the next tap', async () => {
+    render(list());
+    answers(asks(TWO), back(TWO));
+    await opened(TWO);
+    await click(box());
+    await click(send(TWO));
+    expect(checkOf(TWO)).toBeNull();
+    await click(restoreOf(BEA));
+    expect(requests()).toBe(2);
+  });
+
+  it('while one is on its way, a second tap and Escape do nothing', async () => {
+    render(list());
+    let settle!: (answer: ActionState) => void;
+    answers(asks(TWO), new Promise<ActionState>((resolve) => (settle = resolve)));
+    await opened(TWO);
+    await click(box());
+    await click(send(TWO));
+    await click(restoreOf(BEA));
+    await act(async () => void fireEvent.keyDown(checkOf(TWO)!, { key: 'Escape' }));
+    expect(checkOf(TWO)).toBeTruthy();
+    await act(async () => settle(back(TWO)));
+    expect(requests()).toBe(2);
+  });
 });
 
 describe('a restore that fails', () => {
@@ -309,6 +349,16 @@ describe('a restore that fails', () => {
     expect(box().checked).toBe(true);
     await click(send(TWO));
     expect(kept(2)).toEqual(weightsFor(TWO).map(keptProgramWeight));
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('Keep archived puts the failure away', async () => {
+    render(list());
+    answers(asks(TWO), new Error('offline'));
+    await opened(TWO);
+    await click(box());
+    await click(send(TWO));
+    await click(keep(TWO));
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -334,6 +384,19 @@ describe('Undo', () => {
     answers(back(TWO));
     await click(undo()!);
     expect(kept(0)).toBeUndefined();
+  });
+
+  it('archived again after a restore elsewhere: the old check is gone, not ticked beside Undo', async () => {
+    const { rerender } = render(list([TWO], []));
+    answers(asks(TWO));
+    await opened(TWO);
+    await click(box());
+    rerender(list([], [TWO]));
+    vi.mocked(archiveAthleteAction).mockResolvedValue(back(TWO));
+    await click(screen.getByRole('button', { name: SETTINGS_COPY.archiveFor(TWO.name) }));
+    rerender(list([TWO], []));
+    expect(undo()).toBeTruthy();
+    expect(checkOf(TWO)).toBeNull();
   });
 
   it('is withdrawn once that athlete’s check opens, and stays so after Keep archived', async () => {
@@ -370,10 +433,20 @@ describe('a Restore sent before the script loaded', () => {
     const { container } = arrived.serverRender(list());
     arrived.expectOnlyJsdomAutofocusMismatch(await arrived.hydrate(container, list()));
     expect(document.activeElement).toBe(checkOf(TWO)!.querySelector('h3'));
+    // They pushed the rows below down: a tap already on its way must not reach another athlete.
+    await click(restoreOf(BEA));
+    expect(requests()).toBe(0);
+    pass();
     answers(back(TWO));
     await click(box());
     await click(send(TWO));
     expect(kept(0)).toEqual(weightsFor(TWO).map(keptProgramWeight));
+  });
+
+  it('a refusal the page arrived with is said', () => {
+    arrived.firstAnswers.set(restoreAthleteAction, { ok: false, error: 'refused' });
+    arrived.serverRender(list());
+    expect(screen.getByRole('alert').textContent).toBe('refused');
   });
 
   it('with focus elsewhere at hydration, the heading is said instead', async () => {
