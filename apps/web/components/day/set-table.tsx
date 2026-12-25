@@ -244,12 +244,11 @@ export function SetItem({
     });
   }, []);
   /**
-   * "Remove set n" went with focus on it, not by its own press ("+ Add set" takes focus then): the
+   * "Remove set n" went with focus on it and focus is nowhere (after its own press "+ Add set" has it): the
    * program lists the set now, or another phone logged it or a later one. Says which, from the page's
    * data; nothing when the data has neither (its own ✓ is saving).
    */
   const removeGone = (set: number) => {
-    if (focusAddSet.current) return;
     queueMicrotask(() => {
       if (!focusName(nameRef)) return;
       const { readOnly, item, announce } = latest.current;

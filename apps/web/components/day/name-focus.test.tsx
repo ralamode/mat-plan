@@ -122,6 +122,33 @@ describe('focus when another phone logs the set someone is typing in', () => {
     expect(status()).toBe(DAY_COPY.announce.logged(DAY_COPY.setLabel(PUSH_UPS, 1)));
   });
 
+  it('brought by the read another set’s ✓ asked for: both sentences are heard', async () => {
+    const { control, hold } = mountHeld(todayTwoPrograms);
+    const gate = (hold.gate = held());
+    await press(setTick(2));
+    act(() => firstField().focus());
+    await gate.resolve();
+    const own = status()!;
+    expect(own).not.toBe('');
+    await act(async () => control.setPlan(readWith(control.plan, HABITS, PUSH_UPS, 1, reps(12))));
+    expect(status()).toBe(
+      `${own} ${DAY_COPY.announce.savedAs(DAY_COPY.setLabel(PUSH_UPS, 1), spokenValues(reps(12)))}`,
+    );
+  });
+
+  it('its own ✓ still saving: never said to be saved', async () => {
+    const { hold } = mountHeld(todayTwoPrograms);
+    hold.gate = held();
+    // The ✓ takes focus on a press; held off here, so the field goes while it has focus.
+    vi.spyOn(setTick(1), 'focus').mockImplementation(() => {});
+    act(() => firstField().focus());
+    await act(async () => {
+      fireEvent.click(setTick(1));
+    });
+    expect(document.activeElement).toBe(heading(HABITS, PUSH_UPS));
+    expect(status()).toBe('');
+  });
+
   it('the day read-only in the same read: focus moves, and nothing is said', async () => {
     const control = mount(todayTwoPrograms, { change: true });
     act(() => firstField().focus());
@@ -236,7 +263,8 @@ describe('focus when “Remove set n” goes by itself', () => {
     const control = mount(todayTwoPrograms);
     await addOne();
     const before = status();
-    await act(async () => control.setPlan({ ...control.plan, writable: false }));
+    const listed = readWith(control.plan, HABITS, PUSH_UPS, added, null);
+    await act(async () => control.setPlan({ ...listed, writable: false }));
     expect(document.activeElement).toBe(heading(HABITS, PUSH_UPS));
     expect(status()).toBe(before);
   });
