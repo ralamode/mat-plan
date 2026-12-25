@@ -426,6 +426,24 @@ describe('🔴 a far prescribed weight asks before it is saved (chunk 9 plan P8)
     await waitFor(() => expect(line()).toBe(weightsToCheckText(2)));
     expect(scrollBy).toHaveBeenLastCalledWith(0, 572);
   });
+
+  it('Fix scrolls its weight field clear of the save bar as it measures', async () => {
+    open();
+    await asked();
+    pass();
+    const bar = screen.getByRole('button', { name: BUILDER_COPY.cancel }).closest('div.sticky')!;
+    vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue({ top: 600 } as DOMRect);
+    // Every other element: a field half under the bar.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      top: 580,
+      bottom: 700,
+    } as DOMRect);
+    const scrollBy = vi.mocked(window.scrollBy);
+    scrollBy.mockClear();
+    fireEvent.click(fixOn(BENCH));
+    // As little as clears the bar (700 − 600 + 8), and never past the field's own top (580 − 8).
+    expect(scrollBy.mock.calls).toEqual([[0, 108]]);
+  });
 });
 
 describe('where the page rests after a Keep', () => {

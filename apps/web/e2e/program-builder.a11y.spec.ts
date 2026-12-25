@@ -606,7 +606,7 @@ for (const doubled of [false, true]) {
   }) => {
     test.slow();
     for (const viewport of [SMALLEST_VIEWPORT, TABLET_VIEWPORT]) {
-      await expectKeepsStayApart(page, { ...viewport, doubled, orders: ['first', 'last'] });
+      await expectKeepsStayApart(page, { ...viewport, doubled, orders: ['second', 'last'] });
     }
   });
 }
