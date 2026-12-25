@@ -722,7 +722,7 @@ gantt
   Signing in with an invite creates a household, proved end to end :milestone, hh, after s2e o3t, 0d
   Prescribed-weight check - the contract owner's shapes :done,   pwc, 2026-12-24, 1d
   Prescribed-weight check - saving a workout (P8)      :done,   pw8, 2026-12-24, 1d
-  Prescribed-weight check - putting someone on (P9)    :active, pw9, 2026-12-24, 2d
+  Prescribed-weight check - putting someone on (P9)    :done,   pw9, 2026-12-25, 1d
   Prescribed-weight check - restoring someone (P10)    :active, pw10, after pw9, 2d
   Prescribed-weight check - the server's half (2 PRs)  :        pw, after pw10 pwc, 1d
   Chunk 2w - the reads show a move (slice 3)           :active, w2r, 2026-12-25, 2d
