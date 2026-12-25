@@ -4,6 +4,7 @@ import {
   PROGRAM_NAME_MAX,
   SEED_PROFILE_2_NAME,
   SEED_PROFILE_NAME,
+  SURE_GRACE_MS,
 } from '@mat-plan/shared';
 import { familyProgram } from '@mat-plan/shared/program/fixtures';
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -19,8 +20,10 @@ import {
   putOnTitle,
   sameTargetsText,
   startingNamesText,
+  startLabel,
   addOnLabel,
   WEEK_COPY,
+  WEIGHTS_CHECK_COPY,
   weightsToCheckText,
 } from '../components/program-builder/builder-text';
 import {
@@ -668,6 +671,197 @@ test('a save that asks about two far weights fits at 320px and at 200% text (chu
   await resizeTo(page, NARROW_VIEWPORT);
   await settleAnimations(page);
   await expectNoHorizontalOverflow(page, 'far-weight notes at 360px with 200% text');
+});
+
+test('the weights Put on asks about fit at 320px and at 200% text (chunk 9 plan P9)', async ({
+  page,
+}) => {
+  // The preview route: the real action does not ask yet (R20 b), the preview's fake does.
+  const fixture = 'athlete-weekdays';
+  const view = PREVIEW_PROGRAM_VIEWS[fixture];
+  await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
+  await page.getByRole('button', { name: PUT_ON_COPY.open }).click();
+  const form = page.getByRole('dialog', { name: putOnTitle(view.name) });
+  const adult = view.candidates.find((c) => !c.on)!;
+  await form.getByRole('checkbox', { name: adult.name, exact: true }).check();
+  const monday = view.week[1].map(
+    (slot) => view.workouts.find((w) => w.workoutPublicId === slot.workoutPublicId)!.name,
+  );
+  await form.getByRole('checkbox', { name: dayWorkoutsLabel(1, monday), exact: true }).check();
+  await resizeTo(page, { width: 320, height: 640 });
+  await form.getByRole('button', { name: startLabel(1, view.name), exact: true }).click();
+
+  const dialog = page.getByRole('dialog', { name: WEIGHTS_CHECK_COPY.title });
+  await expect(dialog.getByRole('heading', { level: 2 })).toBeFocused();
+  const farRow = dialog
+    .getByRole('heading', { level: 3, name: WEIGHTS_CHECK_COPY.farHeading })
+    .locator('xpath=..')
+    .getByRole('listitem')
+    .first();
+  const back = dialog.getByRole('button', { name: WEIGHTS_CHECK_COPY.goBack });
+  const startWith = dialog.getByRole('button', { name: WEIGHTS_CHECK_COPY.startWith });
+  await expect(farRow).toBeInViewport({ ratio: 1 });
+  await expect(startWith).toBeInViewport({ ratio: 1 });
+  await expectNoAxeViolations(page, 'the weight check');
+  await expectTapTargets(page, 'the weight check at 320px');
+
+  // The page under the sheet, not the sheet: at 200% text the week's ↑ ↓ ✕ run past a 320px screen,
+  // and a phone then lays the whole document out 352px wide, this fixed sheet included (tech debt:
+  // "The week's buttons run past a 320px screen at 200% text"). Clipped, so this measures the sheet.
+  await page.locator('main').evaluate((main) => (main.style.overflowX = 'clip'));
+  // The longest the data allows, which no fixture holds, written into the page: a 40-character name
+  // with nowhere to break, a second athlete, a 60-character workout and fifteen weights.
+  await farRow.evaluate((row) => {
+    const lines = row.querySelectorAll('li');
+    const line = lines[lines.length - 1]!;
+    const long = line.cloneNode(true) as HTMLElement;
+    long.textContent = `${'W'.repeat(40)}’s last, 100 kg (220.5 lb) on Dec 22`;
+    line.after(long);
+    row.querySelector('p')!.textContent =
+      `${'Lower '.repeat(10).trim()} · ${'M'.repeat(40)}, 200 lb`;
+    for (let n = 0; n < 14; n++) row.after(row.cloneNode(true));
+  });
+  for (const doubled of [false, true]) {
+    const state = `the weight check at 320px${doubled ? ' with 200% text' : ''}`;
+    if (doubled) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 2 * BROWSER_TEXT_PX } });
+      await expect
+        .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize))
+        .toBe(`${2 * BROWSER_TEXT_PX}px`);
+    }
+    await expectNoOverflowWithin(dialog, state);
+    // At the top, some of the first far weight shows, whatever the footer's height: at 200% text a
+    // pinned footer covered every one of them while Start stayed in view.
+    await dialog.getByRole('heading', { level: 2 }).focus();
+    await farRow.evaluate((row) => {
+      let scroller = row.parentElement!;
+      while (getComputedStyle(scroller).overflowY !== 'auto') scroller = scroller.parentElement!;
+      scroller.scrollTop = 0;
+    });
+    const seen = await farRow.evaluate((row) => {
+      const box = row.getBoundingClientRect();
+      const at = document.elementFromPoint(box.left + 4, box.top + 12);
+      return !!at && row.contains(at);
+    });
+    expect(seen, `${state}: the first far weight is in view`).toBe(true);
+    // Both buttons can be reached, stacked, each the footer's full width and 44px tall.
+    await startWith.scrollIntoViewIfNeeded();
+    const [b, s] = [(await back.boundingBox())!, (await startWith.boundingBox())!];
+    expect(s.y, `${state}: Start under Go back`).toBeGreaterThanOrEqual(b.y + b.height);
+    for (const box of [b, s]) {
+      expect(box.height, `${state}: 44px`).toBeGreaterThanOrEqual(44);
+      expect(box.x + box.width, `${state}: the footer's padding`).toBe(320 - box.x);
+    }
+    // Last, once the layout has settled, that the sheet is the screen: everything above would also
+    // hold inside a sheet wider than it.
+    const sheet = (await dialog.boundingBox())!;
+    expect([sheet.x, sheet.width], `${state}: the sheet is the screen`).toEqual([0, 320]);
+  }
+});
+
+test('🔴 one point, tapped slowly again and again, never starts the program (chunk 9 plan P9)', async ({
+  page,
+}) => {
+  // Past the double-tap grace, a second tap on Start landed on "Start with these weights".
+  const fixture = 'athlete-weekdays';
+  const view = PREVIEW_PROGRAM_VIEWS[fixture];
+  await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
+  await page.getByRole('button', { name: PUT_ON_COPY.open }).click();
+  const form = page.getByRole('dialog', { name: putOnTitle(view.name) });
+  const adult = view.candidates.find((c) => !c.on)!;
+  await form.getByRole('checkbox', { name: adult.name, exact: true }).check();
+  const monday = view.week[1].map(
+    (slot) => view.workouts.find((w) => w.workoutPublicId === slot.workoutPublicId)!.name,
+  );
+  await form.getByRole('checkbox', { name: dayWorkoutsLabel(1, monday), exact: true }).check();
+  const dialog = page.getByRole('dialog', { name: WEIGHTS_CHECK_COPY.title });
+  const startWith = dialog.getByRole('button', { name: WEIGHTS_CHECK_COPY.startWith });
+  const box = dialog.getByRole('checkbox', { name: WEIGHTS_CHECK_COPY.confirm });
+
+  const opener = (await form
+    .getByRole('button', { name: startLabel(1, view.name), exact: true })
+    .boundingBox())!;
+  const [x, y] = [opener.x + opener.width / 2, opener.y + opener.height / 2];
+  await page.touchscreen.tap(x, y);
+  await expect(dialog).toBeVisible();
+  // The hazard is still there at this size: without the tick, this tap would start the program.
+  const under = await startWith.evaluate(
+    (el, at) => el.contains(document.elementFromPoint(...at)),
+    [x, y] as [number, number],
+  );
+  expect(under, 'Start with these weights is under the tap that opened the list').toBe(true);
+  for (let tap = 0; tap < 3; tap++) {
+    await page.waitForTimeout(SURE_GRACE_MS + 100);
+    await page.touchscreen.tap(x, y);
+  }
+  await expect(dialog).toBeVisible();
+  await expect(startWith).toHaveAttribute('aria-disabled', 'true');
+
+  // Nothing moves on a tick, an untick or a tap on the inactive Start: if it did, one point could
+  // meet the box and then an active Start. Real taps, on the box's words, with the box itself still
+  // below the fold: there the browser's own label tap scrolls it into view. A short screen's footer
+  // scrolls with the list, so Start could arrive under the finger.
+  const cdp = await page.context().newCDPSession(page);
+  const words = dialog.getByText(WEIGHTS_CHECK_COPY.confirm, { exact: true });
+  for (const [width, height, text] of [
+    [360, 430, 1],
+    [360, 780, 2],
+  ] as const) {
+    const at = `${width}x${height}, ${text}x text`;
+    await page.setViewportSize({ width, height });
+    await cdp.send('Page.setFontSizes', { fontSizes: { standard: text * BROWSER_TEXT_PX } });
+    await expect
+      .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize))
+      .toBe(`${text * BROWSER_TEXT_PX}px`);
+    const places = async () => [await box.boundingBox(), await startWith.boundingBox()];
+    /** The places once the last resize has stopped moving them. */
+    const settledPlaces = async () => {
+      let last = await places();
+      await expect
+        .poll(async () => {
+          const [was, now] = [JSON.stringify(last), await places()];
+          last = now;
+          return JSON.stringify(now) === was;
+        })
+        .toBe(true);
+      return last;
+    };
+    await settledPlaces();
+    // Scrolls the list until only the top 8px of the box's row show, and answers a point on it.
+    const point = await box.evaluate((el) => {
+      const row = el.closest('label')!;
+      let scroller = row.parentElement!;
+      while (!/auto|scroll/.test(getComputedStyle(scroller).overflowY))
+        scroller = scroller.parentElement!;
+      const { offsetLeft, offsetTop, height: seen } = window.visualViewport!;
+      const bottom = Math.min(scroller.getBoundingClientRect().bottom, offsetTop + seen);
+      scroller.scrollTop += row.getBoundingClientRect().top - (bottom - 8);
+      const { left, top } = row.getBoundingClientRect();
+      // A tap is placed in what is seen; the page under the sheet can be wider than that at 200%.
+      return {
+        x: left + 60 - offsetLeft,
+        y: top + 5 - offsetTop,
+        hidden: el.getBoundingClientRect().top >= bottom,
+      };
+    });
+    expect(point.hidden, `${at}: the box is below the fold, its words are not`).toBe(true);
+    const before = await settledPlaces();
+    for (const checked of [true, false]) {
+      await page.touchscreen.tap(point.x, point.y);
+      await expect(box, at).toBeChecked({ checked });
+      expect(await places(), `${at}, ticked: ${checked}`).toEqual(before);
+    }
+    await words.scrollIntoViewIfNeeded();
+    await startWith.scrollIntoViewIfNeeded();
+    const settled = await settledPlaces();
+    const start = settled[1]!;
+    await page.touchscreen.tap(start.x + start.width / 2, start.y + start.height / 2);
+    await expect(
+      dialog.getByRole('status').filter({ hasText: WEIGHTS_CHECK_COPY.tickFirst }),
+    ).toHaveCount(1);
+    expect(await places(), `${at}, a tap on the inactive Start`).toEqual(settled);
+  }
 });
 
 test('all four pages pass axe at desktop width, with the rail', async ({ page }) => {
