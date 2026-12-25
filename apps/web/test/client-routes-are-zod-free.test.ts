@@ -3,6 +3,8 @@ import { join } from 'node:path';
 
 import { describe, expect, it } from 'vitest';
 
+import * as values from '@mat-plan/shared/values';
+
 import {
   CODE_EXT,
   importsOf,
@@ -253,6 +255,19 @@ describe('what the walk catches (fixtures)', () => {
     );
   });
 
+  it('what the lists of weights to check need is clean, through the values subpath', () => {
+    const body =
+      "import { isoDayDiff, keptProgramWeight, quantityText, SURE_GRACE_MS } from '@mat-plan/shared/values';";
+    const files = [
+      'iso-day-diff',
+      'program/kept-weights',
+      'program/limits',
+      'program/quantity-text',
+      'soft-notes',
+    ];
+    for (const file of files) cleanThrough(`packages/shared/src/${file}.ts`, body);
+  });
+
   it('the kept weights’ form subpath is clean', () => {
     cleanThrough(
       'packages/shared/src/program/kept-weights-form.ts',
@@ -344,6 +359,22 @@ describe('the shared values have one definition, in a zod-free module', () => {
     expect(published.map(([name]) => name)).toEqual(
       expect.arrayContaining(['MAX_HOUSEHOLD_ATHLETES', 'PROFILE_KINDS', 'ACTIVITY_TYPE_KEYS']),
     );
+  });
+
+  // Named one by one: each name the subpath publishes is held to be zod-free below, but one dropped from
+  // it is simply no longer checked. Settings will show these lists before a restore (chunk 9 plan P10).
+  it.each([
+    'isoDayDiff',
+    'keptProgramWeight',
+    'keptWeight',
+    'MAX_KEPT_PROGRAM_PAIRS',
+    'MAX_KEPT_PROGRAM_WEIGHTS',
+    'quantityText',
+    'SURE_GRACE_MS',
+    'WEIGHT_OUTCOME',
+  ])('the subpath publishes %s, which the lists of weights to check need', (name) => {
+    expect(published.map(([each]) => each)).toContain(name);
+    expect(values, 'published as a type only').toHaveProperty(name);
   });
 
   it.each(published)('%s, from the barrel and the subpath alike', (name, origin) => {

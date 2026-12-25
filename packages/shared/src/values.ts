@@ -11,9 +11,9 @@
 // `app/settings/athlete-list.tsx`).
 // Elsewhere the barrel is fine. A type comes through `import type`; a new value a client needs moves
 // into a zod-free module and is re-exported both here and by its domain module. Every module this
-// file reaches imports nothing that imports zod; types cross only through `import type`. A module that
-// needs a type from a zod module takes its own subpath instead (`./program/kept-weights-form.ts`):
-// `quantityText` reaches this file, and its test counts type imports.
+// file reaches imports nothing that imports zod; types cross only through `import type`. `./units` and
+// `./enums` never import this file: `quantityText` reaches both, and its test counts type imports, which
+// here lead to most of the contract.
 //
 // Not in the root barrel (`./index.ts`): the barrel already publishes every name here.
 
@@ -26,9 +26,14 @@ export {
   PROFILE_KINDS,
 } from './profile-kinds';
 export type { ProfileKind } from './profile-kinds';
-// Household setup (Beta 1 chunk 0 PR 3): the name field's limit, and the words the setup screen
+// Household setup (Beta 1 chunk 0 PR 3): the name field's limit and prefill, and the words the setup screen
 // routes a result by.
-export { HOUSEHOLD_NAME_MAX, SETUP_PUBLIC_REFUSAL, SETUP_PUBLIC_REFUSALS } from './setup-shapes';
+export {
+  HOUSEHOLD_DEFAULT_NAME,
+  HOUSEHOLD_NAME_MAX,
+  SETUP_PUBLIC_REFUSAL,
+  SETUP_PUBLIC_REFUSALS,
+} from './setup-shapes';
 export type { SetupPublicRefusal } from './setup-shapes';
 // The adult's 13+ statement (13+ PR 3, `a13m`): the setup and join screens show the current
 // version's wording beside the box and send the version.
@@ -57,6 +62,14 @@ export {
   MOVEMENT_RENAME_REFUSALS,
   MOVEMENT_SEEN_NAME_MAX,
 } from './movement-rename-words';
+// The weights to check before a Put on or a Restore (chunk 9 plan R19, R20): what the lists show, how
+// a number is spelled, how old a last weight is, the entry that keeps one, how many one request takes, and
+// the grace after they show.
+export { keptProgramWeight, keptWeight, WEIGHT_OUTCOME } from './program/kept-weights';
+export { MAX_KEPT_PROGRAM_PAIRS, MAX_KEPT_PROGRAM_WEIGHTS } from './program/limits';
+export { quantityText } from './program/quantity-text';
+export { isoDayDiff } from './iso-day-diff';
+export { SURE_GRACE_MS } from './soft-notes';
 
 /**
  * How many athletes one household may hold _(maintainer, 2026-11-09: **25**)_.
@@ -98,12 +111,3 @@ export const MAX_HOUSEHOLD_ATHLETES = 25;
  */
 export const PRACTICE_MINUTES_MIN = 10;
 export const PRACTICE_MINUTES_MAX = 300;
-
-/**
- * The name every household-creating writer gives a household (`PRIV-3` RC, D8), and the value the
- * setup screen prefills (Beta 1 spec O1, K13): a fixed, neutral name, so an adult who does not care
- * submits it with one tap and nobody is invited to type a surname. Here, zod-free, because that
- * screen is a client component; `./enums` re-exports it. It names REAL households, not seed rows
- * (`seed-ids.ts`); the seed's fixture household (`seedFixtures`) writes it too, since `OPS-2` PR 1.
- */
-export const HOUSEHOLD_DEFAULT_NAME = 'Home';
