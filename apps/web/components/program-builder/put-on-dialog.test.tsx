@@ -161,6 +161,8 @@ describe('Put someone on (FAM-1 10b)', () => {
       from: addDays(familyProgram.today, 1),
       // G1 offers no choice of days: all seven, as the action takes until chunk 2w.
       weekdays: [...WEEKDAYS],
+      // Always with the list, empty from the form: a request without it is not checked (R20).
+      keptWeights: [],
     });
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(

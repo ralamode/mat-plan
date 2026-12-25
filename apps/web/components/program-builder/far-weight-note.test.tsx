@@ -283,6 +283,7 @@ describe('🔴 a far prescribed weight asks before it is saved (chunk 9 plan P8)
     pass();
     fireEvent.click(fixOn(GOBLET));
     expect(line()).toBe(FAR_WEIGHT_COPY.pressSaveToFinish);
+    pass();
     save();
     await waitFor(() => expect(sent()).toHaveLength(2));
     expect(sent()[1]!.keptWeights).toEqual([benchKept]);
@@ -458,6 +459,20 @@ describe('the grace: a double tap never answers a note nobody read, and never st
     fireEvent.click(keepOn(GOBLET));
     expect(noteOn(GOBLET)).not.toBeNull();
     expect(line()).toBe(weightsToCheckText(1));
+  });
+
+  it('one grace for every note: a double tap on one never answers another that moved under it', async () => {
+    open();
+    await asked();
+    pass();
+    // Fix takes focus to the field, not to a note: the other note's buttons are held back too.
+    fireEvent.click(fixOn(BENCH));
+    fireEvent.click(keepOn(GOBLET));
+    fireEvent.click(fixOn(GOBLET));
+    expect(within(noteOn(GOBLET)!).getAllByRole('button')).toHaveLength(2);
+    pass();
+    fireEvent.click(keepOn(GOBLET));
+    expect(noteOn(GOBLET)).toBeNull();
   });
 
   it('a double tap on the last Keep: the Save under it sends nothing', async () => {

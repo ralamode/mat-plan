@@ -504,6 +504,12 @@ place of the form: one step for everyone ticked, never a second dialog.
 - **The footer** says what is above it: "1 weight is far above Athlete Two's last." or, with none far,
   "Nothing to compare these weights with yet." Then **two stacked full-width buttons**: "Go back", then
   "Start with these weights". The lists scroll in the sheet's body.
+- **A tick box, last in the body: "I've checked these weights".** Start does nothing until it is ticked,
+  and every new list starts unticked. Measured 2026-12-24: a second tap on the same point, 1.3 to 4
+  seconds later, started the program with the list unread. So no one point on the screen, however often
+  it is tapped, may start anyone, and a tick or a tap on the inactive Start moves nothing. The footer
+  always says "To start, tick the box under the list." The box stops an accidental start; it doesn't
+  prove that anyone read the list. P10 has the same box and the same rule.
 - **Focus** goes to the title, with the body scrolled to its top. `SURE_GRACE_MS` starts there and
   covers **both** buttons; a held Enter is ignored, so a double tap on Start answers neither.
 - **Go back** returns to the form with every pick kept, focus on Start, and so does Escape. Changing
@@ -513,7 +519,7 @@ place of the form: one step for everyone ticked, never a second dialog.
   are inert while it is on its way. If a weight or a last weight changed meanwhile, the step comes back
   with the new lists and "The weights changed. Check them again." A failed send speaks in the footer.
 - **A group with no history gets this step on every first Put on** of a program with weights. That is
-  the ruling's cost: one step, and nothing to fill in. A program with no weights never shows it.
+  the ruling's cost: one step and one tick, with nothing to type. A program with no weights never shows it.
 
 ### P10 · Restore asks the same about the programs an athlete is still on (item 4, W1)
 

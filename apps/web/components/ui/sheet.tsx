@@ -1,7 +1,15 @@
 'use client';
 
 import { Dialog } from 'radix-ui';
-import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from 'react';
 
 import { Announcer } from '@/components/ui/announcer';
 import { Button } from '@/components/ui/button';
@@ -138,6 +146,20 @@ export type SheetProps = {
    * bounces, since a mount is not a history move the person made.
    */
   reopenFromHistory?: boolean;
+  /**
+   * For a sheet that swaps its content while open (Put on's weight check): **a new number moves
+   * focus to the title and scrolls the body to its top**, as an open does. Omitted, or the same
+   * number, nothing moves. Going back to `undefined` moves nothing either: the consumer then says
+   * where focus goes.
+   */
+  focusKey?: number;
+  /**
+   * Lets the footer scroll with the body, after it, **while it is taller than half the sheet**:
+   * at 200% text on a small phone a line and two stacked buttons covered the whole list they ask
+   * about. Measured, so it follows the text size and the wrapping; below half, the footer is pinned
+   * as ever. Default `false`: always pinned, except under the compact rule.
+   */
+  footerScrolls?: boolean;
 };
 
 /**
@@ -275,6 +297,25 @@ function useFooterHeight(node: HTMLElement | null): void {
     observer.observe(node);
     return () => observer.disconnect();
   }, [node]);
+}
+
+/**
+ * Whether the footer is taller than half the sheet (`footerScrolls`). The footer's height must not
+ * depend on the answer, or the two would flip each other: the render keeps its border either way.
+ */
+function useTallFooter(enabled: boolean, content: HTMLElement | null, footer: HTMLElement | null) {
+  const [tall, setTall] = useState(false);
+  useEffect(() => {
+    if (!enabled || !content || !footer || typeof ResizeObserver === 'undefined') return;
+    const measure = () =>
+      setTall(footer.getBoundingClientRect().height > content.getBoundingClientRect().height / 2);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(content);
+    observer.observe(footer);
+    return () => observer.disconnect();
+  }, [enabled, content, footer]);
+  return enabled && tall;
 }
 
 /**
@@ -456,6 +497,8 @@ export function Sheet({
   onReturned,
   dataTokens,
   reopenFromHistory = true,
+  focusKey,
+  footerScrolls = false,
 }: SheetProps) {
   // 🔴 A callback ref, NOT `useRef` — `useVisualViewport`'s docblock has the reason, and it is the
   // difference between the keyboard geometry running and silently doing nothing.
@@ -468,6 +511,19 @@ export function Sheet({
   // The footer's measured height, for the scroller's `scroll-padding-bottom` (see the render).
   const [footerNode, setFooterNode] = useState<HTMLDivElement | null>(null);
   useFooterHeight(footerNode);
+  const tallFooter = useTallFooter(open && footerScrolls, content, footerNode);
+  const pinned = !compact && !tallFooter;
+  const scrollerRef = useRef<HTMLDivElement>(null);
+  const lastFocusKey = useRef(focusKey);
+  // A layout effect: the swap may have removed the focused button, and focus must be on the title
+  // before Radix's trap sees it on `<body>` and puts it on the panel.
+  useLayoutEffect(() => {
+    if (lastFocusKey.current === focusKey) return;
+    lastFocusKey.current = focusKey;
+    if (!open || focusKey === undefined) return;
+    if (scrollerRef.current) scrollerRef.current.scrollTop = 0;
+    titleRef.current?.focus();
+  }, [open, focusKey]);
   useBackGesture(open, id, onOpenChange, reopenFromHistory);
 
   useEffect(() => {
@@ -629,10 +685,11 @@ export function Sheet({
               same idiom as `program-screen.tsx`. `min-h-0` is what lets it shrink inside the flex
               column; without it the scroller refuses to scroll and pushes the footer off. */}
           <div
+            ref={scrollerRef}
             className={cn(
               'flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain',
               // Focus never lands behind the sticky footer — `useFooterHeight`.
-              !compact && 'scroll-pb-[var(--sheet-footer-h,0px)]',
+              pinned && 'scroll-pb-[var(--sheet-footer-h,0px)]',
             )}
           >
             <div className="grow p-4">{children}</div>
@@ -644,7 +701,8 @@ export function Sheet({
               ref={setFooterNode}
               className={cn(
                 FOOTER_CLASS,
-                !compact && 'bg-background sticky bottom-0 border-t',
+                !compact && 'border-t',
+                pinned && 'bg-background sticky bottom-0',
                 // The footer's own background would square off the capped dialog's rounded corners.
                 isDialog ? 'rounded-b-xl' : 'min-[600px]:rounded-b-xl',
               )}
