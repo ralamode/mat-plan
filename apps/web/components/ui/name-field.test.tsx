@@ -31,6 +31,26 @@ describe('NameField', () => {
     expect(keyLabel('go')).toBe('go');
   });
 
+  it('draws the same refusal as a new alert when its count moves, and only then', () => {
+    const field = (errorKey: number) => (
+      <NameField
+        id="name"
+        label={LABEL}
+        value=""
+        max={10}
+        onChange={() => {}}
+        error="Taken."
+        errorKey={errorKey}
+      />
+    );
+    const { rerender } = render(field(1));
+    const first = screen.getByRole('alert');
+    rerender(field(1));
+    expect(screen.getByRole('alert')).toBe(first);
+    rerender(field(2));
+    expect(screen.getByRole('alert')).not.toBe(first);
+  });
+
   it('breaks a long unbroken name in its refusal', () => {
     render(
       <NameField id="name" label={LABEL} value="" max={10} onChange={() => {}} error="Taken." />,

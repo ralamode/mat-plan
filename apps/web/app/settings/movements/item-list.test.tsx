@@ -307,6 +307,22 @@ describe('what a save answers', () => {
     expect(document.activeElement).toBe(field());
   });
 
+  it.each([
+    ['the server’s', 'Porch Jump', async (answer: Answer) => answer(no('invalid'))],
+    ['the shared rule’s', '!!!', async () => {}],
+  ])('%s same refusal twice is a new alert, so it is read again', async (_whose, name, reply) => {
+    const { answer } = show();
+    open('Porch Jumpz');
+    saveAs(name);
+    await reply(answer);
+    const first = screen.getByRole('alert');
+    save();
+    await reply(answer);
+    const second = screen.getByRole('alert');
+    expect(second).not.toBe(first);
+    expect(second.textContent).toBe(first.textContent);
+  });
+
   it('stale waits for the page’s name, then says so in the card, on its Rename', async () => {
     const { page } = await start(no('stale'));
     expect(formShown()).toBe(true);
@@ -388,6 +404,78 @@ describe('what a save answers', () => {
     expect(document.activeElement).toBe(renameOf('Porch Hopz'));
     expect(screen.queryByRole('button', { name: COPY.undoFor('Porch Jumpz') })).toBeNull();
   });
+
+  it.each([
+    ['not_found', async () => {}],
+    ['stale', async (page: (next: readonly OwnItemDTO[]) => void) => page([ITEMS[1]!])],
+  ] as const)(
+    '🔴 lost, then %s for an item that is gone: never says nothing was saved',
+    async (reason, then) => {
+      const { answer, page } = await start('lost');
+      save();
+      await answer(no(reason));
+      await act(async () => then(page));
+      expect(document.activeElement?.textContent).toBe(COPY.gone);
+    },
+  );
+});
+
+describe('the open form’s item goes from the page', () => {
+  const GONE = [ITEMS[1]!];
+  const usable = () => {
+    expect(formShown()).toBe(false);
+    open('Yard Weave');
+    expect(field().value).toBe('Yard Weave');
+  };
+
+  it('closes the form with a focused line, and the other buttons still work', () => {
+    const { page } = show();
+    open('Porch Jumpz');
+    type('Porch Jump');
+    page(GONE);
+    expect(document.activeElement?.textContent).toBe(COPY.notFound);
+    usable();
+  });
+
+  it('after a lost answer, does not say nothing was saved', async () => {
+    const { page, answer } = show();
+    open('Porch Jumpz');
+    saveAs('Porch Jump');
+    await answer('lost');
+    page(GONE);
+    expect(document.activeElement?.textContent).toBe(COPY.gone);
+    usable();
+  });
+
+  it.each([
+    [ok('Porch Jump', 'Porch Jumpz'), COPY.gone],
+    [ok('Porch Jump', 'Porch Jump'), COPY.gone],
+    ['lost' as const, COPY.gone],
+    [no('retry'), COPY.notFound],
+    [no('invalid'), COPY.notFound],
+  ])('during a save, waits for the answer, then says so (%o)', async (result, message) => {
+    const { page, answer } = show();
+    open('Porch Jumpz');
+    saveAs('Porch Jump');
+    page(GONE);
+    expect(screen.queryByText(message)).toBeNull();
+    await answer(result);
+    expect(document.activeElement?.textContent).toBe(message);
+    expect(screen.queryByRole('button', { name: COPY.undoFor('Porch Jumpz') })).toBeNull();
+    usable();
+  });
+
+  it('during an Undo that lands, says so and offers no more', async () => {
+    const { page, answer } = show();
+    open('Porch Jumpz');
+    saveAs('Porch Jump');
+    await answer(ok('Porch Jump', 'Porch Jumpz'));
+    fireEvent.click(undoOf('Porch Jumpz'));
+    page(GONE);
+    await answer(ok('Porch Jumpz', 'Porch Jump'));
+    expect(document.activeElement?.textContent).toBe(COPY.gone);
+    usable();
+  });
 });
 
 describe('Undo', () => {
@@ -464,6 +552,63 @@ describe('Undo', () => {
     open('Porch Jump');
     cancelForm();
     expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('🔴 lost: Undo can be tried again with that card’s form open, and only Undo', async () => {
+    const { rename } = await undoThen('lost');
+    const calls = rename.mock.calls.length;
+    open('Porch Jump');
+    expect(renameOf('Yard Weave').getAttribute('aria-disabled')).toBe('true');
+    expect(undoOf('Porch Jumpz').getAttribute('aria-disabled')).toBeNull();
+    fireEvent.click(undoOf('Porch Jumpz'));
+    expect(formShown()).toBe(false);
+    expect(rename).toHaveBeenCalledTimes(calls + 1);
+    expect(rename).toHaveBeenLastCalledWith({
+      movementPublicId: JUMP,
+      name: 'Porch Jumpz',
+      seenName: 'Porch Jump',
+    });
+  });
+
+  it('lost, with that card’s name changed: Undo goes back to the field and sends nothing', async () => {
+    const { rename } = await undoThen('lost');
+    const calls = rename.mock.calls.length;
+    open('Porch Jump');
+    type('Porch Hop');
+    fireEvent.click(undoOf('Porch Jumpz'));
+    expect(rename).toHaveBeenCalledTimes(calls);
+    expect(document.activeElement).toBe(field());
+    expect(field().value).toBe('Porch Hop');
+  });
+
+  it('lost, then that form’s Save lost too: its alert is the one instruction left', async () => {
+    const { answer } = await undoThen('lost');
+    open('Porch Jump');
+    save();
+    await answer('lost');
+    expect(screen.getByRole('alert').textContent).toBe(COPY.lost);
+    noUndo();
+    expect(screen.queryByText(COPY.undoLost)).toBeNull();
+  });
+
+  it('🔴 lost, then not_found: never says nothing was saved', async () => {
+    const { answer } = await undoThen('lost');
+    fireEvent.click(undoOf('Porch Jumpz'));
+    await answer(no('not_found'));
+    expect(document.activeElement?.textContent).toBe(COPY.gone);
+  });
+
+  it('a lost Save turns another item’s Undo off, and leaves its line', async () => {
+    const { rename, answer } = show();
+    open('Porch Jumpz');
+    saveAs('Porch Jump');
+    await answer(ok('Porch Jump', 'Porch Jumpz'));
+    open('Yard Weave');
+    saveAs('Yard Weaves');
+    await answer('lost');
+    expect(undoOf('Porch Jumpz').getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(undoOf('Porch Jumpz'));
+    expect(rename).toHaveBeenCalledTimes(2);
   });
 
   it('lost: Cancel in another card’s form only closes it', async () => {
