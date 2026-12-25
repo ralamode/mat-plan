@@ -7,11 +7,10 @@ import {
   type MassUnit,
   QUANTITY_SLOT_CODES,
   type QuantitySlot,
-  SURE_GRACE_MS,
   WEIGHT_OUTCOME,
   type WorkoutDraft,
 } from '@mat-plan/shared';
-import { useRef, type KeyboardEvent, type MouseEvent } from 'react';
+import type { MouseEvent } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { NAME_WRAP_CLASS } from '@/lib/constants';
@@ -26,6 +25,7 @@ import {
   noHistoryText,
 } from './builder-text';
 import type { EditorCard } from './editor-draft';
+import { holdRepeat, type useSureGrace } from './sure-grace';
 
 type NamedAthlete = CheckWeight['athletes'][number];
 type FarAthlete = Extract<NamedAthlete, { outcome: typeof WEIGHT_OUTCOME.far }>;
@@ -120,11 +120,6 @@ export const keptFrom = (note: WeightNote): KeptWeight => ({
   ],
 });
 
-/** A held Enter repeats its click on whatever takes focus next: held back. Other keys pass. */
-const holdRepeat = (event: KeyboardEvent) => {
-  if (event.repeat && event.key === 'Enter') event.preventDefault();
-};
-
 /**
  * **The note on a card whose weight the save asked about** (chunk 9 plan P8; the day page's far
  * weigh-in note's pattern, `app/p/[profileId]/bodyweight-far-note.tsx`). A question, not an error:
@@ -135,9 +130,10 @@ const holdRepeat = (event: KeyboardEvent) => {
  *   described by the save bar's line (`lineId`), which says nothing was saved.
  * - "Fix the number", then "Keep 200 lb": stacked, full width, both outline (a load that reaches a
  *   child is never the filled default). Each name adds the item.
- * - **The grace:** a tap on either within `SURE_GRACE_MS` of the note itself taking focus is
- *   ignored, so a double tap never answers a note nobody read. It restarts each time the note takes
- *   focus; a Tab onto a button is not the note taking focus. A held Enter is held back.
+ * - **The grace** (`useSureGrace`) is the editor's, one for every note: a tap on any note's button
+ *   within it is ignored, so a double tap never answers a note nobody read, this one or the one that
+ *   moved under the thumb. It restarts each time a note itself takes focus, and at each answer; a Tab
+ *   onto a button is not the note taking focus. A held Enter is held back.
  */
 export function FarWeightNote({
   note,
@@ -145,6 +141,7 @@ export function FarWeightNote({
   headingId,
   lineId,
   everyone,
+  grace,
   onFix,
   onKeep,
 }: {
@@ -156,18 +153,19 @@ export function FarWeightNote({
   lineId: string;
   /** More than one athlete gets this number: say so. */
   everyone: boolean;
+  /** The editor's one grace, shared by its notes and its Save. */
+  grace: ReturnType<typeof useSureGrace>;
   onFix: () => void;
-  /** With the tap's `event.timeStamp`: a Save within the grace after it is the same double tap. */
-  onKeep: (at: number) => void;
+  onKeep: () => void;
 }) {
-  const focusedAt = useRef(Number.NEGATIVE_INFINITY);
   const textId = weightNoteTextId(note.card, note.slot);
   // The note mounts only after a save answered in this browser, so its today never meets a server's.
   const today = deviceToday();
   /** The taps' own `event.timeStamp`s, as the editor's other double-tap guards (`isSameTap`). */
-  const answer = (act: (at: number) => void) => (event: MouseEvent) => {
-    if (event.timeStamp - focusedAt.current < SURE_GRACE_MS) return;
-    act(event.timeStamp);
+  const answer = (act: () => void) => (event: MouseEvent) => {
+    if (grace.within(event.timeStamp)) return;
+    grace.restart(event.timeStamp);
+    act();
   };
   const keep = keepWeightText(note.value, note.unit);
 
@@ -179,7 +177,7 @@ export function FarWeightNote({
       aria-labelledby={`${headingId} ${textId}`}
       aria-describedby={lineId}
       onFocus={(event) => {
-        if (event.target === event.currentTarget) focusedAt.current = event.timeStamp;
+        if (event.target === event.currentTarget) grace.restart(event.timeStamp);
       }}
       className="bg-muted focus-visible:ring-ring flex flex-col gap-2 rounded-lg px-3 py-2.5 outline-none focus-visible:ring-3"
     >

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createRef, useRef, useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NAME_WRAP_CLASS } from '@/lib/constants';
 
@@ -789,5 +789,124 @@ describe('Sheet — the dialog variant', () => {
     // M12 chose full screen on phones so there is "no backdrop to mis-tap"; above 600px the same
     // sheet shows ~300px of scrim on a tablet, so the intent has to be re-applied by hand.
     expect(await tapOutside('sheet')).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * `focusKey` and `footerScrolls`: for a sheet that swaps its content while open (Put on's weight
+ * check). Both off by default, and the "off" cases matter most: every sheet shares this file.
+ */
+describe('Sheet — a swap while open', () => {
+  function Swapping({ keys }: { keys: readonly (number | undefined)[] }) {
+    const [at, setAt] = useState(0);
+    const trigger = useRef<HTMLButtonElement>(null);
+    return (
+      <Sheet
+        id="swap"
+        open
+        onOpenChange={() => {}}
+        title={`Step ${at}`}
+        returnFocusTo={trigger}
+        focusKey={keys[at]}
+        footer={
+          <button type="button" onClick={() => setAt(at + 1)}>
+            Next
+          </button>
+        }
+      >
+        <p data-testid="body">Body</p>
+      </Sheet>
+    );
+  }
+  const next = () => {
+    const button = screen.getByRole('button', { name: 'Next' });
+    button.focus();
+    fireEvent.click(button);
+  };
+  const scroller = () => screen.getByTestId('body').parentElement!.parentElement!;
+
+  it('a new focusKey focuses the title and scrolls the body to the top; the same one does not', () => {
+    render(<Swapping keys={[undefined, 1, 1, 2]} />);
+    const title = () => screen.getByRole('heading', { level: 2 });
+    for (const moves of [true, false, true]) {
+      scroller().scrollTop = 50;
+      next();
+      expect(document.activeElement === title()).toBe(moves);
+      expect(scroller().scrollTop).toBe(moves ? 0 : 50);
+    }
+  });
+
+  it('without a focusKey, or when it goes away, focus and scroll stay', () => {
+    render(<Swapping keys={[undefined, undefined, 1, undefined]} />);
+    scroller().scrollTop = 50;
+    next();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Next' }));
+    expect(scroller().scrollTop).toBe(50);
+    next();
+    scroller().scrollTop = 50;
+    next();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Next' }));
+    expect(scroller().scrollTop).toBe(50);
+  });
+});
+
+describe('Sheet — a footer taller than half the sheet', () => {
+  /** jsdom has no layout: the panel is 600px tall, and the footer as tall as each test says. */
+  let footerHeight = 0;
+  let resized: (() => void)[] = [];
+  beforeEach(() => {
+    resized = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      return { height: this.getAttribute('role') === 'dialog' ? 600 : footerHeight } as DOMRect;
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  const sheet = (footerScrolls?: boolean) => {
+    const trigger = createRef<HTMLButtonElement>();
+    render(
+      <Sheet
+        id="tall"
+        open
+        onOpenChange={() => {}}
+        title="Tall"
+        returnFocusTo={trigger}
+        footerScrolls={footerScrolls}
+        footer={<button type="button">Start</button>}
+      >
+        <p>Body</p>
+      </Sheet>,
+    );
+    return screen.getByRole('button', { name: 'Start' });
+  };
+
+  it('scrolls with the body when asked to, follows the height, and keeps the button mounted', () => {
+    footerHeight = 301;
+    const button = sheet(true);
+    expect(scrollsWithBody(button)).toBe(true);
+    button.focus();
+    footerHeight = 300;
+    act(() => resized.forEach((run) => run()));
+    expect(scrollsWithBody(button)).toBe(false);
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('off by default: however tall, the footer stays pinned', () => {
+    footerHeight = 500;
+    expect(scrollsWithBody(sheet())).toBe(false);
   });
 });

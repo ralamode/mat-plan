@@ -73,6 +73,7 @@ import {
   EDITOR_COPY,
   PUT_ON_COPY,
   ITEM_PICKER_COPY,
+  WEIGHTS_CHECK_COPY,
 } from '../components/program-builder/builder-text';
 import {
   MOVE_BACK_COPY,
@@ -478,6 +479,8 @@ const STATES = {
   // Beta 1 P1 — the Put on dialog asking for days, on the preview route (its fake carries Change
   // days): one athlete ticked, Monday picked (see INTERACTIONS).
   'put-on-days': null,
+  // Beta 1 chunk 9 P9 — the same route: Start, answered with the weights to check.
+  'put-on-weights': null,
   // Beta 1 P2 — the Move day sheet, on the preview route (its fake carries moveWorkout): the first
   // athlete's, one workout and a day picked (see INTERACTIONS).
   'move-day': null,
@@ -757,6 +760,16 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await dialog.waitFor();
     await dialog.getByRole('checkbox', { checked: false, disabled: false }).first().check();
     await dialog.getByRole('checkbox', { name: new RegExp(`^${weekdayName(1)}: `) }).check();
+  },
+  /** Beta 1 chunk 9 P9 — the same route as `put-on-days`: tick, pick Monday, Start; the check. */
+  'put-on-weights': async (page) => {
+    await page.getByRole('button', { name: PUT_ON_COPY.open }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    await dialog.getByRole('checkbox', { checked: false, disabled: false }).first().check();
+    await dialog.getByRole('checkbox', { name: new RegExp(`^${weekdayName(1)}: `) }).check();
+    await dialog.getByRole('button', { name: new RegExp(`^${PUT_ON_COPY.start} 1 on `) }).click();
+    await page.getByRole('dialog', { name: WEIGHTS_CHECK_COPY.title }).waitFor();
   },
   /** Beta 1 P2 — from `/design/program?screen=program&fixture=occurrences-two-programs`: open, pick. */
   'move-day': async (page) => {
