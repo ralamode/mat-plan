@@ -115,6 +115,14 @@ export async function reportWeekMiss(
   ]);
 }
 
+/** A rename of an item the group made (`MOV-1`): the one id it carries. */
+export async function reportOwnItemMiss(movementPublicId: string): Promise<void> {
+  await reportScopeMiss({
+    action: SCOPE_MISS_ACTION.resolveMovement,
+    resource: { kind: SCOPE_MISS_KIND.movement, publicId: movementPublicId },
+  });
+}
+
 /**
  * A copy (FAM-1 7a-ii), in `copyWorkout`'s own order: the TARGET program first (it is locked
  * first), then the SOURCE workout, by its id alone, since `CopyDraft` names the workout and not its

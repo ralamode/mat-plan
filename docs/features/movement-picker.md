@@ -393,7 +393,8 @@ path and **creating** the deliberate one.
   picker still opens, but the page behind it scrolls.
 - ⚠️ **A copy key must not begin `use`.** `useAsTyped` reads as a React hook to
   `react-hooks/rules-of-hooks`, and the footer calls it inside a conditional — exactly what that rule
-  forbids. They are `asTyped` / `asTypedHint`; the UI text is unchanged.
+  forbids. They are `asTyped` / `asTypedHint`; the UI text is unchanged. The hint says where to rename
+  what it adds (Group settings, `MOV-1`) with no link, because it sits over unsaved work.
 - ⚠️ **Do not reset the query in an effect.** `setQuery('')` in `useEffect` is a cascading render and
   this repo's lint refuses it; the sheet would paint once with the stale query. It is adjusted during
   render against the previous `open`, React's documented pattern for deriving state from a prop.

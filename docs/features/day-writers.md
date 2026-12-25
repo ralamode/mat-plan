@@ -172,7 +172,8 @@ IS NULL OR scoped_prescription.id IS NOT NULL)`. A foreign pointer (runbook (f),
 
     **A removed item is named by `shownItemName`** (`queries/shown-item-name.ts`, `MOV-1`): the
     group's own item by its current name, so a rename reaches past days; a library movement by the name
-    it was logged with (mutation 1048). A card still in its workout always showed the current name.
+    it was logged with (mutation 1048). The day page's own entries read (`lib/dal/entries.ts`) follows
+    the same rule since 8.6, so an earlier log shows the current name too. A card still in its workout always showed the current name.
     `ownName` is set only for a row this household owns; another household's movement never gets this
     far (E2).
 

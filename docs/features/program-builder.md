@@ -255,7 +255,7 @@ flowchart LR
       still in the page when the line was said.
     - **The new-item form takes over the sheet**, and **what it tracks has no default**: Create is
       inactive until a type is chosen, with a line explaining the chosen type, and the warning that
-      the item can't be deleted or renamed and its type can't change.
+      the item can't be deleted and its type can't change, and where to rename it.
     - **A name already in the list selects that item**, by the picker's own rule (aliases
       included): "RDL" selects Romanian Deadlift. If the server still answers `existed` for an item
       the list does not have (another parent got there first), the item it names is added under its

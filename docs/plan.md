@@ -178,8 +178,8 @@ and panelled; the milestones order them.
 
 - **MOV-1 — a household renames (and later merges) its own mis-typed movement.** ([plan](./plans/mov-1-rename-movement.md),
   updated by [Beta 1 G1b chunk 8](./plans/beta1-g1b-chunk-8-catalog.md) § PRs 8.5 and 8.6;
-  [CRUD-1](./milestones/crud-1-fix-it-yourself.md) step 7.) _2026-12-24:_ the writer and the reads are
-  built (8.5); the screen is 8.6, and the merge is not scheduled. Relabels past rows by rename and by merge _(maintainer, 2026-10-23, spec M42)_.
+  [CRUD-1](./milestones/crud-1-fix-it-yourself.md) step 7.) _2026-12-24:_ built: the writer and the reads
+  (8.5), and the screen, `/settings/movements` (8.6). The merge is not scheduled. Relabels past rows by rename and by merge _(maintainer, 2026-10-23, spec M42)_.
 
 <a id="assign-1"></a>
 

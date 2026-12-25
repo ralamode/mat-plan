@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-12-23. This is a beta.**
+**Last updated: 2026-12-24. This is a beta.**
 
 mat-plan is a training log for athletes 13 and older. It records what an athlete did in a session:
 the movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. Some
@@ -71,7 +71,8 @@ below. Nothing is bought, imported or inferred.
   including any prescribed loads written for a specific athlete.
 - **Programs you build yourself** (the **Programs** screen, opened from the home screen): anyone
   signed in to your group can create and rename a program, write and change its workouts, add
-  a movement of your own, set its week and copy a workout, put an athlete on a program or take
+  a movement of your own, rename a movement your group added, set its week and copy a workout,
+  put an athlete on a program or take
   them off it, and, from an athlete's page, change the order their programs show in. What is
   stored: a program's name, its
   workouts' names and descriptions, the label you give a workout on a day of the week, and, when you
@@ -80,7 +81,8 @@ below. Nothing is bought, imported or inferred.
   (exercises done together), and the targets you set (sets, reps, and a weight, time, distance or
   count). These belong to the group, so removing one athlete does not
   remove them; deleting the group does. A movement name someone in your group types with "+ New item" is added to the list that anyone signed in to your group picks from, and it
-  stays in that list whether or not any program still uses it. It can't be renamed or removed in the
+  stays in that list whether or not any program still uses it. Anyone signed in to your group
+  can rename it, in Group settings; it can't be removed in the
   app. Please type only the name of an exercise, never a person's name or anything personal.
   In the builder, a workout taken off a day of the week or moved to another day (with its label) is hidden, not erased, and so is an exercise you remove from a workout or swap for another, a target you clear and a workout you save with nothing in it. These pile up: nothing in the app can show,
   restore, export or erase them, and they stay until the program or the group is removed.
@@ -91,12 +93,14 @@ below. Nothing is bought, imported or inferred.
   still held until the athlete or the group is erased.
   When an athlete logs a workout, its name as it was that day, and the name you gave a superset
   (exercises done together), are kept with the session, so renaming or deleting the workout later
-  does not change what was logged.
+  does not change what was logged. A movement your group added is different: when someone renames
+  it, the app shows the new name on past days too, and each log still holds the name it had when
+  it was logged.
 
 **The text boxes have no filter.** The **group's name**; an **athlete's name**; and, in the program builder, a program's name, a workout's name and
 description, each exercise's instructions and rest note, the name of a superset, the label
 of a workout on a day (in the week and when copying), and the name of a movement you add with
-"+ New item". Whatever goes in is stored exactly as typed — and a name is now typed when an athlete is **created**, not only when one is renamed, so it
+"+ New item" or rename. Whatever goes in is stored exactly as typed — and a name is now typed when an athlete is **created**, not only when one is renamed, so it
 is the first thing the app asks about an athlete. A first name or a nickname is enough; the app never needs a legal
 name, and does not ask for a birthdate.
 Worth knowing, because of who is usually typing. A typed movement appears in your export only
@@ -246,8 +250,8 @@ recording anywhere. The honest version is **"designed and tested to carry none o
 "cannot" — an unexpected fragment in an error message is always possible.
 
 One thing is sent on purpose: when a signed-in request asks for an athlete, a program, a workout or
-a workout item that the app will not show it, the app sends Sentry a security event with that item's
-id and whether it belongs to another group. The id is a random-looking code that also shows when
+a workout item that the app will not show it, or asks to rename a movement that is not in the group's
+own list, the app sends Sentry a security event with that item's id and whether it belongs to another group. The id is a random-looking code that also shows when
 the item was created. The event carries no name and nothing that was logged. This is how an attempt
 to reach another group's data gets noticed.
 
@@ -333,8 +337,10 @@ because nothing about it is held on your phone. Things worth saying plainly:
 
 There is still **no way to permanently remove one single logged item on demand**: the finest grain for
 removing logs is an athlete. Ask, and that is done. (One program, workout or typed item can be removed
-on request.) If a person's name was typed as a movement and your logs hold it, ask, and it can
-be replaced with a neutral name on that movement and on your group's logs; the logs themselves stay.
+on request.) If a person's name was typed as a movement and your logs hold it, renaming the
+movement in the app changes what the app shows, not the name your logs hold. An admin of your group
+can ask, and it can be replaced with a neutral name on that movement and on your group's logs; the
+logs themselves stay.
 It is not done, and we tell you why, if the same words were also typed into a note or label on those
 logs, or if the new name is already in use.
 
@@ -357,8 +363,10 @@ as a formula.
 
 **What the export does not yet include**, so you are not surprised: the group's name, the daily readiness colour, the "how it felt" notes, the per-athlete prescribed
 targets, the programs you build and who is on which program (only a workout's name and the targets of
-an exercise an athlete logged, in the "prescribed" column, go out), and whether each logged number was
-typed, filled in or copied. The export covers your logged training; it is not yet a complete copy.
+an exercise an athlete logged, in the "prescribed" column, go out), whether each logged number was
+typed, filled in or copied, and the name a movement had when it was logged, if your group has
+renamed it since (the export uses its current name, in lower case with hyphens for spaces). The export covers your logged training; it is
+not yet a complete copy.
 
 **An archived athlete still exports.** Archiving hides an athlete from the picker; it does not hide
 or delete anything they logged. A group admin finds their export on the **Group settings**
@@ -454,7 +462,9 @@ The removal keeps a short record: the internal identifier of your group and of w
 
 What athletes logged keeps its names: a workout's name as it was on the day, the movement
 names, the targets as they were prescribed and the name of a superset stay on their logs,
-so a movement something logged still uses is not removed. The athletes' record of being on a removed
+so a movement something logged still uses is not removed. For a movement your group has renamed,
+the app shows its current name there, and the log still holds the old one. The athletes' record of
+being on a removed
 program, and the targets set for them on it, are deleted with it, and their logs no longer count toward that program or workout in a per-program report. How it is done is in the public
 runbook, "Remove one program, workout or typed item on request".
 
@@ -531,8 +541,12 @@ the steps below stay in place:
   address of an athlete's page (it carries their internal identifier, not a name) for 24 hours.
 - **Movement names.** Every name the app supplies is written by the project. The other names in your
   list were typed in your group (with the one exception below): a name that is not already in
-  the list is stored as your group's own, and it is deleted with your group. No other
-  group sees it, with one exception: if, through a fault in the app, another group's records
+  the list is stored as your group's own, and it is deleted with your group. Each log
+  keeps the name the movement had when it was logged. If your group renames one, the app and the
+  export use the current name; the old name stays on the log, and is in a full copy but not in the
+  export. An admin of your group can ask us to replace it
+  on your group's logs; "How long we keep it" above says how, and when we can't. No other group sees a
+  name you typed, with one exception: if, through a fault in the app, another group's records
   use one of those names, that group may keep the name, so its records still read. We tell you
   before we start deleting your group; the name may stay even if you then cancel. Nothing else you wrote goes with it. Please type only the name of an exercise there, **never a person's name or
   anything personal.**
@@ -594,6 +608,7 @@ the fresh start, covering every re-review above.
 **2026-12-21:** the notice now says "group" and "admin" where it said "household" and "owner", as the app's screens do. Nothing about what is stored, who can see it, how long it is kept or who may ask changed. The other dated lines in this section and the change history below keep the words they were written in.
 **2026-12-23:** re-reviewed against the setup screen asking for the 13+ statement: the setup screen now makes a group only with the tick, and which version was ticked, and when, is stored in the two fields that were already there for it. No new kind of information is stored.
 **2026-12-23:** re-reviewed against the setup screen going live: an invited adult now types the group's name, which no screen shows, the export leaves out and only we can change; and a refused setup, or a failed check with Clerk, sends Sentry a report with one fixed word.
+**2026-12-24:** re-reviewed against renaming a movement your group added: any signed-in member can do it, past days and new exports then use the new name, and the old name stays on what was already logged, where an admin can ask us to replace it. A refused rename can send Sentry that movement's id. No new kind of information is stored.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
@@ -603,6 +618,13 @@ direction of understating what the app protects.
 **This notice must be reviewed again when** a new company starts receiving data, a retention period
 changes, a new kind of information starts being stored, sign-in goes live, or anything is made
 publicly visible. The engineering triggers are in [data-inventory.md](./data-inventory.md).
+
+## What changed on 24 December 2026
+
+- **Anyone in your group can now rename a movement the group added.** Past days and new exports use
+  the new name.
+- **The old name is not erased by a rename.** It stays on what was already logged, and in a full
+  copy. An admin of your group can ask us to replace it.
 
 ## What changed on 23 December 2026
 

@@ -392,6 +392,99 @@ the plan's screen section (D7) against today's settings page and runs `ux-review
 this is a new screen. Boundary tests: signed out, another group's item, a library item, a bad body, a
 stale name, a replay.
 
+### 8.6's screen, refreshed 2026-12-24
+
+This replaces `MOV-1`'s D7 and its fallback copy, and holds the three `ux-reviewer` passes' answers (the
+review-response log has them). What stays from D7: one card per item, oldest first, so a rename never
+moves a card; the shared `UndoLine`; a blank or unchanged name writes nothing.
+
+**Way in.** `/settings` gains a section between Archived and Help: `<h2>` "Exercises" and one
+`NAV_ROW_CLASS` row, "Your custom items ›" with "Rename an exercise your group added" under it. It shows
+with no items too. No count.
+
+**The page, `/settings/movements`.** Its own `metadata.title` and `loading.tsx`; `current="settings"` on the
+rail. A back link to Group settings, `<h1>` "Your custom items", then one line that is always there and
+outside any form: "Renaming changes the name the app shows. Anything already logged still has the old name
+in our records. If that name was private, a group admin can ask us to replace it." "ask us to replace it"
+links to the notice's section. Then a `<ul>`, keyed by public id. Each card has:
+
+- the name (`dir="auto"`, `NAME_WRAP_CLASS`);
+- "In your logs" when a live log names it, otherwise nothing. No number: a program row is one entry per
+  set, so "Logged 3 times" would be one workout. No "Not logged" either: a cleared day still holds the name;
+- when the name reads as a library movement (`existingItem` over the library's options, so no fuzzy
+  match): "The app's list also has “Push-up”. Use that one in new workouts.";
+- **Rename** (`outline`, 44px, accessible name "Rename Porch Jumpz").
+
+Empty: "When someone adds an exercise with + New item in a program, it shows here so you can fix its name."
+
+Anyone signed in to the group can rename, as anyone can add. There is no search: a group has a handful today.
+
+**Editing.** Rename swaps the card's button for a form named "Rename Porch Jumpz", with the shared
+`NameField` (label "New name", prefilled, counter, `dir="auto"`, Go), focused inside the tap. Its hint is one
+string in every state: "Everyone in your group will see the new name, on past days and in new exports too."
+Then "Save name" and "Cancel" in a row that wraps. `seenName` is taken when the form opens and never read
+from the page again while it is open. One form is open at a time: another card's Rename closes an
+unchanged form, and moves focus to a form whose name was changed.
+
+While a save or an undo is in flight, every Rename, Save name, Cancel and Undo on the page is
+`aria-disabled` with `PENDING_CLASS` and does nothing, Escape included, and the field is `readOnly`. A
+saved name is drawn from the answer until the page carries it, and `stale` waits for the page that holds
+the newer name (a full load after 5 seconds), so a button never takes focus under its old name.
+Focus moves first; the page's one live region, or the alert, speaks after `ANNOUNCE_AFTER_FOCUS_MS`.
+
+| Moment                                         | What happens                                                                                                                                                                                                                  |
+| ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Save, unchanged                                | The form closes with no call; focus on that card's Rename                                                                                                                                                                     |
+| Save, blank, or a name the shared rule refuses | Under the field, focus on it, no call: "Give it a name.", or the shared rule's own message for that fault. The server's `invalid` shows "That name wasn't accepted. Check it and try again."                                  |
+| Saved                                          | The form closes. The line above the list says "“Porch Jumpz” is now “Porch Jump”." with **Undo** ("Undo renaming Porch Jumpz"), which takes focus. If both names are equal (a retry whose first try never landed), no line    |
+| Saved, and Undo would be refused               | The same line with no Undo; focus on that card's Rename. That is when the old name fails today's name rule, or read as a library movement and the slug changed                                                                |
+| `catalog_name`                                 | Under the field: "The app's list already has this as “Box jump”. To use that one, open the workout, remove “Box Jumpz” and add “Box jump”. Past days keep “Box Jumpz”. Or choose a different name here."                      |
+| `name_taken`                                   | Under the field: "That reads as “Porch Jump”, a name your group already used. Choose a different name." It stays true if the holder is ever a hidden item                                                                     |
+| `stale`                                        | The form closes; focus on that card's Rename; an alert in the card, which describes the button: "“Porch Hop” was not saved. This name had already changed since you opened it. The latest is showing now."                    |
+| `not_found`                                    | The form closes. A focused line above the list: "That exercise isn't in your group's list any more. Nothing was saved."                                                                                                       |
+| `retry`                                        | An alert between the field and Save name: "Couldn't save the name. Try again in a minute." The typed name and focus stay                                                                                                      |
+| A lost connection: it may have been written    | In the same place: "We can't tell if the name was saved. Try again, or cancel to see the current name." Until an answer arrives, Save always sends, Cancel and Escape are a full load, and other cards' Rename stays off      |
+| Undone                                         | "Changed back to “Porch Jumpz”.", no second Undo; focus on that card's Rename                                                                                                                                                 |
+| Undo, `retry` or a lost connection             | Undo stays, focused: "Couldn't change it back. Try again in a minute.", or "We can't tell if the name was changed back. Try Undo again."                                                                                      |
+| Undo, any other refusal                        | Undo goes; the focused line says why: "Not changed back. This name has changed again since. The latest is showing now.", or "Couldn't change it back: “Porch Jumps” already uses that name. It is still called “Porch Jump”." |
+| Cancel, Escape                                 | Focus on that card's Rename. Escape is ignored while an input method is composing                                                                                                                                             |
+
+An alert is a new node per attempt, so a second identical failure is read again.
+
+After a lost Undo the card's name may be out of date, so its form opens as one whose answer was lost:
+Save always sends, and Cancel is a full load.
+
+**Widths.** The card's content is 294px at 360px and 145px at 195px (200% text on a 390px phone). Save name
+and Cancel take about 159px: one row at 360px, two at 195px. Every line with a name wraps.
+
+**Sentences elsewhere that stop being true.** `newItemWarning` becomes "Adds “X” for everyone in your group.
+Check the spelling and what it tracks. It can’t be deleted, and what it tracks can’t be changed. You can
+rename it in Group settings." The picker's `asTypedHint` becomes "Adds “X” to the list for everyone in your
+group. Check the spelling. It can't be deleted, but you can rename it in Group settings." `cardCreatedHint`
+is on no screen and is deleted with its test. No link in either: they sit over unsaved work.
+
+**Left out of D7:** the `?rename=` link into one card (nothing would link to it); the settings row's
+count; the fuzzy near-match line, because with no way to merge it asks a question nobody can act on.
+
+**The third read** (`lib/dal/entries.ts`) joins the movement through `movementInHousehold(scope)` and
+returns `shownItemName`, so a day's earlier logs follow the same rule as the other two reads.
+
+**The action** is `renameMovementAction` in `app/settings/movements/actions.ts`: session and limiter, the
+shared schema, one DAL call inside `quietDbErrors`, an answer built field by field. On `ok` and
+`stale` it revalidates this page, the program pages and the athletes' day pages. `not_found` revalidates
+nothing, since it must answer exactly as no session does; the screen refreshes itself. Neither name reaches Sentry. The list's DTO is
+`publicId`, `name`, `inLogs` and the library name it reads as, never `createdAt` or the count.
+Measured: the workout editor's own library read, plus about 1.6 ms of matching per item (50 items: 82 ms
+over 626 movements).
+
+**Tests.** Component tests hold the focus target of every row above (focus moved elsewhere first), the
+region speaking after focus, a second identical failure as a new node, and every control off during a
+save. The browser spec renames an item to a name the library lacks, undoes it, and meets
+`catalog_name`. The scan makes its own items, one with a 100-character name, and scans the list, the open form, a refusal, the saved line and `stale` at 360px (axe, button
+and link heights, no overflow), and overflow again at 195px.
+
+### 8.6 and the privacy pages
+
 **Privacy.** A rename overwrites the name and slug on the movement. Each logged entry keeps the name the
 item had on the day it was logged. Someone who renames an item to remove something private would expect
 otherwise. Every `docs/privacy/` edit, and the notice text generated from it, is in **8.6**, the PR that
@@ -402,13 +495,16 @@ makes a rename possible, so the notice is never ahead of the app or behind it:
   (:532) says: each log keeps the name the item had when it was logged; the app shows the current name;
   the old text is in a full copy and not in the export; ask, and it is replaced on your group's logs, as
   the deletion section already offers (:336). The list of what the export leaves out (:358) gains the
-  old name.
+  old name. What anyone signed in can do (:73) gains renaming a movement the group added, and "What
+  athletes logged keeps its names" (:455) says the app shows a renamed movement's current name there.
 - **The inventory:** §1a (`entries`, `movements`), §5, the §8 row on a group's own movement names, and
   that another group's item can now change after it was logged.
 - **The runbook's** name-replacement procedure gains one line: if the item was already renamed in the
-  app, its current name is the new name, and that name is left out of the
-  words the procedure searches for.
-- **The screen's hint** says in one line that past logs keep the old text until you ask.
+  app, its current name may be the new name only if it passes every check a new name does (neutral,
+  never a person's name) and differs from each logged spelling by more than case or spacing. Only the
+  new name is left out of the words searched for; a current name that is not chosen is searched like
+  the rest. The line that says the app cannot rename a typed item (:3581) says it can, but not delete one.
+- **The screen** says, in the line under its heading, that what is already logged keeps the old name until you ask.
 
 The maintainer approves the notice's words. The erasure lane owns `docs/privacy/` and reads the edits.
 
@@ -512,6 +608,27 @@ Rows that owe these lenses: a seed and a correction (db-safety, privacy, correct
 write path and a contract shape (correctness, architecture, external); a guard (correctness).
 Architecture is over the cap of three for this plan and runs on 8.5's diff. 8.6's UX passes run on its
 refreshed screen section, before it is built.
+
+**8.6's screen, UX round 1 (2026-12-24, on `f259feb39`):** three `ux-reviewer` passes before any code:
+interaction (I), accessibility and layout (A), trust (T). No P0, 14 P1s (10 distinct). Each P1 was checked against the
+code; all hold but I-2, held at P2.
+
+| Finding              | What changed                                                                                                                                      |
+| -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- |
+| I-1                  | `catalog_name` says how to use the app's own item; examples and specs use a name the library lacks                                                |
+| I-2 (P2)             | A second link on `/programs`: filed for that page's owner. The warning shown when an item is made names Group settings, so the way in is findable |
+| I-3, A-4, T-1        | The privacy line leaves the form and is always on the page; the hint is one string for every state                                                |
+| I-4, T-4             | No count: "In your logs", or nothing                                                                                                              |
+| A-1, T-2             | An answer waits for the refreshed page; `stale` blames nobody and names what was not saved                                                        |
+| A-2, T-3             | Every moment names its focus target; Undo has its own rows and words, and is not offered where it must fail                                       |
+| A-3                  | The whole page is off during a save, not one form                                                                                                 |
+| A-5                  | The scan makes its own items; the states are listed                                                                                               |
+| T-5                  | The runbook line keeps every check on the new name                                                                                                |
+| P2s                  | Taken: messages, `not_found`, loading and title, composing, equal names, the Settings row, three more notice and runbook sentences                |
+| Undo after an undo   | A asked to keep the button, I and T to drop it. Dropped: Rename is on the card, and takes focus                                                   |
+| Two people, one name | The second person's Undo reverses the first's change. Rare; accepted                                                                              |
+
+_Roadmap alignment (2026-12-24): advances `MOV-1`; gates nothing; a merge into an existing item stays with `MOV-1`'s later step, not here._
 
 ### `ID-1`'s six keep-open items
 
