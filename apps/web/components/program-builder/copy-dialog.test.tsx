@@ -367,33 +367,41 @@ describe('Copy to a program (FAM-1 10b)', () => {
       expect(to().disabled).toBe(false);
     });
 
-    it.each([
+    // Both orders: Cancel drops the answer by itself, and so does the next send.
+    describe.each([
       ['a refusal', refusal(PROGRAM_REFUSAL.limit_reached)],
       ['a success', { ok: true, workoutPublicId: 'late' } as const],
-    ])('a cancelled copy’s late answer, %s, does not reach the next opening', async (_, late) => {
-      type Answer = Awaited<ReturnType<ProgramActions['copyWorkout']>>;
-      const answers: ((result: Answer) => void)[] = [];
-      page({ copyWorkout: vi.fn(() => new Promise<Answer>((resolve) => answers.push(resolve))) });
-      const send = () => {
+    ])('a cancelled copy’s late answer, %s, does not reach the next opening', (_, late) => {
+      it.each([
+        ['before its copy is sent', false],
+        ['while its copy is being sent', true],
+      ])('%s', async (_when, sentFirst) => {
+        type Answer = Awaited<ReturnType<ProgramActions['copyWorkout']>>;
+        const answers: ((result: Answer) => void)[] = [];
+        page({ copyWorkout: vi.fn(() => new Promise<Answer>((resolve) => answers.push(resolve))) });
+        const send = () => {
+          fireEvent.change(to(), { target: { value: adultsOwn!.programPublicId } });
+          fireEvent.click(copyButton());
+        };
         openCopy();
-        fireEvent.change(to(), { target: { value: adultsOwn!.programPublicId } });
-        fireEvent.click(copyButton());
-      };
-      send();
-      fireEvent.click(within(dialog()).getByRole('button', { name: BUILDER_COPY.cancel }));
-      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-      send();
-      expect(answers).toHaveLength(2);
+        send();
+        fireEvent.click(within(dialog()).getByRole('button', { name: BUILDER_COPY.cancel }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
 
-      await act(async () => answers[0]!(late));
-      // Still open, still waiting for its own answer, and told nothing.
-      expect(to().disabled).toBe(true);
-      expect(to().getAttribute('aria-invalid')).toBeNull();
+        openCopy();
+        if (sentFirst) send();
+        await act(async () => answers[0]!(late));
+        // Still open, told nothing, and still waiting if it was.
+        expect(to().getAttribute('aria-invalid')).toBeNull();
+        expect(to().disabled).toBe(sentFirst);
 
-      // Its own answer does arrive.
-      await act(async () => answers[1]!(refusal(PROGRAM_REFUSAL.limit_reached)));
-      expect(to().disabled).toBe(false);
-      expect(to().getAttribute('aria-invalid')).toBe('true');
+        // Its own answer does arrive.
+        if (!sentFirst) send();
+        expect(answers).toHaveLength(2);
+        await act(async () => answers[1]!(refusal(PROGRAM_REFUSAL.limit_reached)));
+        expect(to().disabled).toBe(false);
+        expect(to().getAttribute('aria-invalid')).toBe('true');
+      });
     });
 
     it('a full program focuses To each time, even when the next frame comes before it is enabled', async () => {
