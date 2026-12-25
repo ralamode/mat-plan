@@ -80,7 +80,8 @@ const unitOptions = (units: readonly Unit[]) =>
  *
  * - **The fields sit two to a row on a phone.** At 360px a card's content box is about 300px: four
  *   fields in one row leave 43px of text, so a weight and its unit select don't fit (guide
- *   invariant 14). From `sm` they sit in one row, as the prototype's.
+ *   invariant 14). From `sm` they sit in one row, as the prototype's. Below a 16rem grid, which only
+ *   enlarged text or page zoom reaches, they sit one to a row, so a weight and its unit show whole.
  * - The item's fields are one group named by its heading, so five "Instructions" fields are told
  *   apart.
  * - The ends are `aria-disabled`, never `disabled`, so focus stays on the button (the routine
@@ -217,8 +218,8 @@ export function ItemCard({
 
       <div role="group" aria-labelledby={headingId} className="flex flex-col gap-3">
         {fields.sets || fields.reps || quantity ? (
-          <div className="flex flex-col gap-2">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="@container flex flex-col gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 @max-3xs:grid-cols-1">
               {fields.sets ? numberField('sets', card.sets, EDITOR_COPY.sets, false) : null}
               {fields.reps ? numberField('reps', card.reps, EDITOR_COPY.reps, true) : null}
               {quantity ? numberField('value', card.value, quantity, true) : null}
