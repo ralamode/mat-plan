@@ -58,7 +58,7 @@ export type GoneControl = 'new' | 'change' | 'status' | 'tick';
  *   a set still logged whose Change field went (`useChange` says a change to the stored numbers; an
  *   exercise that only changed unit is said by neither).
  * - **A status button**: silent when `useChange` has just spoken (`elsewhere`), when this phone's own
- *   save or refusal did (its line or message shows), and for a set that already showed un-ticked. A
+ *   save or refusal did (a write was in flight, or its line or message shows), and for a set that already showed un-ticked. A
  *   number still typed over is said to be unsaved.
  *
  * A row that went too is `rowGone`'s (`here`: React runs that cleanup first today, so this only stops
@@ -97,7 +97,7 @@ export function useControlGone(
           if (logged) say(announce.savedAs(now.name, spokenValues(logged)));
         } else if (control === 'change') {
           if (!logged) say(announce.unticked(now.name));
-        } else if (now.r.error || now.change.line) {
+        } else if (before.r.pending || now.r.error || now.change.line) {
           return;
         } else if (!logged) {
           if (before.r.logged) say(announce.unticked(now.name));

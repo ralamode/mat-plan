@@ -513,6 +513,46 @@ describe('focus when a button on a set’s status line goes', () => {
     expect(before).not.toBe(DAY_COPY.announce.unticked(NAME));
   });
 
+  it('Reload, focused again while this phone’s own ✓ is sent: only that ✓ is said', async () => {
+    const plan = readWith(yesterdayHalfDone, HEAVY, BENCH, 1, null);
+    const gate = held();
+    let refuse = true;
+    const control = mount(plan, {
+      change: true,
+      // The page's data comes after the answer, so the row alone knows the ✓ landed.
+      wrap: () => ({
+        logRow: async () => {
+          if (refuse) return { ok: false, reason: 'program_changed' };
+          return gate.after(async () => ({
+            ok: true,
+            entryPublicId: ELSEWHERE_ENTRY,
+            values: base.values,
+          }));
+        },
+      }),
+    });
+    await save();
+    refuse = false;
+    later();
+    await save();
+    act(() => reload()?.focus());
+    await gate.resolve();
+    await act(async () => control.setPlan(readWith(plan, HEAVY, BENCH, 1, base.values)));
+    expect(reload()).toBeNull();
+    onName();
+    expect(status()).toBe(DAY_COPY.announce.logged(NAME));
+  });
+
+  it('the ✓, its workout moved off this day: the name, and nothing is said', async () => {
+    const control = mount(yesterdayHalfDone, { change: true });
+    const tick = within(bench()).getByRole('button', { name: DAY_COPY.logLabel(NAME) });
+    act(() => tick.focus());
+    await act(async () => control.setPlan(unscheduled(control.plan)));
+    expect(tick.isConnected).toBe(false);
+    onName();
+    expect(status()).toBe('');
+  });
+
   it('a message leaving beside the ✕: the ✕ is the same button, still focused', async () => {
     const { control, hold } = mountHeld(yesterdayHalfDone, undefined, { change: true });
     hold.refuse = 'retry';
@@ -526,7 +566,7 @@ describe('focus when a button on a set’s status line goes', () => {
     expect(document.activeElement).toBe(same);
   });
 
-  it('a failed Undo’s message leaving beside Undo: the same button', async () => {
+  it('a failed Undo’s message arriving beside Undo: the same button', async () => {
     const { hold } = mountHeld(yesterdayHalfDone, undefined, { change: true });
     type('40');
     await save();
@@ -537,7 +577,7 @@ describe('focus when a button on a set’s status line goes', () => {
     expect(undo()).toBe(same);
   });
 
-  it('the set itself cut by the program: only that is said', async () => {
+  it('the set itself cut by the program on a read-only day: the name, and nothing is said', async () => {
     const control = mount(yesterdayHalfDone, { change: true });
     type('40');
     act(() => cancel().focus());
