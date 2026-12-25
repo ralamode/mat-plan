@@ -99,8 +99,10 @@ function page(
     putOn,
     ...more,
   };
-  const { unmount } = render(<ProgramScreen program={program} actions={actions} />);
-  return { putOn, unmount, sent: (n: number) => putOn.mock.calls[n]![0] };
+  const { unmount, rerender } = render(<ProgramScreen program={program} actions={actions} />);
+  const refreshed = (next: ProgramView) =>
+    rerender(<ProgramScreen program={next} actions={actions} />);
+  return { putOn, unmount, refreshed, sent: (n: number) => putOn.mock.calls[n]![0] };
 }
 const dialog = () => screen.getByRole('dialog');
 const openDialog = () => fireEvent.click(screen.getByRole('button', { name: PUT_ON_COPY.open }));
@@ -358,6 +360,24 @@ describe('the double tap', () => {
     fireEvent.click(goBack());
     expect(held(start())).toBe(false);
     expect(fireEvent.keyDown(start(), { key: 'Enter' })).toBe(true);
+    // In the form too: Enter on a box sends it, and a refusal would scroll again on each repeat.
+    const person = within(dialog()).getByRole('checkbox', { name: adult.name });
+    expect(held(person)).toBe(false);
+    expect(fireEvent.keyDown(person, { key: 'Enter' })).toBe(true);
+  });
+
+  it('a held Escape goes back one step, and never closes the sheet', async () => {
+    page([CHECK]);
+    await askedFor(adult.name);
+    fireEvent.keyDown(title(), { key: 'Escape', repeat: true });
+    expect(onCheck()).toBe(true);
+    fireEvent.keyDown(title(), { key: 'Escape' });
+    expect(onCheck()).toBe(false);
+    fireEvent.keyDown(start(), { key: 'Escape', repeat: true });
+    expect(ticked(adult.name)).toBe(true);
+    // Let go and pressed again: the form closes, as before.
+    fireEvent.keyDown(start(), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });
 
@@ -555,6 +575,73 @@ describe('the picks outlive a check, so changing a weight costs none of them', (
     fireEvent.click(button('Close'));
     await act(async () => settle({ ok: true }));
     openDialog();
+    expect(ticked(adult.name)).toBe(false);
+    // Done with: later picks are forgotten on closing again, as before any check.
+    tick(other.name);
+    fireEvent.click(button('Cancel'));
+    openDialog();
+    expect(ticked(other.name)).toBe(false);
+  });
+
+  it.each([
+    ['closed', false],
+    ['closed and the page left', true],
+  ])('🔴 a Start that lands after the sheet was %s forgets only who it sent', async (_, leave) => {
+    let settle!: (r: PutOnResult) => void;
+    const first = page([CHECK, new Promise<PutOnResult>((r) => (settle = r))], two);
+    await askedFor(adult.name);
+    confirm();
+    fireEvent.click(startWith());
+    fireEvent.click(button('Close'));
+    if (leave) {
+      first.unmount();
+      page([], two);
+    }
+    openDialog();
+    tick(other.name);
+    await act(async () => settle({ ok: true }));
+    fireEvent.click(button('Cancel'));
+    openDialog();
+    expect(ticked(other.name)).toBe(true);
+  });
+
+  it('someone who started under the open sheet is not remembered, so a Take off does not tick them', async () => {
+    let settle!: (r: PutOnResult) => void;
+    const { refreshed } = page([CHECK, new Promise<PutOnResult>((r) => (settle = r))], two);
+    await askedFor(adult.name);
+    confirm();
+    fireEvent.click(startWith());
+    fireEvent.click(button('Close'));
+    openDialog();
+    tick(other.name);
+    await act(async () => settle({ ok: true }));
+    const { profilePublicId, name } = adult;
+    refreshed({
+      ...two,
+      candidates: two.candidates.map((c) =>
+        c.profilePublicId === profilePublicId ? { ...c, on: true } : c,
+      ),
+    });
+    fireEvent.click(button('Cancel'));
+    // The page's data as if nothing was stored: only what was remembered can tick them.
+    refreshed(two);
+    openDialog();
+    expect(ticked(other.name)).toBe(true);
+    expect(ticked(name)).toBe(false);
+  });
+
+  it('a Start that lands late leaves the picks of a newer check', async () => {
+    let settle!: (r: PutOnResult) => void;
+    page([new Promise<PutOnResult>((r) => (settle = r)), CHECK], two);
+    openDialog();
+    tick(adult.name);
+    fireEvent.click(start());
+    fireEvent.click(button('Cancel'));
+    await askedFor(other.name);
+    fireEvent.click(button('Close'));
+    await act(async () => settle({ ok: true }));
+    openDialog();
+    expect(ticked(other.name)).toBe(true);
     expect(ticked(adult.name)).toBe(false);
   });
 
