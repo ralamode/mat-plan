@@ -566,6 +566,27 @@ describe('focus when a button on a set’s status line goes', () => {
     expect(document.activeElement).toBe(same);
   });
 
+  it('a press on the ✕ as the message beside it leaves: it cancels, and nothing is sent', async () => {
+    const { control, hold } = mountHeld(yesterdayHalfDone, undefined, { change: true });
+    hold.refuse = 'retry';
+    type('40');
+    await save();
+    hold.refuse = null;
+    later();
+    const pressed = cancel();
+    act(() => load().focus());
+    // Safari: the field loses focus to nothing as the press begins, and the ✕ never takes it.
+    fireEvent.pointerDown(pressed, { pointerId: 1 });
+    act(() => load().blur());
+    await act(async () => control.setPlan(changedTo(control.plan, 41)));
+    fireEvent.pointerUp(window, { pointerId: 1 });
+    // A browser sends no click to a button that is gone.
+    if (pressed.isConnected) await press(pressed);
+    await act(() => new Promise((done) => setTimeout(done, 500)));
+    expect(control.actions.amendRow).toHaveBeenCalledTimes(1);
+    expect(load().value).toBe('41');
+  });
+
   it('a failed Undo’s message arriving beside Undo: the same button', async () => {
     const { hold } = mountHeld(yesterdayHalfDone, undefined, { change: true });
     type('40');
