@@ -9,10 +9,11 @@ import { act, cleanup, fireEvent, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createFakeDayActions } from '@/app/design/program/fakes';
+import { AMEND_COPY } from '@/lib/constants';
 
 import { DAY_COPY } from './day-copy';
 import { card, field, held, lb, makeMount, press, status } from './day-test-utils';
-import { spokenValues } from './row-values';
+import { spokenValues, valuesText } from './row-values';
 
 /**
  * A control that a refresh takes away under focus while its card stays: focus goes to the exercise's
@@ -327,5 +328,231 @@ describe('focus when “Remove set n” goes by itself', () => {
     expect(remove()).toBeNull();
     expect(document.activeElement).toBe(heading(HABITS, PUSH_UPS));
     expect(status()).toBe(before);
+  });
+});
+
+describe('focus when a button on a set’s status line goes', () => {
+  const NAME = DAY_COPY.setLabel(BENCH, 1);
+  const bench = () => card(HEAVY, BENCH);
+  const load = () => within(bench()).getAllByRole<HTMLInputElement>('textbox')[0]!;
+  const button = (name: string) => within(bench()).queryByRole('button', { name })!;
+  const cancel = () => button(AMEND_COPY.cancelLabel(NAME));
+  const undo = () => button(DAY_COPY.change.undo);
+  const retry = () => button(DAY_COPY.change.retry);
+  const reload = () => button(DAY_COPY.reload);
+  const base = itemOf(yesterdayHalfDone, HEAVY, BENCH).rows[0]!.logged!;
+  const loadOf = (value: number): RowValues => ({ ...base.values, quantities: [lb(value)] });
+  const savedAs = (value: number) => DAY_COPY.announce.savedAs(NAME, spokenValues(loadOf(value)));
+  /** Another phone's Change: the same entry, new numbers. */
+  const changedTo = (plan: DayPlan, value: number) => {
+    const next: DayPlan = structuredClone(plan);
+    itemOf(next, HEAVY, BENCH).rows[0]!.logged!.values = loadOf(value);
+    return next;
+  };
+  const unscheduled = (plan: DayPlan): DayPlan => {
+    const next: DayPlan = structuredClone(plan);
+    next.workouts.find((w) => w.name === HEAVY)!.scheduled = false;
+    return next;
+  };
+  /** Past the time a sentence stays beside the next one. */
+  const later = () => vi.spyOn(performance, 'now').mockReturnValue(performance.now() + 60_000);
+  const type = (value: string) => {
+    act(() => load().focus());
+    fireEvent.change(load(), { target: { value } });
+  };
+  const save = () => press(within(bench()).getByRole('button', { name: DAY_COPY.logLabel(NAME) }));
+  const onName = () => expect(document.activeElement).toBe(heading(HEAVY, BENCH));
+
+  it.each([
+    ['changed', (p: DayPlan) => changedTo(p, 41), savedAs(41)],
+    [
+      'un-ticked',
+      (p: DayPlan) => readWith(p, HEAVY, BENCH, 1, null),
+      DAY_COPY.announce.unticked(NAME),
+    ],
+  ])('Undo, the set %s on another phone: the name, and what is stored', async (_, read, said) => {
+    const control = mount(yesterdayHalfDone, { change: true });
+    type('40');
+    await save();
+    act(() => undo().focus());
+    later();
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    await act(async () => control.setPlan(read(control.plan)));
+    expect(undo()).toBeNull();
+    onName();
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+    expect(status()).toBe(said);
+  });
+
+  it('Undo, focused again while its own save is sent: only that save is said', async () => {
+    const { hold } = mountHeld(yesterdayHalfDone, undefined, { change: true });
+    type('40');
+    await save();
+    later();
+    const gate = (hold.gate = held());
+    await press(undo());
+    act(() => undo().focus());
+    await gate.resolve();
+    expect(undo()).toBeNull();
+    onName();
+    expect(status()).toBe(DAY_COPY.announce.changedBack(NAME, spokenValues(base.values)));
+  });
+
+  it.each([
+    [
+      'un-ticked',
+      (p: DayPlan) => readWith(p, HEAVY, BENCH, 1, null),
+      DAY_COPY.announce.unticked(NAME),
+    ],
+    ['logged anew', (p: DayPlan) => readWith(p, HEAVY, BENCH, 1, loadOf(41)), savedAs(41)],
+    ['changed to what is typed', (p: DayPlan) => changedTo(p, 40), savedAs(40)],
+    ['moved off this day', unscheduled, DAY_COPY.announce.savedAs(NAME, spokenValues(base.values))],
+  ])('the ✕, the set %s: the name, and what is stored, once', async (_, read, said) => {
+    const control = mount(yesterdayHalfDone, { change: true });
+    type('40');
+    act(() => cancel().focus());
+    await act(async () => control.setPlan(read(control.plan)));
+    expect(cancel()).toBeNull();
+    onName();
+    expect(status()).toBe(said);
+    expect(control.actions.amendRow).not.toHaveBeenCalled();
+  });
+
+  it('Try again, the set changed on another phone: the typed number stays and is not sent', async () => {
+    const { control, hold } = mountHeld(yesterdayHalfDone, undefined, { change: true });
+    hold.refuse = 'retry';
+    type('40');
+    await save();
+    later();
+    act(() => retry().focus());
+    await act(async () => control.setPlan(changedTo(control.plan, 41)));
+    expect(retry()).toBeNull();
+    onName();
+    expect(status()).toBe(DAY_COPY.announce.changedElsewhere(NAME, spokenValues(loadOf(41))));
+    expect(load().value).toBe('40');
+    expect(control.actions.amendRow).toHaveBeenCalledTimes(1);
+  });
+
+  it('Try again, taken away by the page catching up with this phone’s ✓: said to be unsaved', async () => {
+    const plan = readWith(yesterdayHalfDone, HEAVY, BENCH, 1, null);
+    const control = mount(plan, {
+      change: true,
+      wrap: () => ({
+        logRow: async () => ({ ok: true, entryPublicId: ELSEWHERE_ENTRY, values: base.values }),
+        amendRow: async () => ({ ok: false, reason: 'retry' }),
+      }),
+    });
+    await save();
+    type('40');
+    // Past the double tap, and the grace after a save.
+    later();
+    await save();
+    later();
+    act(() => retry().focus());
+    await act(async () => control.setPlan(readWith(plan, HEAVY, BENCH, 1, base.values)));
+    expect(retry()).toBeNull();
+    onName();
+    expect(status()).toBe(
+      DAY_COPY.announce.failed(NAME, DAY_COPY.change.notSaved(valuesText(base.values))),
+    );
+    expect(load().value).toBe('40');
+  });
+
+  it('Reload, the set logged anew on another phone: the name, and what is stored', async () => {
+    const { control, hold } = mountHeld(yesterdayHalfDone, undefined, { change: true });
+    hold.refuse = 'not_found';
+    type('40');
+    await save();
+    later();
+    act(() => reload().focus());
+    await act(async () => control.setPlan(readWith(control.plan, HEAVY, BENCH, 1, loadOf(41))));
+    expect(reload()).toBeNull();
+    onName();
+    expect(status()).toBe(savedAs(41));
+  });
+
+  it('a message leaving beside the ✕: the ✕ is the same button, still focused', async () => {
+    const { control, hold } = mountHeld(yesterdayHalfDone, undefined, { change: true });
+    hold.refuse = 'retry';
+    type('40');
+    await save();
+    const same = cancel();
+    act(() => same.focus());
+    await act(async () => control.setPlan(changedTo(control.plan, 41)));
+    expect(retry()).toBeNull();
+    expect(cancel()).toBe(same);
+    expect(document.activeElement).toBe(same);
+  });
+
+  it('a failed Undo’s message leaving beside Undo: the same button', async () => {
+    const { hold } = mountHeld(yesterdayHalfDone, undefined, { change: true });
+    type('40');
+    await save();
+    const same = undo();
+    hold.refuse = 'retry';
+    later();
+    await press(same);
+    expect(undo()).toBe(same);
+  });
+
+  it('the set itself cut by the program: only that is said', async () => {
+    const control = mount(yesterdayHalfDone, { change: true });
+    type('40');
+    act(() => cancel().focus());
+    const next: DayPlan = structuredClone(control.plan);
+    const item = itemOf(next, HEAVY, BENCH);
+    // Read-only shows the page's rows alone, so a logged set can go too: nothing is said then.
+    item.rows = item.rows.slice(1);
+    await act(async () => control.setPlan({ ...next, writable: false }));
+    onName();
+    expect(status()).toBe('');
+  });
+});
+
+describe('focus on a card’s other buttons', () => {
+  const add = () => within(pushUps()).queryByRole('button', { name: DAY_COPY.addSetTo(PUSH_UPS) })!;
+
+  it.each([
+    ['the ✓', () => setTick(1)],
+    ['“+ Add set”', add],
+  ])('%s, the day turning read-only: the name, and nothing is said', async (_, target) => {
+    const control = mount(todayTwoPrograms, { change: true });
+    act(() => target().focus());
+    await act(async () => control.setPlan({ ...control.plan, writable: false }));
+    expect(document.activeElement).toBe(heading(HABITS, PUSH_UPS));
+    expect(status()).toBe('');
+  });
+
+  it('“+ Add set”, its own press: the new set’s field has focus and the name never does', async () => {
+    mount(todayTwoPrograms, { change: true });
+    act(() => add().focus());
+    const nameFocus = vi.spyOn(heading(HABITS, PUSH_UPS), 'focus');
+    await press(add());
+    expect(document.activeElement).toBe(within(pushUps()).getAllByRole('textbox').at(-1));
+    expect(nameFocus).not.toHaveBeenCalled();
+  });
+
+  it('the ✓ whose own save closes the day: the closed notice has focus', async () => {
+    const { hold } = mountHeld(todayTwoPrograms);
+    hold.refuse = 'closed_day';
+    await press(setTick(1));
+    expect(document.activeElement?.textContent).toContain(DAY_COPY.closed);
+  });
+
+  it('a card with one row: its ✕ hands focus to the name too', async () => {
+    const only = everyTypeOnce.workouts[0]!;
+    const item = only.items.find((i) => i.trackingType === TRACKING_TYPE.duration)!;
+    const values: RowValues = { quantities: [{ slot: 'primary', unit: item.unit!, value: 45 }] };
+    const control = mount(readWith(everyTypeOnce, only.name, item.name, 1, values), {
+      change: true,
+    });
+    const one = () => card(only.name, item.name);
+    act(() => field(one()).focus());
+    fireEvent.change(field(one()), { target: { value: '50' } });
+    const cancel = within(one()).getByRole('button', { name: AMEND_COPY.cancelLabel(item.name) });
+    act(() => cancel.focus());
+    await act(async () => control.setPlan(readWith(control.plan, only.name, item.name, 1, null)));
+    expect(document.activeElement).toBe(heading(only.name, item.name));
+    expect(status()).toBe(DAY_COPY.announce.unticked(item.name));
   });
 });
