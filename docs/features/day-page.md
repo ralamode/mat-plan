@@ -374,8 +374,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     (`removeGone`). **Undo, the ✕, Try again, Reload, the ✓ and "+ Add set" do the same** when a refresh takes
     one away under focus. Each is its own component (`CardButton`, `CancelSlot`, `WritableTick`), because the
     hand-off runs as the button unmounts. Undo and the ✕ are keyed in `RowStatus`, so a message coming or going
-    beside them keeps the same button, and a press on it: without the keys a tap on the ✕ could be lost and
-    the cancelled number sent over another phone's, and a tap on Undo while an Undo is failing did nothing. A status button's going says what is stored, or that a number still typed
+    beside them keeps the same button, and a press on it if the button does not move: a lost tap on the ✕ sends
+    the cancelled number over another phone's. ⚠️ On a narrow row the message wraps the buttons under it, so its
+    going moves the ✕ (48px) and the tap is still lost; Undo moves at every width. A status button's going says what is stored, or that a number still typed
     is not saved, but nothing when `useChange`, this phone's own save or its refusal has just said it; the ✓ and
     "+ Add set" say nothing. A typed number is never sent by the hand-off. ⚠️ Because the name takes focus, a single row's Change container (`changeRowProps`) starts below
     the heading: with the heading inside it, a tap on the name would not send a typed Change. The other hand-offs

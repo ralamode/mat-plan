@@ -581,7 +581,7 @@ describe('focus when a button on a set’s status line goes', () => {
     await act(async () => control.setPlan(changedTo(control.plan, 41)));
     fireEvent.pointerUp(window, { pointerId: 1 });
     // A browser sends no click to a button that is gone.
-    if (pressed.isConnected) await press(pressed);
+    await act(async () => void (pressed.isConnected && fireEvent.click(pressed)));
     await act(() => new Promise((done) => setTimeout(done, 500)));
     expect(control.actions.amendRow).toHaveBeenCalledTimes(1);
     expect(load().value).toBe('41');
@@ -613,7 +613,7 @@ describe('focus when a button on a set’s status line goes', () => {
     await gate.resolve();
     fireEvent.pointerUp(pressed);
     // A browser sends no click to a button that is gone.
-    if (pressed.isConnected) await press(pressed);
+    await act(async () => void (pressed.isConnected && fireEvent.click(pressed)));
     await act(() => new Promise((done) => setTimeout(done, 500)));
     const load40 = loadOf(40).quantities;
     const before = base.values.quantities;
