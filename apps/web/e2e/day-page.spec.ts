@@ -43,6 +43,7 @@ import {
   MOBILE_VIEWPORT,
   NARROW_VIEWPORT,
   setDoubleText,
+  settleAnimations,
   SMALLEST_VIEWPORT,
   TABLET_VIEWPORT,
 } from './contexts';
@@ -1664,23 +1665,6 @@ async function expectSheetFits(
     }),
     `${label}: what does not fit`,
   ).toEqual([]);
-}
-
-/** Every running animation settled: a cancelled one rejects `finished`, and has settled all the same. */
-async function settleAnimations(page: Page): Promise<void> {
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        // An infinite animation (decoration, e.g. falling snow) never finishes; wait for the rest.
-        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
-        .map((a) =>
-          a.finished.catch(() => {
-            /* A cancelled animation rejects with AbortError, and has settled all the same. */
-          }),
-        ),
-    ),
-  );
 }
 
 /**

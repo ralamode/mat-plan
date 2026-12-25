@@ -51,7 +51,12 @@ import {
   expectNoOverflowWithin,
   expectTapTargets,
 } from './a11y-checks';
-import { DESKTOP_VIEWPORT, expectNoHorizontalOverflow, NARROW_VIEWPORT } from './contexts';
+import {
+  DESKTOP_VIEWPORT,
+  expectNoHorizontalOverflow,
+  NARROW_VIEWPORT,
+  settleAnimations,
+} from './contexts';
 import { openPrograms } from './steps';
 
 /**
@@ -637,6 +642,7 @@ test('a save that asks about two far weights fits at 320px and at 200% text (chu
       await expect
         .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize))
         .toBe(`${2 * BROWSER_TEXT_PX}px`);
+      await settleAnimations(page);
       await expectNoHorizontalOverflow(page, 'far-weight notes at 320px with 200% text');
     }
     for (const note of await notes.all()) {
@@ -654,6 +660,17 @@ test('a save that asks about two far weights fits at 320px and at 200% text (chu
       }
     }
   }
+
+  // Still at 200% text: the bar's other pair of buttons, and the width the app promises.
+  await page.getByRole('button', { name: BUILDER_COPY.cancel, exact: true }).click();
+  await expect(page.getByText(EDITOR_COPY.discardQuestion, { exact: true })).toBeVisible();
+  await settleAnimations(page);
+  await expectNoHorizontalOverflow(page, 'the discard question at 320px with 200% text');
+  await page.getByRole('button', { name: EDITOR_COPY.keepEditing, exact: true }).click();
+  await expect(save).toBeVisible();
+  await resizeTo(page, NARROW_VIEWPORT);
+  await settleAnimations(page);
+  await expectNoHorizontalOverflow(page, 'far-weight notes at 360px with 200% text');
 });
 
 test('the weights Put on asks about fit at 320px and at 200% text (chunk 9 plan P9)', async ({

@@ -183,6 +183,12 @@ export const APP_NAME = 'mat-plan';
 export const CTA_CLASS = 'h-auto w-full py-2.5 text-center text-base whitespace-normal';
 
 /**
+ * {@link CTA_CLASS}'s escape hatch for a `Button` that keeps its own width and text size: at 200%
+ * text its label wraps instead of running past the screen. On one line it is still 44px tall.
+ */
+export const WRAP_BUTTON_CLASS = 'h-auto py-2.5 whitespace-normal';
+
+/**
  * The wrap rule for **every element that renders an athlete's name** (PROF-1 D11).
  *
  * 🔴 **`wrap-anywhere`, never `break-words`, and the difference is not cosmetic.** The two break

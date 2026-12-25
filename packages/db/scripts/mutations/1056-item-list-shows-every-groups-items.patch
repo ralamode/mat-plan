@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/household-movements.ts b/packages/db/src/queries/household-movements.ts
+index 52cc27077..349d1340a 100644
+--- a/packages/db/src/queries/household-movements.ts
++++ b/packages/db/src/queries/household-movements.ts
+@@ -49,7 +49,7 @@ export async function householdMovementRows(
+         inArray(entries.profileId, ownAthletes),
+       ),
+     )
+-    .where(and(movementInHousehold(scope), isNull(movements.deletedAt)))
++    .where(isNull(movements.deletedAt))
+     .groupBy(movements.id)
+     .orderBy(asc(movements.createdAt), asc(movements.id));
+ }

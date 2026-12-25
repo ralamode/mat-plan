@@ -398,9 +398,19 @@ async function verifyLogsAndReads(): Promise<void> {
       .from(schema.activityTypes)
       .where(eq(schema.activityTypes.key, SEED_ACTIVITY_TYPE_KEYS.scLift));
 
-    const logged = await item(tx, a.scope, 'Garden Hopz');
+    // The older item is stored second, so its date and its id disagree about which comes first.
     const unused = await item(tx, a.scope, 'Yard Weave');
+    const logged = await item(tx, a.scope, 'Garden Hopz');
+    await tx
+      .update(schema.movements)
+      .set({ createdAt: new Date('2026-01-05T12:00:00Z') })
+      .where(eq(schema.movements.publicId, logged));
     await item(tx, b.scope, 'Porch Hold');
+    const deleted = await item(tx, a.scope, 'Shed Climb');
+    await tx
+      .update(schema.movements)
+      .set({ deletedAt: sql`now()` })
+      .where(eq(schema.movements.publicId, deleted));
     const loggedId = (await stored(tx, logged)).id;
 
     const {
@@ -441,13 +451,19 @@ async function verifyLogsAndReads(): Promise<void> {
 
     const list = async (scope: HouseholdScope) =>
       (await householdMovementRows(exec, { scope })).map((r) => [r.publicId, r.name, r.uses]);
+    const listed = await list(a.scope);
     assert.deepEqual(
-      await list(a.scope),
+      listed.map(([publicId, name]) => [publicId, name]),
       [
-        [logged, 'Garden Hopz', 1],
-        [unused, 'Yard Weave', 0],
+        [logged, 'Garden Hopz'],
+        [unused, 'Yard Weave'],
       ],
-      'MOV-1: the list is the group’s own items, oldest first, each with its live logs in the group',
+      'MOV-1: the list is the group’s own items, oldest first: no other group’s, none deleted',
+    );
+    assert.deepEqual(
+      listed.map(([, , uses]) => uses),
+      [1, 0],
+      'MOV-1: an item’s uses are the live logs of the group’s own athletes, never another group’s',
     );
 
     const logs = () =>

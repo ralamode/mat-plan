@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 
 import {
+  ACTIVITY_TYPE_KEYS,
   MOVEMENT_RENAME_REFUSAL,
   movementSlug,
   newId,
+  PROFILE_KIND,
   TRACKING_TYPE,
   type MovementRenameResult,
 } from '@mat-plan/shared';
@@ -14,8 +16,14 @@ import { schema } from '../../src/client';
 import type { HouseholdScope } from '../../src/scope';
 import type { Executor } from '../../src/writers/executor';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
+import { logRow } from '../../src/writers/day';
 import { renameHouseholdMovement } from '../../src/writers/program/movement-rename';
-import { insertMovementOwnedBy } from '../../src/writers/ownership';
+import {
+  insertMovementOwnedBy,
+  insertProgramBlockOwnedBy,
+  insertWorkoutOwnedBy,
+  programBlockByClientId,
+} from '../../src/writers/ownership';
 import { newItem } from '../../src/writers/program/new-item';
 
 import { inFlight, type RaceCase, type Session, waitUntilBlocked } from './harness';
@@ -29,6 +37,11 @@ import { inFlight, type RaceCase, type Session, waitUntilBlocked } from './harne
  * As in `./setup.ts`, the winner's writer answers inside a transaction its session holds open, and
  * the loser must be reported blocked by that session before the winner commits. Every case makes its
  * own household.
+ *
+ * The last case is a ✓ against a rename, where the lock is the item's row, not the household's: the
+ * ✓ reads the row `FOR KEY SHARE` and copies its name, and the rename takes it `FOR UPDATE`. The
+ * rename's own `UPDATE` would not wait: its slug index is partial, so Postgres locks the row only
+ * `FOR NO KEY UPDATE`, which a key share does not hold back.
  */
 
 type Write<T> = (exec: Executor, scope: HouseholdScope) => Promise<T>;
@@ -118,6 +131,81 @@ async function namesIn(on: Session, householdId: number): Promise<string[]> {
   return rows.map((r) => r.name);
 }
 
+/** A Monday, the day {@link loggableItem}'s workout is on. */
+const DAY = '2026-11-16';
+const MONDAY = 1;
+
+/** A program with one workout holding `movementPublicId`, an athlete on it, and a ✓ on its set 1. */
+async function loggableItem(on: Session, householdId: number, movementPublicId: string) {
+  const scope = householdScopeForScript(householdId);
+  const blockClientId = newId();
+  const athlete = newId();
+  const prescriptionPublicId = newId();
+  const [movement] = await on.db
+    .select({ id: schema.movements.id })
+    .from(schema.movements)
+    .where(eq(schema.movements.publicId, movementPublicId));
+  await insertProgramBlockOwnedBy(on.db, scope, {
+    clientId: blockClientId,
+    slug: 'rename-race',
+    name: 'Rename race',
+    notes: null,
+  });
+  const blockId = (await programBlockByClientId(on.db, scope, blockClientId))!.id;
+  const workout = (await insertWorkoutOwnedBy(on.db, scope, {
+    blockId,
+    clientId: newId(),
+    name: 'Yard day',
+    description: null,
+  }))!;
+  await on.db
+    .insert(schema.blockDayWorkouts)
+    .values({ blockId, weekday: MONDAY, idx: 0, workoutId: workout.id });
+  await on.db.insert(schema.prescriptions).values({
+    publicId: prescriptionPublicId,
+    clientId: newId(),
+    blockId,
+    workoutId: workout.id,
+    movementId: movement!.id,
+    idx: 0,
+    sets: 1,
+    targetReps: '5',
+  });
+  const [profile] = await on.db
+    .insert(schema.profiles)
+    .values({ publicId: athlete, name: 'Race athlete', kind: PROFILE_KIND.kid, householdId })
+    .returning({ id: schema.profiles.id });
+  await on.db.insert(schema.programAssignments).values({
+    publicId: newId(),
+    profileId: profile!.id,
+    blockId,
+    idx: 0,
+    activeFrom: DAY,
+    activeTo: null,
+  });
+  const [activity] = await on.db
+    .select({ id: schema.activityTypes.id })
+    .from(schema.activityTypes)
+    .where(eq(schema.activityTypes.key, ACTIVITY_TYPE_KEYS.workout_item));
+  const ticks: Write<Awaited<ReturnType<typeof logRow>>> = (exec, inScope) =>
+    // The writer opens its own transaction; inside the race's it is a savepoint.
+    logRow(exec as Session['db'], {
+      scope: inScope,
+      today: DAY,
+      activityTypeId: activity!.id,
+      write: {
+        clientId: newId(),
+        profilePublicId: athlete,
+        day: DAY,
+        workoutPublicId: workout.publicId,
+        prescriptionPublicId,
+        set: 1,
+        values: { quantities: [] },
+      },
+    });
+  return { ticks, profileId: profile!.id };
+}
+
 export const MOVEMENT_RENAME_RACE_CASES: readonly RaceCase[] = [
   {
     name: 'rename: two items renamed to names that read the same: one is renamed, the other told it exists',
@@ -186,6 +274,34 @@ export const MOVEMENT_RENAME_RACE_CASES: readonly RaceCase[] = [
         ['Porch Jump', 'Yard One'],
         'MOV-1 race: the losing item keeps its name',
       );
+    },
+  },
+  {
+    name: 'rename: an item renamed while a set of it is being logged: the rename waits for the log',
+    async run(ctx) {
+      const setup = await ctx.open('the setup');
+      const { id, scope, ids } = await householdWith(setup, ['Yard One']);
+      const { ticks, profileId } = await loggableItem(setup, id, ids[0]!);
+      const { won, lost } = await race(
+        ctx,
+        setup,
+        scope,
+        ticks,
+        renames(ids[0]!, 'Yard One', 'Porch Jump'),
+        'MOV-1 race: the rename waits for the set being logged',
+      );
+      assert.equal(won.ok, true, 'MOV-1 race: the set is logged');
+      assert.equal(lost.ok, true, 'MOV-1 race: the rename is made once the set is logged');
+      const logs = await setup.db
+        .select({ name: schema.entries.movementName })
+        .from(schema.entries)
+        .where(eq(schema.entries.profileId, profileId));
+      assert.deepEqual(
+        logs,
+        [{ name: 'Yard One' }],
+        'MOV-1 race: the log keeps the name the item had when it was logged',
+      );
+      assert.deepEqual(await namesIn(setup, id), ['Porch Jump'], 'MOV-1 race: the new name is on');
     },
   },
 ];
