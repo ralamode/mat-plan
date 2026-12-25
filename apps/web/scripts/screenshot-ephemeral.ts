@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -413,6 +413,9 @@ const STATES = {
   // (the ✓ and its numbers follow the tap at once), still dashed and busy until the save lands.
   // Interaction-only, as `day-set-saving`.
   'day-tap-kept': null,
+  // Another phone (a second page) logs the set whose field has focus here: the exercise's name has
+  // focus and its ring (day-page.md invariant 24). Interaction-only: it needs both pages.
+  'day-set-elsewhere': null,
   // Beta 1 L7 (chunk 3a L1-5) — "+ Add set" pressed on the first set card: the added row, and
   // "Remove set n" in the button's place. Interaction-only: an added row is never stored.
   'day-remove-set': null,
@@ -641,6 +644,68 @@ async function settleAnimations(page: Page): Promise<void> {
         (a) => a.playState !== 'running' || a.effect?.getComputedTiming().endTime === Infinity,
       ),
   );
+}
+
+/** The day page's set cards with a ✓ that can be pressed. */
+const setCards = (page: Page) =>
+  page
+    .locator('li:has(table)')
+    .filter({ has: page.getByRole('button', { name: /^Log .* set \d+$/ }) });
+
+/** Presses a ✓ and waits for its save, so it ends up logged (or not, `logged: false`). */
+async function saveTick(page: Page, tick: Locator, logged = true) {
+  if ((await tick.getAttribute('aria-pressed')) === String(logged)) return;
+  await tick.click();
+  await page.waitForFunction(
+    ([el, pressed]) =>
+      el instanceof Element &&
+      el.getAttribute('aria-pressed') === pressed &&
+      !el.getAttribute('aria-busy'),
+    [await tick.elementHandle(), String(logged)] as const,
+  );
+}
+
+/**
+ * Typing in set 1's field while a second page of the same day logs set 1. This page learns of it from
+ * the refresh after its own set 2, whose save is held until then. Fails unless the exercise's name
+ * ends up with focus. Retry-safe: it starts by un-ticking set 1, and set 2 may go either way.
+ */
+async function setLoggedElsewhere(page: Page) {
+  if ((await setCards(page).count()) === 0) {
+    throw new Error('day-set-elsewhere: no set card on this day; pass a ?d= that has one');
+  }
+  const card = setCards(page).first();
+  const ticks = (on: Page) =>
+    setCards(on)
+      .first()
+      .getByRole('button', { name: /^Log .* set \d+$/ });
+  await saveTick(page, ticks(page).nth(0), false);
+  let release = () => {};
+  const gate = new Promise<void>((resolve) => (release = resolve));
+  await page.route('**/*', async (route) => {
+    const request = route.request();
+    if (request.method() === 'POST' && request.headers()['next-action']) await gate;
+    await route.continue();
+  });
+  await ticks(page).nth(1).click();
+  // Typed, not only focused: the browser draws the name's ring after a key, not after a tap.
+  await card
+    .getByRole('textbox', { name: / set 1, in / })
+    .first()
+    .pressSequentially('20');
+
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  await saveTick(other, ticks(other).nth(0));
+  await other.close();
+
+  release();
+  const name = card.getByRole('heading', { level: 4 });
+  await page.waitForFunction(
+    (el) => el !== null && document.activeElement === el,
+    await name.elementHandle(),
+  );
+  await card.evaluate((el) => el.scrollIntoView({ block: 'center' }));
 }
 
 /**
@@ -1037,6 +1102,7 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
       await last.elementHandle(),
     );
   },
+  'day-set-elsewhere': setLoggedElsewhere,
   'day-remove-set': async (page) => {
     const addSet = page.getByRole('button', { name: /^Add set to / }).first();
     if ((await addSet.count()) === 0) {
@@ -1817,6 +1883,7 @@ async function runEphemeral(
         state.startsWith('sheet-') ||
         state.startsWith(PICKER_STATE_PREFIX) ||
         state === 'day-set-saving' ||
+        state === 'day-set-elsewhere' ||
         state === 'day-tap-kept',
       waitUntil: state.startsWith(PICKER_STATE_PREFIX) ? 'load' : undefined,
     });
