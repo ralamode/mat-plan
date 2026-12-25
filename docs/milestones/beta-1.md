@@ -759,9 +759,9 @@ gantt
   section G2 - 3-5 groups
   G2 spec                                              :done,   g2s, 2026-12-23, 1d
   F0 - decision records and each screen's prototype    :active, gfd, after g2s, 5d
-  One prototype of all of G2, on a phone               :active, gp, 2026-12-24, 2d
+  One prototype of all of G2, on a phone               :crit, active, gp, 2026-12-24, 4d
   The maintainer clicks through it and confirms        :crit,   gok, after gp, 2d
-  F0 - the shapes and the vectors (5 PRs)              :        gf0, after gok gfd, 2d
+  F0 - the shapes and the vectors (5 PRs)              :crit,   gf0, after gok gfd, 2d
   S1 - a streak number on Today (20 PRs)               :crit,   gs1, after gf0 w2c, 4d
   S2 - excuse, settle, explain (12-14 PRs)             :crit,   gs2, after gs1 stu, 3d
   S3 - History and corrections (15-20 PRs)             :crit,   gs3, after gs2, 3d
@@ -850,8 +850,8 @@ gantt
   prototype of all of G2 and confirmed it. It no longer waits for the two weeks of use, whose
   findings land during the build as new answers or rows. The cost is possible rework on slices
   already built. S1 also needs chunk 2w's move and Change days writers, so those and the migrations
-  before them are on the critical path. ⚠️ _Redrawn 2026-12-25:_ that path now starts at `JOIN-1`'s
-  sign-in checks, and the prototype and F0 are one day off it. S2 needs `JOIN-1`'s recent-sign-in check, and S7 needs the
+  before them are on the critical path. ⚠️ _Redrawn 2026-12-25:_ two paths now reach S1 on the
+  same day: the writers', which starts at `JOIN-1`'s sign-in checks, and the prototype's, through F0. S2 needs `JOIN-1`'s recent-sign-in check, and S7 needs the
   join and `DEL-1`. S4 is drawn whole after S2, which its report needs; the rest of it can start
   sooner. S5 is drawn whole after S2 too, but its note ships only once S3's deleting and permanent
   erasing work in production _(maintainer, 2026-12-24)_. About two thirds of the PRs share the contract owner's queue or the migrations', so where
