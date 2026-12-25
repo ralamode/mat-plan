@@ -16,6 +16,7 @@ import { dayFullLabel, hasItLabel, WEEK_COPY } from '../builder-text';
 import { DAYS_COPY } from '../move-copy';
 import { weekdayName } from '@/lib/date';
 import { NameField } from '@/components/ui/name-field';
+import { PENDING_CLASS } from '@/components/ui/pending-class';
 
 /**
  * A slot's label and the days it goes on (FAM-1 step 10's add form; step 10b's Copy dialog takes
@@ -105,6 +106,7 @@ export function DaysFieldset({
   rest = new Set(),
   dayLabel = weekdayName,
   restLabel,
+  locked = false,
   error = null,
   announce = false,
   legend,
@@ -127,6 +129,11 @@ export function DaysFieldset({
   dayLabel?: (day: Weekday) => string;
   /** A rest day's name; required with `rest`. */
   restLabel?: (day: Weekday) => string;
+  /**
+   * While a save is in flight: every day keeps its tick, name and focus, and a tap does nothing.
+   * Not one of the inactive kinds above, which say why a day can't be picked.
+   */
+  locked?: boolean;
   error?: string | null;
   /**
    * Says `error` as an alert, for a form that says it nowhere else. Focus on a day is not enough:
@@ -173,7 +180,7 @@ export function DaysFieldset({
                 <input
                   type="checkbox"
                   checked={checked}
-                  aria-disabled={inactive || undefined}
+                  aria-disabled={inactive || locked || undefined}
                   aria-label={
                     has
                       ? hasItLabel(day)
@@ -184,7 +191,7 @@ export function DaysFieldset({
                           : dayLabel(day)
                   }
                   onChange={() => {
-                    if (inactive) return;
+                    if (inactive || locked) return;
                     const next = new Set(days);
                     if (next.has(day)) next.delete(day);
                     else next.add(day);
@@ -233,6 +240,7 @@ export function SlotLabelField({
   onLabel,
   error,
   hint = WEEK_COPY.labelHint,
+  locked = false,
 }: {
   id: string;
   /** Under the field: the week's "use ↑ ↓" by default; the Copy dialog has no arrows. */
@@ -240,6 +248,8 @@ export function SlotLabelField({
   label: string;
   onLabel: (label: string) => void;
   error: string | null;
+  /** While a save is in flight: the field and its suggestions keep their value and focus. */
+  locked?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-2">
@@ -253,9 +263,10 @@ export function SlotLabelField({
         placeholder={WEEK_COPY.labelPlaceholder}
         onChange={onLabel}
         error={error}
+        readOnly={locked}
         optional
       />
-      <LabelSuggestions label={label} onLabel={onLabel} />
+      <LabelSuggestions label={label} onLabel={onLabel} locked={locked} />
     </div>
   );
 }
@@ -267,9 +278,11 @@ export function SlotLabelField({
 export function LabelSuggestions({
   label,
   onLabel,
+  locked = false,
 }: {
   label: string;
   onLabel: (label: string) => void;
+  locked?: boolean;
 }) {
   return (
     <div className="flex flex-wrap gap-2">
@@ -278,9 +291,12 @@ export function LabelSuggestions({
           key={suggestion}
           type="button"
           variant="outline"
-          className="min-w-11"
+          className={`min-w-11 ${PENDING_CLASS}`}
           aria-pressed={label === suggestion}
-          onClick={() => onLabel(label === suggestion ? '' : suggestion)}
+          aria-disabled={locked || undefined}
+          onClick={() => {
+            if (!locked) onLabel(label === suggestion ? '' : suggestion);
+          }}
         >
           {suggestion}
         </Button>

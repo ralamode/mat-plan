@@ -301,7 +301,8 @@ export function CopyWorkout({
     event.preventDefault();
     // An Enter that ends an input method's composition is not a "next" (Safari's reads as key 229).
     const composing = event.nativeEvent.isComposing || event.keyCode === 229;
-    if (field.id !== NAME_ID || event.repeat || composing) return;
+    // Nor is there a next field while a copy is sent: the days are locked.
+    if (field.id !== NAME_ID || event.repeat || composing || pending) return;
     focusField(firstOpenDay(daysRef.current));
   }
 
@@ -353,8 +354,8 @@ export function CopyWorkout({
             id={TO_ID}
             value={to}
             onChange={(event) => choose(event.target.value)}
-            // The answer is about the program it was sent to. Not `aria-disabled`: a phone would
-            // still open the list.
+            // The answer is about the copy that was sent, so every field below is locked with this
+            // one. Not `aria-disabled` here: a phone would still open the list.
             disabled={pending}
             aria-invalid={toRefused || undefined}
             aria-describedby={
@@ -389,6 +390,7 @@ export function CopyWorkout({
             value={name}
             max={WORKOUT_NAME_MAX}
             enterKeyHint="next"
+            readOnly={pending}
             onChange={(next) => {
               setName(next);
               setNameError(null);
@@ -402,6 +404,7 @@ export function CopyWorkout({
           fieldsetRef={daysRef}
           days={days}
           full={full}
+          locked={pending}
           onDays={(next) => {
             setDays(next);
             setMessage('');
@@ -436,6 +439,7 @@ export function CopyWorkout({
             }}
             error={labelError}
             hint={COPY_COPY.labelHint}
+            locked={pending}
           />
         ) : null}
         <div className="text-muted-foreground flex flex-col gap-2 text-sm">

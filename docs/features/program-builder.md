@@ -353,8 +353,10 @@ flowchart LR
       ticked, prefilled from this program's week only when the copy stays in it. Someone on both
       programs who already does the workout on a picked day is named, and heard. **A Name field**
       (C15) shows for a copy into this program, and for another program once it answers
-      `name_taken` (and takes focus on each such refusal, from an effect); **To is disabled while a
-      copy is sent**, so an answer always meets the program it is about, and `limit_reached` focuses
+      `name_taken` (and takes focus on each such refusal, from an effect); **every field is locked
+      while a copy is sent** (To is disabled; Name and Label are read-only; the days and the suggested
+      labels ignore a tap and keep focus), so an answer always meets the copy it is about, and a retry
+      sends the same one. Cancel stays live. `limit_reached` focuses
       To from the same effect, once it is enabled again. The Name field is prefilled with the shared `copyName` ("Heavy A (copy)", within
       `WORKOUT_NAME_MAX`), and a name already in this program is said on it before anything is
       sent. A label typed by the person stays when To changes; only the prefill follows it.
