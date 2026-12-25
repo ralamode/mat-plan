@@ -58,6 +58,10 @@ export const weightKey = (w: { card: string; slot: QuantitySlot } | KeptWeight) 
 export const weightNoteId = (card: string, slot: QuantitySlot) => `card-${card}-weight-${slot}`;
 export const weightNoteTextId = (card: string, slot: QuantitySlot) =>
   `${weightNoteId(card, slot)}-text`;
+/** Its two buttons' ids: where they are decides where the page rests after a Keep (`restAfterKeep`). */
+export const weightFixId = (card: string, slot: QuantitySlot) => `${weightNoteId(card, slot)}-fix`;
+export const weightKeepId = (card: string, slot: QuantitySlot) =>
+  `${weightNoteId(card, slot)}-keep`;
 
 /**
  * The notes an answer earns, in card order. An entry earns none when no athlete in it is far (it
@@ -134,6 +138,8 @@ export const keptFrom = (note: WeightNote): KeptWeight => ({
  *   within it is ignored, so a double tap never answers a note nobody read, this one or the one that
  *   moved under the thumb. It restarts each time a note itself takes focus, and at each answer; a Tab
  *   onto a button is not the note taking focus. A held Enter is held back.
+ * - Its ring shows on any focus, not only the keyboard's: a Keep moves the page to the next note, and
+ *   the ring says which.
  */
 export function FarWeightNote({
   note,
@@ -156,16 +162,18 @@ export function FarWeightNote({
   /** The editor's one grace, shared by its notes and its Save. */
   grace: ReturnType<typeof useSureGrace>;
   onFix: () => void;
-  onKeep: () => void;
+  /** With the tap's height in the viewport, `null` when it was a key. */
+  onKeep: (y: number | null) => void;
 }) {
   const textId = weightNoteTextId(note.card, note.slot);
   // The note mounts only after a save answered in this browser, so its today never meets a server's.
   const today = deviceToday();
   /** The taps' own `event.timeStamp`s, as the editor's other double-tap guards (`isSameTap`). */
-  const answer = (act: () => void) => (event: MouseEvent) => {
+  const answer = (act: (y: number | null) => void) => (event: MouseEvent) => {
     if (grace.within(event.timeStamp)) return;
     grace.restart(event.timeStamp);
-    act();
+    // A key's click has no place on the screen, and says so with `detail` 0.
+    act(event.detail > 0 ? event.clientY : null);
   };
   const keep = keepWeightText(note.value, note.unit);
 
@@ -179,7 +187,7 @@ export function FarWeightNote({
       onFocus={(event) => {
         if (event.target === event.currentTarget) grace.restart(event.timeStamp);
       }}
-      className="bg-muted focus-visible:ring-ring flex flex-col gap-2 rounded-lg px-3 py-2.5 outline-none focus-visible:ring-3"
+      className="bg-muted focus:ring-ring flex flex-col gap-2 rounded-lg px-3 py-2.5 outline-none focus:ring-3"
     >
       <div id={textId} className="flex flex-col gap-1 text-sm">
         <p>{checkWeightText(note.value, note.unit)}</p>
@@ -198,6 +206,7 @@ export function FarWeightNote({
       {note.fixed ? null : (
         <>
           <Button
+            id={weightFixId(note.card, note.slot)}
             type="button"
             variant="outline"
             className="h-auto min-h-11 w-full whitespace-normal"
@@ -208,6 +217,7 @@ export function FarWeightNote({
             {FAR_WEIGHT_COPY.fixNumber}
           </Button>
           <Button
+            id={weightKeepId(note.card, note.slot)}
             type="button"
             variant="outline"
             className="h-auto min-h-11 w-full whitespace-normal"
