@@ -21,10 +21,21 @@ export type PutOnPicks = {
   days: ReadonlySet<Weekday>;
 };
 
-let kept: PutOnPicks | null = null;
+/** `landed`: who a late Start put on since the sheet last opened, whom it may still show ticked. */
+let kept: (PutOnPicks & { landed: ReadonlySet<string> }) | null = null;
+
+const without = (ids: ReadonlySet<string>, gone: ReadonlySet<string>) =>
+  new Set([...ids].filter((id) => !gone.has(id)));
 
 export function keepPicks(picks: PutOnPicks): void {
-  kept = picks;
+  const landed = kept?.programPublicId === picks.programPublicId ? kept.landed : new Set<string>();
+  kept = { ...picks, picked: without(picks.picked, landed), landed };
+}
+
+/** The picks for a sheet that is opening: it starts from these, so nobody in it has just landed. */
+export function reopenPicks(programPublicId: string, today: string): PutOnPicks | null {
+  if (kept?.programPublicId === programPublicId) kept = { ...kept, landed: new Set() };
+  return keptPicks(programPublicId, today);
 }
 
 export function keptPicks(programPublicId: string, today: string): PutOnPicks | null {
@@ -33,12 +44,14 @@ export function keptPicks(programPublicId: string, today: string): PutOnPicks | 
 
 /**
  * A Start landed after the sheet was closed: who it sent is done with, whoever was picked since is
- * not. **It never drops the picks**, even with nobody left: the sheet may be open again with someone
+ * not. The open sheet can still show them ticked, so closing it leaves them out too (`landed`).
+ * **It never drops the picks**, even with nobody left: the sheet may be open again with someone
  * new ticked, and closing it must still remember them. The next opening drops an empty one.
  */
 export function dropSent(programPublicId: string, sent: readonly string[]): void {
   if (kept?.programPublicId !== programPublicId) return;
-  kept = { ...kept, picked: new Set([...kept.picked].filter((id) => !sent.includes(id))) };
+  const landed = new Set([...kept.landed, ...sent]);
+  kept = { ...kept, picked: without(kept.picked, landed), landed };
 }
 
 /** Drops the picks kept for this program; another program's stay. */

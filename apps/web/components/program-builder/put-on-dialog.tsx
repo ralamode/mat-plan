@@ -64,7 +64,7 @@ import {
   needDaysText,
   startingOnDaysText,
 } from './move-copy';
-import { dropPicks, dropSent, keepPicks, keptPicks } from './put-on-picks';
+import { dropPicks, dropSent, keepPicks, keptPicks, reopenPicks } from './put-on-picks';
 import { BuilderLink } from './route-link';
 import { DaysFieldset, firstOpenDay } from './week-editor/days-label-fields';
 import { focusField, useAttempt } from '@/components/ui/use-attempt';
@@ -260,7 +260,7 @@ export function PutOn({
 
   function openDialog() {
     // Kept since a weight check: only athletes still offered, since a send may have landed.
-    const kept = keptPicks(program.programPublicId, program.today);
+    const kept = reopenPicks(program.programPublicId, program.today);
     const still = addable.filter((c) => kept?.picked.has(c.profilePublicId));
     if (kept && still.length) {
       setPicked(new Set(still.map((c) => c.profilePublicId)));
@@ -283,8 +283,7 @@ export function PutOn({
     keepPicks({
       programPublicId: program.programPublicId,
       today: program.today,
-      // Only who can still be put on: a late Start may have landed under the open sheet.
-      picked: new Set(addable.map((c) => c.profilePublicId).filter((id) => picked.has(id))),
+      picked,
       when,
       days,
     });

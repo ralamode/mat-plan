@@ -99,10 +99,8 @@ function page(
     putOn,
     ...more,
   };
-  const { unmount, rerender } = render(<ProgramScreen program={program} actions={actions} />);
-  const refreshed = (next: ProgramView) =>
-    rerender(<ProgramScreen program={next} actions={actions} />);
-  return { putOn, unmount, refreshed, sent: (n: number) => putOn.mock.calls[n]![0] };
+  const { unmount } = render(<ProgramScreen program={program} actions={actions} />);
+  return { putOn, unmount, sent: (n: number) => putOn.mock.calls[n]![0] };
 }
 const dialog = () => screen.getByRole('dialog');
 const openDialog = () => fireEvent.click(screen.getByRole('button', { name: PUT_ON_COPY.open }));
@@ -603,31 +601,13 @@ describe('the picks outlive a check, so changing a weight costs none of them', (
     fireEvent.click(button('Cancel'));
     openDialog();
     expect(ticked(other.name)).toBe(true);
-  });
-
-  it('someone who started under the open sheet is not remembered, so a Take off does not tick them', async () => {
-    let settle!: (r: PutOnResult) => void;
-    const { refreshed } = page([CHECK, new Promise<PutOnResult>((r) => (settle = r))], two);
-    await askedFor(adult.name);
-    confirm();
-    fireEvent.click(startWith());
-    fireEvent.click(button('Close'));
-    openDialog();
-    tick(other.name);
-    await act(async () => settle({ ok: true }));
-    const { profilePublicId, name } = adult;
-    refreshed({
-      ...two,
-      candidates: two.candidates.map((c) =>
-        c.profilePublicId === profilePublicId ? { ...c, on: true } : c,
-      ),
-    });
+    // Before the page's refresh: only what was remembered can untick them.
+    expect(ticked(adult.name)).toBe(false);
+    // Ticked again by hand, they are remembered as anyone is.
+    tick(adult.name);
     fireEvent.click(button('Cancel'));
-    // The page's data as if nothing was stored: only what was remembered can tick them.
-    refreshed(two);
     openDialog();
-    expect(ticked(other.name)).toBe(true);
-    expect(ticked(name)).toBe(false);
+    expect(ticked(adult.name)).toBe(true);
   });
 
   it('a Start that lands late leaves the picks of a newer check', async () => {
