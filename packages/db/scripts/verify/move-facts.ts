@@ -10,7 +10,7 @@ import type { VerifyTx } from './harness';
 /**
  * **A G1 world's moves and weekday periods as rows** (Beta 1 G1 chunk 2w, 2w5), for the day's proofs
  * (`day-plan.ts`) and the program page's (`program.ts`). By direct insert: no writer makes either yet
- * (`moveWorkout` is 2w6's, `changeDays` 2w8's). `assignments` is keyed `athlete/place in their list`,
+ * (`moveWorkout` is 2w6's, `changeDays` 2w9's). `assignments` is keyed `athlete/place in their list`,
  * as `factsOf` names one.
  */
 type Assignments = ReadonlyMap<string, number>;

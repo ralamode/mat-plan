@@ -668,7 +668,7 @@ const ORIGIN_FIXTURES = [
 
 /**
  * The one G1 key of a day no producer emits yet, removed from both sides (P48's paths): extras are
- * chunk 2w's 2w6. `noCopy` is compared: no writer stores it until G1b, but the read hands back a planted
+ * chunk 2w's 2w8. `noCopy` is compared: no writer stores it until G1b, but the read hands back a planted
  * one, and `origins-and-marked-weight` plants it.
  */
 const NOT_PRODUCED_YET = ['extras'];

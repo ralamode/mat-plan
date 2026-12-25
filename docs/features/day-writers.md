@@ -290,8 +290,8 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
     future day that falls back takes 13, one of them the facts'). A held-only day (un-ticked
     sets, nothing logged) adds the held read and the two value reads, which would otherwise not run.
     On the app's pool each read takes its own connection, and the resolver holds at most **3** at
-    once (on a writable day the assignments, logged rows and held slots, then the week's slots, the
-    schedule facts and the stored values), fewer on any other (the page's count
+    once: the week's slots, the schedule facts and the stored values, and before them, on a writable
+    day, the assignments, logged rows and held slots (the page's count
     and the pool ceiling: `day-page.md` invariant 8). 🔴 So in the app `exec` must be a **pool**: on one
     node-postgres client or transaction, pg 8 queues the overlapping queries with a deprecation
     warning and pg 9 drops that (the docblock on `resolveDayPlan`; no type or runtime guard, since

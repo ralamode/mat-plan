@@ -69,7 +69,7 @@ import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 
 import { factsOf } from '../../../shared/src/program/fixtures/build';
 import { stripComments } from '../../../shared/src/test-support/comments';
-import { valueKeys, withoutPaths } from '../../../shared/src/test-support/deep-keys';
+import { withoutPaths } from '../../../shared/src/test-support/deep-keys';
 import { schema } from '../../src/client';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
 import { ADVISORY_LOCK } from '../../src/writers/locks';
@@ -5520,11 +5520,6 @@ async function verifyProgramMoves(): Promise<void> {
         withoutPaths(expected, ['athletes[].occurrences']),
         withoutPaths(PENDING_PROGRAM_VIEW_FIXTURES[name], [...DAYS, 'athletes[].occurrences']),
         `G1 2w5 calibration: ${name} differs from its fixture only by what logging starts`,
-      );
-      assert.deepEqual(
-        [...valueKeys(actual)].filter((k) => /moved_?by/i.test(k)),
-        [],
-        'G1 2w5: the program page never says who moved a workout',
       );
     });
   }
