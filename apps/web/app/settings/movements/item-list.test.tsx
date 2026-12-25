@@ -591,6 +591,54 @@ describe('Undo', () => {
     expect(screen.queryByText(COPY.undoLost)).toBeNull();
   });
 
+  it('lost, then another item’s Save lost too: no line says to try a dead Undo', async () => {
+    const { answer } = await undoThen('lost');
+    open('Yard Weave');
+    saveAs('Yard Weaves');
+    await answer('lost');
+    noUndo();
+    expect(screen.queryByText(COPY.undoLost)).toBeNull();
+  });
+
+  const WITHOUT_IT = [ITEMS[1]!];
+  it.each<[string, (shown: ReturnType<typeof show>) => Promise<void>]>([
+    [
+      'Undo again is stale',
+      async ({ answer, page }) => {
+        fireEvent.click(undoOf('Porch Jumpz'));
+        await answer(no('stale'));
+        page(WITHOUT_IT);
+      },
+    ],
+    [
+      'its form is open and the page comes without it',
+      async ({ page }) => {
+        open('Porch Jump');
+        page(WITHOUT_IT);
+      },
+    ],
+    [
+      'its form’s Save is not_found',
+      async ({ answer }) => {
+        open('Porch Jump');
+        save();
+        await answer(no('not_found'));
+      },
+    ],
+    [
+      'its form’s Save is stale',
+      async ({ answer, page }) => {
+        open('Porch Jump');
+        save();
+        await answer(no('stale'));
+        page(WITHOUT_IT);
+      },
+    ],
+  ])('🔴 lost, then gone when %s: never says nothing was saved', async (_when, then) => {
+    await then(await undoThen('lost'));
+    expect(document.activeElement?.textContent).toBe(COPY.gone);
+  });
+
   it('🔴 lost, then not_found: never says nothing was saved', async () => {
     const { answer } = await undoThen('lost');
     fireEvent.click(undoOf('Porch Jumpz'));

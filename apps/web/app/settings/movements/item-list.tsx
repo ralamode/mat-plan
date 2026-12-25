@@ -10,7 +10,14 @@ import {
 } from '@mat-plan/shared';
 import { MOVEMENT_RENAME_REFUSAL } from '@mat-plan/shared/values';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import { flushSync } from 'react-dom';
 
 import { UndoLine } from '@/components/undo-line';
@@ -123,9 +130,9 @@ export function ItemList({
   const fieldRef = useRef<HTMLInputElement>(null);
   /** The same fact as `sending`, for two taps inside one render. */
   const inFlight = useRef(false);
-  /** The page's list now, for an answer that arrives after it changed. */
+  /** The page's list now, for an answer that arrives after it changed: set as it is drawn, not after. */
   const latest = useRef(items);
-  useEffect(() => {
+  useLayoutEffect(() => {
     latest.current = items;
   }, [items]);
   const isGone = (id: string) => !latest.current.some((i) => i.publicId === id);
@@ -275,7 +282,7 @@ export function ItemList({
       );
     if (!result) {
       // The alert by Save says what to do now; an older "Try Undo again" would point at a dead Undo.
-      setLine((l) => (l?.undo?.id === id && l.undo.unknown ? null : l));
+      setLine((l) => (l?.undo?.unknown ? null : l));
       return fail(RENAME_COPY.lost, true);
     }
     if (result.ok) {

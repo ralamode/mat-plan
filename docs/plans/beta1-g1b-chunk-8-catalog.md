@@ -454,7 +454,7 @@ An alert is a new node per attempt, so a second identical failure is read again.
 
 After a lost Undo the card's name may be out of date, so its form opens as one whose answer was lost:
 Save always sends, and Cancel is a full load. Undo itself stays live beside that form, as its line says to
-try it again. If that form's own Save is then lost, the line goes and the alert by Save says what to do.
+try it again. If any form's Save is then lost, the line goes and the alert by Save says what to do.
 
 Where an earlier answer for the item was lost, or a save lands for an item that has left the list, the line
 stops at "That exercise isn't in your group's list any more.": something may have been saved.
