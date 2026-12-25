@@ -145,6 +145,8 @@ export const DAY_COPY = {
    * exercise's name. Not worded as `setRemoved` is: the person did not remove it.
    */
   setCut: (item: string, n: number) => `Set ${n} of ${item} is no longer in this workout.`,
+  /** Said when the program gains the set just added here, as "Remove set n" goes with focus on it. */
+  setListed: (item: string, n: number) => `Set ${n} of ${item} is now in this workout.`,
   /** L11: adds an extra to the day. */
   addExtra: '+ Add an extra',
   /**
