@@ -12,6 +12,7 @@ owns:
   - apps/web/app/programs/page.tsx
   - apps/web/e2e/program-builder.spec.ts
   - apps/web/e2e/program-builder.a11y.spec.ts
+  - apps/web/e2e/workout-editor-fields.a11y.spec.ts
 ---
 
 # The program builder
@@ -187,7 +188,10 @@ flowchart LR
     editor reads its `draft` once, when it opens, so a page re-rendered (`router.refresh`) never moves the ids a retry
     sends.
 14. **The editor differs from the prototype on purpose** (each a decision, 2026-11-16): fields two
-    to a row on a phone (four in one row leave 43px of text at 360px); "Used by …" under the
+    to a row on a phone (four in one row leave 43px of text at 360px), and one to a row when their
+    grid is under 16rem, which only enlarged text or page zoom reaches (two to a row cut "22.5" at
+    320px with 200% text; `workout-editor-fields.a11y.spec.ts` holds it, and that a link moves no
+    field sideways); "Used by …" under the
     heading (a lb→kg switch changes everyone's load); the back link names the program only when
     the route passes `program` (the preview does not; 7b does); "(optional)" on the fields a blank
     is allowed in; a superset shows its letter and a rule, not the prototype's tinted pill; "type
