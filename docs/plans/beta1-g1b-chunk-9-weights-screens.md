@@ -848,19 +848,19 @@ athlete who has no weights to check, restores them in one tap, as Restore does t
 `df9ac84f`. None found a restore that skips the check, Undo apart. Findings raised twice are listed once:
 `P0 0 · P1 2 · P2 12`.
 
-| Lens · #          | Finding (short)                                                                  | Verdict                                            |
-| ----------------- | -------------------------------------------------------------------------------- | -------------------------------------------------- |
-| ext · 1           | A check that arrives with the page starts no grace, though its buttons move rows | holds (P1), fixed                                  |
-| corr · 1          | No test held Undo's grace, the one button that restores unasked                  | holds (P1), test added                             |
-| corr · 2          | A check from before a restore elsewhere could come back ticked, beside Undo      | holds (P2), fixed                                  |
-| corr · 3          | "Add an athlete" could call a live athlete archived                              | holds (P2), fixed                                  |
-| corr · 4–5        | A focus test that couldn't fail; eight breaks no test caught                     | holds (P2): the six that change behaviour are held |
-| corr · also       | "Keep archived" left "Couldn't restore" in the row                               | holds (P2), fixed                                  |
-| ext · 2           | The callout dropped why a choice is wrong or missing                             | holds (P2), fixed                                  |
-| ext · 3           | Editing the name while Restore is on its way loses its answer                    | holds (P2), filed; a failed Restore did already    |
-| ext · 4, arch · 1 | The changelog claimed too much                                                   | holds (P2), fixed                                  |
-| arch · 2–3        | The footer takes a failure two ways, and one flag for waiting and sending        | holds (P2), filed                                  |
-| arch · 4          | No guide owns `athlete-list.tsx`, so nothing asks for this guide when it changes | holds (P2), filed: another lane's file             |
-| arch · 5          | This log's tally was old                                                         | holds (P2), fixed                                  |
+| Lens · #          | Finding (short)                                                                  | Verdict                                         |
+| ----------------- | -------------------------------------------------------------------------------- | ----------------------------------------------- |
+| ext · 1           | A check that arrives with the page starts no grace, though its buttons move rows | holds (P1), fixed                               |
+| corr · 1          | No test held Undo's grace, the one button that restores unasked                  | holds (P1), test added                          |
+| corr · 2          | A check from before a restore elsewhere could come back ticked, beside Undo      | holds (P2), fixed                               |
+| corr · 3          | "Add an athlete" could call a live athlete archived                              | holds (P2), fixed                               |
+| corr · 4–5        | A focus test that couldn't fail; eight breaks no test caught                     | holds (P2): five of the eight now held          |
+| corr · also       | "Keep archived" left "Couldn't restore" in the row                               | holds (P2), fixed                               |
+| ext · 2           | The callout dropped why a choice is wrong or missing                             | holds (P2), fixed                               |
+| ext · 3           | Editing the name while Restore is on its way loses its answer                    | holds (P2), filed; a failed Restore did already |
+| ext · 4, arch · 1 | The changelog claimed too much                                                   | holds (P2), fixed                               |
+| arch · 2–3        | The footer takes a failure two ways, and one flag for waiting and sending        | holds (P2), filed                               |
+| arch · 4          | No guide owns `athlete-list.tsx`, so nothing asks for this guide when it changes | holds (P2), filed: another lane's file          |
+| arch · 5          | This log's tally was old                                                         | holds (P2), fixed                               |
 
 Tech-debt: filed 5 (item 3's ruling; a workout copied into a program in use; the three above) · folded 79 · repeated 0.
