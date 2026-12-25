@@ -1,0 +1,14 @@
+diff --git a/packages/db/src/writers/program/movement-rename.ts b/packages/db/src/writers/program/movement-rename.ts
+index 56e7aa0d9..42d6431c1 100644
+--- a/packages/db/src/writers/program/movement-rename.ts
++++ b/packages/db/src/writers/program/movement-rename.ts
+@@ -91,8 +91,7 @@ async function rename(
+         movementInHousehold(scope),
+         isNull(schema.movements.deletedAt),
+       ),
+-    )
+-    .for('update');
++    );
+   if (!item) return { ok: false, reason: MOVEMENT_RENAME_REFUSAL.not_found };
+ 
+   const renamed = { ok: true, publicId: movementPublicId, name, previousName: seenName } as const;

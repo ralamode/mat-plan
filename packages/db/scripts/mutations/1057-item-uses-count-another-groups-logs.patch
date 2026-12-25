@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/household-movements.ts b/packages/db/src/queries/household-movements.ts
+index 52cc27077..6db23476d 100644
+--- a/packages/db/src/queries/household-movements.ts
++++ b/packages/db/src/queries/household-movements.ts
+@@ -46,7 +46,6 @@ export async function householdMovementRows(
+       and(
+         eq(entries.movementId, movements.id),
+         isNull(entries.deletedAt),
+-        inArray(entries.profileId, ownAthletes),
+       ),
+     )
+     .where(and(movementInHousehold(scope), isNull(movements.deletedAt)))
