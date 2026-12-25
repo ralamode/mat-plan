@@ -423,7 +423,7 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
     - ⚠️ **The ✓ does not know of moves yet**: `workout_moves` has no writer, and 2w6 brings the
       writer and the move-aware ✓ together. Until then a planted move is listed and its ✓ refused.
     - `db:verify`: `verifyMoves` (every pending day fixture, less extras) and `verifyMoveRules`.
-      Mutations 966 to 975.
+      Mutations 966 to 976.
 
 ## Fake parity
 

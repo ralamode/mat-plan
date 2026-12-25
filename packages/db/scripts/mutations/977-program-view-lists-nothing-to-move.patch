@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/program/program-view.ts b/packages/db/src/queries/program/program-view.ts
+index c974ff501..60750c349 100644
+--- a/packages/db/src/queries/program/program-view.ts
++++ b/packages/db/src/queries/program/program-view.ts
+@@ -121,7 +121,7 @@ export async function readProgramView(
+       since: placing.activeFrom,
+       lastDay: placing.activeTo,
+       alsoOn: athlete.current.filter((p) => p.blockId !== program.id).map((p) => p.name),
+-      occurrences: facts ? scheduleKeys(facts, today).occurrences : [],
++      occurrences: [],
+     });
+   }
+ 
