@@ -219,13 +219,20 @@ describe('what the walk catches (fixtures)', () => {
   const SERVER = `${WEB}app/privacy/page.tsx`;
   const CLIENT = `${WEB}components/layout/site-footer.tsx`;
   const ACTIONS = `${WEB}app/p/profile-actions.ts`;
-  /** The violations of one client fixture file, rooted at a server page that renders it. */
-  const caught = (body: string) =>
+  /** The graph of one client fixture file, rooted at a server page that renders it. */
+  const graphOf = (body: string) =>
     clientGraph([SERVER], {
       [SERVER]:
         "import { SiteFooter } from '@/components/layout/site-footer';\nexport default SiteFooter;\n",
       [CLIENT]: `'use client';\n${body}\n`,
-    }).violations;
+    });
+  const caught = (body: string) => graphOf(body).violations;
+  /** No violation, and the walk reached `file`: an import that resolves to nothing has none either. */
+  const cleanThrough = (file: string, body: string) => {
+    const { violations, blind, client } = graphOf(body);
+    expect({ violations, blind }).toEqual({ violations: [], blind: [] });
+    expect([...client]).toContain(file);
+  };
   /** Every violation runs from the server root through the fixture; one ends at `enums.ts`'s zod. */
   const throughEnums = (found: string[]) => {
     expect(found.length).toBeGreaterThan(0);
@@ -240,7 +247,17 @@ describe('what the walk catches (fixtures)', () => {
   });
 
   it('the values subpath is clean', () => {
-    expect(caught("import { PROFILE_KIND_LABELS } from '@mat-plan/shared/values';")).toEqual([]);
+    cleanThrough(
+      'packages/shared/src/values.ts',
+      "import { PROFILE_KIND_LABELS } from '@mat-plan/shared/values';",
+    );
+  });
+
+  it('the kept weights’ form subpath is clean', () => {
+    cleanThrough(
+      'packages/shared/src/program/kept-weights-form.ts',
+      "import { KEPT_WEIGHTS_FIELD } from '@mat-plan/shared/program/kept-weights-form';",
+    );
   });
 
   it('an inline `type` import from the barrel is a runtime edge', () => {

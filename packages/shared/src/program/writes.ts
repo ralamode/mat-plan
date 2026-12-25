@@ -382,28 +382,13 @@ export type PutOnResult = z.infer<typeof putOnResultSchema>;
  * **Restore an athlete**: the archive body (`athleteActionSchema`), and the weights kept (R20). No
  * list means "do not check", which is what Undo sends. Its answer is the page's `ActionState`, whose
  * `checkWeights` lists the weights of every program the athlete is on as of today or starting later,
- * and means they are still archived. An athlete who is not archived is never checked.
+ * and means they are still archived. An athlete who is not archived is never checked. A form sends the
+ * list as text (`./kept-weights-form`).
  */
 export const restoreAthleteSchema = athleteActionSchema.extend({
   keptWeights: keptProgramWeightsSchema.optional(),
 });
 export type RestoreAthlete = z.infer<typeof restoreAthleteSchema>;
-
-/**
- * `keptWeights` as a form sends it: JSON text in one field, turned into the list for the schema to
- * check. **The form's encoding, not the contract's** (ADR 0010: another client sends the list). An
- * absent field, which `FormData.get` gives as `null`, is no list; anything unreadable is `null`,
- * which the schema refuses. It never throws.
- */
-export function keptWeightsFromForm(field: unknown): unknown {
-  if (field === null || field === undefined) return undefined;
-  if (typeof field !== 'string') return null;
-  try {
-    return JSON.parse(field);
-  } catch {
-    return null;
-  }
-}
 
 /**
  * **Renaming an item a group made** (`MOV-1`; Beta 1 G1b chunk 8, PR 8.5): the input and the answer.
