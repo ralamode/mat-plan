@@ -1,26 +1,26 @@
 'use client';
 
-import { type CheckProgramWeight, MAX_KEPT_PROGRAM_PAIRS, WEIGHT_OUTCOME } from '@mat-plan/shared';
+import type { CheckProgramWeight } from '@mat-plan/shared';
+import { MAX_KEPT_PROGRAM_PAIRS, WEIGHT_OUTCOME } from '@mat-plan/shared/values';
 import { useState, type MouseEvent } from 'react';
 
 import { Announcer } from '@/components/ui/announcer';
 import { Button } from '@/components/ui/button';
 import { PENDING_CLASS } from '@/components/ui/pending-class';
 import { NAME_WRAP_CLASS } from '@/lib/constants';
-import { deviceToday } from '@/lib/date';
 import { formatList } from '@/lib/i18n/plural';
+import { deviceToday } from '@/lib/local-day';
 import { cn } from '@/lib/utils';
 
+import { holdRepeat, type useSureGrace } from './sure-grace';
 import {
   farLastText,
   itemInWorkoutText,
   itemWeightText,
   noneForAllText,
-  PUT_ON_COPY,
   WEIGHTS_CHECK_COPY,
   weightsSummaryText,
-} from './builder-text';
-import { holdRepeat, type useSureGrace } from './sure-grace';
+} from './weights-check-text';
 
 type NamedAthlete = CheckProgramWeight['athletes'][number];
 type FarAthlete = Extract<NamedAthlete, { outcome: typeof WEIGHT_OUTCOME.far }>;
@@ -211,6 +211,7 @@ export function WeightsCheckFooter({
   grace,
   onBack,
   onStart,
+  startPending,
   id,
 }: {
   weights: readonly CheckProgramWeight[];
@@ -222,6 +223,8 @@ export function WeightsCheckFooter({
   grace: ReturnType<typeof useSureGrace>;
   onBack: () => void;
   onStart: () => void;
+  /** The start button's label while the send is on its way. */
+  startPending: string;
   id: string;
 }) {
   const tooMany = tooManyToKeep(weights);
@@ -282,7 +285,7 @@ export function WeightsCheckFooter({
         onKeyDown={holdRepeat}
         onClick={answer(startOrSay, pending || tooMany)}
       >
-        {pending ? PUT_ON_COPY.startPending : WEIGHTS_CHECK_COPY.startWith}
+        {pending ? startPending : WEIGHTS_CHECK_COPY.startWith}
       </Button>
     </div>
   );
