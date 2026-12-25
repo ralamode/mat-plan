@@ -72,6 +72,8 @@ import {
   keptFrom,
   notesFromAnswer,
   weightKey,
+  weightFixId,
+  weightKeepId,
   weightNoteId,
   weightNoteTextId,
   type WeightNote,
@@ -83,6 +85,7 @@ import { NameField } from '@/components/ui/name-field';
 import { noteArrival } from '@/lib/arrival';
 import { programPath } from '@/lib/program-routes';
 import { StatusLine, useStatusLine } from './status-line';
+import { clearingScroll, TAP_SLACK } from './tap-rest';
 import { linkWithNext, normalizeSupersets, unlinkFromNext } from './supersets';
 import { useSureGrace } from './sure-grace';
 import { focusField, holdUnderThumb, isSameTap, useAttempt } from '@/components/ui/use-attempt';
@@ -330,8 +333,43 @@ export function WorkoutEditorScreen({
     }
   }
 
-  const focusNote = (note: WeightNote) =>
-    reveal(document.getElementById(weightNoteId(note.card, note.slot)));
+  /** Focuses a note and rests its top at the screen's, so its words are what is read first. */
+  function focusNote(note: WeightNote) {
+    const element = document.getElementById(weightNoteId(note.card, note.slot));
+    if (!element) return;
+    element.focus({ preventScroll: true });
+    window.scrollBy(0, element.getBoundingClientRect().top - REVEAL_MARGIN);
+  }
+
+  /**
+   * 🔴 **Where the page rests after a tap on Keep at height `y`**, so another tap on the same spot,
+   * however late, never keeps a weight nobody read. The finger rests on the next note's words, with
+   * both its buttons below it, the bar over them or not. Where the page ends first, and after the last Keep,
+   * it takes the smallest scroll that clears every open Keep, Remove and link. At once, never
+   * smoothly: a smooth scroll would carry those past the finger.
+   */
+  function restAfterKeep(y: number, next: WeightNote | undefined, open: readonly WeightNote[]) {
+    const fix = next && document.getElementById(weightFixId(next.card, next.slot));
+    if (next && fix) {
+      const past = fix.getBoundingClientRect().top - (y + TAP_SLACK);
+      // Never past the note's own top: tall text keeps its first words on screen.
+      if (past < 0) window.scrollBy(0, past);
+    }
+    const spans = (elements: readonly (HTMLElement | null | undefined)[]) =>
+      elements.flatMap((element) => (element ? [element.getBoundingClientRect()] : []));
+    const keeps = spans(open.map((n) => document.getElementById(weightKeepId(n.card, n.slot))));
+    const others = spans(
+      cards.flatMap(({ item }) => [
+        control(item.prescriptionClientId, 'remove'),
+        control(item.prescriptionClientId, 'link'),
+      ]),
+    );
+    const { scrollHeight, clientHeight } = document.documentElement;
+    const reach = { up: window.scrollY, down: scrollHeight - clientHeight - window.scrollY };
+    const by =
+      clearingScroll(y, [...keeps, ...others], reach) ?? clearingScroll(y, keeps, reach) ?? 0;
+    if (by) window.scrollBy(0, by);
+  }
 
   /** The save answered `check_weights`: nothing was saved. The notes replace any before them. */
   function ask(weights: readonly CheckWeight[], sent: WorkoutDraft) {
@@ -346,9 +384,9 @@ export function WorkoutEditorScreen({
 
   /**
    * Keep: the weight is recorded, never saved; focus goes to the next open note after it, else to
-   * the first one left, else to Save.
+   * the first one left, else to Save. `y` is the tap's height on screen, `null` for a key.
    */
-  function keepWeight(note: WeightNote) {
+  function keepWeight(note: WeightNote, y: number | null) {
     const key = weightKey(note);
     const at = openNotes.findIndex((open) => weightKey(open) === key);
     const next = openNotes[at + 1] ?? openNotes.find((open) => weightKey(open) !== key);
@@ -359,7 +397,15 @@ export function WorkoutEditorScreen({
       setNotes((all) => all.filter((n) => weightKey(n) !== key));
     });
     if (next) focusNote(next);
-    else saveRef.current?.focus();
+    // Save is in the sticky bar, on screen already. ⚠️ Without `preventScroll`, WebKit scrolls for it
+    // after `restAfterKeep` has measured, and can bring a Remove under the finger.
+    else saveRef.current?.focus({ preventScroll: true });
+    if (y === null) return;
+    restAfterKeep(
+      y,
+      next,
+      openNotes.filter((open) => weightKey(open) !== key),
+    );
   }
 
   /**
@@ -788,7 +834,7 @@ export function WorkoutEditorScreen({
                         everyone={everyoneGetsIt}
                         grace={grace}
                         onFix={() => fixWeight(note)}
-                        onKeep={() => keepWeight(note)}
+                        onKeep={(y) => keepWeight(note, y)}
                       />
                     ))}
                   />

@@ -535,6 +535,9 @@ const STATES = {
   'items-form': seedOwnItems,
   'items-refused': seedOwnItems,
   'items-saved': seedOwnItems,
+  // MOV-1 — an Undo whose answer was lost, with that item's form opened after it: Undo can still be tapped (see
+  // INTERACTIONS). The lost connection logs a console error, so run it with `--allow-console`.
+  'items-undo-lost': seedOwnItems,
 } as const;
 type StateName = keyof typeof STATES;
 
@@ -792,6 +795,20 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await page.getByLabel(RENAME_COPY.field, { exact: true }).fill(OWN_ITEM_FIXED);
     await page.getByRole('button', { name: RENAME_COPY.save, exact: true }).click();
     await page.getByRole('button', { name: RENAME_COPY.undoFor(OWN_ITEM), exact: true }).waitFor();
+  },
+  'items-undo-lost': async (page) => {
+    await INTERACTIONS['items-saved']!(page);
+    await page.route('**/*', (route) =>
+      route.request().method() === 'POST' && route.request().headers()['next-action']
+        ? route.abort()
+        : route.continue(),
+    );
+    await page.getByRole('button', { name: RENAME_COPY.undoFor(OWN_ITEM), exact: true }).click();
+    await page.getByText(RENAME_COPY.undoLost, { exact: true }).first().waitFor();
+    await page
+      .getByRole('button', { name: RENAME_COPY.renameFor(OWN_ITEM_FIXED), exact: true })
+      .click();
+    await page.getByLabel(RENAME_COPY.field, { exact: true }).waitFor();
   },
   // PROF-1 a-r. Whitespace-only rather than empty: `required` stops a blank submit in the browser, so
   // an empty field would never reach the server's refusal — which is the state being captured.

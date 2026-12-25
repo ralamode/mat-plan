@@ -56,6 +56,8 @@ export const RENAME_COPY = {
   undoFor: (from: string) => `Undo renaming ${from}`,
   undone: (name: string) => `Changed back to ${quote(name)}.`,
   notFound: 'That exercise isn’t in your group’s list any more. Nothing was saved.',
+  /** The same, where an earlier answer was lost or a save landed: something may have been saved. */
+  gone: 'That exercise isn’t in your group’s list any more.',
   undoRetry: 'Couldn’t change it back. Try again in a minute.',
   undoLost: 'We can’t tell if the name was changed back. Try Undo again.',
   undoStale: 'Not changed back. This name has changed again since. The latest is showing now.',

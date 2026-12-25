@@ -448,11 +448,16 @@ Focus moves first; the page's one live region, or the alert, speaks after `ANNOU
 | Undo, `retry` or a lost connection             | Undo stays, focused: "Couldn't change it back. Try again in a minute.", or "We can't tell if the name was changed back. Try Undo again."                                                                                      |
 | Undo, any other refusal                        | Undo goes; the focused line says why: "Not changed back. This name has changed again since. The latest is showing now.", or "Couldn't change it back: “Porch Jumps” already uses that name. It is still called “Porch Jump”." |
 | Cancel, Escape                                 | Focus on that card's Rename. Escape is ignored while an input method is composing                                                                                                                                             |
+| The open form's item leaves the page's list    | Not during a write. The form closes; the focused line says "That exercise isn't in your group's list any more. Nothing was saved."                                                                                            |
 
 An alert is a new node per attempt, so a second identical failure is read again.
 
 After a lost Undo the card's name may be out of date, so its form opens as one whose answer was lost:
-Save always sends, and Cancel is a full load.
+Save always sends, and Cancel is a full load. Undo itself stays live beside that form, as its line says to
+try it again. If any form's Save is then lost, the line goes and the alert by Save says what to do.
+
+Where an earlier answer for the item was lost, or a save lands for an item that has left the list, the line
+stops at "That exercise isn't in your group's list any more.": something may have been saved.
 
 **Widths.** The card's content is 294px at 360px and 145px at 195px (200% text on a 390px phone). Save name
 and Cancel take about 159px: one row at 360px, two at 195px. Every line with a name wraps.
@@ -608,6 +613,11 @@ Rows that owe these lenses: a seed and a correction (db-safety, privacy, correct
 write path and a contract shape (correctness, architecture, external); a guard (correctness).
 Architecture is over the cap of three for this plan and runs on 8.5's diff. 8.6's UX passes run on its
 refreshed screen section, before it is built.
+
+**8.6's screen, follow-up fixes (2026-12-25, one `ux-reviewer` pass before the code):** no P0, one P1, three P2s, all
+taken. UX-1 (P1): every "Nothing was saved" is held back when an answer was lost, not only the new one. UX-2: a save
+that lands for an item that has gone says so. UX-3: a form's doubt records whose answer was lost. UX-4: a lost Save
+removes the line that says to try Undo.
 
 **8.6's screen, UX round 1 (2026-12-24, on `f259feb39`):** three `ux-reviewer` passes before any code:
 interaction (I), accessibility and layout (A), trust (T). No P0, 14 P1s (10 distinct). Each P1 was checked against the
