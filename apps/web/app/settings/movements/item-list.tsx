@@ -10,7 +10,14 @@ import {
 } from '@mat-plan/shared';
 import { MOVEMENT_RENAME_REFUSAL } from '@mat-plan/shared/values';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+} from 'react';
 import { flushSync } from 'react-dom';
 
 import { UndoLine } from '@/components/undo-line';
@@ -55,10 +62,12 @@ type OpenForm = {
   seenName: string;
   value: string;
   error: string | null;
+  /** Counts refusals, so the same one twice is a new alert, and is read again. */
+  refusals: number;
   /** A failure that is not about the name. `n` makes a repeat a new node, so it is read again. */
   failed: { n: number; text: string } | null;
-  /** An answer was lost, so the name may have been written. */
-  unknown: boolean;
+  /** Whose answer was lost, so the name may have been written: this form's own, or an Undo's. */
+  doubt: 'save' | 'undo' | null;
 };
 type Undo = {
   id: string;
@@ -69,7 +78,12 @@ type Undo = {
 };
 /** The line above the list: with Undo, or a refusal that takes the focus itself. */
 type Line = { text: string; undo: Undo | null; takesFocus: boolean };
-const GONE_LINE: Line = { text: RENAME_COPY.notFound, undo: null, takesFocus: true };
+/** The item is not in the list. `unsure` when a write to it may have landed all the same. */
+const goneLine = (unsure: boolean): Line => ({
+  text: unsure ? RENAME_COPY.gone : RENAME_COPY.notFound,
+  undo: null,
+  takesFocus: true,
+});
 type Focus = {
   target: string;
   /** What the live region says once focus has landed. */
@@ -110,10 +124,18 @@ export function ItemList({
     from: string;
     then: Focus;
     line: Line | null;
+    /** An earlier answer for this item was lost. */
+    unsure: boolean;
   } | null>(null);
   const fieldRef = useRef<HTMLInputElement>(null);
   /** The same fact as `sending`, for two taps inside one render. */
   const inFlight = useRef(false);
+  /** The page's list now, for an answer that arrives after it changed: set as it is drawn, not after. */
+  const latest = useRef(items);
+  useLayoutEffect(() => {
+    latest.current = items;
+  }, [items]);
+  const isGone = (id: string) => !latest.current.some((i) => i.publicId === id);
 
   const shownName = (item: OwnItemDTO) => {
     const answer = renamed[item.publicId];
@@ -130,14 +152,23 @@ export function ItemList({
     setRenamed(left);
   }
   const busy = sending || stale !== null;
-  const othersInert = busy || form?.unknown === true;
+  const othersInert = busy || (form !== null && form.doubt !== null);
+  // An Undo whose own answer was lost can be tried again while that item's form is open.
+  const undoInert = busy || form?.doubt === 'save';
+
+  if (form && !busy && !items.some((i) => i.publicId === form.id)) {
+    setForm(null);
+    setCardAlert(null);
+    setLine(goneLine(form.doubt !== null));
+    setFocus({ target: LINE_ID });
+  }
 
   if (stale) {
     const item = items.find((i) => i.publicId === stale.id);
     if (!item || shownName(item) !== stale.from) {
       setStale(null);
       setForm(null);
-      setLine(item ? stale.line : GONE_LINE);
+      setLine(item ? stale.line : goneLine(stale.unsure));
       setFocus(item ? stale.then : { target: LINE_ID });
     }
   }
@@ -206,9 +237,10 @@ export function ItemList({
         seenName,
         value: seenName,
         error: null,
+        refusals: 0,
         failed: null,
         // So Save asks the server even with nothing changed, and Cancel loads the page.
-        unknown: line?.undo?.id === item.publicId && line.undo.unknown === true,
+        doubt: line?.undo?.id === item.publicId && line.undo.unknown === true ? 'undo' : null,
       });
     });
     focusField(fieldRef.current);
@@ -217,21 +249,21 @@ export function ItemList({
   const cancel = () => {
     if (!form || busy) return;
     // The name may have been written: only a full load shows which one holds.
-    if (form.unknown) return window.location.reload();
+    if (form.doubt) return window.location.reload();
     closeTo({ target: renameButtonId(form.id) });
   };
 
   const onSubmit = async (event: FormEvent) => {
     event.preventDefault();
     if (!form || busy || inFlight.current) return;
-    const { id, seenName, unknown } = form;
+    const { id, seenName, doubt } = form;
     const button = renameButtonId(id);
     const name = form.value.trim();
-    if (!unknown && (form.value === seenName || name === seenName)) {
+    if (!doubt && (form.value === seenName || name === seenName)) {
       return closeTo({ target: button });
     }
     const refuse = (error: string) => {
-      setForm((f) => f && { ...f, error, failed: null });
+      setForm((f) => f && { ...f, error, refusals: f.refusals + 1, failed: null });
       focusField(fieldRef.current);
     };
     const issue = nameIssue(name);
@@ -245,11 +277,16 @@ export function ItemList({
             ...f,
             error: null,
             failed: { n: (f.failed?.n ?? 0) + 1, text },
-            unknown: f.unknown || lost,
+            doubt: lost ? 'save' : f.doubt,
           },
       );
-    if (!result) return fail(RENAME_COPY.lost, true);
+    if (!result) {
+      // The alert by Save says what to do now; an older "Try Undo again" would point at a dead Undo.
+      setLine((l) => (l?.undo?.unknown ? null : l));
+      return fail(RENAME_COPY.lost, true);
+    }
     if (result.ok) {
+      if (isGone(id)) return closeTo({ target: LINE_ID }, goneLine(true));
       drawName(id, result.name);
       if (result.name === result.previousName) return closeTo({ target: button }, null);
       const text = RENAME_COPY.saved(result.previousName, result.name);
@@ -278,11 +315,12 @@ export function ItemList({
           from: seenName,
           then: { target: button, cardAlert: { id, text: RENAME_COPY.stale(name) } },
           line: null,
+          unsure: doubt !== null,
         });
       case MOVEMENT_RENAME_REFUSAL.not_found:
         // The page says what is true now: the item gone, or, with no session, the sign-in page.
         router.refresh();
-        return closeTo({ target: LINE_ID }, GONE_LINE);
+        return closeTo({ target: LINE_ID }, goneLine(doubt !== null));
       case MOVEMENT_RENAME_REFUSAL.invalid:
         return refuse(RENAME_COPY.invalid);
       default:
@@ -291,11 +329,12 @@ export function ItemList({
   };
 
   const undo = async ({ id, from, to, unknown }: Undo) => {
-    if (othersInert || inFlight.current || !canLeaveForm()) return;
+    if (undoInert || inFlight.current || !canLeaveForm()) return;
     setForm(null);
     const result = await send({ movementPublicId: id, name: to, seenName: from });
     const refused = (text: string): Line => ({ text, undo: null, takesFocus: true });
     if (result?.ok) {
+      if (isGone(id)) return closeTo({ target: LINE_ID }, goneLine(true));
       drawName(id, result.name);
       const text = RENAME_COPY.undone(result.name);
       return closeTo(
@@ -316,11 +355,12 @@ export function ItemList({
         from,
         then: { target: LINE_ID },
         line: refused(RENAME_COPY.undoStale),
+        unsure: unknown === true,
       });
     }
     if (result.reason === MOVEMENT_RENAME_REFUSAL.not_found) {
       router.refresh();
-      return closeTo({ target: LINE_ID }, GONE_LINE);
+      return closeTo({ target: LINE_ID }, goneLine(unknown === true));
     }
     return closeTo(
       { target: LINE_ID },
@@ -351,7 +391,7 @@ export function ItemList({
           message={line?.text ?? ''}
           messageId={LINE_ID}
           undoLabel={lineUndo ? RENAME_COPY.undoFor(lineUndo.to) : UNDO_LABEL}
-          pending={othersInert}
+          pending={undoInert}
           onUndo={lineUndo ? () => void undo(lineUndo) : undefined}
         />
       )}
@@ -457,6 +497,7 @@ function RenameForm({
         max={MOVEMENT_NAME_MAX}
         onChange={onChange}
         error={form.error}
+        errorKey={form.refusals}
         enterKeyHint="go"
         readOnly={busy}
         dir="auto"
