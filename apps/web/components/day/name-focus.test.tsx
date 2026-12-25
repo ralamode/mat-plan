@@ -11,7 +11,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createFakeDayActions } from '@/app/design/program/fakes';
 import { AMEND_COPY } from '@/lib/constants';
 
-import { DAY_COPY } from './day-copy';
+import { DAY_COPY, refusalCopy } from './day-copy';
 import { card, field, held, lb, makeMount, press, status } from './day-test-utils';
 import { spokenValues, valuesText } from './row-values';
 
@@ -483,14 +483,19 @@ describe('focus when a button on a set’s status line goes', () => {
     expect(cancel()).toBeNull();
     expect(reload()).not.toBeNull();
     onName();
-    expect(status()).toBe('');
+    expect(status()).toBe(`${NAME}: ${refusalCopy('not_found', 'amend').message}`);
   });
 
   it('Reload, taken away by this phone’s own earlier un-tick: nothing is said again', async () => {
-    const { control, hold } = mountHeld(yesterdayHalfDone, undefined, { change: true });
-    later();
+    // The page's data still shows the set logged: the un-tick's own refresh comes last.
+    const control = mount(yesterdayHalfDone, {
+      change: true,
+      wrap: () => ({
+        untickRow: async () => ({ ok: true, entryPublicId: ELSEWHERE_ENTRY, values: base.values }),
+        retickRow: async () => ({ ok: false, reason: 'not_found' }),
+      }),
+    });
     await save();
-    hold.refuse = 'not_found';
     later();
     await save();
     act(() => reload().focus());
