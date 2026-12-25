@@ -177,10 +177,10 @@ export function WeightsToCheck({
  * sits where the button that opened the list was. With the tick, a start needs two different points
  * on the screen. It does not prove that anyone read the list, and its words don't claim it.
  *
- * 🔴 **A tick, or a tap on the inactive Start, moves nothing**: no text appears or goes, no focus,
+ * 🔴 **A tick, or a tap on the inactive Start, moves nothing on screen**: no text appears or goes,
  * no scroll. If the buttons moved, one point could meet the box and then an active Start. So a tap
- * on the words ticks the box here, not through the browser: Chromium's own label tap focuses the box
- * and scrolls it into view, which on a short screen put Start under the same finger.
+ * on the words focuses and ticks the box here, not through the browser: Chromium's own label tap
+ * scrolls the box into view, which on a short screen put Start under the same finger.
  */
 export function WeightsConfirm({
   confirmed,
@@ -201,7 +201,8 @@ export function WeightsConfirm({
         if (!box || event.target === box) return;
         event.preventDefault();
         box.focus({ preventScroll: true });
-        box.click();
+        // This tap's own time: `click()` is stamped when it runs, late on a busy phone.
+        if (!grace.within(event.timeStamp)) box.click();
       }}
     >
       <input

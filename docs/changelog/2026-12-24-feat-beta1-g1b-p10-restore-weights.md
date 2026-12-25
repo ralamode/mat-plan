@@ -10,6 +10,8 @@
   their row.
 - For a second after a list opens or closes, no Restore, Archive or Undo on the page answers a tap: the
   rows have moved, and a double tap could reach another athlete's button.
+- On a busy phone, the second half of a double tap on the words "I've checked these weights" no longer
+  ticks the box, here or when putting someone on a program.
 - In Group settings, a Restore that fails says so in that athlete's row, and a dropped connection no
   longer replaces the page with an error.
 - **The live app does not ask yet:** the real action checks weights when the server half ships
