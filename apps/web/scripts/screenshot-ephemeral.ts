@@ -29,6 +29,7 @@ import {
   SEED_METRIC_KEYS,
   SEED_PROFILE_3_NAME,
   SEED_PROFILE_NAME,
+  SLOT_LABEL_SUGGESTIONS,
 } from '@mat-plan/shared';
 import { eq, isNull, sql } from 'drizzle-orm';
 
@@ -70,6 +71,7 @@ import { DAY_COPY, EXTRA_COPY, PROGRAM_COPY } from '../components/day/day-copy';
 import { ONBOARDING_COPY } from '../components/onboarding/onboarding-copy';
 import {
   BUILDER_COPY,
+  COPY_COPY,
   EDITOR_COPY,
   PUT_ON_COPY,
   ITEM_PICKER_COPY,
@@ -479,6 +481,8 @@ const STATES = {
   'workouts-row-hover': null,
   // FAM-1 15 — the Put on dialog with one athlete ticked (see INTERACTIONS).
   'put-on': null,
+  // "Copy to…" while the copy is sent, its request held: every field locked (see INTERACTIONS).
+  'copy-sending': null,
   // Beta 1 P1 — the Put on dialog asking for days, on the preview route (its fake carries Change
   // days): one athlete ticked, Monday picked (see INTERACTIONS).
   'put-on-days': null,
@@ -834,6 +838,38 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     const dialog = page.getByRole('dialog');
     await dialog.waitFor();
     await dialog.getByRole('checkbox', { checked: false, disabled: false }).first().check();
+  },
+  /**
+   * From `/programs`: the seeded program's first workout, copied into the same program, one day and a
+   * suggested label picked, its request held and never sent. Fails if a tap on another day changes it.
+   */
+  'copy-sending': async (page) => {
+    await page.getByRole('link', { name: /^Family program/ }).click();
+    await page.getByRole('heading', { level: 1, name: 'Family program' }).waitFor();
+    await page.getByRole('button', { name: COPY_COPY.open }).first().click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    const to = dialog.getByLabel(COPY_COPY.to, { exact: true });
+    const here = to.locator('option', { hasText: 'Family program' });
+    await to.selectOption((await here.getAttribute('value'))!);
+    const open = dialog.locator('input[type="checkbox"]:not([aria-disabled])');
+    await open.first().check();
+    // Not the label it has in the week: that is filled in already, and a tap would clear it.
+    const label = dialog.getByRole('textbox', { name: /^Label/ });
+    const filled = await label.inputValue();
+    const other = SLOT_LABEL_SUGGESTIONS.find((suggestion) => suggestion !== filled)!;
+    await dialog.getByRole('button', { name: other, exact: true }).click();
+    await page.route('**/*', (route) =>
+      route.request().method() === 'POST' && route.request().headers()['next-action']
+        ? undefined
+        : route.continue(),
+    );
+    await dialog.getByRole('button', { name: COPY_COPY.copy, exact: true }).click();
+    await dialog.getByRole('button', { name: COPY_COPY.copying, exact: true }).waitFor();
+    // `force`: Playwright will not click a control that is `aria-disabled`; a finger does.
+    await dialog.getByRole('checkbox').last().click({ force: true });
+    const ticked = await dialog.getByRole('checkbox', { checked: true }).count();
+    if (ticked !== 1) throw new Error(`copy-sending: ${ticked} days ticked, expected the 1 sent`);
   },
   /** Beta 1 P1 — from `/design/program?screen=program&fixture=athlete-weekdays`: tick, pick Monday. */
   'put-on-days': async (page) => {
