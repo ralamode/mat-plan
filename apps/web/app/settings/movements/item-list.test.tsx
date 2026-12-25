@@ -126,6 +126,25 @@ describe('the form', () => {
     expect(document.activeElement).toBe(renameOf('Porch Jumpz'));
   });
 
+  it.each([
+    ['Cancel', () => fireEvent.click(screen.getByRole('button', { name: COPY.cancel }))],
+    ['Escape', () => fireEvent.keyDown(field(), { key: 'Escape' })],
+  ])(
+    '%s on a changed name drops it: no call, no page load, the old name next time',
+    (_how, close) => {
+      const { rename } = show();
+      open('Porch Jumpz');
+      type('Porch Jump');
+      close();
+      expect(formShown()).toBe(false);
+      expect(rename).not.toHaveBeenCalled();
+      expect(reload).not.toHaveBeenCalled();
+      expect(document.activeElement).toBe(renameOf('Porch Jumpz'));
+      open('Porch Jumpz');
+      expect(field().value).toBe('Porch Jumpz');
+    },
+  );
+
   it('Escape while an input method is composing leaves it open', () => {
     show();
     open('Porch Jumpz');
@@ -185,6 +204,18 @@ describe('the form', () => {
     expect(formShown()).toBe(true);
     expect(rename).toHaveBeenCalledTimes(1);
   });
+
+  it('two submits before the page draws the first are one call', () => {
+    const { rename } = show();
+    open('Porch Jumpz');
+    type('Porch Jump');
+    const form = screen.getByRole('form');
+    act(() => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    });
+    expect(rename).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe('what a save answers', () => {
@@ -211,6 +242,26 @@ describe('what a save answers', () => {
     page([item(JUMP, 'Porch Jump'), ITEMS[1]!]);
     page([item(JUMP, 'Porch Jumpz'), ITEMS[1]!]);
     expect(renameOf('Porch Jumpz')).toBeTruthy();
+  });
+
+  it('a second rename before the page catches up is opened under the drawn name', async () => {
+    const { rename } = await start(ok('Porch Jump', 'Porch Jumpz'));
+    open('Porch Jump');
+    expect(field().value).toBe('Porch Jump');
+    saveAs('Porch Hop');
+    expect(rename).toHaveBeenLastCalledWith({
+      movementPublicId: JUMP,
+      name: 'Porch Hop',
+      seenName: 'Porch Jump',
+    });
+  });
+
+  it('the library line goes with the name it was about', async () => {
+    const items = [item(JUMP, 'Pushups', { libraryName: 'Push-up' })];
+    const { page } = await start(ok('Porch Jump', 'Pushups'), items);
+    expect(screen.queryByText(COPY.libraryMatch('Push-up'))).toBeNull();
+    page([item(JUMP, 'Porch Jump', { libraryName: 'Porch jump' })]);
+    expect(screen.getByText(COPY.libraryMatch('Porch jump'))).toBeTruthy();
   });
 
   it('saved with nothing changed (a retry whose first try never landed): no line', async () => {
@@ -313,6 +364,30 @@ describe('what a save answers', () => {
     fireEvent.click(screen.getByRole('button', { name: COPY.cancel }));
     expect(reload).toHaveBeenCalledTimes(1);
   });
+
+  it('after a lost answer, a refusal in between does not stop the first name being sent', async () => {
+    const { rename } = await start('lost');
+    saveAs(' ');
+    expect(screen.getByText(COPY.blank)).toBeTruthy();
+    saveAs('Porch Jumpz');
+    expect(rename).toHaveBeenCalledTimes(2);
+    expect(rename).toHaveBeenLastCalledWith({
+      movementPublicId: JUMP,
+      name: 'Porch Jumpz',
+      seenName: 'Porch Jumpz',
+    });
+  });
+
+  it('stale on a second rename takes the first one’s Undo away', async () => {
+    const { answer, page } = await start(ok('Porch Jump', 'Porch Jumpz'));
+    page([item(JUMP, 'Porch Jump'), ITEMS[1]!]);
+    open('Porch Jump');
+    saveAs('Porch Hop');
+    await answer(no('stale'));
+    page([item(JUMP, 'Porch Hopz'), ITEMS[1]!]);
+    expect(document.activeElement).toBe(renameOf('Porch Hopz'));
+    expect(screen.queryByRole('button', { name: COPY.undoFor('Porch Jumpz') })).toBeNull();
+  });
 });
 
 describe('Undo', () => {
@@ -352,6 +427,53 @@ describe('Undo', () => {
     expect(region()).toBe(message);
   });
 
+  it('while it is out, a second tap and another card’s Rename do nothing', async () => {
+    const { rename, answer, page } = show();
+    open('Porch Jumpz');
+    saveAs('Porch Jump');
+    await answer(ok('Porch Jump', 'Porch Jumpz'));
+    page([item(JUMP, 'Porch Jump'), ITEMS[1]!]);
+    const undo = undoOf('Porch Jumpz');
+    const other = renameOf('Yard Weave');
+    // In one act, so the page has not drawn the first tap when the others land.
+    act(() => {
+      undo.click();
+      undo.click();
+      other.click();
+    });
+    expect(rename).toHaveBeenCalledTimes(2);
+    expect(formShown()).toBe(false);
+    expect(undo.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(undo);
+    open('Yard Weave');
+    expect(rename).toHaveBeenCalledTimes(2);
+    expect(formShown()).toBe(false);
+  });
+
+  it('not_found reads the page again', async () => {
+    await undoThen(no('not_found'));
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  const cancelForm = () => fireEvent.click(screen.getByRole('button', { name: COPY.cancel }));
+
+  it('lost, then retry: Cancel in that card’s form still loads the page', async () => {
+    const { answer } = await undoThen('lost');
+    fireEvent.click(undoOf('Porch Jumpz'));
+    await answer(no('retry'));
+    open('Porch Jump');
+    cancelForm();
+    expect(reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('lost: Cancel in another card’s form only closes it', async () => {
+    await undoThen('lost');
+    open('Yard Weave');
+    cancelForm();
+    expect(formShown()).toBe(false);
+    expect(reload).not.toHaveBeenCalled();
+  });
+
   it('🔴 after a lost answer, the same name in that card’s form is still sent', async () => {
     const { rename } = await undoThen('lost');
     const calls = rename.mock.calls.length;
@@ -378,6 +500,9 @@ describe('Undo', () => {
 
   it('stale waits for the newer name first', async () => {
     const { page } = await undoThen(no('stale'));
+    expect(screen.queryByText(COPY.undoStale)).toBeNull();
+    expect(undoOf('Porch Jumpz').getAttribute('aria-disabled')).toBe('true');
+    expect(renameOf('Yard Weave').getAttribute('aria-disabled')).toBe('true');
     page([item(JUMP, 'Porch Hop'), ITEMS[1]!]);
     noUndo();
     expect(document.activeElement?.textContent).toBe(COPY.undoStale);
