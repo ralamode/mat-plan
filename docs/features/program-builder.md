@@ -318,6 +318,13 @@ flowchart LR
       kept. The double-tap guard runs both ways: a second tap on ✕ is not an Undo, and a second tap
       on Undo is not a removal (focus goes to the restored slot's text, not its ✕). A refused
       removal puts focus on the slot it puts back.
+    - **At large text ↑ ↓ ✕ go under the slot's name, together**, and "+ Add" under the day's, when
+      they don't fit beside it, so a 320px page never scrolls sideways at 200% text. The three are
+      at least 44 CSS px wide, not `min-w-11`'s rem.
+    - **✕, Undo and "+ Add" move the rows**, so another slot's ✕, or its name at large text, can land
+      where one was: a second tap within `DOUBLE_TAP_MS` removes nothing and opens no label.
+    - **A held Enter on Add, a label's Save, ✕ or Undo acts once** (`holdRepeat`); on ↑ ↓ it keeps
+      moving the slot.
     - **A slot's label is edited by tapping its text**, focused in the same tap, with the add form's
       suggestions (one `SlotLabelField`). A label the endpoint would refuse is said on the field
       (`slotLabelSchema`, checked first), so it never costs the week.
