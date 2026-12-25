@@ -329,8 +329,11 @@ flowchart LR
     - **At large text ↑ ↓ ✕ go under the slot's name, together**, and "+ Add" under the day's, when
       they don't fit beside it, so a 320px page never scrolls sideways at 200% text. The three are
       at least 44 CSS px wide, not `min-w-11`'s rem.
-    - **✕, Undo and "+ Add" move the rows**, so another slot's ✕, or its name at large text, can land
-      where one was: a second tap within `DOUBLE_TAP_MS` removes nothing and opens no label.
+    - **✕, Undo, "+ Add" and a form's own buttons move the rows**, so another control can land where
+      one was: a second tap within `DOUBLE_TAP_MS` removes, restores, moves and opens nothing. Two
+      times are kept: ✕, Undo and a label check the last of all of these; ↑ ↓ and "+ Add" check only
+      a form's or "+ Add"'s, so they still answer a quick tap after ✕. A refused Save or Add counts
+      (its focus can scroll the page); Escape doesn't. Save and Add check nothing: a retry works.
     - **A held Enter on Add, a label's Save, ✕ or Undo acts once** (`holdRepeat`); on ↑ ↓ it keeps
       moving the slot.
     - **A slot's label is edited by tapping its text**, focused in the same tap, with the add form's

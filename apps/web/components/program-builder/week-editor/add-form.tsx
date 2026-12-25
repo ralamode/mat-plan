@@ -40,12 +40,15 @@ export function AddForm({
   week,
   onAdd,
   onCancel,
+  onTap,
 }: {
   day: Weekday;
   workouts: ProgramView['workouts'];
   week: Week;
   onAdd: (slot: Slot, days: Weekday[]) => void;
   onCancel: () => void;
+  /** Add (refused too: the page scrolls to the field) or Cancel, with its time. Not Escape. */
+  onTap: (at: number) => void;
 }) {
   const onThisDay = new Set(week[day].map((slot) => slot.workoutPublicId));
   const free = workouts.filter((w) => !onThisDay.has(w.workoutPublicId));
@@ -72,6 +75,7 @@ export function AddForm({
       aria-label={addOnLabel(day)}
       onSubmit={(event) => {
         event.preventDefault();
+        onTap(event.timeStamp);
         if (!workout) {
           setWorkoutError(WEEK_COPY.chooseWorkout);
           return focusField(document.getElementById(addWorkoutId(day)));
@@ -147,7 +151,14 @@ export function AddForm({
         daysRef={daysRef}
       />
       <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={onCancel}>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={(event) => {
+            onTap(event.timeStamp);
+            onCancel();
+          }}
+        >
           {BUILDER_COPY.cancel}
         </Button>
         <Button type="submit" className={PENDING_CLASS} aria-disabled={!workout || undefined}>

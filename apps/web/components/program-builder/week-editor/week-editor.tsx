@@ -11,10 +11,11 @@ import {
   type Weekday,
 } from '@mat-plan/shared';
 import { useRouter } from 'next/navigation';
-import { Fragment, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
+import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
+import { holdRepeat } from '@/components/weights-check/sure-grace';
 import { FOCUS_TARGET_CLASS, NAME_WRAP_CLASS } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 
@@ -66,11 +67,6 @@ const dayFullId = (day: Weekday) => `week-full-${day}`;
  */
 const CONTROL_WIDTH_CLASS = 'min-w-[44px]';
 
-/** A held Enter repeats its click on whatever takes focus next: held back. Other keys pass. */
-const holdRepeat = (event: KeyboardEvent) => {
-  if (event.repeat && event.key === 'Enter') event.preventDefault();
-};
-
 /** A slot's control, keyed by the day and the workout (a workout is on a day at most once). */
 type Control = MoveDirection | 'remove' | 'text' | 'undo';
 const controlKey = (day: Weekday, workout: string, control: Control) =>
@@ -110,7 +106,6 @@ export function WeekEditor({
     day: Weekday;
     index: number;
     slot: Slot;
-    at: number;
   } | null>(null);
   const [editing, setEditing] = useState<{
     day: Weekday;
@@ -122,9 +117,17 @@ export function WeekEditor({
   const queued = useRef<Week | null>(null);
   const controls = useRef(new Map<string, HTMLElement>());
   const addButtons = useRef(new Map<Weekday, HTMLButtonElement>());
-  // The last ✕, Undo or "+ Add": each moves the rows, so another slot's ✕ (or its name, at large
-  // text) can land where it was, and a double tap would remove that slot or open its label.
+  // The last ✕, Undo, or tap on a form or "+ Add": each moves the rows, so another slot's ✕, name or
+  // Undo can land where it was, and a double tap would act on that too.
   const lastShiftAt = useRef<number | undefined>(undefined);
+  // The last tap on a form or "+ Add" alone: ↑ ↓ and "+ Add" check this one, so they still answer a
+  // quick tap that follows a ✕.
+  const lastFormAt = useRef<number | undefined>(undefined);
+  /** A tap that opens, closes or (a refusal's scroll) moves a form. */
+  const formTapped = (at: number) => {
+    lastShiftAt.current = at;
+    lastFormAt.current = at;
+  };
   // The slot whose Undo had focus, if a refused save takes its row away.
   const lastRemoved = useRef<{ day: Weekday; workout: string } | null>(null);
   // The page's latest week, for re-basing the editor's own week when its saves are all back.
@@ -209,10 +212,11 @@ export function WeekEditor({
     commit(next, message);
   }
 
-  function move(day: Weekday, index: number, direction: MoveDirection) {
+  function move(day: Weekday, index: number, direction: MoveDirection, at: number) {
+    if (isSameTap(lastFormAt.current, at)) return;
     const slot = week[day][index]!;
-    const at = direction === 'up' ? index === 0 : index === week[day].length - 1;
-    if (at)
+    const atEnd = direction === 'up' ? index === 0 : index === week[day].length - 1;
+    if (atEnd)
       return onStatus(direction === 'up' ? EDITOR_COPY.alreadyFirst : EDITOR_COPY.alreadyLast);
     const next = moveSlot(week, day, index, direction);
     holdUnderThumb(
@@ -230,7 +234,7 @@ export function WeekEditor({
     const next = removeSlot(week, day, index);
     lastRemoved.current = { day, workout: slot.workoutPublicId };
     flushSync(() => {
-      setRemoved({ day, index, slot, at });
+      setRemoved({ day, index, slot });
       show(next, true);
     });
     commit(next, removedFromText(nameOf(slot.workoutPublicId), day));
@@ -239,8 +243,9 @@ export function WeekEditor({
 
   function undo(at: number) {
     if (!removed) return;
-    // On one line, the ✕ sat where Undo is: a double tap on ✕ is not an Undo.
-    if (isSameTap(removed.at, at)) return;
+    // On one line, the ✕ sat where Undo is: a double tap on ✕ is not an Undo. Nor is one on "+ Add",
+    // whose place Undo takes when the form opens.
+    if (isSameTap(lastShiftAt.current, at)) return;
     // Nor is a double tap on Undo a removal: the restored ✕ sits where Undo was.
     lastShiftAt.current = at;
     const { day, index, slot } = removed;
@@ -258,9 +263,10 @@ export function WeekEditor({
   }
 
   function openAdd(day: Weekday, at: number) {
+    if (isSameTap(lastFormAt.current, at)) return;
     // A full day opens no form: the tap says why, and focus stays on "+ Add" (plan §Caps).
     if (dayIsFull(week[day].length)) return onStatus(dayFullText(day));
-    lastShiftAt.current = at;
+    formTapped(at);
     flushSync(() => setOpenDay(day));
     document.getElementById(addWorkoutId(day))?.focus();
   }
@@ -420,7 +426,7 @@ export function WeekEditor({
                                       ? index === 0
                                       : index === slots.length - 1) || undefined
                                   }
-                                  onClick={() => move(day, index, direction)}
+                                  onClick={(event) => move(day, index, direction, event.timeStamp)}
                                 >
                                   <span aria-hidden>{direction === 'up' ? '↑' : '↓'}</span>
                                 </Button>
@@ -447,6 +453,7 @@ export function WeekEditor({
                               onChange={(value) => setEditing({ ...editing, value, error: null })}
                               onSave={saveLabel}
                               onCancel={cancelLabel}
+                              onTap={formTapped}
                             />
                           ) : null}
                         </li>
@@ -470,6 +477,7 @@ export function WeekEditor({
                   day={day}
                   workouts={program.workouts}
                   week={week}
+                  onTap={formTapped}
                   onCancel={() => closeAdd(day)}
                   onAdd={(slot, days) => {
                     const result = addToDays(week, slot, days);
@@ -528,6 +536,7 @@ function LabelEditor({
   onChange,
   onSave,
   onCancel,
+  onTap,
 }: {
   id: string;
   value: string;
@@ -535,6 +544,8 @@ function LabelEditor({
   onChange: (value: string) => void;
   onSave: () => void;
   onCancel: () => void;
+  /** Save, Cancel, or Enter (a phone's Go), with its time. Not Escape, which is no tap. */
+  onTap: (at: number) => void;
 }) {
   return (
     <div
@@ -547,16 +558,31 @@ function LabelEditor({
         if (event.key === 'Enter' && (event.target as HTMLElement).tagName === 'INPUT') {
           event.preventDefault();
           // The Enter that opened the field, still held, is not a Save.
-          if (!event.repeat) onSave();
+          if (event.repeat) return;
+          onTap(event.timeStamp);
+          onSave();
         }
       }}
     >
       <SlotLabelField id={id} label={value} onLabel={onChange} error={error} />
       <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={onCancel}>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={(event) => {
+            onTap(event.timeStamp);
+            onCancel();
+          }}
+        >
           {BUILDER_COPY.cancel}
         </Button>
-        <Button type="button" onClick={onSave}>
+        <Button
+          type="button"
+          onClick={(event) => {
+            onTap(event.timeStamp);
+            onSave();
+          }}
+        >
           {BUILDER_COPY.save}
         </Button>
       </div>
