@@ -16,7 +16,7 @@ import { Link2, Unlink2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { FOCUS_TARGET_CLASS, NAME_WRAP_CLASS } from '@/lib/constants';
+import { FOCUS_TARGET_CLASS, NAME_WRAP_CLASS, WRAP_BUTTON_CLASS } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 
 import {
@@ -192,7 +192,7 @@ export function ItemCard({
         'flex flex-col gap-3 rounded-lg border p-3',
         // The 4px rule takes 3px more than a plain border: the padding gives them back, so the
         // fields do not shift sideways on a link.
-        label && 'border-l-primary border-l-4 pl-[9px]',
+        label && 'border-l-primary border-l-4 pl-[calc(0.75rem-3px)]',
       )}
     >
       <div className="flex flex-wrap items-baseline gap-x-2">
@@ -325,7 +325,7 @@ export function ItemCard({
                 ref={(node) => controlRef('link', node)}
                 type="button"
                 variant="ghost"
-                className="min-w-11"
+                className={`max-w-full min-w-11 text-left ${WRAP_BUTTON_CLASS}`}
                 aria-label={linkLabel(linkText(link), item.itemName, link.next)}
                 onKeyDown={(event) => {
                   if (event.repeat && event.key === 'Enter') event.preventDefault();
