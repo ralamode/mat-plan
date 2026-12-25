@@ -146,7 +146,7 @@ export function AddForm({
         daysError={error}
         daysRef={daysRef}
       />
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>
           {BUILDER_COPY.cancel}
         </Button>

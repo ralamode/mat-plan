@@ -44,6 +44,7 @@ import {
   whichLabel,
 } from '../components/program-builder/move-copy';
 import { PREVIEW_PROGRAM_VIEWS, previewHref } from '../app/design/program/preview-registry';
+import { MIN_TAP_TARGET_PX } from '../lib/constants';
 import { PROGRAMS_PATH } from '../lib/program-routes';
 import {
   expectLinkTargets,
@@ -53,8 +54,10 @@ import {
 } from './a11y-checks';
 import {
   DESKTOP_VIEWPORT,
+  expectDoubleText,
   expectNoHorizontalOverflow,
   NARROW_VIEWPORT,
+  setDoubleText,
   settleAnimations,
 } from './contexts';
 import { openPrograms } from './steps';
@@ -673,6 +676,60 @@ test('a save that asks about two far weights fits at 320px and at 200% text (chu
   await expectNoHorizontalOverflow(page, 'far-weight notes at 360px with 200% text');
 });
 
+test("the week's controls fit at 320px and at 200% text, with a form open too", async ({
+  page,
+}) => {
+  const fixture = 'athlete-weekdays';
+  await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
+  const week = page.getByRole('region', { name: BUILDER_COPY.week, exact: true });
+  const slot = week.getByRole('listitem').first();
+  const name = slot.getByRole('button', { name: new RegExp(`^${WEEK_COPY.editLabel}`) });
+  // By position: ↑ ↓ ✕ are the slot's other three buttons while its label is closed.
+  const controls = [1, 2, 3].map((n) => slot.getByRole('button').nth(n));
+
+  await resizeTo(page, { width: 320, height: 640 });
+  for (const doubled of [false, true]) {
+    const state = `the week at 320px${doubled ? ' with 200% text' : ''}`;
+    if (doubled) {
+      await setDoubleText(page);
+      await expect(() => expectDoubleText(page)).toPass({ timeout: 5_000 });
+      await settleAnimations(page);
+    }
+    await expectNoHorizontalOverflow(page, state);
+    const column = (await week.boundingBox())!;
+    const text = (await name.boundingBox())!;
+    for (const control of controls) {
+      const box = (await control.boundingBox())!;
+      expect(box.width, `${state}: 44px wide`).toBeGreaterThanOrEqual(MIN_TAP_TARGET_PX);
+      expect(box.x + box.width, `${state}: inside the column`).toBeLessThanOrEqual(
+        column.x + column.width + 0.5,
+      );
+      // Beside the name at normal text; under it, and touching it, at 200%.
+      if (doubled) expect(box.y, `${state}: under the name`).toBeCloseTo(text.y + text.height, 0);
+      else expect(box.x, `${state}: beside the name`).toBeGreaterThanOrEqual(text.x + text.width);
+    }
+  }
+
+  // Both small forms, still at 200%. Their buttons are held to the right, so a pair too wide spills
+  // out on the left, where the page's own overflow check cannot see it.
+  await name.click();
+  await week.getByRole('button', { name: addOnLabel(1), exact: true }).click();
+  await settleAnimations(page);
+  await expectNoHorizontalOverflow(page, 'the week at 320px with 200% text and both forms open');
+  const cancels = await week.getByRole('button', { name: BUILDER_COPY.cancel, exact: true }).all();
+  expect(cancels, 'the label editor and the add form are open').toHaveLength(2);
+  for (const cancel of cancels) {
+    const spill = await cancel.evaluate((button) => {
+      const form = button.parentElement!.parentElement!;
+      const { borderLeftWidth, paddingLeft } = getComputedStyle(form);
+      const inner =
+        form.getBoundingClientRect().left + parseFloat(borderLeftWidth) + parseFloat(paddingLeft);
+      return inner - button.getBoundingClientRect().left;
+    });
+    expect(spill, 'Cancel starts inside its form’s padding').toBeLessThanOrEqual(0.5);
+  }
+});
+
 test('the weights Put on asks about fit at 320px and at 200% text (chunk 9 plan P9)', async ({
   page,
 }) => {
@@ -705,10 +762,6 @@ test('the weights Put on asks about fit at 320px and at 200% text (chunk 9 plan 
   await expectNoAxeViolations(page, 'the weight check');
   await expectTapTargets(page, 'the weight check at 320px');
 
-  // The page under the sheet, not the sheet: at 200% text the week's ↑ ↓ ✕ run past a 320px screen,
-  // and a phone then lays the whole document out 352px wide, this fixed sheet included (tech debt:
-  // "The week's buttons run past a 320px screen at 200% text"). Clipped, so this measures the sheet.
-  await page.locator('main').evaluate((main) => (main.style.overflowX = 'clip'));
   // The longest the data allows, which no fixture holds, written into the page: a 40-character name
   // with nowhere to break, a second athlete, a 60-character workout and fifteen weights.
   await farRow.evaluate((row) => {

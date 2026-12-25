@@ -753,7 +753,8 @@ export const LIFE_COPY = {
  * The ring on an element focused by script, never by Tab (the program builder's headings, the
  * athlete switcher, and a refusal or line a form arrived with, `td-unhydrated-refusal.md` D4). With
  * `tabIndex={-1}` at the use site. The day page's rows hand focus to a real
- * control instead since V1-24 3b-life, except a set the program cuts: the exercise's name takes it.
+ * control instead since V1-24 3b-life, except when a refresh takes the control away under focus: the
+ * exercise's name takes it (day-page.md invariant 24).
  */
 export const FOCUS_TARGET_CLASS = 'focus-visible:ring-ring outline-none focus-visible:ring-3';
 

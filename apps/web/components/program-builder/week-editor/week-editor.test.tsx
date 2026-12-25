@@ -237,6 +237,82 @@ describe('the week editor (FAM-1 10)', () => {
     expect(document.activeElement?.textContent).toContain('Heavy B');
   });
 
+  it('a held Enter never opens the add form again after a successful add', () => {
+    page();
+    fireEvent.click(screen.getByRole('button', { name: addOnLabel(1) }));
+    const form = screen.getByRole('form', { name: addOnLabel(1) });
+    fireEvent.change(within(form).getByLabelText(WEEK_COPY.workout), {
+      target: { value: HEAVY_B },
+    });
+    fireEvent.submit(form);
+    const add = screen.getByRole('button', { name: addOnLabel(1) });
+    expect(document.activeElement).toBe(add);
+    // A prevented keydown is a click the browser never makes. A fresh Enter still opens the form.
+    expect(fireEvent.keyDown(add, { key: 'Enter', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(add, { key: 'Enter' })).toBe(true);
+  });
+
+  it('a held Enter opens a label and leaves it open; held from Save, it does not open it again', () => {
+    const { all } = page();
+    const text = within(day(6)).getAllByRole('button', {
+      name: new RegExp(`^${WEEK_COPY.editLabel}`),
+    })[1]!;
+    expect(fireEvent.keyDown(text, { key: 'Enter' })).toBe(true);
+    fireEvent.click(text);
+    const field = within(day(6)).getByLabelText(/^Label/);
+    // Still held in the field: neither a Save nor a form's own submit.
+    expect(fireEvent.keyDown(field, { key: 'Enter', repeat: true })).toBe(false);
+    expect(field.isConnected).toBe(true);
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(field.isConnected).toBe(false);
+    expect(document.activeElement).toBe(text);
+    expect(fireEvent.keyDown(text, { key: 'Enter', repeat: true })).toBe(false);
+    expect(all.saveWeek).not.toHaveBeenCalled();
+  });
+
+  it('a double tap on + Add or ✕ never removes the workout that lands under it', async () => {
+    const { all } = page();
+    const clock = tapClock();
+    const cross = (name: string) => screen.getByRole('button', { name: removeFromLabel(name, 6) });
+
+    clock.tap(screen.getByRole('button', { name: addOnLabel(6) }));
+    clock.again(cross('Morning habits'));
+    expect(slotNames(6)).toEqual(SATURDAY);
+    expect(all.saveWeek).not.toHaveBeenCalled();
+    // Removing the second workout takes the first's Undo row away, and the third moves up.
+    clock.tap(cross('Morning habits'));
+    clock.tap(cross('Heavy B'));
+    clock.again(cross('Conditioning'));
+    expect(slotNames(6)).toEqual([WEEK_COPY.undo, 'EveningConditioning']);
+    // A new tap still removes.
+    clock.tap(cross('Conditioning'));
+    expect(slotNames(6)).toEqual([WEEK_COPY.undo]);
+    await waitFor(() => expect(all.saveWeek).toHaveBeenCalledTimes(2));
+  });
+
+  it('a double tap on ✕, Undo or + Add never opens the label that lands under it', () => {
+    page();
+    const clock = tapClock();
+    const text = (index: number) =>
+      within(day(6)).getAllByRole('button', { name: new RegExp(`^${WEEK_COPY.editLabel}`) })[
+        index
+      ]!;
+    const field = () => within(day(6)).queryByLabelText(/^Label/);
+
+    clock.tap(screen.getByRole('button', { name: removeFromLabel('Heavy B', 6) }));
+    clock.again(text(1));
+    expect(field()).toBeNull();
+    clock.tap(screen.getByRole('button', { name: undoLabel('Heavy B', 6) }));
+    clock.again(text(1));
+    expect(field()).toBeNull();
+    clock.tap(screen.getByRole('button', { name: addOnLabel(6) }));
+    clock.again(text(0));
+    // The add form is open and has a label of its own: the slot's is what must not be.
+    expect(text(0).getAttribute('aria-expanded')).toBe('false');
+    clock.tap(text(0));
+    expect(text(0).getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('Enter in the label editor saves the label, and a phone’s key says so', async () => {
     const { all } = page();
     fireEvent.click(
