@@ -1,6 +1,6 @@
 # ADR 0007 — The scheduling model
 
-**Status:** **Accepted** with Amendments 1 and 2, signed by the maintainer by merging PR #402 (2026-11-14); **Amendment 3** proposed by the FAM-1 plan (d2) and signed by merging it; **Amendment 4** signed by the maintainer on 2026-11-16; **Amendment 5** decided by the maintainer on 2026-11-18; **Amendment 6** proposed by BETA1-G1 chunk 0 and signed by the maintainer by merging PR #866 (2026-12-01); **Amendment 7** proposed by BETA1-G2 chunk F0 and signed by the maintainer by merging PR #1206 (2026-12-24); **Amendment 8** proposed by the BETA1-G2 spec's Delta 2 in PR #PRNUM, signed by the maintainer's merge of it ·
+**Status:** **Accepted** with Amendments 1 and 2, signed by the maintainer by merging PR #402 (2026-11-14); **Amendment 3** proposed by the FAM-1 plan (d2) and signed by merging it; **Amendment 4** signed by the maintainer on 2026-11-16; **Amendment 5** decided by the maintainer on 2026-11-18; **Amendment 6** proposed by BETA1-G1 chunk 0 and signed by the maintainer by merging PR #866 (2026-12-01); **Amendment 7** proposed by BETA1-G2 chunk F0 and signed by the maintainer by merging PR #1206 (2026-12-24); **Amendment 8** proposed by the BETA1-G2 spec's Delta 2 in PR #1265, signed by the maintainer's merge of it ·
 **Date:** 2026-10-07, amended 2026-11-13, 2026-11-14, 2026-11-15, 2026-11-16, 2026-11-18, 2026-11-30, 2026-12-23 and 2026-12-24 · **Scope:** Beta 0's last milestone (FAM-1) and later ·
 **Continues:** [ADR 0005](./0005-programming-model.md), whose "What this does not settle" is this
 document's charter · **Relates:** [ADR 0002](./0002-calisthenics-ramp-targets.md) (the one
@@ -858,7 +858,7 @@ earning nothing and an empty save asking first, change no outcome this record de
 
 **Signature.**
 
-_Proposed by PR #PRNUM; signed by the maintainer by merging it._
+_Proposed by PR #1265; signed by the maintainer by merging it._
 
 ### Signature
 
