@@ -471,6 +471,38 @@ describe('focus when a button on a set’s status line goes', () => {
     expect(status()).toBe(savedAs(41));
   });
 
+  it('the ✕, its own save refused as out of date: only the refusal is said', async () => {
+    const { hold } = mountHeld(yesterdayHalfDone, undefined, { change: true });
+    hold.refuse = 'not_found';
+    type('40');
+    const gate = (hold.gate = held());
+    await save();
+    act(() => cancel().focus());
+    later();
+    await gate.resolve();
+    expect(cancel()).toBeNull();
+    expect(reload()).not.toBeNull();
+    onName();
+    expect(status()).toBe('');
+  });
+
+  it('Reload, taken away by this phone’s own earlier un-tick: nothing is said again', async () => {
+    const { control, hold } = mountHeld(yesterdayHalfDone, undefined, { change: true });
+    later();
+    await save();
+    hold.refuse = 'not_found';
+    later();
+    await save();
+    act(() => reload().focus());
+    later();
+    const before = status();
+    await act(async () => control.setPlan(readWith(control.plan, HEAVY, BENCH, 1, null)));
+    expect(reload()).toBeNull();
+    onName();
+    expect(status()).toBe(before);
+    expect(before).not.toBe(DAY_COPY.announce.unticked(NAME));
+  });
+
   it('a message leaving beside the ✕: the ✕ is the same button, still focused', async () => {
     const { control, hold } = mountHeld(yesterdayHalfDone, undefined, { change: true });
     hold.refuse = 'retry';

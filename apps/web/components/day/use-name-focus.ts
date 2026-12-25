@@ -97,7 +97,7 @@ export function useControlGone(
           if (logged) say(announce.savedAs(now.name, spokenValues(logged)));
         } else if (control === 'change') {
           if (!logged) say(announce.unticked(now.name));
-        } else if (now.r.error || now.change.saving || now.change.line) {
+        } else if (now.r.error || now.change.line) {
           return;
         } else if (!logged) {
           if (before.r.logged) say(announce.unticked(now.name));
