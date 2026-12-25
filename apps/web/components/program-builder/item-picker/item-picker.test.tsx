@@ -25,7 +25,7 @@ import { householdPickerOptions, pickerOptions } from '@/app/design/program/pick
 import { CUSTOM_OPEN_AT_MOST } from '@/lib/movements/browse-view';
 import type { MovementOptionDTO } from '@/lib/movements/movement-option';
 import { MOVEMENT_PICKER_COPY } from '@/lib/movements/movement-picker-copy';
-import { expandBrowse } from '@/test/movement-picker-fixtures';
+import { expandBrowse, stubSheetHistory, unmountSheet } from '@/test/movement-picker-fixtures';
 
 import {
   addedText,
@@ -47,6 +47,7 @@ import {
   TRACKING_TYPE_EXAMPLES,
   workoutFullText,
 } from '../builder-text';
+import { manualFrames } from '../test-frames';
 import { tapAt, tapClock } from '../test-taps';
 import { SHEET_COPY } from '@/components/ui/sheet';
 import { WorkoutEditorScreen } from '../workout-editor-screen';
@@ -54,10 +55,7 @@ import { WorkoutEditorScreen } from '../workout-editor-screen';
 afterEach(cleanup);
 beforeEach(() => {
   push.mockReset();
-  // The sheet pops its history entry on close; in jsdom that popstate lands in the NEXT test and
-  // closes its sheet (sheet.test.tsx stubs it the same way).
-  window.history.replaceState(null, '');
-  vi.spyOn(window.history, 'back').mockImplementation(() => {});
+  stubSheetHistory();
 });
 
 const NEW_ID = '00000000-0000-7000-8000-000000009001';
@@ -132,8 +130,11 @@ const opener = () =>
   [...document.querySelectorAll('button')].find(
     (button) => button.textContent === ITEM_PICKER_COPY.open,
   )!;
-/** Opens the sheet as a person does: the browse tree's groups as they start. */
-const openSheet = () => fireEvent.click(opener());
+/** Opens a shut sheet as a person does: the browse tree's groups as they start. */
+const openSheet = () => {
+  expect(document.querySelector('[role="dialog"]'), 'the sheet was open before the tap').toBeNull();
+  fireEvent.click(opener());
+};
 /**
  * Opens the picker with every browse group open (CAT-3 B3): most tests here are about the
  * selection, not the tree (movement-picker's own suite covers that). Over `shortList` every group
@@ -589,6 +590,39 @@ describe('the item picker (FAM-1 9)', () => {
     );
   });
 
+  it('a second tap past the limit clears the message before the next frame, so it is said again', async () => {
+    const full = {
+      ...heavyADraft,
+      items: Array.from({ length: MAX_WORKOUT_ITEMS - 1 }, (_, i) => ({
+        ...heavyADraft.items[4]!,
+        prescriptionClientId: `00000000-0000-7000-8000-0000000${String(1000 + i)}`,
+      })),
+    };
+    editor({}, full);
+    openPicker();
+    fireEvent.click(row('Sprawls'));
+    const nextFrame = manualFrames();
+    try {
+      const said = () => within(sheet()).getAllByRole('status')[0]!.textContent;
+      const pushUps = row('Push-ups');
+      fireEvent.click(pushUps);
+      nextFrame();
+      expect(said()).toBe(capText(MAX_WORKOUT_ITEMS));
+      // Outside `act`, which would render every update itself, so this sees React's own timing: the
+      // clear must be on the page within the tap's microtasks, with no frame run.
+      vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
+      pushUps.click();
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+      expect(said()).not.toBe(capText(MAX_WORKOUT_ITEMS));
+      vi.unstubAllGlobals();
+      nextFrame();
+      expect(said()).toBe(capText(MAX_WORKOUT_ITEMS));
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
+
   it('no match: the hint says how to make it, and the create button names the text', () => {
     editor();
     openPicker();
@@ -723,10 +757,14 @@ describe('the item picker (FAM-1 9)', () => {
   });
 
   describe('after the second pass', () => {
-    const openForm = (typed = 'Bear crawl') => {
-      openPicker();
+    /** The new-item form, from the open sheet's search. */
+    const formFor = (typed: string) => {
       search(typed);
       fireEvent.click(within(sheet()).getByRole('button', { name: newItemLabel(typed) }));
+    };
+    const openForm = (typed = 'Bear crawl') => {
+      openPicker();
+      formFor(typed);
     };
     const statusRegion = () => within(sheet()).getAllByRole('status')[0]!;
 
@@ -1077,7 +1115,7 @@ describe('the item picker (FAM-1 9)', () => {
       editor({}, almost);
       openPicker();
       fireEvent.click(row('Sprawls'));
-      openForm();
+      formFor('Bear crawl');
       typeReps();
       pressCreate();
       await waitFor(() =>
@@ -1249,6 +1287,29 @@ describe('the item picker (FAM-1 9)', () => {
       );
     });
 
+    it('Create tapped again before the failure’s frame: the old failure does not come back', async () => {
+      const newItem = vi
+        .fn()
+        .mockResolvedValueOnce({ ok: false, reason: PROGRAM_REFUSAL.retry })
+        .mockImplementationOnce(() => new Promise(() => {}));
+      editor({ newItem });
+      openForm();
+      typeReps();
+      const button = within(sheet()).getByRole('button', { name: ITEM_PICKER_COPY.create });
+      const nextFrame = manualFrames();
+      try {
+        fireEvent.click(button);
+        expect(button.textContent).not.toBe(ITEM_PICKER_COPY.create);
+        await waitFor(() => expect(button.textContent).toBe(ITEM_PICKER_COPY.create));
+        fireEvent.click(button);
+        expect(newItem).toHaveBeenCalledTimes(2);
+        nextFrame();
+        expect(within(sheet()).queryAllByText(ITEM_PICKER_COPY.failed)).toHaveLength(0);
+      } finally {
+        vi.restoreAllMocks();
+      }
+    });
+
     it('a create answered after Escape ticks nothing in the closed sheet', async () => {
       let answer!: (value: unknown) => void;
       editor({ newItem: vi.fn(() => new Promise((resolve) => (answer = resolve))) as never });
@@ -1401,7 +1462,7 @@ describe('the household’s item cap (FAM-1 7b-ii, plan §Caps)', () => {
     editor({}, newWorkoutEmpty, atCap);
     openSheet();
     expect(within(sheet()).getByText(ITEM_PICKER_COPY.householdFull)).toBeTruthy();
-    cleanup();
+    unmountSheet();
     editor({}, newWorkoutEmpty, atCap.slice(0, -1));
     openSheet();
     expect(within(sheet()).queryByText(ITEM_PICKER_COPY.householdFull)).toBeNull();
@@ -1424,7 +1485,7 @@ describe('the household’s item cap (FAM-1 7b-ii, plan §Caps)', () => {
       ITEM_PICKER_COPY.householdFull,
     ]);
     // One item under the cap: the usual words, and nothing extra on the button.
-    cleanup();
+    unmountSheet();
     editor({}, newWorkoutEmpty, atCap.slice(0, -1));
     openSheet();
     search('zzzzz');

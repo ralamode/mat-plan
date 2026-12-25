@@ -610,29 +610,63 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
 
 ### The page's `<title>` briefly disappears after a Server Action's re-render (added 2026-11-26, from #830's e2e retry)
 
-- **What & why it's debt:** in #830's retry (run 45895755653), axe reported `document-title` at the
-  `log-bodyweight.spec.ts` scan "the logged practice row at 360px", right after a practice Change.
-  axe reads `document.title`, so the page really had no title at that moment. **Not reproduced
-  since** (investigated 2026-11-30, lane S), and the mechanism is still unknown.
-- **What is known:**
-  - **Where the title lives.** On first load the day page's title is streamed into `<body>` (Next's
-    streaming metadata). The first Server Action re-render moves it into `<head>`.
-  - **Eight local probes saw no gap.** A `MutationObserver` on the whole document saw the old title
-    leave and the new one arrive in the same commit every time. The conditions: a normal run; a slow
-    download (3 KB/s); the CPU throttled 20×; `generateMetadata` delayed 1.5 s; and an
-    **unrecognized Server Action**. That last one is what the same CI run's server logged ("Failed to
-    find Server Action"). It shows `error.tsx`, but the title stays.
-  - **Seen once in 200 CI runs** (2026-11-25 to 2026-11-30), with the same Next (16.4.6) and React
-    (19.3.1) as today.
-  - ⚠️ **The trace overstated it.** Playwright's trace snapshots never show a `<title>` that sits in
-    `<body>`. So the trace shows no title until it reaches `<head>`, about 370 to 425 ms after the
-    action, and the "gap" read from the trace was partly that artifact. The axe failure was not.
-- **What would catch the cause:** `expectNoAxeViolations` (`e2e/a11y-checks.ts`) now prints a
-  diagnostic when axe reports `document-title`: where each `<title>` sits, what `document.title`
-  reads, and the `<title>`/`<meta>`/`<link>` changes since that document's first scan. It asserts
-  nothing and swallows its own errors (`e2e/a11y-title-diagnostics.spec.ts`). **The next occurrence's
-  CI log names the cause; fix it then.**
-- **Impact:** low. The spec waits for the title before its scan.
+- **What & why it's debt:** after a save, the page can have no title for about 300 ms. It is a race,
+  so it is intermittent, and it is **Next's, with React's timing, not our code** (cause found
+  2026-12-24). When the e2e axe scan lands in the gap it fails on `document-title`. Seen on CI in run
+  45895755653 (`log-bodyweight.spec.ts`, whose scan now waits for the title first) and run
+  51652497728 (`clear-day.spec.ts`).
+- **The cause** (Next 16.5.2):
+  1. Next gives the page's metadata a new React key on every response (`getFlightMetadataKey` in
+     `dist/server/app-render/app-render.js`: the request's id plus `m`). So every re-render unmounts
+     the old `<title>`, `<meta>` and `<link>` tags and mounts a new set.
+  2. The new set sits in a Suspense boundary with no fallback (`dist/lib/metadata/metadata.js`). If
+     it isn't ready when React commits, nothing takes its place.
+  3. React shows a late boundary no sooner than 300 ms after the last fallback, so the gap lasts
+     about 300 ms.
+- **The evidence:** a bare Next app with none of our code, counting re-renders that lost the title:
+
+  | Bare app                                                            | Title lost |
+  | ------------------------------------------------------------------- | ---------- |
+  | Next 16.5.2                                                         | 10 of 400  |
+  | Next 16.5.2, patched to a constant key                              | 0 of 400   |
+  | Next 16.5.2, `htmlLimitedBots: /.*/` (the metadata is not streamed) | 0 of 400   |
+  | Next 16.6.0-canary.34 (the newest on 2026-12-24)                    | 18 of 640  |
+
+  In this app, one run each: the command below failed 2 of 21 tests on stock Next, both on
+  `document-title`, and none of 21 with the constant key or with the setting.
+
+  ```bash
+  pnpm e2e:local e2e/program-builder.a11y.spec.ts --project=a11y --repeat-each=5 -g "Copy dialog|Move back|move"
+  ```
+
+  **Not explained:** metadata delayed on purpose (50 to 500 ms) rarely or never lost the title. The
+  2026-11-30 probes, one of which delayed it 1.5 s, saw no gap either.
+
+- **`htmlLimitedBots: /.*/` was measured and declined** (2026-12-24). It closes the gap, but the page
+  then sends nothing until its title is ready, and the day page's title comes from the same reads as
+  its content. On a fresh load the day page's skeleton showed later (phone profile, production
+  build, 12 paired runs, median differences):
+
+  | Database                             | Skeleton                | Content       |
+  | ------------------------------------ | ----------------------- | ------------- |
+  | Local                                | 92 ms later (11 of 12)  | 219 ms sooner |
+  | 10 ms away (assumed, not production) | 296 ms later (12 of 12) | 112 ms sooner |
+
+  With the network and CPU throttled the medians moved by 20 ms at most, but the browser's simulated
+  latency hides part of the server's time. A tap from the picker showed no difference beyond noise.
+
+- **Not patching Next's key either:** the patch would edit a built file of Next's and need redoing on
+  every upgrade.
+- **What to do:** at each Next upgrade, check whether `getFlightMetadataKey` still builds its key from
+  the request's id, and run the command above. **Last checked: 16.5.2, and 16.6.0-canary.34 for the
+  bare app; both have the fault.** When it is gone upstream, close this entry. Until then an e2e
+  failure on `document-title` whose diagnostic (`e2e/a11y-checks.ts`) shows the tags leaving and
+  coming back is this fault; a title that never comes back is not. Don't read the gap off a
+  Playwright trace: its snapshots never show a `<title>` that sits in `<body>`, where the first load
+  puts it.
+- **Impact:** low. No page content moves. In almost every gap in the bare app, Next's route announcer
+  spoke the `<h1>` and then the title, so on the day page a save may be followed by the athlete's
+  name and then the day. That was read from the announcer's text, not heard with a screen reader.
 - **Severity:** low.
 
 ### After Clear on the Life row, the old editor stays on screen until the new form arrives (added 2026-11-26, from #830's e2e diagnosis) — ✅ CLOSED 2026-11-29

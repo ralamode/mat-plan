@@ -21,6 +21,7 @@ import {
   E2E_SESSION_BYPASS_USER,
   ENTRY_STATUS,
   METRIC_KEYS,
+  movementSlug,
   newId,
   PROFILE_KIND,
   PROFILE_KIND_LABELS,
@@ -63,6 +64,7 @@ import {
   dayLineText,
   AMEND_WEIGHT_FIELD,
 } from '../e2e/steps';
+import { RENAME_COPY } from '../app/settings/movements/rename-copy';
 import { captureScreenshot, routeSlug } from './capture';
 import { DAY_COPY, EXTRA_COPY, PROGRAM_COPY } from '../components/day/day-copy';
 import { ONBOARDING_COPY } from '../components/onboarding/onboarding-copy';
@@ -348,6 +350,20 @@ const STATES = {
   // BETA1-G1 3a L2-3 — the same note on Change: today's weight changed to one far from the weigh-in
   // two days back, then ✓; the note shows under Change's field.
   'bodyweight-change-far-note': seedWeightChange,
+  // The earlier weigh-in 400 days back, so its date carries the year: under "Last time" and in the far
+  // note; then in the change line, folded and opened.
+  'bodyweight-far-note-year': (dbUrl: string) =>
+    seedWeighIns(dbUrl, [{ daysAgo: 400, value: '70.9' }]),
+  'bodyweight-change-year': (dbUrl: string) =>
+    seedWeighIns(dbUrl, [
+      { daysAgo: 400, value: '70.9' },
+      { daysAgo: 0, value: '83.3' },
+    ]),
+  'bodyweight-change-open-year': (dbUrl: string) =>
+    seedWeighIns(dbUrl, [
+      { daysAgo: 400, value: '70.9' },
+      { daysAgo: 0, value: '83.3' },
+    ]),
   // V1-24 3b-bw — the editor with its field emptied (the ✓ named Clear), and the row after the clear.
   // Interaction states on top of the already-logged fixture.
   'bodyweight-clear-armed': seedAlreadyLogged,
@@ -501,6 +517,14 @@ const STATES = {
   'unhydrated-restore-failed': seedArchivedAthlete,
   // The setup screen after a save that failed: the message below Create (see INTERACTIONS).
   'setup-save-failed': null,
+  // The same failure met while typing the name: the line under the field (see INTERACTIONS).
+  'setup-save-failed-typing': null,
+  // MOV-1 — the rename screen with three items it has something to say about: the list as it arrives, the open form,
+  // a refused name, and the line with Undo after a save (see INTERACTIONS).
+  'items-list': seedOwnItems,
+  'items-form': seedOwnItems,
+  'items-refused': seedOwnItems,
+  'items-saved': seedOwnItems,
 } as const;
 type StateName = keyof typeof STATES;
 
@@ -572,6 +596,15 @@ async function openItemPicker(page: Page) {
     }
   }
 }
+/** MOV-1: the seeded item the captures rename, its corrected name, and a library name it cannot take. */
+const OWN_ITEM = 'Porch Jumpz';
+const OWN_ITEM_FIXED = 'Porch Jump';
+const LIBRARY_ITEM = 'Squat jump';
+async function openRename(page: Page) {
+  await page.getByRole('button', { name: RENAME_COPY.renameFor(OWN_ITEM), exact: true }).click();
+  await page.getByLabel(RENAME_COPY.field, { exact: true }).waitFor();
+}
+
 /** CAT-3 B2-ii: open the workout editor's item picker, then its filter panel. */
 async function openPickerFilters(page: Page) {
   await openItemPicker(page);
@@ -658,6 +691,36 @@ async function holdLastSetTick(page: Page, state = 'day-set-saving') {
 }
 
 const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = {
+  'items-form': async (page) => {
+    await openRename(page);
+  },
+  'items-refused': async (page) => {
+    await openRename(page);
+    await page.getByLabel(RENAME_COPY.field, { exact: true }).fill(LIBRARY_ITEM);
+    await page.getByRole('button', { name: RENAME_COPY.save, exact: true }).click();
+    await page
+      .getByText(RENAME_COPY.catalogName(LIBRARY_ITEM, OWN_ITEM), { exact: true })
+      .waitFor();
+  },
+  'items-saved': async (page) => {
+    // The widths share one database, so a later one finds the item renamed: put it back first.
+    const renamed = page.getByRole('button', {
+      name: RENAME_COPY.renameFor(OWN_ITEM_FIXED),
+      exact: true,
+    });
+    if ((await renamed.count()) > 0) {
+      await renamed.click();
+      await page.getByLabel(RENAME_COPY.field, { exact: true }).fill(OWN_ITEM);
+      await page.getByRole('button', { name: RENAME_COPY.save, exact: true }).click();
+      await page
+        .getByRole('button', { name: RENAME_COPY.undoFor(OWN_ITEM_FIXED), exact: true })
+        .waitFor();
+    }
+    await openRename(page);
+    await page.getByLabel(RENAME_COPY.field, { exact: true }).fill(OWN_ITEM_FIXED);
+    await page.getByRole('button', { name: RENAME_COPY.save, exact: true }).click();
+    await page.getByRole('button', { name: RENAME_COPY.undoFor(OWN_ITEM), exact: true }).waitFor();
+  },
   // PROF-1 a-r. Whitespace-only rather than empty: `required` stops a blank submit in the browser, so
   // an empty field would never reach the server's refusal — which is the state being captured.
   /**
@@ -1339,6 +1402,21 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await page.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel, exact: true }).click();
     await page.getByRole('group', { name: /^Check the number/ }).waitFor();
   },
+  'bodyweight-far-note-year': async (page) => {
+    const section = page.getByRole('region', { name: BODYWEIGHT_COPY.heading });
+    await section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true }).fill('83.3');
+    await section.getByRole('button', { name: BODYWEIGHT_COPY.logLabel }).click();
+    await section.getByRole('group', { name: /from the \w+ \d+, \d{4} weigh-in/ }).waitFor();
+  },
+  'bodyweight-change-year': async (page) => {
+    const section = page.getByRole('region', { name: BODYWEIGHT_COPY.heading });
+    await section.getByRole('heading').getByRole('button', { expanded: false }).waitFor();
+  },
+  'bodyweight-change-open-year': async (page) => {
+    await openBodyweight(page);
+    const section = page.getByRole('region', { name: BODYWEIGHT_COPY.heading });
+    await section.getByText(/^Since \w+ \d+, \d{4}: /).waitFor();
+  },
   /**
    * The setup screen's failed save, from `/design/program?screen=setup&fixture=setup-created&fail=next`:
    * tick the statement, then Create, whose one armed write answers `retry`.
@@ -1347,6 +1425,20 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await page.getByRole('checkbox').check();
     await page.getByRole('button', { name: ONBOARDING_COPY.setup.create, exact: true }).click();
     await page.getByText(ONBOARDING_COPY.setup.retry, { exact: true }).waitFor();
+  },
+  /**
+   * As above, but typing in the name when the answer arrives. One script step, because the preview's
+   * fake answers at once: the line under the name shows, and focus stays in the field.
+   */
+  'setup-save-failed-typing': async (page) => {
+    await page.getByRole('checkbox').check();
+    await page.evaluate(() => {
+      const form = document.querySelector('main form')!;
+      form.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+      form.querySelector<HTMLInputElement>('input[type="text"]')!.focus();
+      document.execCommand('insertText', false, 's');
+    });
+    await page.getByText(ONBOARDING_COPY.setup.retryAtName, { exact: true }).waitFor();
   },
 };
 
@@ -1535,6 +1627,34 @@ async function seedHouseholdAtCap(dbUrl: string): Promise<void> {
         kind: PROFILE_KIND.kid,
       })),
     );
+  } finally {
+    await pool.end();
+  }
+}
+
+/** MOV-1 — three items the group typed: a misspelling, a library movement's name, and the longest. */
+async function seedOwnItems(dbUrl: string): Promise<void> {
+  assertDbTargetAllowed(dbUrl, false);
+  const pool = createDbPool(dbUrl);
+  const db = createDb(pool);
+  try {
+    const [household] = await db
+      .select({ id: schema.profiles.householdId })
+      .from(schema.profiles)
+      .where(eq(schema.profiles.publicId, SEED_PROFILE_PUBLIC_ID))
+      .limit(1);
+    if (!household?.id) throw new Error('seeded profile has no household — did db:seed run?');
+    const householdId = household.id;
+    const names = [
+      OWN_ITEM,
+      'Squat jumps',
+      'Slow Step Over With A Long Reach '.repeat(4).slice(0, 100).trim(),
+    ];
+    await db
+      .insert(schema.movements)
+      .values(
+        names.map((name) => ({ householdId, publicId: newId(), name, slug: movementSlug(name) })),
+      );
   } finally {
     await pool.end();
   }

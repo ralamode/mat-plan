@@ -26,6 +26,7 @@ import {
   movementIsAvailableTo,
   workoutIsLive,
 } from '../../writers/ownership';
+import { shownItemName } from '../shown-item-name';
 import { rowDayOpen } from './day-window';
 import { heldEntriesOnDay, heldSlotKey } from './held-row';
 import {
@@ -96,6 +97,8 @@ type Movement = {
   publicId: string;
   name: string;
   trackingType: TrackingType;
+  /** The name of the household's OWN item; `null` for a library movement (`shownItemName`). */
+  ownName: string | null;
   /** C32: the library's label for a GLOBAL movement whose entry carries one; absent otherwise. */
   supervision?: Supervision;
 };
@@ -575,6 +578,7 @@ async function availableMovements(
     found.set(r.id, {
       publicId: r.publicId,
       name: r.name,
+      ownName: r.householdId === null ? null : r.name,
       trackingType: trackingTypeSchema.parse(r.trackingType),
       ...(supervision ? { supervision } : {}),
     });
@@ -810,7 +814,7 @@ function dayWorkout(
     items.push({
       prescriptionPublicId: null,
       itemPublicId: movement.publicId,
-      name: first.movementName ?? movement.name,
+      name: shownItemName(movement.ownName, first.movementName) ?? movement.name,
       trackingType: movement.trackingType,
       // C32: it follows the MOVEMENT, so a removed prescription's item carries it too.
       ...supervisionOf(movement),

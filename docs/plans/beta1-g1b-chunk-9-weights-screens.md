@@ -429,7 +429,8 @@ shows a note. It sits full width below the card's fields, where refusals render
 
 - **What it says:** "Check the number: 200 lb is far above:" once, then a list with a line per
   athlete, "Athlete One's last, 60 lb on Nov 3". The day is always shown, with its
-  year when it isn't this year's, so an old weight reads as old. When the units differ, the line gives the last weight in both. The basis shows when the server
+  year from 300 days back (one rule with the day page's "Last time", `lib/entries/last-time.ts`),
+  so an old weight reads as old _(maintainer, 2026-12-23, B-20261223-2157)_. When the units differ, the line gives the last weight in both. The basis shows when the server
   gives one ("20 lb each"). Names wrap. When more than one athlete is on the program: "Everyone on
   this program gets this number."
   An athlete with nothing to compare is named in the same note, after the far ones: "Nothing to compare with
@@ -442,7 +443,10 @@ shows a note. It sits full width below the card's fields, where refusals render
 - **The save bar speaks**, politely: "Not saved yet. 2 weights to check." It is the only thing that
   tells a screen-reader user nothing was saved. It recounts after each Keep, Fix, edit or Remove, and
   with none left reads "Not saved yet. Press Save to finish."
-- **Fix** closes that note and puts the caret at the end of its weight field.
+- **Fix** leaves the note's text up, still describing the field, and drops its two buttons and its
+  count in the bar; it puts the caret at the end of the weight field. A number left unedited after
+  Fix is not a Keep: the next Save asks about it again. The note goes on the first edit of the number
+  or unit _(maintainer, 2026-12-23, B-20261223-2157)_.
 - **Keep** closes that note and moves focus to the next one, or to Save after the last. Keep never
   saves. The `SURE_GRACE_MS` grace restarts each time a note takes focus and covers Save after the
   last Keep; a held Enter (`event.repeat`) is ignored on both. So a double tap never answers a note

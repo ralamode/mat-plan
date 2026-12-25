@@ -78,6 +78,9 @@ export const athleteRoutinePath = (publicId: string) => `${athletePath(publicId)
  */
 export const SETTINGS_PATH = '/settings';
 
+/** Where a group renames an exercise it added (`MOV-1`). */
+export const SETTINGS_MOVEMENTS_PATH = `${SETTINGS_PATH}/movements`;
+
 /** Where an athlete is added (PROF-1 a-1). A sibling of `/p`: the form is household-scoped. */
 export const ADD_ATHLETE_PATH = `${APP_HOME_PATH}/new`;
 
@@ -181,6 +184,12 @@ export const APP_NAME = 'mat-plan';
  * the second screen needing the same escape hatch (AGENTS.md — the second occurrence is the trigger).
  */
 export const CTA_CLASS = 'h-auto w-full py-2.5 text-center text-base whitespace-normal';
+
+/**
+ * {@link CTA_CLASS}'s escape hatch for a `Button` that keeps its own width and text size: at 200%
+ * text its label wraps instead of running past the screen. On one line it is still 44px tall.
+ */
+export const WRAP_BUTTON_CLASS = 'h-auto py-2.5 whitespace-normal';
 
 /**
  * The wrap rule for **every element that renders an athlete's name** (PROF-1 D11).
@@ -744,7 +753,7 @@ export const LIFE_COPY = {
  * The ring on an element focused by script, never by Tab (the program builder's headings, the
  * athlete switcher, and a refusal or line a form arrived with, `td-unhydrated-refusal.md` D4). With
  * `tabIndex={-1}` at the use site. The day page's rows hand focus to a real
- * control instead since V1-24 3b-life.
+ * control instead since V1-24 3b-life, except a set the program cuts: the exercise's name takes it.
  */
 export const FOCUS_TARGET_CLASS = 'focus-visible:ring-ring outline-none focus-visible:ring-3';
 
@@ -845,7 +854,8 @@ export const BODYWEIGHT_COPY = {
   logged: LOGGED_SR_LABEL,
   /**
    * The muted hint over the unlogged row (plan W10): `Last time 72.5 lb`, with the day when it was not
-   * yesterday (`· Tue`, or `· Nov 3` from a week back). Never a placeholder or a prefill.
+   * yesterday (`· Tue`, `· Nov 3` from a week back, `· Nov 3, 2025` from 300 days back). Never a
+   * placeholder or a prefill.
    */
   lastTime: (value: string, when: string | null) =>
     when ? `${LAST_TIME_PREFIX} ${value} · ${when}` : `${LAST_TIME_PREFIX} ${value}`,
@@ -865,7 +875,7 @@ export const BODYWEIGHT_COPY = {
    * doesn't exist; the fix is `db:correct`.
    *
    * Both also say where else to ask (maintainer, 2026-12-17): the person reading
-   * may BE the group's admin, and only a correction can remove the row. "Help" is
+   * may BE a group admin, and only a correction can remove the row. "Help" is
    * `ONBOARDING_COPY.help.heading`, which this module cannot import (onboarding-copy imports it);
    * `components/onboarding/onboarding-copy.test.ts` pins the route against both headings.
    * `SETTINGS_HEADING` is declared below, read only when the function runs.
@@ -874,10 +884,10 @@ export const BODYWEIGHT_COPY = {
     const n = values.length;
     if (new Set(values).size === 1) {
       return n === 2
-        ? `Logged twice — the extra can’t be removed in the app yet; ask the group’s admin, or write to us (${SETTINGS_HEADING} → Help).`
-        : `Logged ${n} times — the extras can’t be removed in the app yet; ask the group’s admin, or write to us (${SETTINGS_HEADING} → Help).`;
+        ? `Logged twice — the extra can’t be removed in the app yet; ask a group admin, or write to us (${SETTINGS_HEADING} → Help).`
+        : `Logged ${n} times — the extras can’t be removed in the app yet; ask a group admin, or write to us (${SETTINGS_HEADING} → Help).`;
     }
-    return `The weights differ — ask the group’s admin which is right, or write to us (${SETTINGS_HEADING} → Help); it can’t be fixed in the app yet.`;
+    return `The weights differ — ask a group admin which is right, or write to us (${SETTINGS_HEADING} → Help); it can’t be fixed in the app yet.`;
   },
   /** A read-only day with nothing logged (v12, and Life's) — otherwise the section is a bare heading. */
   noneOnClosedDay: NOTHING_LOGGED,
@@ -1159,8 +1169,7 @@ export const NO_ATHLETE_SAVE = 'No athlete found to save.';
  * ⚠️ Only reachable by a crafted request — the UI renders no Archive control for a member — which is
  * why the DAL also emits a signal when it fires (`reportAuthorityRefusal`).
  */
-export const OWNER_ONLY_ATHLETE =
-  'Only the group’s admin, the person who set it up, can archive an athlete.';
+export const OWNER_ONLY_ATHLETE = 'Only a group admin can archive an athlete.';
 
 /**
  * The add refusal (PROF-1 a-1w).
@@ -1205,7 +1214,7 @@ export const E2E_HOUSEHOLD_ATHLETES = 100;
  * Household settings' name. Import it as `SETTINGS_COPY.heading`; this binding exists only because
  * `ATHLETE_FORM_COPY`, declared before `SETTINGS_COPY`, names the screen in a sentence too.
  */
-const SETTINGS_HEADING = 'Group settings';
+export const SETTINGS_HEADING = 'Group settings';
 
 /**
  * The athlete form's copy (PROF-1 a-r; a-1's add form reuses it).
@@ -1261,7 +1270,7 @@ export const ATHLETE_FORM_COPY = {
   /**
    * The member's lead-in, composed with `OWNER_ONLY_ATHLETE` (the shared const the edit screen also
    * shows). ⚠️ **A lead-in, not a second copy of the refusal** — without it the member branch rendered
-   * a bare "Only the person who set up this household can archive an athlete." under an add form,
+   * a bare "Only a group admin can archive an athlete." under an add form,
    * which reads as orphaned: true, but not visibly an answer to anything on the screen.
    */
   kindRecoveryMemberBefore: 'Picked the wrong age?',
@@ -1413,9 +1422,9 @@ export const ATHLETE_FORM_COPY = {
  * `ownerOnly` takes the SAME slot for a member, because a member looks for the missing Archive where
  * the athletes are, not under "Archived".
  *
- * ⚠️ **"The person who set up this household", never a name.** `household_members` stores
+ * ⚠️ **"A group admin": never a name, never "the".** A group can have several. `household_members` stores
  * `clerk_user_id` and `role` and no name or email (`schema.ts`), and the DAL reads no Clerk profile
- * fields — so the app *cannot* say who the owner is. Copy implying it could would be a promise the
+ * fields — so the app *cannot* say who the admins are. Copy implying it could would be a promise the
  * data model cannot keep.
  */
 export const SETTINGS_COPY = {

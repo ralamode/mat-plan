@@ -705,6 +705,27 @@ author `{publicId, slug, name, isBodyweight: false}` and never `pattern` or `uni
 household row is always a **strictly worse** version of a curated one, and `programDayRows` reads
 exactly those columns as _"the movement's declaration"_.
 
+**A household row's slug follows a rename; a library row's never changes** (`MOV-1`). Typed text finds an
+item by its slug, so a frozen one would keep sending the old typo to the item and make a second item from
+the corrected name. A rename rewrites no log: the day page shows the group's own item by its current name.
+
+```mermaid
+flowchart TD
+  R["renameHouseholdMovement(id, new name, name seen)"] --> L["lock the group's items<br/>(the lock newItem takes)"]
+  L --> O{"the group's own live item?"}
+  O -- "no: library, another group's, unknown" --> NF["not_found"]
+  O -- yes --> S{"stored name?"}
+  S -- "already the new name" --> OK["ok, nothing written"]
+  S -- "not the name seen" --> ST["stale"]
+  S -- "the name seen" --> N{"does the new name<br/>name another item?"}
+  N -- "a library movement" --> C["catalog_name + its name"]
+  N -- "one of the group's" --> T["name_taken + its name"]
+  N -- "no, or same slug" --> U["update name and slug; ok"]
+```
+
+Two answers are not drawn: `invalid`, for an input that does not parse, before the lock; and, when only
+the unique index sees the clash, `name_taken`, or `retry` if the other row is gone by then.
+
 ```mermaid
 erDiagram
   households ||--o{ profiles : "scopes"

@@ -128,7 +128,8 @@ CURRENT_AUDIENCE_STATEMENT_VERSION)` in `packages/shared/src/audience-statement.
     one line (lens 2 P2-1).
   - **The wording** is `AUDIENCE_STATEMENT_WORDING[CURRENT_AUDIENCE_STATEMENT_VERSION].text`, through
     `@mat-plan/shared/values`, and the request sends `CURRENT_AUDIENCE_STATEMENT_VERSION`: one const
-    for both. **Unticked on every mount.**
+    for both. **Unticked on every mount.** _Amended 2026-12-23: served unticked; a tick made
+    before hydration is kept, and the box opts out of browser form restore (`autoComplete="off"`)._
   - **The hint, always shown** (UX lens 3 F1): "mat-plan is for people 13 and older.", reusing
     `ADD_ATHLETE_COPY.audience` (`lib/constants.ts`), wired by `aria-describedby`.
   - **The error** (`COPY.statementRequired`): **"A group can be set up only if this is true. If it is,

@@ -86,7 +86,9 @@ export function changeRowProps(
 ) {
   return { ...rowIdProps(rowId), onKeyDown: change.onRowKeyDown, onBlur: change.onRowBlur };
 }
-const inRow = (el: Element, rowId: string) => el.closest(`[${ROW_ID_ATTR}="${rowId}"]`) !== null;
+/** Whether `el` is in this row: a card, or a set's own `<tr>` or its status line's. */
+export const inRow = (el: Element, rowId: string) =>
+  el.closest(`[${ROW_ID_ATTR}="${rowId}"]`) !== null;
 
 function keptText(item: DayItem, logged: RowValues, kept: KeptField[]): string | null {
   if (kept.length === 0) return null;

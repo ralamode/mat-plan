@@ -7,10 +7,16 @@ import {
   type RowValues,
   type Unit,
 } from '@mat-plan/shared';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useState, type Ref } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { INPUT_CLASS, NAME_WRAP_CLASS, SAVING_LABEL, TICK_FOCUS_CLASS } from '@/lib/constants';
+import {
+  FOCUS_TARGET_CLASS,
+  INPUT_CLASS,
+  NAME_WRAP_CLASS,
+  SAVING_LABEL,
+  TICK_FOCUS_CLASS,
+} from '@/lib/constants';
 import { cn } from '@/lib/utils';
 
 import { useDay } from './day-context';
@@ -99,10 +105,13 @@ export function ItemHeading({
   item,
   label,
   onTint,
+  nameRef,
 }: {
   item: DayItem;
   label: string | null;
   onTint: boolean;
+  /** Makes the name a focus target, for a card that hands focus to it (`SetItem`). */
+  nameRef?: Ref<HTMLHeadingElement>;
 }) {
   const { readOnly } = useDay();
   const muted = secondaryText(onTint);
@@ -117,7 +126,11 @@ export function ItemHeading({
     <>
       {/* Wraps, as v12's card heading does: a long prescription goes under the name. */}
       <div className="flex flex-wrap items-baseline gap-x-3">
-        <h4 className={cn('font-semibold', NAME_WRAP_CLASS)}>
+        <h4
+          ref={nameRef}
+          tabIndex={nameRef ? -1 : undefined}
+          className={cn('font-semibold', NAME_WRAP_CLASS, nameRef ? FOCUS_TARGET_CLASS : null)}
+        >
           {label ? (
             <>
               <span className="bg-muted text-foreground mr-1 rounded px-1.5 py-0.5 text-xs font-medium">

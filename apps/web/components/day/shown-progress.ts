@@ -1,7 +1,7 @@
 import { MAX_SETS_PER_MOVEMENT, type DayWorkout } from '@mat-plan/shared';
 
 import type { RowWriteKind } from './row-values';
-import { rowKeyOf } from './use-row';
+import { cardKeyOf, rowKeyOf } from './use-row';
 
 /**
  * A workout's count as its rows show it, at the tap (PERF-3 1b; plan `perf-3b-page-rerender.md`
@@ -33,9 +33,10 @@ export function shownProgress(
   let saving = false;
   for (const item of workout.items) {
     if (item.prescriptionPublicId === null) continue;
+    const cardKey = cardKeyOf(workoutKey, item.prescriptionPublicId);
     const listed = new Set(item.rows.map((row) => row.set));
     for (const row of item.rows) {
-      const key = rowKeyOf(workoutKey, item, row);
+      const key = rowKeyOf(cardKey, row);
       const extra = item.prescribedSets !== null && row.set > item.prescribedSets;
       const write = inFlight.get(key);
       if (!extra && write !== undefined && write !== 'amend') saving = true;
@@ -47,7 +48,7 @@ export function shownProgress(
     }
     // Rows shown this visit beyond the page's: set numbers run 1..MAX_SETS_PER_MOVEMENT.
     for (let set = 1; set <= MAX_SETS_PER_MOVEMENT; set++) {
-      if (listed.has(set) || shown.get(rowKeyOf(workoutKey, item, { set })) !== true) continue;
+      if (listed.has(set) || shown.get(rowKeyOf(cardKey, { set })) !== true) continue;
       done += 1;
       total += 1;
     }

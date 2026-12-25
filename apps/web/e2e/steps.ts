@@ -5,6 +5,7 @@ import {
   PRACTICE_UNIT,
   PROFILE_KIND,
   PROFILE_KIND_LABELS,
+  TRACKING_TYPE,
   WEEKDAYS,
   type ProfileKind,
 } from '@mat-plan/shared';
@@ -17,6 +18,7 @@ import {
   COPY_COPY,
   copyTitle,
   copyToLabel,
+  ITEM_PICKER_COPY,
   PUT_ON_COPY,
   putOnTitle,
   startingNamesText,
@@ -511,3 +513,14 @@ export const dayNav = (page: Page) => page.getByRole('navigation', { name: DAY_N
  * the page's title, which is the same day, and Playwright reads its shadow root too.
  */
 export const dayLineText = (page: Page, text: RegExp) => dayNav(page).getByText(text);
+
+/** From the open item picker: "+ New item", counted in reps. Leaves the picker open, the item ticked. */
+export async function makeNewItem(picker: Locator, name: string): Promise<void> {
+  await picker.getByRole('button', { name: ITEM_PICKER_COPY.newItem }).click();
+  await picker.getByLabel(ITEM_PICKER_COPY.name, { exact: true }).fill(name);
+  await picker.getByLabel(ITEM_PICKER_COPY.tracks).selectOption(TRACKING_TYPE.reps);
+  await picker.getByRole('button', { name: ITEM_PICKER_COPY.create, exact: true }).click();
+  await expect(
+    picker.getByRole('checkbox', { name: new RegExp(`^${escapeRegExp(name)}\\s*,`) }),
+  ).toBeChecked();
+}

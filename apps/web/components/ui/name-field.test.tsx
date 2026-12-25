@@ -2,6 +2,8 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { NAME_WRAP_CLASS } from '@/lib/constants';
+
 import { NameField } from './name-field';
 
 afterEach(cleanup);
@@ -27,5 +29,13 @@ describe('NameField', () => {
     expect(keyLabel()).toBe('done');
     cleanup();
     expect(keyLabel('go')).toBe('go');
+  });
+
+  it('breaks a long unbroken name in its refusal', () => {
+    render(
+      <NameField id="name" label={LABEL} value="" max={10} onChange={() => {}} error="Taken." />,
+    );
+    // Without it a 60-character name was 786px wide in a 360px sheet (measured in Chromium).
+    expect(screen.getByRole('alert').className).toContain(NAME_WRAP_CLASS);
   });
 });

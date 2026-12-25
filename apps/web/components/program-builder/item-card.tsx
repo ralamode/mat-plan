@@ -13,9 +13,10 @@ import {
 } from '@mat-plan/shared';
 
 import { Link2, Unlink2 } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { FOCUS_TARGET_CLASS, NAME_WRAP_CLASS } from '@/lib/constants';
+import { FOCUS_TARGET_CLASS, NAME_WRAP_CLASS, WRAP_BUTTON_CLASS } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 
 import {
@@ -102,6 +103,8 @@ export function ItemCard({
   onLink,
   restLetter,
   onRest,
+  weightNotes = null,
+  weightNoteTextIds = [],
 }: {
   card: EditorCard;
   /** The superset letter (A1), or `null`. */
@@ -126,6 +129,12 @@ export function ItemCard({
   /** The superset's letter when this card is its last, where the group's rest is edited. */
   restLetter: string | null;
   onRest: (value: string) => void;
+  /**
+   * The notes about a weight the save asked about (chunk 9 plan P8, `far-weight-note.tsx`), shown
+   * where the card's refusals are, and their text's ids, which describe the weight field.
+   */
+  weightNotes?: ReactNode;
+  weightNoteTextIds?: readonly string[];
 }) {
   const { item } = card;
   const id = item.prescriptionClientId;
@@ -140,6 +149,7 @@ export function ItemCard({
     [
       errorOf(field) ? errorId(field) : null,
       card.dropped && (field === 'value' || field === 'unit') ? droppedId : null,
+      ...(field === 'value' ? weightNoteTextIds : []),
     ]
       .filter(Boolean)
       .join(' ') || undefined;
@@ -182,7 +192,7 @@ export function ItemCard({
         'flex flex-col gap-3 rounded-lg border p-3',
         // The 4px rule takes 3px more than a plain border: the padding gives them back, so the
         // fields do not shift sideways on a link.
-        label && 'border-l-primary border-l-4 pl-[9px]',
+        label && 'border-l-primary border-l-4 pl-[calc(0.75rem-3px)]',
       )}
     >
       <div className="flex flex-wrap items-baseline gap-x-2">
@@ -252,6 +262,7 @@ export function ItemCard({
                 {message}
               </p>
             ))}
+            {weightNotes}
           </div>
         ) : (
           <p className="text-muted-foreground text-sm">{EDITOR_COPY.checkHint}</p>
@@ -314,7 +325,7 @@ export function ItemCard({
                 ref={(node) => controlRef('link', node)}
                 type="button"
                 variant="ghost"
-                className="min-w-11"
+                className={`max-w-full min-w-11 text-left ${WRAP_BUTTON_CLASS}`}
                 aria-label={linkLabel(linkText(link), item.itemName, link.next)}
                 onKeyDown={(event) => {
                   if (event.repeat && event.key === 'Enter') event.preventDefault();

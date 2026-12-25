@@ -14,12 +14,14 @@ import {
   copyTitle,
   copyToLabel,
   EDITOR_COPY,
+  FAR_WEIGHT_COPY,
   PUT_ON_COPY,
   putOnTitle,
   sameTargetsText,
   startingNamesText,
   addOnLabel,
   WEEK_COPY,
+  weightsToCheckText,
 } from '../components/program-builder/builder-text';
 import {
   atTheBottomText,
@@ -46,7 +48,12 @@ import {
   expectNoOverflowWithin,
   expectTapTargets,
 } from './a11y-checks';
-import { DESKTOP_VIEWPORT, expectNoHorizontalOverflow, NARROW_VIEWPORT } from './contexts';
+import {
+  DESKTOP_VIEWPORT,
+  expectNoHorizontalOverflow,
+  NARROW_VIEWPORT,
+  settleAnimations,
+} from './contexts';
 import { openPrograms } from './steps';
 
 /**
@@ -71,6 +78,9 @@ async function expectTheBar(page: Page, context: string): Promise<void> {
   await expectLinkTargets(page.getByRole('main'), context);
   await expectNoHorizontalOverflow(page, context);
 }
+
+/** The browser's default text size, which 200% doubles. */
+const BROWSER_TEXT_PX = 16;
 
 /**
  * Resizes the page and waits until the page itself reports the new width. Read straight after
@@ -213,8 +223,17 @@ test('the Copy dialog meets the a11y bar at 360px', async ({ page }) => {
     true,
   );
   await resizeTo(page, { width: 195, height: 422 });
-  const [a2, c2] = [await action.boundingBox(), await cancel.boundingBox()];
-  expect(a2 && c2 && c2.y >= a2.y + a2.height, 'Cancel sits under the action at 195px').toBe(true);
+  // Polled: on the visual viewport's resize event the sheet shortens and, below 480px of height, its
+  // footer stops being pinned. That can land between the two reads.
+  await expect
+    .poll(
+      async () => {
+        const [a2, c2] = [await action.boundingBox(), await cancel.boundingBox()];
+        return !!a2 && !!c2 && c2.y >= a2.y + a2.height;
+      },
+      { message: 'Cancel sits under the action at 195px' },
+    )
+    .toBe(true);
   await expectNoOverflowWithin(dialog, 'Copy dialog at 195px');
   // The days: three columns at 195px (a 163px grid) and at 180px (200% text on a 360px phone: a
   // 148px grid, exactly 9.25rem, so three 44px boxes, the tightest), two at 176px (144px); four
@@ -319,7 +338,7 @@ test('Move a day meets the a11y bar at 360px: its rows and its sheet (Beta 1 spe
   expect(n && t && t.y >= n.y + n.height, 'Move a day sits under the name at 360px').toBe(true);
   await expectNoHorizontalOverflow(page, 'Who’s on it with Move a day');
   // At 200% zoom on a 390px phone (195 CSS px) the two buttons wrap rather than overflow.
-  await page.setViewportSize({ width: 195, height: 422 });
+  await resizeTo(page, { width: 195, height: 422 });
   await expectNoHorizontalOverflow(page, 'Who’s on it with Move a day at 195px');
   await page.setViewportSize(NARROW_VIEWPORT);
 
@@ -404,7 +423,7 @@ test('the bar with Move back meets the a11y bar at 360px and 195px (Beta 1 spec 
   await expectNoAxeViolations(page, 'the bar with Move back');
   await expectTapTargets(page, 'the bar with Move back');
   await expectNoHorizontalOverflow(page, 'the bar with Move back');
-  let [l, b] = [await line.boundingBox(), await back.boundingBox()];
+  const [l, b] = [await line.boundingBox(), await back.boundingBox()];
   expect(l && b && b.x >= l.x + l.width && b.y < l.y + l.height, 'Move back beside the line').toBe(
     true,
   );
@@ -414,10 +433,18 @@ test('the bar with Move back meets the a11y bar at 360px and 195px (Beta 1 spec 
   );
 
   // 200% zoom on a 390px phone: the button stacks under the line, and the bar grows over nothing.
-  await page.setViewportSize({ width: 195, height: 422 });
+  await resizeTo(page, { width: 195, height: 422 });
   await expectNoHorizontalOverflow(page, 'the bar with Move back at 195px');
-  [l, b] = [await line.boundingBox(), await back.boundingBox()];
-  expect(l && b && b.y >= l.y + l.height - 1, 'Move back under the line at 195px').toBe(true);
+  // Polled: the bar moves up with the page's bottom edge, and it can move between the two reads.
+  await expect
+    .poll(
+      async () => {
+        const [l2, b2] = [await line.boundingBox(), await back.boundingBox()];
+        return !!l2 && !!b2 && b2.y >= l2.y + l2.height - 1;
+      },
+      { message: 'Move back under the line at 195px' },
+    )
+    .toBe(true);
   await expect(trigger).toBeFocused();
   await expect
     .poll(
@@ -565,6 +592,82 @@ test('a first move’s late line lifts the focused control clear; a move home of
   await toTomorrow.focus();
   await expect(toTomorrow).toBeFocused();
   expect(await scrollY(), 'focusing the bar’s button keeps the page where it was').toBe(200);
+});
+
+test('a save that asks about two far weights fits at 320px and at 200% text (chunk 9 plan P8)', async ({
+  page,
+}) => {
+  // The preview route: the real save does not ask yet (R19 b), the preview's fake does. Athlete Two
+  // lifts in kilograms and has no Goblet squat, so the two notes show every line a note has.
+  await page.goto(
+    previewHref({ screen: 'workout-editor', fixture: 'heavy-a-draft', failNext: false }),
+  );
+  for (const item of ['DB bench press', 'Goblet squat']) {
+    await page
+      .getByRole('group', { name: new RegExp(`${item}$`) })
+      .getByLabel(/^Weight/)
+      .fill('200');
+  }
+  await resizeTo(page, { width: 320, height: 640 });
+  const save = page.getByRole('button', { name: EDITOR_COPY.save, exact: true });
+  await save.click();
+  const notes = page.getByRole('group', { name: /Check the number/ });
+  await expect(notes).toHaveCount(2);
+  await expect(page.getByText(weightsToCheckText(2), { exact: true })).toBeVisible();
+  await expect(notes.first()).toBeFocused();
+  await expect(notes.first()).toContainText(FAR_WEIGHT_COPY.everyone);
+  const bar = page.locator('div.sticky', { has: save });
+  // The focused note's top is on screen and clear of the save bar.
+  await expect
+    .poll(async () => {
+      const [n, b] = [await notes.first().boundingBox(), await bar.boundingBox()];
+      return !!n && !!b && n.y >= 0 && n.y < b.y;
+    })
+    .toBe(true);
+  await expectNoAxeViolations(page, 'far-weight notes');
+  await expectTapTargets(page, 'far-weight notes at 320px');
+  await expectNoHorizontalOverflow(page, 'far-weight notes at 320px');
+
+  // 320px, then 320px with the browser's own text at 200% (Chromium's font-size setting over CDP,
+  // as the day page's L16 walk does: a root font-size override would leave media queries at 16px).
+  // Every line wraps inside its note, and the two buttons stay stacked, full width and 44px tall.
+  for (const doubled of [false, true]) {
+    const state = doubled ? '320px at 200% text' : '320px';
+    if (doubled) {
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 2 * BROWSER_TEXT_PX } });
+      await expect
+        .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize))
+        .toBe(`${2 * BROWSER_TEXT_PX}px`);
+      await settleAnimations(page);
+      await expectNoHorizontalOverflow(page, 'far-weight notes at 320px with 200% text');
+    }
+    for (const note of await notes.all()) {
+      await expectNoOverflowWithin(note, `a far-weight note at ${state}`);
+      const box = (await note.boundingBox())!;
+      const buttons = await note.getByRole('button').all();
+      expect(buttons, `two buttons at ${state}`).toHaveLength(2);
+      const [fix, keep] = [(await buttons[0]!.boundingBox())!, (await buttons[1]!.boundingBox())!];
+      expect(keep.y, `Keep under Fix at ${state}`).toBeGreaterThanOrEqual(fix.y + fix.height - 1);
+      for (const b of [fix, keep]) {
+        expect(b.height, `a note's button is 44px tall at ${state}`).toBeGreaterThanOrEqual(44);
+        expect(b.x + b.width, `a note's button inside its note at ${state}`).toBeLessThanOrEqual(
+          box.x + box.width + 0.5,
+        );
+      }
+    }
+  }
+
+  // Still at 200% text: the bar's other pair of buttons, and the width the app promises.
+  await page.getByRole('button', { name: BUILDER_COPY.cancel, exact: true }).click();
+  await expect(page.getByText(EDITOR_COPY.discardQuestion, { exact: true })).toBeVisible();
+  await settleAnimations(page);
+  await expectNoHorizontalOverflow(page, 'the discard question at 320px with 200% text');
+  await page.getByRole('button', { name: EDITOR_COPY.keepEditing, exact: true }).click();
+  await expect(save).toBeVisible();
+  await resizeTo(page, NARROW_VIEWPORT);
+  await settleAnimations(page);
+  await expectNoHorizontalOverflow(page, 'far-weight notes at 360px with 200% text');
 });
 
 test('all four pages pass axe at desktop width, with the rail', async ({ page }) => {

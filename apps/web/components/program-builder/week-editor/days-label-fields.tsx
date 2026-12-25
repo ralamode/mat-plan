@@ -39,6 +39,7 @@ export function DaysLabelFields({
   full,
   daysError,
   labelError,
+  daysRef,
 }: {
   idPrefix: string;
   label: string;
@@ -53,6 +54,8 @@ export function DaysLabelFields({
   daysError: string | null;
   /** A refusal of the label (not one line of plain text), said on the field. */
   labelError: string | null;
+  /** The days' fieldset, so the form can focus a day after refusing them (`firstOpenDay`). */
+  daysRef: Ref<HTMLFieldSetElement>;
 }) {
   return (
     <>
@@ -64,10 +67,20 @@ export function DaysLabelFields({
         hasIt={hasIt}
         full={full}
         error={daysError}
+        announce
+        fieldsetRef={daysRef}
         legend={WEEK_COPY.days}
         hint={WEEK_COPY.oncePerDay}
       />
     </>
+  );
+}
+
+/** The first day that can still be ticked; the first day when none can. */
+export function firstOpenDay(fieldset: HTMLFieldSetElement | null) {
+  return (
+    fieldset?.querySelector<HTMLInputElement>('input:not([aria-disabled])') ??
+    fieldset?.querySelector<HTMLInputElement>('input')
   );
 }
 
@@ -93,6 +106,7 @@ export function DaysFieldset({
   dayLabel = weekdayName,
   restLabel,
   error = null,
+  announce = false,
   legend,
   hint,
   fieldsetRef,
@@ -114,6 +128,11 @@ export function DaysFieldset({
   /** A rest day's name; required with `rest`. */
   restLabel?: (day: Weekday) => string;
   error?: string | null;
+  /**
+   * Says `error` as an alert, for a form that says it nowhere else. Focus on a day is not enough:
+   * the error describes the fieldset, which not every screen reader reads with the day.
+   */
+  announce?: boolean;
   legend: ReactNode;
   /** Under the days; `null` for none. A refusal (`error`) takes its place. */
   hint: string | null;
@@ -189,7 +208,10 @@ export function DaysFieldset({
       </div>
       {said ? (
         <p
+          // A refusal is a new node, never the hint's reworded: an alert is read when it appears.
+          key={error ? 'error' : 'hint'}
           id={daysHintId}
+          role={error && announce ? 'alert' : undefined}
           className={error ? 'text-destructive text-sm' : 'text-muted-foreground text-sm'}
         >
           {said}

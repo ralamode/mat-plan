@@ -19,6 +19,7 @@ import {
   NAV_RAIL_COPY,
   PRIVACY_PATH,
   SETTINGS_COPY,
+  SETTINGS_MOVEMENTS_PATH,
   SETTINGS_PATH,
   SIGN_IN_COPY,
   SIGN_IN_PATH,
@@ -39,6 +40,7 @@ import {
 import {
   DESKTOP_VIEWPORT,
   expectNoHorizontalOverflow,
+  holdNavigation,
   MOBILE_VIEWPORT,
   NARROW_VIEWPORT,
   navRail,
@@ -87,6 +89,7 @@ const ROUTES = [
   // renders two lists of the same row shape, so an axe or heading-order defect here is the kind that
   // would be fixed in one section and missed in the other.
   { name: 'household settings', path: SETTINGS_PATH },
+  { name: 'custom items', path: SETTINGS_MOVEMENTS_PATH },
   // PROF-1 a-1u. The add screen is the app's only RADIO GROUP and its only multi-field form, so it
   // is the one place a fieldset/legend or grouping defect can exist at all. It also carries the one
   // irreversible choice in the app, which is the worst place for a label a screen reader cannot
@@ -103,33 +106,6 @@ const ROUTES = [
   // leaves with the harness when UI-3 picks a set.
   { name: 'token sets', path: TOKEN_SETS_PATH },
 ] as const;
-
-/**
- * Holds the navigation to `pathname` (its RSC request; a prefetch, `next-router-prefetch`, passes)
- * until `release()`, so a `loading.tsx` fallback stays on screen for as long as a test asserts it. A
- * timing race cannot prove what a fallback shows. `held` resolves once the request is caught. Call
- * `release()` in a `finally`, or a failed assertion leaves the request hanging.
- */
-async function holdNavigation(page: Page, pathname: string) {
-  let release = () => {};
-  const released = new Promise<void>((resolve) => (release = resolve));
-  let markHeld = () => {};
-  const held = new Promise<void>((resolve) => (markHeld = resolve));
-  let holding = false;
-  await page.route(
-    (url) => url.pathname === pathname,
-    async (route) => {
-      const headers = route.request().headers();
-      if (!holding && 'rsc' in headers && !('next-router-prefetch' in headers)) {
-        holding = true;
-        markHeld();
-        await released;
-      }
-      await route.continue();
-    },
-  );
-  return { held, release };
-}
 
 test.use({ viewport: MOBILE_VIEWPORT });
 

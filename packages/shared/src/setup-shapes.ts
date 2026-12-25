@@ -21,6 +21,15 @@ import { keyBySelf } from './key-by-self';
 export const HOUSEHOLD_NAME_MAX = 60;
 
 /**
+ * The name a household gets unless the adult types another (`PRIV-3` RC, D8): the value the
+ * setup screen prefills (Beta 1 spec O1, K13): a fixed, neutral name, so an adult who does not care
+ * submits it with one tap and nobody is invited to type a surname. Here, zod-free, because that
+ * screen is a client component; `./enums` and `./values` re-export it. It names REAL households, not seed rows
+ * (`seed-ids.ts`); the seed's fixture household (`seedFixtures`) writes it too, since `OPS-2` PR 1.
+ */
+export const HOUSEHOLD_DEFAULT_NAME = 'Home';
+
+/**
  * **Why the setup writer made nothing: its own answer, never sent to a client** (K12, O1). The word
  * is also the Sentry tag, which carries no email and no id. An adult who holds only a JOIN admission
  * (one issued with a household already set, § Delta 4) is `no_admission` too: no new word.

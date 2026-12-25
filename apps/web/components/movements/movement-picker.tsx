@@ -887,7 +887,7 @@ export function MovementPicker({
           // Wraps at 200 % text, where the button beside the box would leave it a few letters wide.
           <div hidden={panelOpen} className="flex flex-wrap items-center gap-2">
             <label className="sr-only" htmlFor={SEARCH_ID}>
-              {multiple?.searchLabel ?? COPY.searchLabel}
+              {multiple?.searchLabel ?? (existingOnly ? COPY.searchLabel : COPY.searchOrAddLabel)}
             </label>
             <input
               ref={searchRef}
@@ -928,8 +928,8 @@ export function MovementPicker({
               // 🔴 **`words`, NOT `off`, and the reason is the CREATE half of this field.** Decision 8
               // chose `autocapitalize off` for a search box; this box also creates. With it off, a kid
               // typing `zercher squat` on a phone and tapping the footer puts **`zercher squat`** in
-              // the household's list, next to `Back Squat`, permanently — no rename until `MOV-1`, no
-              // delete until `V1-9b` — and the hint asks them to "check the spelling", which case is
+              // the household's list, next to `Back Squat`, until someone renames it in Group
+              // settings (`MOV-1`) — and the hint asks them to "check the spelling", which case is
               // not. Capitalising costs matching NOTHING: every comparison goes through `foldName`,
               // so `Rdl` still alias-hits `RDL` (probed). Found by the UX review of the built
               // component; neither earlier panel weighed the create side.
@@ -939,7 +939,7 @@ export function MovementPicker({
               // `existingOnly` offers no new movement, so its placeholder does not invite one (R2).
               placeholder={
                 multiple?.searchPlaceholder ??
-                (existingOnly ? COPY.searchLabel : COPY.searchPlaceholder)
+                (existingOnly ? COPY.searchPlaceholder : COPY.searchOrAddPlaceholder)
               }
               aria-describedby={sheetStatusId(SHEET_ID)}
               // The placeholder is the field's only visible label: muted text, not the 3.74:1 default.

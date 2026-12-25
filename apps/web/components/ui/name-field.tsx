@@ -2,7 +2,7 @@
 
 import type { ReactNode, Ref } from 'react';
 
-import { INPUT_CLASS } from '@/lib/constants';
+import { INPUT_CLASS, NAME_WRAP_CLASS } from '@/lib/constants';
 
 import { FieldLabel } from './field-label';
 
@@ -37,6 +37,8 @@ export function NameField({
   hint,
   autoCapitalize,
   enterKeyHint = 'done',
+  readOnly = false,
+  dir,
 }: {
   ref?: Ref<HTMLInputElement>;
   id: string;
@@ -66,6 +68,10 @@ export function NameField({
    * where it only closes the keyboard. Never `go` with `multiline`, where Enter types a new line.
    */
   enterKeyHint?: 'done' | 'next' | 'go';
+  /** While a save is in flight: focus and the value stay, typing does nothing. */
+  readOnly?: boolean;
+  /** `auto` where the value can be in a script the page is not. */
+  dir?: 'auto';
 }) {
   const counterId = `${id}-count`;
   const errorId = `${id}-error`;
@@ -76,6 +82,8 @@ export function NameField({
     maxLength: max,
     placeholder,
     enterKeyHint,
+    readOnly,
+    dir,
     onChange: (event: { target: { value: string } }) => onChange(event.target.value),
     'aria-invalid': error ? true : undefined,
     'aria-describedby': described.join(' '),
@@ -109,7 +117,12 @@ export function NameField({
         {value.length}/{max}
       </p>
       {error ? (
-        <p id={errorId} role={announce ? 'alert' : undefined} className="text-destructive text-sm">
+        <p
+          id={errorId}
+          role={announce ? 'alert' : undefined}
+          // A refusal can name a program, up to its full length, at 360px.
+          className={`text-destructive text-sm ${NAME_WRAP_CLASS}`}
+        >
           {error}
         </p>
       ) : null}

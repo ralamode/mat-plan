@@ -10,18 +10,28 @@ import {
   type RowCopyInput,
   type RowValues,
 } from '@mat-plan/shared';
-import { Fragment, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type Ref,
+} from 'react';
 
 import { Button } from '@/components/ui/button';
+import { isNowhere } from '@/lib/a11y/focus-handoff';
 import { cn } from '@/lib/utils';
 
 import { useDay } from './day-context';
 import { ChangeInput, hasRowStatus, RowStatus } from './change-parts';
 import { DAY_COPY } from './day-copy';
 import { copyNote, fieldsOf, fieldText, previousParts, type RowField } from './row-values';
-import { changeRowProps, useChange } from './use-change';
+import { changeRowProps, inRow, useChange } from './use-change';
 import { useReports } from './use-reports';
-import { itemKeyOf, rowAccess, rowName, useRow, type ShownReport } from './use-row';
+import { rowAccess, rowName, useRow, type ShownReport } from './use-row';
 import {
   CARD_CLASS,
   fieldHeader,
@@ -61,6 +71,9 @@ import {
  *   data; it keeps its row here, un-ticked, so it can be ticked back.
  * - **A row whose prescription was removed** (D7) has no fields: it shows what was logged, and can
  *   be un-ticked and ticked back.
+ * - **A set the program cuts goes, and focus in its row goes to the exercise's name** (`rowGone`),
+ *   without scrolling, with one sentence. Not to another set: a number half typed would land in the
+ *   wrong set, and Enter on an empty ✓ logs one. Nor to "+ Add set": Enter would put the set back.
  * - The card looks done only when every set shown is logged, as v12's does: logged as the row shows
  *   it, so a ✓, an un-tick or a refusal changes the card with the row (PERF-3 1a).
  *
@@ -79,14 +92,16 @@ import {
  */
 export function SetItem({
   workout,
-  workoutKey,
+  cardKey,
   item,
   label,
+  cardRef,
 }: {
   workout: DayWorkout;
-  workoutKey: string;
+  cardKey: string;
   item: DayItem;
   label: string | null;
+  cardRef: Ref<HTMLLIElement>;
 }) {
   const day = useDay();
   const addedFocus = useRef<HTMLInputElement | null>(null);
@@ -95,6 +110,7 @@ export function SetItem({
   const addSetRef = useRef<HTMLButtonElement | null>(null);
   /** Set when "Remove set n" is pressed: "+ Add set" takes focus once it is back (L7). */
   const focusAddSet = useRef(false);
+  const nameRef = useRef<HTMLHeadingElement>(null);
   const fields = fieldsOf(item);
   const { canWrite: writable, canLog } = rowAccess(day.readOnly, workout, item);
 
@@ -129,7 +145,7 @@ export function SetItem({
   // an un-ticked extra with a number typed over it: nothing typed is ever behind the line.
   const unsavedExtra = extras.some((r) => storedRows.get(r.set) !== 'quiet');
   const { setRowBusy } = day;
-  const extraKey = `${workoutKey}/${itemKeyOf(item)}/extra`;
+  const extraKey = `${cardKey}/extra`;
   useEffect(() => {
     if (!unsavedExtra) return;
     setRowBusy(extraKey, true);
@@ -199,9 +215,35 @@ export function SetItem({
     addedFocus.current?.focus();
   }, [rows.length]);
 
+  // What the card holds after this commit, for `rowGone`'s microtask.
+  const latest = useRef({ readOnly: day.readOnly, name: item.name, announce: day.announce });
+  useLayoutEffect(() => {
+    latest.current = { readOnly: day.readOnly, name: item.name, announce: day.announce };
+  });
+  /**
+   * A row that held focus is going (`SetRow`'s unmount): once the commit is done, the exercise's name
+   * takes focus, if the card is still there (`useCollapse`'s `cardRef` has the other case) and focus is
+   * nowhere (StrictMode's simulated unmount leaves it in the row). Said too, unless the row was
+   * `saving` (its set may come back logged) or the day is now read-only (the closed notice says why
+   * the rows went). A workout moved off this day is said: nothing else says it.
+   */
+  const rowGone = useCallback((set: number, saving: boolean) => {
+    queueMicrotask(() => {
+      const target = nameRef.current;
+      if (!target || !isNowhere(document.activeElement, null)) return;
+      target.focus({ preventScroll: true });
+      const { readOnly, name, announce } = latest.current;
+      // `elsewhere`: often on the refresh this phone's own ✓ brought, whose sentence is read too.
+      if (!readOnly && !saving) announce(DAY_COPY.setCut(name, set), 'elsewhere');
+    });
+  }, []);
+
   return (
-    <li className={cn(CARD_CLASS, allDone && LOGGED_CARD_CLASS, onTint && TINT_CLASS)}>
-      <ItemHeading item={item} label={label} onTint={onTint} />
+    <li
+      ref={cardRef}
+      className={cn(CARD_CLASS, allDone && LOGGED_CARD_CLASS, onTint && TINT_CLASS)}
+    >
+      <ItemHeading item={item} label={label} onTint={onTint} nameRef={nameRef} />
       {noteUnit ? <OtherUnitNote item={item} from={noteUnit} id={noteId} onTint={onTint} /> : null}
       <table className="mt-2 w-full table-fixed border-collapse text-sm">
         <caption className="sr-only">{item.name}</caption>
@@ -246,7 +288,7 @@ export function SetItem({
             <SetRow
               key={row.set}
               workout={workout}
-              workoutKey={workoutKey}
+              cardKey={cardKey}
               item={item}
               row={row}
               fields={fields}
@@ -256,6 +298,7 @@ export function SetItem({
               onShown={reportShown}
               onRemovable={reportRemovable}
               onStored={reportStored}
+              onGone={rowGone}
               onReps={day.copiesReps && canLog ? reportReps : undefined}
               copy={copies.get(row.set) ?? null}
               copySource={repsOf}
@@ -365,7 +408,7 @@ function loggedFromReport(
 /** One set: its number, Previous, a field per value (or the logged values, or Change's), the ✓. */
 function SetRow({
   workout,
-  workoutKey,
+  cardKey,
   item,
   row,
   fields,
@@ -375,6 +418,7 @@ function SetRow({
   onShown,
   onRemovable,
   onStored,
+  onGone,
   onReps,
   copy,
   copySource,
@@ -382,7 +426,7 @@ function SetRow({
   focusRef,
 }: {
   workout: DayWorkout;
-  workoutKey: string;
+  cardKey: string;
   item: DayItem;
   row: DayRow;
   fields: RowField[];
@@ -396,6 +440,8 @@ function SetRow({
   onRemovable: (set: number, removable: true | undefined) => void;
   /** Reports that this row holds, or held this visit, a stored entry, and any number typed over it. */
   onStored: (set: number, stored: StoredRow | undefined) => void;
+  /** Called as this row unmounts holding focus; `saving`: with a write in flight or a tap kept. */
+  onGone: (set: number, saving: boolean) => void;
   /** Reports the reps this row shows logged (L4), so a later set copies them. */
   onReps?: (set: number, reps: RepsShown | undefined) => void;
   /** What this set's empty reps field copies (L4), `null` for none. */
@@ -408,7 +454,7 @@ function SetRow({
 }) {
   const inputs = useRef<Partial<Record<RowField, HTMLInputElement | null>>>({});
   const tickRef = useRef<HTMLButtonElement>(null);
-  const r = useRow(workout, workoutKey, item, row, onShown, copy);
+  const r = useRow(workout, cardKey, item, row, onShown, copy);
   const errorId = useId();
   const rowId = useId();
   const change = useChange(r, item, row, rowId, tickRef);
@@ -460,6 +506,19 @@ function SetRow({
     onReps(set, repsShown);
     return () => onReps(set, undefined);
   }, [repsShown, onReps, set]);
+  // Focus in this row (its fields, its ✓, or a button on its status line) when it unmounts. Read in
+  // the cleanup, which runs before the row leaves the document, so focus is still where it was.
+  const saving = useRef(false);
+  useLayoutEffect(() => {
+    saving.current = r.pending;
+  }, [r.pending]);
+  useLayoutEffect(
+    () => () => {
+      const active = document.activeElement;
+      if (active && inRow(active, rowId)) onGone(set, saving.current);
+    },
+    [onGone, set, rowId],
+  );
   const shownValues = r.logged ?? r.kept;
   // "as set n" or "copied" under logged reps that came from another set (L4).
   const note =

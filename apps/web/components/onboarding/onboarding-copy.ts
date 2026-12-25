@@ -113,6 +113,12 @@ export const ONBOARDING_COPY = {
     /** From the second failure in a row: the count makes each one differ, seen and heard. */
     retryAgain: (tries: number) =>
       `Couldn’t save after ${tries} tries. Check the connection and try again.`,
+    /**
+     * The same failure, under the name field for someone typing there. It names the group, so it does
+     * not read as a problem with the name, and stays on one line at 360px, so a repeat moves nothing.
+     */
+    retryAtName: 'Couldn’t create the group. Try again.',
+    retryAgainAtName: (tries: number) => `Couldn’t create the group after ${tries} tries.`,
   },
   /**
    * O-6: household settings' Help section (the prototype's "Help → Feedback", O5). 🔴 **Never the
