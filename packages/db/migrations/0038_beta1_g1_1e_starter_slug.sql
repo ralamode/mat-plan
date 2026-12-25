@@ -13,17 +13,17 @@
 --
 -- LOCKS: ACCESS EXCLUSIVE on program_blocks from the ADD COLUMN, held through the CHECK's scan and the
 -- index build to the commit of drizzle's one transaction. The table held 6 rows (M3, 2026-12-01).
--- The day page reads this table, so lock_timeout is 2s: a blocked apply fails with 55P03 and stays
--- pending rather than queue every day read behind it. Merge outside logging hours.
+-- The day page reads this table. Its reads wait behind the ALTER while it waits for the lock (at most 2s,
+-- then 55P03 and still pending) and while it holds it (6 rows, to commit). Merge outside logging hours.
 --
 -- DEPLOY WINDOW (42703): Drizzle names every column in an INSERT, so a build that serves before this
 -- applies makes creating a program fail. Merge checklist: the plan's manual promotion gate (automatic
 -- production promotion off, merge, confirm the apply, promote, automatic promotion back on).
 --
 -- IF IT FAILS (55P03, or any error): the whole file rolls back and nothing is half-applied. Re-dispatch
--- migrate.yml (or migrate-preview.yml) once the cause is known; nothing else merges while it is
--- pending (docs/runbooks.md → "A pending migration wedges prod"). A fault in the shape is fixed forward
--- by a new migration, never by editing this one.
+-- migrate.yml (or migrate-preview.yml) for a 55P03; nothing else merges while it is pending (runbooks.md
+-- → "A pending migration wedges prod"). A file that can never apply is an incident: a later migration
+-- cannot repair it, as this one runs first. Once applied, a shape fault is fixed by a new migration.
 SET lock_timeout = '2s';--> statement-breakpoint
 SET statement_timeout = '60s';--> statement-breakpoint
 ALTER TABLE "program_blocks" ADD COLUMN "starter_slug" text;--> statement-breakpoint

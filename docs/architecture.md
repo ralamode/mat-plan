@@ -863,7 +863,7 @@ erDiagram
     bigint household_id FK "the authz root"
     text kind "legacy or template (4a-i)"
     uuid client_id "UNIQUE per household; required on template"
-    text starter_slug "one live copy per household (0038)"
+    text starter_slug "one live copy of each starter per household (0038)"
     text name
   }
   workouts {
