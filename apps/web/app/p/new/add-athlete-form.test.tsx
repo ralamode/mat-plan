@@ -7,6 +7,12 @@ import {
   PROFILE_NAME_MAX,
   type ProfileKind,
 } from '@mat-plan/shared';
+import type { CheckProgramWeight } from '@mat-plan/shared';
+import { RESTORE_CHECK_WEIGHTS } from '@mat-plan/shared/program/fixtures/pending';
+import {
+  KEPT_WEIGHTS_FIELD,
+  keptWeightsFromForm,
+} from '@mat-plan/shared/program/kept-weights-form';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { StrictMode, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -34,6 +40,7 @@ const arrived = await vi.hoisted(() => import('@/test/arrived-answer'));
 vi.mock('react', (importOriginal) => arrived.reactWithFirstAnswers(importOriginal));
 
 import { BUILDER_COPY } from '@/components/program-builder/builder-text';
+import { RESTORE_CHECK_COPY } from '@/components/weights-check/restore-check-text';
 import {
   athletePath,
   ATHLETE_FORM_COPY,
@@ -585,6 +592,40 @@ describe('AddAthleteForm (PROF-1 a-1u)', () => {
     expect(restoreForm).not.toBe(screen.getByRole('group').closest('form'));
   });
 
+  it('Restore asks for the weight check: its first request sends the empty kept list', async () => {
+    await warnWith(duplicateState({ archived: true }));
+    const restore = screen.getByRole('button', { name: /Restore Ada/ });
+    const form = document.getElementById(restore.getAttribute('form')!) as HTMLFormElement;
+    expect(keptWeightsFromForm(new FormData(form).get(KEPT_WEIGHTS_FIELD))).toEqual([]);
+  });
+
+  it('weights to check: the callout says they are still archived and takes focus; Restore is a link', async () => {
+    await warnWith(duplicateState({ archived: true }));
+    const { match } = duplicateState({ archived: true }).duplicate!;
+    const checkWeights: CheckProgramWeight[] = RESTORE_CHECK_WEIGHTS.map((w) => ({
+      ...w,
+      athletes: w.athletes.map((a) => ({
+        ...a,
+        name: match.name,
+        profilePublicId: match.publicId,
+      })),
+    }));
+    vi.mocked(restoreAthleteAction).mockResolvedValue({ ok: false, error: null, checkWeights });
+    const restore = screen.getByRole('button', { name: /Restore Ada/ });
+    await act(async () => {
+      fireEvent.submit(document.getElementById(restore.getAttribute('form')!) as HTMLFormElement);
+    });
+    const callout = screen.getByRole('group', { name: RESTORE_CHECK_COPY.stillArchived('Ada') });
+    expect(document.activeElement).toBe(callout);
+    expect(screen.queryByRole('button', { name: /Restore Ada/ })).toBeNull();
+    const link = within(callout).getByRole('link', {
+      name: RESTORE_CHECK_COPY.checkInSettings('Ada', SETTINGS_COPY.heading),
+    });
+    expect(link.getAttribute('href')).toBe(`${SETTINGS_PATH}#athlete-${match.publicId}`);
+    expect(routerReplace).not.toHaveBeenCalled();
+    vi.mocked(restoreAthleteAction).mockReset();
+  });
+
   it('a successful Restore opens the athlete rather than adding a second', async () => {
     await warnWith(duplicateState({ archived: true }));
     vi.mocked(restoreAthleteAction).mockResolvedValue({
@@ -759,6 +800,31 @@ describe('AddAthleteForm — an answer that arrives before hydration (td-unhydra
     radios: () => Array.from(c.querySelectorAll<HTMLInputElement>('input[name="kind"]')),
     region: () => c.querySelector('[role="status"]')!,
     autofocused: () => Array.from(c.querySelectorAll('[autofocus]')),
+  });
+
+  describe('a Restore answered with weights to check (chunk 9 plan P10)', () => {
+    const first = RESTORE_CHECK_WEIGHTS[0].athletes[0];
+    const asked = answer({ checkWeights: [...RESTORE_CHECK_WEIGHTS] as CheckProgramWeight[] });
+    const said = RESTORE_CHECK_COPY.stillArchived(first.name);
+    const href = `${SETTINGS_PATH}#athlete-${first.profilePublicId}`;
+
+    it('before hydration: says they are still archived, not that it failed, and links to them', () => {
+      const { html, container } = arriveWith(null, asked);
+      const block = within(container).getByRole('group', { name: said });
+      expect(block.hasAttribute('autofocus')).toBe(true);
+      expect(arrived.autofocusCount(html)).toBe(1);
+      expect(block.querySelector('a')!.getAttribute('href')).toBe(href);
+      expect(container.textContent).not.toContain(ATHLETE_FORM_COPY.restoreFailedBeforeLoad);
+      expect(block.querySelector('.text-destructive')).toBeNull();
+    });
+
+    it('at hydration with focus elsewhere: the same sentence is the polite line', async () => {
+      const { container } = arriveWith(null, asked);
+      const c = inContainer(container);
+      c.nameField().focus();
+      arrived.expectOnlyJsdomAutofocusMismatch(await arrived.hydrate(container, ui()));
+      expect(c.region().textContent).toBe(said);
+    });
   });
 
   describe('the server render', () => {

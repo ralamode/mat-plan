@@ -821,4 +821,25 @@ asking, because a new group has no history and every first save would otherwise 
 change: `P0 0 · P1 0 · P2 3`, folded (the re-ask rule covers every asking outcome; "Nothing to compare
 with yet", since some logged weights aren't comparable).
 
+### P10's screens, before they were built
+
+One UX lens
+(opus) read the proposed screens on all three sub-lenses: `P0 0 · P1 2 · P2 6 · NIT 4`.
+
+| UX · # | Finding (short)                                                                                     | Verdict      | Where                                                          |
+| ------ | --------------------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------- |
+| 1      | A check opening or closing puts another row's Restore or Archive under a second tap                 | holds (P1)   | one grace for every row; not after a one-tap Restore, as today |
+| 2      | The two buttons' labels don't wrap outside the Sheet                                                | holds (P1)   | `WeightsCheckFooter`                                           |
+| 3      | The list has a second limit (weights), and the way out isn't said                                   | folded (P2)  | `tooManyToKeep`, its line                                      |
+| 4      | Before the script loads, a tick would be lost and the buttons do nothing                            | folded (P2)  | box and buttons wait for hydration                             |
+| 5      | A failure is far from the tap, or said twice                                                        | folded (P2)  | said once, last in the athlete's row                           |
+| 6      | The summary can be silent, or repeat an old result                                                  | folded (P2)  | keyed, chosen by event                                         |
+| 7      | The heading names nobody once the row scrolls away                                                  | folded (P2)  | the heading                                                    |
+| 8      | Two rows at once                                                                                    | folded (P2)  | the open check stays until another answer replaces it          |
+| NITs   | Heading levels; long lines; the failure line's place; the callout's colour and which match it's for | folded (NIT) | both screens                                                   |
+
+**Differs from the proposal:** with too many weights, "Restore with these weights" shows inactive, as Put
+on's does, not hidden. **Still not caught:** a tap more than a second after the rows move, on another
+athlete who has no weights to check, restores them in one tap, as Restore does today.
+
 Tech-debt: filed 2 (item 3's ruling; a workout copied into a program in use) · folded 72 · repeated 0.
