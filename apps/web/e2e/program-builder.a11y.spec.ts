@@ -56,7 +56,10 @@ import {
   expectNoHorizontalOverflow,
   NARROW_VIEWPORT,
   settleAnimations,
+  SMALLEST_VIEWPORT,
+  TABLET_VIEWPORT,
 } from './contexts';
+import { expectKeepsStayApart } from './far-weight-taps';
 import { openPrograms } from './steps';
 
 /**
@@ -596,6 +599,17 @@ test('a first move’s late line lifts the focused control clear; a move home of
   await expect(toTomorrow).toBeFocused();
   expect(await scrollY(), 'focusing the bar’s button keeps the page where it was').toBe(200);
 });
+
+for (const doubled of [false, true]) {
+  test(`🔴 one point, tapped slowly again and again, never keeps the next far weight: ${doubled ? 200 : 100}% text (chunk 9 plan P8)`, async ({
+    page,
+  }) => {
+    test.slow();
+    for (const viewport of [SMALLEST_VIEWPORT, TABLET_VIEWPORT]) {
+      await expectKeepsStayApart(page, { ...viewport, doubled, orders: ['first', 'last'] });
+    }
+  });
+}
 
 test('a save that asks about two far weights fits at 320px and at 200% text (chunk 9 plan P8)', async ({
   page,

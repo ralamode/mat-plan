@@ -573,7 +573,15 @@ flowchart LR
       Keep and Fix, and within it every note's buttons and Save do nothing. With one per note, an
       answer moved the next note under the thumb and the same double tap answered it. A held Enter is
       held back on all of them. Save with a note open goes back to it.
-    - **Focus clears the bar as measured** (`reveal`): the form's `scroll-mb-40` reaches its controls,
+    - 🔴 **After a tap on Keep, the page rests where no other Keep, Remove or link is under the finger**
+      (`restAfterKeep`, `tap-rest.ts`), because the grace ends and a slow second tap would keep a
+      weight nobody read. The finger rests on the next note's words, both its buttons below. Where
+      the page ends first, and after the last Keep, it takes the smallest scroll that clears them.
+      At the page's top, Fix can be under the
+      finger; it keeps nothing. Never a smooth scroll, and focus never scrolls by itself (WebKit does it
+      after the measuring). The answered save and a key's Keep rest the focused note's top at the
+      screen's. Walked with four notes by `e2e/far-weight-taps.ts`.
+    - **Fix's field clears the bar as measured** (`reveal`): the form's `scroll-mb-40` reaches its controls,
       never the note's `div`. The fit walk (`program-builder.a11y.spec.ts`) holds the two notes at
       320px, and at 320px with the browser's text at 200%.
     - The note's day is `shortDate` (`lib/entries/last-time.ts`), the day page's own rule: the year
