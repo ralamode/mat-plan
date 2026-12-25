@@ -109,6 +109,29 @@ export async function expectNoHorizontalOverflow(page: Page, label: string): Pro
 }
 
 /**
+ * Every running animation settled: a cancelled one rejects `finished`, and has settled all the same.
+ *
+ * Call it after a change of text size and before measuring. The shared `Button` transitions every
+ * property, so its text and padding grow over the frames after the change: measured at once, a
+ * button that will run past the screen still fits.
+ */
+export async function settleAnimations(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        // An infinite animation (decoration, e.g. falling snow) never finishes; wait for the rest.
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) =>
+          a.finished.catch(() => {
+            /* A cancelled animation rejects with AbortError, and has settled all the same. */
+          }),
+        ),
+    ),
+  );
+}
+
+/**
  * Holds the navigation to `pathname` (its RSC request; a prefetch, `next-router-prefetch`, passes)
  * until `release()`, so a `loading.tsx` fallback stays on screen for as long as a test asserts it. A
  * timing race cannot prove what a fallback shows. `held` resolves once the request is caught. Call

@@ -198,7 +198,8 @@ flowchart LR
     items by name, and the next edit clears it; the bar keeps two lines for it. Also unlike v12:
     the link control has a link glyph and sits in the card's foot under a rule; the placeholder is
     "e.g. 90 s after each round"; the hint ("A superset is items done back to back…") sits under
-    Items, not below the list. Three 8b answers differ from v12, as plan §8 records: an unlink
+    Items, not below the list. At 200% text the link control and the save bar's
+    buttons wrap their words (`WRAP_BUTTON_CLASS`), so a 320px page never scrolls sideways. Three 8b answers differ from v12, as plan §8 records: an unlink
     copies the rest to both sides (v12: the first part only); a join keeps the later group's rest
     and names the dropped one (v12: the earlier one, silently); the field is "Rest", e.g. "90 s
     after each round" (v12: "Rest after each round", e.g. "90 s"). **A real page passes `program`**: `WorkoutEditorPage` requires it (7b-ii).
