@@ -491,8 +491,13 @@ describe('focus when a button on a set’s status line goes', () => {
     const control = mount(yesterdayHalfDone, {
       change: true,
       wrap: () => ({
-        untickRow: async () => ({ ok: true, entryPublicId: ELSEWHERE_ENTRY, values: base.values }),
-        retickRow: async () => ({ ok: false, reason: 'not_found' }),
+        untickRow: async () => ({
+          ok: true,
+          entryPublicId: base.entryPublicId,
+          values: base.values,
+          hiddenAt: '2026-11-13T18:00:00.000Z',
+        }),
+        retickRow: async () => ({ ok: false, reason: 'slot_taken' }),
       }),
     });
     await save();
