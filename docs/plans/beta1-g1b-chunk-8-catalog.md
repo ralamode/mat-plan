@@ -10,7 +10,8 @@
 > to the `migrations` entry in `packages/shared/src/program/fixtures/lanes.ts`, marked
 > `// 1030–1049: board, 2026-12-23`. A second block, `1050`–`1054` (board, 2026-12-24), replaces the two
 > numbers 8.1's review used: 8.3 has `1038`–`1040`, `1050` and `1051`; 8.4 has `1041`–`1044` and `1052`;
-> 8.5 has `1045`–`1049`, `1053` and `1054`.
+> 8.5 has `1045`–`1049`, `1053` and `1054`. A third block, `1055`–`1064` (board, 2026-12-24), gives 8.5's
+> three owed proofs `1055`–`1057`, in a PR of their own.
 
 ## Where this sits
 
@@ -379,7 +380,9 @@ group A's item still shows B the logged name after A renames it. B's export prin
 the inventory already records for that fault; the test pins it. Mutations `1045`–`1049`: the household
 conjunct dropped; the advisory lock dropped (a race patch); the `stale` check dropped; a library item's
 as-typed name replaced; another group's item shown by its current name. `1053` and `1054`, from the diff's
-review: each of the two household conditions behind the name a refusal shows.
+review: each of the two household conditions behind the name a refusal shows. `1055` to `1057` followed in
+their own PR: the rename no longer waits for a set being logged (a race patch), and each of the two
+household conditions in the list of a group's own items.
 
 A rename changes the item's slug. A listed library slug is refused as `catalog_name`, so a group's
 rename can never put its own row in the way of a library movement.

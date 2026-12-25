@@ -855,7 +855,9 @@ flowchart is [architecture.md §4](../architecture.md)). What a change to it mus
   the second writer check after the first has written (mutation 1046; three race cases in
   `db:concurrency`). A new writer of an item's name takes it too, as `PRIV-3` 3c-iii's `rename-item` will.
 - **The order:** household lock, item `FOR UPDATE`, stale check, name check, write. `logRow` reads the
-  item `FOR KEY SHARE` ([day-writers.md](./day-writers.md) invariant 34), so a ✓ in flight lands first.
+  item `FOR KEY SHARE` ([day-writers.md](./day-writers.md) invariant 34), so a ✓ in flight lands first
+  (mutation 1055, a race case). Keep the `FOR UPDATE`: the slug's unique index is partial, so the
+  `UPDATE` alone locks the row `FOR NO KEY UPDATE`, which does not wait for a ✓.
 - **A library movement, another group's item and an unknown id are one answer**, `not_found`
   (`movementInHousehold`; mutation 1045).
 - **The name check is skipped only when the slug does not change.** Never when the "same movement" key
@@ -871,6 +873,8 @@ flowchart is [architecture.md §4](../architecture.md)). What a change to it mus
   the group's own item by its current name, anything else as it was logged (1048, 1049). `lib/dal/entries.ts`
   follows it too, joining the item through `movementInHousehold`. The export prints the item's current slug, so
   past rows follow a rename.
+- **`householdMovementRows` lists only the group's own live items, and counts only its own athletes'
+  live logs** (1056, 1057): another group's name, or that it logged something, never shows.
 
 ## Traps
 

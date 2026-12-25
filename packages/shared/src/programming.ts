@@ -113,7 +113,8 @@ export const DAY_ROLE_LABELS: Record<DayRole, string> = {
 export const PROGRAM_NAME_MAX = 60;
 export const WORKOUT_NAME_MAX = 30;
 export const SLOT_LABEL_MAX = 30;
-export const MAX_WORKOUT_ITEMS = 30;
+// The items of one workout: defined zod-free in `./program/limits`, re-exported here.
+export { MAX_WORKOUT_ITEMS } from './program/limits';
 /**
  * A prescription's reps, which are text (`prescriptions.target_reps`): `8`, `10 per side`. Its own
  * limit, not the label's, so the two can move apart.
