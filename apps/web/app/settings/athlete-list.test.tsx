@@ -362,6 +362,15 @@ describe('a restore that fails', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('Keep archived on one athlete leaves another’s failure on screen', async () => {
+    render(list());
+    answers(asks(TWO), new Error('offline'));
+    await opened(TWO);
+    await click(restoreOf(BEA));
+    await click(keep(TWO));
+    expect(screen.getByRole('alert').closest('li')).toBe(restoreOf(BEA).closest('li'));
+  });
+
   it('from the first tap: said in their row', async () => {
     render(list());
     answers(new Error('offline'));

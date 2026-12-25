@@ -638,6 +638,18 @@ describe('AddAthleteForm (PROF-1 a-1u)', () => {
     expect(within(callout).queryByRole('button')).toBeNull();
   });
 
+  it('weights to check keep the warning’s other reasons: the other kind', async () => {
+    const state = duplicateState({ archived: true, kind: PROFILE_KIND.adult });
+    await answeredWithWeights(state);
+    expect(screen.getByRole('group', { name: /Ada is still archived/ }).textContent).toContain(
+      ATHLETE_FORM_COPY.duplicateArchivedOtherKind(
+        'Ada',
+        PROFILE_KIND_LABELS.adult,
+        PROFILE_KIND_LABELS.kid,
+      ),
+    );
+  });
+
   it('weights to check, then restored elsewhere: a live match is not called archived', async () => {
     await answeredWithWeights(duplicateState({ archived: true }));
     vi.mocked(addAthleteAction).mockResolvedValue(duplicateState({ archived: false }));

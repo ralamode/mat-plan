@@ -540,7 +540,7 @@ export function AthleteList({
   function keepArchived() {
     if (!check) return;
     setCheck(null);
-    setDismissed(sent);
+    if (sent?.id === check.id) setDismissed(sent);
     focusOn(restoreButtonId(check.id), { say: '', moved: true });
   }
 

@@ -863,4 +863,7 @@ athlete who has no weights to check, restores them in one tap, as Restore does t
 | arch · 4          | No guide owns `athlete-list.tsx`, so nothing asks for this guide when it changes | holds (P2), filed: another lane's file          |
 | arch · 5          | This log's tally was old                                                         | holds (P2), fixed                               |
 
-Tech-debt: filed 5 (item 3's ruling; a workout copied into a program in use; the three above) · folded 79 · repeated 0.
+Fix re-check (`df9ac84f..4298568d`), the correctness lens: `P0 0 · P1 0 · P2 2`. Every finding closed; the
+two P2s ("Keep archived" hid another athlete's failure; the other kind's sentence had no test) are fixed.
+
+Tech-debt: filed 5 (item 3's ruling; a workout copied into a program in use; the three above) · folded 81 · repeated 0.
