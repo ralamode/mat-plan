@@ -248,8 +248,12 @@ weights }`, where `weights` lists the `{ set, value, unit }` the page shows in t
       entries that day, those of a hidden set or entry included: a ✓ on an un-ticked or cleared set
       stores a new set in its place, and the old one is hidden with the removed weight still under it
       _(chunk 7's plan, D8; the desk, 2026-12-24)_. **Stated limit:** a copy delivered after its Undo, a second Remove and that one's Undo finds no id, and removes again.
+      A row that a later Remove took carries that Remove's id, so a retry of the first leaves it out,
+      and `sets` can then be shorter than the first answer was.
     - **Restore:** rows under `removedBy` that are live again answer the same success; neither live nor
-      open is `item_changed`.
+      open is `item_changed`. It reads the same rows as Remove's lookup, those of a hidden set or entry
+      included, and a weight counts as live again when its own `deleted_at` is NULL, whatever hides its
+      set: Remove, Undo, un-tick, ✓, then the first Undo once more is still the same success.
     - **Kind:** state. A column already at `to` answers the same.
 11. **What the day read carries for each weight column** (R1, R3, R4), for the page and the fake: slot,
     unit, kind, basis; built in, prescribed or added; required or optional; the target with its own
@@ -298,6 +302,7 @@ that registers it.
 | Remove on one phone; an un-tick and a re-tick on another; Undo on the first                           | `item_changed`, and nothing is written                                   |
 | Remove on a live set and an un-ticked one; ✓ the un-ticked one; Undo                                  | `item_changed`, and nothing is written                                   |
 | Remove; Undo; un-tick; ✓; the first Remove is retried                                                 | `{ ok: true, applied: false, sets }`, and nothing is written             |
+| Remove; Undo; un-tick; ✓; the first Undo is retried                                                   | the same success, and nothing is written                                 |
 | A late 10 on a logged set; another device makes it 15; Undo of the 10                                 | `item_changed`. 15 stays                                                 |
 | Sets with a vest; Clear day; add a backpack and ✓; Restore day                                        | Two columns, each with its own kind                                      |
 | ✓ set 1 with a vest; Remove; the first ✓ is retried                                                   | `{ ok: true, applied: false }` with no weight                            |
