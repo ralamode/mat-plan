@@ -28,6 +28,7 @@ import {
   NAME_WRAP_CLASS,
   NAV_LINK_CLASS,
   SAVING_LABEL,
+  WRAP_BUTTON_CLASS,
 } from '@/lib/constants';
 import type { MovementOptionDTO, MovementPickerData } from '@/lib/movements/movement-option';
 import { moveDown, moveUp } from '@/lib/routine/editor';
@@ -846,7 +847,7 @@ export function WorkoutEditorScreen({
                   ref={keepEditingRef}
                   type="button"
                   variant="outline"
-                  className="flex-1"
+                  className={`flex-1 ${WRAP_BUTTON_CLASS}`}
                   onClick={keepEditing}
                 >
                   {EDITOR_COPY.keepEditing}
@@ -854,7 +855,7 @@ export function WorkoutEditorScreen({
                 <Button
                   type="button"
                   variant="outline"
-                  className="text-destructive flex-1"
+                  className={`text-destructive flex-1 ${WRAP_BUTTON_CLASS}`}
                   onClick={() => router.replace(back)}
                 >
                   {EDITOR_COPY.discard}
@@ -867,6 +868,7 @@ export function WorkoutEditorScreen({
                 ref={cancelRef}
                 type="button"
                 variant="ghost"
+                className={WRAP_BUTTON_CLASS}
                 onClick={(event) => leave(event.currentTarget)}
               >
                 {BUILDER_COPY.cancel}
@@ -874,7 +876,7 @@ export function WorkoutEditorScreen({
               <Button
                 ref={saveRef}
                 type="submit"
-                className={`flex-1 ${PENDING_CLASS}`}
+                className={`flex-1 ${WRAP_BUTTON_CLASS} ${PENDING_CLASS}`}
                 aria-disabled={pending || undefined}
                 aria-describedby={`${SAVE_ALERT_ID} ${WEIGHTS_LINE_ID}`}
                 // A held Enter on the last Keep repeats here once focus lands: held back.
