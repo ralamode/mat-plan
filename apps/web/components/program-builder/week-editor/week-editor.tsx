@@ -100,6 +100,7 @@ export function WeekEditor({
   const week = overlay && (saving || overlay.base === program.week) ? overlay.week : program.week;
 
   const [openDay, setOpenDay] = useState<Weekday | null>(null);
+  const [openedAt, setOpenedAt] = useState<number | undefined>(undefined);
   // What Undo puts back: the slot, where it was. Not the week before it, which would undo a
   // change that arrived since.
   const [removed, setRemoved] = useState<{
@@ -120,10 +121,10 @@ export function WeekEditor({
   // The last ✕, Undo, or tap on a form or "+ Add": each moves the rows, so another slot's ✕, name or
   // Undo can land where it was, and a double tap would act on that too.
   const lastShiftAt = useRef<number | undefined>(undefined);
-  // The last tap on a form or "+ Add" alone: ↑ ↓ and "+ Add" check this one, so they still answer a
-  // quick tap that follows a ✕.
+  // The last of those that is not a ✕: ↑ ↓ and "+ Add" check this one, so they still answer a quick
+  // tap that follows a ✕.
   const lastFormAt = useRef<number | undefined>(undefined);
-  /** A tap that opens, closes or (a refusal's scroll) moves a form. */
+  /** An Undo, or a tap that opens, closes or (a refusal's scroll) moves a form. */
   const formTapped = (at: number) => {
     lastShiftAt.current = at;
     lastFormAt.current = at;
@@ -246,8 +247,8 @@ export function WeekEditor({
     // On one line, the ✕ sat where Undo is: a double tap on ✕ is not an Undo. Nor is one on "+ Add",
     // whose place Undo takes when the form opens.
     if (isSameTap(lastShiftAt.current, at)) return;
-    // Nor is a double tap on Undo a removal: the restored ✕ sits where Undo was.
-    lastShiftAt.current = at;
+    // Nor is a double tap on Undo a removal or a move: the restored ✕ or ↓ sits where Undo was.
+    formTapped(at);
     const { day, index, slot } = removed;
     change(insertSlot(week, day, index, slot), restoredText(nameOf(slot.workoutPublicId), day));
     control(day, slot.workoutPublicId, 'text')?.focus();
@@ -267,7 +268,10 @@ export function WeekEditor({
     // A full day opens no form: the tap says why, and focus stays on "+ Add" (plan §Caps).
     if (dayIsFull(week[day].length)) return onStatus(dayFullText(day));
     formTapped(at);
-    flushSync(() => setOpenDay(day));
+    flushSync(() => {
+      setOpenDay(day);
+      setOpenedAt(at);
+    });
     document.getElementById(addWorkoutId(day))?.focus();
   }
 
@@ -477,6 +481,7 @@ export function WeekEditor({
                   day={day}
                   workouts={program.workouts}
                   week={week}
+                  openedAt={openedAt}
                   onTap={formTapped}
                   onCancel={() => closeAdd(day)}
                   onAdd={(slot, days) => {

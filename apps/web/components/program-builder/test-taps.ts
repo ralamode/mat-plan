@@ -29,6 +29,9 @@ export function tapClock(start = Date.now()) {
     /** As `tap`, for a form's submit: jsdom stamps the one a click makes with the real time. */
     submit: (form: Element) =>
       sendAt(form, new Event('submit', { bubbles: true, cancelable: true }), (now += 1000)),
+    /** As `again`, for a form's submit. */
+    submitAgain: (form: Element) =>
+      sendAt(form, new Event('submit', { bubbles: true, cancelable: true }), now + 100),
     /** As `tap`, for Enter in a field. */
     enter: (field: Element) =>
       sendAt(

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  emptyWeek,
   PROGRAM_REFUSAL,
   SLOT_LABEL_MAX,
   type ProgramActions,
@@ -403,6 +404,53 @@ describe('the week editor (FAM-1 10)', () => {
       expect(slotNames(6)).toEqual(SATURDAY);
     });
 
+    it('+ Add, when the new form’s own Add or Cancel takes its place', () => {
+      // One workout, so the form opens with it chosen and Add would send it.
+      const only = familyProgram.workouts.filter((w) => w.workoutPublicId === HEAVY_A);
+      const { all } = page({}, { ...familyProgram, workouts: only, week: emptyWeek() });
+      const clock = tapClock();
+      const form = () => screen.queryByRole('form', { name: addOnLabel(2) });
+      clock.tap(screen.getByRole('button', { name: addOnLabel(2) }));
+      clock.submitAgain(form()!);
+      clock.again(within(form()!).getByRole('button', { name: BUILDER_COPY.cancel }));
+      expect(form()).toBeTruthy();
+      expect(all.saveWeek).not.toHaveBeenCalled();
+      clock.submit(form()!);
+      expect(all.saveWeek).toHaveBeenCalledTimes(1);
+    });
+
+    it('+ Add, when the rows of another day take its place', () => {
+      const { all } = page();
+      const clock = tapClock();
+      clock.tap(screen.getByRole('button', { name: addOnLabel(1) }));
+      clock.again(up());
+      clock.again(screen.getByRole('button', { name: addOnLabel(2) }));
+      expect(all.saveWeek).not.toHaveBeenCalled();
+      expect(screen.queryByRole('form', { name: addOnLabel(2) })).toBeNull();
+    });
+
+    it('a refused Add, whose field may scroll the page', () => {
+      const { all } = page();
+      const clock = tapClock();
+      clock.tap(screen.getByRole('button', { name: addOnLabel(2) }));
+      clock.submit(screen.getByRole('form', { name: addOnLabel(2) }));
+      expect(screen.getByLabelText(WEEK_COPY.workout).getAttribute('aria-invalid')).toBe('true');
+      clock.again(cross());
+      clock.again(up());
+      expect(all.saveWeek).not.toHaveBeenCalled();
+    });
+
+    it('Undo, when the restored workout’s ↓ takes its place', () => {
+      page();
+      const clock = tapClock();
+      clock.tap(cross());
+      clock.tap(screen.getByRole('button', { name: undoLabel('Heavy B', 6) }));
+      clock.again(down());
+      expect(slotNames(6)).toEqual(SATURDAY);
+      clock.tap(down());
+      expect(slotNames(6)[2]).toContain('Heavy B');
+    });
+
     it('but ↑ and + Add still answer a quick tap after ✕, and ↑ after ↑', () => {
       page();
       const clock = tapClock();
@@ -586,9 +634,10 @@ describe('the week editor (FAM-1 10)', () => {
 
   it('Add with no workout chosen says so on the select, and sends nothing', () => {
     const { all } = page();
-    fireEvent.click(screen.getByRole('button', { name: addOnLabel(1) }));
+    const clock = tapClock();
+    clock.tap(screen.getByRole('button', { name: addOnLabel(1) }));
     const form = screen.getByRole('form', { name: addOnLabel(1) });
-    fireEvent.click(within(form).getByRole('button', { name: WEEK_COPY.addButton }));
+    clock.submit(form);
     const select = within(form).getByLabelText(WEEK_COPY.workout);
     expect(select.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(select.getAttribute('aria-describedby')!)!.textContent).toBe(
