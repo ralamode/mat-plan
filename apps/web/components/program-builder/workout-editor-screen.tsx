@@ -87,7 +87,7 @@ import { programPath } from '@/lib/program-routes';
 import { StatusLine, useStatusLine } from './status-line';
 import { clearingScroll, TAP_SLACK } from './tap-rest';
 import { linkWithNext, normalizeSupersets, unlinkFromNext } from './supersets';
-import { useSureGrace } from './sure-grace';
+import { useSureGrace } from '@/components/weights-check/sure-grace';
 import { focusField, holdUnderThumb, isSameTap, useAttempt } from '@/components/ui/use-attempt';
 import { BuilderLink } from './route-link';
 

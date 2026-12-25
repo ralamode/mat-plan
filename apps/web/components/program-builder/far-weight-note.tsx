@@ -25,7 +25,7 @@ import {
   noHistoryText,
 } from './builder-text';
 import type { EditorCard } from './editor-draft';
-import { holdRepeat, type useSureGrace } from './sure-grace';
+import { holdRepeat, type useSureGrace } from '@/components/weights-check/sure-grace';
 
 type NamedAthlete = CheckWeight['athletes'][number];
 type FarAthlete = Extract<NamedAthlete, { outcome: typeof WEIGHT_OUTCOME.far }>;
