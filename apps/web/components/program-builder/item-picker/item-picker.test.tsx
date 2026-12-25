@@ -839,6 +839,9 @@ describe('the item picker (FAM-1 9)', () => {
       fireEvent.click(row('Sprawls'));
       search('Bear crawl');
       fireEvent.click(within(sheet()).getByRole('button', { name: newItemLabel('Bear crawl') }));
+      // A held Escape's repeats leave the form alone; a press closes the sheet.
+      fireEvent.keyDown(sheet(), { key: 'Escape', repeat: true });
+      expect(within(sheet()).getByLabelText(ITEM_PICKER_COPY.name)).toBeTruthy();
       fireEvent.keyDown(sheet(), { key: 'Escape' });
       openPicker();
       expect(within(sheet()).queryByLabelText(ITEM_PICKER_COPY.name)).toBeNull();
