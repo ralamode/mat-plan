@@ -11,7 +11,7 @@ import {
   type Weekday,
 } from '@mat-plan/shared';
 import { familyProgram, programsList } from '@mat-plan/shared/program/fixtures';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -315,12 +315,93 @@ describe('Copy to a program (FAM-1 10b)', () => {
       expect(document.activeElement).toBe(day(1));
     });
 
+    it('locks Name, the days, the label and its suggestions, and a retry sends the same copy', async () => {
+      const answers: ((result: ReturnType<typeof refusal>) => void)[] = [];
+      const copyWorkout = vi.fn<ProgramActions['copyWorkout']>(
+        () => new Promise((resolve) => answers.push(resolve)),
+      );
+      const slot = MONDAY_FIRST.flatMap((d) => familyProgram.week[d])[0]!;
+      const fullMonday = Array.from({ length: MAX_DAY_SLOTS }, () => slot);
+      page({ copyWorkout }, { ...familyProgram, week: { ...familyProgram.week, 1: fullMonday } });
+      openCopy();
+      fireEvent.change(to(), { target: { value: familyProgram.programPublicId } });
+      const name = within(dialog()).getByLabelText(/^Name/) as HTMLInputElement;
+      fireEvent.click(day(3));
+      const label = within(dialog()).getByLabelText(/^Label/) as HTMLInputElement;
+      const [picked, other] = SLOT_LABEL_SUGGESTIONS.map((text) =>
+        within(dialog()).getByRole('button', { name: text }),
+      );
+      fireEvent.click(picked!);
+      const button = copyButton();
+      name.focus();
+      fireEvent.click(button);
+      expect(copyWorkout).toHaveBeenCalledTimes(1);
+
+      // The boxes are found by their usual names, so no day is said to be full or a rest day.
+      const boxes = MONDAY_FIRST.filter((d) => d !== 1).map((d) => day(d) as HTMLInputElement);
+      const locked = () => [
+        name.readOnly,
+        label.readOnly,
+        ...[...boxes, picked!, other!].map((c) => c.getAttribute('aria-disabled') === 'true'),
+      ];
+      expect(new Set(locked())).toEqual(new Set([true]));
+      // Enter has nowhere to go: focus stays in Name.
+      expect(fireEvent.keyDown(name, { key: 'Enter' })).toBe(false);
+      expect(document.activeElement).toBe(name);
+      for (const control of [...boxes, picked!, other!]) fireEvent.click(control);
+      expect(boxes.filter((b) => b.checked)).toEqual([day(3)]);
+      expect(label.value).toBe(SLOT_LABEL_SUGGESTIONS[0]);
+
+      await act(async () => answers[0]!(refusal(PROGRAM_REFUSAL.retry)));
+      expect(new Set(locked())).toEqual(new Set([false]));
+      fireEvent.click(button);
+      const [first, second] = copyWorkout.mock.calls.map(([draft]) => draft);
+      expect(second).toEqual(first);
+    });
+
     it('Cancel still closes, and the next opening has it back', async () => {
       sending();
       fireEvent.click(within(dialog()).getByRole('button', { name: BUILDER_COPY.cancel }));
       await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
       openCopy();
       expect(to().disabled).toBe(false);
+    });
+
+    // Both orders: Cancel drops the answer by itself, and so does the next send.
+    describe.each([
+      ['a refusal', refusal(PROGRAM_REFUSAL.limit_reached)],
+      ['a success', { ok: true, workoutPublicId: 'late' } as const],
+    ])('a cancelled copy’s late answer, %s, does not reach the next opening', (_, late) => {
+      it.each([
+        ['before its copy is sent', false],
+        ['while its copy is being sent', true],
+      ])('%s', async (_when, sentFirst) => {
+        type Answer = Awaited<ReturnType<ProgramActions['copyWorkout']>>;
+        const answers: ((result: Answer) => void)[] = [];
+        page({ copyWorkout: vi.fn(() => new Promise<Answer>((resolve) => answers.push(resolve))) });
+        const send = () => {
+          fireEvent.change(to(), { target: { value: adultsOwn!.programPublicId } });
+          fireEvent.click(copyButton());
+        };
+        openCopy();
+        send();
+        fireEvent.click(within(dialog()).getByRole('button', { name: BUILDER_COPY.cancel }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+        openCopy();
+        if (sentFirst) send();
+        await act(async () => answers[0]!(late));
+        // Still open, told nothing, and still waiting if it was.
+        expect(to().getAttribute('aria-invalid')).toBeNull();
+        expect(to().disabled).toBe(sentFirst);
+
+        // Its own answer does arrive.
+        if (!sentFirst) send();
+        expect(answers).toHaveLength(2);
+        await act(async () => answers[1]!(refusal(PROGRAM_REFUSAL.limit_reached)));
+        expect(to().disabled).toBe(false);
+        expect(to().getAttribute('aria-invalid')).toBe('true');
+      });
     });
 
     it('a full program focuses To each time, even when the next frame comes before it is enabled', async () => {

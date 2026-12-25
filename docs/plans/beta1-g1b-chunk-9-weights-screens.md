@@ -542,7 +542,10 @@ line naming its program: "Not restored yet. Check these weights."
   callout takes focus for that answer as it does for an error; answered before hydration, the block that
   says a restore failed shows this sentence and link instead, with the name from R20's answer.
 - Restoring stays open to any member, as today, and an athlete on no program is restored in one tap.
-- P9's lists are one component both screens use, in `components/program-builder/`.
+- P9's lists are one component both screens use, in `components/weights-check/`, which no lane owns: a
+  lane's file may not import another lane's. **Settings' client code loads no zod and imports nothing
+  dynamically** (`apps/web/test/client-routes-are-zod-free.test.ts`), so the lists, their words and
+  their grace reach neither. They move there first, in a PR that changes nothing on screen.
 
 **What P10 does not catch:** an Undo tapped long after the archive, when someone raised a weight in
 between. A weight changed while an athlete is archived is otherwise caught by Restore.

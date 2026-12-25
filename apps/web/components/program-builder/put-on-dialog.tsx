@@ -21,6 +21,7 @@ import { flushSync } from 'react-dom';
 import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/ui/sheet';
 import { SheetFormFooter } from '@/components/ui/sheet-form-footer';
+import { holdRepeat, useSureGrace } from '@/components/weights-check/sure-grace';
 import {
   APP_HOME_PATH,
   FOCUS_TARGET_CLASS,
@@ -65,7 +66,6 @@ import {
 } from './move-copy';
 import { dropPicks, keepPicks, keptPicks } from './put-on-picks';
 import { BuilderLink } from './route-link';
-import { holdRepeat, useSureGrace } from './sure-grace';
 import { DaysFieldset } from './week-editor/days-label-fields';
 import { useAttempt } from '@/components/ui/use-attempt';
 
@@ -79,7 +79,7 @@ const NONE: ReadonlySet<string> = new Set();
 /** The weights the last Start was answered with; `key` is new for each answer (`focusKey`). */
 type Check = {
   /** Loaded with the first answer that has weights: most Starts never show the check. */
-  ui: typeof import('./weights-to-check');
+  ui: typeof import('@/components/weights-check/weights-to-check');
   key: number;
   weights: readonly CheckProgramWeight[];
   /** Rows changed since the list before, on a second answer; `null` on the first. */
@@ -336,7 +336,8 @@ export function PutOn({
         keptWeights,
       });
       // Nobody has started: if this load drops, saying the start failed is true.
-      if (!result.ok && result.reason === CHECK_WEIGHTS) ui = await import('./weights-to-check');
+      if (!result.ok && result.reason === CHECK_WEIGHTS)
+        ui = await import('@/components/weights-check/weights-to-check');
     } catch {
       // A dropped connection is a retry, as the week editor's saves.
       result = { ok: false, reason: PROGRAM_REFUSAL.retry };
@@ -457,6 +458,7 @@ export function PutOn({
               grace={grace}
               onBack={goBack}
               onStart={() => void start(check.weights.map(keptProgramWeight))}
+              startPending={PUT_ON_COPY.startPending}
             />
           ) : (
             <div onKeyDown={holdRepeat}>
