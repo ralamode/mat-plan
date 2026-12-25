@@ -23,6 +23,9 @@ import {
   PROGRAM_NAME_MAX,
   PROGRAM_READ_KIND,
   SLOT_LABEL_MAX,
+  STARTER_SLUG,
+  STARTER_SLUGS,
+  type StarterSlug,
   TARGET_REPS_MAX,
   TRACKING_TYPE_FIELDS,
   UNIT_DIMENSION_BY_CODE,
@@ -80,6 +83,8 @@ import {
   ENTRY_PRESCRIPTION_SET_UNIQUE_INDEX,
   HOUSEHOLD_MEMBER_AUDIENCE_STATEMENT_PAIR_CHECK,
   HOUSEHOLD_MEMBER_AUDIENCE_STATEMENT_VERSION_CHECK,
+  PROGRAM_BLOCK_STARTER_SLUG_CHECK,
+  PROGRAM_BLOCK_STARTER_UNIQUE_INDEX,
   PRESCRIPTION_QUANTITY_SLOT_UNIQUE_INDEX,
   PRESCRIPTION_WORKOUT_CLIENT_ID_UNIQUE_INDEX,
   PRESCRIPTION_WORKOUT_SLOT_UNIQUE_INDEX,
@@ -157,6 +162,7 @@ export async function verifySchema(ctx: VerifyContext): Promise<void> {
   await verifyChunk1b(ctx);
   await verifyChunk1c(ctx);
   await verifyA13m();
+  await verifyChunk1e();
 }
 
 // The marker the migration puts on the line above its typing statement.
@@ -3962,5 +3968,102 @@ async function verifyA13m(): Promise<void> {
 
   console.log(
     '✓ a13m: household_members.audience_statement_version is a nullable text and audience_statement_at a nullable timestamptz, neither with a default; the version CHECK is AUDIENCE_STATEMENT_VERSIONS both ways; an unknown version with a time is refused by the version CHECK, and a version without a time or a time without a version by the pair CHECK; a membership with no statement and one with v1 and its time are storable',
+  );
+}
+
+// ── Beta 1 G1 chunk 1 (e): which starter a program is a copy of ───────────────────────────────────
+
+/**
+ * Migration (e) (`docs/plans/beta1-g1-chunk-1-migrations.md` § (e)). The column's applied type; the
+ * CHECK pinned to `STARTER_SLUGS` both ways; then the key: a second live copy in one household is
+ * refused, while the same starter in another household, a new copy beside a hidden one, and any
+ * number of blocks with no starter are storable. Every probe block has its own slug and client_id,
+ * so only the constraint named can refuse it.
+ *
+ * No writer exists yet (`copyStarter`, chunk 2w), so the probes insert directly, inside
+ * {@link rolledBack}, into two households of their own.
+ */
+async function verifyChunk1e(): Promise<void> {
+  assert.deepEqual(
+    await columnCatalogShape('program_blocks', 'starter_slug'),
+    { data_type: 'text', is_nullable: 'YES', column_default: null },
+    'chunk 1 (e): program_blocks.starter_slug is a nullable text with no default',
+  );
+  await assertCheckCoversConst(PROGRAM_BLOCK_STARTER_SLUG_CHECK, STARTER_SLUGS);
+
+  await rolledBack(async (tx) => {
+    const [mine, theirs] = await tx
+      .insert(schema.households)
+      .values([
+        { publicId: newId(), name: 'Starter probe one' },
+        { publicId: newId(), name: 'Starter probe two' },
+      ])
+      .returning({ id: schema.households.id });
+    let n = 0;
+    const add = async (householdId: number, starterSlug: StarterSlug | null) => {
+      const [row] = await tx
+        .insert(schema.programBlocks)
+        .values({
+          publicId: newId(),
+          householdId,
+          kind: PROGRAM_BLOCK_KIND.template,
+          clientId: newId(),
+          slug: `chunk-1e-probe-${++n}`,
+          name: 'Starter probe',
+          starterSlug,
+        })
+        .returning({ id: schema.programBlocks.id });
+      return row!.id;
+    };
+    const starter = STARTER_SLUG.daily_five;
+
+    await expectRejectedBy(
+      PROGRAM_BLOCK_STARTER_SLUG_CHECK,
+      () => add(mine!.id, 'not_a_starter' as StarterSlug),
+      tx,
+    );
+
+    const first = await add(mine!.id, starter);
+    await expectRejectedBy(PROGRAM_BLOCK_STARTER_UNIQUE_INDEX, () => add(mine!.id, starter), tx);
+    const other = await add(theirs!.id, starter);
+    const plain = [await add(mine!.id, null), await add(mine!.id, null)];
+
+    await tx
+      .update(schema.programBlocks)
+      .set({ deletedAt: new Date() })
+      .where(eq(schema.programBlocks.id, first));
+    // Caught here so a key that ignores deleted_at fails with this sentence, not a bare 23505.
+    let again: number | undefined;
+    try {
+      again = await tx.transaction(() => add(mine!.id, starter));
+    } catch (e) {
+      const { constraint } = (e as { cause?: { constraint?: string } }).cause ?? {};
+      if (constraint !== PROGRAM_BLOCK_STARTER_UNIQUE_INDEX) throw e;
+    }
+    assert.ok(
+      again,
+      'chunk 1 (e): a household that deleted its copy of a starter can make another',
+    );
+
+    const stored = await tx
+      .select({ id: schema.programBlocks.id, starterSlug: schema.programBlocks.starterSlug })
+      .from(schema.programBlocks)
+      .where(inArray(schema.programBlocks.householdId, [mine!.id, theirs!.id]))
+      .orderBy(schema.programBlocks.id);
+    assert.deepEqual(
+      stored,
+      [
+        { id: first, starterSlug: starter },
+        { id: other, starterSlug: starter },
+        { id: plain[0], starterSlug: null },
+        { id: plain[1], starterSlug: null },
+        { id: again, starterSlug: starter },
+      ],
+      'chunk 1 (e): each block keeps the starter it was made from, or none',
+    );
+  });
+
+  console.log(
+    '✓ chunk 1 (e): program_blocks.starter_slug is a nullable text with no default; its CHECK is STARTER_SLUGS both ways and refuses another slug; a second live copy of a starter in one household is refused, while another household, a copy made after the first was deleted, and blocks with no starter are storable',
   );
 }

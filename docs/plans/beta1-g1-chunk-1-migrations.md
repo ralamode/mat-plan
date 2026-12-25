@@ -611,10 +611,13 @@ CREATE UNIQUE INDEX uq_program_blocks_household_starter ON program_blocks (house
   maintainer's confirmation in chunk 2w; a slug is only its name.
 - **Locks:** `ACCESS EXCLUSIVE`, taken by the `ADD COLUMN` and held through the CHECK, the index build
   and the commit, on 6 rows. The index build's own `SHARE` adds nothing under it.
+  `lock_timeout` is 2 s, not the 5 s § The queue gives (e), because the day page reads this table
+  _(amended 2026-12-25, when (e) was built)_.
 - **The `42703` window:** `program_blocks` gains a column, and the program writers' inserts name it.
   So it merges outside logging hours, as (a) does. **Merge checklist:** the promotion gate, as for
   (a).
-- **Inventory:** not personal, so it goes in O4's named list, with its reason.
+- **Inventory:** its line in `data-inventory.md` §1a, beside `slug` and `kind`. _(Corrected 2026-12-25:
+  this said O4's named list, but that list takes only primary keys and structural foreign keys.)_
 - **Proofs:** a second live copy is refused; a soft-deleted copy plus a new one is accepted; a NULL
   slug never collides; a slug outside `STARTER_SLUGS` is refused; `assertCheckCoversConst` pins the
   CHECK to the const.
