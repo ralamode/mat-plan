@@ -1,4 +1,5 @@
 import {
+  addDays,
   type CatalogMovement,
   type DayItem,
   type DayPlan,
@@ -15,6 +16,8 @@ import {
   trackingTypeSchema,
   unitSchema,
 } from '@mat-plan/shared';
+import { inMoveHorizon, occurrencesOn, type ScheduleFacts } from '@mat-plan/shared/program/dueness';
+import { type DayMoveKeys, scheduleKeys } from '@mat-plan/shared/program/schedule-rules';
 import { and, asc, eq, inArray, isNotNull, isNull, or, sql } from 'drizzle-orm';
 
 import { schema } from '../../client';
@@ -26,6 +29,7 @@ import {
   movementIsAvailableTo,
   workoutIsLive,
 } from '../../writers/ownership';
+import { scheduleFacts } from '../program/schedule-facts';
 import { shownItemName } from '../shown-item-name';
 import { rowDayOpen } from './day-window';
 import { heldEntriesOnDay, heldSlotKey } from './held-row';
@@ -36,7 +40,13 @@ import {
 } from './prescription-terms';
 import { previousKey, type PreviousKey, previousRows } from './previous';
 import { byFirstLogged, programItemKey, programRowOf } from './program-rows';
-import { type DayAssignment, dayAssignments, type WeekSlot, weekSlotsOn } from './scheduled';
+import {
+  type DayAssignment,
+  dayAssignments,
+  movedInSlots,
+  type WeekSlot,
+  weekSlotsOn,
+} from './scheduled';
 import { readStoredRows } from './stored-row-values';
 
 /**
@@ -57,7 +67,7 @@ import { readStoredRows } from './stored-row-values';
  *
  * 🔴 **`exec` must be a POOL in the app** (PERF-3 PR 4, invariant 30 in
  * [day-writers.md](../../../../../docs/features/day-writers.md)). The resolver sends up to three
- * queries at once on whatever it is given (two on a day that is not writable). On the app's `db` (a pg `Pool`) each takes its own
+ * queries at once on whatever it is given. On the app's `db` (a pg `Pool`) each takes its own
  * connection. On a single node-postgres client or transaction they would be queued on one
  * connection by pg 8, which warns that calling `query` on a client already executing one is
  * deprecated, and pg 9 drops that queueing: the same trigger as `docs/tech-debt.md` → "The
@@ -143,7 +153,7 @@ export async function resolveDayPlan(
    * The live prescriptions of the day's workouts, then their movements: what needs BOTH anchors.
    * The workouts whose live items show: every scheduled one, and a live workout that left the week.
    */
-  const itemsOf = async (slots: readonly WeekSlot[], logged: readonly LoggedRow[]) => {
+  const itemsOf = async (slots: readonly DueSlot[], logged: readonly LoggedRow[]) => {
     const scheduledIds = new Set(slots.map((s) => s.workoutId));
     const liveWorkoutIds = new Set([
       ...scheduledIds,
@@ -188,7 +198,7 @@ export async function resolveDayPlan(
       stored: await readStoredRows(exec, [...logged.map((r) => r.id), ...held.values()]),
     })),
   ]);
-  const { assignments, current, onDay, slots, logged, prescriptions, movements } = anchors;
+  const { assignments, current, onDay, slots, keys, logged, prescriptions, movements } = anchors;
   const programOfBlock = new Map(onDay.map((p) => [p.blockId, p.programPublicId]));
 
   // E3: a live entry with no live set is a broken row.
@@ -218,6 +228,8 @@ export async function resolveDayPlan(
       showing: scheduledShowing,
       prescriptions: prescriptions.filter((p) => p.workoutId === slot.workoutId),
       rows: byWorkout.get(`w:${slot.workoutId}`) ?? [],
+      // Beta 1 P4: the move that brought it to this day, if one did.
+      moved: keys.moved?.[slot.workoutPublicId],
     })),
     // R6: the workouts that left the week, in the order their first row that day was logged.
     ...[...byWorkout.entries()]
@@ -250,7 +262,7 @@ export async function resolveDayPlan(
   ];
 
   // PREVIOUS, one query for the day: on a writable day, for every live item's rows.
-  const keys: PreviousKey[] = writable
+  const previousKeys: PreviousKey[] = writable
     ? drafts.flatMap((d) =>
         liveItemsOf(d, movements).flatMap(({ prescription, movement }) =>
           setsOf(prescription, movement.trackingType, d.rows).map((set) => ({
@@ -260,7 +272,7 @@ export async function resolveDayPlan(
         ),
       )
     : [];
-  const previous = await previousRows(exec, profile.id, day, keys);
+  const previous = await previousRows(exec, profile.id, day, previousKeys);
 
   const workouts = drafts
     .map((d) => dayWorkout(d, { movements, stored, held, previous, writable }))
@@ -292,6 +304,11 @@ export async function resolveDayPlan(
       order: p.order,
     })),
     workouts,
+    movedAway: keys.movedAway ?? [],
+    // P43: only on a day whose card can open Move day (yesterday to the end of the look-ahead).
+    ...(day >= addDays(today, -1) && inMoveHorizon(day, today)
+      ? { occurrences: keys.occurrences }
+      : {}),
   };
 }
 
@@ -393,10 +410,16 @@ function programsOnDay(
 // ── The reads ─────────────────────────────────────────────────────────────────────────────────────
 
 /**
- * **The live anchor** (E1): the athlete's assignments, the programs they place, and the day's week
- * slots of the programs on the day, in `(program order, idx)` order. Two reads in a row, since the
- * slots are read for the blocks the assignments put on the day. The resolver starts it beside the
- * logged rows (PERF-3 PR 4).
+ * **The live anchor** (E1): the athlete's assignments, the programs they place, and the workouts due
+ * on the day, in `(program order, idx)` order. Two reads in a row, since the slots are read for the
+ * blocks the assignments put on the day; the schedule facts are read beside the slots. The resolver
+ * starts it beside the logged rows (PERF-3 PR 4).
+ *
+ * **Moves (Beta 1 P4, chunk 2w 2w5).** `scheduleKeys` over the facts answers which moves brought a
+ * workout here, which took one away, and what may be moved. The week's slots stay the list of what is
+ * due at home, as the ✓ reads them (`isScheduledOn`), less those a move took away; a moved-in workout
+ * follows its program's slots, in `occurrencesOn`'s order (P42). A third read, for the moved-in
+ * workouts' rows, runs only on a day that has one.
  */
 async function liveAnchor(
   exec: Executor,
@@ -409,15 +432,47 @@ async function liveAnchor(
   const orderOf = new Map(current.map((p, i) => [p.blockId, i]));
   const onDay = programsOnDay(assignments, orderOf);
   const programRank = new Map(onDay.map((p, i) => [p.blockId, i]));
-  const slots = (
-    await weekSlotsOn(
-      exec,
-      onDay.map((p) => p.blockId),
-      dates.day,
-    )
-  ).sort((x, y) => programRank.get(x.blockId)! - programRank.get(y.blockId)! || x.idx - y.idx);
-  return { assignments, current, onDay, slots };
+  const blockIds = onDay.map((p) => p.blockId);
+  const [weekSlots, factsById] = await Promise.all([
+    weekSlotsOn(exec, blockIds, dates.day),
+    scheduleFacts(exec, scope, [{ id: profileId, current }], dates.today),
+  ]);
+  const facts = factsById.get(profileId) ?? NO_FACTS;
+  const keys = scheduleKeys(facts, dates.today, dates.day);
+  const movedIn = occurrencesOn(facts, dates.day)
+    .filter((o) => o.move)
+    .map((o) => o.workoutPublicId);
+  const elsewhere = new Set([...movedIn, ...(keys.movedAway ?? []).map((m) => m.workoutPublicId)]);
+  const arrivals = new Map(
+    (await movedInSlots(exec, blockIds, movedIn)).map((w) => [w.workoutPublicId, w]),
+  );
+  // Stable: within a program, the week's slots by `idx`, then the moved-in ones in their order.
+  const slots: DueSlot[] = [
+    ...weekSlots
+      .filter((slot) => !elsewhere.has(slot.workoutPublicId))
+      .sort((x, y) => x.idx - y.idx),
+    ...movedIn.flatMap((id) => {
+      const workout = arrivals.get(id);
+      // Its label is its own slot's on this weekday, where it has one.
+      const label = weekSlots.find((slot) => slot.workoutPublicId === id)?.label ?? null;
+      return workout ? [{ ...workout, label }] : [];
+    }),
+  ].sort((x, y) => programRank.get(x.blockId)! - programRank.get(y.blockId)!);
+  return { assignments, current, onDay, slots, keys };
 }
+
+/** A workout due on the day: a week slot's, or a moved-in one's. */
+type DueSlot = Omit<WeekSlot, 'idx'>;
+
+/** An athlete removed between two of the resolver's reads: nothing is due, moved or movable. */
+const NO_FACTS: ScheduleFacts = {
+  archived: true,
+  programs: [],
+  assignments: [],
+  weekdays: [],
+  moves: [],
+  sets: [],
+};
 
 /**
  * **The day's logged program rows** (E1's logged anchor, E3, E4), in the order they were logged
@@ -613,6 +668,8 @@ type WorkoutDraft = {
   prescriptions: LivePrescription[];
   /** Its live logged rows, in logged order, after E2. */
   rows: LoggedRow[];
+  /** The active move that brought it to this day; absent on one due here by its week. */
+  moved?: DayMoveKeys;
 };
 
 function workoutKey(row: LoggedRow): string {
@@ -857,5 +914,6 @@ function dayWorkout(
     progress,
     items,
     restAfter,
+    ...(draft.moved ? { moved: draft.moved } : {}),
   };
 }

@@ -10,6 +10,8 @@ import {
   ENTRY_KIND,
   ENTRY_STATUS,
   ENTRY_UNIT_WITHOUT_QUANTITY,
+  HIDE_REASON,
+  HOUSEHOLD_ROLE,
   TRACKING_TYPE,
   localWeekday,
   newId,
@@ -51,6 +53,8 @@ import {
   type ValueOrigins,
 } from '@mat-plan/shared';
 import { CATALOG_FIXTURE } from '@mat-plan/shared/catalog/fixture';
+import { inMoveHorizon } from '@mat-plan/shared/program/dueness';
+import { scheduleKeys } from '@mat-plan/shared/program/schedule-rules';
 import { and, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
 
 import { schema } from '../../src/client';
@@ -60,6 +64,7 @@ import {
   type ResolvedDayPlan,
 } from '../../src/queries/day/day-plan';
 import { prescriptionLiveIn } from '../../src/queries/day/prescription-live-in';
+import { scheduleFacts } from '../../src/queries/program/schedule-facts';
 import type { HouseholdScope } from '../../src/scope';
 import { logRow, untickRow } from '../../src/writers/day/log-row';
 import { hideEntries } from '../../src/writers/hide';
@@ -74,6 +79,7 @@ import { reorderPrograms, saveWeek, saveWorkout } from '../../src/writers/progra
 import { insertEntrySetRows } from '../../src/writers/session-rows';
 import { activityTypeIdOf, entriesInAnotherProfilesSession, expectOk, inSavepoint } from './day';
 import { asDb, asTx, rolledBack, type VerifyTx } from './harness';
+import { seedMoves, seedWeekdays } from './move-facts';
 import {
   ARCHIVE_ONLY_FIXTURES,
   FIXED_WORLD_FIXTURE_COUNT,
@@ -82,7 +88,8 @@ import {
   REPLAY_FIXTURES,
 } from './fixture-groups';
 import { entriesOnForeignPrescriptions, sessionsOnForeignWorkouts } from './schema';
-import { withoutPaths } from '../../../shared/src/test-support/deep-keys';
+import { factsOf } from '../../../shared/src/program/fixtures/build';
+import { valueKeys, withoutPaths } from '../../../shared/src/test-support/deep-keys';
 
 /**
  * `db:verify` proofs for **the day resolver** (FAM-1 steps 12a-i and 12a-ii; plan
@@ -126,6 +133,8 @@ export async function verifyDayPlan(): Promise<void> {
   await verifyReplayRules();
   await verifyRules();
   await verifyPendingOrigins();
+  await verifyMoves();
+  await verifyMoveRules();
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────────────────────────
@@ -293,15 +302,18 @@ async function seedWorld(tx: VerifyTx, world: World, label: string, activityType
     }
   }
 
+  // By the id `factsOf` gives the same assignment: `athlete/its place in their list`.
+  const assignments = new Map<string, number>();
   for (const [athlete, list] of Object.entries(world.assign).reverse()) {
     for (const [idx, a] of [...list.entries()].reverse()) {
-      await assignTo(tx, {
+      const assignmentId = await assignTo(tx, {
         profileId: profiles.get(athlete)!.id,
         blockId: blocks.get(a.prog)!,
         idx,
         activeFrom: a.from,
         activeTo: a.to ? addDays(a.to, -1) : null,
       });
+      assignments.set(`${athlete}/${idx}`, assignmentId);
     }
   }
 
@@ -373,6 +385,22 @@ async function seedWorld(tx: VerifyTx, world: World, label: string, activityType
     );
     await plantOrigins(tx, r.entryPublicId, u.origins);
   }
+  // Chunk 2w 2w5: a G1 world's weekday periods, its moves and its archived athletes, last, so every
+  // ✓ above lands on a day the workout is due at home.
+  if (world.g1) {
+    await seedWeekdays(tx, world, assignments);
+    await seedMoves(tx, world, {
+      assignments,
+      profileIdOf: (athlete) => profiles.get(athlete)!.id,
+      workoutIdOf: (wid) => workouts.get(wid)!,
+    });
+    for (const { id } of world.athletes.filter((a) => a.archived)) {
+      await tx
+        .update(schema.profiles)
+        .set({ archivedAt: new Date() })
+        .where(eq(schema.profiles.id, profiles.get(id)!.id));
+    }
+  }
   // Lane A's pre-flight (f) and (g) detectors read nothing on a seeded world: the planted rows below
   // are the only foreign pointers any proof sees.
   assert.deepEqual(
@@ -391,6 +419,7 @@ async function seedWorld(tx: VerifyTx, world: World, label: string, activityType
     blocks,
     workouts,
     prescriptions,
+    assignments,
     entries,
   };
 }
@@ -445,6 +474,33 @@ async function resolve(
     'FAM-1 12a: every scheduled workout’s programPublicId names one of the day’s programs',
   );
   return parsed;
+}
+
+/**
+ * A main fixture as the resolver answers it today: translated, with the schedule keys its world gives
+ * (`movedAway`, `occurrences`), which a FAM-1 fixture does not carry (its world has no `g1`). They
+ * come from the contract's own `scheduleKeys` over the WORLD's facts, so the database's facts are
+ * what is compared.
+ */
+function expectedPlan(
+  name: FixtureName,
+  ids: ReadonlyMap<string, string>,
+): Omit<DayPlan, 'athletes'> {
+  const { world, athlete, day } = DAY_PLAN_FIXTURE_SOURCES[name];
+  const { athletes: _athletes, ...fixture } = DAY_PLAN_FIXTURES[name] as DayPlan;
+  const keys = scheduleKeys(factsOf(world, athlete), world.today, day);
+  const listed = day >= addDays(world.today, -1) && inMoveHorizon(day, world.today);
+  return asJson(
+    translate(
+      {
+        ...fixture,
+        movedAway: keys.movedAway ?? [],
+        ...(listed ? { occurrences: keys.occurrences } : {}),
+      },
+      ids,
+      name,
+    ),
+  );
 }
 
 // ── The fixtures ──────────────────────────────────────────────────────────────────────────────────
@@ -528,12 +584,7 @@ async function proveFixture(
 ): Promise<boolean> {
   const { world, athlete, day } = DAY_PLAN_FIXTURE_SOURCES[name];
   const actual = await resolve(tx, seeded, athlete, day, world.today);
-  const { athletes: _athletes, ...fixture } = DAY_PLAN_FIXTURES[name] as DayPlan;
-  assert.deepStrictEqual(
-    actual,
-    asJson(translate(fixture, seeded.ids, name)),
-    `${title}, deep-equals ${name}`,
-  );
+  assert.deepStrictEqual(actual, expectedPlan(name, seeded.ids), `${title}, deep-equals ${name}`);
   if (!actual.writable || actual.workouts.length === 0) return false;
   await roundTrip(tx, seeded, name, actual, activityTypeId);
   return true;
@@ -616,11 +667,11 @@ const ORIGIN_FIXTURES = [
 ] as const;
 
 /**
- * The G1 keys no producer emits yet, removed from both sides (P48's paths): extras and moves are
- * chunk 2w's. `noCopy` is compared: no writer stores it until G1b, but the read hands back a planted
+ * The one G1 key of a day no producer emits yet, removed from both sides (P48's paths): extras are
+ * chunk 2w's 2w6. `noCopy` is compared: no writer stores it until G1b, but the read hands back a planted
  * one, and `origins-and-marked-weight` plants it.
  */
-const NOT_PRODUCED_YET = ['extras', 'movedAway', 'occurrences'];
+const NOT_PRODUCED_YET = ['extras'];
 
 /**
  * **Chunk 2b's read against its pending fixtures** (plan § 2b): each one's G1 world seeded, its
@@ -639,12 +690,223 @@ async function verifyPendingOrigins(): Promise<void> {
       const { athletes: _athletes, ...fixture } = PENDING_DAY_PLAN_FIXTURES[name] as DayPlan;
       assert.deepStrictEqual(
         withoutPaths(actual, NOT_PRODUCED_YET),
-        withoutPaths(asJson(translate(fixture, seeded.ids, name)), NOT_PRODUCED_YET),
+        asJson(translate(withoutPaths(fixture, NOT_PRODUCED_YET), seeded.ids, name)),
         `G1 2b: the resolver, on the planted state, deep-equals pending ${name}`,
       );
-      console.log(`✓ G1 2b: the resolver deep-equals pending ${name}, less the keys of 2w`);
+      console.log(`✓ G1 2b: the resolver deep-equals pending ${name}, less extras`);
     });
   }
+}
+
+// ── Chunk 2w 2w5: moves ───────────────────────────────────────────────────────────────────────────
+
+/**
+ * **Moves on a day** (plan § 2w5): every other pending day fixture's world seeded, its weekday
+ * periods, moves and archived athletes included, then the resolver deep-equals the fixture, less
+ * extras. So `workouts` (the order, the label), `moved`, `movedAway` and `occurrences` are the
+ * contract's. No write is replayed on a moved workout: the ✓ learns of moves with their writer (2w6).
+ */
+async function verifyMoves(): Promise<void> {
+  type Pending = keyof typeof PENDING_DAY_PLAN_FIXTURE_SOURCES;
+  const names = (Object.keys(PENDING_DAY_PLAN_FIXTURE_SOURCES) as Pending[]).filter(
+    (name) => !(ORIGIN_FIXTURES as readonly string[]).includes(name),
+  );
+  const seen = { moved: 0, movedAway: 0, occurrences: 0 };
+  for (const name of names) {
+    await rolledBack(async (tx) => {
+      const { world, athlete, day } = PENDING_DAY_PLAN_FIXTURE_SOURCES[name];
+      const seeded = await seedWorld(tx, world as World, name, await workoutItemTypeId(tx));
+      const actual = await resolve(tx, seeded, athlete, day, world.today);
+      const { athletes: _athletes, ...fixture } = PENDING_DAY_PLAN_FIXTURES[name] as DayPlan;
+      assert.deepStrictEqual(
+        withoutPaths(actual, NOT_PRODUCED_YET),
+        asJson(translate(withoutPaths(fixture, NOT_PRODUCED_YET), seeded.ids, name)),
+        `G1 2w5: the resolver, on the seeded moves, deep-equals pending ${name}`,
+      );
+      seen.moved += actual.workouts.filter((w) => w.moved).length;
+      seen.movedAway += actual.movedAway?.length ?? 0;
+      seen.occurrences += actual.occurrences?.length ?? 0;
+    });
+  }
+  assert.ok(
+    seen.moved > 0 && seen.movedAway > 0 && seen.occurrences > 0,
+    'G1 2w5: the pending days hold a workout moved in, one moved away and a movable one',
+  );
+  console.log(
+    `✓ G1 2w5: the resolver deep-equals ${names.length} pending days with seeded moves, less extras`,
+  );
+}
+
+/** What no fixture shows: whose moves are read, which rows, what starts an occurrence, who moved it. */
+async function verifyMoveRules(): Promise<void> {
+  const { world, athlete, day } = PENDING_DAY_PLAN_FIXTURE_SOURCES['move-destination'];
+  await rolledBack(async (tx) => {
+    const activityTypeId = await workoutItemTypeId(tx);
+    const H = await seedWorld(tx, world as World, 'moves-h', activityTypeId);
+    const F = await seedWorld(tx, world as World, 'moves-f', activityTypeId);
+    const mover = H.profiles.get(athlete)!;
+    const other = H.profiles.get('a1')!;
+    const heavyA = H.ids.get(fixtureIds.workout('w2'))!;
+    const raw = (x: VerifyTx, on = day, today = world.today) =>
+      resolveDayPlan(asTx(x), {
+        scope: H.scope,
+        profilePublicId: mover.publicId,
+        day: on,
+        today,
+        catalog: H.catalog,
+      });
+    const factsFor = async (x: VerifyTx, seeded: Seeded = H, profileId = mover.id) =>
+      (
+        await scheduleFacts(asTx(x), seeded.scope, [{ id: profileId, current: [] }], world.today)
+      ).get(profileId);
+    const row = {
+      profileId: mover.id,
+      assignmentId: H.assignments.get(`${athlete}/0`)!,
+      workoutId: H.workouts.get('w2')!,
+    };
+    const calibration = await raw(tx);
+    assert.deepEqual(
+      calibration?.workouts.filter((w) => w.moved).map((w) => w.workoutPublicId),
+      [heavyA],
+      'G1 2w5 calibration: Heavy A is moved onto the day',
+    );
+
+    // ── A superseded row is history: only the active one is read ──
+    await inSavepoint(tx, async (sp) => {
+      await sp.insert(schema.workoutMoves).values({
+        ...row,
+        changeId: newId(),
+        firstDueDay: YESTERDAY,
+        fromDay: YESTERDAY,
+        toDay: addDays(day, 1),
+        supersededAt: new Date(),
+        supersededByChangeId: newId(),
+      });
+      const next = await raw(sp, addDays(day, 1));
+      assert.deepEqual(
+        next?.workouts.filter((w) => w.moved),
+        [],
+        'G1 2w5: a superseded move brings nothing to its day',
+      );
+      assert.deepEqual(
+        await raw(sp),
+        calibration,
+        'G1 2w5: a superseded move changes nothing on the active move’s day',
+      );
+    });
+
+    // ── Who moved it is stored, and no read hands it back ──
+    await inSavepoint(tx, async (sp) => {
+      const [member] = await sp
+        .insert(schema.householdMembers)
+        .values({
+          publicId: newId(),
+          householdId: H.householdId,
+          clerkUserId: 'user_verify_2w5',
+          role: HOUSEHOLD_ROLE.owner,
+        })
+        .returning({ id: schema.householdMembers.id });
+      await sp
+        .update(schema.workoutMoves)
+        .set({ movedBy: member!.id })
+        .where(eq(schema.workoutMoves.profileId, mover.id));
+      const keys = [...valueKeys([await factsFor(sp), await raw(sp), await raw(sp, YESTERDAY)])];
+      assert.ok(
+        keys.includes('firstDueDay'),
+        'G1 2w5 calibration: the scanned reads hold the move',
+      );
+      assert.deepEqual(
+        keys.filter((k) => /moved_?by/i.test(k)),
+        [],
+        'G1 2w5: no read returns who moved a workout',
+      );
+    });
+
+    // ── Whose: the athlete's own, in the caller's household ──
+    assert.equal((await factsFor(tx))?.moves.length, 1, 'G1 2w5 calibration: one move is read');
+    assert.deepEqual(
+      (await factsFor(tx, H, other.id))?.moves,
+      [],
+      'G1 2w5: another athlete’s move is not read',
+    );
+    assert.equal(
+      await factsFor(tx, F),
+      undefined,
+      'G1 2w5: another household’s scope reads nothing about this athlete',
+    );
+    await inSavepoint(tx, async (sp) => {
+      // A row no writer makes: this athlete's, naming a workout of the other household.
+      await sp.insert(schema.workoutMoves).values({
+        ...row,
+        workoutId: F.workouts.get('w3')!,
+        changeId: newId(),
+        firstDueDay: YESTERDAY,
+        fromDay: YESTERDAY,
+        toDay: day,
+      });
+      assert.deepEqual(
+        (await factsFor(sp))?.moves.map((m) => m.workoutPublicId),
+        [heavyA],
+        'G1 2w5: a move naming another household’s workout is not read',
+      );
+    });
+
+    // ── Move back is judged against TODAY, whatever day is open ──
+    const daysOn = 8; // Yesterday's Heavy A is then first due before the move window opens.
+    assert.equal(
+      (await raw(tx, YESTERDAY))?.movedAway?.[0]?.canMoveBack,
+      true,
+      'G1 2w5 calibration: Heavy A can move back today',
+    );
+    assert.deepEqual(
+      (await raw(tx, YESTERDAY, addDays(world.today, daysOn)))?.movedAway?.map((m) => [
+        m.workoutPublicId,
+        m.canMoveBack,
+      ]),
+      [[heavyA, undefined]],
+      'G1 2w5: past the move window, a moved-away workout cannot move back',
+    );
+
+    // ── What starts an occurrence: a live or an un-ticked set, never a cleared day's ──
+    const startedDays = async (x: VerifyTx) =>
+      (await factsFor(x))?.sets.filter((s) => s.workoutPublicId === heavyA).map((s) => s.day);
+    assert.deepEqual(await startedDays(tx), [], 'G1 2w5 calibration: Heavy A is not started');
+    for (const [what, hidden, expected] of [
+      ['live', { deletedAt: null }, [YESTERDAY]],
+      ['un-ticked', { deletedAt: new Date() }, [YESTERDAY]],
+      ['cleared', { deletedAt: new Date(), hideReason: HIDE_REASON.clear_day }, []],
+    ] as const) {
+      await inSavepoint(tx, async (sp) => {
+        const sessionId = await plantSession(sp, {
+          profileId: mover.id,
+          day: YESTERDAY,
+          workoutId: row.workoutId,
+          workoutName: 'Heavy A',
+        });
+        const { publicId } = await plantRow(sp, {
+          profileId: mover.id,
+          day: YESTERDAY,
+          sessionId,
+          movementId: H.movements.get('hollow')!,
+          movementName: world.catalog.hollow.name,
+          prescriptionId: H.prescriptions.get('w2:hollow')!,
+          set: 1,
+          snapshot: '',
+          unit: ENTRY_UNIT_WITHOUT_QUANTITY.check,
+          activityTypeId,
+        });
+        await sp.update(schema.entries).set(hidden).where(eq(schema.entries.publicId, publicId));
+        assert.deepEqual(
+          await startedDays(sp),
+          expected,
+          `G1 2w5: a ${what} set ${expected.length ? 'starts' : 'does not start'} its workout’s day`,
+        );
+      });
+    }
+  });
+  console.log(
+    '✓ G1 2w5: only an athlete’s own active moves are read, never who made one; Move back is judged against today; an un-ticked set starts a workout, a cleared one does not',
+  );
 }
 
 // ── The rules no fixture exercises ────────────────────────────────────────────────────────────────
@@ -1607,10 +1869,11 @@ async function verifyRules(): Promise<void> {
         .update(schema.profiles)
         .set({ archivedAt: new Date() })
         .where(eq(schema.profiles.id, H.profiles.get(athlete)!.id));
-      const { athletes: _athletes, ...fixture } = DAY_PLAN_FIXTURES['future-preview'] as DayPlan;
+      const { occurrences: _live, ...expected } = expectedPlan('future-preview', H.ids);
       assert.deepStrictEqual(
         await resolve(sp, H, athlete, day, world.today),
-        asJson(translate(fixture, H.ids, 'future-preview')),
+        // An archived athlete has nothing to move: `[]` where the day carries the list at all.
+        { ...expected, ...(_live ? { occurrences: [] } : {}) },
         'FAM-1 12a R1: an archived athlete’s future day deep-equals future-preview',
       );
     });
@@ -1630,10 +1893,9 @@ async function verifyRules(): Promise<void> {
             .set({ archivedAt: new Date() })
             .where(eq(schema.profiles.id, H.profiles.get(id)!.id));
         }
-        const { athletes: _athletes, ...fixture } = DAY_PLAN_FIXTURES[name] as DayPlan;
         assert.deepStrictEqual(
           await resolve(sp, H, athlete, day, world.today),
-          asJson(translate(fixture, H.ids, name)),
+          expectedPlan(name, H.ids),
           `FAM-1 12a R1: an archived athlete’s today deep-equals ${name}`,
         );
       });

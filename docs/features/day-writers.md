@@ -5,6 +5,8 @@ owns:
   - packages/db/src/queries/day/
   - packages/db/scripts/verify/day.ts
   - packages/db/scripts/verify/day-plan.ts
+  # Beta 1 G1 chunk 2w 2w5: a world's moves and weekday periods as rows, for both pages' proofs.
+  - packages/db/scripts/verify/move-facts.ts
   # Beta 1 chunk 0 PR 11: the day's DAL, its row actions and the reads test, from day-page.md (F16).
   # Chunk 2w's writers change them, and those are the contract owner's PRs, not lane L's.
   - apps/web/lib/dal/day/
@@ -67,6 +69,7 @@ writer's sequence diagram is [architecture.md §2i](../architecture.md), the day
 | `packages/db/src/queries/day/index.ts`                      | The directory's exports. **The package index re-exports only `prescriptionLiveIn` (a public-id read), and `resolveDayPlan` and `ResolvedDayPlan`, by name (E7)**, never `export *`: the other functions take internal ids the caller must already have proved owned.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `packages/db/scripts/verify/day.ts`                         | The lane's `db:verify` proofs: 11b's, then 11c-i's (`verifyAmend`), then Beta 1 G1 chunk 2a's (`verifyStoredOrigins`, invariant 35), then 14a's (`verifyExport`), then `verifyDayPlan`. Its header lists what each step owes. The end-of-proof sweep reads lane A's (f), (g), mismatched-pair, session-type and day-role detectors, and runbook pre-flight (i) (`entriesInAnotherProfilesSession`, shared with `./day-plan.ts`).                                                                                                                                                                                                                                                                                                                                                          |
 | `packages/db/scripts/verify/day-plan.ts`                    | 12a's proofs (12a-i's fixtures and rules; 12a-ii's replays, `verifyReplays`, and the rules only a replay reaches, `verifyReplayRules`: R2's two halves, the closed-day heading, R4's own-item, key and lowest-set text, one movement twice; mutations 255–259 and 340), and 12b's `prescriptionLiveIn` proof (the end of `verifyRules`): the fixture seeder (direct inserts in reverse order, entries through `logRow` in descending `n`, rising hand-written `created_at`), the exact-id comparison and round trip, and the rules no fixture reaches (ownership (f)/(g)/(h), E2, PREVIOUS, hidden rows, E6, R7, look-ahead, E4).                                                                                                                                                         |
+| `packages/db/scripts/verify/move-facts.ts`                  | `seedWeekdays`, `seedMoves`: a G1 fixture world's weekday periods and moves by direct insert (no writer makes either yet), for this lane's proofs and `verify/program.ts`'s (invariant 37).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `packages/db/scripts/verify/fixture-groups.ts`              | The fixture lists the proofs share: `FIXED_WORLD_FIXTURES`, `ARCHIVE_ONLY_FIXTURES` and 12a-ii's `REPLAY_FIXTURES`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `apps/web/lib/dal/day/day.ts`                               | `getDayPlan` (lane E's resolver, handed `CATALOG_LIBRARY` (the library in effect) for the coach label (C32), plus `athletes`, the household's live athletes) and the four row writes, each through `rowScope`'s one scope resolve with `today` as an argument, inside the shared `quietDbErrors`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `apps/web/lib/dal/day/row-scope.ts`                         | `rowScope` (PERF-3 2a): a row write's one household resolve and the athlete it names in it (`isLiveProfile`), else `null` and one `resolve_profile` report; `row-scope.test.ts` over the recording pool.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -240,7 +243,7 @@ IS NULL OR scoped_prescription.id IS NOT NULL)`. A foreign pointer (runbook (f),
 ```mermaid
 flowchart LR
   IN["scope · profile · day · today"] --> PRO["isLiveProfile → else null"]
-  PRO --> ASG["dayAssignments (E1 live)"] --> SLOT["weekSlotsOn"] --> RX["live prescriptions → prescriptionTerms (E5)"]
+  PRO --> ASG["dayAssignments (E1 live)"] --> SLOT["weekSlotsOn, scheduleFacts (moves)"] --> RX["live prescriptions → prescriptionTerms (E5)"]
   PRO --> LOG["programRowOf ∧ movement (E4) ∧ live (E3) ⟕ scoped workout / prescription (E1)"] --> VAL["readStoredRows (values + origins)"]
   PRO -->|"writable only"| HELD["heldEntriesOnDay (un-ticked slots)"] --> VAL
   LOG -->|"live workouts that left the week"| RX
@@ -283,10 +286,12 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
     entries' values and origins (`readStoredRows`, one statement for both) run beside them; PREVIOUS waits for all of it (it needs the
     movements' tracking types). Every statement is the one it was, with the same arguments: 11
     round trips in a row become 8 on a day with all of them; the held slots add one statement and
-    no round trip (20 statements in 10 rounds on the reads test's page). A held-only day (un-ticked
+    no round trip, and so do the schedule facts (21 statements in 10 rounds on the reads test's page; a
+    future day that falls back takes 13, one of them the facts'). A held-only day (un-ticked
     sets, nothing logged) adds the held read and the two value reads, which would otherwise not run.
     On the app's pool each read takes its own connection, and the resolver holds at most **3** at
-    once on a writable day (assignments, logged rows, held slots), 2 on any other (the page's count
+    once (on a writable day the assignments, logged rows and held slots, then the week's slots, the
+    schedule facts and the stored values), fewer on any other (the page's count
     and the pool ceiling: `day-page.md` invariant 8). 🔴 So in the app `exec` must be a **pool**: on one
     node-postgres client or transaction, pg 8 queues the overlapping queries with a deprecation
     warning and pg 9 drops that (the docblock on `resolveDayPlan`; no type or runtime guard, since
@@ -403,6 +408,22 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
       read drops the origins), 711 (the read's slot loses its athlete conjunct), 712 (a cleared row
       is held) and 713 (the read takes the oldest hide).
       The case table's `untick-reload-retick`, RG08 and RG11 run both runners.
+
+37. **A moved workout is on its new day and off the old one** (Beta 1 G1 chunk 2w 2w5; spec P4). The
+    anchor reads the athlete's schedule facts (`scheduleFacts`, `queries/program/schedule-facts.ts`,
+    [program-writers.md](./program-writers.md) invariant 28) beside the week's slots, and the
+    contract's `scheduleKeys` answers `moved`, `movedAway`, `canMoveBack` and `occurrences` from them.
+    - **The week's slots stay the list of what is due at home**, because the ✓ still checks them
+      (`isScheduledOn`): the page never lists by one rule what the writer takes by another. A
+      workout moved away is taken off that list; a moved-in one follows its program's slots, in
+      `occurrencesOn`'s order, under its own slot's label on that weekday or none.
+    - `movedAway` is on every day (`[]` for none); `occurrences` only from yesterday to the end of
+      the look-ahead, where a card can open Move day.
+    - `canMoveBack` and `occurrences` are judged against **today**, never the open day.
+    - ⚠️ **The ✓ does not know of moves yet**: `workout_moves` has no writer, and 2w6 brings the
+      writer and the move-aware ✓ together. Until then a planted move is listed and its ✓ refused.
+    - `db:verify`: `verifyMoves` (every pending day fixture, less extras) and `verifyMoveRules`.
+      Mutations 966 to 975.
 
 ## Fake parity
 
