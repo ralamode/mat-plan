@@ -49,7 +49,8 @@ export type GoneField = 'new' | 'change';
  * another phone logged the set (or un-ticked it, for a Change field). Focus goes to the name, and the
  * row says what is stored now. `savedAs` also holds when it was this phone's own ✓ whose answer was
  * lost. Not said: on a read-only day, while a write of this row is in flight, or for a set still
- * logged whose Change field went (`useChange` says that one). A row that went too is `rowGone`'s
+ * logged whose Change field went (`useChange` says a change to the stored numbers; an exercise that only
+ * changed unit is said by neither). A row that went too is `rowGone`'s
  * (`here`: React runs that cleanup first today, so this only stops relying on the order).
  */
 export function useFieldGone(r: ReturnType<typeof useRow>, name: string, nameRef: NameRef) {

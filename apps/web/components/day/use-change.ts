@@ -78,7 +78,8 @@ const CANCEL_CLICK_GRACE_MS = 400;
 
 /**
  * A row's container props for Change: its id, and the row-level Escape and blur (`onRowKeyDown`,
- * `onRowBlur`). One helper for a card's `<li>` and both `<tr>`s of a set row, which share the id.
+ * `onRowBlur`). One helper for a single row's `<div>`, below the name (which takes focus), and
+ * both `<tr>`s of a set row, which share the id.
  */
 export function changeRowProps(
   rowId: string,
@@ -86,7 +87,7 @@ export function changeRowProps(
 ) {
   return { ...rowIdProps(rowId), onKeyDown: change.onRowKeyDown, onBlur: change.onRowBlur };
 }
-/** Whether `el` is in this row: a card, or a set's own `<tr>` or its status line's. */
+/** Whether `el` is in this row: a single row's `<div>`, or a set's own `<tr>` or its status line's. */
 export const inRow = (el: Element, rowId: string) =>
   el.closest(`[${ROW_ID_ATTR}="${rowId}"]`) !== null;
 
@@ -504,7 +505,7 @@ export function useChange(
       if (to instanceof Element && inRow(to, rowId)) return;
       // The window lost focus (another app, the lock screen): the control is still the page's
       // active element, which a blur within the page never leaves it as. 🔴 `target`, not
-      // `currentTarget`: on the row's container that is the `<li>`/`<tr>`, which never has focus.
+      // `currentTarget`: on the row's container that is the `<div>`/`<tr>`, which never has focus.
       if (document.activeElement === event.target) return;
       void commit();
     },

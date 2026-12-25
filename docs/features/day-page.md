@@ -370,7 +370,7 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     while that set's ✓ is saving (it may come back logged) or once the day is read-only. **A number field that
     goes under focus while its row stays** (another phone logged the set, or un-ticked it) hands it to the name too
     (`useFieldGone`, `use-name-focus.ts`; set rows and single rows), never to the ✓ (Enter would un-tick that
-    person's set) or the new field, and says what is stored. So does **"Remove set n" going by itself**
+    person's set) or the new field, and says what is stored (nothing when only the exercise's unit changed). So does **"Remove set n" going by itself**
     (`removeGone`). ⚠️ Because the name takes focus, a single row's Change container (`changeRowProps`) starts below
     the heading: with the heading inside it, a tap on the name would not send a typed Change. The other hand-offs
     announce nothing: the focused button says it. The region keeps the bare name in both states.

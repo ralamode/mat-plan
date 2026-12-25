@@ -184,6 +184,19 @@ describe('focus when a logged set’s Change field goes', () => {
     expect(status()).toBe(DAY_COPY.announce.unticked(DAY_COPY.setLabel(BENCH, 1)));
   });
 
+  it('beside this phone’s own sentence: both are heard', async () => {
+    const { control, hold } = mountHeld(yesterdayHalfDone, undefined, { change: true });
+    const gate = (hold.gate = held());
+    const open = within(card(HEAVY, BENCH)).getAllByRole('button', { pressed: false }).at(-1)!;
+    await press(open);
+    act(() => change().focus());
+    await gate.resolve();
+    const own = status()!;
+    expect(own).not.toBe('');
+    await act(async () => control.setPlan(readWith(control.plan, HEAVY, BENCH, 1, null)));
+    expect(status()).toBe(`${own} ${DAY_COPY.announce.unticked(DAY_COPY.setLabel(BENCH, 1))}`);
+  });
+
   it('its load moved to another unit while typed over: what is stored is said once', async () => {
     const control = mount(yesterdayHalfDone, { change: true });
     act(() => change().focus());
@@ -219,6 +232,14 @@ describe('a card with one row (a hold, a count)', () => {
     await act(async () => control.setPlan(logged(control.plan)));
     expect(document.activeElement).toBe(heading(only.name, item.name));
     expect(status()).toBe(DAY_COPY.announce.savedAs(item.name, spokenValues(values)));
+  });
+
+  it('un-ticked on another phone with focus in its Change: the name, and that it is un-checked', async () => {
+    const control = mount(logged(start()), { change: true });
+    act(() => field(it_()).focus());
+    await act(async () => control.setPlan(readWith(control.plan, only.name, item.name, 1, null)));
+    expect(document.activeElement).toBe(heading(only.name, item.name));
+    expect(status()).toBe(DAY_COPY.announce.unticked(item.name));
   });
 
   it('a typed Change is sent when focus goes to the name, as to anywhere outside the row', async () => {
@@ -257,6 +278,19 @@ describe('focus when “Remove set n” goes by itself', () => {
     expect(document.activeElement).toBe(heading(HABITS, PUSH_UPS));
     expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
     expect(status()).toBe(sentence);
+  });
+
+  it('beside this phone’s own sentence: both are heard', async () => {
+    const { control, hold } = mountHeld(todayTwoPrograms);
+    await addOne();
+    const gate = (hold.gate = held());
+    await press(setTick(1));
+    act(() => remove()!.focus());
+    await gate.resolve();
+    const own = status()!;
+    expect(own).not.toBe('');
+    await act(async () => control.setPlan(readWith(control.plan, HABITS, PUSH_UPS, added, null)));
+    expect(status()).toBe(`${own} ${DAY_COPY.setListed(PUSH_UPS, added)}`);
   });
 
   it('the day turning read-only: the name, and nothing is said', async () => {
