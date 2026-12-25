@@ -287,7 +287,8 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
     movements' tracking types). Every statement is the one it was, with the same arguments: 11
     round trips in a row become 8 on a day with all of them; the held slots add one statement and
     no round trip, and so do the schedule facts (21 statements in 10 rounds on the reads test's page; a
-    future day that falls back takes 13, one of them the facts'). A held-only day (un-ticked
+    future day that falls back takes 13, one of them the facts'; a day with a workout moved in takes one
+    more, for that workout's row, `movedInSlots`). A held-only day (un-ticked
     sets, nothing logged) adds the held read and the two value reads, which would otherwise not run.
     On the app's pool each read takes its own connection, and the resolver holds at most **3** at
     once: the week's slots, the schedule facts and the stored values, and before them, on a writable
@@ -423,7 +424,7 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
     - ⚠️ **The ✓ does not know of moves yet**: `workout_moves` has no writer, and 2w6 brings the
       writer and the move-aware ✓ together. Until then a planted move is listed and its ✓ refused.
     - `db:verify`: `verifyMoves` (every pending day fixture, less extras) and `verifyMoveRules`.
-      Mutations 966 to 976.
+      Mutations 966 to 976 and 978 to 982.
 
 ## Fake parity
 

@@ -851,6 +851,87 @@ async function verifyMoveRules(): Promise<void> {
       );
     });
 
+    // ── What was removed: a start, a weekday, a program, a workout ──
+    const deletedAt = new Date();
+    const assignmentId = row.assignmentId;
+    const before = (await factsFor(tx))!;
+    const weekdaysOfMover = before.weekdays.length;
+    assert.ok(
+      before.assignments.length === 1 && weekdaysOfMover > 0,
+      'G1 2w5 calibration: the mover has one start, with its weekdays',
+    );
+    await inSavepoint(tx, async (sp) => {
+      await sp
+        .update(schema.programAssignments)
+        .set({ deletedAt })
+        .where(eq(schema.programAssignments.id, assignmentId));
+      const facts = await factsFor(sp);
+      assert.deepEqual(
+        [facts?.assignments, facts?.weekdays],
+        [[], []],
+        'G1 2w5: a removed start and its weekdays are not read',
+      );
+    });
+    await inSavepoint(tx, async (sp) => {
+      const [removed] = await sp
+        .update(schema.programAssignmentWeekdays)
+        .set({ deletedAt })
+        .where(
+          and(
+            eq(schema.programAssignmentWeekdays.assignmentId, assignmentId),
+            eq(schema.programAssignmentWeekdays.weekday, 6),
+          ),
+        )
+        .returning({ weekday: schema.programAssignmentWeekdays.weekday });
+      assert.ok(removed, 'G1 2w5 calibration: the start had that weekday');
+      assert.deepEqual(
+        (await factsFor(sp))?.weekdays.map((d) => d.weekday),
+        before.weekdays.map((d) => d.weekday).filter((weekday) => weekday !== removed.weekday),
+        'G1 2w5: a removed weekday is not read',
+      );
+    });
+    await inSavepoint(tx, async (sp) => {
+      await sp
+        .update(schema.programBlocks)
+        .set({ deletedAt })
+        .where(eq(schema.programBlocks.id, H.blocks.get('p1')!));
+      const facts = await factsFor(sp);
+      assert.deepEqual(
+        [facts?.assignments.length, facts?.moves.length],
+        [1, 1],
+        'G1 2w5: a hidden program’s start and move are still read',
+      );
+      assert.deepEqual(
+        facts?.programs.map((p) => p.live),
+        [false],
+        'G1 2w5: a hidden program is read as hidden',
+      );
+      const past = await raw(sp, YESTERDAY);
+      assert.deepEqual(
+        [(await raw(sp))?.occurrences, past?.occurrences, past?.movedAway],
+        [[], [], []],
+        'G1 2w5: a hidden program lists nothing to move',
+      );
+    });
+    await inSavepoint(tx, async (sp) => {
+      await sp
+        .update(schema.workouts)
+        .set({ deletedAt })
+        .where(eq(schema.workouts.id, row.workoutId));
+      const reads = [await raw(sp), await raw(sp, YESTERDAY)];
+      assert.deepEqual(
+        reads.flatMap((plan) =>
+          [
+            ...(plan?.workouts ?? []),
+            ...(plan?.movedAway ?? []),
+            ...(plan?.occurrences ?? []),
+          ].filter((w) => w.workoutPublicId === heavyA),
+        ),
+        [],
+        'G1 2w5: a hidden workout’s move is listed nowhere',
+      );
+    });
+
     // ── Move back is judged against TODAY, whatever day is open ──
     const daysOn = 8; // Yesterday's Heavy A is then first due before the move window opens.
     assert.equal(

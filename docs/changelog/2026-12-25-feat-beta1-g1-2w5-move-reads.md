@@ -6,4 +6,4 @@
   control.
 - Neither page's data says who moved a workout.
 - One new query reads all of it, for one athlete or a whole program's. Today's page makes no extra
-  round trip to the database for it.
+  round trip to the database for it; a day a workout was moved onto will make one.

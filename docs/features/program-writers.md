@@ -510,7 +510,7 @@ flowchart TD
       the athlete's own household's.
     - `athletes[].days` is still absent: 2w4 fills it.
     - `db:verify`: `verifyProgramMoves` (the pending program pages, less `days`) and the day lane's
-      `verifyMoveRules`. Mutations 966 to 977.
+      `verifyMoveRules`. Mutations 966 to 982.
 
 ## Changing it
 
