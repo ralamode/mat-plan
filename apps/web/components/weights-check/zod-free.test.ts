@@ -9,7 +9,7 @@ import { CODE_EXT, isRuntimeEdge, pathTo, runtimeClosure } from '@/test/import-g
  * dynamically (`test/client-routes-are-zod-free.test.ts`). That guard walks from the routes, so it
  * sees this directory only once Settings imports it; this names the edge where it is added.
  */
-const ROOTS = readdirSync(import.meta.dirname)
+const ROOTS = readdirSync(import.meta.dirname, { recursive: true, encoding: 'utf8' })
   .filter((file) => CODE_EXT.test(file) && !/\.test\.tsx?$/.test(file))
   .map((file) => `apps/web/components/weights-check/${file}`);
 
