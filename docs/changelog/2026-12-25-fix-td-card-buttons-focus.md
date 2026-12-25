@@ -5,6 +5,7 @@
   without scrolling, and a screen reader hears what is stored, or that a typed number is still not saved.
 - The same for the check mark and "+ Add set" when the day can no longer be changed. Nothing is said then.
 - Undo and Cancel now stay the same button when a message beside them appears or goes, so focus stays on them.
-- For the same reason a press on Cancel or Undo now counts even if that message goes before the finger
-  lifts. In Safari's order of events, a press on Cancel could be lost and the number sent anyway.
+- For the same reason, a tap on Cancel or Undo now counts even if that message comes or goes before the
+  finger lifts. In Safari's order of events a tap on Cancel could be lost and the cancelled number saved
+  over someone else's; now it is cancelled. A tap on Undo while an earlier Undo is failing now tries again.
 - Nothing else about what is logged, sent or shown changes.

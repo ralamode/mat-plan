@@ -587,6 +587,42 @@ describe('focus when a button on a set’s status line goes', () => {
     expect(load().value).toBe('41');
   });
 
+  it('a press on Undo held while a failing Undo is sent: sent once more, stored once', async () => {
+    const gate = held();
+    const sent: RowValues[] = [];
+    const stored: RowValues[] = [];
+    const control = mount(yesterdayHalfDone, {
+      change: true,
+      wrap: (a) => ({
+        amendRow: async (input) => {
+          sent.push(input.values);
+          // The second send is the first Undo: it fails, and nothing is stored.
+          if (sent.length === 2) return gate.after(async () => ({ ok: false, reason: 'retry' }));
+          const result = await a.amendRow(input);
+          if (result.ok) stored.push(result.values);
+          return result;
+        },
+      }),
+    });
+    type('40');
+    await save();
+    later();
+    const pressed = undo();
+    await press(pressed);
+    fireEvent.pointerDown(pressed);
+    await gate.resolve();
+    fireEvent.pointerUp(pressed);
+    // A browser sends no click to a button that is gone.
+    if (pressed.isConnected) await press(pressed);
+    await act(() => new Promise((done) => setTimeout(done, 500)));
+    const load40 = loadOf(40).quantities;
+    const before = base.values.quantities;
+    expect(sent.map((values) => values.quantities)).toEqual([load40, before, before]);
+    expect(stored.map((values) => values.quantities)).toEqual([load40, before]);
+    expect(itemOf(control.plan, HEAVY, BENCH).rows[0]!.logged!.values).toEqual(base.values);
+    expect(undo()).toBeNull();
+  });
+
   it('a failed Undo’s message arriving beside Undo: the same button', async () => {
     const { hold } = mountHeld(yesterdayHalfDone, undefined, { change: true });
     type('40');
