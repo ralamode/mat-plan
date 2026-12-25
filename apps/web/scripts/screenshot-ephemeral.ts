@@ -663,7 +663,7 @@ async function saveTick(page: Page, tick: Locator, logged = true) {
 }
 
 /**
- * Focus in set 1's field while a second page of the same day logs set 1. This page learns of it from
+ * Typing in set 1's field while a second page of the same day logs set 1. This page learns of it from
  * the refresh after its own set 2, whose save is held until then. Fails unless the exercise's name
  * ends up with focus. Retry-safe: it starts by un-ticking set 1, and set 2 may go either way.
  */
@@ -685,10 +685,11 @@ async function setLoggedElsewhere(page: Page) {
     await route.continue();
   });
   await ticks(page).nth(1).click();
+  // Typed, not only focused: the browser draws the name's ring after a key, not after a tap.
   await card
     .getByRole('textbox', { name: / set 1, in / })
     .first()
-    .focus();
+    .pressSequentially('20');
 
   const other = await page.context().newPage();
   await other.goto(page.url());
