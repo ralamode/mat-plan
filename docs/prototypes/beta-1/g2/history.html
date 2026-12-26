@@ -1,0 +1,2780 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Beta 1 gate 2, S3: History, corrections and deleted records</title>
+    <style>
+      /* Tokens mirror apps/web/app/globals.css (light and dark). No network: system fonts only. */
+      :root {
+        --background: oklch(1 0 0);
+        --foreground: oklch(0.145 0 0);
+        --card: oklch(1 0 0);
+        --primary: oklch(0.205 0 0);
+        --primary-foreground: oklch(0.985 0 0);
+        --muted: oklch(0.97 0 0);
+        --muted-foreground: oklch(0.54 0 0);
+        --accent: oklch(0.97 0 0);
+        --done: oklch(0.52 0.14 150);
+        --done-foreground: oklch(1 0 0);
+        --done-surface: oklch(0.96 0.04 150);
+        --done-muted-foreground: oklch(0.5 0.02 150);
+        --band: oklch(0.965 0 0);
+        --border: oklch(0.922 0 0);
+        --input: oklch(0.922 0 0);
+        --ring: oklch(0.556 0 0);
+        /* Prototype-only, as in ../index.html: a control edge that clears 3:1, and the review bar's surfaces. */
+        --edge: oklch(0.6 0 0);
+        --stage: oklch(0.955 0 0);
+        --note: oklch(0.97 0.035 85);
+        --note-foreground: oklch(0.38 0.07 70);
+        --bad: oklch(0.5 0.2 27);
+        --radius: 0.625rem;
+        --font:
+          ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial,
+          sans-serif;
+      }
+      :root[data-theme='dark'] {
+        --bad: oklch(0.75 0.15 25);
+        --background: oklch(0.145 0 0);
+        --foreground: oklch(0.985 0 0);
+        --card: oklch(0.205 0 0);
+        --primary: oklch(0.922 0 0);
+        --primary-foreground: oklch(0.205 0 0);
+        --muted: oklch(0.269 0 0);
+        --muted-foreground: oklch(0.708 0 0);
+        --accent: oklch(0.269 0 0);
+        --done: oklch(0.75 0.15 150);
+        --done-foreground: oklch(0.205 0 0);
+        --done-surface: oklch(0.3 0.05 150);
+        --done-muted-foreground: oklch(0.708 0 0);
+        --band: oklch(0.22 0 0);
+        --border: oklch(1 0 0 / 10%);
+        --input: oklch(1 0 0 / 15%);
+        --ring: oklch(0.708 0 0);
+        --edge: oklch(0.62 0 0);
+        --stage: oklch(0.1 0 0);
+        --note: oklch(0.28 0.035 85);
+        --note-foreground: oklch(0.88 0.06 85);
+        color-scheme: dark;
+      }
+      /* "Text 200%" in the bar doubles the root size: the app's rem-based layout follows, the bar (px) does not. */
+      :root[data-text='200'] {
+        font-size: 200%;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      html {
+        font-family: var(--font);
+        -webkit-text-size-adjust: 100%;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+        display: flex;
+        flex-direction: column;
+        background: var(--stage);
+        color: var(--foreground);
+        line-height: 1.5;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      ul,
+      ol,
+      dl,
+      dd,
+      fieldset,
+      legend {
+        margin: 0;
+        padding: 0;
+      }
+      ul,
+      ol {
+        list-style: none;
+      }
+      fieldset {
+        border: 0;
+        min-width: 0;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button {
+        cursor: pointer;
+      }
+      a {
+        color: inherit;
+      }
+      :focus-visible {
+        outline: 3px solid var(--ring);
+        outline-offset: 2px;
+      }
+      @media (forced-colors: active) {
+        :focus-visible {
+          outline: 3px solid Highlight;
+        }
+      }
+      .sr {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+        white-space: nowrap;
+      }
+      .wrap {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
+
+      /* ── the review bar: prototype chrome, not the app; sized in px so "Text 200%" leaves it alone ── */
+      .bar {
+        flex: none;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: flex-end;
+        padding: 8px 12px;
+        background: var(--background);
+        border-bottom: 1px solid var(--border);
+        font-size: 14px;
+      }
+      .bar label {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        font-size: 12px;
+        font-weight: 500;
+        color: var(--muted-foreground);
+        min-width: 0;
+      }
+      .bar .pick {
+        flex: 1 1 260px;
+      }
+      .bar select,
+      .bar .btn {
+        min-height: 44px;
+        font-size: 14px;
+        border-radius: 10px;
+      }
+      .bar select {
+        width: 100%;
+        background: var(--background);
+        border: 1px solid var(--edge);
+        padding: 0 8px;
+      }
+      .bar .btn {
+        padding: 0 12px;
+        border: 1px solid var(--edge);
+        background: var(--background);
+        font-weight: 500;
+      }
+      .bar .btn[aria-pressed='true'] {
+        background: var(--foreground);
+        color: var(--background);
+      }
+      .bar .why {
+        flex-basis: 100%;
+        background: var(--note);
+        color: var(--note-foreground);
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-size: 14px;
+        overflow-wrap: anywhere;
+      }
+
+      .stage {
+        flex: 1;
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        padding: 12px 0;
+      }
+      .frame {
+        container: app / inline-size;
+        width: 100%;
+        background: var(--background);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        overflow: hidden;
+        min-height: 640px;
+      }
+      .frame.fit {
+        border-radius: 0;
+        border-width: 1px 0;
+      }
+
+      /* ── the app shell: one centred column; a 16rem rail when there is room (design.md) ── */
+      .shell {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .rail {
+        display: none;
+      }
+      .page {
+        width: 100%;
+        max-width: 42rem;
+        margin: 0 auto;
+        padding: 2rem 1rem 3rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1.5rem;
+      }
+      /* PAGE_GUTTER_CLASS: 0.5rem at or below 20rem (globals.css, the narrow: variant). */
+      @container app (max-width: 20rem) {
+        .page {
+          padding-left: 0.5rem;
+          padding-right: 0.5rem;
+        }
+      }
+      @container app (min-width: 64rem) {
+        .shell.with-rail {
+          grid-template-columns: 16rem minmax(0, 1fr);
+        }
+        .shell.with-rail .rail {
+          display: block;
+          border-right: 1px solid var(--border);
+          padding: 2rem 0.75rem;
+        }
+        .shell.with-rail .page {
+          margin: 0;
+          padding-left: 2rem;
+        }
+        .only-narrow {
+          display: none !important;
+        }
+      }
+      .rail ul {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+      }
+      .railrow {
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        min-height: 44px;
+        padding: 8px 16px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+      .railrow[aria-current] {
+        border: 2px solid var(--foreground);
+        padding: 7px 15px;
+      }
+
+      h1 {
+        font-size: 1.875rem;
+        line-height: 1.2;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+        overflow-wrap: anywhere;
+      }
+      h2 {
+        font-size: 1.125rem;
+        font-weight: 600;
+        line-height: 1.4;
+      }
+      h3 {
+        font-size: 1.25rem;
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      h1:focus,
+      h2:focus,
+      p:focus {
+        outline: none;
+      }
+      h1:focus-visible,
+      h2:focus-visible,
+      p:focus-visible {
+        outline: 3px solid var(--ring);
+        outline-offset: 4px;
+        border-radius: 4px;
+      }
+      .muted {
+        color: var(--muted-foreground);
+      }
+      .sm {
+        font-size: 0.875rem;
+      }
+      .stack {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      .stack-1 {
+        display: flex;
+        flex-direction: column;
+        gap: 0.25rem;
+      }
+
+      /* links and buttons: 44px both ways (AX1) */
+      .navlink {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        min-width: 44px;
+        width: fit-content;
+        font-size: 0.875rem;
+        font-weight: 500;
+        text-underline-offset: 4px;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-height: 44px;
+        min-width: 44px;
+        padding: 0.5rem 1rem;
+        border-radius: var(--radius);
+        border: 1px solid transparent;
+        font-weight: 500;
+        text-align: center;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+      .btn.primary {
+        background: var(--primary);
+        color: var(--primary-foreground);
+      }
+      .btn.outline {
+        background: var(--background);
+        border-color: var(--edge);
+      }
+      .btn.ghost {
+        background: transparent;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      @media (forced-colors: active) {
+        .btn {
+          border: 1px solid ButtonText;
+        }
+      }
+      /* Stacked, never a row: the widest pair at 320px with 200% text does not fit side by side. */
+      .actions {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 0.5rem;
+      }
+      @container app (min-width: 40rem) {
+        .actions {
+          flex-direction: row;
+          flex-wrap: wrap;
+          align-items: center;
+        }
+      }
+
+      .notice {
+        background: var(--muted);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 0.75rem 1rem;
+        overflow-wrap: anywhere;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--edge);
+        border-radius: 0.875rem;
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+
+      /* ── Today: header, switcher, day nav (simplified from the day page) ── */
+      .switcher {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+      }
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        min-height: 44px;
+        min-width: 44px;
+        padding: 0 0.875rem;
+        border: 1px solid var(--edge);
+        border-radius: 999px;
+        font-size: 0.875rem;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+      .chip[aria-current] {
+        border: 2px solid var(--foreground);
+        font-weight: 600;
+      }
+      .daynav {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .daynav .day {
+        text-align: center;
+        font-weight: 500;
+        overflow-wrap: anywhere;
+      }
+      .daynav .arrow {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        min-width: 44px;
+        min-height: 44px;
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        text-decoration: none;
+        font-size: 1.25rem;
+      }
+      .daynav .arrow[aria-disabled='true'] {
+        opacity: 0.45;
+      }
+
+      /* ── a workout band, simplified ── */
+      .band {
+        background: var(--band);
+        border-top: 1px solid var(--border);
+        border-bottom: 1px solid var(--border);
+        margin: 0 -1rem;
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      @container app (max-width: 20rem) {
+        .band {
+          margin: 0 -0.5rem;
+          padding: 1rem 0.5rem;
+        }
+      }
+      .band .count {
+        font-size: 0.875rem;
+        color: var(--muted-foreground);
+      }
+      .proto-note {
+        background: var(--note);
+        color: var(--note-foreground);
+        border-radius: 8px;
+        padding: 0.5rem 0.75rem;
+        font-size: 0.875rem;
+      }
+
+      /* ── fields ── */
+      .field-label {
+        font-weight: 500;
+      }
+      .field,
+      .page select {
+        background: var(--background);
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        min-height: 44px;
+        padding: 0 0.75rem;
+        font-size: 1rem;
+        width: 100%;
+        min-width: 0;
+      }
+      .hint {
+        font-size: 0.875rem;
+        color: var(--muted-foreground);
+      }
+      /* ── About, in place of the frame ── */
+      .doc {
+        max-width: 46rem;
+        margin: 0 auto;
+        padding: 24px 16px 48px;
+        background: var(--background);
+        font-size: 16px;
+        display: flex;
+        flex-direction: column;
+        gap: 16px;
+      }
+      .doc h2 {
+        font-size: 20px;
+        margin-top: 8px;
+      }
+      .doc ol,
+      .doc ul {
+        list-style: revert;
+        padding-left: 24px;
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .doc p,
+      .doc li {
+        max-width: 70ch;
+      }
+
+      /* ── S3: History, an old day, deleted records ── */
+      .topnav {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        column-gap: 1rem;
+      }
+      .cards {
+        display: flex;
+        flex-direction: column;
+        gap: 0.75rem;
+      }
+      .hcard {
+        display: flex;
+        flex-direction: column;
+        gap: 0.125rem;
+        min-height: 44px;
+        padding: 0.75rem 1rem;
+        background: var(--card);
+        border: 1px solid var(--edge);
+        border-radius: 0.875rem;
+        text-decoration: none;
+        overflow-wrap: anywhere;
+      }
+      .hcard .what {
+        font-size: 1.125rem;
+        font-weight: 600;
+      }
+      .hcard .line {
+        font-size: 0.875rem;
+        color: var(--muted-foreground);
+      }
+      details.more {
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+      }
+      details.more summary {
+        min-height: 44px;
+        padding: 0.625rem 1rem;
+        font-weight: 500;
+        cursor: pointer;
+        overflow-wrap: anywhere;
+      }
+      details.more > div {
+        padding: 0 1rem 0.75rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      .daylinks a {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        text-underline-offset: 4px;
+      }
+      .msg {
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0.75rem;
+        background: var(--muted);
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        padding: 0.75rem 1rem;
+        overflow-wrap: anywhere;
+      }
+      .msg p {
+        width: 100%;
+      }
+      .item {
+        background: var(--background);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 0.75rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+        overflow-wrap: anywhere;
+      }
+      .band > h4 {
+        margin: 0;
+        font-size: 1.125rem;
+      }
+      .item h4,
+      .item h5 {
+        margin: 0;
+        font-size: 1rem;
+        font-weight: 600;
+      }
+      .items,
+      .sets {
+        display: flex;
+        flex-direction: column;
+        gap: 0.5rem;
+      }
+      .setrow {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.125rem 0.75rem;
+        width: 100%;
+        min-height: 44px;
+        padding: 0.5rem 0.75rem;
+        background: var(--background);
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        text-align: left;
+      }
+      .setrow .n {
+        font-size: 0.875rem;
+        color: var(--muted-foreground);
+      }
+      .setrow .v {
+        flex: 1 1 auto;
+        font-weight: 500;
+      }
+      .setrow .c {
+        font-size: 0.875rem;
+        text-decoration: underline;
+        text-underline-offset: 4px;
+      }
+      .setrow.empty {
+        border: 0;
+        padding-block: 0;
+        color: var(--muted-foreground);
+      }
+      .setrow.none .btn {
+        color: var(--foreground);
+      }
+      .sets .msg {
+        margin: 0.5rem -0.5rem 0;
+        padding-inline: 0.5rem;
+      }
+      .live .field {
+        color: var(--foreground);
+      }
+      .setrow.none {
+        border-style: dashed;
+        color: var(--muted-foreground);
+      }
+      .live {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: end;
+        gap: 0.5rem;
+      }
+      .live .n {
+        flex: 0 0 3rem;
+        align-self: center;
+        font-size: 0.875rem;
+      }
+      .live label {
+        flex: 1 1 4.5rem;
+        min-width: 0;
+        font-size: 0.875rem;
+        color: var(--muted-foreground);
+      }
+      .field::placeholder {
+        color: var(--muted-foreground);
+        opacity: 1;
+      }
+      .tick {
+        flex: none;
+        width: 3rem;
+        height: 3rem;
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        background: var(--muted);
+        color: var(--muted-foreground);
+        font-size: 1.25rem;
+      }
+      .tick[aria-pressed='true'] {
+        background: var(--done);
+        border-color: var(--done);
+        color: var(--done-foreground);
+      }
+      @media (forced-colors: active) {
+        .tick[aria-pressed='true'] {
+          border: 4px solid Highlight;
+        }
+      }
+      .tag {
+        font-size: 0.875rem;
+        color: var(--muted-foreground);
+      }
+      .err {
+        font-size: 0.875rem;
+        font-weight: 500;
+        color: var(--bad);
+      }
+      .field[aria-invalid='true'] {
+        border: 2px solid var(--bad);
+      }
+      .btn.danger {
+        background: var(--background);
+        border-color: var(--bad);
+        color: var(--bad);
+      }
+
+      /* The sheet shares one grid cell with the page, so it is always whole and in view here. */
+      .stackcell {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .stackcell > * {
+        grid-area: 1 / 1;
+        min-width: 0;
+      }
+      .stackcell.open > .shell {
+        height: 0;
+        min-height: 100%;
+        overflow: hidden;
+      }
+      .scrim {
+        background: oklch(0 0 0 / 0.5);
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        min-height: 640px;
+        padding-top: 3rem;
+      }
+      .sheet {
+        width: 100%;
+        max-width: 32rem;
+        background: var(--background);
+        border: 1px solid var(--edge);
+        border-radius: 1rem 1rem 0 0;
+        padding: 1rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        overflow-wrap: anywhere;
+      }
+      .sheet .btn {
+        width: 100%;
+      }
+      .pickrow {
+        display: flex;
+        align-items: center;
+        width: 100%;
+        min-height: 44px;
+        padding: 0.5rem 1rem;
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        background: var(--background);
+        text-align: left;
+      }
+    </style>
+  </head>
+  <body>
+    <header class="bar" aria-label="Prototype review bar">
+      <label class="pick"
+        >State
+        <select id="state"></select>
+      </label>
+      <button type="button" class="btn" data-bar="prev" aria-label="Previous state">‹</button>
+      <button type="button" class="btn" data-bar="next" aria-label="Next state">›</button>
+      <label
+        >Frame
+        <select id="frame-w">
+          <option value="fit">Fit the window</option>
+          <option value="320">320</option>
+          <option value="360" selected>360</option>
+          <option value="390">390</option>
+          <option value="820">820</option>
+          <option value="1280">1280</option>
+        </select>
+      </label>
+      <label
+        >Theme
+        <select id="theme">
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </label>
+      <label
+        >Text
+        <select id="text">
+          <option value="100">100%</option>
+          <option value="200">200%</option>
+        </select>
+      </label>
+      <label
+        >Sets on an old day
+        <select id="v-rows">
+          <option value="rows">Rows that open a sheet (default)</option>
+          <option value="fields">Fields and ticks, as today</option>
+        </select>
+      </label>
+      <label
+        >Adding beside a program
+        <select id="v-add">
+          <option value="two">Extras and Other training (default)</option>
+          <option value="one">One button for both</option>
+        </select>
+      </label>
+      <button type="button" class="btn" id="b-about" aria-pressed="false">About</button>
+      <p class="why" id="why"></p>
+    </header>
+    <div class="stage" id="stage">
+      <div class="frame" id="frame"><div id="screen"></div></div>
+    </div>
+    <div class="doc" id="doc" hidden>
+      <h1 tabindex="-1" id="doc-h">About this prototype</h1>
+      <p>
+        Gate 2's third slice, S3: a History page for each athlete, adding work that was forgotten,
+        correcting or deleting a record of any age, putting a deleted one back, and logging training
+        that is in no program. The UX panel has read it, and the maintainer said yes to it as shown
+        on 2026-12-24. Nothing is built from it until the maintainer has clicked through gate 2's
+        prototype. Spec:
+        <a href="../../../specs/beta-1-g2-three-to-five-groups.md"
+          >beta-1-g2-three-to-five-groups.md</a
+        >
+        (§ Logging, § History and Progress, Delta 1). Plan:
+        <a href="../../../plans/beta1-g2-f0-contract.md">beta1-g2-f0-contract.md</a>, PR 11. Every
+        name, date and number is a fixture, and today is Tue, Jan 12. The controls work: change a
+        set, delete it, put it back, and see what History then says.
+      </p>
+      <h2>What the spec settles, shown here</h2>
+      <ul>
+        <li>
+          One card for each recorded workout or activity, newest first. No card for a day with
+          nothing logged, or for a weigh-in (HP1). Show older keeps the earlier cards and moves to
+          the first new one; coming back from a day returns to its card (AX6).
+        </li>
+        <li>
+          Forgotten sets go on a workout that was due, or one already started, for seven days. They
+          keep that day's date and are marked added late (D9, D25, LG2).
+        </li>
+        <li>
+          Every record can be corrected or deleted at any age, by any adult in the group. What was
+          planned that day never changes (D10, LG3).
+        </li>
+        <li>
+          A deleted record can be restored for 30 days, then it is erased. A restore never replaces
+          something newer (LG4). Admins see everything waiting to be erased and who deleted it (D26,
+          LG7).
+        </li>
+        <li>
+          A change to a day whose streak result is final is saved, and says that the result stays
+          (ST8), a restore included.
+        </li>
+        <li>
+          Strength, practices and other activities can be logged with no program, today and
+          yesterday (LG1). Minutes are optional, and leaving them empty never deletes anything
+          (Delta 1, item 11).
+        </li>
+        <li>Extra work beside a workout that is due says the workout is still due (ST2).</li>
+      </ul>
+      <h2>What the plan asks this page to settle</h2>
+      <ol>
+        <li>
+          <strong>Two lines on the day page that stop being true.</strong>
+          <ul>
+            <li>
+              “Past days are locked. Today and yesterday stay open.” becomes “What's logged can be
+              changed or deleted at any time”, with the last day forgotten sets can be added while
+              there is one.
+            </li>
+            <li>
+              “This day was cleared: 3 entries are hidden. They are kept, not erased.” becomes “This
+              day was cleared: 3 records are deleted. They can be put back until Thu, Feb 11, then
+              they are erased.”
+            </li>
+          </ul>
+        </li>
+        <li>
+          <strong>A streak that changed because an activity was deleted.</strong> “Wed, Jan 6 was a
+          rest day and no other training is logged on it, so it no longer adds to the streak.
+          Streak: 4 days. Longest: 12 days. Put it back by Wed, Jan 13 and the day counts again.” It
+          names the day, the reason, both numbers, the last day it can change, and how (ST16).
+        </li>
+        <li>
+          <strong>A day from before streaks started.</strong> “This day is from before streaks
+          started (Mon, Nov 2, 2026), so it isn't part of one.” It is not called missed or final.
+        </li>
+      </ol>
+      <h2>Choices this page makes that the spec leaves open</h2>
+      <p>
+        The maintainer's yes covers the default shown for each. The first two still have their
+        alternatives in the bar, for comparison.
+      </p>
+      <ol>
+        <li>
+          <strong>Sets on an old day are rows that open a sheet.</strong> Someone reading an old day
+          can't change it with a stray tap, and the result shows under the row, so the next set is
+          right there. The alternative keeps today's fields and ticks: fewer taps to fix several
+          sets, but one tap on a ✓ deletes a set without asking.
+        </li>
+        <li>
+          <strong>Extras and Other training stay two sections.</strong> An extra exercise belongs to
+          today's program; other training belongs to none, so on a program day it offers no
+          strength. The alternative drops Extras and offers that exercise under “Log something
+          else”.
+        </li>
+        <li>
+          <strong>Other training sits above the workouts,</strong> where Life is today, and practice
+          keeps its own button. On main its minutes box is on the page; here it is one tap away.
+        </li>
+        <li>
+          <strong>History is reached from the athlete's day,</strong> beside “All athletes”. A place
+          in the navigation rail is the contract owner's to give.
+        </li>
+        <li>
+          <strong>“Forgot to log something?” names the days with sets missing.</strong> A day with
+          nothing logged has no card. This needs which workout was due and how many sets are logged,
+          for the last seven days, which the History read does not carry yet.
+        </li>
+        <li>
+          <strong>Adding forgotten sets is a step you enter and leave.</strong> A missing set's row
+          opens it at that set. The page says that an empty box saves the planned number.
+        </li>
+        <li>
+          <strong>Deleting one record asks once; clearing a day asks for a typed word,</strong> as
+          clearing does today. Both can be put back in the same way, for as long.
+        </li>
+        <li>
+          <strong>“Delete”, not “hide”,</strong> on every screen: after 30 days the record is
+          erased.
+        </li>
+        <li>
+          <strong>The streak is spoken of only when a change moved it,</strong> or when the day is
+          final or from before streaks. A change that moves nothing says nothing.
+        </li>
+        <li>
+          <strong>Deleted records is a page in Group settings.</strong> A Member has no link to it.
+          It says whose sign-in was used, because a teen may be holding a parent's phone.
+        </li>
+        <li>
+          <strong>Practice minutes keep today's range, 10 to 300,</strong> when they are given. The
+          other activities take 1 to 300.
+        </li>
+      </ol>
+      <h2>Decided by the maintainer, 2026-12-24</h2>
+      <ol>
+        <li>
+          <strong>A practice or walk forgotten for two days or more can't be added.</strong> Only a
+          workout's sets can, for seven days. This is the spec's rule: forgotten work is sets of a
+          workout, and other training is today and yesterday (LG1). What a forgotten practice costs
+          depends on the day:
+          <ul>
+            <li>A rest day: the streak is one day shorter. It does not break.</li>
+            <li>A day with a workout due: nothing, because practice never covers a workout.</li>
+            <li>
+              An athlete on no program, or on the daily-activity policy: the day is missed and the
+              streak breaks. It can't be logged later; only an Admin excusing the day, before it
+              settles, keeps the streak.
+            </li>
+            <li>
+              The day says so, as here. The third case is the one to watch once groups use it.
+            </li>
+            <li>
+              <strong>Not chosen:</strong> the same seven days for other training, marked added
+              late. It would change the spec. It repairs the third case, but one tap could then also
+              mend a day that really was missed.
+            </li>
+          </ul>
+        </li>
+        <li>
+          <strong>A deleted record keeps its place on the day until it is erased.</strong> The spec
+          lets any adult restore, but only Admins get the list of deleted records. A cleared day
+          already shows Restore all to everyone.
+          <ul>
+            <li>
+              It reads “Set 3 · Deleted · Put back”, for every adult. It shows no numbers and not
+              who deleted it. A place deleted twice shows both, first and last. A set un-ticked
+              today or yesterday has no mark: its number stays in the boxes, as now. Nor has one
+              ticked and un-ticked within one adding step. The group could see the record before. It
+              needs the day read to say which places hold a deleted record.
+            </li>
+            <li>
+              <strong>Not chosen:</strong> an Undo that lasts until the next change, then only an
+              Admin. There is nothing new to read, and the day does not show that something was
+              deleted. Within seven days a Member could also log a program's set again by hand.
+            </li>
+          </ul>
+        </li>
+      </ol>
+      <h2>Not shown here, and whose it is</h2>
+      <ul>
+        <li>
+          The streak calendar, excusals and the page that explains why a number changed: S2. The
+          line after a change here is only that change's own.
+        </li>
+        <li>Bests and charts, which follow a corrected number: S4 and S5. No best appears here.</li>
+        <li>Last time's numbers and the note on an exercise: S4.</li>
+        <li>Weigh-ins on a day, which are corrected and deleted the same way.</li>
+        <li>
+          The movement picker, Add an extra, and the inside of today's workout card, which are
+          simplified.
+        </li>
+        <li>
+          The app's own sheet. It fills a phone's screen, scrolls inside and keeps its buttons in
+          view; here the sheet is drawn whole. Large text in the sheet is checked when it is built.
+        </li>
+      </ul>
+    </div>
+    <div class="sr" role="status" aria-live="polite" id="live"></div>
+    <script>
+      'use strict';
+      /* One file, no network, no build. Every name, date and number below is a fixture.
+         A state in the bar is only a starting point: every control on the page works from there. */
+
+      /* ── days ── */
+      const TODAY = '2027-01-12';
+      /* The group's streaks started here (spec § Tracking periods). */
+      const START = '2026-11-02';
+      /* D9 and D25: seven days back. Main's settle rule, with nothing pulled forward: the day after. */
+      const LATE_DAYS = 7;
+      /* D10. */
+      const KEEP_DAYS = 30;
+      /* 30 a page in the app (spec § Reads); fewer here, so Show older has something to show. */
+      const PAGE = 7;
+      const at = (iso) => new Date(`${iso}T00:00:00Z`);
+      const add = (iso, n) => new Date(at(iso).getTime() + n * 864e5).toISOString().slice(0, 10);
+      const ago = (iso) => Math.round((at(TODAY) - at(iso)) / 864e5);
+      const weekday = (iso) => at(iso).getUTCDay();
+      /* The app's short date, with the year when it is not this one. Its spaces never break. */
+      const fmt = (iso) =>
+        new Intl.DateTimeFormat('en-US', {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric',
+          ...(iso.slice(0, 4) === TODAY.slice(0, 4) ? {} : { year: 'numeric' }),
+          timeZone: 'UTC',
+        })
+          .format(at(iso))
+          .replace(/ /g, '\u00a0');
+      const until = (iso) => (iso === TODAY ? 'the end of today' : fmt(iso));
+      const named = (iso) =>
+        ago(iso) === 0
+          ? `Today, ${fmt(iso)}`
+          : ago(iso) === 1
+            ? `Yesterday, ${fmt(iso)}`
+            : fmt(iso);
+      const said = (iso) =>
+        ago(iso) === 0 ? 'today' : ago(iso) === 1 ? 'yesterday' : `on ${fmt(iso)}`;
+      const isLive = (iso) => ago(iso) <= 1;
+      const canAddLate = (iso) => ago(iso) >= 2 && ago(iso) <= LATE_DAYS;
+      const isFinal = (iso) => ago(iso) > LATE_DAYS;
+
+      /* ── what was asked for ── */
+      const lift = (name, reps, load) => ({ name, n: 3, reps, load });
+      const reps = (name, r) => ({ name, n: 3, reps: r });
+      const hold = (name, sec) => ({ name, n: 3, sec });
+      const PLANS = {
+        A: {
+          name: 'Workout A',
+          program: 'Mat strength',
+          items: [lift('Goblet squat', 8, 40), reps('Push-up', 10), hold('Plank', 30)],
+        },
+        B: {
+          name: 'Workout B',
+          program: 'Mat strength',
+          items: [
+            lift('Dumbbell bench press', 8, 30),
+            lift('Dumbbell row', 10, 35),
+            hold('Side plank', 30),
+          ],
+        },
+        R: {
+          name: 'Runner strength',
+          program: 'Running base',
+          items: [reps('Split squat', 8), reps('Calf raise', 12), hold('Side plank', 30)],
+        },
+      };
+      const ATHLETES = {
+        maya: { name: 'Maya', programs: 'Program: Mat strength' },
+        leo: { name: 'Leo', programs: 'Program: Mat strength' },
+        sam: { name: 'Sam', programs: 'Programs: Mat strength, Running base' },
+        ava: { name: 'Ava', programs: '' },
+      };
+      /* Mat strength alternates A and B over Tuesday, Thursday and Saturday; Running base is Monday,
+         Wednesday and Friday. */
+      const MAT = {
+        '2026-12-22': 'A',
+        '2026-12-24': 'B',
+        '2026-12-26': 'B',
+        '2026-12-29': 'A',
+        '2026-12-31': 'B',
+        '2027-01-02': 'A',
+        '2027-01-05': 'B',
+        '2027-01-07': 'A',
+        '2027-01-09': 'B',
+        '2027-01-12': 'A',
+      };
+      function dueKey(who, iso) {
+        if (who === 'ava') return null;
+        if (MAT[iso]) return MAT[iso];
+        return who === 'sam' && iso >= '2027-01-01' && [1, 3, 5].includes(weekday(iso))
+          ? 'R'
+          : null;
+      }
+
+      const target = (it) =>
+        it.sec
+          ? `${it.n} × ${it.sec} s`
+          : `${it.n} × ${it.reps}${it.load ? ` at ${it.load} lb` : ''}`;
+      const asPlanned = (it) => (it.sec ? { sec: it.sec } : { reps: it.reps, load: it.load });
+      const show = (v) =>
+        v.sec ? `${v.sec} s` : v.load ? `${v.load} lb × ${v.reps}` : `${v.reps} reps`;
+
+      let nextId = 1;
+      function workout(key, done, more = {}) {
+        const p = PLANS[key];
+        return {
+          id: `s${nextId++}`,
+          kind: 'workout',
+          key,
+          name: p.name,
+          program: p.program,
+          items: p.items.map((it, i) => ({
+            ...it,
+            sets: Array.from({ length: it.n }, (_, k) =>
+              k < (done === true ? it.n : done[i]) ? asPlanned(it) : null,
+            ),
+          })),
+          ...more,
+        };
+      }
+      const act = (type, min) => ({ id: `s${nextId++}`, kind: 'act', type, min });
+      const own = (items) => ({
+        id: `s${nextId++}`,
+        kind: 'workout',
+        name: 'Strength',
+        program: null,
+        items,
+      });
+
+      function fixtures() {
+        nextId = 1;
+        const late = workout('B', true);
+        late.items[2].sets[2] = { sec: 30, late: true };
+        const mat = {
+          '2027-01-09': [workout('B', true), act('Wrestling practice', 90)],
+          '2027-01-07': [workout('A', true, { note: true })],
+          '2027-01-06': [act('Wrestling practice', 60)],
+          '2027-01-05': [late],
+          '2027-01-02': [workout('A', true)],
+        };
+        return {
+          maya: {
+            ...mat,
+            '2027-01-12': [workout('A', [3, 1, 0])],
+            '2026-12-29': [workout('A', true)],
+            '2026-12-27': [act('Walk', null)],
+            '2026-12-26': [workout('B', true)],
+            '2026-12-23': [
+              own([
+                { name: 'Dumbbell row', own: true, load: true, sets: [{ load: 35, reps: 10 }] },
+              ]),
+            ],
+            '2026-12-22': [workout('A', true, { moved: '2026-12-19' })],
+            '2026-10-28': [act('Wrestling practice', 75)],
+          },
+          leo: {
+            '2027-01-12': [workout('A', true)],
+            '2027-01-09': [workout('B', true), act('Wrestling practice', 90)],
+            '2027-01-07': [workout('A', true, { note: true })],
+            '2027-01-06': [act('Wrestling practice', 60)],
+            '2027-01-05': [workout('B', true)],
+            '2027-01-02': [workout('A', true)],
+          },
+          sam: {
+            '2027-01-11': [workout('R', [3, 3, 1])],
+            '2027-01-09': [workout('B', true)],
+            '2027-01-08': [workout('R', true)],
+            '2027-01-07': [workout('A', true)],
+            '2027-01-06': [workout('R', true)],
+            '2027-01-04': [workout('R', true)],
+            '2027-01-02': [workout('A', true)],
+            '2027-01-01': [workout('R', true)],
+          },
+          ava: {},
+        };
+      }
+
+      /* ── facts read from the log ── */
+      const setsOf = (s) => s.items.flatMap((it) => it.sets);
+      const live = (s) => s.kind === 'act' || setsOf(s).some(Boolean);
+      const finished = (s) => setsOf(s).every(Boolean);
+      const logged = (who, iso) => (S.db[who][iso] || []).filter(live);
+
+      /* The spec's verdict, for the cases this page holds: lines 3, 4, 6, 9 and 10. */
+      function judge(who, iso) {
+        const key = dueKey(who, iso);
+        const there = logged(who, iso);
+        if (key) return there.some((s) => s.key === key && finished(s)) ? 'earned' : 'missed';
+        if (there.length) return 'earned';
+        return who === 'ava' ? 'missed' : 'neutral';
+      }
+      /* `shown`: earned days since the last missed one, plus open days already earned. */
+      function streak(who) {
+        let n = 0;
+        for (let d = TODAY; d >= START; d = add(d, -1)) {
+          const v = judge(who, d);
+          if (v === 'earned') n++;
+          else if (v === 'missed' && !isLive(d)) break;
+        }
+        return n;
+      }
+      const days = (n) => `${n} ${n === 1 ? 'day' : 'days'}`;
+
+      /* Fixtures: each athlete's longest streak before today. */
+      const LONGEST = { maya: 12, leo: 12, sam: 12, ava: 12 };
+      const numbers = (who) => {
+        const n = streak(who);
+        return `Streak: ${days(n)}. Longest: ${days(Math.max(n, LONGEST[who]))}.`;
+      };
+      /* What a save says about the streak. Nothing while counters are hidden, and never "missed" about a
+         day that is still open. After a loss: the last day it can change, and how (ST16). */
+      const FINAL_LINE = 'This day’s streak result is final, so this doesn’t change it.';
+      const BEFORE_LINE = `This day is from before streaks started (${fmt(START)}), so it isn’t part of one.`;
+      function effect(who, iso, before) {
+        if (S.hidden) return '';
+        if (iso < START) return BEFORE_LINE;
+        if (isFinal(iso)) return FINAL_LINE;
+        const after = judge(who, iso);
+        if (after === before) return '';
+        if (isLive(iso))
+          return after === 'earned'
+            ? ''
+            : `${ago(iso) ? 'Yesterday' : 'Today'} doesn’t count yet. ${numbers(who)}`;
+        const last = until(add(iso, LATE_DAYS));
+        if (after === 'earned')
+          return `${fmt(iso)} counts${before === 'missed' ? ' now' : ' again'}. ${numbers(who)}`;
+        const back = `Put it back by ${last} and the day counts again.`;
+        if (after === 'neutral')
+          return `${fmt(iso)} was a rest day and no other training is logged on it, so it no longer adds to the streak. ${numbers(who)} ${back}`;
+        const why = dueKey(who, iso)
+          ? `${PLANS[dueKey(who, iso)].name} isn’t finished now`
+          : 'No other training is logged that day';
+        return `${why}, so ${fmt(iso)} counts as missed. ${numbers(who)} ${back}`;
+      }
+
+      /* ── deleted records ── */
+      const BIN = () => [
+        {
+          id: 'b1',
+          who: 'leo',
+          iso: '2026-12-12',
+          what: 'Weigh-in',
+          by: 'Not recorded',
+          on: '2026-12-13',
+          weigh: true,
+        },
+        {
+          id: 'b2',
+          who: 'maya',
+          iso: '2026-12-28',
+          what: 'Wrestling practice',
+          by: 'Someone no longer in the group',
+          on: '2026-12-28',
+          session: act('Wrestling practice', 90),
+        },
+        {
+          id: 'b3',
+          who: 'sam',
+          iso: '2027-01-08',
+          what: 'Walk',
+          by: `Admin, joined ${fmt('2026-11-16')}`,
+          on: '2027-01-09',
+          session: act('Walk', 25),
+        },
+        {
+          id: 'b4',
+          who: 'ava',
+          iso: '2027-01-09',
+          what: 'Weigh-in',
+          by: 'Your sign-in',
+          on: '2027-01-10',
+          weigh: true,
+          taken: true,
+        },
+      ];
+      const goes = (r) => add(r.on, KEEP_DAYS);
+
+      /* ── the page's state ── */
+      let S;
+      function fresh(over = {}) {
+        S = {
+          view: 'history',
+          who: 'maya',
+          iso: TODAY,
+          pages: 1,
+          db: fixtures(),
+          bin: null,
+          sheet: null,
+          err: null,
+          msg: null,
+          adding: false,
+          hidden: false,
+          from: null,
+          typed: {},
+          rows: {},
+          ...over,
+        };
+        S.bin ||= BIN();
+      }
+      const S_ = (who, iso, i) => (S.db[who][iso] || [])[i].id;
+
+      /* A state is where the bar puts you; `why` is its line for the reviewer. */
+      const STATES = [
+        {
+          id: 'history',
+          group: 'History',
+          label: 'History',
+          why: 'One card for each workout or activity with something logged, newest first (HP1). A day with nothing logged has no card, and a weigh-in never makes one. Tap a card to open its day.',
+        },
+        {
+          id: 'history-older',
+          group: 'History',
+          label: 'History: after Show older, at the end',
+          set: { pages: 2 },
+          focus: () => `card-${cards('maya')[PAGE].s.id}`,
+          why: 'The earlier cards stay, and focus is on the first new one (AX6). There is nothing older, so the button is gone and the list says so.',
+        },
+        {
+          id: 'history-failed',
+          group: 'History',
+          label: 'History: Show older failed',
+          set: { olderFailed: true },
+          focus: () => 'older',
+          why: 'The connection dropped. Nothing on the page is lost, and the same button tries again.',
+        },
+        {
+          id: 'history-empty',
+          group: 'History',
+          label: 'History: nothing logged yet',
+          set: { who: 'ava' },
+          why: 'Ava has only ever been weighed. It says what will show here, and does not urge training.',
+        },
+        {
+          id: 'past-final',
+          group: 'An old day',
+          label: 'Two weeks ago: its streak result is final',
+          set: { view: 'day', iso: '2026-12-29', from: 'history' },
+          why: 'The first of the two day-page lines corrections make untrue: “Past days are locked. Today and yesterday stay open.” Nothing here ticks by accident: each set is a row that opens a sheet. The bar shows the other way, with today’s fields and ticks.',
+        },
+        {
+          id: 'past-open',
+          group: 'An old day',
+          label: 'Five days ago: finished, can still change',
+          set: { view: 'day', iso: '2027-01-07', from: 'history' },
+          why: 'Every set is there, so there is nothing to add. Delete one: the line under it says what that did to the streak and how to bring the day back.',
+        },
+        {
+          id: 'past-before',
+          group: 'An old day',
+          label: 'Before streaks started',
+          set: { view: 'day', iso: '2026-10-28', from: 'history' },
+          why: 'The words the plan asks for when tracking had not started: the day is not part of a streak, rather than “final” or “missed”.',
+        },
+        {
+          id: 'past-hidden',
+          group: 'An old day',
+          label: 'Two weeks ago: counters hidden',
+          set: { view: 'day', iso: '2026-12-29', from: 'history', hidden: true },
+          why: 'With counters hidden no line on this page speaks of a streak, before or after a change (ST15, carried to these screens).',
+        },
+        {
+          id: 'change',
+          group: 'Correct',
+          label: 'Change a set',
+          set: { view: 'day', iso: '2026-12-29', from: 'history' },
+          open: () => ({ kind: 'change', sid: S_('maya', '2026-12-29', 0), i: 0, k: 1 }),
+          why: 'One record at a time. The planned numbers are shown as they were that day, and a correction never changes them (LG3). Delete is here too, one step further on.',
+        },
+        {
+          id: 'change-bad',
+          group: 'Correct',
+          label: 'Change a set: a number that won’t work',
+          set: {
+            view: 'day',
+            iso: '2026-12-29',
+            from: 'history',
+            typed: { 'f-load': 'heavy', 'f-reps': '8' },
+            err: { field: 'f-load', text: 'Numbers only.' },
+          },
+          open: () => ({ kind: 'change', sid: S_('maya', '2026-12-29', 0), i: 0, k: 1 }),
+          focus: () => 'f-load',
+          why: 'What was typed stays, and focus goes to the field that was refused (AX2).',
+        },
+        {
+          id: 'change-failed',
+          group: 'Correct',
+          label: 'Change a set: the save was interrupted',
+          set: {
+            view: 'day',
+            iso: '2026-12-29',
+            from: 'history',
+            typed: { 'f-load': '45', 'f-reps': '8' },
+            err: {
+              text: 'Couldn’t save. It is still 40 lb × 8. Check the connection and try again.',
+            },
+          },
+          open: () => ({ kind: 'change', sid: S_('maya', '2026-12-29', 0), i: 0, k: 1 }),
+          focus: () => 'sheet-err',
+          why: 'It never looks saved until it is, it says what is still stored, and Save sends the same change again (LG6).',
+        },
+        {
+          id: 'changed',
+          group: 'Correct',
+          label: 'Changed, on a day whose result is final',
+          set: { view: 'day', iso: '2026-12-29', from: 'history' },
+          run: () => {
+            S.sheet = { kind: 'change', sid: S_('maya', '2026-12-29', 0), i: 0, k: 1 };
+            saveChange({ load: '45', reps: '8' });
+          },
+          focus: () => 'msg',
+          why: 'The line says what changed, that the streak result stays (ST8), and offers Undo. It shows under the row that changed, so the next set is right there. History and Progress follow the new number.',
+        },
+        {
+          id: 'change-act',
+          group: 'Correct',
+          label: 'Change a practice',
+          set: { view: 'day', iso: '2027-01-06', from: 'history' },
+          open: () => ({ kind: 'changeAct', sid: S_('maya', '2027-01-06', 0) }),
+          why: 'Empty minutes mean nobody timed it. They never delete the practice; Delete does (Delta 1, item 11). On main today, an empty save deletes.',
+        },
+        {
+          id: 'delete',
+          group: 'Delete and restore',
+          label: 'Delete a set: the question',
+          set: { view: 'day', iso: '2027-01-07', from: 'history' },
+          open: () => ({ kind: 'del', sid: S_('maya', '2027-01-07', 0), i: 0, k: 2 }),
+          why: 'Asked in the sheet already open. It names the record, the last day it can come back, and that it is erased after that.',
+        },
+        {
+          id: 'deleted-missed',
+          group: 'Delete and restore',
+          label: 'Deleted a set: the day counts as missed',
+          set: { view: 'day', iso: '2027-01-07', from: 'history' },
+          run: () => remove({ sid: S_('maya', '2027-01-07', 0), i: 0, k: 2 }),
+          focus: () => 'msg',
+          why: 'Thursday’s result was not final, so the deletion changes it. The line says so, with the current and longest streak, and the last day putting it back still counts (ST16).',
+        },
+        {
+          id: 'delete-only',
+          group: 'Delete and restore',
+          label: 'Delete the only thing logged that day',
+          set: { view: 'day', iso: '2027-01-06', from: 'history' },
+          open: () => ({ kind: 'del', sid: S_('maya', '2027-01-06', 0) }),
+          why: 'The day leaves History when its last record goes, so the question says that first.',
+        },
+        {
+          id: 'deleted-activity',
+          group: 'Delete and restore',
+          label: 'Deleted an activity: the streak is shorter',
+          set: { view: 'day', iso: '2027-01-06', from: 'history' },
+          run: () => remove({ sid: S_('maya', '2027-01-06', 0) }),
+          focus: () => 'msg',
+          why: 'The words the plan asks for when a streak changed because an activity was deleted. Wednesday was a rest day, so it is not missed: it just stops adding. Putting it back is the only way to change that, and the line says until when.',
+        },
+        {
+          id: 'clear',
+          group: 'Delete and restore',
+          label: 'Clear an old day',
+          set: { view: 'day', who: 'leo', iso: '2027-01-09' },
+          open: () => ({ kind: 'clear' }),
+          why: 'Main clears today only, behind a typed word. The same step at any age, with the 30 days. When a workout has a note, it says what happens to it (LT7): open Thu, Jan 7 and clear it to see that line.',
+        },
+        {
+          id: 'cleared',
+          group: 'Delete and restore',
+          label: 'A cleared day',
+          set: { view: 'day', who: 'leo', iso: '2027-01-07' },
+          run: () => clearDay(),
+          focus: () => 'msg',
+          why: 'The second of the two lines: “They are kept, not erased.” It is true for 30 days only, so the line gives the last day. Restore all stays on the day until then, for any adult.',
+        },
+        {
+          id: 'cleared-again',
+          group: 'Delete and restore',
+          label: 'A cleared day, logged again since',
+          set: { view: 'day', who: 'leo', iso: '2027-01-07' },
+          run: () => {
+            clearDay();
+            S.adding = true;
+            tickAll(2);
+            leaveAdding();
+            S.msg = null;
+          },
+          why: 'Two sets were added after the clear. A restore fills the empty places and leaves those two alone (LG4). The button says how many it brings back.',
+        },
+        {
+          id: 'deleted-kept',
+          group: 'Delete and restore',
+          label: 'Two sets deleted, still on the day',
+          set: { view: 'day', iso: '2027-01-07', from: 'history' },
+          run: () => {
+            remove({ sid: S_('maya', '2027-01-07', 0), i: 0, k: 1 });
+            remove({ sid: S_('maya', '2027-01-07', 0), i: 0, k: 2 });
+            S.msg = null;
+          },
+          why: 'Each deleted record keeps its place for 30 days, with Put back for any adult. It shows no number and does not say who deleted it. The maintainer chose this on 2026-12-24; About names the other way.',
+        },
+        {
+          id: 'cleared-twice',
+          group: 'Delete and restore',
+          label: 'A day cleared twice',
+          set: { view: 'day', who: 'leo', iso: '2027-01-07' },
+          run: () => {
+            clearDay();
+            S.adding = true;
+            tickAll(2);
+            leaveAdding();
+            clearDay();
+            S.msg = null;
+          },
+          why: 'The last clear goes back first, as on today’s page, and the line says the earlier one is still there.',
+        },
+        {
+          id: 'bin',
+          group: 'Delete and restore',
+          label: 'Deleted records, an Admin',
+          set: { view: 'bin' },
+          why: 'In Group settings, for Admins only (LG7, D26). Soonest to go first; whose sign-in deleted it, as role and day joined; never the numbers or a note. A Member has no such page and no link to it.',
+        },
+        {
+          id: 'bin-restored',
+          group: 'Delete and restore',
+          label: 'Deleted records: one put back',
+          set: { view: 'bin' },
+          run: () => restoreRow('b2'),
+          focus: () => 'msg',
+          why: 'The row leaves the list, the line says the streak result was final, and it links to the day.',
+        },
+        {
+          id: 'bin-taken',
+          group: 'Delete and restore',
+          label: 'Deleted records: something newer is there',
+          set: { view: 'bin' },
+          run: () => restoreRow('b4'),
+          focus: () => 'msg',
+          why: 'A day holds one weigh-in. A restore never replaces a newer record (LG4), so it says what is in the way and where.',
+        },
+        {
+          id: 'bin-expired',
+          group: 'Delete and restore',
+          label: 'Deleted records: its last day passed',
+          set: { view: 'bin', lapsed: 'b1' },
+          run: () => restoreRow('b1'),
+          focus: () => 'msg',
+          why: 'The page was open past midnight on the last day. The answer is the same whether or not the record is erased yet.',
+        },
+        {
+          id: 'bin-empty',
+          group: 'Delete and restore',
+          label: 'Deleted records: none',
+          set: { view: 'bin', bin: [] },
+          why: 'What the page is for, when it holds nothing.',
+        },
+        {
+          id: 'forgot',
+          group: 'Forgotten work',
+          label: 'A week ago: nothing was logged',
+          set: { view: 'day', who: 'sam', iso: '2027-01-05' },
+          why: 'Due that day, nothing logged, and today is the last day it can be added (D25, LG2). A missed day has no History card, so it is reached by the day arrows, or from “Forgot to log something?” on History, which names the days with sets missing.',
+        },
+        {
+          id: 'forgot-adding',
+          group: 'Forgotten work',
+          label: 'Adding sets to that day',
+          set: { view: 'day', who: 'sam', iso: '2027-01-05', adding: true },
+          run: () => tickAll(5),
+          focus: () => 'adding-h',
+          why: 'The same fields and ticks as today, for the workout as it was that day. Every set keeps that date and is marked added late. Tick the last four to finish it, or tap Done adding below them.',
+        },
+        {
+          id: 'forgot-done',
+          group: 'Forgotten work',
+          label: 'The day is finished, and counts',
+          set: { view: 'day', who: 'sam', iso: '2027-01-05', adding: true },
+          run: () => tickAll(9),
+          focus: () => 'msg',
+          why: 'Sam’s 4 days join the 3 before the gap, and Tuesday itself counts. Said only when the last set goes in, not on every tick.',
+        },
+        {
+          id: 'forgot-closed',
+          group: 'Forgotten work',
+          label: 'Adding: midnight passed',
+          set: { view: 'day', who: 'sam', iso: '2027-01-05', adding: false, shut: true },
+          run: () => {
+            S.adding = true;
+            tickAll(5);
+            S.adding = false;
+            S.msg = {
+              text: `Not saved. ${fmt('2027-01-05')} stopped taking sets at midnight. The 5 sets already added are saved.`,
+            };
+          },
+          focus: () => 'msg',
+          why: 'The eighth day began while the page was open (`closed_day`). It says which sets are safe. Those can still be changed or deleted.',
+        },
+        {
+          id: 'forgot-nothing',
+          group: 'Forgotten work',
+          label: 'Nothing was due, nothing logged',
+          set: { view: 'day', iso: '2027-01-10' },
+          why: 'There is no workout to add sets to (`not_started`). Other training can be added to today and yesterday only, so a practice forgotten for two days cannot be added. The maintainer kept that rule on 2026-12-24; About says why.',
+        },
+        {
+          id: 'other',
+          group: 'Other training',
+          label: 'Not on a program, nothing logged',
+          set: { view: 'day', who: 'ava' },
+          why: 'With no program at all, strength and activities can still be logged, today and yesterday (LG1).',
+        },
+        {
+          id: 'other-pick',
+          group: 'Other training',
+          label: 'What was done?',
+          set: { view: 'day', who: 'ava' },
+          open: () => ({ kind: 'pick' }),
+          why: 'One short list: strength, and the activities that count. Practice has its own button on the day.',
+        },
+        {
+          id: 'other-act',
+          group: 'Other training',
+          label: 'Log a practice',
+          set: { view: 'day', who: 'ava' },
+          open: () => ({ kind: 'act', type: 'Wrestling practice' }),
+          why: 'Minutes are optional. Main asks for them.',
+        },
+        {
+          id: 'other-second',
+          group: 'Other training',
+          label: 'Log a second practice',
+          set: { view: 'day', who: 'ava' },
+          run: () => (S.db.ava[TODAY] = [act('Wrestling practice', 90)]),
+          open: () => ({ kind: 'act', type: 'Wrestling practice' }),
+          why: 'It says one is already there, so a second person logging the same practice can stop. Each is its own record.',
+        },
+        {
+          id: 'other-strength',
+          group: 'Other training',
+          label: 'Log strength: the first set',
+          set: { view: 'day', who: 'ava' },
+          open: () => ({ kind: 'strength' }),
+          why: 'The first set makes the workout, so there is never an empty one (Delta 1, item 10). The fields start empty: the app suggests no weight.',
+        },
+        {
+          id: 'other-logged',
+          group: 'Other training',
+          label: 'Strength and two practices logged',
+          set: { view: 'day', who: 'ava' },
+          run: () => {
+            S.db.ava[TODAY] = [
+              own([
+                {
+                  name: 'Dumbbell row',
+                  own: true,
+                  load: true,
+                  sets: [
+                    { load: 25, reps: 10 },
+                    { load: 25, reps: 10 },
+                  ],
+                },
+              ]),
+              act('Wrestling practice', 90),
+              act('Wrestling practice', null),
+            ];
+          },
+          why: 'The next set’s row is ready, with its fields empty. Each practice opens its own sheet.',
+        },
+        {
+          id: 'other-owed',
+          group: 'Other training',
+          label: 'Saved, and a workout is still due',
+          set: { view: 'day' },
+          run: () => {
+            S.sheet = { kind: 'act', type: 'Walk' };
+            saveAct('');
+          },
+          focus: () => 'msg',
+          why: 'Extra work never covers a workout that is due (ST2). It says the walk is saved first, then what is still due, as a fact. Other training sits above the workouts, where Life is today. The bar’s last switch drops Extras and puts that exercise in Something else.',
+        },
+      ];
+
+      const $ = (s) => document.querySelector(s);
+      const esc = (t) => String(t).replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+      const name = () => ATHLETES[S.who].name;
+      const find = (sid) => (S.db[S.who][S.iso] || []).find((s) => s.id === sid);
+      const list = (parts) =>
+        parts.length < 2
+          ? parts.join('')
+          : `${parts.slice(0, -1).join(', ')} and ${parts[parts.length - 1]}`;
+      const count = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+      let current = 0;
+
+      /* ── History ── */
+      const cards = (who) =>
+        Object.keys(S.db[who])
+          .sort()
+          .reverse()
+          .flatMap((iso) => logged(who, iso).map((s) => ({ iso, s })));
+
+      function card({ iso, s }) {
+        const lines = [];
+        if (s.kind === 'act') lines.push(s.min ? `${s.min} min` : 'Not timed');
+        else {
+          const all = setsOf(s);
+          const done = all.filter(Boolean).length;
+          lines.push(
+            s.program
+              ? `${s.program} · ${done} of ${all.length} sets`
+              : `Not in a program · ${count(done, 'set')}`,
+          );
+          lines.push(
+            s.items
+              .filter((it) => it.sets.some(Boolean))
+              .map((it) => it.name)
+              .join(', '),
+          );
+          const late = all.filter((v) => v && v.late).length;
+          if (late) lines.push(`${count(late, 'set')} added late`);
+          if (s.moved) lines.push(`Moved here from ${fmt(s.moved)}`);
+        }
+        return `<li><a class="hcard" id="card-${s.id}" href="#" data-day="${iso}" data-card="${s.id}" aria-labelledby="cn-${s.id}" aria-describedby="cd-${s.id}">
+          <span id="cn-${s.id}"><span class="line" style="display:block">${esc(named(iso))}</span>
+          <span class="what">${esc(s.kind === 'act' ? s.type : s.name)}</span></span>
+          <span id="cd-${s.id}">${lines.map((l) => `<span class="line" style="display:block">${esc(l)}</span>`).join('')}</span>
+        </a></li>`;
+      }
+
+      function history() {
+        const all = cards(S.who);
+        const shown = all.slice(0, S.pages * PAGE);
+        /* Only days that can take something: open ones, and any with sets missing. */
+        const gaps = Array.from({ length: LATE_DAYS + 1 }, (_, i) => add(TODAY, -i)).flatMap(
+          (d) => {
+            const key = dueKey(S.who, d);
+            const s = key && (S.db[S.who][d] || []).find((x) => x.key === key);
+            const done = s ? setsOf(s).filter(Boolean).length : 0;
+            if (key && done < 9)
+              return [[d, `${PLANS[key].name}, ${done ? `${done} of 9 sets` : 'nothing logged'}`]];
+            return isLive(d)
+              ? [
+                  [
+                    d,
+                    key
+                      ? `${PLANS[key].name}, all logged`
+                      : logged(S.who, d).length
+                        ? 'training logged'
+                        : 'nothing logged',
+                  ],
+                ]
+              : [];
+          },
+        );
+        const older = gaps.some(([d]) => !isLive(d));
+        const anyDue = Array.from({ length: LATE_DAYS - 1 }, (_, i) => add(TODAY, -2 - i)).some(
+          (d) => dueKey(S.who, d),
+        );
+        const from = S.backDay || TODAY;
+        return shell(`<header class="stack-1">
+            <a class="navlink" href="#" data-day="${from}" data-plain>← ${esc(from === TODAY ? 'Today' : named(from))}</a>
+            <h1 tabindex="-1" id="page-h">${esc(name())}’s history</h1>
+            <p class="muted">Every workout and activity logged, newest first.</p>
+          </header>
+          <details class="more"${S.forgotOpen ? ' open' : ''}><summary>Forgot to log something?</summary><div>
+            <p class="sm">Sets of a workout that was due can be added up to ${LATE_DAYS} days later. Other training can be added to today and yesterday.</p>
+            <ul class="daylinks" role="list">${gaps.map(([d, w]) => `<li><a href="#" id="gap-${d}" data-day="${d}" data-gap>${esc(named(d))} · ${esc(w)}</a></li>`).join('')}</ul>
+            ${older ? '' : `<p class="sm">${anyDue ? 'Every older workout due in that time is logged in full.' : 'No older workout was due in that time.'}</p>`}
+          </div></details>
+          ${
+            all.length
+              ? `<ol class="cards" role="list" aria-label="Logged training">${shown.map(card).join('')}</ol>
+            ${S.olderFailed ? `<p class="err" id="older-err">Couldn’t load older training. Check the connection and try again.</p>` : ''}
+            ${
+              all.length > shown.length
+                ? `<button type="button" class="btn outline" id="older" data-older${S.olderFailed ? ' aria-describedby="older-err"' : ''}>Show older</button>`
+                : `<p class="muted sm">That’s everything logged.</p>`
+            }`
+              : `<p class="notice">Nothing here yet. Workouts, practices and other training show here once they are logged. Weigh-ins stay on their own day.</p>`
+          }`);
+      }
+
+      /* ── a day ── */
+      function message() {
+        if (!S.msg) return '';
+        const m = S.msg;
+        return `<div class="msg"><p id="msg" tabindex="-1">${esc(m.text)}</p>${
+          m.undo
+            ? '<button type="button" class="btn outline" data-undo>Undo the change</button>'
+            : ''
+        }${m.back ? `<button type="button" class="btn outline" data-restore="${m.back}" aria-label="Put back ${esc(m.what)}">Put back</button>` : ''}${
+          m.day
+            ? `<a class="navlink" href="#" data-day="${m.day}" data-who="${m.who}">Open ${esc(ATHLETES[m.who].name)}’s ${esc(fmt(m.day))}</a>`
+            : ''
+        }</div>`;
+      }
+      /* The result shows under the row it is about, so the page never jumps away from it. */
+      const at_ = (key) => {
+        if (!S.msg || S.msg.at !== key || S.placed) return '';
+        S.placed = true;
+        return message();
+      };
+
+      const fieldsOf = (it) => (it.sec ? ['sec'] : it.load ? ['load', 'reps'] : ['reps']);
+      const FIELD = { load: 'Weight (lb)', reps: 'Reps', sec: 'Seconds', min: 'Minutes' };
+
+      /* A set with its fields and ✓, as on today's page. What was typed stays through any redraw. */
+      function liveRow(s, it, i, k) {
+        const v = it.sets[k];
+        const id = `${s.id}-${i}-${k}`;
+        /* As on main: on an open day an un-ticked set leaves its number in the boxes, for the next ✓. */
+        const was = v || (isLive(S.iso) && slotBin(s, i, k)?.slot.v);
+        const bad = S.rowErr && S.rowErr.id === id ? S.rowErr : null;
+        return `<li class="stack-1"><div class="live">
+          <span class="n" aria-hidden="true">Set ${k + 1}</span>
+          ${fieldsOf(it)
+            .map(
+              (
+                f,
+              ) => `<label>${f === 'load' ? 'lb' : FIELD[f]}<span class="sr">, ${esc(it.name)} set ${k + 1}</span>
+                <input class="field" id="in-${id}-${f}" data-row inputmode="${f === 'load' ? 'decimal' : 'numeric'}" autocomplete="off" value="${esc(S.rows[`in-${id}-${f}`] ?? (was ? was[f] : ''))}"${it.own ? '' : ` placeholder="${it[f]}"`}${bad && bad.f === f ? ` aria-invalid="true" aria-describedby="e-${id}"` : S.adding && !v && f === fieldsOf(it)[0] ? ' aria-describedby="adding-how"' : ''} /></label>`,
+            )
+            .join('')}
+          <button type="button" class="tick" id="tick-${id}" aria-pressed="${Boolean(v)}" aria-label="Log ${esc(it.name)} set ${k + 1}" data-tick="${s.id}|${i}|${k}">✓</button>
+        </div>${v && v.late ? '<p class="tag">Added late</p>' : ''}${bad ? `<p class="err" id="e-${id}">${esc(bad.text)}</p>` : ''}${at_(id)}</li>`;
+      }
+
+      /* A deleted record keeps its place on the day until it is erased: what it was, never its numbers or
+         who deleted it, and a way back for any adult. */
+      /* A program's workout is found by its key, since a cleared day rebuilds it; one of its own by its id. */
+      const twinOf = (r, s) =>
+        (S.db[r.who][r.iso] || []).find((x) => (s.key ? x.key === s.key : x.id === s.id));
+      const sameSession = (r, s) => (r.slot.key ? r.slot.key === s.key : r.slot.sid === s.id);
+      /* Every deleted set of one place, oldest first. A place is a workout and a number, never the row's
+         id, so it still matches after the day is cleared and restored. */
+      const slotAll = (s, i, k) =>
+        S.bin.filter(
+          (r) =>
+            r.slot &&
+            !r.quiet &&
+            r.who === S.who &&
+            r.iso === S.iso &&
+            sameSession(r, s) &&
+            r.slot.i === i &&
+            r.slot.k === k,
+        );
+      const slotBin = (s, i, k) => slotAll(s, i, k).at(-1);
+      /* Two deleted records of one place or one kind are told apart by the order they were deleted in. */
+      function nth(r) {
+        const twins = S.bin.filter(
+          (x) =>
+            (S.view === 'bin' || !x.quiet) &&
+            x.who === r.who &&
+            x.iso === r.iso &&
+            x.what === r.what,
+        );
+        if (twins.length < 2) return '';
+        const at = twins.indexOf(r);
+        return at === twins.length - 1
+          ? ', deleted last'
+          : at
+            ? `, deleted ${['', '2nd', '3rd'][at] || `${at + 1}th`}`
+            : ', deleted first';
+      }
+      const goneRow = (r, label, key) =>
+        `<li><div class="setrow none"><span class="v">${esc(label)} · ${esc(nth(r).slice(2).replace('d', 'D') || 'Deleted')}<span class="sr">, ${esc(r.what)}</span></span>
+          ${S.msg && S.msg.back === r.id ? '' : `<button type="button" class="btn outline" id="back-${r.id}" data-restore="${r.id}" aria-label="Put back ${esc(r.what + nth(r))}">Put back</button>`}</div>${at_(key)}</li>`;
+
+      /* A set on an old day: one full-width row that opens its sheet. */
+      function pastRow(s, it, i, k) {
+        const v = it.sets[k];
+        const id = `${s.id}-${i}-${k}`;
+        if (!v) {
+          const gone = slotAll(s, i, k);
+          if (gone.length)
+            return gone
+              .map((r) => goneRow(r, `Set ${k + 1}`, r === gone.at(-1) ? id : ''))
+              .join('');
+          if (s.program && canAddLate(S.iso) && !S.shut)
+            return `<li><button type="button" class="setrow none" id="row-${id}" data-add-late="${id}"><span class="sr">${esc(it.name)},</span><span class="n">Set ${k + 1}</span> <span class="v">Not logged</span> <span class="c">Add</span></button></li>`;
+          return `<li><div class="setrow empty"><span class="n">Set ${k + 1}</span><span class="v">Not logged</span></div></li>`;
+        }
+        return `<li><button type="button" class="setrow" id="row-${id}" data-change="${s.id}|${i}|${k}">
+          <span class="sr">${esc(it.name)},</span><span class="n">Set ${k + 1}</span> <span class="v">${esc(show(v))}${v.late ? ' <span class="tag">· added late</span>' : ''}</span> <span class="c">Change</span>
+        </button>${at_(id)}</li>`;
+      }
+
+      function band(s, ticks, level = 3) {
+        const h = `h${level}`;
+        const h2 = `h${level + 1}`;
+        const all = setsOf(s);
+        const done = all.filter(Boolean).length;
+        const offer = s.program && all.length > done && canAddLate(S.iso) && !S.adding && !S.shut;
+        const past = !isLive(S.iso);
+        return `<section class="band" aria-labelledby="w-${s.id}">
+          <${h} id="w-${s.id}">${esc(s.name)}</${h}>
+          <p class="count">${s.program ? `${esc(s.program)} · ${done} of ${all.length} sets` : `Not in a program · ${count(done, 'set')}`}${s.moved ? ` · Moved here from ${esc(fmt(s.moved))}` : ''}</p>
+          ${offer ? `<button type="button" class="btn ${clearOf() ? 'outline' : 'primary'}" id="add-late" data-add-late>Add forgotten sets</button>` : ''}
+          <ul class="items" role="list">${s.items
+            .map((it, i) => {
+              const rows = it.own && !past && it.sets.every(Boolean) ? [...it.sets, null] : it.sets;
+              /* While forgotten sets are added, one already there stays a row: a tick can't delete it. */
+              const asFields = (v) => (S.adding ? !v || v.fresh : ticks && (!past || v));
+              return `<li class="item"><${h2}>${esc(it.name)}</${h2}>
+              ${it.own ? '' : `<p class="hint">Planned ${esc(target(it))}</p>`}
+              <ul class="sets" role="list">${rows
+                .map((v, k) =>
+                  asFields(v)
+                    ? liveRow(s, it, i, k)
+                    : it.own && !v && !slotBin(s, i, k)
+                      ? ''
+                      : pastRow(s, it, i, k),
+                )
+                .join('')}</ul></li>`;
+            })
+            .join('')}</ul>
+          ${S.adding && s.program ? '<button type="button" class="btn primary" data-done-adding>Done adding</button>' : ''}
+          ${!s.program && !past ? `<button type="button" class="btn outline" id="add-ex" data-sheet="strength">Add an exercise</button>` : ''}
+        </section>`;
+      }
+
+      const actRow = (
+        s,
+      ) => `<li><button type="button" class="setrow" id="act-${s.id}" data-act="${s.id}">
+        <span class="v">${esc(s.type)}</span> <span class="n">${s.min ? `${s.min} min` : 'Not timed'}</span> <span class="c">Change</span></button>${at_(s.id)}</li>`;
+
+      function pastNotice(sessions) {
+        const due = dueKey(S.who, S.iso);
+        const any = logged(S.who, S.iso).length > 0;
+        const missing = sessions.some((s) => s.program && !finished(s));
+        const parts = [];
+        if (S.adding) return '';
+        if (!any && !due)
+          parts.push('No workout was due on this day, so there are no sets to add.');
+        else if (missing && canAddLate(S.iso) && !S.shut)
+          parts.push(
+            `Sets done on this day but not logged can be added until ${until(add(S.iso, LATE_DAYS))}.`,
+          );
+        else if (missing)
+          parts.push(`Sets can be added for ${LATE_DAYS} days, so this day takes no new ones.`);
+        if (any) parts.push('What’s logged can be changed or deleted at any time.');
+        if (!S.hidden && any && !S.msg) {
+          if (S.iso < START) parts.push(BEFORE_LINE);
+          else if (isFinal(S.iso))
+            parts.push('This day’s streak result is final, so no change here affects it.');
+        }
+        return `<p class="notice">${esc(parts.join(' '))}</p>`;
+      }
+
+      /* A cleared day, and one logged again since: what can go back never replaces what is there now. */
+      const clears = () => S.bin.filter((r) => r.kept && r.who === S.who && r.iso === S.iso);
+      /* Cleared twice: the last clear goes back first, as on main, unless none of it fits. */
+      const clearOf = () => clears().findLast((c) => fits(c)) || clears().at(-1);
+      function fits(r) {
+        let n = 0;
+        for (const s of r.kept) {
+          if (s.kind === 'act') n++;
+          else {
+            const now = twinOf(r, s);
+            s.items.forEach((it, i) =>
+              it.sets.forEach((v, k) => v && !now?.items[i]?.sets[k] && n++),
+            );
+          }
+        }
+        return n;
+      }
+      function clearedNotice() {
+        const c = clearOf();
+        if (!c) return '';
+        const mine = S.msg && S.msg.cleared;
+        const n = fits(c);
+        const held = c.n - n;
+        const last = c === clears().at(-1);
+        const earlier = clears()
+          .filter((x) => x !== c)
+          .reduce((sum, x) => sum + x.n, 0);
+        const one = c.n === 1;
+        const words = [
+          `This day was cleared${earlier ? (last ? ' more than once. Last time' : ' more than once. An earlier time') : ''}: ${count(c.n, 'record is', 'records are')} deleted. ${one ? 'It' : 'They'} can be put back until ${fmt(goes(c))}, then ${one ? 'it is' : 'they are'} erased.`,
+          held
+            ? `${held === c.n ? (one ? 'Its place is' : 'Their places are') : held === 1 ? '1 place is' : `${held} places are`} taken by what is logged now, which stays. To put the deleted ${held === 1 ? 'one' : 'ones'} back, delete what is there first.`
+            : '',
+          earlier && last
+            ? `${count(earlier, 'record')} from an earlier clear can be put back after ${one ? 'it' : 'these'}.`
+            : '',
+          earlier && !last
+            ? `${count(earlier, 'record')} cleared later can go back once what is logged in ${earlier === 1 ? 'its place' : 'their places'} is deleted.`
+            : '',
+          mine ? S.msg.says : '',
+        ];
+        if (mine) S.placed = true;
+        return `<div class="msg"><p id="${mine ? 'msg' : 'cleared'}" tabindex="-1">${esc(words.filter(Boolean).join(' '))}</p>
+          ${n ? `<button type="button" class="btn primary" data-restore="${c.id}">${held || clears().length > 1 ? `Restore ${count(n, 'record')}` : 'Restore all'}</button>` : ''}</div>`;
+      }
+
+      function day() {
+        const past = !isLive(S.iso);
+        const ticks = !past || $('#v-rows').value === 'fields';
+        const one = $('#v-add').value === 'one';
+        const all = (S.db[S.who][S.iso] || []).slice();
+        const key = dueKey(S.who, S.iso);
+        /* A due workout with nothing logged still shows what it asked for. */
+        if (key && !all.some((s) => s.key === key)) {
+          const plan = workout(key, [0, 0, 0]);
+          (S.db[S.who][S.iso] ||= []).unshift(plan);
+          all.unshift(plan);
+        }
+        S.placed = false;
+        const inBin = (s) =>
+          S.bin.some(
+            (r) => r.slot && !r.quiet && r.who === S.who && r.iso === S.iso && sameSession(r, s),
+          );
+        const sessions = all.filter(
+          (s) => s.kind === 'workout' && (live(s) || s.key === key || inBin(s)),
+        );
+        const planned = sessions.filter((s) => s.program);
+        const owns = sessions.filter((s) => !s.program);
+        const acts = all.filter((s) => s.kind === 'act');
+        const gone = S.bin.filter((r) => r.session && r.who === S.who && r.iso === S.iso);
+        const next = S.iso < TODAY ? add(S.iso, 1) : null;
+        const beside = planned.length && S.iso === TODAY;
+        const extra =
+          S.from === 'bin'
+            ? '<a class="navlink" href="#" data-bin>← Deleted records</a>'
+            : `<a class="navlink" href="#" data-history>${S.from === 'history' ? '← ' : ''}${esc(name())}’s history${S.from === 'history' ? '' : ' ›'}</a>`;
+        const cleared = clearedNotice();
+        const other =
+          owns.length || acts.length || gone.length || !past
+            ? `<section class="stack" aria-labelledby="other-h"><h3 id="other-h">Other training</h3>
+                ${acts.length || gone.length ? `<ul class="sets" role="list">${acts.map(actRow).join('')}${gone.map((r) => goneRow(r, r.what, r.session.id)).join('')}</ul>` : ''}
+                ${owns.map((s) => band(s, ticks, 4)).join('')}
+                ${
+                  past
+                    ? ''
+                    : `<button type="button" class="btn outline" id="log-practice" data-type="Wrestling practice">+ Log wrestling practice</button>
+                <button type="button" class="btn outline" id="log-other" data-sheet="pick">+ Log something else</button>
+                <p class="hint">${beside && !one ? 'A walk, conditioning or another activity. For one more exercise, use Extras below the workout.' : 'A walk, conditioning, strength or another activity.'}</p>`
+                }</section>`
+            : '';
+        const bands = planned.map((s) => band(s, ticks)).join('');
+        const top = S.placed ? '' : message();
+        return shell(`<header class="stack">
+            <div class="topnav"><a class="navlink" href="#" data-noop>← All athletes</a>${extra}</div>
+            <h1 tabindex="-1" id="page-h">${esc(name())}</h1>
+            <nav class="daynav" aria-label="Day">
+              <a class="arrow" href="#" data-day="${add(S.iso, -1)}" aria-label="${esc(named(add(S.iso, -1)))}">‹</a>
+              <p class="day">${esc(named(S.iso).replace(/\u00a0/g, ' '))}</p>
+              ${next ? `<a class="arrow" href="#" data-day="${next}" aria-label="${esc(named(next))}">›</a>` : '<span class="arrow" style="visibility:hidden"></span>'}
+            </nav>
+          </header>
+          <div class="stack">
+            <h2 id="day-h" class="sr">${esc(named(S.iso))}</h2>
+            ${top}${cleared}
+            ${past ? pastNotice(sessions) : ''}
+            ${ATHLETES[S.who].programs && !past ? `<p class="sm muted">${esc(ATHLETES[S.who].programs)}</p>` : ''}
+            ${!key && !past ? `<p class="notice">${S.who === 'ava' ? 'Not on a program.' : 'Rest day. Nothing is scheduled.'}</p>` : ''}
+            ${other}
+            ${past && !S.adding ? '<p class="hint">Other training can be added to today and yesterday only.</p>' : ''}
+            ${
+              S.adding
+                ? `<section class="notice stack" aria-labelledby="adding-h"><h3 id="adding-h" tabindex="-1">Adding to ${esc(fmt(S.iso))}</h3>
+                <p id="adding-how">Tick only what was done that day. ✓ with the boxes empty saves the planned numbers, so type over them if it was different. Each set keeps that date and is marked added late.</p></section>`
+                : ''
+            }
+            ${bands}
+            ${
+              beside && !one
+                ? `<section class="stack" aria-labelledby="extras-h"><h3 id="extras-h">Extras</h3>
+                <p class="hint">One more exercise beside today’s program.</p>
+                <button type="button" class="btn outline" data-noop>+ Add an extra</button></section>`
+                : ''
+            }
+            ${logged(S.who, S.iso).length && !S.adding ? `<button type="button" class="btn ghost" id="clear-btn" data-sheet="clear">Clear this day…</button>` : ''}
+          </div>`);
+      }
+
+      /* ── deleted records ── */
+      function bin() {
+        const rows = S.bin.slice().sort((a, b) => (goes(a) < goes(b) ? -1 : 1));
+        return shell(`<header class="stack-1">
+            <a class="navlink" href="#" data-noop>← Group settings</a>
+            <h1 tabindex="-1" id="page-h">Deleted records</h1>
+            <p class="muted">Deleted sets, activities and weigh-ins wait here for ${KEEP_DAYS} days, then they are erased. A removed note is erased at once. Only Admins see this page.</p>
+          </header>
+          ${message()}
+          ${
+            rows.length
+              ? `<ul class="cards" role="list" aria-label="Deleted records, soonest to be erased first">${rows
+                  .map(
+                    (r) => `<li class="card" id="${r.id}">
+                <div class="stack-1"><h2>${esc(ATHLETES[r.who].name)} · ${esc(r.what + nth(r))}</h2>
+                <p class="sm">Logged for ${esc(fmt(r.iso))}</p>
+                <p class="sm">Deleted ${esc(said(r.on))}. Signed in: ${esc(r.by)}</p>
+                <p class="sm"><strong>Can be restored until ${esc(until(goes(r)))}</strong></p></div>
+                <button type="button" class="btn outline" data-restore="${r.id}" aria-label="Restore ${esc(`${ATHLETES[r.who].name}, ${r.what}${nth(r)}, ${fmt(r.iso)}`)}">Restore</button></li>`,
+                  )
+                  .join('')}</ul>`
+              : `<p class="notice">Nothing is waiting to be erased.</p>`
+          }`);
+      }
+
+      /* ── sheets ── */
+      const typed = (id, v) => (id in S.typed ? S.typed[id] : v);
+      function field(id, label, value, hint, mode = 'numeric') {
+        const bad = S.err && S.err.field === id;
+        const by = [hint ? `${id}-h` : '', bad ? `${id}-e` : ''].filter(Boolean).join(' ');
+        return `<div class="stack-1"><label class="field-label" for="${id}">${esc(label)}</label>
+          <input class="field" id="${id}" inputmode="${mode}" autocomplete="off" value="${esc(typed(id, value ?? ''))}"${by ? ` aria-describedby="${by}"` : ''}${bad ? ' aria-invalid="true"' : ''} />
+          ${bad ? `<p class="err" id="${id}-e">${esc(S.err.text)}</p>` : ''}${hint ? `<p class="hint" id="${id}-h">${esc(hint)}</p>` : ''}</div>`;
+      }
+      const sheetErr = () =>
+        S.err && !S.err.field
+          ? `<p class="err" id="sheet-err" tabindex="-1">${esc(S.err.text)}</p>`
+          : '';
+      const TYPES = ['Wrestling practice', 'Competition', 'Conditioning', 'Walk', 'Mobility'];
+      const MOVES = [
+        ['Dumbbell row', true],
+        ['Goblet squat', true],
+        ['Push-up', false],
+        ['Pull-up', false],
+      ];
+      /* What goes with the last record: the card, and any note (LT7). */
+      const lastWords = (s) =>
+        s.kind === 'act'
+          ? 'It leaves History.'
+          : `It is the last set in ${s.name}, so the workout leaves History${s.note ? '. Its notes go with it, and come back with the first set put back' : ''}.`;
+      const keepWords = (n = 1) => {
+        const [it, is] = n === 1 ? ['it', 'it is'] : ['them', 'they are'];
+        return `Any adult in the group can put ${it} back from this day until ${fmt(add(TODAY, KEEP_DAYS))}. Then ${is} erased. Admins can see whose sign-in deleted ${it}.`;
+      };
+
+      function sheet() {
+        const q = S.sheet;
+        let title;
+        let body;
+        const where = `${esc(name())} · ${esc(named(S.iso))}`;
+        const cancel = '<button type="button" class="btn outline" data-close>Cancel</button>';
+        if (q.kind === 'change') {
+          const s = find(q.sid);
+          const it = s.items[q.i];
+          const v = it.sets[q.k];
+          title = `Change set ${q.k + 1} of ${it.name}`;
+          body = `<p class="sm muted">${where} · ${esc(s.name)}</p>${sheetErr()}
+            ${fieldsOf(it)
+              .map((f) => field(`f-${f}`, FIELD[f], v[f], '', f === 'load' ? 'decimal' : 'numeric'))
+              .join('')}
+            ${it.own ? '' : `<p class="hint">Planned that day: ${esc(target(it))}. Changing this set doesn’t change the plan.</p>`}
+            <div class="stack"><button type="submit" class="btn primary">Save</button>${cancel}
+            <button type="button" class="btn danger" data-del>Delete this set…</button></div>`;
+        } else if (q.kind === 'changeAct' || q.kind === 'act') {
+          const s = q.kind === 'changeAct' ? find(q.sid) : null;
+          const type = s ? s.type : q.type;
+          const lower = type.toLowerCase();
+          const same = s ? [] : logged(S.who, S.iso).filter((x) => x.type === type);
+          title = s ? `Change ${lower}` : `Log ${lower}`;
+          body = `<p class="sm muted">${where}</p>${sheetErr()}
+            ${same.length ? `<p class="notice">Already logged ${esc(said(S.iso))}: ${esc(list(same.map((x) => (x.min ? `${lower}, ${x.min} min` : `${lower}, not timed`))))}. Saving adds another one.</p>` : ''}
+            ${field('f-min', 'Minutes (optional)', s ? s.min : '', 'Leave it empty if nobody timed it.')}
+            <div class="stack"><button type="submit" class="btn primary">${s ? 'Save' : `Log ${lower}`}</button>${cancel}
+            ${s ? `<button type="button" class="btn danger" data-del>Delete this ${esc(lower)}…</button>` : ''}</div>`;
+        } else if (q.kind === 'del') {
+          const s = find(q.sid);
+          const it = q.k === undefined ? null : s.items[q.i];
+          const last = it ? setsOf(s).filter(Boolean).length === 1 : true;
+          title = it
+            ? `Delete set ${q.k + 1} of ${it.name}?`
+            : `Delete this ${s.type.toLowerCase()}?`;
+          body = `<p class="sm muted">${where}</p>
+            <p id="sheet-d">${esc(it ? show(it.sets[q.k]) : s.min ? `${s.min} min` : 'Not timed')}. ${last ? `${esc(lastWords(s))} ` : ''}${esc(keepWords())}</p>
+            <div class="stack"><button type="submit" class="btn danger">Delete</button><button type="button" class="btn outline" data-close>Keep it</button></div>`;
+        } else if (q.kind === 'pick') {
+          const one = $('#v-add').value === 'one';
+          const beside = S.iso === TODAY && dueKey(S.who, S.iso);
+          title = 'What was done?';
+          body = `<p class="sm muted">${where}</p>
+            <ul class="sets" role="list">${beside && !one ? '' : beside ? '<li><button type="button" class="pickrow" data-noop>One more exercise, beside today’s program</button></li>' : '<li><button type="button" class="pickrow" data-sheet="strength">Strength</button></li>'}${TYPES.slice(
+              1,
+            )
+              .map(
+                (t) =>
+                  `<li><button type="button" class="pickrow" data-type="${esc(t)}">${esc(t)}</button></li>`,
+              )
+              .join('')}
+            </ul>${cancel}`;
+        } else if (q.kind === 'strength') {
+          const move = typed('f-move', MOVES[0][0]);
+          const loaded = MOVES.find(([m]) => m === move)[1];
+          title = 'Log strength';
+          body = `<p class="sm muted">${where}</p>${sheetErr()}
+            <div class="stack-1"><label class="field-label" for="f-move">Exercise</label>
+            <select class="field" id="f-move">${MOVES.map(([m]) => `<option${m === move ? ' selected' : ''}>${esc(m)}</option>`).join('')}</select></div>
+            <p class="proto-note">The app opens its movement picker here.</p>
+            ${loaded ? field('f-load', FIELD.load, '', '', 'decimal') : ''}${field('f-reps', FIELD.reps, '', '')}
+            <div class="stack"><button type="submit" class="btn primary">Log set 1</button>${cancel}</div>`;
+        } else {
+          const there = logged(S.who, S.iso);
+          const parts = there.map((s) =>
+            s.kind === 'act'
+              ? `1 ${s.type.toLowerCase()}`
+              : `${s.name} (${count(setsOf(s).filter(Boolean).length, 'set')})`,
+          );
+          const n = there.reduce(
+            (sum, s) => sum + (s.kind === 'act' ? 1 : setsOf(s).filter(Boolean).length),
+            0,
+          );
+          title = `Clear ${fmt(S.iso)}?`;
+          body = `<div id="sheet-d" class="stack"><p>This deletes everything logged for ${esc(name())} that day, for everyone in your group: ${esc(list(parts))}.${there.some((s) => s.note) ? ' Notes on its exercises go with it, and come back with the first record restored.' : ''}</p>
+            <p>${esc(keepWords(n))}</p></div>
+            ${field('f-word', 'Type clear to go on', '', '', 'text')}
+            <div class="stack"><button type="submit" class="btn danger">Clear day</button>${cancel}</div>`;
+        }
+        return `<div class="scrim"><form class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-h"${q.kind === 'del' || q.kind === 'clear' ? ' aria-describedby="sheet-d"' : ''} novalidate>
+          <h2 id="sheet-h" tabindex="-1">${esc(title)}</h2>${body}</form></div>`;
+      }
+
+      const shell = (body) =>
+        `<div class="shell with-rail"><nav class="rail" aria-label="Athletes"><ul role="list">${Object.entries(
+          ATHLETES,
+        )
+          .map(
+            ([id, a]) =>
+              `<li><a class="railrow" href="#" data-athlete="${id}"${S.view !== 'bin' && id === S.who ? ' aria-current="page"' : ''}>${esc(a.name)}</a></li>`,
+          )
+          .join(
+            '',
+          )}<li><a class="railrow" href="#" data-noop${S.view === 'bin' ? ' aria-current="page"' : ''}>Group settings</a></li></ul></nav><main class="page" id="main">${body}</main></div>`;
+
+      /* ── what the controls do ── */
+      /* `null` for a number that can't be saved. */
+      function number(text, whole = true) {
+        const t = String(text).trim();
+        return (whole ? /^\d{1,4}$/ : /^\d{1,4}(\.\d)?$/).test(t) && Number(t) > 0
+          ? Number(t)
+          : null;
+      }
+      const problem = (text) =>
+        !String(text).trim()
+          ? 'Enter a number.'
+          : /[^\d.]/.test(text.trim())
+            ? 'Numbers only.'
+            : 'That number won’t work. Check it.';
+      function refuse(fieldId, text) {
+        S.err = { field: fieldId, text };
+        render(fieldId);
+      }
+      const snapshot = () => ({ db: structuredClone(S.db), bin: structuredClone(S.bin) });
+      /* Focus lands on the result, which is what a screen reader then reads: no second announcement. */
+      function report(text, more = {}) {
+        S.sheet = null;
+        S.err = null;
+        S.typed = {};
+        S.msg = { text: text.trim(), ...more };
+        render('msg');
+      }
+
+      function saveChange(raw) {
+        const q = S.sheet;
+        const it = find(q.sid).items[q.i];
+        const next = {};
+        for (const f of fieldsOf(it)) {
+          next[f] = number(raw[f], f !== 'load');
+          if (next[f] === null) return refuse(`f-${f}`, problem(raw[f]));
+        }
+        const was = it.sets[q.k];
+        const from = show(was);
+        const before = judge(S.who, S.iso);
+        const undo = snapshot();
+        it.sets[q.k] = { ...was, ...next };
+        const what = `${it.name}, set ${q.k + 1}`;
+        const at = `${q.sid}-${q.i}-${q.k}`;
+        if (show(next) === from) return report(`${what} is still ${from}.`, { at });
+        return report(
+          `${what}: changed ${from} to ${show(next)}. ${effect(S.who, S.iso, before)}`,
+          { undo, at },
+        );
+      }
+
+      function saveAct(raw) {
+        const q = S.sheet;
+        const s = q.kind === 'changeAct' ? find(q.sid) : null;
+        const type = s ? s.type : q.type;
+        const blank = !String(raw).trim();
+        const min = blank ? null : number(raw);
+        const floor = type === 'Wrestling practice' ? 10 : 1;
+        if (!blank && (min === null || min < floor || min > 300))
+          return refuse('f-min', `Enter whole minutes, ${floor} to 300, or leave it empty.`);
+        const words = (m) => (m ? `${m} min` : 'not timed');
+        const undo = snapshot();
+        const before = judge(S.who, S.iso);
+        if (s) {
+          const from = words(s.min);
+          s.min = min;
+          if (from === words(min)) return report(`${type} is still ${from}.`, { at: s.id });
+          return report(
+            `${type}: changed ${from} to ${words(min)}. ${effect(S.who, S.iso, before)}`,
+            { undo, at: s.id },
+          );
+        }
+        const made = act(type, min);
+        (S.db[S.who][S.iso] ||= []).push(made);
+        return report(`${type} saved, ${words(min)}. ${owed()}`, { at: made.id });
+      }
+      /* ST2: work beside an open workout says the workout is still due. */
+      function owed() {
+        const key = dueKey(S.who, S.iso);
+        if (!key || judge(S.who, S.iso) === 'earned') return '';
+        return `${PLANS[key].name} is still due ${ago(S.iso) ? 'from yesterday' : 'today'}.`;
+      }
+
+      function saveStrength(raw) {
+        const loaded = MOVES.find(([m]) => m === raw.move)[1];
+        const v = {};
+        for (const f of loaded ? ['load', 'reps'] : ['reps']) {
+          v[f] = number(raw[f], f !== 'load');
+          if (v[f] === null) return refuse(`f-${f}`, problem(raw[f]));
+        }
+        const there = (S.db[S.who][S.iso] ||= []);
+        const open = there.find((s) => s.kind === 'workout' && !s.program);
+        const it = { name: raw.move, own: true, load: loaded, sets: [v] };
+        const home = open || own([]);
+        if (!open) there.push(home);
+        home.items.push(it);
+        return report(`${raw.move}, set 1 saved: ${show(v)}. ${owed()}`, {
+          at: `${home.id}-${home.items.length - 1}-0`,
+        });
+      }
+
+      function toBin(more) {
+        const r = {
+          id: `x${nextId++}`,
+          who: S.who,
+          iso: S.iso,
+          by: 'Your sign-in',
+          on: TODAY,
+          ...more,
+        };
+        S.bin.push(r);
+        return r;
+      }
+      function remove(q) {
+        const s = find(q.sid);
+        const before = judge(S.who, S.iso);
+        let r;
+        let at;
+        if (q.k === undefined) {
+          S.db[S.who][S.iso] = S.db[S.who][S.iso].filter((x) => x !== s);
+          r = toBin({ what: s.type, session: s });
+          at = s.id;
+        } else {
+          r = drop(s, q.i, q.k);
+          at = `${q.sid}-${q.i}-${q.k}`;
+        }
+        return report(`${r.what}: deleted. ${effect(S.who, S.iso, before)}`, {
+          at,
+          back: r.id,
+          what: r.what,
+        });
+      }
+      function drop(s, i, k) {
+        const it = s.items[i];
+        const r = toBin({
+          what: `${it.name}, set ${k + 1}`,
+          slot: {
+            sid: s.id,
+            key: s.key,
+            i,
+            k,
+            v: it.sets[k],
+            shell: { ...s, items: s.items.map((x) => ({ ...x, sets: x.sets.map(() => null) })) },
+          },
+        });
+        /* Ticked and un-ticked in one adding step: Deleted records has it, the day shows no mark. */
+        if (S.adding && it.sets[k].fresh) r.quiet = true;
+        it.sets[k] = null;
+        return r;
+      }
+      function clearDay() {
+        const before = judge(S.who, S.iso);
+        const there = logged(S.who, S.iso);
+        const n = there.reduce(
+          (sum, s) => sum + (s.kind === 'act' ? 1 : setsOf(s).filter(Boolean).length),
+          0,
+        );
+        S.db[S.who][S.iso] = [];
+        toBin({ what: `Whole day, ${count(n, 'record')}`, n, kept: there });
+        report('', {
+          cleared: true,
+          says: effect(S.who, S.iso, before).replace('Put it back', 'Put them back'),
+        });
+      }
+      /* A restore fills empty places only, and never replaces something newer (LG4). */
+      function restoreRow(id) {
+        const r = S.bin.find((x) => x.id === id);
+        const label = `${ATHLETES[r.who].name}’s ${r.what.charAt(0).toLowerCase()}${r.what.slice(1)}`;
+        const link = S.view === 'bin' ? { day: r.iso, who: r.who } : {};
+        const before = judge(r.who, r.iso);
+        const done = () => (S.bin = S.bin.filter((x) => x !== r));
+        if (S.lapsed === id) {
+          done();
+          S.lapsed = null;
+          return report(
+            `Not restored. ${label} from ${fmt(r.iso)} passed its ${KEEP_DAYS} days, so it can’t come back.`,
+          );
+        }
+        if (r.taken)
+          return report(
+            `Not restored. A newer weigh-in is logged for ${ATHLETES[r.who].name} on ${fmt(r.iso)}, and a day holds one. Delete that one first if this is the right one.`,
+            link,
+          );
+        if (r.kept) {
+          const back = fits(r);
+          const held = [];
+          let left = 0;
+          for (const s of r.kept) {
+            const now = s.kind === 'workout' && twinOf(r, s);
+            if (!now) (S.db[r.who][r.iso] ||= []).push(s);
+            else {
+              now.note = now.note || s.note;
+              const stay = {
+                ...s,
+                items: s.items.map((it) => ({ ...it, sets: it.sets.map(() => null) })),
+              };
+              s.items.forEach(
+                (it, i) => (now.items[i] ||= { ...it, sets: it.sets.map(() => null) }),
+              );
+              s.items.forEach((it, i) =>
+                it.sets.forEach((v, k) => {
+                  if (!v) return;
+                  if (now.items[i].sets[k]) {
+                    stay.items[i].sets[k] = v;
+                    left++;
+                  } else now.items[i].sets[k] = v;
+                }),
+              );
+              if (setsOf(stay).some(Boolean)) held.push(stay);
+            }
+          }
+          if (left)
+            Object.assign(r, { kept: held, n: left, what: `Whole day, ${count(left, 'record')}` });
+          else done();
+          return report(
+            `${count(back, 'record')} restored to ${fmt(r.iso)}. ${left ? `${left} ${left === 1 ? 'wasn’t' : 'weren’t'}, because something else is logged in ${left === 1 ? 'its' : 'their'} place. ` : ''}${effect(r.who, r.iso, before)}`,
+            link,
+          );
+        }
+        let at;
+        if (r.session) {
+          (S.db[r.who][r.iso] ||= []).push(r.session);
+          at = r.session.id;
+        } else if (r.slot) {
+          const there = (S.db[r.who][r.iso] ||= []);
+          let s = there.find((x) => sameSession(r, x));
+          if (!s) there.push((s = structuredClone(r.slot.shell)));
+          r.slot.shell.items.forEach((it, i) => (s.items[i] ||= structuredClone(it)));
+          at = `${s.id}-${r.slot.i}-${r.slot.k}`;
+          if (s.items[r.slot.i].sets[r.slot.k])
+            return report(
+              `Not restored. Another set is logged in its place. Delete that one first if this is the right one. Both then wait here, and either can be put back.`,
+              link,
+            );
+          s.items[r.slot.i].sets[r.slot.k] = r.slot.v;
+        }
+        done();
+        return report(
+          `Restored: ${label}, ${fmt(r.iso)}. ${r.weigh ? '' : effect(r.who, r.iso, before)}`,
+          S.view === 'bin' ? link : { at },
+        );
+      }
+
+      function tick(sid, i, k) {
+        const s = find(sid);
+        const it = s.items[i];
+        const id = `${sid}-${i}-${k}`;
+        const before = judge(S.who, S.iso);
+        const boxes = fieldsOf(it).map((f) => [f, `in-${id}-${f}`]);
+        const was = it.sets[k];
+        S.rowErr = null;
+        const v = {};
+        for (const [f, box] of boxes) {
+          const text = document.getElementById(box)?.value ?? '';
+          /* As on main: an empty box on a planned set takes the plan's own number. */
+          v[f] = !text.trim() && !it.own ? it[f] : number(text, f !== 'load');
+          if (v[f] === null) {
+            S.rows[box] = text;
+            S.rowErr = {
+              id,
+              f,
+              text: `Enter the ${f === 'load' ? 'weight' : f === 'sec' ? 'seconds' : 'reps'} as a number, then ✓.`,
+            };
+            return render(box);
+          }
+        }
+        for (const [, box] of boxes) delete S.rows[box];
+        S.msg = null;
+        if (was && show(v) !== show(was)) {
+          /* The number was typed over: ✓ saves it. */
+          const undo = snapshot();
+          it.sets[k] = { ...was, ...v };
+          return report(
+            `${it.name}, set ${k + 1}: changed ${show(was)} to ${show(v)}. ${effect(S.who, S.iso, before)}`,
+            { undo, at: id },
+          );
+        }
+        if (was) {
+          const r = drop(s, i, k);
+          /* The boxes keep the number, so a second ✓ logs the same again. */
+          if (S.adding) for (const [f, box] of boxes) S.rows[box] = String(was[f]);
+          const text = `${r.what}: un-ticked. ${effect(S.who, S.iso, before)}`.trim();
+          if (!isLive(S.iso) && !S.adding)
+            return report(text, { at: id, back: r.id, what: r.what });
+          S.msg = { text, at: id };
+          render(`tick-${id}`);
+          return say(text);
+        }
+        if (S.adding) Object.assign(v, { late: true, fresh: true });
+        it.sets[k] = v;
+        /* The same number again is the same set back, not a second one. */
+        const same = S.bin.findLast(
+          (r) =>
+            r.slot &&
+            r.who === S.who &&
+            r.iso === S.iso &&
+            sameSession(r, s) &&
+            r.slot.i === i &&
+            r.slot.k === k &&
+            show(r.slot.v) === show(v),
+        );
+        if (same) S.bin = S.bin.filter((r) => r !== same);
+        if (S.adding && finished(s)) {
+          leaveAdding();
+          return report(`All of ${s.name} is logged. ${effect(S.who, S.iso, before)}`);
+        }
+        render(`tick-${id}`);
+        return say(`${it.name} set ${k + 1} logged. ${effect(S.who, S.iso, before)}`);
+      }
+      /* Ends the step, and answers how many sets it added. */
+      function leaveAdding() {
+        const added = (S.db[S.who][S.iso] || [])
+          .flatMap((s) => (s.items ? setsOf(s) : []))
+          .filter((v) => v && v.fresh);
+        added.forEach((v) => delete v.fresh);
+        Object.assign(S, { adding: false, rows: {}, rowErr: null });
+        return added.length;
+      }
+      /* A starting point for the bar: the first n sets of the planned workout, added late. */
+      function tickAll(n) {
+        day();
+        const s = S.db[S.who][S.iso][0];
+        let left = n;
+        s.items.forEach((it, i) =>
+          it.sets.forEach((_, k) => {
+            if (left-- > 0 && S.sheet === null) tick(s.id, i, k);
+          }),
+        );
+      }
+
+      /* ── drawing and wiring ── */
+      function render(focus) {
+        const cell = $('#screen');
+        cell.className = `stackcell${S.sheet ? ' open' : ''}`;
+        cell.innerHTML =
+          (S.view === 'history' ? history() : S.view === 'day' ? day() : bin()) +
+          (S.sheet ? sheet() : '');
+        if (S.sheet) cell.firstElementChild.inert = true;
+        if (focus) document.getElementById(focus)?.focus();
+      }
+      function say(text) {
+        $('#live').textContent = '';
+        setTimeout(() => ($('#live').textContent = text), 50);
+      }
+      function load(focusIt) {
+        const st = STATES[current];
+        $('#state').value = st.id;
+        $('#why').textContent = st.why;
+        fresh(st.set);
+        if (st.run) st.run();
+        if (st.open) S.sheet = st.open();
+        render(focusIt ? st.focus?.() : undefined);
+      }
+      function openSheet(q, opener) {
+        S.sheet = q;
+        S.opener = opener || S.opener;
+        S.err = null;
+        S.typed = {};
+        render('sheet-h');
+      }
+      function closeSheet() {
+        S.sheet = null;
+        S.err = null;
+        render(S.opener);
+      }
+      function goDay(iso, who) {
+        leaveAdding();
+        Object.assign(S, {
+          view: 'day',
+          iso,
+          who: who || S.who,
+          msg: null,
+          adding: false,
+          shut: false,
+          rows: {},
+          rowErr: null,
+        });
+        render('page-h');
+        say(named(iso));
+      }
+
+      document.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const val = (id) => document.getElementById(id)?.value ?? '';
+        e.target.querySelectorAll('input, select').forEach((el) => (S.typed[el.id] = el.value));
+        S.err = null;
+        const q = S.sheet;
+        if (q.kind === 'change')
+          saveChange({ load: val('f-load'), reps: val('f-reps'), sec: val('f-sec') });
+        else if (q.kind === 'changeAct' || q.kind === 'act') saveAct(val('f-min'));
+        else if (q.kind === 'strength')
+          saveStrength({ move: val('f-move'), load: val('f-load'), reps: val('f-reps') });
+        else if (q.kind === 'del') remove(q);
+        else if (val('f-word').trim().toLowerCase() !== 'clear')
+          refuse('f-word', 'Type the word clear.');
+        else clearDay();
+      });
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && S.sheet) closeSheet();
+      });
+      document.addEventListener('click', (e) => {
+        const step = e.target.closest('[data-bar]');
+        if (step) {
+          current =
+            (current + (step.dataset.bar === 'next' ? 1 : STATES.length - 1)) % STATES.length;
+          return load();
+        }
+        const t = e.target.closest('#screen a, #screen button');
+        if (!t) return;
+        if (t.tagName === 'A') e.preventDefault();
+        const d = t.dataset;
+        if (d.athlete) {
+          /* Switching athlete stays on the same screen: History stays History. */
+          if (S.view === 'history') {
+            Object.assign(S, { who: d.athlete, pages: 1, backDay: TODAY, forgotOpen: false });
+            render('page-h');
+          } else {
+            S.from = null;
+            goDay(S.view === 'day' ? S.iso : TODAY, d.athlete);
+          }
+        } else if (d.day) {
+          if ('plain' in d) S.from = null;
+          else if (S.view === 'history')
+            Object.assign(S, { from: 'history', card: t.id, forgotOpen: 'gap' in d });
+          else if (S.view === 'bin') S.from = 'bin';
+          goDay(d.day, d.who);
+        } else if ('history' in d) {
+          /* Back to the card or day link it was opened from; if that is gone, the heading. */
+          leaveAdding();
+          const back = S.from === 'history' ? S.card : '';
+          if (S.from !== 'history') Object.assign(S, { backDay: S.iso, forgotOpen: false });
+          Object.assign(S, { view: 'history', msg: null, adding: false, from: null });
+          render();
+          (document.getElementById(back) || $('#page-h')).focus();
+        } else if ('bin' in d) {
+          Object.assign(S, { view: 'bin', msg: null });
+          render('page-h');
+        } else if ('older' in d) {
+          const first = cards(S.who)[S.pages * PAGE];
+          S.olderFailed = false;
+          S.pages++;
+          render(`card-${first.s.id}`);
+          const left = cards(S.who).length - S.pages * PAGE;
+          say(
+            left > 0
+              ? 'Older training loaded.'
+              : 'Older training loaded. That’s everything logged.',
+          );
+        } else if (d.change) {
+          const [sid, i, k] = d.change.split('|');
+          openSheet({ kind: 'change', sid, i: Number(i), k: Number(k) }, t.id);
+        } else if (d.act) openSheet({ kind: 'changeAct', sid: d.act }, t.id);
+        else if ('del' in d) openSheet({ ...S.sheet, kind: 'del' });
+        else if (d.sheet) openSheet({ kind: d.sheet }, S.sheet ? '' : t.id);
+        else if (d.type) openSheet({ kind: 'act', type: d.type }, S.sheet ? '' : t.id);
+        else if ('close' in d) closeSheet();
+        else if (d.tick) {
+          const [sid, i, k] = d.tick.split('|');
+          tick(sid, Number(i), Number(k));
+        } else if ('addLate' in d) {
+          Object.assign(S, { adding: true, msg: null });
+          render('adding-h');
+          /* From a set's own row: straight to that set. */
+          if (d.addLate) document.querySelector(`[id^="in-${d.addLate}-"]`).focus();
+        } else if ('doneAdding' in d) {
+          const n = leaveAdding();
+          report(n ? `${count(n, 'set')} added to ${fmt(S.iso)}.` : 'Nothing was added.');
+        } else if ('undo' in d) {
+          const { at } = S.msg;
+          Object.assign(S, S.msg.undo);
+          report('Undone. It is as it was before.', { at });
+        } else if (d.restore) restoreRow(d.restore);
+      });
+      document.addEventListener('input', (e) => {
+        if ('row' in e.target.dataset) S.rows[e.target.id] = e.target.value;
+      });
+      document.addEventListener('change', (e) => {
+        const t = e.target;
+        if (t.id === 'state') {
+          current = STATES.findIndex((s) => s.id === t.value);
+          load();
+        } else if (t.id === 'frame-w') applyFrame();
+        else if (t.id === 'theme') document.documentElement.dataset.theme = t.value;
+        else if (t.id === 'text') document.documentElement.dataset.text = t.value;
+        else if (t.id === 'v-rows' || t.id === 'v-add') render();
+        else if (t.id === 'f-move') {
+          S.typed = { 'f-move': t.value };
+          S.err = null;
+          render('f-move');
+        }
+      });
+      function applyFrame() {
+        const w = $('#frame-w').value;
+        $('#frame').classList.toggle('fit', w === 'fit');
+        $('#frame').style.width = w === 'fit' ? '100%' : `${w}px`;
+        $('#frame').style.maxWidth = w === 'fit' ? '100%' : 'none';
+      }
+      $('#b-about').addEventListener('click', () => {
+        const open = $('#b-about').getAttribute('aria-pressed') !== 'true';
+        $('#b-about').setAttribute('aria-pressed', String(open));
+        $('#doc').hidden = !open;
+        $('#stage').hidden = open;
+        if (open) $('#doc-h').focus();
+      });
+
+      /* ?state=<id>&w=<width>&theme=dark&text=200&rows=fields&add=one opens a state directly. */
+      $('#state').innerHTML = [...new Set(STATES.map((s) => s.group))]
+        .map(
+          (g) =>
+            `<optgroup label="${g}">${STATES.filter((s) => s.group === g)
+              .map((s) => `<option value="${s.id}">${esc(s.label)}</option>`)
+              .join('')}</optgroup>`,
+        )
+        .join('');
+      const q = new URLSearchParams(location.search);
+      for (const [key, id] of [
+        ['w', 'frame-w'],
+        ['theme', 'theme'],
+        ['text', 'text'],
+        ['rows', 'v-rows'],
+        ['add', 'v-add'],
+      ])
+        if (q.get(key)) $(`#${id}`).value = q.get(key);
+      document.documentElement.dataset.theme = $('#theme').value;
+      document.documentElement.dataset.text = $('#text').value;
+      current = Math.max(
+        0,
+        STATES.findIndex((s) => s.id === q.get('state')),
+      );
+      applyFrame();
+      load(true);
+    </script>
+  </body>
+</html>
