@@ -1,0 +1,1 @@
+- **2026-12-24** — **V1-16: the plan for the Progress page and an export that asks first** ([plan](../plans/beta1-g2-s4-progress.md)). Each athlete's movement history, best sets and weigh-ins, drawn without a chart library; a download is asked for, confirmed and used once, and a broken one shows as failed. The report of counted days gets its place in the order. No code yet.
