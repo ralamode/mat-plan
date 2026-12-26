@@ -431,7 +431,9 @@ flowchart LR
       (`leftOutText`), and the shortcut naming the days it picks, **kept mounted and `aria-disabled`
       once they are all picked**, so focus is never dropped. Start is inactive while someone new
       is ticked and no day is; a tap says `needDaysText` with the days (the fieldset invalid) and
-      in the footer, and focuses the first open day. The footer's lead becomes
+      in the footer, renders both, then focuses the first open day and scrolls it to the middle
+      (`focusField(firstOpenDay(…))`, as the add form). The footer is the one live region, so the
+      fieldset's own message is not an alert. The footer's lead becomes
       `startingOnDaysText` (who and which days, one line), and the start line counts only the picked
       days (`startEffectText`'s `notTheirDay`). The days' words are `DAYS_COPY` in `move-copy.ts`,
       for the Change days sheet to reuse.
@@ -449,9 +451,12 @@ flowchart LR
       the box and then an active Start. The box's words tick it in our own handler: Chromium's label tap
       scrolls the box into view. The e2e walk holds all of it. Go back and Escape
       return to the form, focus on Start, and forget what was shown, so the next Start asks afresh.
-      The grace (invariant 22's hook) covers both buttons, and Start after Go back.
+      The grace (invariant 22's hook) covers both buttons, and Start after Go back. A repeated
+      Escape does nothing: a held one would go back and then close the sheet.
     - 🔴 **Once a check has shown, the picks outlive every close** (`put-on-picks.ts`), Cancel and a
-      visit to the workout included, until a Start succeeds or the day changes. A weight is changed
+      visit to the workout included, until a Start succeeds or the day changes. A Start that lands
+      after the sheet was closed takes out only who it sent (`dropSent`): others may have been
+      picked since. A weight is changed
       on another page, so without this the careful choice cost every pick and starting anyway cost
       one tap. Read back, they are untrusted: only athletes still offered are ticked.
     - **The check uses the Sheet's `focusKey` and `footerScrolls`** (off for every other sheet): a new

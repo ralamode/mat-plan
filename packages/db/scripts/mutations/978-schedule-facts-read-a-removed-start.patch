@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/program/schedule-facts.ts b/packages/db/src/queries/program/schedule-facts.ts
+index 05fa9e318..1e851039e 100644
+--- a/packages/db/src/queries/program/schedule-facts.ts
++++ b/packages/db/src/queries/program/schedule-facts.ts
+@@ -62,7 +62,7 @@ export async function scheduleFacts(
+ 
+   /** The block is the scope's, and in the household of the row's athlete (`programBlockOfProfile`). */
+   const blockOfAthlete = and(templateBlockIn(scope), eq(b.householdId, profile.householdId));
+-  const liveAssignment = and(eq(a.profileId, profile.id), isNull(a.deletedAt), blockOfAthlete);
++  const liveAssignment = and(eq(a.profileId, profile.id), blockOfAthlete);
+ 
+   const assignments = exec
+     .select({

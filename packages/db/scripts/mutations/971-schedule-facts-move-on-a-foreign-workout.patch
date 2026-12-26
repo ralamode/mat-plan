@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/program/schedule-facts.ts b/packages/db/src/queries/program/schedule-facts.ts
+index 05fa9e318..96ff07e4f 100644
+--- a/packages/db/src/queries/program/schedule-facts.ts
++++ b/packages/db/src/queries/program/schedule-facts.ts
+@@ -138,7 +138,7 @@ export async function scheduleFacts(
+     .from(m)
+     .innerJoin(w, eq(w.id, m.workoutId))
+     .innerJoin(b, eq(b.id, w.blockId))
+-    .where(and(activeMove, blockOfAthlete))
++    .where(activeMove)
+     .orderBy(asc(m.id));
+   const firstLanding = exec
+     .select({ day: sql`min(${m.toDay})`.as('day') })

@@ -871,15 +871,14 @@ export function MovementPicker({
             : ''
           : howMessage || multiple?.notice || keptNote || status
       }
-      onEscapeKeyDown={
-        panelOpen
-          ? (event) => {
-              // Escape closes the panel only, as a nested dialog's would (panel row 11).
-              event.preventDefault();
-              closePanel();
-            }
-          : undefined
-      }
+      onEscapeKeyDown={(event) => {
+        // A held Escape repeats: after closing the panel, it would close the sheet too.
+        if (event.repeat) return event.preventDefault();
+        if (!panelOpen) return;
+        // Escape closes the panel only, as a nested dialog's would (panel row 11).
+        event.preventDefault();
+        closePanel();
+      }}
       headerExtra={
         multiple?.takeover ? undefined : (
           // Hidden, not unmounted, while the panel is open (panel row 11): the query and the button

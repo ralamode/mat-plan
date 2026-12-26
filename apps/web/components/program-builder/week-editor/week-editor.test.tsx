@@ -131,7 +131,13 @@ describe('the week editor (FAM-1 10)', () => {
     });
     const label = within(form).getByLabelText(/^Label/);
     label.focus();
+    // Whether the refusal is on screen each time focus lands: the day it lands on is described by it.
+    const saidOnFocus: boolean[] = [];
+    form.addEventListener('focusin', () =>
+      saidOnFocus.push(within(form).queryByRole('alert') !== null),
+    );
     fireEvent.submit(form);
+    expect(saidOnFocus).toEqual([true]);
     const said = within(form).getByRole('alert');
     expect(said.textContent).toBe(WEEK_COPY.pickADay);
     // Monday has it, so Tuesday is the first day that can be ticked.

@@ -1384,6 +1384,15 @@ describe('multi-select', () => {
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
   });
 
+  it("a held Escape's repeats leave the caller's form alone; a press closes the sheet", () => {
+    render(<MultiHarness data={data} takeover={{ body: <p>the form</p>, footer: null }} />);
+    open();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape', repeat: true });
+    expect(screen.getByText('the form')).toBeTruthy();
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('a similar name is named under the create button, which stays quiet (CAT-3 P5)', () => {
     render(<MultiHarness data={data} />);
     open();

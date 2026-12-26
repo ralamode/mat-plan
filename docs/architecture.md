@@ -542,7 +542,7 @@ flowchart TB
   W["writable = inWritableWindow(day, today) ∧ ¬archived (R1)<br/>future = day > today"]
   subgraph LIVE["Live branch — anchored on the assignment (E1)"]
     A["dayAssignments: liveAthleteTemplateBlockIn(scope, profile)<br/>flags: onProgramOn(day) · assignmentCurrentAsOf(today) · onProgramOn(day + 1)"]
-    S["weekSlotsOn(blocks on the day): weekSlotOn(day), live workouts"]
+    S["weekSlotsOn(blocks on the day): weekSlotOn(day), live workouts; scheduleFacts beside it: the moves"]
     PR["live prescriptions + live quantities<br/>prescriptionTerms → target, unit, text (E5)"]
   end
   subgraph LOGGED["Logged branch — anchored on the athlete (E1)"]
