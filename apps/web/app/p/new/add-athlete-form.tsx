@@ -32,7 +32,13 @@ import {
 } from '@/lib/constants';
 
 import { INITIAL_ACTION_STATE, type ActionState } from '../[profileId]/action-state';
-import { useArrivalFocus, useWarningEditedAway } from '../[profileId]/use-arrival-focus';
+import {
+  focusIsLost,
+  nameStillRefused,
+  useArrivalFocus,
+  useNameErrors,
+  useWarningEditedAway,
+} from '../[profileId]/use-arrival-focus';
 
 /**
  * Where a refusal puts focus, in order (`td-unhydrated-refusal.md` D4). ONE list for both moves:
@@ -238,9 +244,10 @@ export function AddAthleteForm({
    */
   const kindsDiffer = Boolean(duplicate?.match.archived && kind && duplicate.match.kind !== kind);
 
-  const nameErrors = state.fieldErrors?.name;
+  // Goes as soon as the name is corrected, as the kind error below does when a kind is chosen.
+  const nameErrors = useNameErrors(state, name);
   const kindErrors = state.fieldErrors?.kind;
-  const nameInvalid = (nameErrors?.length ?? 0) > 0;
+  const nameInvalid = nameErrors !== null;
   // A kind error is cleared the moment a kind is chosen. Derived purely from `state`, the alert and
   // the red border would persist while the parent looked at a choice they had already fixed, until
   // the next submit told them so.
@@ -294,19 +301,34 @@ export function AddAthleteForm({
             : which === 'error'
               ? errorRef.current
               : null;
+    const arrivedNow = state === firstAnswer;
+    const nameField = nameRef.current;
+    const nameWrong = nameStillRefused(state, nameField?.value ?? '');
+    // 🔴 **A refusal already answered is never focused.** Before the page loads, or while the answer
+    // is on its way, the parent can choose a kind or correct the name. Its error is then not shown,
+    // and focusing it would read out a corrected refusal: the first radio as "Kid, not checked" to a
+    // parent who chose Adult.
+    if (which === 'kind' && checkedKind(nameField?.form) !== null) {
+      if (arrivedNow) {
+        // The page loaded with the choice made: only a name error still standing is worth the move.
+        if (nameWrong) settleArrival(nameField);
+      } else if (focusIsLost()) {
+        // The pending submit dropped focus to `<body>`. Put it on the name if that is wrong, else on
+        // the choice just made: never on Add, where a stray Space adds an athlete whose kind is
+        // permanent. Focus anywhere else is the parent's, mid-choice, and stays.
+        const chosen = nameField?.form?.querySelector<HTMLInputElement>(
+          'input[name="kind"]:checked',
+        );
+        (nameWrong ? nameField : chosen)?.focus();
+      }
+      return;
+    }
+    if (which === 'name' && !nameWrong) return;
     // The answer this page ARRIVED with (D5): focus only if nothing else is, else a spoken line.
     // Unless the parent already edited the name past a duplicate before load: that warning is about
     // to unmount, so there is nothing to focus or point at (`useWarningEditedAway`).
-    // The same for a kind chosen before load: the D7 sync clears that error, and the first radio
-    // would read as "not checked" to a parent who chose the other. Only a name error still standing
-    // is worth the move; one already retyped is not, as focus would read out a corrected refusal.
-    if (state !== firstAnswer) target?.focus();
-    else if (which === 'kind' && checkedKind(nameRef.current?.form) !== null) {
-      const nameStillWrong =
-        (state.fieldErrors?.name?.length ?? 0) > 0 &&
-        nameRef.current?.value === (state.typed?.name ?? '');
-      if (nameStillWrong) settleArrival(nameRef.current);
-    } else if (!(state.duplicate && warningEditedAway(state.duplicate.folded))) {
+    if (!arrivedNow) target?.focus();
+    else if (!(state.duplicate && warningEditedAway(state.duplicate.folded))) {
       settleArrival(target);
     }
   }, [state, firstAnswer, settleArrival, warningEditedAway]);
@@ -579,9 +601,9 @@ export function AddAthleteForm({
             }`}
             className={`${INPUT_CLASS} w-full`}
           />
-          {nameInvalid ? (
+          {nameErrors ? (
             <p id={nameErrorId} role="alert" className="text-destructive text-sm">
-              {nameErrors!.join(' ')}
+              {nameErrors.join(' ')}
             </p>
           ) : null}
         </div>

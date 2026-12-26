@@ -2,6 +2,7 @@
 import {
   CHOOSE_KIND_MESSAGE,
   foldName,
+  NAME_REQUIRED_MESSAGE,
   PROFILE_KIND,
   PROFILE_KIND_LABELS,
   PROFILE_NAME_MAX,
@@ -163,11 +164,13 @@ describe('AddAthleteForm (PROF-1 a-1u)', () => {
   async function submitExpecting(refusal: {
     error?: string | null;
     fieldErrors?: { name?: string[]; kind?: string[] };
+    typed?: ActionState['typed'];
   }) {
     vi.mocked(addAthleteAction).mockResolvedValueOnce({
       ok: false,
       error: refusal.error ?? null,
       ...(refusal.fieldErrors ? { fieldErrors: refusal.fieldErrors } : {}),
+      ...(refusal.typed ? { typed: refusal.typed } : {}),
     } as Awaited<ReturnType<typeof addAthleteAction>>);
     await act(async () => {
       fireEvent.submit(screen.getByRole('button').closest('form')!);
@@ -268,6 +271,144 @@ describe('AddAthleteForm (PROF-1 a-1u)', () => {
     // event, not a condition, so the effect depends on `state` alone.
     fireEvent.click(radios()[1]!);
     expect(document.activeElement).not.toBe(nameField());
+  });
+
+  describe('a name error', () => {
+    const refuseBlank = async () => {
+      fireEvent.change(nameField(), { target: { value: '   ' } });
+      await submitExpecting({
+        fieldErrors: { name: [NAME_REQUIRED_MESSAGE] },
+        typed: { name: '   ', kind: PROFILE_KIND.kid },
+      });
+    };
+    const type = (value: string) => fireEvent.change(nameField(), { target: { value } });
+    const shown = () => [
+      screen.queryByRole('alert')?.textContent ?? null,
+      nameField().getAttribute('aria-invalid'),
+    ];
+    const SHOWN = [NAME_REQUIRED_MESSAGE, 'true'];
+    const GONE = [null, null];
+
+    it('stays while there is still no name, goes when there is one, and shows again only on a new answer', async () => {
+      renderForm();
+      fireEvent.click(radios()[0]!);
+      await refuseBlank();
+      expect(shown()).toEqual(SHOWN);
+      // Deleting the spaces, or pasting a character nobody can see, is an edit and not a name.
+      for (const stillNoName of ['', ' ', '\u200b']) {
+        type(stillNoName);
+        expect(shown()).toEqual(SHOWN);
+      }
+      type('S');
+      expect(shown()).toEqual(GONE);
+      expect(nameField().getAttribute('aria-describedby')).not.toContain('name-error');
+      // Cleared to retype: the alert is not inserted, and so not read out, a second time.
+      for (const retyping of ['', '   ']) {
+        type(retyping);
+        expect(shown()).toEqual(GONE);
+      }
+      await refuseBlank();
+      expect(shown()).toEqual(SHOWN);
+    });
+
+    it('a name this page would accept but the server refused still shows its error, until it changes', async () => {
+      renderForm();
+      type('Ada');
+      await submitExpecting({ fieldErrors: { name: ['No.'] }, typed: { name: 'Ada' } });
+      expect(shown()).toEqual(['No.', 'true']);
+      type('Ada B');
+      expect(shown()).toEqual(GONE);
+    });
+
+    it('a refusal that does not echo the name is shown, and stays', async () => {
+      renderForm();
+      type('Ada');
+      await submitExpecting({ fieldErrors: { name: ['No.'] } });
+      expect(shown()).toEqual(['No.', 'true']);
+      expect(document.activeElement).toBe(nameField());
+      type('Ada B');
+      expect(shown()).toEqual(['No.', 'true']);
+    });
+  });
+
+  /**
+   * The parent answers the refusal while it is on its way. A browser drops focus to `<body>` when the
+   * pending submit is disabled and jsdom does not, so each case puts focus where it means it to be.
+   */
+  describe('a refusal answered while the submit is pending', () => {
+    const KIND = [CHOOSE_KIND_MESSAGE];
+    const NAME = [NAME_REQUIRED_MESSAGE];
+    /** Submit, do `meanwhile` while the answer is held, then let it arrive. Returns what took focus. */
+    const refuse = async (
+      typed: string,
+      fieldErrors: { name?: string[]; kind?: string[] },
+      meanwhile: () => void,
+    ) => {
+      renderForm();
+      fireEvent.change(nameField(), { target: { value: typed } });
+      let arrive!: (state: ActionState) => void;
+      vi.mocked(addAthleteAction).mockReturnValueOnce(new Promise((r) => (arrive = r)));
+      await act(async () => {
+        fireEvent.submit(nameField().closest('form')!);
+      });
+      expect(screen.getByRole('button').textContent).toBe(ATHLETE_FORM_COPY.adding);
+      (document.activeElement as HTMLElement | null)?.blur();
+      expect(document.activeElement).toBe(document.body);
+      meanwhile();
+      const focused: EventTarget[] = [];
+      const record = (e: FocusEvent) => focused.push(e.target!);
+      document.addEventListener('focusin', record);
+      await act(async () =>
+        arrive({ ok: false, error: null, fieldErrors, typed: { name: typed } }),
+      );
+      document.removeEventListener('focusin', record);
+      expect(screen.getByRole('button').textContent).toBe(ATHLETE_FORM_COPY.add);
+      return focused;
+    };
+    const chooseAdult = () => fireEvent.click(radios()[1]!);
+    const alerts = () => screen.queryAllByRole('alert').map((a) => a.textContent);
+
+    it('Adult chosen, nothing focused: focus goes to Adult, never Kid', async () => {
+      expect(await refuse('Ada', { kind: KIND }, chooseAdult)).toEqual([radios()[1]]);
+      expect(radios()[1]!.checked).toBe(true);
+      expect(alerts()).toEqual([]);
+    });
+
+    it('Adult chosen, the name wrong too, nothing focused: focus goes to the name', async () => {
+      const focused = await refuse('   ', { kind: KIND, name: NAME }, chooseAdult);
+      expect(focused).toEqual([nameField()]);
+      expect(alerts()).toEqual(NAME);
+    });
+
+    it('Adult chosen and the name corrected, nothing focused: focus goes to Adult', async () => {
+      const focused = await refuse('   ', { kind: KIND, name: NAME }, () => {
+        chooseAdult();
+        fireEvent.change(nameField(), { target: { value: 'Ada' } });
+      });
+      expect(focused).toEqual([radios()[1]]);
+      expect(alerts()).toEqual([]);
+    });
+
+    it.each([
+      ['Adult', () => radios()[1]!],
+      ['the name field', nameField],
+    ])('Adult chosen, the name wrong too, focus on %s: it stays', async (_where, el) => {
+      const focused = await refuse('   ', { kind: KIND, name: NAME }, () => {
+        chooseAdult();
+        el().focus();
+      });
+      expect(focused).toEqual([]);
+      expect(document.activeElement).toBe(el());
+      expect(alerts()).toEqual(NAME);
+    });
+
+    it('only the name was wrong and it is corrected: focus is not moved, and no error shows', async () => {
+      const focused = await refuse('   ', { name: NAME }, () =>
+        fireEvent.change(nameField(), { target: { value: 'Sam' } }),
+      );
+      expect(focused).toEqual([]);
+      expect(alerts()).toEqual([]);
+    });
   });
 
   it('name is CONTROLLED, and bounded by the shared max', () => {
@@ -1020,17 +1161,7 @@ describe('AddAthleteForm — an answer that arrives before hydration (td-unhydra
 
     // Each reason keeps the line up by itself (`reasonShown`). Without its term the line would go,
     // while the message it points at is still on the form.
-    const expectNoErrors = (errors: string[]) => expect(errors).toEqual([]);
     it.each([
-      [
-        'a NAME error',
-        answer({
-          fieldErrors: { name: ['Enter a name.'] },
-          typed: { name: '   ', kind: PROFILE_KIND.kid },
-        }),
-        expectNoErrors,
-        'Enter a name.',
-      ],
       [
         'a FULL household',
         answer({ error: HOUSEHOLD_FULL, typed: { name: TYPED, kind: PROFILE_KIND.kid } }),
@@ -1052,6 +1183,42 @@ describe('AddAthleteForm — an answer that arrives before hydration (td-unhydra
         expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.notSavedCheckMessage);
       },
     );
+
+    const nameError = answer({
+      fieldErrors: { name: [NAME_REQUIRED_MESSAGE] },
+      typed: { name: '   ', kind: PROFILE_KIND.kid },
+    });
+
+    it('a NAME error with focus on a radio: the line and the error stay until the name is corrected, and go together', async () => {
+      const { container } = arriveWith(nameError);
+      const c = inContainer(container);
+      c.radios()[0]!.focus();
+      expect(await arrived.hydrate(container, ui())).toEqual([]);
+      const shown = () => [
+        container.querySelector('[role="alert"]')?.textContent ?? '',
+        c.region().textContent,
+      ];
+      const both = [NAME_REQUIRED_MESSAGE, ATHLETE_FORM_COPY.notSavedCheckMessage];
+      expect(document.activeElement).toBe(c.radios()[0]);
+      expect(shown()).toEqual(both);
+      // The spaces deleted: a different value, and still no name.
+      fireEvent.change(c.nameField(), { target: { value: '' } });
+      expect(shown()).toEqual(both);
+      fireEvent.change(c.nameField(), { target: { value: 'Ada B' } });
+      expect(shown()).toEqual(['', '']);
+    });
+
+    it('a NAME error corrected before load, nothing focused: focus is not moved, and nothing is said', async () => {
+      const { container } = arriveWith(nameError);
+      const c = inContainer(container);
+      c.nameField().value = 'Ada';
+      const focused: EventTarget[] = [];
+      container.addEventListener('focusin', (e) => focused.push(e.target!));
+      expect(await arrived.hydrate(container, ui())).toEqual([]);
+      expect(focused).toEqual([]);
+      expect(container.querySelector('[role="alert"]')).toBeNull();
+      expect(c.region().textContent).toBe('');
+    });
 
     it('D6 failure with focus elsewhere: the failure sentence is the polite line', async () => {
       const { container } = arriveWith(null, { ok: false, error: NOPE });
