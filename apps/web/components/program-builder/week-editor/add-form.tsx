@@ -16,7 +16,7 @@ import {
   WEEK_COPY,
 } from '../builder-text';
 import { FieldLabel } from '@/components/ui/field-label';
-import { focusField } from '@/components/ui/use-attempt';
+import { focusField, isSameTap } from '@/components/ui/use-attempt';
 import { DaysLabelFields, firstOpenDay } from './days-label-fields';
 import { daysWith, type Slot, type Week } from './week-draft';
 
@@ -38,14 +38,20 @@ export function AddForm({
   day,
   workouts,
   week,
+  openedAt,
   onAdd,
   onCancel,
+  onTap,
 }: {
   day: Weekday;
   workouts: ProgramView['workouts'];
   week: Week;
+  /** The "+ Add" tap that opened the form: a double tap's second half is not an answer to it. */
+  openedAt: number | undefined;
   onAdd: (slot: Slot, days: Weekday[]) => void;
   onCancel: () => void;
+  /** Add (refused too: the page scrolls to the field) or Cancel, with its time. Not Escape. */
+  onTap: (at: number) => void;
 }) {
   const onThisDay = new Set(week[day].map((slot) => slot.workoutPublicId));
   const free = workouts.filter((w) => !onThisDay.has(w.workoutPublicId));
@@ -55,6 +61,8 @@ export function AddForm({
   const [error, setError] = useState<string | null>(null);
   const [workoutError, setWorkoutError] = useState<string | null>(null);
   const [labelError, setLabelError] = useState<string | null>(null);
+  // Until a field changes, Add or Cancel can be the tap that opened the form, repeated.
+  const openingTap = useRef(openedAt);
   const daysRef = useRef<HTMLFieldSetElement>(null);
   const hasIt = workout ? daysWith(week, workout) : new Set<Weekday>();
   // A full day can't be ticked (7b-i).
@@ -72,6 +80,8 @@ export function AddForm({
       aria-label={addOnLabel(day)}
       onSubmit={(event) => {
         event.preventDefault();
+        if (isSameTap(openingTap.current, event.timeStamp)) return;
+        onTap(event.timeStamp);
         if (!workout) {
           setWorkoutError(WEEK_COPY.chooseWorkout);
           return focusField(document.getElementById(addWorkoutId(day)));
@@ -89,6 +99,9 @@ export function AddForm({
           return focusField(firstOpenDay(daysRef.current));
         }
         onAdd({ workoutPublicId: workout, label: parsed.data }, ticked);
+      }}
+      onChange={() => {
+        openingTap.current = undefined;
       }}
       onKeyDown={(event) => {
         // Enter on a day submits too, so a held one would repeat the refusal that moved focus there.
@@ -147,7 +160,15 @@ export function AddForm({
         daysRef={daysRef}
       />
       <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={onCancel}>
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={(event) => {
+            if (isSameTap(openingTap.current, event.timeStamp)) return;
+            onTap(event.timeStamp);
+            onCancel();
+          }}
+        >
           {BUILDER_COPY.cancel}
         </Button>
         <Button type="submit" className={PENDING_CLASS} aria-disabled={!workout || undefined}>
