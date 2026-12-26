@@ -7,6 +7,19 @@
  */
 import { readFileSync } from 'node:fs';
 
+/**
+ * Beta 1's two gate specs, whose lanes run beside each other (docs/plans/beta1-g2-f0-contract.md,
+ * PR 3). `guides:check` compares them with each other as well as inside each, and
+ * `lane-imports.test.ts` reads their lanes together. Any other document's lanes run at another time
+ * and stay apart. To move a spec or end its lanes, take it off this list in a PR of its own first:
+ * `verifiers` runs `main`'s copy, which refuses a tree where one of the specs it names has gone.
+ * No underscore in the name: `run-base-verifiers.test.sh` refuses an import that has one.
+ */
+export const concurrentSpecs = [
+  'docs/specs/beta-1-g1-first-invited-family.md',
+  'docs/specs/beta-1-g2-three-to-five-groups.md',
+];
+
 const LANE_KEY = /^(lane-[a-z0-9-]+):\s*(.*)$/;
 const NOT_AN_ENTRY = "is not a two-space-indented '- path' line";
 
