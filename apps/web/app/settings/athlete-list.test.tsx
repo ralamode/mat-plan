@@ -412,6 +412,18 @@ describe('Undo', () => {
     expect(loadRestoreCheck).not.toHaveBeenCalled();
   });
 
+  it('slow: no row says it is checking weights', async () => {
+    await archivedJustNow();
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    let settle!: (answer: ActionState) => void;
+    answers(new Promise<ActionState>((resolve) => (settle = resolve)));
+    await click(undo()!);
+    await act(async () => void (await vi.advanceTimersByTimeAsync(1000)));
+    expect(requests()).toBe(1);
+    expect(screen.queryByText(RESTORE_CHECK_COPY.wait(TWO.name))).toBeNull();
+    await act(async () => settle(back(TWO)));
+  });
+
   it('archived again after a restore elsewhere: the old check is gone, not ticked beside Undo', async () => {
     const { rerender } = render(list([TWO], []));
     answers(asks(TWO));
@@ -613,6 +625,29 @@ describe('the weight check loads on the tap', () => {
         `${RESTORE_CHECK_COPY.heading(TWO.name, false)} ${summaryOf(weightsFor(TWO))}`,
       ),
     );
+  });
+
+  it('focus on their own row, where Safari puts it on a tap, still moves to the heading', async () => {
+    render(list());
+    const load = heldLoad();
+    answers(asks(TWO));
+    await click(restoreOf(TWO));
+    restoreOf(TWO).closest('li')!.focus();
+    await load.done();
+    expect(checkOf(TWO)!.contains(document.activeElement)).toBe(true);
+    await waitFor(() => expect(said()).toBe(summaryOf(weightsFor(TWO))));
+  });
+
+  it('nothing to check, and focus moved on during the wait: it stays there, and the restore is said', async () => {
+    render(list());
+    const load = heldLoad();
+    answers(back(TWO));
+    await click(restoreOf(TWO));
+    const edit = screen.getByRole('link', { name: SETTINGS_COPY.editFor(LIVE.name) });
+    edit.focus();
+    await load.done();
+    expect(document.activeElement).toBe(edit);
+    await waitFor(() => expect(said()).toBe(SETTINGS_COPY.restoredResult(TWO.name)));
   });
 
   it('a one-tap restore holds back the next tap too: the rows have moved', async () => {

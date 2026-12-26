@@ -340,14 +340,14 @@ export function AthleteList({
     /** The rows moved, or a wait ended: a tap now is a double tap's second half. */
     moved?: true;
     /**
-     * After a wait, focus moves only if it is still where that Restore left it. If not, this is said
-     * in place of `say`.
+     * After a wait, focus moves only if it is still where that athlete's Restore left it. If not,
+     * `text` is said in place of `say`.
      */
-    elsewhere?: string;
+    elsewhere?: { athlete: string; text: string };
   } | null>(null);
   const focusOn = (
     id: string | null,
-    more: { say?: string; moved?: true; elsewhere?: string } = {},
+    more: Omit<NonNullable<typeof focusTarget>, 'id' | 'n'> = {},
   ) => setFocusTarget((f) => ({ id, n: (f?.n ?? 0) + 1, ...more }));
   const nameOf = (id: string) => athletes.find((a) => a.id === id)?.name ?? '';
 
@@ -373,7 +373,10 @@ export function AthleteList({
     if (savedId) {
       setCheck(null);
       setResult({ kind: 'restored', id: savedId });
-      focusOn(athleteRowId(savedId), { moved: true });
+      focusOn(athleteRowId(savedId), {
+        elsewhere: { athlete: savedId, text: SETTINGS_COPY.restoredResult(nameOf(savedId)) },
+        moved: true,
+      });
     } else if (sent?.ui && checkWeights) {
       const { id, ui } = sent;
       const changed =
@@ -384,13 +387,20 @@ export function AthleteList({
       setResult((r) => (r?.id === id ? { ...r, asked: true } : r));
       focusOn(checkHeadingId(id), {
         say,
-        elsewhere: `${RESTORE_CHECK_COPY.heading(nameOf(id), changed !== null)} ${say}`,
+        elsewhere: {
+          athlete: id,
+          text: `${RESTORE_CHECK_COPY.heading(nameOf(id), changed !== null)} ${say}`,
+        },
         moved: true,
       });
     } else if (check && !check.ui) {
       // The page arrived with a check that didn't load: put it away, so the next tap is a new Restore.
       setCheck(null);
-      focusOn(restoreButtonId(check.id), { say: '', elsewhere: '', moved: true });
+      focusOn(restoreButtonId(check.id), {
+        say: '',
+        elsewhere: { athlete: check.id, text: '' },
+        moved: true,
+      });
     } else {
       // A failure: said by its own alert, and focus stays on the button that was tapped.
       focusOn(null, { say: '', moved: true });
@@ -444,7 +454,8 @@ export function AthleteList({
 
   /** Restore, for the hydrated page. `kept` is `null` for Undo, which never asks. */
   function restore(id: string, kept: string | null) {
-    setSendingId(id);
+    // Undo has nothing to wait for but the save, so no row says it is checking.
+    setSendingId(kept === null ? null : id);
     startTransition(() => send({ id, kept }));
   }
 
@@ -474,12 +485,14 @@ export function AthleteList({
           : document.getElementById(id);
     if (focusTarget.moved) grace.restart();
     const active = document.activeElement;
+    // Safari doesn't focus a tapped button: it focuses the row around it.
     const left =
       elsewhere !== undefined &&
       !!active &&
       active !== document.body &&
-      !(check && active.id === restoreButtonId(check.id)) &&
-      !el?.parentElement?.contains(active);
+      active.id !== restoreButtonId(elsewhere.athlete) &&
+      active.id !== athleteRowId(elsewhere.athlete) &&
+      !el?.closest('[role="group"]')?.contains(active);
     if (!left) {
       el?.focus();
       // A list opens under its heading: bring the heading up, not only into view at the bottom.
@@ -489,7 +502,7 @@ export function AthleteList({
     const t = setTimeout(
       () =>
         setAnnouncement({
-          text: (left ? elsewhere : focusTarget.say) ?? resultMessage,
+          text: (left ? elsewhere.text : focusTarget.say) ?? resultMessage,
           key: focusTarget.n,
         }),
       ANNOUNCE_AFTER_FOCUS_MS,
