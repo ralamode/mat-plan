@@ -31,7 +31,7 @@
     "@types/node": "^26",
     "@types/pg": "catalog:",
     "drizzle-kit": "^0.31.11",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^5",
     "vitest": "^5.1.2"
   }
