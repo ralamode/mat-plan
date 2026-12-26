@@ -452,9 +452,9 @@ flowchart LR
       second PR. Both Restore buttons send the empty list, before hydration too; **Undo sends no list, so it
       never asks**, and opening that athlete's check withdraws it. "Add an athlete" only says they are still
       archived and links to the row. 🔴 There is no sheet to cover the page, so one grace covers every row's
-      Restore and Archive, and Undo: opening or closing a check moves another athlete's button under the finger.
-      The server can render this check (a Restore sent before the script loaded), so the box and the buttons
-      wait for hydration, and `today` is passed in.
+      Restore and Archive, and Undo, after every answer to a Restore and whenever a check opens or closes:
+      each moves another athlete's button under the finger. For a Restore sent before the script loaded the
+      server shows only the heading; the lists load under it once the page hydrates.
       The lists' code (`restore-check.tsx`) loads on the tap, through `load-restore-check.ts`, **before**
       the request: if it can't load in ten seconds nothing is sent, and nobody is restored.
     - 🔴 **Once a check has shown, the picks outlive every close** (`put-on-picks.ts`), Cancel and a
