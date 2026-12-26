@@ -4,53 +4,37 @@ import type { CheckProgramWeight } from '@mat-plan/shared';
 import { KEPT_WEIGHTS_FIELD, keptWeightsToForm } from '@mat-plan/shared/program/kept-weights-form';
 import { keptProgramWeight, PROFILE_KIND_STANDALONE_LABELS } from '@mat-plan/shared/values';
 import Link from 'next/link';
-import {
-  startTransition,
-  useActionState,
-  useEffect,
-  useId,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react';
+import { startTransition, useActionState, useEffect, useId, useRef, useState } from 'react';
 
 import { archiveAthleteAction, restoreAthleteAction } from '@/app/p/profile-actions';
 import { useOnActionSuccess } from '@/app/p/[profileId]/use-on-action-success';
+import { LOADING_ANNOUNCE_DELAY_MS } from '@/components/layout/loading-announcer';
 import { ExportControl } from '@/components/profiles/export-control';
 import { UndoLine } from '@/components/undo-line';
 import { Announcer } from '@/components/ui/announcer';
 import { Button } from '@/components/ui/button';
+import { PENDING_CLASS } from '@/components/ui/pending-class';
 import { athleteRowId, RESTORE_CHECK_COPY } from '@/components/weights-check/restore-check-text';
 import { holdRepeat, useSureGrace } from '@/components/weights-check/sure-grace';
-import {
-  changedRows,
-  summaryOf,
-  tooManyToKeep,
-  WeightsCheckFooter,
-  WeightsConfirm,
-  WeightsToCheck,
-} from '@/components/weights-check/weights-to-check';
 import {
   ANNOUNCE_AFTER_FOCUS_MS,
   ATHLETE_FORM_COPY,
   athleteEditPath,
   exportCsvLabelFor,
   FOCUS_TARGET_CLASS,
-  INLINE_LINK_CLASS,
   NAME_WRAP_CLASS,
   NO_ATHLETE_SAVE,
-  PROGRAMS_LABEL,
   RATE_LIMITED,
   SETTINGS_COPY,
   SETTINGS_PATH,
   UNDO_BUTTON_ATTR,
   UNDO_LABEL,
 } from '@/lib/constants';
-import { deviceToday } from '@/lib/local-day';
-import { PROGRAMS_PATH } from '@/lib/program-routes';
 import { cn } from '@/lib/utils';
 
 import { INITIAL_ACTION_STATE, type ActionState } from '@/app/p/[profileId]/action-state';
+
+import { loadRestoreCheck, type RestoreCheckUi } from './load-restore-check';
 
 import type { HouseholdAthleteDTO } from '@/lib/dal/profiles';
 
@@ -64,43 +48,57 @@ const checkHeadingId = (publicId: string) => `restore-check-${publicId}`;
 /** "Check, nothing is kept yet": what every Restore button sends first. Undo sends no list at all. */
 const NOTHING_KEPT = keptWeightsToForm([]);
 
-/** Before hydration, when the device's day is unknown: from here every date carries its year. */
-const DAY_UNKNOWN = '9999-12-31';
+/** A wait shorter than this shows no line, so a quick answer doesn't flash one. */
+const WAIT_SHOWN_AFTER_MS = 400;
 
-const NEVER_CHANGES = () => () => {};
-/** Whether this page has hydrated (`theme-toggle.tsx`'s idiom, which says why it is not an effect). */
-const useHydrated = () =>
-  useSyncExternalStore(
-    NEVER_CHANGES,
-    () => true,
-    () => false,
-  );
+/** `Sent`'s error when the weight check's code didn't load, so nothing was sent. */
+const NOT_LOADED = 'not-loaded';
+
+/** One Restore: whose, and the weights kept. `kept` is `null` for Undo, which never asks. */
+type Ask = {
+  id: string;
+  kept: string | null;
+  /** The answer the page arrived with: load what shows it, and send nothing. */
+  arrived?: ActionState;
+};
 
 /** One restore's answer, and what it answered: the server's envelope names no athlete on a refusal. */
-type Sent = {
-  id: string;
-  /** What was kept: `null` for Undo, which never asks. */
-  kept: string | null;
-  answer: ActionState;
-};
+type Sent = Ask & { ui: RestoreCheckUi | null; answer: ActionState };
 
 /**
  * Restore, as sent from the hydrated page. A dropped connection is an answer too: it is said in the
  * athlete's row, with their open list and its tick kept, not thrown to the error page.
+ *
+ * 🔴 **The weight check loads first.** If it can't, nothing is sent and nobody is restored.
  */
-async function sendRestore(_prev: Sent | null, data: FormData): Promise<Sent> {
-  const id = String(data.get('profileId'));
-  const kept = data.get(KEPT_WEIGHTS_FIELD) as string | null;
+async function sendRestore(_prev: Sent | null, ask: Ask): Promise<Sent> {
+  const { id, kept, arrived } = ask;
+  let ui: RestoreCheckUi | null = null;
+  if (kept !== null) {
+    try {
+      ui = await loadRestoreCheck();
+    } catch {
+      return { ...ask, ui, answer: { ok: false, error: NOT_LOADED } };
+    }
+  }
+  if (arrived) return { ...ask, ui, answer: arrived };
+  const data = new FormData();
+  data.set('profileId', id);
+  if (kept !== null) data.set(KEPT_WEIGHTS_FIELD, kept);
   try {
-    return { id, kept, answer: await restoreAthleteAction(INITIAL_ACTION_STATE, data) };
+    return { ...ask, ui, answer: await restoreAthleteAction(INITIAL_ACTION_STATE, data) };
   } catch {
-    return { id, kept, answer: { ok: false, error: NO_ATHLETE_SAVE } };
+    return { ...ask, ui, answer: { ok: false, error: NO_ATHLETE_SAVE } };
   }
 }
 
-/** Why a restore failed, naming the athlete. Only the rate limit's own words say what to do. */
+/** Why a restore failed, naming the athlete, except for the rate limit's own words. */
 const failureText = (error: string, name: string) =>
-  error === RATE_LIMITED ? RATE_LIMITED : ATHLETE_FORM_COPY.restoreFailed(name);
+  error === RATE_LIMITED
+    ? RATE_LIMITED
+    : error === NOT_LOADED
+      ? RESTORE_CHECK_COPY.loadFailed(name)
+      : ATHLETE_FORM_COPY.restoreFailed(name);
 
 /** The weights one athlete's Restore was answered with. */
 type Check = {
@@ -108,13 +106,14 @@ type Check = {
   weights: readonly CheckProgramWeight[];
   /** Rows changed since the list before, on a second answer; `null` on the first. */
   changed: ReadonlySet<string> | null;
+  /** What shows them; `null` while it loads for a check the page arrived with. */
+  ui: RestoreCheckUi | null;
 };
-const NONE: ReadonlySet<string> = new Set();
 
 /** A check the page arrived with: a Restore sent before the script loaded. Its entries name who. */
 function arrivedCheck({ checkWeights }: ActionState): Check | null {
   const id = checkWeights?.[0]?.athletes[0]?.profilePublicId;
-  return id ? { id, weights: checkWeights!, changed: null } : null;
+  return id ? { id, weights: checkWeights!, changed: null, ui: null } : null;
 }
 
 /**
@@ -175,6 +174,7 @@ function IdActionButton({
         onKeyDown={holdRepeat}
         variant="outline"
         size="sm"
+        className={PENDING_CLASS}
         aria-label={ariaLabel}
         aria-describedby={describedBy}
         aria-disabled={pending || undefined}
@@ -246,118 +246,22 @@ function AthleteRow({
   );
 }
 
-/**
- * **The weights to check before this athlete is restored** (chunk 9 plan P10), in their own row: Put
- * on's lists, box and buttons, with Restore's words. They are still archived while it shows.
- *
- * ⚠️ **Rendered by the server too**, for a Restore sent before the script loaded: the heading and the
- * lists only. The box and the buttons need the script, so they wait for it: a box ticked before it
- * loaded would look ticked while the page held it unticked.
- */
-function RestoreCheck({
-  check,
-  name,
-  autoFocus,
-  confirmed,
-  onConfirmed,
-  pending,
-  sending,
-  grace,
-  failureId,
-  onKeep,
-  onRestore,
-}: {
-  check: Check;
-  name: string;
-  /** The page arrived with this check: the native attribute, which needs no script. */
-  autoFocus: boolean;
-  confirmed: boolean;
-  onConfirmed: (confirmed: boolean) => void;
-  /** A send is on its way, this one's or another row's. */
-  pending: boolean;
-  /** This one's. */
-  sending: boolean;
-  grace: ReturnType<typeof useSureGrace>;
-  failureId: string;
-  onKeep: () => void;
-  onRestore: () => void;
-}) {
-  const hydrated = useHydrated();
-  const id = useId();
-  const { weights, changed } = check;
-  const programs = new Set(weights.map((w) => w.programName));
-  const headingId = checkHeadingId(check.id);
-  return (
-    <div
-      role="group"
-      aria-labelledby={headingId}
-      className="flex flex-col gap-4 border-t pt-3"
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !pending) onKeep();
-      }}
-    >
-      <h3
-        id={headingId}
-        tabIndex={-1}
-        autoFocus={autoFocus}
-        className={cn(
-          'scroll-mt-4 rounded-sm text-base font-semibold',
-          NAME_WRAP_CLASS,
-          FOCUS_TARGET_CLASS,
-        )}
-      >
-        {RESTORE_CHECK_COPY.heading(name, changed !== null)}
-      </h3>
-      <WeightsToCheck
-        weights={weights}
-        changed={changed ?? NONE}
-        today={hydrated ? deviceToday() : DAY_UNKNOWN}
-        heading="h4"
-        namePrograms
-      />
-      <p className={cn('text-muted-foreground text-sm', NAME_WRAP_CLASS)}>
-        {RESTORE_CHECK_COPY.toChangeBefore(programs.size === 1 ? [...programs][0]! : null)}
-        <Link href={PROGRAMS_PATH} className={cn(INLINE_LINK_CLASS, 'text-foreground')}>
-          {PROGRAMS_LABEL}
-        </Link>
-        {RESTORE_CHECK_COPY.toChangeAfter}
-      </p>
-      {hydrated ? (
-        <>
-          {tooManyToKeep(weights) ? null : (
-            <WeightsConfirm
-              confirmed={confirmed}
-              onConfirmed={onConfirmed}
-              pending={pending}
-              grace={grace}
-            />
-          )}
-          <WeightsCheckFooter
-            id={id}
-            weights={weights}
-            confirmed={confirmed}
-            messageId={failureId}
-            pending={pending}
-            grace={grace}
-            onBack={onKeep}
-            onStart={onRestore}
-            words={{
-              tickFirst: RESTORE_CHECK_COPY.tickFirst,
-              tooMany: RESTORE_CHECK_COPY.tooMany(name),
-              goBack: RESTORE_CHECK_COPY.keepArchived,
-              goBackName: RESTORE_CHECK_COPY.keepArchivedFor(name),
-              start: RESTORE_CHECK_COPY.restoreWith,
-              // Another row's send makes this one wait; only its own says it is restoring.
-              startPending: sending ? RESTORE_CHECK_COPY.pending : RESTORE_CHECK_COPY.restoreWith,
-              startName: sending
-                ? RESTORE_CHECK_COPY.pendingFor(name)
-                : RESTORE_CHECK_COPY.restoreWithFor(name),
-            }}
-          />
-        </>
-      ) : null}
-    </div>
-  );
+/** A first Restore's wait: seen after a moment, and said (by the page's one live region) if long. */
+function WaitLine({ text, onLong }: { text: string; onLong: (text: string) => void }) {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    const show = setTimeout(() => setShown(true), WAIT_SHOWN_AFTER_MS);
+    const say = setTimeout(() => onLong(text), LOADING_ANNOUNCE_DELAY_MS);
+    return () => {
+      clearTimeout(show);
+      clearTimeout(say);
+    };
+    // One wait, one line: `onLong` is new on every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [text]);
+  return shown ? (
+    <p className={cn('text-muted-foreground text-sm', NAME_WRAP_CLASS)}>{text}</p>
+  ) : null;
 }
 
 /**
@@ -381,12 +285,14 @@ function RestoreCheck({
  * ## Restore asks about the weights; Undo never does (chunk 9 plan P10, R20)
  *
  * Restore sends an empty kept list. An answer with `checkWeights` means **they are still archived**,
- * and `RestoreCheck` opens in their row. One is open at a time, and an open one stays until another
+ * and `RestoreCheck` opens in their row; its code loads on the tap, before anything is sent
+ * (`sendRestore`). One is open at a time, and an open one stays until another
  * answer replaces it, so a second Restore that fails costs nothing. Undo sends no list, which the
  * server doesn't check; opening that athlete's check withdraws it for good, since it has no timer.
  *
- * 🔴 **One grace for the whole island** (`useSureGrace`). A check opening or closing moves every row
- * under the finger, and a double tap must not land on another athlete's Restore or Archive.
+ * 🔴 **One grace for the whole island** (`useSureGrace`), after every answer to a Restore and whenever
+ * a check opens or closes: the rows move under the finger, a wait invites a second tap, and neither
+ * may land on another athlete's Restore or Archive.
  */
 export function AthleteList({
   athletes,
@@ -426,15 +332,23 @@ export function AthleteList({
     asked?: true;
   } | null>(null);
   const [focusTarget, setFocusTarget] = useState<{
-    id: string;
+    /** `null`: focus stays where it is. */
+    id: string | null;
     n: number;
     /** Said after the focus. Absent: the result line. */
     say?: string;
-    /** The rows moved: a tap now is a double tap's second half. */
+    /** The rows moved, or a wait ended: a tap now is a double tap's second half. */
     moved?: true;
+    /**
+     * After a wait, focus moves only if it is still where that Restore left it. If not, this is said
+     * in place of `say`.
+     */
+    elsewhere?: string;
   } | null>(null);
-  const focusOn = (id: string, more: { say?: string; moved?: true } = {}) =>
-    setFocusTarget((f) => ({ id, n: (f?.n ?? 0) + 1, ...more }));
+  const focusOn = (
+    id: string | null,
+    more: { say?: string; moved?: true; elsewhere?: string } = {},
+  ) => setFocusTarget((f) => ({ id, n: (f?.n ?? 0) + 1, ...more }));
   const nameOf = (id: string) => athletes.find((a) => a.id === id)?.name ?? '';
 
   // 🔴 **The repo's hook, imported — not its body copied a fifth and sixth time.** The first version
@@ -459,21 +373,33 @@ export function AthleteList({
     if (savedId) {
       setCheck(null);
       setResult({ kind: 'restored', id: savedId });
-      focusOn(athleteRowId(savedId), check ? { moved: true } : {});
-    } else if (sent && checkWeights) {
-      setCheck({
-        id: sent.id,
-        weights: checkWeights,
-        changed: check?.id === sent.id ? changedRows(check.weights, checkWeights) : null,
-      });
+      focusOn(athleteRowId(savedId), { moved: true });
+    } else if (sent?.ui && checkWeights) {
+      const { id, ui } = sent;
+      const changed =
+        check?.ui && check.id === id ? ui.changedRows(check.weights, checkWeights) : null;
+      const say = ui.summaryOf(checkWeights);
+      setCheck({ id, weights: checkWeights, changed, ui });
       setConfirmed(false);
-      setResult((r) => (r?.id === sent.id ? { ...r, asked: true } : r));
-      focusOn(checkHeadingId(sent.id), { say: summaryOf(checkWeights), moved: true });
+      setResult((r) => (r?.id === id ? { ...r, asked: true } : r));
+      focusOn(checkHeadingId(id), {
+        say,
+        elsewhere: `${RESTORE_CHECK_COPY.heading(nameOf(id), changed !== null)} ${say}`,
+        moved: true,
+      });
+    } else if (check && !check.ui) {
+      // The page arrived with a check that didn't load: put it away, so the next tap is a new Restore.
+      setCheck(null);
+      focusOn(restoreButtonId(check.id), { say: '', elsewhere: '', moved: true });
+    } else {
+      // A failure: said by its own alert, and focus stays on the button that was tapped.
+      focusOn(null, { say: '', moved: true });
     }
   }
 
   const pending = archivePending || restorePending;
   const failureId = useId();
+  const waitId = useId();
 
   // Derived once, used by the effect AND the render. It was written out twice before.
   const resultMessage =
@@ -503,31 +429,23 @@ export function AthleteList({
   const error =
     (inRow ? null : failure?.text) ?? (sent ? null : arrivedState.error) ?? archiveState.error;
 
-  // The page arrived with a check: focus its heading unless something else has it, and then say it
-  // instead (`use-arrival-focus.ts`'s rule, decided once; that file loads zod, which this page may not).
+  // The page arrived with a check: focus its heading unless something else has it
+  // (`use-arrival-focus.ts`'s rule, decided once; that file loads zod, which this page may not), and
+  // load its lists. Nothing is sent.
   const arrivalSettled = useRef(false);
   useEffect(() => {
-    const heading = firstCheck && document.getElementById(checkHeadingId(firstCheck.id));
-    if (!heading || arrivalSettled.current) return;
+    if (!firstCheck || arrivalSettled.current) return;
     arrivalSettled.current = true;
-    // The box and the buttons appear now, and push the rows below down.
-    grace.restart();
     const active = document.activeElement;
-    if (!active || active === document.body) heading.focus();
-    else
-      setTimeout(
-        () => setAnnouncement({ text: heading.textContent ?? '', key: 0 }),
-        ANNOUNCE_AFTER_FOCUS_MS,
-      );
-  }, [firstCheck, grace]);
+    if (!active || active === document.body)
+      document.getElementById(checkHeadingId(firstCheck.id))?.focus();
+    startTransition(() => send({ id: firstCheck.id, kept: NOTHING_KEPT, arrived: arrivedState }));
+  }, [firstCheck, arrivedState, send]);
 
-  /** Restore, for the hydrated page. No `kept`: Undo's, which never asks. */
-  function restore(id: string, kept?: string) {
-    const data = new FormData();
-    data.set('profileId', id);
-    if (kept !== undefined) data.set(KEPT_WEIGHTS_FIELD, kept);
+  /** Restore, for the hydrated page. `kept` is `null` for Undo, which never asks. */
+  function restore(id: string, kept: string | null) {
     setSendingId(id);
-    startTransition(() => send(data));
+    startTransition(() => send({ id, kept }));
   }
 
   function tapRestore(id: string) {
@@ -547,17 +465,33 @@ export function AthleteList({
   useEffect(() => {
     if (!focusTarget) return;
     // Focus SYNCHRONOUSLY…
+    const { id, elsewhere } = focusTarget;
     const el =
-      focusTarget.id === UNDO_FOCUS
+      id === UNDO_FOCUS
         ? document.querySelector<HTMLElement>(`[${UNDO_BUTTON_ATTR}]`)
-        : document.getElementById(focusTarget.id);
+        : id === null
+          ? null
+          : document.getElementById(id);
     if (focusTarget.moved) grace.restart();
-    el?.focus();
-    // A list opens under its heading: bring the heading up, not only into view at the bottom.
-    if (check && focusTarget.id === checkHeadingId(check.id)) el?.scrollIntoView?.();
+    const active = document.activeElement;
+    const left =
+      elsewhere !== undefined &&
+      !!active &&
+      active !== document.body &&
+      !(check && active.id === restoreButtonId(check.id)) &&
+      !el?.parentElement?.contains(active);
+    if (!left) {
+      el?.focus();
+      // A list opens under its heading: bring the heading up, not only into view at the bottom.
+      if (check && id === checkHeadingId(check.id)) el?.scrollIntoView?.();
+    }
     // …then let the region change land a frame later, so the focus speech does not swallow it.
     const t = setTimeout(
-      () => setAnnouncement({ text: focusTarget.say ?? resultMessage, key: focusTarget.n }),
+      () =>
+        setAnnouncement({
+          text: (left ? elsewhere : focusTarget.say) ?? resultMessage,
+          key: focusTarget.n,
+        }),
       ANNOUNCE_AFTER_FOCUS_MS,
     );
     return () => clearTimeout(t);
@@ -591,7 +525,7 @@ export function AthleteList({
                 if (grace.within()) return;
                 // Undo IS restore — the same writer and the same action, so a lost Undo line costs a
                 // scroll to the Restore button, never a capability.
-                restore(result.id);
+                restore(result.id, null);
               }
             : undefined
         }
@@ -659,6 +593,7 @@ export function AthleteList({
                       buttonId={restoreButtonId(a.id)}
                       label={SETTINGS_COPY.restore}
                       ariaLabel={SETTINGS_COPY.restoreFor(a.name)}
+                      describedBy={inRow && failure?.id === a.id ? failureId : undefined}
                       pending={pending}
                       held={grace.within}
                     />
@@ -676,20 +611,58 @@ export function AthleteList({
                 }
               >
                 {check?.id === a.id ? (
-                  <RestoreCheck
-                    check={check}
-                    name={a.name}
-                    autoFocus={check === firstCheck}
-                    confirmed={confirmed}
-                    onConfirmed={setConfirmed}
-                    pending={pending}
-                    sending={restorePending && sendingId === a.id}
-                    grace={grace}
-                    failureId={failureId}
-                    onKeep={keepArchived}
-                    onRestore={() =>
-                      restore(a.id, keptWeightsToForm(check.weights.map(keptProgramWeight)))
-                    }
+                  <div
+                    role="group"
+                    aria-labelledby={checkHeadingId(a.id)}
+                    className="flex flex-col gap-4 border-t pt-3"
+                    onKeyDown={(event) => {
+                      if (event.key === 'Escape' && !pending) keepArchived();
+                    }}
+                  >
+                    {/* Here, not with the lists: it is there first when the page arrives with a check,
+                        and keeps its focus when they load under it. */}
+                    <h3
+                      id={checkHeadingId(a.id)}
+                      tabIndex={-1}
+                      autoFocus={check === firstCheck}
+                      aria-describedby={check.ui ? undefined : waitId}
+                      className={cn(
+                        'scroll-mt-4 rounded-sm text-base font-semibold',
+                        NAME_WRAP_CLASS,
+                        FOCUS_TARGET_CLASS,
+                      )}
+                    >
+                      {RESTORE_CHECK_COPY.heading(a.name, check.changed !== null)}
+                    </h3>
+                    {check.ui ? (
+                      <check.ui.RestoreCheck
+                        weights={check.weights}
+                        changed={check.changed}
+                        name={a.name}
+                        confirmed={confirmed}
+                        onConfirmed={setConfirmed}
+                        pending={pending}
+                        sending={restorePending && sendingId === a.id}
+                        grace={grace}
+                        failureId={failureId}
+                        onKeep={keepArchived}
+                        onRestore={() =>
+                          restore(a.id, keptWeightsToForm(check.weights.map(keptProgramWeight)))
+                        }
+                      />
+                    ) : (
+                      <p
+                        id={waitId}
+                        className={cn('text-muted-foreground text-sm', NAME_WRAP_CLASS)}
+                      >
+                        {RESTORE_CHECK_COPY.wait(a.name)}
+                      </p>
+                    )}
+                  </div>
+                ) : restorePending && sendingId === a.id ? (
+                  <WaitLine
+                    text={RESTORE_CHECK_COPY.wait(a.name)}
+                    onLong={(text) => setAnnouncement((said) => ({ ...said, text }))}
                   />
                 ) : null}
                 {/* Last, so it moves nothing in the row: a retry is still under the same finger. */}

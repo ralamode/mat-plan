@@ -543,9 +543,27 @@ line naming its program: "Not restored yet. Check these weights."
   says a restore failed shows this sentence and link instead, with the name from R20's answer.
 - Restoring stays open to any member, as today, and an athlete on no program is restored in one tap.
 - P9's lists are one component both screens use, in `components/weights-check/`, which no lane owns: a
-  lane's file may not import another lane's. **Settings' client code loads no zod and imports nothing
-  dynamically** (`apps/web/test/client-routes-are-zod-free.test.ts`), so the lists, their words and
-  their grace reach neither. They move there first, in a PR that changes nothing on screen.
+  lane's file may not import another lane's. **Settings' client code loads no zod**
+  (`apps/web/test/client-routes-are-zod-free.test.ts`), so the lists, their words and their grace
+  don't reach it. They move there first, in a PR that changes nothing on screen.
+- **The check's code loads when Restore is tapped, not with Group settings** _(maintainer, 2026-12-26)_:
+  with the page it was 12.9 KiB, over the 8 KiB budget. That guard allows this one `import()` and
+  still walks through it.
+  - **Load first, then send.** If the code can't load, or takes longer than ten seconds, no request
+    goes out, so nobody is restored. The request itself has no limit: it may already have landed.
+    Undo never asks, so it never loads.
+  - **The wait** (a first Restore only; the open list's own button says "Restoring…"): every Restore,
+    Archive and Undo dims and does nothing. After 400 ms the last line of the athlete's row says
+    "Checking {name}'s weights…", and after a second the page's live region says it too.
+  - **A failed load** replaces that line: "Couldn't load the weight check. {name} is still archived. Tap
+    Restore to try again, or reload the page if it keeps failing." The next tap fetches the code
+    again, or joins a fetch still on its way.
+  - **After every answer to a Restore** the double-tap grace restarts, a one-tap restore included.
+  - **Focus** moves to the list only if it is still where that Restore left it; otherwise the heading
+    and the summary are said.
+  - **A Restore sent before the script loaded:** the server shows the heading, focused, and the wait
+    line, not the lists. The page then loads them under it and sends nothing. If they can't load, the
+    heading goes, focus returns to Restore, and the next tap is a new Restore.
 
 **What P10 does not catch:** an Undo tapped long after the archive, when someone raised a weight in
 between. A weight changed while an athlete is archived is otherwise caught by Restore.
@@ -865,5 +883,21 @@ athlete who has no weights to check, restores them in one tap, as Restore does t
 
 Fix re-check (`df9ac84f..4298568d`), the correctness lens: `P0 0 · P1 0 · P2 2`. Every finding closed; the
 two P2s ("Keep archived" hid another athlete's failure; the other kind's sentence had no test) are fixed.
+
+### P10's check loads on the tap (2026-12-26)
+
+The maintainer chose loading on the tap over 12.9 KiB more on Group settings. One UX lens (opus) read
+the proposal before it was built: `P0 0 · P1 2 · P2 5 · NIT 2`.
+
+| UX · # | Finding (short)                                                                      | Verdict      | Where                                         |
+| ------ | ------------------------------------------------------------------------------------ | ------------ | --------------------------------------------- |
+| 1      | Arrived with the page and couldn't load: "Tap Restore" only refocused the heading    | holds (P1)   | the check goes; the next tap is a new Restore |
+| 2      | A long wait invites a second tap, and a one-tap restore started no grace             | holds (P1)   | the grace, after every answer                 |
+| 3      | A line at once would flash; nothing dimmed on the tap                                | folded (P2)  | 400 ms; `PENDING_CLASS`                       |
+| 4      | A line that mounts with its text is silent                                           | folded (P2)  | the page's one live region                    |
+| 5      | "Checking…" under "Restoring…"                                                       | folded (P2)  | a first Restore only                          |
+| 6      | After the limit, a tap joins the old fetch; the message was long                     | folded (P2)  | the plan's words; shorter copy                |
+| 7      | Focus was taken after a long wait, wherever it had gone                              | folded (P2)  | moves only from where Restore left it         |
+| NITs   | The heading says "Check these weights" above none; Restore doesn't repeat the reason | folded (NIT) | `aria-describedby`, both                      |
 
 Tech-debt: filed 5 (item 3's ruling; a workout copied into a program in use; the three above) · folded 81 · repeated 0.

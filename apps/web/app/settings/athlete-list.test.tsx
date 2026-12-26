@@ -12,12 +12,17 @@ import {
   keptWeightsFromForm,
 } from '@mat-plan/shared/program/kept-weights-form';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('@/app/p/profile-actions', () => ({
   archiveAthleteAction: vi.fn(),
   restoreAthleteAction: vi.fn(),
 }));
+// The real loader, which a test can make slow or fail.
+vi.mock('./load-restore-check', async (importOriginal) => {
+  const real = await importOriginal<typeof import('./load-restore-check')>();
+  return { ...real, loadRestoreCheck: vi.fn(real.loadRestoreCheck) };
+});
 // A Restore sent before the script loaded arrives as `useActionState`'s first state.
 const arrived = await vi.hoisted(() => import('@/test/arrived-answer'));
 vi.mock('react', (importOriginal) => arrived.reactWithFirstAnswers(importOriginal));
@@ -31,6 +36,7 @@ import { ATHLETE_FORM_COPY, RATE_LIMITED, SETTINGS_COPY } from '@/lib/constants'
 import { PROGRAMS_PATH } from '@/lib/program-routes';
 
 import { AthleteList } from './athlete-list';
+import { loadRestoreCheck, type RestoreCheckUi } from './load-restore-check';
 
 /**
  * Restore asks about the weights first (chunk 9 plan P10), with a mocked action: the live one does
@@ -100,7 +106,10 @@ const opened = async (who: Who) => {
   pass();
 };
 
+// Loaded once, so a tap's answer is on screen when `click` returns.
+beforeAll(async () => void (await loadRestoreCheck()));
 beforeEach(() => {
+  vi.mocked(loadRestoreCheck).mockClear();
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-24T12:00:00'));
 });
@@ -347,6 +356,10 @@ describe('a restore that fails', () => {
     expect(screen.getByRole('alert').textContent).toBe(text);
     expect(send(TWO).getAttribute('aria-describedby')).toContain(screen.getByRole('alert').id);
     expect(box().checked).toBe(true);
+    // A tap already on its way is a double tap's second half, not a retry.
+    await click(send(TWO));
+    expect(requests()).toBe(2);
+    pass();
     await click(send(TWO));
     expect(kept(2)).toEqual(weightsFor(TWO).map(keptProgramWeight));
     expect(screen.queryByRole('alert')).toBeNull();
@@ -358,6 +371,7 @@ describe('a restore that fails', () => {
     await opened(TWO);
     await click(box());
     await click(send(TWO));
+    pass();
     await click(keep(TWO));
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -367,6 +381,7 @@ describe('a restore that fails', () => {
     answers(asks(TWO), new Error('offline'));
     await opened(TWO);
     await click(restoreOf(BEA));
+    pass();
     await click(keep(TWO));
     expect(screen.getByRole('alert').closest('li')).toBe(restoreOf(BEA).closest('li'));
   });
@@ -393,6 +408,8 @@ describe('Undo', () => {
     answers(back(TWO));
     await click(undo()!);
     expect(kept(0)).toBeUndefined();
+    // …and needs no check to load.
+    expect(loadRestoreCheck).not.toHaveBeenCalled();
   });
 
   it('archived again after a restore elsewhere: the old check is gone, not ticked beside Undo', async () => {
@@ -426,22 +443,29 @@ describe('a Restore sent before the script loaded', () => {
     expect(keptWeightsFromForm(new FormData(form()).get(KEPT_WEIGHTS_FIELD))).toEqual([]);
   });
 
-  it('the answer’s page shows the lists with their heading focused, and no box or button yet', () => {
+  it('the answer’s page shows the heading, focused, and says the weights are on their way', () => {
     arrived.firstAnswers.set(restoreAthleteAction, asks(TWO));
     const { html } = arrived.serverRender(list());
     const check = checkOf(TWO)!;
     expect(arrived.autofocusCount(html)).toBe(1);
     expect(check.querySelector('h3')!.hasAttribute('autofocus')).toBe(true);
-    expect(check.textContent).toContain('DB bench press');
+    const wait = document.getElementById(
+      check.querySelector('h3')!.getAttribute('aria-describedby')!,
+    );
+    expect(wait!.textContent).toBe(RESTORE_CHECK_COPY.wait(TWO.name));
+    expect(check.textContent).not.toContain('DB bench press');
     expect(within(check).queryByRole('checkbox')).toBeNull();
     expect(within(check).queryByRole('button')).toBeNull();
   });
 
-  it('at hydration the box and buttons appear, focus lands on the heading, and it restores', async () => {
+  it('once hydrated the lists load and nothing is sent; focus is on the heading, and it restores', async () => {
     arrived.firstAnswers.set(restoreAthleteAction, asks(TWO));
     const { container } = arrived.serverRender(list());
     arrived.expectOnlyJsdomAutofocusMismatch(await arrived.hydrate(container, list()));
     expect(document.activeElement).toBe(checkOf(TWO)!.querySelector('h3'));
+    // A first list, not a changed one.
+    expect(checkOf(TWO)!.textContent).toContain('DB bench press');
+    expect(screen.queryByText(`· ${WEIGHTS_CHECK_COPY.changed}`)).toBeNull();
     // They pushed the rows below down: a tap already on its way must not reach another athlete.
     await click(restoreOf(BEA));
     expect(requests()).toBe(0);
@@ -458,7 +482,7 @@ describe('a Restore sent before the script loaded', () => {
     expect(screen.getByRole('alert').textContent).toBe('refused');
   });
 
-  it('with focus elsewhere at hydration, the heading is said instead', async () => {
+  it('with focus elsewhere at hydration, the heading and the summary are said instead', async () => {
     arrived.firstAnswers.set(restoreAthleteAction, asks(TWO));
     const { container } = arrived.serverRender(list());
     restoreOf(BEA).focus();
@@ -466,8 +490,139 @@ describe('a Restore sent before the script loaded', () => {
     expect(document.activeElement).toBe(restoreOf(BEA));
     await waitFor(() =>
       expect(screen.getAllByRole('status')[0]!.textContent).toBe(
-        RESTORE_CHECK_COPY.heading(TWO.name, false),
+        `${RESTORE_CHECK_COPY.heading(TWO.name, false)} ${summaryOf(weightsFor(TWO))}`,
       ),
     );
+  });
+
+  it('lists that can’t load: the check goes, focus is on Restore, and a tap starts again', async () => {
+    arrived.firstAnswers.set(restoreAthleteAction, asks(TWO));
+    vi.mocked(loadRestoreCheck).mockRejectedValueOnce(new Error('offline'));
+    const { container } = arrived.serverRender(list());
+    await arrived.hydrate(container, list());
+    expect(checkOf(TWO)).toBeNull();
+    expect(screen.getByRole('alert').textContent).toBe(RESTORE_CHECK_COPY.loadFailed(TWO.name));
+    expect(document.activeElement).toBe(restoreOf(TWO));
+    expect(requests()).toBe(0);
+    pass();
+    answers(asks(TWO));
+    await click(restoreOf(TWO));
+    expect(kept(0)).toEqual([]);
+    expect(box()).toBeTruthy();
+  });
+});
+
+describe('the weight check loads on the tap', () => {
+  /** A load the test finishes or fails. */
+  const heldLoad = () => {
+    let done!: () => Promise<void>;
+    let fail!: () => Promise<void>;
+    vi.mocked(loadRestoreCheck).mockImplementationOnce(
+      () =>
+        new Promise<RestoreCheckUi>((resolve, reject) => {
+          done = () => act(async () => resolve(await import('./restore-check')));
+          fail = () => act(async () => reject(new Error('offline')));
+        }),
+    );
+    return { done: () => done(), fail: () => fail() };
+  };
+  const later = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+  const said = () => screen.getAllByRole('status')[0]!.textContent;
+
+  it('not with the page', () => {
+    render(list());
+    expect(loadRestoreCheck).not.toHaveBeenCalled();
+  });
+
+  it('can’t load: nothing is sent, their row says so, focus stays, and the next tap loads again', async () => {
+    render(list());
+    vi.mocked(loadRestoreCheck).mockRejectedValueOnce(new Error('offline'));
+    restoreOf(TWO).focus();
+    await click(restoreOf(TWO));
+    expect(requests()).toBe(0);
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toBe(RESTORE_CHECK_COPY.loadFailed(TWO.name));
+    expect(alert.closest('li')).toBe(restoreOf(TWO).closest('li'));
+    expect(document.activeElement).toBe(restoreOf(TWO));
+    expect(restoreOf(TWO).getAttribute('aria-describedby')).toBe(alert.id);
+    // The end of a wait is where a repeated tap lands: held back, on every row.
+    await click(restoreOf(BEA));
+    expect(loadRestoreCheck).toHaveBeenCalledTimes(1);
+    pass();
+    answers(asks(TWO));
+    await click(restoreOf(TWO));
+    expect(checkOf(TWO)).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('slow: nothing is sent until it loads, no other tap counts, and the wait is seen, then said', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    render(list());
+    const load = heldLoad();
+    answers(asks(TWO));
+    await click(restoreOf(TWO));
+    const wait = RESTORE_CHECK_COPY.wait(TWO.name);
+    await later(399);
+    expect(screen.queryByText(wait)).toBeNull();
+    await later(1);
+    expect(screen.getByText(wait).closest('li')).toBe(restoreOf(TWO).closest('li'));
+    expect(said()).toBe('');
+    await later(600);
+    expect(said()).toBe(wait);
+
+    await click(restoreOf(TWO));
+    await click(restoreOf(BEA));
+    await click(screen.getByRole('button', { name: SETTINGS_COPY.archiveFor(LIVE.name) }));
+    expect(loadRestoreCheck).toHaveBeenCalledTimes(1);
+    expect(archiveAthleteAction).not.toHaveBeenCalled();
+    expect(requests()).toBe(0);
+
+    await load.done();
+    expect(requests()).toBe(1);
+    expect(checkOf(TWO)).toBeTruthy();
+    await later(100);
+    expect(screen.queryByText(wait)).toBeNull();
+    expect(said()).toBe(summaryOf(weightsFor(TWO)));
+  });
+
+  it('slow, then failed: the wait gives way to the failure and is said again on a retry', async () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
+    render(list());
+    const load = heldLoad();
+    await click(restoreOf(TWO));
+    await later(1000);
+    await load.fail();
+    await later(100);
+    expect(said()).toBe('');
+    expect(screen.queryByText(RESTORE_CHECK_COPY.wait(TWO.name))).toBeNull();
+    expect(requests()).toBe(0);
+  });
+
+  it('focus moved on during the wait stays there, and the list is said with its heading', async () => {
+    render(list());
+    const load = heldLoad();
+    answers(asks(TWO));
+    await click(restoreOf(TWO));
+    const edit = screen.getByRole('link', { name: SETTINGS_COPY.editFor(LIVE.name) });
+    edit.focus();
+    await load.done();
+    expect(checkOf(TWO)).toBeTruthy();
+    expect(document.activeElement).toBe(edit);
+    await waitFor(() =>
+      expect(said()).toBe(
+        `${RESTORE_CHECK_COPY.heading(TWO.name, false)} ${summaryOf(weightsFor(TWO))}`,
+      ),
+    );
+  });
+
+  it('a one-tap restore holds back the next tap too: the rows have moved', async () => {
+    render(list());
+    answers(back(TWO), back(BEA));
+    await click(restoreOf(TWO));
+    await click(restoreOf(BEA));
+    expect(requests()).toBe(1);
+    pass();
+    await click(restoreOf(BEA));
+    expect(requests()).toBe(2);
   });
 });

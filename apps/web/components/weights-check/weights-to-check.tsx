@@ -81,25 +81,23 @@ export function summaryOf(weights: readonly CheckProgramWeight[]): string {
  * answer's order: one mistyped number must not sit under fifteen a new athlete simply hasn't lifted.
  *
  * It says which workout holds each number, because that is where it is changed. It never suggests,
- * changes or lowers one.
+ * changes or lowers one. Shown only after an answer in this browser, so its today is the device's.
  */
 export function WeightsToCheck({
   weights,
   changed,
-  today = deviceToday(),
   heading: Heading = 'h3',
   namePrograms = false,
 }: {
   weights: readonly CheckProgramWeight[];
   /** Rows new or different since the last list (`changedRows`), marked in words. */
   changed: ReadonlySet<string>;
-  /** The device's day. Passed only by a screen the server can render, which can't know it. */
-  today?: string;
   /** The level of the two lists' headings; a workout's is one below. */
   heading?: 'h3' | 'h4';
   /** Say which program each weight is in: Restore's can come from several. */
   namePrograms?: boolean;
 }) {
+  const today = deviceToday();
   const WorkoutHeading = Heading === 'h3' ? 'h4' : 'h5';
   const placeOf = (w: CheckProgramWeight) =>
     namePrograms ? itemInWorkoutText(w.programName, w.workoutName) : w.workoutName;

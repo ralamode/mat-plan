@@ -10,6 +10,11 @@ import { WEIGHTS_CHECK_COPY } from './weights-check-text';
 export const athleteRowId = (publicId: string) => `athlete-${publicId}`;
 
 export const RESTORE_CHECK_COPY = {
+  /** While the check's code loads and the first Restore is on its way. */
+  wait: (name: string) => `Checking ${name}’s weights…`,
+  /** The code didn't load, so nothing was sent. A reload helps when a new version replaced the file. */
+  loadFailed: (name: string) =>
+    `Couldn’t load the weight check. ${name} is still archived. Tap Restore to try again, or reload the page if it keeps failing.`,
   /** The lists' heading, which takes focus. It names the athlete: their row may be off screen above. */
   heading: (name: string, changed: boolean) =>
     changed

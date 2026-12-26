@@ -455,6 +455,8 @@ flowchart LR
       Restore and Archive, and Undo: opening or closing a check moves another athlete's button under the finger.
       The server can render this check (a Restore sent before the script loaded), so the box and the buttons
       wait for hydration, and `today` is passed in.
+      The lists' code (`restore-check.tsx`) loads on the tap, through `load-restore-check.ts`, **before**
+      the request: if it can't load in ten seconds nothing is sent, and nobody is restored.
     - 🔴 **Once a check has shown, the picks outlive every close** (`put-on-picks.ts`), Cancel and a
       visit to the workout included, until a Start succeeds or the day changes. A weight is changed
       on another page, so without this the careful choice cost every pick and starting anyway cost
