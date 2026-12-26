@@ -486,6 +486,8 @@ const STATES = {
   // Beta 1 P1 — the Put on dialog asking for days, on the preview route (its fake carries Change
   // days): one athlete ticked, Monday picked (see INTERACTIONS).
   'put-on-days': null,
+  // The same route: Start with no day picked, refused; the first open day focused and in view.
+  'put-on-days-refused': null,
   // Beta 1 chunk 9 P9 — the same route: Start, answered with the weights to check.
   'put-on-weights': null,
   // Beta 1 P2 — the Move day sheet, on the preview route (its fake carries moveWorkout): the first
@@ -878,6 +880,25 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await dialog.waitFor();
     await dialog.getByRole('checkbox', { checked: false, disabled: false }).first().check();
     await dialog.getByRole('checkbox', { name: new RegExp(`^${weekdayName(1)}: `) }).check();
+  },
+  /** The same route as `put-on-days`: tick, then Start with no day picked. */
+  'put-on-days-refused': async (page) => {
+    await page.getByRole('button', { name: PUT_ON_COPY.open }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    await dialog.getByRole('checkbox', { checked: false, disabled: false }).first().check();
+    // `force`: Start is `aria-disabled` until a day is picked; a finger taps it all the same.
+    await dialog
+      .getByRole('button', { name: new RegExp(`^${PUT_ON_COPY.start} 1 on `) })
+      .click({ force: true });
+    const day = dialog.getByRole('checkbox', { name: new RegExp(`^${weekdayName(1)}: `) });
+    // What a finger there would touch: the day, not the footer over it.
+    const seen = await day.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const at = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return document.activeElement === el && at === el;
+    });
+    if (!seen) throw new Error('put-on-days-refused: the first day is not focused and in view');
   },
   /** Beta 1 chunk 9 P9 — the same route as `put-on-days`: tick, pick Monday, Start; the check. */
   'put-on-weights': async (page) => {
