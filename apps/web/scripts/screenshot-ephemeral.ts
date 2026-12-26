@@ -29,6 +29,7 @@ import {
   SEED_METRIC_KEYS,
   SEED_PROFILE_3_NAME,
   SEED_PROFILE_NAME,
+  SLOT_LABEL_SUGGESTIONS,
 } from '@mat-plan/shared';
 import { eq, isNull, sql } from 'drizzle-orm';
 
@@ -70,6 +71,7 @@ import { DAY_COPY, EXTRA_COPY, PROGRAM_COPY } from '../components/day/day-copy';
 import { ONBOARDING_COPY } from '../components/onboarding/onboarding-copy';
 import {
   BUILDER_COPY,
+  COPY_COPY,
   EDITOR_COPY,
   PUT_ON_COPY,
   ITEM_PICKER_COPY,
@@ -479,9 +481,13 @@ const STATES = {
   'workouts-row-hover': null,
   // FAM-1 15 — the Put on dialog with one athlete ticked (see INTERACTIONS).
   'put-on': null,
+  // "Copy to…" while the copy is sent, its request held: every field locked (see INTERACTIONS).
+  'copy-sending': null,
   // Beta 1 P1 — the Put on dialog asking for days, on the preview route (its fake carries Change
   // days): one athlete ticked, Monday picked (see INTERACTIONS).
   'put-on-days': null,
+  // The same route: Start with no day picked, refused; the first open day focused and in view.
+  'put-on-days-refused': null,
   // Beta 1 chunk 9 P9 — the same route: Start, answered with the weights to check.
   'put-on-weights': null,
   // Beta 1 P2 — the Move day sheet, on the preview route (its fake carries moveWorkout): the first
@@ -531,6 +537,9 @@ const STATES = {
   'items-form': seedOwnItems,
   'items-refused': seedOwnItems,
   'items-saved': seedOwnItems,
+  // MOV-1 — an Undo whose answer was lost, with that item's form opened after it: Undo can still be tapped (see
+  // INTERACTIONS). The lost connection logs a console error, so run it with `--allow-console`.
+  'items-undo-lost': seedOwnItems,
 } as const;
 type StateName = keyof typeof STATES;
 
@@ -789,6 +798,20 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await page.getByRole('button', { name: RENAME_COPY.save, exact: true }).click();
     await page.getByRole('button', { name: RENAME_COPY.undoFor(OWN_ITEM), exact: true }).waitFor();
   },
+  'items-undo-lost': async (page) => {
+    await INTERACTIONS['items-saved']!(page);
+    await page.route('**/*', (route) =>
+      route.request().method() === 'POST' && route.request().headers()['next-action']
+        ? route.abort()
+        : route.continue(),
+    );
+    await page.getByRole('button', { name: RENAME_COPY.undoFor(OWN_ITEM), exact: true }).click();
+    await page.getByText(RENAME_COPY.undoLost, { exact: true }).first().waitFor();
+    await page
+      .getByRole('button', { name: RENAME_COPY.renameFor(OWN_ITEM_FIXED), exact: true })
+      .click();
+    await page.getByLabel(RENAME_COPY.field, { exact: true }).waitFor();
+  },
   // PROF-1 a-r. Whitespace-only rather than empty: `required` stops a blank submit in the browser, so
   // an empty field would never reach the server's refusal — which is the state being captured.
   /**
@@ -818,6 +841,38 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await dialog.waitFor();
     await dialog.getByRole('checkbox', { checked: false, disabled: false }).first().check();
   },
+  /**
+   * From `/programs`: the seeded program's first workout, copied into the same program, one day and a
+   * suggested label picked, its request held and never sent. Fails if a tap on another day changes it.
+   */
+  'copy-sending': async (page) => {
+    await page.getByRole('link', { name: /^Family program/ }).click();
+    await page.getByRole('heading', { level: 1, name: 'Family program' }).waitFor();
+    await page.getByRole('button', { name: COPY_COPY.open }).first().click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    const to = dialog.getByLabel(COPY_COPY.to, { exact: true });
+    const here = to.locator('option', { hasText: 'Family program' });
+    await to.selectOption((await here.getAttribute('value'))!);
+    const open = dialog.locator('input[type="checkbox"]:not([aria-disabled])');
+    await open.first().check();
+    // Not the label it has in the week: that is filled in already, and a tap would clear it.
+    const label = dialog.getByRole('textbox', { name: /^Label/ });
+    const filled = await label.inputValue();
+    const other = SLOT_LABEL_SUGGESTIONS.find((suggestion) => suggestion !== filled)!;
+    await dialog.getByRole('button', { name: other, exact: true }).click();
+    await page.route('**/*', (route) =>
+      route.request().method() === 'POST' && route.request().headers()['next-action']
+        ? undefined
+        : route.continue(),
+    );
+    await dialog.getByRole('button', { name: COPY_COPY.copy, exact: true }).click();
+    await dialog.getByRole('button', { name: COPY_COPY.copying, exact: true }).waitFor();
+    // `force`: Playwright will not click a control that is `aria-disabled`; a finger does.
+    await dialog.getByRole('checkbox').last().click({ force: true });
+    const ticked = await dialog.getByRole('checkbox', { checked: true }).count();
+    if (ticked !== 1) throw new Error(`copy-sending: ${ticked} days ticked, expected the 1 sent`);
+  },
   /** Beta 1 P1 — from `/design/program?screen=program&fixture=athlete-weekdays`: tick, pick Monday. */
   'put-on-days': async (page) => {
     await page.getByRole('button', { name: PUT_ON_COPY.open }).click();
@@ -825,6 +880,25 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await dialog.waitFor();
     await dialog.getByRole('checkbox', { checked: false, disabled: false }).first().check();
     await dialog.getByRole('checkbox', { name: new RegExp(`^${weekdayName(1)}: `) }).check();
+  },
+  /** The same route as `put-on-days`: tick, then Start with no day picked. */
+  'put-on-days-refused': async (page) => {
+    await page.getByRole('button', { name: PUT_ON_COPY.open }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    await dialog.getByRole('checkbox', { checked: false, disabled: false }).first().check();
+    // `force`: Start is `aria-disabled` until a day is picked; a finger taps it all the same.
+    await dialog
+      .getByRole('button', { name: new RegExp(`^${PUT_ON_COPY.start} 1 on `) })
+      .click({ force: true });
+    const day = dialog.getByRole('checkbox', { name: new RegExp(`^${weekdayName(1)}: `) });
+    // What a finger there would touch: the day, not the footer over it.
+    const seen = await day.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const at = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2);
+      return document.activeElement === el && at === el;
+    });
+    if (!seen) throw new Error('put-on-days-refused: the first day is not focused and in view');
   },
   /** Beta 1 chunk 9 P9 — the same route as `put-on-days`: tick, pick Monday, Start; the check. */
   'put-on-weights': async (page) => {

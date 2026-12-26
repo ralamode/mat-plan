@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/program/schedule-facts.ts b/packages/db/src/queries/program/schedule-facts.ts
+index 05fa9e318..38a2de39b 100644
+--- a/packages/db/src/queries/program/schedule-facts.ts
++++ b/packages/db/src/queries/program/schedule-facts.ts
+@@ -132,6 +132,7 @@ export async function scheduleFacts(
+       firstDueDay: sql`${m.firstDueDay}`.as('firstDueDay'),
+       fromDay: sql`${m.fromDay}`.as('fromDay'),
+       toDay: sql`${m.toDay}`.as('toDay'),
++      movedBy: sql`${m.movedBy}`.as('movedBy'),
+       reason: sql`${m.reason}`.as('reason'),
+       clientId: sql`${m.changeId}`.as('clientId'),
+     })

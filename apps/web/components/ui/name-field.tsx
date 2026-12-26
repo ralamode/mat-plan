@@ -30,6 +30,7 @@ export function NameField({
   max,
   onChange,
   error,
+  errorKey,
   placeholder,
   optional = false,
   multiline = false,
@@ -47,6 +48,8 @@ export function NameField({
   max: number;
   onChange: (value: string) => void;
   error: string | null;
+  /** Counts refusals, so the same words twice are a new alert and are read again. */
+  errorKey?: number;
   placeholder?: string;
   /** Says "(optional)" beside the label. */
   optional?: boolean;
@@ -118,6 +121,7 @@ export function NameField({
       </p>
       {error ? (
         <p
+          key={errorKey}
           id={errorId}
           role={announce ? 'alert' : undefined}
           // A refusal can name a program, up to its full length, at 360px.

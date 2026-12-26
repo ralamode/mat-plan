@@ -411,15 +411,12 @@ describe('🔴 a far prescribed weight asks before it is saved (chunk 9 plan P8)
     expect(line()).toBe(weightsToCheckText(2));
   });
 
-  it('a note’s top is scrolled clear of the save bar as it measures', async () => {
+  it('the first note’s top rests at the screen’s, so its words are read first', async () => {
     const scrollBy = vi.mocked(window.scrollBy);
     let answer!: (result: SaveWorkoutResult) => void;
     open([new Promise<SaveWorkoutResult>((resolve) => (answer = resolve))]);
     save();
-    // "Saving…" while in flight: the bar is found by its Cancel.
-    const bar = screen.getByRole('button', { name: BUILDER_COPY.cancel }).closest('div.sticky')!;
-    vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue({ top: 600 } as DOMRect);
-    // Every element measured from here on: a note half under the bar.
+    // Every element measured from here on: a note near the screen's foot.
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
       top: 580,
       bottom: 700,
@@ -427,8 +424,65 @@ describe('🔴 a far prescribed weight asks before it is saved (chunk 9 plan P8)
     scrollBy.mockClear();
     answer(CHECK);
     await waitFor(() => expect(line()).toBe(weightsToCheckText(2)));
-    // As little as clears the bar (700 − 600 + 8), and never past the note's own top (580 − 8).
-    expect(scrollBy).toHaveBeenCalledWith(0, 108);
+    expect(scrollBy).toHaveBeenLastCalledWith(0, 572);
+  });
+
+  it('Fix scrolls its weight field clear of the save bar as it measures', async () => {
+    open();
+    await asked();
+    pass();
+    const bar = screen.getByRole('button', { name: BUILDER_COPY.cancel }).closest('div.sticky')!;
+    vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue({ top: 600 } as DOMRect);
+    // Every other element: a field half under the bar.
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      top: 580,
+      bottom: 700,
+    } as DOMRect);
+    const scrollBy = vi.mocked(window.scrollBy);
+    scrollBy.mockClear();
+    fireEvent.click(fixOn(BENCH));
+    // As little as clears the bar (700 − 600 + 8), and never past the field's own top (580 − 8).
+    expect(scrollBy.mock.calls).toEqual([[0, 108]]);
+  });
+});
+
+describe('where the page rests after a Keep', () => {
+  /** Every element measured as one box in the middle of the screen, round the tapped height. */
+  async function keepAt(init: { detail: number; clientY: number }) {
+    open();
+    await asked();
+    pass();
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      top: 280,
+      bottom: 324,
+    } as DOMRect);
+    const scrollBy = vi.mocked(window.scrollBy);
+    scrollBy.mockClear();
+    fireEvent.click(keepOn(BENCH), init);
+    return scrollBy.mock.calls;
+  }
+
+  it('a tap brings the next note’s buttons below the finger', async () => {
+    // The note's top to the screen's (280 − 8), then Fix to 24px below the tap (280 − 300 − 24).
+    expect(await keepAt({ detail: 1, clientY: 300 })).toEqual([
+      [0, 272],
+      [0, -44],
+    ]);
+  });
+
+  it('focus on Save after the last Keep never scrolls the page itself', async () => {
+    open();
+    await asked();
+    pass();
+    fireEvent.click(keepOn(BENCH));
+    pass();
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    fireEvent.click(keepOn(GOBLET), { detail: 1, clientY: 300 });
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+  });
+
+  it('a key has no height on screen: the next note’s top, and no more', async () => {
+    expect(await keepAt({ detail: 0, clientY: 300 })).toEqual([[0, 272]]);
   });
 });
 

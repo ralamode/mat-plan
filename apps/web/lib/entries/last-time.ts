@@ -1,4 +1,4 @@
-import { isoDayDiff } from '@mat-plan/shared';
+import { isoDayDiff } from '@mat-plan/shared/values';
 
 import { APP_LOCALE } from '@/lib/i18n/locale';
 

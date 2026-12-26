@@ -1,3 +1,4 @@
+import { scheduleKeys } from '@mat-plan/shared/program/schedule-rules';
 import { and, asc, count, eq, isNull } from 'drizzle-orm';
 
 import {
@@ -13,6 +14,7 @@ import type { HouseholdScope } from '../../scope';
 import type { Executor } from '../../writers/executor';
 import { liveTemplateBlockIn } from '../../writers/ownership';
 import { athletesOnPrograms } from './athletes';
+import { scheduleFacts } from './schedule-facts';
 import { readWeek } from './week';
 
 /**
@@ -54,6 +56,8 @@ function localDayOf(tz: string): (instant: Date) => string {
  *   inclusive last day once Take off ran, and `alsoOn` their other current programs, in their own
  *   order. **The candidates** are every live, not archived athlete; `keeps` lists all their current
  *   programs, this one included. Both follow the day page's rule (`athletesOnPrograms`).
+ *   `occurrences` is what Move day may move for that athlete, across all their programs, by the day
+ *   page's own rules (`scheduleFacts`, `scheduleKeys`); one read for every athlete on the program.
  * - **Workouts**: the live ones, in the order they were made, each with its live item count, the
  *   weekdays of its live slots (Monday first) and, for a copy, the source program's frozen name and
  *   the copy's day.
@@ -95,7 +99,14 @@ export async function readProgramView(
 
   const athletes: ProgramView['athletes'] = [];
   const candidates: ProgramView['candidates'] = [];
-  for (const athlete of await athletesOnPrograms(exec, scope, today)) {
+  const household = await athletesOnPrograms(exec, scope, today);
+  const factsById = await scheduleFacts(
+    exec,
+    scope,
+    household.filter((athlete) => athlete.current.some((p) => p.blockId === program.id)),
+    today,
+  );
+  for (const athlete of household) {
     const names = athlete.current.map((p) => p.name);
     const on = athlete.current.some((p) => p.blockId === program.id);
     candidates.push({ profilePublicId: athlete.publicId, name: athlete.name, on, keeps: names });
@@ -103,12 +114,14 @@ export async function readProgramView(
     // The row that places it, as `currentPrograms` chose it (its rank rule, ADR 0007 Amendment 5),
     // so this page's since and last day can never drift from the day page's.
     const placing = athlete.current.find((p) => p.blockId === program.id)!;
+    const facts = factsById.get(athlete.id);
     athletes.push({
       profilePublicId: athlete.publicId,
       name: athlete.name,
       since: placing.activeFrom,
       lastDay: placing.activeTo,
       alsoOn: athlete.current.filter((p) => p.blockId !== program.id).map((p) => p.name),
+      occurrences: facts ? scheduleKeys(facts, today).occurrences : [],
     });
   }
 

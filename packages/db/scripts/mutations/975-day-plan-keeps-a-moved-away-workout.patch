@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/day/day-plan.ts b/packages/db/src/queries/day/day-plan.ts
+index 3cc96bd59..59b40aa0c 100644
+--- a/packages/db/src/queries/day/day-plan.ts
++++ b/packages/db/src/queries/day/day-plan.ts
+@@ -442,7 +442,7 @@ async function liveAnchor(
+   const movedIn = occurrencesOn(facts, dates.day)
+     .filter((o) => o.move)
+     .map((o) => o.workoutPublicId);
+-  const elsewhere = new Set([...movedIn, ...(keys.movedAway ?? []).map((m) => m.workoutPublicId)]);
++  const elsewhere = new Set(movedIn);
+   const arrivals = new Map(
+     (await movedInSlots(exec, blockIds, movedIn)).map((w) => [w.workoutPublicId, w]),
+   );

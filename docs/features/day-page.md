@@ -124,16 +124,17 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
    clears together, then the weigh-in before the day: "Last time" on the ✓ row, or, since R4, the
    one a logged weigh-in is measured from, on any day). Only a day after today can fall back to today
    (`lookAheadFallsBack` needs the resolver's `future`), so a future day's records wait for its
-   plan; on a fallback, today's records read beside today's plan (12 round trips; 16 before
-   #858's review), and records read for a day that moved are read again. `getDayPlan` reads the athlete list
+   plan; on a fallback, today's records read beside today's plan (13 round trips; 17 if they
+   waited for it), and records read for a day that moved are read again. `getDayPlan` reads the athlete list
    beside the resolver (an athlete the resolver does not find still answers `null`; the list was
    read for nothing). Inside the resolver, [day-writers.md](./day-writers.md) invariant 30. Every
-   statement is the one it was, plus chunk 2b's held slots: 20 in 10 round trips instead of 19 in 18
+   statement is the one it was, plus chunk 2b's held slots and 2w5's schedule facts: 21 in 10 round trips instead of 19 in 18
    (`day-page.reads.test.ts`).
    **Pool ceiling:** `DB_POOL_MAX` in `packages/db/src/client.ts`, **10** connections per
    instance (pinned there, no longer pg-pool's default). A render's peak is **4 statements in
-   flight**, in two round trips on a writable day (the resolver's athlete, the athlete list,
-   entries, clears; then the assignments, the logged rows, the held slots and the entries' sets);
+   flight**, in three round trips on a writable day (the resolver's athlete, the athlete list,
+   entries, clears; then the assignments, the logged rows, the held slots and the entries' sets;
+   then the week's slots, the schedule facts, and the values of the logged rows and of the entries);
    every other round has 3 or fewer (before PR 4 the peak was 2). Each connection is held for one
    statement, not for the render, so what counts is the statements in flight across the instance at
    one moment, not renders × 4: renders overlapping on their widest round can reach 10 together,

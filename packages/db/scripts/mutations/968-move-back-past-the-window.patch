@@ -1,0 +1,13 @@
+diff --git a/packages/shared/src/program/schedule-rules.ts b/packages/shared/src/program/schedule-rules.ts
+index d539b024d..c9ae931df 100644
+--- a/packages/shared/src/program/schedule-rules.ts
++++ b/packages/shared/src/program/schedule-rules.ts
+@@ -481,7 +481,7 @@ export function scheduleKeys(
+   movedAway?: MovedAwayKeys[];
+ } {
+   const flag = (move: ScheduleMove) =>
+-    canMoveBack(facts, move, today) ? { canMoveBack: true as const } : {};
++    isActiveMove(move) ? { canMoveBack: true as const } : {};
+   const keysOf = (move: ScheduleMove): DayMoveKeys => {
+     const { fromDay, toDay, firstDueDay, reason } = move;
+     return { fromDay, toDay, firstDueDay, ...(reason ? { reason } : {}), ...flag(move) };
