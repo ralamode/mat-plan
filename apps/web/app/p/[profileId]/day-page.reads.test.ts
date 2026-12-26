@@ -67,6 +67,8 @@ const READS = {
   'plan: athlete': /^select "id", "archived_at" from "profiles"/,
   'plan: assignments': /^select "program_assignments"\."id"/,
   'plan: week slots': /^select "block_day_workouts"\."block_id"/,
+  // Beta 1 G1 chunk 2w 2w5: what the athlete's schedule rules read (`scheduleFacts`).
+  'plan: schedule facts': /^select "id", "archived_at", \(select coalesce\(json_agg/,
   'plan: logged rows':
     /^select "entries"\."id", "entries"\."public_id", "entries"\."prescription_set"/,
   // Beta 1 G1 chunk 2b: the slots an un-ticked set may be held in, on a writable day.
@@ -115,6 +117,9 @@ function rowsFor(name: Read, values: unknown[]): unknown[][] {
     }
     case 'plan: week slots':
       return [[ID.block, 0, 'A', ID.workout, WORKOUT_ID, 'Workout', null]];
+    case 'plan: schedule facts':
+      // Seven lists, all empty: nothing moved, so the day is its week slots.
+      return [[ID.profile, null, ...Array.from({ length: 7 }, () => [])]];
     case 'plan: logged rows':
       // Today, the one set's ✓; nothing on tomorrow.
       return tomorrow
@@ -263,10 +268,11 @@ function elementsOf(tree: unknown, type: unknown): { props: Record<string, unkno
 
 /**
  * A future day that falls back: the session and the athlete (2), tomorrow's plan (2: its athlete,
- * then the anchors, which find nothing on the day, so nothing more is read), then today's plan (8)
- * with today's records beside it. 16 when the records waited for today's plan (#858's review).
+ * then the anchors, which find nothing on the day), the schedule facts after its assignments (1, chunk
+ * 2w 2w5), then today's plan (8) with today's records beside it. 17 if the records waited for
+ * today's plan (#858's review).
  */
-const ROUNDS_ON_A_FALLBACK = 12;
+const ROUNDS_ON_A_FALLBACK = 13;
 
 const namesOf = (rounds: Round[]) => rounds.map((r) => r.map((q) => q.name).sort());
 
@@ -283,10 +289,11 @@ beforeEach(() => {
 });
 
 describe('the day page reads what it needs at the same time (PERF-3 PR 4)', () => {
-  it('today: 20 statements in 10 round trips (19 in 18 before), at most 4 in flight', async () => {
+  it('today: 21 statements in 10 round trips (19 in 18 before), at most 4 in flight', async () => {
     const rounds = await roundsOf();
     // The same statements as before PR 4, by read, each one's SQL and values unchanged, plus chunk
-    // 2b's held slots (`heldEntriesOnDay`), which add a statement and no round trip.
+    // 2b's held slots (`heldEntriesOnDay`) and 2w5's schedule facts (`scheduleFacts`), each of which
+    // adds a statement and no round trip.
     expect(
       rounds
         .flat()
@@ -301,6 +308,7 @@ describe('the day page reads what it needs at the same time (PERF-3 PR 4)', () =
           'plan: athlete',
           'plan: assignments',
           'plan: week slots',
+          'plan: schedule facts',
           'plan: logged rows',
           'plan: held slots',
           'sets', // the logged rows' values, and the held sets'
@@ -328,7 +336,8 @@ describe('the day page reads what it needs at the same time (PERF-3 PR 4)', () =
       // The resolver's two anchors, and the entries' sets.
       // The held slots start beside the logged rows; the stored values wait for both.
       ['plan: assignments', 'plan: held slots', 'plan: logged rows', 'sets'],
-      ['plan: week slots', 'quantities', 'sets'],
+      // The schedule facts wait for the assignments, as the week's slots do.
+      ['plan: schedule facts', 'plan: week slots', 'quantities', 'sets'],
       ['last bodyweight', 'plan: prescriptions', 'quantities'],
       ['plan: movements'],
       ['plan: previous'],
@@ -338,7 +347,7 @@ describe('the day page reads what it needs at the same time (PERF-3 PR 4)', () =
     expect(Math.max(...rounds.map((r) => r.length)), 'the widest round').toBe(4);
   });
 
-  it('a future day that falls back reads today’s records once, beside today’s plan, in 12 rounds', async () => {
+  it('a future day that falls back reads today’s records once, beside today’s plan, in 13 rounds', async () => {
     const rounds = await roundsOf(TOMORROW);
     const bound = (name: Read) =>
       rounds

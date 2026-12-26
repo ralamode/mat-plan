@@ -332,8 +332,12 @@ flowchart LR
     - **At large text ↑ ↓ ✕ go under the slot's name, together**, and "+ Add" under the day's, when
       they don't fit beside it, so a 320px page never scrolls sideways at 200% text. The three are
       at least 44 CSS px wide, not `min-w-11`'s rem.
-    - **✕, Undo and "+ Add" move the rows**, so another slot's ✕, or its name at large text, can land
-      where one was: a second tap within `DOUBLE_TAP_MS` removes nothing and opens no label.
+    - **✕, Undo, "+ Add" and a form's own buttons move the rows**, so another control can land where
+      one was: a second tap within `DOUBLE_TAP_MS` removes, restores, moves and opens nothing. Two
+      times are kept: ✕, Undo and a label check the last of all of these; ↑ ↓ and "+ Add" check all
+      but ✕'s, so they still answer a quick tap after it. A refused Save or Add counts (its focus can
+      scroll the page); Escape doesn't. The add form's Add and Cancel ignore only the tap that opened
+      the form, until a field changes, so a retry works. Not yet covered: a tap that opens a label.
     - **A held Enter on Add, a label's Save, ✕ or Undo acts once** (`holdRepeat`); on ↑ ↓ it keeps
       moving the slot.
     - **A slot's label is edited by tapping its text**, focused in the same tap, with the add form's
@@ -430,7 +434,9 @@ flowchart LR
       (`leftOutText`), and the shortcut naming the days it picks, **kept mounted and `aria-disabled`
       once they are all picked**, so focus is never dropped. Start is inactive while someone new
       is ticked and no day is; a tap says `needDaysText` with the days (the fieldset invalid) and
-      in the footer, and focuses the first open day. The footer's lead becomes
+      in the footer, renders both, then focuses the first open day and scrolls it to the middle
+      (`focusField(firstOpenDay(…))`, as the add form). The footer is the one live region, so the
+      fieldset's own message is not an alert. The footer's lead becomes
       `startingOnDaysText` (who and which days, one line), and the start line counts only the picked
       days (`startEffectText`'s `notTheirDay`). The days' words are `DAYS_COPY` in `move-copy.ts`,
       for the Change days sheet to reuse.
@@ -448,7 +454,8 @@ flowchart LR
       the box and then an active Start. The box's words tick it in our own handler: Chromium's label tap
       scrolls the box into view. The e2e walk holds all of it. Go back and Escape
       return to the form, focus on Start, and forget what was shown, so the next Start asks afresh.
-      The grace (invariant 22's hook) covers both buttons, and Start after Go back.
+      The grace (invariant 22's hook) covers both buttons, and Start after Go back. A repeated
+      Escape does nothing: a held one would go back and then close the sheet.
     - **Restore asks the same** (P10), in the athlete's row in Group settings (`app/settings/athlete-list.tsx`,
       `RestoreCheck`): they are still archived while it shows. ⚠️ The live action does not ask until R20's
       second PR. Both Restore buttons send the empty list, before hydration too; **Undo sends no list, so it
@@ -460,7 +467,9 @@ flowchart LR
       The lists' code (`restore-check.tsx`) loads on the tap, through `load-restore-check.ts`, **before**
       the request: if it can't load in ten seconds nothing is sent, and nobody is restored.
     - 🔴 **Once a check has shown, the picks outlive every close** (`put-on-picks.ts`), Cancel and a
-      visit to the workout included, until a Start succeeds or the day changes. A weight is changed
+      visit to the workout included, until a Start succeeds or the day changes. A Start that lands
+      after the sheet was closed takes out only who it sent (`dropSent`): others may have been
+      picked since. A weight is changed
       on another page, so without this the careful choice cost every pick and starting anyway cost
       one tap. Read back, they are untrusted: only athletes still offered are ticked.
     - **The check uses the Sheet's `focusKey` and `footerScrolls`** (off for every other sheet): a new

@@ -64,10 +64,10 @@ import {
   needDaysText,
   startingOnDaysText,
 } from './move-copy';
-import { dropPicks, keepPicks, keptPicks } from './put-on-picks';
+import { dropPicks, dropSent, keepPicks, keptPicks, reopenPicks } from './put-on-picks';
 import { BuilderLink } from './route-link';
-import { DaysFieldset } from './week-editor/days-label-fields';
-import { useAttempt } from '@/components/ui/use-attempt';
+import { DaysFieldset, firstOpenDay } from './week-editor/days-label-fields';
+import { focusField, useAttempt } from '@/components/ui/use-attempt';
 
 const SHEET_ID = 'put-on';
 const FORM_ID = 'put-on-form';
@@ -268,13 +268,15 @@ export function PutOn({
 
   function openDialog() {
     // Kept since a weight check: only athletes still offered, since a send may have landed.
-    const kept = keptPicks(program.programPublicId, program.today);
+    const kept = reopenPicks(program.programPublicId, program.today);
     const still = addable.filter((c) => kept?.picked.has(c.profilePublicId));
     if (kept && still.length) {
       setPicked(new Set(still.map((c) => c.profilePublicId)));
       setDays(kept.days);
       setWhen(kept.when);
     } else {
+      // Nobody left to keep (a late Start landed, or everyone was unticked): done with.
+      if (kept) dropPicks(program.programPublicId);
       setPicked(new Set(fromDay ? [fromDay.profilePublicId] : []));
       setDays(new Set());
       setWhen('today');
@@ -321,14 +323,17 @@ export function PutOn({
     if (pending) return;
     if (!ticked.length) return setMessage(PUT_ON_COPY.pickSomeone);
     if (needsDays && !pickedDays.length) {
-      // Said with the days and in the footer, and focus goes to the first day (UX S3).
+      // Said with the days and in the footer, and focus goes to the first day (UX S3). Rendered
+      // first: the day is scrolled into view with the message in place, and is described by it.
       const need = needDaysText(daysName);
-      setDaysError(need);
-      setMessage(need);
-      daysRef.current?.querySelector<HTMLInputElement>('input:not([aria-disabled])')?.focus();
-      return;
+      flushSync(() => {
+        setDaysError(need);
+        setMessage(need);
+      });
+      return focusField(firstOpenDay(daysRef.current));
     }
     const mine = begin();
+    const sent = ticked.map((c) => c.profilePublicId);
     setPending(true);
     setMessage('');
     let result: Awaited<ReturnType<typeof putOn>>;
@@ -336,7 +341,7 @@ export function PutOn({
     try {
       result = await putOn({
         programPublicId: program.programPublicId,
-        profilePublicIds: ticked.map((c) => c.profilePublicId),
+        profilePublicIds: sent,
         from,
         // The picked days, Monday first. Otherwise every weekday: before Change days is wired
         // the action takes only all seven, and for someone back on the writer ignores them.
@@ -350,9 +355,12 @@ export function PutOn({
       // A dropped connection is a retry, as the week editor's saves.
       result = { ok: false, reason: PROGRAM_REFUSAL.retry };
     }
-    // Even when the sheet was closed meanwhile: they are on it, so the picks are done with.
+    if (!isCurrent(mine)) {
+      // The sheet was closed meanwhile, and others may have been picked since: only who was sent.
+      if (result.ok) dropSent(program.programPublicId, sent);
+      return;
+    }
     if (result.ok) dropPicks(program.programPublicId);
-    if (!isCurrent(mine)) return;
     setPending(false);
     if (!result.ok) {
       if (ui && result.reason === CHECK_WEIGHTS) {
@@ -451,6 +459,8 @@ export function PutOn({
         status={check ? `${checkLead} ${check.ui.summaryOf(check.weights)}` : ''}
         statusKey={check?.key}
         onEscapeKeyDown={(event) => {
+          // A held Escape repeats: after going back, it would close the sheet too.
+          if (event.repeat) return event.preventDefault();
           if (!check) return;
           event.preventDefault();
           goBack();
@@ -522,6 +532,7 @@ export function PutOn({
           <form
             id={FORM_ID}
             className="flex flex-col gap-4"
+            onKeyDown={holdRepeat}
             onSubmit={(event) => {
               event.preventDefault();
               if (grace.within(event.timeStamp)) return;
