@@ -66,6 +66,7 @@ rules it starts under. Each step below adds its files, its diagram and its invar
 | `packages/db/src/queries/program/exists.ts`             | `programIn`, `workoutIn`, `workoutInHousehold` (a workout of any of the household's live programs, for a caller with no program id: 7a-ii's copy, 12b), `programWorkoutIds` (a program's live workout ids in one read, two queries, for the week's scope-miss report, 6c-ii), `programIdsIn` (which of several ids are live programs, one query; 15c's order report, after an `invalid`): scoped existence (and `liveProgramBlockId`, the program's internal id for a read, not published), for the DAL's scope-miss report after a `not_found` and for 7b's pages.                         |
 | `packages/db/src/queries/program/program-list.ts`       | `readProgramList`: the household's live programs, in the order they were made, each with the athletes on it as of `today`. Deep-equals `programs-list` and `programs-list-archived-athlete`. `readProgramsByAthlete`: each live, not archived athlete's current programs, by public id, each with its placing row's `activeFrom` and `activeTo` (Home's tiles, 15 PR 3, which say "starts {day}" and "last day today" from them).                                                                                                                                                           |
 | `packages/db/src/queries/program/program-view.ts`       | `readProgramView`: the program page: who's on it, the candidates, the workouts (item counts, weekdays, a copy's source and day in the household's zone), the week, the other programs. Deep-equals `family-program` and the four other `ProgramView` fixtures (`family-program-archived-athlete` from C36). Each athlete's since and last day come from the placing row `currentPrograms` returns (ADR 0007 Amendment 5, lane E's #601), never a re-derived rank rule.                                                                                                                      |
+| `packages/db/src/queries/program/schedule-facts.ts`     | `scheduleFacts`: where athletes' workouts are due, as the contract's `ScheduleFacts`: one statement for every athlete asked about (invariant 28).                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `packages/db/src/queries/program/athletes.ts`           | `athletesOnPrograms`: the household's live, not archived athletes, each with their current programs in their own order, through the day page's `dayAssignments` and `currentPrograms`. `current` is `CurrentProgram[]`: each with its placing row's `activeFrom` and `activeTo`.                                                                                                                                                                                                                                                                                                            |
 | `packages/db/src/queries/program/workout.ts`            | `readWorkoutDraft`: a saved workout as the editor loads it. Deep-equals the contract's `heavy-a-draft`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `packages/db/src/queries/program/week.ts`               | `readWeek`: a program's week as `WeekDraft['days']`, every weekday present, live slots of live workouts in order.                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
@@ -493,6 +494,23 @@ flowchart TD
       `countOverdue` for PURGE-1's reminder. It imports nothing from Clerk: the admit correction's
       `--purge` deletes the Clerk invitation first, then the row this predicate selects.
       `scripts/verify/admissions.ts` proves it (due, not yet due, used, join).
+
+28. 🔴 **Where a workout is due is read once, as facts, and judged by the contract's rules** (Beta 1 G1
+    chunk 2w 2w5; plan D4). `scheduleFacts` answers a `ScheduleFacts` per athlete, and `scheduleKeys`
+    (`@mat-plan/shared/program/schedule-rules`) turns it into the page's keys: here each athlete's
+    `occurrences`, on the day page the moves too ([day-writers.md](./day-writers.md) invariant 37). So
+    the two pages cannot disagree on what may be moved.
+    - **One statement however many athletes**, each list a subquery on the athlete's row.
+    - **Moves: the active rows only.** ⚠️ A writer's replay looks up superseded and cleared rows too,
+      so 2w6 owes that read; it must not decide a replay from these facts.
+    - **A hidden program's assignments and moves are in it** (`live: false`): the rules list none of
+      them, and its moves still count toward a day's cap.
+    - 🔴 **`moved_by` is never selected**, so no read can return who moved a workout.
+    - The caller's profile ids are checked against the scope again, and every block is the scope's and
+      the athlete's own household's.
+    - `athletes[].days` is still absent: 2w4 fills it.
+    - `db:verify`: `verifyProgramMoves` (the pending program pages, less `days`) and the day lane's
+      `verifyMoveRules`. Mutations 966 to 982.
 
 ## Changing it
 
