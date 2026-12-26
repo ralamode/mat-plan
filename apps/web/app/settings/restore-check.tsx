@@ -4,7 +4,7 @@ import type { CheckProgramWeight } from '@mat-plan/shared';
 import Link from 'next/link';
 import { useId } from 'react';
 
-import { RESTORE_CHECK_COPY } from '@/components/weights-check/restore-check-text';
+import { RESTORE_LIST_COPY } from '@/components/weights-check/restore-list-text';
 import type { useSureGrace } from '@/components/weights-check/sure-grace';
 import {
   tooManyToKeep,
@@ -60,11 +60,11 @@ export function RestoreCheck({
     <>
       <WeightsToCheck weights={weights} changed={changed ?? NONE} heading="h4" namePrograms />
       <p className={cn('text-muted-foreground text-sm', NAME_WRAP_CLASS)}>
-        {RESTORE_CHECK_COPY.toChangeBefore(programs.size === 1 ? [...programs][0]! : null)}
+        {RESTORE_LIST_COPY.toChangeBefore(programs.size === 1 ? [...programs][0]! : null)}
         <Link href={PROGRAMS_PATH} className={cn(INLINE_LINK_CLASS, 'text-foreground')}>
           {PROGRAMS_LABEL}
         </Link>
-        {RESTORE_CHECK_COPY.toChangeAfter}
+        {RESTORE_LIST_COPY.toChangeAfter}
       </p>
       {tooManyToKeep(weights) ? null : (
         <WeightsConfirm
@@ -84,16 +84,16 @@ export function RestoreCheck({
         onBack={onKeep}
         onStart={onRestore}
         words={{
-          tickFirst: RESTORE_CHECK_COPY.tickFirst,
-          tooMany: RESTORE_CHECK_COPY.tooMany(name),
-          goBack: RESTORE_CHECK_COPY.keepArchived,
-          goBackName: RESTORE_CHECK_COPY.keepArchivedFor(name),
-          start: RESTORE_CHECK_COPY.restoreWith,
+          tickFirst: RESTORE_LIST_COPY.tickFirst,
+          tooMany: RESTORE_LIST_COPY.tooMany(name),
+          goBack: RESTORE_LIST_COPY.keepArchived,
+          goBackName: RESTORE_LIST_COPY.keepArchivedFor(name),
+          start: RESTORE_LIST_COPY.restoreWith,
           // Another row's send makes this one wait; only its own says it is restoring.
-          startPending: sending ? RESTORE_CHECK_COPY.pending : RESTORE_CHECK_COPY.restoreWith,
+          startPending: sending ? RESTORE_LIST_COPY.pending : RESTORE_LIST_COPY.restoreWith,
           startName: sending
-            ? RESTORE_CHECK_COPY.pendingFor(name)
-            : RESTORE_CHECK_COPY.restoreWithFor(name),
+            ? RESTORE_LIST_COPY.pendingFor(name)
+            : RESTORE_LIST_COPY.restoreWithFor(name),
         }}
       />
     </>

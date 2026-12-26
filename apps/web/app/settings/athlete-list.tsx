@@ -374,7 +374,11 @@ export function AthleteList({
       setCheck(null);
       setResult({ kind: 'restored', id: savedId });
       focusOn(athleteRowId(savedId), {
-        elsewhere: { athlete: savedId, text: SETTINGS_COPY.restoredResult(nameOf(savedId)) },
+        // Undo always moves: its button goes, and it waits for nothing but the save.
+        elsewhere:
+          sent?.kept === null
+            ? undefined
+            : { athlete: savedId, text: SETTINGS_COPY.restoredResult(nameOf(savedId)) },
         moved: true,
       });
     } else if (sent?.ui && checkWeights) {

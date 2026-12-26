@@ -559,8 +559,8 @@ line naming its program: "Not restored yet. Check these weights."
     Restore to try again, or reload the page if it keeps failing." The next tap fetches the code
     again, or joins a fetch still on its way.
   - **After every answer to a Restore** the double-tap grace restarts, a one-tap restore included.
-  - **Focus** moves to the list only if it is still where that Restore left it; otherwise the heading
-    and the summary are said.
+  - **Focus** moves to the answer only if it is still where that Restore left it (Safari puts it on the
+    row around a tapped button); otherwise the words are said. After Undo it always moves.
   - **A Restore sent before the script loaded:** the server shows the heading, focused, and the wait
     line, not the lists. The page then loads them under it and sends nothing. If they can't load, the
     heading goes, focus returns to Restore, and the next tap is a new Restore.
@@ -899,5 +899,16 @@ the proposal before it was built: `P0 0 · P1 2 · P2 5 · NIT 2`.
 | 6      | After the limit, a tap joins the old fetch; the message was long                     | folded (P2)  | the plan's words; shorter copy                |
 | 7      | Focus was taken after a long wait, wherever it had gone                              | folded (P2)  | moves only from where Restore left it         |
 | NITs   | The heading says "Check these weights" above none; Restore doesn't repeat the reason | folded (NIT) | `aria-describedby`, both                      |
+
+Re-checked once built, by `ux-reviewer` and `correctness-reviewer` (opus): `P0 0 · P1 1 · P2 3 · NIT 2`.
+Neither found a restore sent without the check, Undo apart, which never asks.
+
+| Lens · #        | Finding (short)                                                                 | Verdict      | Where                                   |
+| --------------- | ------------------------------------------------------------------------------- | ------------ | --------------------------------------- |
+| both · 1        | Safari focuses the row around a tapped button, so the list opened without focus | holds (P1)   | the row counts as where Restore left it |
+| ux · 2          | A slow Undo said it was checking weights                                        | folded (P2)  | only a Restore waits in the row         |
+| correctness · 2 | That fix left focus on the page's `main` after Undo in Safari                   | folded (P2)  | after Undo, focus always moves          |
+| correctness · 3 | Three focus and grace branches could go with every test green                   | folded (P2)  | a test for each                         |
+| NITs            | A one-tap restore took focus after a long wait; a test's name promised a retry  | folded (NIT) | said instead; the test retries          |
 
 Tech-debt: filed 5 (item 3's ruling; a workout copied into a program in use; the three above) · folded 81 · repeated 0.

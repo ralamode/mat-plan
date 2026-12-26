@@ -4,6 +4,8 @@ import { quantityText } from '@mat-plan/shared/values';
 import { shortDate } from '@/lib/entries/last-time';
 import { formatList, plural } from '@/lib/i18n/plural';
 
+import { WEIGHTS_CHECK_HEADING } from './weights-check-heading';
+
 /**
  * **The words of a weight check** (chunk 9 plan P9 and P10): what Put on's and Restore's lists both
  * say, and the builder's far-weight note where it says the same. In no lane's directory, since
@@ -39,9 +41,7 @@ export function farLastText(
 
 /** The weight check before anyone starts (chunk 9 plan P9): its title, headings and buttons. */
 export const WEIGHTS_CHECK_COPY = {
-  title: 'Check these weights',
-  /** Said, and shown first, when a second answer differs from what was kept. */
-  changedSince: 'The weights changed. Check them again.',
+  ...WEIGHTS_CHECK_HEADING,
   /** Beside a weight that is new or different since the last list. */
   changed: 'Changed',
   farHeading: 'Far above their last',

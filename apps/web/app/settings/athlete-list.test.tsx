@@ -29,7 +29,8 @@ vi.mock('react', (importOriginal) => arrived.reactWithFirstAnswers(importOrigina
 
 import { archiveAthleteAction, restoreAthleteAction } from '@/app/p/profile-actions';
 import type { ActionState } from '@/app/p/[profileId]/action-state';
-import { RESTORE_CHECK_COPY } from '@/components/weights-check/restore-check-text';
+import { athleteRowId, RESTORE_CHECK_COPY } from '@/components/weights-check/restore-check-text';
+import { RESTORE_LIST_COPY } from '@/components/weights-check/restore-list-text';
 import { WEIGHTS_CHECK_COPY } from '@/components/weights-check/weights-check-text';
 import { summaryOf } from '@/components/weights-check/weights-to-check';
 import { ATHLETE_FORM_COPY, RATE_LIMITED, SETTINGS_COPY } from '@/lib/constants';
@@ -96,9 +97,9 @@ const checkOf = (who: Who) =>
   screen.queryByRole('group', { name: new RegExp(`${who.name} isn’t restored yet`) });
 const box = () => screen.getByRole<HTMLInputElement>('checkbox');
 const keep = (who: Who) =>
-  screen.getByRole('button', { name: RESTORE_CHECK_COPY.keepArchivedFor(who.name) });
+  screen.getByRole('button', { name: RESTORE_LIST_COPY.keepArchivedFor(who.name) });
 const send = (who: Who) =>
-  screen.getByRole('button', { name: RESTORE_CHECK_COPY.restoreWithFor(who.name) });
+  screen.getByRole('button', { name: RESTORE_LIST_COPY.restoreWithFor(who.name) });
 /** Opens the check and waits out the grace. */
 const opened = async (who: Who) => {
   await click(restoreOf(who));
@@ -150,7 +151,7 @@ describe('Restore asks about the weights', () => {
       expect(screen.getAllByRole('status')[0]!.textContent).toBe(summaryOf(weightsFor(TWO))),
     );
     // Two programs, so neither is named.
-    expect(check.textContent).toContain(RESTORE_CHECK_COPY.toChangeBefore(null));
+    expect(check.textContent).toContain(RESTORE_LIST_COPY.toChangeBefore(null));
     expect(within(check).getByRole('link').getAttribute('href')).toBe(PROGRAMS_PATH);
   });
 
@@ -226,7 +227,7 @@ describe('Restore asks about the weights', () => {
       ),
     );
     await opened(TWO);
-    expect(screen.getByText(RESTORE_CHECK_COPY.tooMany(TWO.name))).toBeTruthy();
+    expect(screen.getByText(RESTORE_LIST_COPY.tooMany(TWO.name))).toBeTruthy();
     expect(screen.queryByRole('checkbox')).toBeNull();
     await click(send(TWO));
     expect(requests()).toBe(1);
@@ -267,7 +268,7 @@ describe('two rows', () => {
     await opened(TWO);
     await click(box());
     await click(restoreOf(BEA));
-    expect(send(TWO).textContent).toBe(RESTORE_CHECK_COPY.restoreWith);
+    expect(send(TWO).textContent).toBe(RESTORE_LIST_COPY.restoreWith);
     expect(send(TWO).getAttribute('aria-disabled')).toBe('true');
     // React holds every later transition behind an unfinished one, the next test's included.
     await act(async () => settle(back(BEA)));
@@ -412,6 +413,18 @@ describe('Undo', () => {
     expect(loadRestoreCheck).not.toHaveBeenCalled();
   });
 
+  it('moves focus to the restored athlete, wherever Safari put it on the tap', async () => {
+    await archivedJustNow();
+    answers(back(TWO));
+    // Safari focuses the nearest thing around a tapped button that can take focus: the page's `main`.
+    const main = document.body.appendChild(document.createElement('main'));
+    main.tabIndex = -1;
+    main.focus();
+    await click(undo()!);
+    expect(document.activeElement?.id).toBe(athleteRowId(TWO.profilePublicId));
+    main.remove();
+  });
+
   it('slow: no row says it is checking weights', async () => {
     await archivedJustNow();
     vi.useFakeTimers({ toFake: ['Date', 'setTimeout', 'clearTimeout'] });
@@ -516,6 +529,9 @@ describe('a Restore sent before the script loaded', () => {
     expect(screen.getByRole('alert').textContent).toBe(RESTORE_CHECK_COPY.loadFailed(TWO.name));
     expect(document.activeElement).toBe(restoreOf(TWO));
     expect(requests()).toBe(0);
+    // The rows moved up: a tap now is held back.
+    await click(restoreOf(TWO));
+    expect(loadRestoreCheck).toHaveBeenCalledTimes(1);
     pass();
     answers(asks(TWO));
     await click(restoreOf(TWO));
@@ -608,6 +624,13 @@ describe('the weight check loads on the tap', () => {
     expect(said()).toBe('');
     expect(screen.queryByText(RESTORE_CHECK_COPY.wait(TWO.name))).toBeNull();
     expect(requests()).toBe(0);
+
+    await later(SURE_GRACE_MS);
+    const again = heldLoad();
+    await click(restoreOf(TWO));
+    await later(1000);
+    expect(said()).toBe(RESTORE_CHECK_COPY.wait(TWO.name));
+    await again.fail();
   });
 
   it('focus moved on during the wait stays there, and the list is said with its heading', async () => {
@@ -625,6 +648,24 @@ describe('the weight check loads on the tap', () => {
         `${RESTORE_CHECK_COPY.heading(TWO.name, false)} ${summaryOf(weightsFor(TWO))}`,
       ),
     );
+  });
+
+  it('focus still on Restore, as other browsers leave it, moves to the heading', async () => {
+    render(list());
+    answers(asks(TWO));
+    restoreOf(TWO).focus();
+    await click(restoreOf(TWO));
+    expect(document.activeElement?.textContent).toBe(RESTORE_CHECK_COPY.heading(TWO.name, false));
+  });
+
+  it('a changed second answer, with focus in the open list, moves to its heading', async () => {
+    render(list());
+    answers(asks(TWO), asks(TWO, weightsFor(TWO).slice(0, 1)));
+    await opened(TWO);
+    await click(box());
+    send(TWO).focus();
+    await click(send(TWO));
+    expect(document.activeElement?.textContent).toBe(RESTORE_CHECK_COPY.heading(TWO.name, true));
   });
 
   it('focus on their own row, where Safari puts it on a tap, still moves to the heading', async () => {
