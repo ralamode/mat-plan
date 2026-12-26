@@ -77,10 +77,22 @@ const nextConfig: NextConfig = {
  * `telemetry` to true (`@sentry/bundler-plugins` 11.23.0, `core/options-mapping.js:16`) and, after
  * each production compile, reports the build's configuration to sentry.io. It carries no user data,
  * but an SDK deciding on its own what to send to a vendor is the trade this file already declines.
+ *
+ * THE ROUTE MANIFEST IS OFF. Sentry can inject a list of this app's routes and match request paths
+ * against it to name events. In `@sentry/nextjs` 11.26.0 only browser code reads the list, and this
+ * app ships no browser SDK. From 11.27.0 the server reads it too, to name proxy runs, and keeps up to
+ * 1,000 request paths it looked up in memory (`common/utils/parameterization.js`), which here hold
+ * athletes' public ids. Without the list, a proxy run is named `middleware GET`, with no path, and no
+ * other server name changes.
+ *
+ * ⚠️ Adding a browser SDK (`instrumentation-client.*`) reopens this: without the list, browser events
+ * can be named by the raw path, and turning the list on for the browser brings the server's copy back
+ * (11.27.0 has no setting for one side). `sentry-config.test.ts` fails if that file appears.
  */
 export default withSentryConfig(nextConfig, {
   sourcemaps: { disable: true },
   telemetry: false,
+  routeManifestInjection: false,
   // Nothing to authenticate against without an upload, so these stay unset on purpose.
   silent: true,
   // No `tunnelRoute`: the front-end SDK isn't shipped (the CSP's `connect-src 'self'` would block its
