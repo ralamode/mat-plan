@@ -1,15 +1,15 @@
 'use client';
 
 import type { DayItem } from '@mat-plan/shared';
-import { useRef } from 'react';
+import { useRef, type ReactNode } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { InlineEditActions } from '@/components/ui/inline-edit-actions';
 import { AMEND_COPY, INPUT_CLASS } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 
 import { DAY_COPY } from './day-copy';
 import {
+  CardButton,
   CHANGED_FIELD_CLASS,
   fieldSpoken,
   focusNextField,
@@ -20,7 +20,7 @@ import {
 } from './row-parts';
 import { type RowField } from './row-values';
 import type { RowChange } from './use-change';
-import { useGoneWithFocus, type GoneField } from './use-name-focus';
+import { useGoneWithFocus, type GoneControl } from './use-name-focus';
 import type { useRow } from './use-row';
 
 /**
@@ -62,8 +62,8 @@ export function ChangeInput({
   noteId?: string | null;
   tickRef: React.RefObject<HTMLButtonElement | null>;
   inputRef: (el: HTMLInputElement | null) => void;
-  /** This field went while it held focus (`useFieldGone`). */
-  onGone: (field: GoneField) => void;
+  /** This field went while it held focus (`useControlGone`). */
+  onGone: (control: GoneControl) => void;
   className: string;
   last?: boolean;
 }) {
@@ -123,7 +123,9 @@ export function ChangeInput({
  * The line under a row: its error (with Reload, as before), or Change's line. While a number is
  * typed over: "Not saved yet. Was 30 lb." and an icon-only ✕, which is a phone's Escape. A failed save
  * adds "Try again". After a save: "Changed 30 → 35" and Undo, which stays beside a failed Undo.
- * Focus goes to the ✓ before a button that is about to go. Each button is described by the line, so
+ * Focus goes to the ✓ before a button that is about to go; one a refresh takes away under focus hands it
+ * to the exercise's name (`onGone`). Undo and the ✕ are keyed, so an error that comes or goes beside
+ * them keeps the same buttons, and focus and a press on them. Each button is described by the line, so
  * a screen reader hears which row's Undo or ✕ it is.
  *
  * **The ✕ sits at the line's right end, directly under the row's ✓** (maintainer, 2026-11-17, from
@@ -143,24 +145,28 @@ export function RowStatus({
   change,
   lineId,
   tickRef,
+  onGone,
   underTickClassName,
 }: {
   r: ReturnType<typeof useRow>;
   change: RowChange;
   lineId: string;
   tickRef: React.RefObject<HTMLButtonElement | null>;
+  /** A button here went while it held focus (`useControlGone`). */
+  onGone: (control: GoneControl) => void;
   /** Lines the ✕ up under the row's ✓: a table's ✓ is centred in its column, a card's is not. */
   underTickClassName?: string;
 }) {
+  const gone = () => onGone('status');
   const buttonProps = {
-    type: 'button',
     variant: 'outline',
     size: 'sm',
     className: ON_TINT_BUTTON_FOCUS_CLASS,
     'aria-describedby': lineId,
+    onGone: gone,
   } as const;
   const retry = change.canRetry ? (
-    <Button
+    <CardButton
       {...buttonProps}
       aria-disabled={change.pending || undefined}
       onClick={() => {
@@ -169,7 +175,7 @@ export function RowStatus({
       }}
     >
       {DAY_COPY.change.retry}
-    </Button>
+    </CardButton>
   ) : null;
   // Mounted for as long as a number is typed over, the save included: while it is in flight the ✕
   // is invisible but keeps its 44px, so the line does not move, and it cannot stop the write.
@@ -177,7 +183,11 @@ export function RowStatus({
   // `pt-1` only under the ✓: beside Try again or Reload it would sit 2px low.
   const cancel = (underTick: boolean) =>
     change.dirty ? (
-      <div className={cn('ml-auto shrink-0', underTick && 'pt-1', underTickClassName)}>
+      <CancelSlot
+        key="cancel"
+        onGone={gone}
+        className={cn('ml-auto shrink-0', underTick && 'pt-1', underTickClassName)}
+      >
         <InlineEditActions
           cancelLabel={AMEND_COPY.cancelLabel(change.name)}
           onCancel={() => {
@@ -196,10 +206,11 @@ export function RowStatus({
           describedBy={lineId}
           focusClassName={ON_TINT_BUTTON_FOCUS_CLASS}
         />
-      </div>
+      </CancelSlot>
     ) : null;
   const undo = change.canUndo ? (
-    <Button
+    <CardButton
+      key="undo"
       {...buttonProps}
       aria-disabled={change.pending || undefined}
       onClick={() => {
@@ -208,13 +219,13 @@ export function RowStatus({
       }}
     >
       {DAY_COPY.change.undo}
-    </Button>
+    </CardButton>
   ) : null;
 
   if (r.error) {
     return (
       <div className="flex flex-wrap items-center gap-2">
-        <RowMessage r={r} errorId={lineId} tickRef={tickRef} />
+        <RowMessage r={r} errorId={lineId} tickRef={tickRef} onGone={gone} />
         {retry}
         {undo}
         {cancel(false)}
@@ -235,6 +246,25 @@ export function RowStatus({
       </p>
       {undo}
       {cancel(true)}
+    </div>
+  );
+}
+
+/** The ✕'s place, a component so its unmount says when the ✕ went while it held focus. */
+function CancelSlot({
+  onGone,
+  className,
+  children,
+}: {
+  onGone: () => void;
+  className: string;
+  children: ReactNode;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  useGoneWithFocus(ref, onGone);
+  return (
+    <div ref={ref} className={className}>
+      {children}
     </div>
   );
 }

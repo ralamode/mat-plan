@@ -22,7 +22,6 @@ import {
   type RefObject,
 } from 'react';
 
-import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 
 import { useDay } from './day-context';
@@ -37,11 +36,12 @@ import {
   type RowField,
 } from './row-values';
 import { changeRowProps, inRow, useChange } from './use-change';
-import { focusName, useFieldGone, useGoneWithFocus } from './use-name-focus';
+import { focusName, useControlGone } from './use-name-focus';
 import { useReports } from './use-reports';
 import { rowAccess, rowName, useRow, type ShownReport } from './use-row';
 import {
   CARD_CLASS,
+  CardButton,
   fieldHeader,
   ItemHeading,
   LOGGED_CARD_CLASS,
@@ -344,22 +344,26 @@ export function SetItem({
       ))}
       {/* Two elements, keyed apart: focus moves to "+ Add set" (it is not the same button renamed). */}
       {removeSet !== null ? (
-        <RemoveSetButton
+        <CardButton
           key="remove-set"
-          name={item.name}
-          set={removeSet}
+          variant="ghost"
+          className={cn('mt-1 px-2', ON_TINT_BUTTON_FOCUS_CLASS)}
+          aria-label={DAY_COPY.removeSetLabel(item.name, removeSet)}
           onGone={() => removeGone(removeSet)}
-          onRemove={() => {
+          onClick={() => {
             focusAddSet.current = true;
             setKept(new Set([...kept].filter((set) => set !== removeSet)));
             day.announce(DAY_COPY.setRemoved(item.name, removeSet));
           }}
-        />
+        >
+          {DAY_COPY.removeSet(removeSet)}
+        </CardButton>
       ) : canAdd ? (
-        <Button
+        <CardButton
           key="add-set"
-          ref={addSetRef}
-          type="button"
+          buttonRef={addSetRef}
+          // After its own press the added row's field has focus; nothing is said, the name is read.
+          onGone={() => queueMicrotask(() => focusName(nameRef))}
           variant="ghost"
           className={cn('mt-1 px-2', ON_TINT_BUTTON_FOCUS_CLASS)}
           aria-label={DAY_COPY.addSetTo(item.name)}
@@ -370,37 +374,9 @@ export function SetItem({
           }}
         >
           {DAY_COPY.addSet}
-        </Button>
+        </CardButton>
       ) : null}
     </li>
-  );
-}
-
-/** "Remove set n". Its own component, so its unmount says when it went while it held focus. */
-function RemoveSetButton({
-  name,
-  set,
-  onGone,
-  onRemove,
-}: {
-  name: string;
-  set: number;
-  onGone: () => void;
-  onRemove: () => void;
-}) {
-  const ref = useRef<HTMLButtonElement>(null);
-  useGoneWithFocus(ref, onGone);
-  return (
-    <Button
-      ref={ref}
-      type="button"
-      variant="ghost"
-      className={cn('mt-1 px-2', ON_TINT_BUTTON_FOCUS_CLASS)}
-      aria-label={DAY_COPY.removeSetLabel(name, set)}
-      onClick={onRemove}
-    >
-      {DAY_COPY.removeSet(set)}
-    </Button>
   );
 }
 
@@ -494,7 +470,7 @@ function SetRow({
   onStored: (set: number, stored: StoredRow | undefined) => void;
   /** Called as this row unmounts holding focus; `saving`: with a write in flight or a tap kept. */
   onGone: (set: number, saving: boolean) => void;
-  /** The exercise's name: a field that goes while its row stays hands focus to it. */
+  /** The exercise's name: a control that goes while its row stays hands focus to it. */
   nameRef: RefObject<HTMLHeadingElement | null>;
   /** Reports the reps this row shows logged (L4), so a later set copies them. */
   onReps?: (set: number, reps: RepsShown | undefined) => void;
@@ -514,7 +490,7 @@ function SetRow({
   const change = useChange(r, item, row, rowId, tickRef);
   const name = rowName(item, row);
   useFocusRefusedField(r, inputs, fields[0]);
-  const fieldGone = useFieldGone(r, name, nameRef);
+  const controlGone = useControlGone(r, change, name, nameRef);
   const hasMessage = r.error !== null;
   const status = hasRowStatus(r, change);
   const { set } = row;
@@ -645,7 +621,7 @@ function SetRow({
                   inputRef={(el) => {
                     inputs.current[field] = el;
                   }}
-                  onGone={fieldGone}
+                  onGone={controlGone}
                   last={field === changeFields[changeFields.length - 1]}
                   noteId={changeNoteShown(field) ? `${noteBase}-${field}-note` : null}
                   className={cn(
@@ -701,7 +677,7 @@ function SetRow({
                   inputs.current[field] = el;
                   if (index === 0 && focusRef) focusRef.current = el;
                 }}
-                onGone={fieldGone}
+                onGone={controlGone}
                 last={index === fields.length - 1}
                 // `px-0.5`: a six-character load (`1012.5`) fits the load column (`fieldColumnClass`).
                 className="w-full px-0.5 text-center tabular-nums"
@@ -719,6 +695,7 @@ function SetRow({
               errorId={errorId}
               unitNote={unitNote}
               tickRef={tickRef}
+              onGone={controlGone}
             />
           </div>
         </td>
@@ -738,6 +715,7 @@ function SetRow({
                 change={change}
                 lineId={errorId}
                 tickRef={tickRef}
+                onGone={controlGone}
                 underTickClassName={UNDER_TICK_CLASS}
               />
             ) : null}

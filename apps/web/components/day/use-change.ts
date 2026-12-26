@@ -427,6 +427,8 @@ export function useChange(
     /** A Change that failed to save, still typed: the row offers to try again. */
     canRetry: dirty && r.error?.write === 'amend' && !r.error.reload,
     pending: r.pending,
+    /** The last change from another phone that was said here: a new object each time. */
+    elsewhere,
     setText,
     revert,
     commit,

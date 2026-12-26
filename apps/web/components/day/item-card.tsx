@@ -17,7 +17,7 @@ import { ChangeInput, hasRowStatus, RowStatus } from './change-parts';
 import { DAY_COPY } from './day-copy';
 import { fieldsOf, formatRowValues, unitSuffix, type RowField } from './row-values';
 import { changeRowProps, useChange } from './use-change';
-import { useFieldGone } from './use-name-focus';
+import { useControlGone } from './use-name-focus';
 import { useRow } from './use-row';
 import {
   CARD_CLASS,
@@ -84,7 +84,7 @@ export const ItemCard = memo(function ItemCard({
 /**
  * The single row of a Check, Duration or Count: what was done last time, the field, the ✓.
  *
- * **Focus never drops to the page.** A field that goes under it hands it to the name (`useFieldGone`).
+ * **Focus never drops to the page.** A field or a button that goes under it hands it to the name (`useControlGone`).
  * The ✓ is the same element in every state, so it keeps focus
  * after a ✓ or an un-tick; while a Change saves it is `aria-disabled`, never `disabled`, which would
  * drop focus (during a ✓ or un-tick it stays usable: a tap then is kept, PERF-3 PR 3). Reload hands
@@ -112,7 +112,7 @@ function SingleItem({
   const rowId = useId();
   const change = useChange(r, item, row, rowId, tickRef);
   const nameRef = useRef<HTMLHeadingElement>(null);
-  const fieldGone = useFieldGone(r, item.name, nameRef);
+  const controlGone = useControlGone(r, change, item.name, nameRef);
   const status = hasRowStatus(r, change);
   const isCheck = item.trackingType === TRACKING_TYPE.check;
   const previous = row.previous ? slotQuantity(item, row.previous.quantities) : null;
@@ -168,7 +168,7 @@ function SingleItem({
                 inputRef={(el) => {
                   fields.current.quantity = el;
                 }}
-                onGone={fieldGone}
+                onGone={controlGone}
                 className="w-20 shrink-0 text-right tabular-nums compact:w-[calc(3.7rem+4px)]"
               />
               {unitSuffix(item.unit) ? (
@@ -200,7 +200,7 @@ function SingleItem({
                 inputRef={(el) => {
                   fields.current.quantity = el;
                 }}
-                onGone={fieldGone}
+                onGone={controlGone}
                 className="w-20 shrink-0 text-right tabular-nums compact:w-[calc(3.7rem+4px)]"
               />
               {unitSuffix(item.unit) ? (
@@ -218,10 +218,17 @@ function SingleItem({
             errorId={errorId}
             unitNote={unitNote}
             tickRef={tickRef}
+            onGone={controlGone}
           />
         </div>
         <div className="mt-2 empty:hidden">
-          <RowStatus r={r} change={change} lineId={errorId} tickRef={tickRef} />
+          <RowStatus
+            r={r}
+            change={change}
+            lineId={errorId}
+            tickRef={tickRef}
+            onGone={controlGone}
+          />
         </div>
         {/* 12d-iii: a sibling after the status slot, as in the set table, so a message never
           replaces it and the status stays next to the row. */}

@@ -7,7 +7,15 @@ import {
   type RowValues,
   type Unit,
 } from '@mat-plan/shared';
-import { useEffect, useId, useRef, useState, type Ref } from 'react';
+import {
+  useEffect,
+  useId,
+  useRef,
+  useState,
+  type ComponentProps,
+  type Ref,
+  type RefObject,
+} from 'react';
 
 import { Button } from '@/components/ui/button';
 import {
@@ -31,7 +39,7 @@ import {
   type RowField,
 } from './row-values';
 import type { RowChange } from './use-change';
-import { useGoneWithFocus, type GoneField } from './use-name-focus';
+import { useGoneWithFocus, type GoneControl } from './use-name-focus';
 import { useRow } from './use-row';
 
 /**
@@ -167,19 +175,24 @@ export function ItemHeading({
 }
 
 /**
- * The ✓ of a row that can be written, or the static tick of one that cannot. `change` is the row's
- * Change (13b-ii), whose ✓ saves an open edit and never un-ticks one (`use-change.ts`). `described`:
- * the row's line is showing (`hasRowStatus`), so the ✓ points at it.
+ * A button on a card that a refresh can take away (Undo, Reload, "+ Add set"). Its own component, so
+ * its unmount says when it went while it held focus (`useGoneWithFocus`).
  */
-export function Tick({
-  r,
-  change,
-  described,
-  label,
-  errorId,
-  unitNote,
-  tickRef,
-}: {
+export function CardButton({
+  onGone,
+  buttonRef,
+  ...props
+}: Omit<ComponentProps<typeof Button>, 'ref' | 'type'> & {
+  onGone: () => void;
+  buttonRef?: RefObject<HTMLButtonElement | null>;
+}) {
+  const own = useRef<HTMLButtonElement>(null);
+  const ref = buttonRef ?? own;
+  useGoneWithFocus(ref, onGone);
+  return <Button {...props} ref={ref} type="button" />;
+}
+
+type TickProps = {
   r: ReturnType<typeof useRow>;
   change: RowChange;
   described: boolean;
@@ -188,73 +201,18 @@ export function Tick({
   /** The item's other-unit note, when it shows (`rowUnitLine`). */
   unitNote?: UnitNote;
   tickRef: React.RefObject<HTMLButtonElement | null>;
-}) {
-  if (r.canWrite) {
-    // What the ✓ shows: logged, unless a number is typed over and not on its way (invariant 16; the
-    // maintainer read a filled ✓ beside "Not saved yet" as "tap to save"). The fill, the forced-colours
-    // border and `aria-pressed` all follow it, so a screen reader hears what is seen: pressing an
-    // un-ticked ✓ records what is shown, which is what this press does (`use-change.ts`).
-    const shownLogged = r.logged !== null && !change.unsaved;
-    return (
-      <button
-        ref={tickRef}
-        type="button"
-        // Safari does not focus a tapped button, so its press is noted before the field's blur.
-        onPointerDown={change.notePress}
-        onKeyDown={(event) => {
-          // A held Enter repeats the click: one press is one tap (PERF-3 PR 3, decided 2). Space
-          // clicks on release, so it never repeats.
-          if (event.repeat && event.key === 'Enter') return event.preventDefault();
-          change.noteKey();
-        }}
-        // Focus the ✓ here, or a field the ✓ replaces would take focus with it to the page.
-        onClick={(event) => {
-          tickRef.current?.focus();
-          void change.pressTick(event.timeStamp);
-        }}
-        aria-pressed={shownLogged}
-        aria-label={DAY_COPY.logLabel(label)}
-        // Dimmed only while a Change saves, when a tap is dropped; a tap during a ✓ or un-tick is
-        // kept, so the ✓ stays usable then (PERF-3 PR 3, U4).
-        aria-disabled={r.amending || undefined}
-        aria-busy={r.pending || undefined}
-        // "Saving…" is the ✓'s DESCRIPTION while it is sent: its name stays "Log …", which
-        // `aria-label` sets and content cannot change (12c review).
-        aria-describedby={
-          [
-            described ? errorId : null,
-            r.pending ? `${errorId}-saving` : null,
-            rowUnitLine(r, errorId, unitNote).id,
-          ]
-            .filter(Boolean)
-            .join(' ') || undefined
-        }
-        className={cn(
-          TICK_FOCUS_CLASS,
-          TICK_CLASS,
-          // No double-tap zoom on a phone, so two quick taps are two taps (decided 2).
-          'touch-manipulation',
-          // Ticked: the `done` fill carries the state (at least 3:1 against an un-ticked ✓), and
-          // under forced colours, where fills vanish, a heavier border does. Un-ticked (or typed over,
-          // not yet sent): a muted glyph, as v12's is.
-          shownLogged
-            ? 'bg-done text-done-foreground border-done forced-colors:border-4'
-            : 'bg-background text-muted-foreground',
-          // FAM-1 12c: a ✓ still being sent does not look saved. Dashes in the foreground colour,
-          // so they show on the done fill as on an empty ✓ (a `done` dash on a `done` fill does
-          // not); not a fade (a faded glyph fails contrast), and a border style forced colours keep.
-          r.pending && 'border-foreground border-2 border-dashed',
-        )}
-      >
-        <span aria-hidden="true">✓</span>
-        {r.pending ? (
-          <span id={`${errorId}-saving`} className="sr-only">
-            {SAVING_LABEL}
-          </span>
-        ) : null}
-      </button>
-    );
-  }
+  /** The ✓ went while it held focus: the row can no longer be written (`useControlGone`). */
+  onGone: (control: GoneControl) => void;
+};
+
+/**
+ * The ✓ of a row that can be written, or the static tick of one that cannot. `change` is the row's
+ * Change (13b-ii), whose ✓ saves an open edit and never un-ticks one (`use-change.ts`). `described`:
+ * the row's line is showing (`hasRowStatus`), so the ✓ points at it.
+ */
+export function Tick(props: TickProps) {
+  const { r } = props;
+  if (r.canWrite) return <WritableTick {...props} />;
   if (!r.logged) return null;
   // Nothing to tap on a read-only row, so the tick is text-sized and the row stays compact.
   return (
@@ -265,15 +223,95 @@ export function Tick({
   );
 }
 
+/** The ✓ itself: one element through every state of a row that can be written. */
+function WritableTick({
+  r,
+  change,
+  described,
+  label,
+  errorId,
+  unitNote,
+  tickRef,
+  onGone,
+}: TickProps) {
+  useGoneWithFocus(tickRef, () => onGone('tick'));
+  // What the ✓ shows: logged, unless a number is typed over and not on its way (invariant 16; the
+  // maintainer read a filled ✓ beside "Not saved yet" as "tap to save"). The fill, the forced-colours
+  // border and `aria-pressed` all follow it, so a screen reader hears what is seen: pressing an
+  // un-ticked ✓ records what is shown, which is what this press does (`use-change.ts`).
+  const shownLogged = r.logged !== null && !change.unsaved;
+  return (
+    <button
+      ref={tickRef}
+      type="button"
+      // Safari does not focus a tapped button, so its press is noted before the field's blur.
+      onPointerDown={change.notePress}
+      onKeyDown={(event) => {
+        // A held Enter repeats the click: one press is one tap (PERF-3 PR 3, decided 2). Space
+        // clicks on release, so it never repeats.
+        if (event.repeat && event.key === 'Enter') return event.preventDefault();
+        change.noteKey();
+      }}
+      // Focus the ✓ here, or a field the ✓ replaces would take focus with it to the page.
+      onClick={(event) => {
+        tickRef.current?.focus();
+        void change.pressTick(event.timeStamp);
+      }}
+      aria-pressed={shownLogged}
+      aria-label={DAY_COPY.logLabel(label)}
+      // Dimmed only while a Change saves, when a tap is dropped; a tap during a ✓ or un-tick is
+      // kept, so the ✓ stays usable then (PERF-3 PR 3, U4).
+      aria-disabled={r.amending || undefined}
+      aria-busy={r.pending || undefined}
+      // "Saving…" is the ✓'s DESCRIPTION while it is sent: its name stays "Log …", which
+      // `aria-label` sets and content cannot change (12c review).
+      aria-describedby={
+        [
+          described ? errorId : null,
+          r.pending ? `${errorId}-saving` : null,
+          rowUnitLine(r, errorId, unitNote).id,
+        ]
+          .filter(Boolean)
+          .join(' ') || undefined
+      }
+      className={cn(
+        TICK_FOCUS_CLASS,
+        TICK_CLASS,
+        // No double-tap zoom on a phone, so two quick taps are two taps (decided 2).
+        'touch-manipulation',
+        // Ticked: the `done` fill carries the state (at least 3:1 against an un-ticked ✓), and
+        // under forced colours, where fills vanish, a heavier border does. Un-ticked (or typed over,
+        // not yet sent): a muted glyph, as v12's is.
+        shownLogged
+          ? 'bg-done text-done-foreground border-done forced-colors:border-4'
+          : 'bg-background text-muted-foreground',
+        // FAM-1 12c: a ✓ still being sent does not look saved. Dashes in the foreground colour,
+        // so they show on the done fill as on an empty ✓ (a `done` dash on a `done` fill does
+        // not); not a fade (a faded glyph fails contrast), and a border style forced colours keep.
+        r.pending && 'border-foreground border-2 border-dashed',
+      )}
+    >
+      <span aria-hidden="true">✓</span>
+      {r.pending ? (
+        <span id={`${errorId}-saving`} className="sr-only">
+          {SAVING_LABEL}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
 /** A row's message, with Reload when the page is out of date. Focus goes to the ✓ before it goes. */
 export function RowMessage({
   r,
   errorId,
   tickRef,
+  onGone,
 }: {
   r: ReturnType<typeof useRow>;
   errorId: string;
   tickRef: React.RefObject<HTMLButtonElement | null>;
+  onGone: () => void;
 }) {
   if (!r.error) return null;
   return (
@@ -282,17 +320,17 @@ export function RowMessage({
         {r.error.message}
       </p>
       {r.error.reload ? (
-        <Button
-          type="button"
+        <CardButton
           variant="outline"
           size="sm"
+          onGone={onGone}
           onClick={() => {
             tickRef.current?.focus();
             r.reload();
           }}
         >
           {DAY_COPY.reload}
-        </Button>
+        </CardButton>
       ) : null}
     </div>
   );
@@ -359,8 +397,8 @@ export function RowInput({
   unitNote?: UnitNote;
   tickRef: React.RefObject<HTMLButtonElement | null>;
   inputRef: (el: HTMLInputElement | null) => void;
-  /** This field went while it held focus (`useFieldGone`). */
-  onGone: (field: GoneField) => void;
+  /** This field went while it held focus (`useControlGone`). */
+  onGone: (control: GoneControl) => void;
   className: string;
   /** The row's last field: the phone's key says "done" (Enter is the ✓); before it, "next". */
   last?: boolean;
