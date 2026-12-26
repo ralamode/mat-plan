@@ -5,8 +5,8 @@ import { describe, expect, it } from 'vitest';
 import { CODE_EXT, isRuntimeEdge, pathTo, runtimeClosure } from '@/test/import-graph';
 
 /**
- * Settings shows these lists before a Restore, and its client code loads no zod and imports nothing
- * dynamically (`test/client-routes-are-zod-free.test.ts`). That guard walks from the routes, so it
+ * Settings loads these lists on a Restore, and its client code loads no zod, on demand or not
+ * (`test/client-routes-are-zod-free.test.ts`). That guard walks from the routes, so it
  * sees this directory only once Settings imports it; this names the edge where it is added.
  */
 const ROOTS = readdirSync(import.meta.dirname, { recursive: true, encoding: 'utf8' })

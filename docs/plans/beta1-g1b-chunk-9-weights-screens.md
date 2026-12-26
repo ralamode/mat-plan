@@ -543,9 +543,27 @@ line naming its program: "Not restored yet. Check these weights."
   says a restore failed shows this sentence and link instead, with the name from R20's answer.
 - Restoring stays open to any member, as today, and an athlete on no program is restored in one tap.
 - P9's lists are one component both screens use, in `components/weights-check/`, which no lane owns: a
-  lane's file may not import another lane's. **Settings' client code loads no zod and imports nothing
-  dynamically** (`apps/web/test/client-routes-are-zod-free.test.ts`), so the lists, their words and
-  their grace reach neither. They move there first, in a PR that changes nothing on screen.
+  lane's file may not import another lane's. **Settings' client code loads no zod**
+  (`apps/web/test/client-routes-are-zod-free.test.ts`), so the lists, their words and their grace
+  don't reach it. They move there first, in a PR that changes nothing on screen.
+- **The check's code loads when Restore is tapped, not with Group settings** _(maintainer, 2026-12-26)_:
+  with the page it was 12.9 KiB, over the 8 KiB budget. That guard allows this one `import()` and
+  still walks through it.
+  - **Load first, then send.** If the code can't load, or takes longer than ten seconds, no request
+    goes out, so nobody is restored. The request itself has no limit: it may already have landed.
+    Undo never asks, so it never loads.
+  - **The wait** (a first Restore only; the open list's own button says "Restoring…"): every Restore,
+    Archive and Undo dims and does nothing. After 400 ms the last line of the athlete's row says
+    "Checking {name}'s weights…", and after a second the page's live region says it too.
+  - **A failed load** replaces that line: "Couldn't load the weight check. {name} is still archived. Tap
+    Restore to try again, or reload the page if it keeps failing." The next tap fetches the code
+    again, or joins a fetch still on its way.
+  - **After every answer to a Restore** the double-tap grace restarts, a one-tap restore included.
+  - **Focus** moves to the answer only if it is still where that Restore left it (Safari puts it on the
+    row around a tapped button); otherwise the words are said. After Undo it always moves.
+  - **A Restore sent before the script loaded:** the server shows the heading, focused, and the wait
+    line, not the lists. The page then loads them under it and sends nothing. If they can't load, the
+    heading goes, focus returns to Restore, and the next tap is a new Restore.
 
 **What P10 does not catch:** an Undo tapped long after the archive, when someone raised a weight in
 between. A weight changed while an athlete is archived is otherwise caught by Restore.
@@ -821,4 +839,76 @@ asking, because a new group has no history and every first save would otherwise 
 change: `P0 0 · P1 0 · P2 3`, folded (the re-ask rule covers every asking outcome; "Nothing to compare
 with yet", since some logged weights aren't comparable).
 
-Tech-debt: filed 2 (item 3's ruling; a workout copied into a program in use) · folded 72 · repeated 0.
+### P10's screens, before they were built
+
+One UX lens
+(opus) read the proposed screens on all three sub-lenses: `P0 0 · P1 2 · P2 6 · NIT 4`.
+
+| UX · # | Finding (short)                                                                                     | Verdict      | Where                                                          |
+| ------ | --------------------------------------------------------------------------------------------------- | ------------ | -------------------------------------------------------------- |
+| 1      | A check opening or closing puts another row's Restore or Archive under a second tap                 | holds (P1)   | one grace for every row; not after a one-tap Restore, as today |
+| 2      | The two buttons' labels don't wrap outside the Sheet                                                | holds (P1)   | `WeightsCheckFooter`                                           |
+| 3      | The list has a second limit (weights), and the way out isn't said                                   | folded (P2)  | `tooManyToKeep`, its line                                      |
+| 4      | Before the script loads, a tick would be lost and the buttons do nothing                            | folded (P2)  | box and buttons wait for hydration                             |
+| 5      | A failure is far from the tap, or said twice                                                        | folded (P2)  | said once, last in the athlete's row                           |
+| 6      | The summary can be silent, or repeat an old result                                                  | folded (P2)  | keyed, chosen by event                                         |
+| 7      | The heading names nobody once the row scrolls away                                                  | folded (P2)  | the heading                                                    |
+| 8      | Two rows at once                                                                                    | folded (P2)  | the open check stays until another answer replaces it          |
+| NITs   | Heading levels; long lines; the failure line's place; the callout's colour and which match it's for | folded (NIT) | both screens                                                   |
+
+**Differs from the proposal:** with too many weights, "Restore with these weights" shows inactive, as Put
+on's does, not hidden. **Still not caught:** a tap more than a second after the rows move, on another
+athlete who has no weights to check, restores them in one tap, as Restore does today.
+
+### P10's diff, round 1
+
+`correctness-reviewer`, `architecture-reviewer` (both opus) and the external read (gpt-6.3-astra), on
+`df9ac84f`. None found a restore that skips the check, Undo apart. Findings raised twice are listed once:
+`P0 0 · P1 2 · P2 12`.
+
+| Lens · #          | Finding (short)                                                                  | Verdict                                         |
+| ----------------- | -------------------------------------------------------------------------------- | ----------------------------------------------- |
+| ext · 1           | A check that arrives with the page starts no grace, though its buttons move rows | holds (P1), fixed                               |
+| corr · 1          | No test held Undo's grace, the one button that restores unasked                  | holds (P1), test added                          |
+| corr · 2          | A check from before a restore elsewhere could come back ticked, beside Undo      | holds (P2), fixed                               |
+| corr · 3          | "Add an athlete" could call a live athlete archived                              | holds (P2), fixed                               |
+| corr · 4–5        | A focus test that couldn't fail; eight breaks no test caught                     | holds (P2): five of the eight now held          |
+| corr · also       | "Keep archived" left "Couldn't restore" in the row                               | holds (P2), fixed                               |
+| ext · 2           | The callout dropped why a choice is wrong or missing                             | holds (P2), fixed                               |
+| ext · 3           | Editing the name while Restore is on its way loses its answer                    | holds (P2), filed; a failed Restore did already |
+| ext · 4, arch · 1 | The changelog claimed too much                                                   | holds (P2), fixed                               |
+| arch · 2–3        | The footer takes a failure two ways, and one flag for waiting and sending        | holds (P2), filed                               |
+| arch · 4          | No guide owns `athlete-list.tsx`, so nothing asks for this guide when it changes | holds (P2), filed: another lane's file          |
+| arch · 5          | This log's tally was old                                                         | holds (P2), fixed                               |
+
+Fix re-check (`df9ac84f..4298568d`), the correctness lens: `P0 0 · P1 0 · P2 2`. Every finding closed; the
+two P2s ("Keep archived" hid another athlete's failure; the other kind's sentence had no test) are fixed.
+
+### P10's check loads on the tap (2026-12-26)
+
+The maintainer chose loading on the tap over 12.9 KiB more on Group settings. One UX lens (opus) read
+the proposal before it was built: `P0 0 · P1 2 · P2 5 · NIT 2`.
+
+| UX · # | Finding (short)                                                                      | Verdict      | Where                                         |
+| ------ | ------------------------------------------------------------------------------------ | ------------ | --------------------------------------------- |
+| 1      | Arrived with the page and couldn't load: "Tap Restore" only refocused the heading    | holds (P1)   | the check goes; the next tap is a new Restore |
+| 2      | A long wait invites a second tap, and a one-tap restore started no grace             | holds (P1)   | the grace, after every answer                 |
+| 3      | A line at once would flash; nothing dimmed on the tap                                | folded (P2)  | 400 ms; `PENDING_CLASS`                       |
+| 4      | A line that mounts with its text is silent                                           | folded (P2)  | the page's one live region                    |
+| 5      | "Checking…" under "Restoring…"                                                       | folded (P2)  | a first Restore only                          |
+| 6      | After the limit, a tap joins the old fetch; the message was long                     | folded (P2)  | the plan's words; shorter copy                |
+| 7      | Focus was taken after a long wait, wherever it had gone                              | folded (P2)  | moves only from where Restore left it         |
+| NITs   | The heading says "Check these weights" above none; Restore doesn't repeat the reason | folded (NIT) | `aria-describedby`, both                      |
+
+Re-checked once built, by `ux-reviewer` and `correctness-reviewer` (opus): `P0 0 · P1 1 · P2 3 · NIT 2`.
+Neither found a restore sent without the check, Undo apart, which never asks.
+
+| Lens · #        | Finding (short)                                                                 | Verdict      | Where                                   |
+| --------------- | ------------------------------------------------------------------------------- | ------------ | --------------------------------------- |
+| both · 1        | Safari focuses the row around a tapped button, so the list opened without focus | holds (P1)   | the row counts as where Restore left it |
+| ux · 2          | A slow Undo said it was checking weights                                        | folded (P2)  | only a Restore waits in the row         |
+| correctness · 2 | That fix left focus on the page's `main` after Undo in Safari                   | folded (P2)  | after Undo, focus always moves          |
+| correctness · 3 | Three focus and grace branches could go with every test green                   | folded (P2)  | a test for each                         |
+| NITs            | A one-tap restore took focus after a long wait; a test's name promised a retry  | folded (NIT) | said instead; the test retries          |
+
+Tech-debt: filed 5 (item 3's ruling; a workout copied into a program in use; the three above) · folded 81 · repeated 0.
