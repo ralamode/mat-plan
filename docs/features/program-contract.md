@@ -277,6 +277,7 @@ docblock in `actions.ts`**, the one home; this table does not restate it.
 | `createProgram`, `renameProgram`, `saveWorkout`, `saveWeek`, `copyWorkout`, `newItem`, `putOn`, `takeOff`, `reorderPrograms`; `moveWorkout`, `changeDays`, `copyStarter` | `PROGRAM_REFUSALS`                                                                     | Any household member                                                                                                                                                                         |
 | An item's rename (`MOV-1`; `app/settings/movements/actions.ts`)                                                                                                          | `MOVEMENT_RENAME_REFUSALS`, and `MOVEMENT_RENAME_CONFLICTS` with the other item's name | Any household member                                                                                                                                                                         |
 | `setupHousehold`                                                                                                                                                         | `SETUP_PUBLIC_REFUSALS` (the writer's `SETUP_REFUSALS`, through `publicSetupRefusal`)  | A signed-in adult with no membership and a create admission, with the 13+ statement ticked; a member calling again is answered `existed: true` (K13's table, `setupResultSchema`'s docblock) |
+| `renameHousehold` (`GROUP-1`; `renameHouseholdSchema` in `writes.ts`)                                                                                                    | `RENAME_HOUSEHOLD_REFUSALS`; `stale` comes with the stored name                        | The group's admin; a member is answered `not_owner`                                                                                                                                          |
 
 The extras', the move's, Change days', the starter's and setup's members are optional on
 `DayActions` and `ProgramActions` (chunk 0, PR 8b), each with its fake; `SetupActions` is the setup
@@ -1085,6 +1086,7 @@ under its own CAT-3 heading).
   `exactlyOne`. It never names a Server Action, `FormData` or a module path, so a second transport
   (ADR 0010) can drive the same table. `as` is a login (`owner`, `no-household`, and setup's
   `invited` and `join-invited`), never a profile. `setup` is the setup screen's object (chunk 2w 2w1).
+  `group` holds the group's rename (`GROUP-1`), typed in `case.ts` because no screen is handed it.
 - **The real runner** (`real-runner.test.ts`) builds the transport from the day page's object (pinned
   to `page.tsx`, member for member), `PROGRAM_ACTIONS` and `getDayPlan`, over a migrated PGlite
   seeded by `seedTestHousehold` (`packages/db/scripts/verify/test-database.ts`, built with
@@ -1092,11 +1094,11 @@ under its own CAT-3 heading).
   `gate.ts`), Clerk's `auth()` and `clerkIsConfigured`, Clerk's `getUser` (a verified primary
   address for each setup login, which `run` admits first with `admitForCase`), the session bypass
   (off), the limiter's check, today's date and `next/cache`. The household resolver, the DAL, the writers and the day's
-  resolver run for real. Its real-only members are `programs` and `programNamed` (a program's
-  public id by its name), `stored` (plain SQL on the ungated handle: every set row of an entry with
+  resolver run for real. Its real-only members are `group`, `programs` and
+  `programNamed` (a program's public id by its name), `stored` (plain SQL on the ungated handle: every set row of an entry with
   its set number, liveness, reps and quantities, and their stored origin columns; whether an entry is hidden at an exact token, and
-  why; a count of `entries` and `program_assignments`; a count of households, and the signed-in
-  login's admission as stored), `session` and `withNoDatabase` (a refusal
+  why; a count of `entries` and `program_assignments`; a count of households, the group's
+  stored name, and the signed-in login's admission as stored), `session` and `withNoDatabase` (a refusal
   run with the database cut away). A case may only start on the seeded world (`SEEDED_SOURCE`);
   any other `from` fails by name.
 - **The fake runner** (`fake-runner.test.ts`) builds it from the preview route's day fake over the
@@ -1117,7 +1119,9 @@ under its own CAT-3 heading).
   up its own preconditions and gives the same answer in any order. E1 and its controls are the one
   ordered scenario. The first writer PR that adds a case changing shared household, assignment or
   history state picks the strategy first (P19's three; an owed line in `owed.test.ts`). The setup
-  cases (2w1) change no shared state: each signs in as its own login, from its own admission.
+  cases (2w1) change no shared state: each signs in as its own login, from its own admission. The
+  rename cases (`GROUP-1`) change the seed household's name, which no other case reads; each starts
+  from the name it finds stored and leaves its own.
 - **The one edge into `packages/db/scripts`** is `real-runner.test.ts` onto
   `scripts/verify/test-database.ts`, pinned in `apps/web/test/program-imports.test.ts`, with what
   that module reaches held to the bootstrap and `packages/db/src`.
