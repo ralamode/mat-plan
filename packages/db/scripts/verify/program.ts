@@ -36,6 +36,7 @@ import {
   TRACKING_TYPE,
   WORKOUT_NAME_MAX,
   emptyWeek,
+  MONDAY_FIRST,
   WEEKDAYS,
   weekDaysSchema,
   SEED_PROFILE_4_PUBLIC_ID,
@@ -65,7 +66,7 @@ import {
   PENDING_PROGRAM_VIEW_FIXTURES,
 } from '@mat-plan/shared/program/fixtures/pending';
 import { scheduleKeys } from '@mat-plan/shared/program/schedule-rules';
-import { and, asc, eq, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
 
 import { factsOf } from '../../../shared/src/program/fixtures/build';
 import { stripComments } from '../../../shared/src/test-support/comments';
@@ -196,6 +197,8 @@ export async function verifyProgram(ctx: VerifyContext): Promise<void> {
   await verifyNewItemLocksTheHousehold();
   await verifyCopyWorkoutLocksTheSource();
   await verifySeedFixturesUseTheirLibrary();
+  // Chunk 2w 2w4's, last, so a patch to Put on or the program view still fails on its own proof first.
+  await verifyDatedPutOnAndDays(ctx);
 }
 
 /**
@@ -5039,9 +5042,9 @@ function translated<T>(fixture: T, ids: ReadonlyMap<string, string>): T {
 
 /**
  * A main program-page fixture as the read answers it today: translated, with each athlete's
- * `occurrences`, which a FAM-1 fixture does not carry (its world has no `g1`; chunk 2w 2w5). They come
- * from the contract's own `scheduleKeys` over the WORLD's facts. `seedViewWorld` logs nothing, so the
- * world counts here without its entries.
+ * `occurrences` and `days`, which a FAM-1 fixture does not carry (its world has no `g1`; chunk 2w 2w5
+ * and 2w4). They come from the contract's own `scheduleKeys` over the WORLD's facts. `seedViewWorld`
+ * logs nothing, so the world counts here without its entries.
  */
 function viewNow(view: ProgramView, world: World, ids: ReadonlyMap<string, string>): ProgramView {
   return translated(
@@ -5049,8 +5052,9 @@ function viewNow(view: ProgramView, world: World, ids: ReadonlyMap<string, strin
       ...view,
       athletes: view.athletes.map((a) => {
         const { id } = world.athletes.find((x) => fixtureIds.athlete(x.id) === a.profilePublicId)!;
-        const facts = factsOf({ ...world, entries: [] }, id);
-        return { ...a, occurrences: scheduleKeys(facts, world.today).occurrences };
+        const keys = scheduleKeys(factsOf({ ...world, entries: [] }, id), world.today);
+        const days = keys.days[view.programPublicId];
+        return { ...a, ...(days ? { days } : {}), occurrences: keys.occurrences };
       }),
     },
     ids,
@@ -5444,13 +5448,12 @@ async function verifyProgramReads({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<
 // ── Beta 1 G1 chunk 2w 2w5: what may be moved, per athlete, on the program page ────────────────────
 
 /**
- * **`occurrences` on the program page** (plan § 2w5): each pending view's world seeded, its moves and
- * weekday periods included, then the read deep-equals the fixture, less `athletes[].days` (2w4's).
- * The seeder logs nothing, so the fixture is rebuilt from the same world without its logged rows.
+ * **`occurrences` and `days` on the program page** (plan § 2w5, § 2w4): each pending view's world
+ * seeded, its moves and weekday periods included, then the read deep-equals the fixture. The seeder
+ * logs nothing, so the fixture is rebuilt from the same world without its logged rows.
  */
 async function verifyProgramMoves(): Promise<void> {
   type Pending = keyof typeof PENDING_PROGRAM_VIEW_FIXTURE_SOURCES;
-  const DAYS = ['athletes[].days'];
   for (const name of Object.keys(PENDING_PROGRAM_VIEW_FIXTURE_SOURCES) as Pending[]) {
     await rolledBack(async (tx) => {
       const { world: source, program } = PENDING_PROGRAM_VIEW_FIXTURE_SOURCES[name];
@@ -5509,22 +5512,24 @@ async function verifyProgramMoves(): Promise<void> {
         today: world.today,
         tz: VIEW_TZ,
       });
-      const expected = withoutPaths(programView(world, program), DAYS);
+      const expected = programView(world, program);
       assert.deepEqual(
         actual,
         translated(expected, ids),
         `G1 2w5: the program-view read, on the seeded moves, deep-equals pending ${name}`,
       );
-      // The calibration: logging aside, this IS the pending fixture.
+      // The calibration: logging aside, this IS the pending fixture. Logging today moves `days.from`
+      // to tomorrow (`changeDaysFrom`), so `days` is logging's too.
+      const LOGGING = ['athletes[].days', 'athletes[].occurrences'];
       assert.deepEqual(
-        withoutPaths(expected, ['athletes[].occurrences']),
-        withoutPaths(PENDING_PROGRAM_VIEW_FIXTURES[name], [...DAYS, 'athletes[].occurrences']),
+        withoutPaths(expected, LOGGING),
+        withoutPaths(PENDING_PROGRAM_VIEW_FIXTURES[name], LOGGING),
         `G1 2w5 calibration: ${name} differs from its fixture only by what logging starts`,
       );
     });
   }
   console.log(
-    '✓ G1 2w5: the program-view read deep-equals the pending views with seeded moves, less each athlete’s days',
+    '✓ G1 2w5, 2w4: the program-view read deep-equals the pending views with seeded moves and weekday periods, each athlete’s days included',
   );
 }
 
@@ -6015,5 +6020,97 @@ async function verifyTakeOff({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void>
   });
   console.log(
     '✓ FAM-1 6d-i: take off removes a start not begun or begun today with nothing logged, ends it otherwise, answers a replay the same, refuses without writing, and leaves the weekday rows live',
+  );
+}
+
+// ── Beta 1 chunk 2w 2w4: Put on dates the weekday rows; the program page says which days ────────────
+
+/**
+ * **Put on writes seven dated rows, and `athletes[].days` reads them** (plan § 2w4; spec K7). Each
+ * weekday row is in effect from the `from` Put on was given, open-ended. The program view's `days` is
+ * every weekday, Monday first, from today, or from the start day for an athlete who starts tomorrow
+ * (`changeDaysFrom`: today, never before `since`); absent for one with no weekday in effect.
+ */
+async function verifyDatedPutOnAndDays({ A_SCOPE }: VerifyContext): Promise<void> {
+  await rolledBack(async (tx) => {
+    const exec = asTx(tx);
+    const T = PUT_ON_TODAY;
+    const tomorrow = addDays(T, 1);
+    const program = await mustCreate(tx, A_SCOPE, 'Dated weekdays');
+    const today = await mustAddAthlete(tx, A_SCOPE, 'Dated From Today');
+    const later = await mustAddAthlete(tx, A_SCOPE, 'Dated From Tomorrow');
+    const none = await mustAddAthlete(tx, A_SCOPE, 'Dated No Days');
+    for (const [athlete, from] of [
+      [today, T],
+      [later, tomorrow],
+      [none, T],
+    ] as const) {
+      assert.deepEqual(
+        await putOn(
+          exec,
+          A_SCOPE,
+          draft({ programPublicId: program, profilePublicIds: [athlete], from }),
+          T,
+        ),
+        { ok: true },
+        `chunk 2w 2w4: the proof puts an athlete on from ${from}`,
+      );
+    }
+    const a = schema.programAssignments;
+    const w = schema.programAssignmentWeekdays;
+    const weekdaysOf = (athlete: string) =>
+      tx
+        .select({ weekday: w.weekday, from: w.effectiveFrom, to: w.effectiveTo })
+        .from(w)
+        .innerJoin(a, eq(a.id, w.assignmentId))
+        .innerJoin(schema.profiles, eq(schema.profiles.id, a.profileId))
+        .where(and(eq(schema.profiles.publicId, athlete), isNull(w.deletedAt)))
+        .orderBy(w.weekday);
+    for (const [athlete, from, when] of [
+      [today, T, 'today'],
+      [later, tomorrow, 'tomorrow'],
+    ] as const) {
+      assert.deepEqual(
+        await weekdaysOf(athlete),
+        WEEKDAYS.map((weekday) => ({ weekday, from, to: null })),
+        `chunk 2w 2w4: Put on from ${when} writes seven weekday rows, each in effect from that day, open-ended`,
+      );
+    }
+
+    // One athlete with no weekday in effect: their rows are taken away.
+    await tx
+      .update(w)
+      .set({ deletedAt: sql`now()` })
+      .where(
+        inArray(
+          w.assignmentId,
+          tx
+            .select({ id: a.id })
+            .from(a)
+            .innerJoin(schema.profiles, eq(schema.profiles.id, a.profileId))
+            .where(eq(schema.profiles.publicId, none)),
+        ),
+      );
+    const view = await readProgramView(exec, A_SCOPE, program, { today: T, tz: VIEW_TZ });
+    const daysOf = (athlete: string) =>
+      view?.athletes.find((x) => x.profilePublicId === athlete)?.days;
+    assert.deepEqual(
+      daysOf(today),
+      { weekdays: [...MONDAY_FIRST], from: T },
+      'chunk 2w 2w4: the program view gives an athlete on it today every weekday, Monday first, from today',
+    );
+    assert.deepEqual(
+      daysOf(later),
+      { weekdays: [...MONDAY_FIRST], from: tomorrow },
+      'chunk 2w 2w4: the program view gives an athlete who starts tomorrow every weekday, from the start day',
+    );
+    const noDays = view?.athletes.find((x) => x.profilePublicId === none);
+    assert.ok(
+      noDays && !('days' in noDays),
+      'chunk 2w 2w4: the program view leaves days out for an athlete with no weekday in effect',
+    );
+  });
+  console.log(
+    '✓ chunk 2w 2w4: Put on dates its seven weekday rows from the start day; the program view’s days are every weekday from today, or from a later start',
   );
 }
