@@ -128,7 +128,7 @@ one-letter-per-migration list governs, and those two would ship as four PRs.
 - **Each migration's SQL:**
   - a header with the why, the locks and the row counts;
   - `SET lock_timeout` and `SET statement_timeout = '60s'`, each followed by a breakpoint. The lock
-    timeout is `'5s'`, except `'2s'` for (a) (since its 2026-12-10 amendment), (f), (h)–(i), (j),
+    timeout is `'5s'`, except `'2s'` for (a) (since its 2026-12-10 amendment), (e) (2026-12-25), (f), (h)–(i), (j),
     (l)–(m) and `a13m` (13+ PR 3, added 2026-12-18), which lock a table a live read or a logging
     write uses;
   - Squawk's output pasted in the PR;
@@ -174,8 +174,8 @@ one-letter-per-migration list governs, and those two would ship as four PRs.
   `program-writers.md`. It may owe `erasure.md`. The one exception is (a)'s owed test, below.
 - **Each letter that adds a personal column** adds its line to `docs/privacy/data-inventory.md` §1a
   and O4's test. `no_copy` and the set columns are inventoried with the value origins, and
-  `used_client_id` with admissions. Each non-personal column goes in O4's named list, with its
-  reason.
+  `used_client_id` with admissions. A non-personal column goes in §1a too; O4's named
+  list takes only primary keys and structural foreign keys _(corrected 2026-12-25)_.
 
 _Amended 2026-12-18 (13+ PR 3's review): (e) is held for the alignment, so `a13m` (`0037`) goes
 before it; (e) now waits for `a13m` seen applied, and (f) for (e)._
@@ -611,10 +611,13 @@ CREATE UNIQUE INDEX uq_program_blocks_household_starter ON program_blocks (house
   maintainer's confirmation in chunk 2w; a slug is only its name.
 - **Locks:** `ACCESS EXCLUSIVE`, taken by the `ADD COLUMN` and held through the CHECK, the index build
   and the commit, on 6 rows. The index build's own `SHARE` adds nothing under it.
+  `lock_timeout` is 2 s, not the 5 s § The queue first gave (e), because the day page reads this table
+  _(amended 2026-12-25, when (e) was built)_.
 - **The `42703` window:** `program_blocks` gains a column, and the program writers' inserts name it.
   So it merges outside logging hours, as (a) does. **Merge checklist:** the promotion gate, as for
   (a).
-- **Inventory:** not personal, so it goes in O4's named list, with its reason.
+- **Inventory:** its line in `data-inventory.md` §1a, beside `slug` and `kind`. _(Corrected 2026-12-25:
+  this said O4's named list, but that list takes only primary keys and structural foreign keys.)_
 - **Proofs:** a second live copy is refused; a soft-deleted copy plus a new one is accepted; a NULL
   slug never collides; a slug outside `STARTER_SLUGS` is refused; `assertCheckCoversConst` pins the
   CHECK to the const.
@@ -863,7 +866,7 @@ while an earlier M1 cut comment is past its delete-by date with no deleted comme
 | (l)–(m) fails in `migrate.yml` on an overlap and blocks the queue                                   | M7 first. An overlap is the retryable case: a guarded correction fixes the rows, then the workflow is re-dispatched. An unavailable extension is the permanent case (§ The queue). An applied migration is never edited |
 | The extension can't be created by a migrator's role, and the pending batch fails                    | M2 on a Neon branch with that role, in production and preview. If it fails, (l)–(m) doesn't exist                                                                                                                       |
 | A migration from another queue lands between letters                                                | Only lane A writes migrations for Beta 1 (milestone). Each letter regenerates on top of `main`                                                                                                                          |
-| Lock waits on a table a live read or logging uses                                                   | Deploy windows; `lock_timeout` of 2 s for (a), (f), (h)–(i), (j), (l)–(m) and `a13m`, 5 s elsewhere, so a blocked DDL fails fast rather than queueing writes behind it                                                  |
+| Lock waits on a table a live read or logging uses                                                   | Deploy windows; `lock_timeout` of 2 s for (a), (e), (f), (h)–(i), (j), (l)–(m) and `a13m`, 5 s elsewhere, so a blocked DDL fails fast rather than queueing writes behind it                                             |
 | The build from a merge serves before its migration applies (`42703` on every insert into the table) | Windows for (a), (b) and (e); M10 confirms the apply; if it fails, roll Vercel back and re-dispatch (§ The queue)                                                                                                       |
 | (a) or (j) deadlocks against a writer                                                               | Both lock `entry_sets` before `entry_set_quantities` ((a) takes `entries` first), the writers' order, stated in each header                                                                                             |
 
