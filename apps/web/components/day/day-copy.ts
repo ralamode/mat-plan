@@ -153,7 +153,8 @@ export const DAY_COPY = {
   addExtra: '+ Add an extra',
   /**
    * P4 (and P35): the old day's line names the workout that left it, and the new day's line says
-   * where it came from; each adds the reason only when one was given. `day` is `formatDayShort`'s;
+   * where it came from; each adds the reason only when one was given. `day` is `dayOnPage`'s (the
+   * year when the page's heading has one; its unbroken form for `goTo`);
    * `reason` is the reason as shown. `program` is given on a day the athlete is on two or more
    * programs, as the card's heading names it then (chunk 3a L1-3; the prototype's `day.movedAway`).
    */

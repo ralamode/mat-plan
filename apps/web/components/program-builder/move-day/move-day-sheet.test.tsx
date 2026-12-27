@@ -32,6 +32,7 @@ import { BUILDER_COPY } from '../builder-text';
 import {
   alreadyHasText,
   alreadyMovedText,
+  onlyThisText,
   atTheBottomText,
   backOnText,
   hereNowText,
@@ -227,6 +228,7 @@ describe('Move day, over the preview fake (BETA1-G1 P2a)', () => {
     const calls = fakePage();
     open();
     pickWhich(TODAY, 'Heavy B');
+    expect(within(dialog()).getByText(onlyThisText(TODAY, TODAY, NAME, 'Heavy B'))).toBeTruthy();
     expect(within(moveTo()).getByText(hereNowText('Heavy B'), { exact: false })).toBeTruthy();
     pickTo(TOMORROW);
     expect(action().textContent).toBe(moveActionText(moveDaySaid(TOMORROW, TODAY)));
