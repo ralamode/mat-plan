@@ -3,6 +3,7 @@ import {
   copyName,
   MAX_DAY_SLOTS,
   MONDAY_FIRST,
+  PROGRAM_NAME_MAX,
   PROGRAM_REFUSAL,
   SLOT_LABEL_SUGGESTIONS,
   WORKOUT_NAME_MAX,
@@ -30,9 +31,11 @@ import {
   copyToLabel,
   dayFullLabel,
   doubleText,
+  putOnInsteadText,
   targetPeopleText,
   thisProgramOption,
 } from './builder-text';
+import { NAME_WRAP_CLASS } from '@/lib/constants';
 import { weekdayName } from '@/lib/date';
 import { ProgramScreen } from './program-screen';
 
@@ -601,5 +604,25 @@ describe('Copy to a program (FAM-1 10b)', () => {
       screen.getByRole('button', { name: copyToLabel('Heavy A') }),
     );
     expect(all.copyWorkout).not.toHaveBeenCalled();
+  });
+
+  it('the Put on hint shows for another program only, and a long program name wraps in it', () => {
+    // One unbroken token at the name limit: without the wrap class it measured 554px in a 328px
+    // column at 360px. jsdom has no layout, so the class is what this can see.
+    const long = { ...familyProgram, name: 'W'.repeat(PROGRAM_NAME_MAX) };
+    const hint = () => within(dialog()).queryByText(putOnInsteadText(long.name));
+    page({ putOn: vi.fn() }, long);
+    openCopy();
+    expect(hint()).toBeNull();
+    fireEvent.change(to(), { target: { value: adultsOwn!.programPublicId } });
+    expect(hint()!.className).toContain(NAME_WRAP_CLASS);
+    fireEvent.change(to(), { target: { value: long.programPublicId } });
+    expect(hint()).toBeNull();
+    cleanup();
+    // Without Put on there is nothing to point at.
+    page({}, long);
+    openCopy();
+    fireEvent.change(to(), { target: { value: adultsOwn!.programPublicId } });
+    expect(hint()).toBeNull();
   });
 });
