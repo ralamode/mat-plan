@@ -48,8 +48,11 @@ type Line = {
   /** Bumped each time the line should take focus. */
   focus: number;
   moved: Moved | null;
-  /** Replaces the move's sentence once set; Move back is then gone. */
-  said: string | null;
+  /**
+   * Replaces the move's sentence once set; Move back is then gone. Said again each render, so a line
+   * left open past midnight never calls yesterday "today".
+   */
+  said: ((today: string) => string) | null;
   /** Move back's one attempt: a retry resends it. */
   clientId: string;
   pending: boolean;
@@ -154,7 +157,7 @@ export function useMoveToast({
         setLine((was) => ({
           focus: (was?.focus ?? 0) + 1,
           moved,
-          said: stale ? sheetLine : null,
+          said: stale ? () => sheetLine : null,
           clientId: newId(),
           pending: false,
           failed: false,
@@ -191,9 +194,13 @@ export function useMoveToast({
       if (shownMoved.current === moved) announce(DAY_COPY.moveLine.failed);
       return;
     }
-    const said = result.ok
-      ? DAY_COPY.moveLine.back(moved.workout, result.toDay, today)
-      : REFUSED[result.reason](moved, today);
+    const answer = result;
+    const said = (now: string) => {
+      if (!answer.ok) return REFUSED[answer.reason](moved, now);
+      // Nothing to do: another phone or tab moved it back first.
+      const back = answer.fromDay === answer.toDay ? 'backElsewhere' : 'back';
+      return DAY_COPY.moveLine[back](moved.workout, answer.toDay, now);
+    };
     setLine((was) =>
       was && was.moved === moved
         ? { ...was, focus: was.focus + 1, said, pending: false, failed: false }
@@ -210,7 +217,7 @@ export function useMoveToast({
     moved && line.said === null ? moveBackDay(moved.input, moved, today, reReadMoves(plan)) : null;
   const backDay = readOnly ? null : offer;
   let text: string;
-  if (line.said !== null) text = line.said;
+  if (line.said !== null) text = line.said(today);
   else if (!moved) text = '';
   // A dropped Move back whose offer a later re-read withdrew (it may have landed): no "try again".
   else if (line.failed) text = offer ? DAY_COPY.moveLine.failed : DAY_COPY.moveLine.unconfirmed;

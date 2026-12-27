@@ -53,7 +53,8 @@ import { WorkoutOccurrenceContext } from './workout-occurrence';
  * workout's bare name in both states (its label is the name's own span).
  *
  * **A moved workout** (Beta 1 P4; chunk 3a L1-3): one moved onto this day reads "Moved here from
- * Wed, Dec 2" under its name, a `<p>` outside the `<h3>` (whose `aria-label` would silence it) that
+ * Wed, Dec 2" under its name (its own day, never a chained move's middle day, whose page lists
+ * nothing about it; the program page says the same), a `<p>` outside the `<h3>` (whose `aria-label` would silence it) that
  * describes the region. **The Move day line** (crossing 1): when the page hands a `moveControl`
  * and the workout has a live id, the card renders it on its own line above the items, inside
  * `WorkoutOccurrenceContext`. Once the workout is started (a row logged or un-ticked, a ✓ in
@@ -126,7 +127,7 @@ export const WorkoutCard = memo(function WorkoutCard({
   const started = useStarted(workout, stored, saving);
   const movedHereId = `${headingId}-moved`;
   const movedHere = workout.moved
-    ? DAY_COPY.movedHere(formatDayShort(workout.moved.fromDay))
+    ? DAY_COPY.movedHere(formatDayShort(workout.moved.firstDueDay))
     : null;
   const moveLine =
     moveControl !== undefined && workout.workoutPublicId !== null ? (
