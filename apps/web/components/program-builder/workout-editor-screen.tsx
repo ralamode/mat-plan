@@ -190,7 +190,7 @@ export function WorkoutEditorScreen({
   const { begin, isCurrent } = useAttempt();
 
   // ── The weights a save asked about (P8) ─────────────────────────────────────────────────────────
-  /** The notes on screen: open ones ask, a fixed one only describes its field. */
+  /** The notes on screen: open ones ask; a fixed one describes its field, and counts in the bar when none is open. */
   const [notes, setNotes] = useState<WeightNote[]>([]);
   /** The weights kept: every Save sends them, `[]` before any. */
   const [kept, setKept] = useState<KeptWeight[]>([]);

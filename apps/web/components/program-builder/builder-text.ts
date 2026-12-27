@@ -879,10 +879,10 @@ export const keepWeightText = (value: number, unit: Unit) =>
 export const forItemLabel = (visible: string, item: string) => `${visible} for ${item}`;
 
 /** The save bar while notes are open, or Fixed with the number untouched: "Not saved yet. 2 weights to check." */
-export const weightsToCheckText = (open: number) =>
-  plural(open, {
+export const weightsToCheckText = (count: number) =>
+  plural(count, {
     one: 'Not saved yet. 1 weight to check.',
-    other: `Not saved yet. ${open} weights to check.`,
+    other: `Not saved yet. ${count} weights to check.`,
   });
 
 /** "Athlete One and Athlete Two haven’t started yet." Someone kept on from today is not named. */
