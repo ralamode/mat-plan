@@ -30,13 +30,12 @@ describe("Next.js's own telemetry", () => {
     // On CI, Next reads the saved on/off setting from the working folder and keeps the rest in the
     // build folder, never the home folder, where this machine's own `next telemetry` setting would
     // decide the answer. `isOn` points both at one temporary folder.
-    vi.stubEnv('CI', 'true');
+    process.env.CI = 'true';
     // A shell or CI job that already sets it would hide a config that no longer does.
     delete process.env[OPT_OUT];
   });
 
   afterEach(() => {
-    vi.unstubAllEnvs();
     for (const name of Object.keys(process.env)) if (!(name in before)) delete process.env[name];
     Object.assign(process.env, before);
     rmSync(buildDir, { recursive: true, force: true });
@@ -61,5 +60,6 @@ describe("Next.js's own telemetry", () => {
 
     expect(process.env[OPT_OUT]).toBe('1');
     expect(isOn()).toBe(false);
-  });
+    // The first load of Next's compiler after an install took up to 4.7s here; later ones, 0.3s.
+  }, 30_000);
 });
