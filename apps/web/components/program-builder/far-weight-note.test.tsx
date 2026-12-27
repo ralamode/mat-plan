@@ -411,20 +411,55 @@ describe('🔴 a far prescribed weight asks before it is saved (chunk 9 plan P8)
     expect(line()).toBe(weightsToCheckText(2));
   });
 
-  it('the first note’s top rests at the screen’s, so its words are read first', async () => {
+  it.each([
+    // The heading to the note's foot fits above the bar: as little scroll as shows both.
+    ['heading above the screen', { heading: -180, note: [8, 242], bar: 627 }, -188],
+    ['note under the bar', { heading: 300, note: [350, 700], bar: 627 }, 81],
+    ['both already in view: no scroll', { heading: 100, note: [150, 400], bar: 627 }, null],
+    // Taller than the room (200% text): the note's own top, as before.
+    ['too tall to show both', { heading: -712, note: [100, 888], bar: 401 }, 92],
+  ])(
+    'the answered Save rests the first note with its heading when both fit: %s',
+    async (_, at, by) => {
+      const scrollBy = vi.mocked(window.scrollBy);
+      let answer!: (result: SaveWorkoutResult) => void;
+      open([new Promise<SaveWorkoutResult>((resolve) => (answer = resolve))]);
+      save();
+      const heading = cardOf(BENCH).querySelector('h3')!;
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        if (this === heading) return { top: at.heading, bottom: at.heading + 24 } as DOMRect;
+        if (this.classList.contains('sticky'))
+          return { top: at.bar, bottom: at.bar + 100 } as DOMRect;
+        // The note, and anything else measured.
+        return { top: at.note[0], bottom: at.note[1] } as DOMRect;
+      });
+      scrollBy.mockClear();
+      answer(CHECK);
+      await waitFor(() => expect(line()).toBe(weightsToCheckText(2)));
+      expect(document.activeElement).toBe(noteOn(BENCH));
+      expect(scrollBy.mock.calls).toEqual(by === null ? [] : [[0, by]]);
+    },
+  );
+
+  it('Save with a note open goes back to it with its heading, as the answered Save', async () => {
+    open();
+    await asked();
+    pass();
+    const heading = cardOf(BENCH).querySelector('h3')!;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this === heading) return { top: -180, bottom: -156 } as DOMRect;
+      if (this.classList.contains('sticky')) return { top: 627, bottom: 727 } as DOMRect;
+      return { top: 8, bottom: 242 } as DOMRect;
+    });
     const scrollBy = vi.mocked(window.scrollBy);
-    let answer!: (result: SaveWorkoutResult) => void;
-    open([new Promise<SaveWorkoutResult>((resolve) => (answer = resolve))]);
-    save();
-    // Every element measured from here on: a note near the screen's foot.
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
-      top: 580,
-      bottom: 700,
-    } as DOMRect);
     scrollBy.mockClear();
-    answer(CHECK);
-    await waitFor(() => expect(line()).toBe(weightsToCheckText(2)));
-    expect(scrollBy).toHaveBeenLastCalledWith(0, 572);
+    save();
+    expect(document.activeElement).toBe(noteOn(BENCH));
+    expect(scrollBy.mock.calls).toEqual([[0, -188]]);
   });
 
   it('Fix scrolls its weight field clear of the save bar as it measures', async () => {
@@ -481,8 +516,28 @@ describe('where the page rests after a Keep', () => {
     expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
   });
 
-  it('a key has no height on screen: the next note’s top, and no more', async () => {
-    expect(await keepAt({ detail: 0, clientY: 300 })).toEqual([[0, 272]]);
+  it('a key has no height on screen: the next note with its heading, and no more', async () => {
+    // Heading and note are one box here (280 to 324), clear of the bar's 272: down by 324 − 272.
+    expect(await keepAt({ detail: 0, clientY: 300 })).toEqual([[0, 52]]);
+  });
+
+  it('a tap starts from the next note’s top even where its heading would fit', async () => {
+    open();
+    await asked();
+    pass();
+    const heading = cardOf(GOBLET).querySelector('h3')!;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this === heading) return { top: -180, bottom: -156 } as DOMRect;
+      if (this.classList.contains('sticky')) return { top: 627, bottom: 727 } as DOMRect;
+      return { top: 280, bottom: 324 } as DOMRect;
+    });
+    const scrollBy = vi.mocked(window.scrollBy);
+    scrollBy.mockClear();
+    fireEvent.click(keepOn(BENCH), { detail: 1, clientY: 300 });
+    // The note's top to the screen's (280 − 8), never the heading's (−180 − 8).
+    expect(scrollBy.mock.calls[0]).toEqual([0, 272]);
   });
 });
 
