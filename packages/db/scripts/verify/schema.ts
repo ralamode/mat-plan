@@ -3649,14 +3649,15 @@ async function verifyChunk1b({ A_SCOPE }: VerifyContext): Promise<void> {
     const affected = async () =>
       ((await tx.execute(backfill)) as unknown as { affectedRows?: number }).affectedRows;
     const firstRun = await affected();
-    assert.ok(
-      (firstRun ?? 0) >= 4,
-      `chunk 1 (b): the first backfill run updates the four NULL probe rows at least (got ${firstRun})`,
-    );
     const after = await datesOf();
     for (const [what, id, expected] of cases) {
       assert.equal(after.get(id), expected, `chunk 1 (b): the backfill ${what}`);
     }
+    // After the cases: a backfill that skips one case fails on that case by name, not on this count.
+    assert.ok(
+      (firstRun ?? 0) >= 4,
+      `chunk 1 (b): the first backfill run updates the four NULL probe rows at least (got ${firstRun})`,
+    );
     assert.equal(
       [...after.values()].filter((d) => d === null).length,
       0,
