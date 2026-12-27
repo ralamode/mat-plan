@@ -5,6 +5,7 @@ import { usePathname } from 'next/navigation';
 
 import {
   FOOTER_COPY,
+  opensInNewTab,
   PAGE_GUTTER_CLASS,
   PAGE_MEASURE_CLASS,
   PRIVACY_PATH,
@@ -56,8 +57,15 @@ import { cn } from '@/lib/utils';
  * room to spare. `flex-wrap` + `gap-y-1` is for 200% zoom (≈164px effective), where the row stacks
  * instead of overflowing. `min-h-11` on each link is the gate's pattern, and the footer sits OUTSIDE
  * `<main>`, so the a11y spec's `expectLinkTapTargets` counts are untouched.
+ *
+ * `privacyInNewTab`: the notice opens in a new tab and says so, for a page where leaving loses what
+ * was typed (household setup). By the same arithmetic the longer label is ~233px, so the row is ~311px
+ * of the 328: still one line at 360px, only just, and `flex-wrap` stacks it on anything narrower.
  */
-export function SiteFooter({ inShell = false }: { inShell?: boolean } = {}) {
+export function SiteFooter({
+  inShell = false,
+  privacyInNewTab = false,
+}: { inShell?: boolean; privacyInNewTab?: boolean } = {}) {
   const pathname = usePathname();
   // ✅ **The `/sign-in` suppression is GONE at `UI-5`, and `usePathname()` is still here.** The
   // suppression existed because the ROOT LAYOUT rendered this footer on every route, including the
@@ -73,8 +81,15 @@ export function SiteFooter({ inShell = false }: { inShell?: boolean } = {}) {
 
   const items = [
     { href: '/', label: FOOTER_COPY.home },
-    { href: PRIVACY_PATH, label: FOOTER_COPY.privacy },
-  ] as const;
+    privacyInNewTab
+      ? {
+          href: PRIVACY_PATH,
+          label: opensInNewTab(FOOTER_COPY.privacy),
+          target: '_blank',
+          rel: 'noopener',
+        }
+      : { href: PRIVACY_PATH, label: FOOTER_COPY.privacy },
+  ];
 
   return (
     <footer
@@ -94,16 +109,16 @@ export function SiteFooter({ inShell = false }: { inShell?: boolean } = {}) {
           centred card. On a phone the box IS the viewport, so left is simply left, and it keeps the
           links on the thumb side with the rest of the app's text. */}
       <ul className="flex flex-wrap justify-start gap-x-4 gap-y-1 sm:justify-center">
-        {items.map((item) => (
-          <li key={item.href}>
+        {items.map(({ label, ...link }) => (
+          <li key={link.href}>
             <Link
-              href={item.href}
+              {...link}
               className={QUIET_LINK_CLASS}
               // `usePathname()`, so this is correct after a client-side navigation too — which the
               // forwarded header was not. See the docblock.
-              aria-current={pathname === item.href ? 'page' : undefined}
+              aria-current={pathname === link.href ? 'page' : undefined}
             >
-              {item.label}
+              {label}
             </Link>
           </li>
         ))}
