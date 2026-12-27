@@ -1138,7 +1138,7 @@ file; this is where to find it.
   names or that its writer PR flips (chunk 2a: `amended-replay` for RG37, `copied-fill` for RG07 and
   RG20); nothing else changes the file. Chunk 2b flipped `stored-value-origins` and `unticked-read`
   with RG08 and RG11, beside the L5 contract case
-  `untick-reload-retick`; chunk 2c flipped `copied-fill` with RG07 and RG20; chunk 2w's 2w1 flipped `setup` with RG10 and RG48. The real runner fails an `RG` case whose steps never call its action. An
+  `untick-reload-retick`; chunk 2c flipped `copied-fill` with RG07 and RG20; chunk 2w's 2w1 flipped `setup` with RG10 and RG48, and its 2w7 `amended-replay` with RG37. The real runner fails an `RG` case whose steps never call its action. An
   `RG` case's file is its id in lower case (`rg08.ts` holds RG08; file names are kebab-case), held
   by `fake-runner.test.ts`'s case-file check with its controls (chunk 2 plan D9). A component or
   correction entry is its owner's test, titled with the id.
