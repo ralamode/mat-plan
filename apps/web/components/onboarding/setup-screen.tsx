@@ -177,9 +177,9 @@ function revealMessage(
  *   whichever send landed, so every unanswered name but the one in the box is listed. The line under
  *   the field points to it for as long as it is there, whoever is typing: a phone's keyboard can
  *   cover the message, and Enter sends without passing it. Read out once after each failure, by the
- *   edit that brings it up. A typed `retry` made no group, and
- *   says nothing about an earlier send, so it neither adds a name nor clears one. A refusal here
- *   clears the failure but not this, because the risk outlives it.
+ *   edit that brings it up. A typed `retry` made no group and says nothing about an earlier send, so
+ *   it neither adds a name nor clears one. A refusal here clears the failure but not this, because the
+ *   risk outlives it.
  * - **A tab left open across a deploy** sends an action id the new build does not know, so every
  *   retry fails the same way. Next names that error, and the message then says the page is out of
  *   date, with a Reload. Never a load by itself: it clears the name and the tick, so the message says
