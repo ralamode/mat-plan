@@ -2977,15 +2977,36 @@ async function verifyDatedWeekdays(): Promise<void> {
     // effect on it; X and after follow the new rows. Every open row closes and each kept weekday
     // reopens from X, so a kept weekday's two periods meet at X. Change days itself will write less:
     // it closes and opens only the weekdays that change (`decideChangeDays`).
-    // 🔴 Both Fridays are read from one today, the Friday after the change: read as its own today, the
-    // first Friday could not tell "due on the day" from "due today".
+    // 🔴 The first Friday is also read from the Friday after the change: read as its own today, it could
+    // not tell "due on the day" from "due today". By then it is closed and shows only what was logged,
+    // so one set of w1 is logged on it; the workout stays due (`scheduled`) rather than one that left.
     await inSavepoint(tx, async (sp) => {
       const NEXT_FRIDAY = addDays(FRIDAY, 7);
-      const fridayBefore = await read(sp, FRIDAY, NEXT_FRIDAY);
+      const fridayBefore = await read(sp, FRIDAY);
+      const w1 = (await resolve(sp, H, 'dated', FRIDAY, FRIDAY)).workouts.find(
+        (x) => x.workoutPublicId === workoutIds(['w1'])[0],
+      )!;
+      expectOk(
+        await logRow(asDb(sp), {
+          scope: H.scope,
+          today: FRIDAY,
+          activityTypeId,
+          write: {
+            clientId: newId(),
+            profilePublicId: athlete.publicId,
+            day: FRIDAY,
+            workoutPublicId: w1.workoutPublicId!,
+            prescriptionPublicId: w1.items[0].prescriptionPublicId!,
+            set: 1,
+            values: { quantities: [] },
+          },
+        }),
+        'chunk 2w 2w4: the proof logs a set of w1 on the Friday',
+      );
       assert.deepEqual(
-        fridayBefore,
-        listed(FRIDAY_LIST),
-        'chunk 2w 2w4 calibration: a week later, last Friday still lists Friday’s workouts',
+        await read(sp, FRIDAY, NEXT_FRIDAY),
+        listed(['w1']),
+        'chunk 2w 2w4 calibration: a week later, last Friday lists the workout logged on it, still due that day',
       );
       // An ended row beside an open one of the same weekday is legal once migration (h) replaces this
       // unique key with one that holds `effective_from`; dropped here as (h) will, as `seedWeekdays`
@@ -3003,9 +3024,14 @@ async function verifyDatedWeekdays(): Promise<void> {
         })),
       );
       assert.deepEqual(
-        await read(sp, FRIDAY, NEXT_FRIDAY),
+        await read(sp, FRIDAY),
         fridayBefore,
         'chunk 2w 2w4: a past day’s list is unchanged after a later dated row (P1): the Friday before the change still lists Friday’s workouts',
+      );
+      assert.deepEqual(
+        await read(sp, FRIDAY, NEXT_FRIDAY),
+        listed(['w1']),
+        'chunk 2w 2w4: read from a Friday after the change, the logged workout on the Friday before it is still due that day',
       );
       assert.deepEqual(
         await read(sp, SATURDAY),
