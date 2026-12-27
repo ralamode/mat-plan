@@ -26,7 +26,12 @@ import {
 } from '@/lib/constants';
 
 import { INITIAL_ACTION_STATE, type ActionState } from '../action-state';
-import { useArrivalFocus, useWarningEditedAway } from '../use-arrival-focus';
+import {
+  nameStillRefused,
+  useArrivalFocus,
+  useNameErrors,
+  useWarningEditedAway,
+} from '../use-arrival-focus';
 
 const NAME_INPUT_ID = 'athlete-name';
 
@@ -180,8 +185,9 @@ export function RenameForm({
     kind === duplicate.match.kind,
   );
 
-  const nameErrors = state.fieldErrors?.name;
-  const invalid = (nameErrors?.length ?? 0) > 0;
+  // Goes as soon as the name is corrected, not at the next save.
+  const nameErrors = useNameErrors(state, name);
+  const invalid = nameErrors !== null;
 
   // Below `duplicate`, `stale` and `invalid`: the spoken line lasts only while one of them, or the
   // page-level refusal, is on screen (`useArrivalFocus`'s `reasonShown`).
@@ -245,6 +251,9 @@ export function RenameForm({
     // arrives (the envelope carries no `duplicate`), so there is nothing to return to and focus
     // would sit on `<body>`.
     const which = refusalFocusTarget(state);
+    // The name was corrected while the answer was on its way: its error is not shown, so there is
+    // nothing to focus or point at.
+    if (which === 'name' && !nameStillRefused(state, nameRef.current?.value ?? '')) return;
     const target =
       which === 'stale'
         ? staleRef.current
@@ -348,9 +357,9 @@ export function RenameForm({
         />
         {/* `role="alert"`, not the Announcer: a refusal is something the parent must act on before
             the form will save, which is the one case allowed to interrupt. */}
-        {invalid ? (
+        {nameErrors ? (
           <p id={NAME_ERROR_ID} role="alert" className="text-destructive text-sm">
-            {nameErrors!.join(' ')}
+            {nameErrors.join(' ')}
           </p>
         ) : null}
       </div>

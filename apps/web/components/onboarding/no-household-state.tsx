@@ -1,6 +1,14 @@
-import { APP_HOME_PATH, INLINE_LINK_CLASS } from '@/lib/constants';
+import { NOTICE_CONTACT_ID } from '@/app/privacy/notice-article';
+import { APP_HOME_PATH, INLINE_LINK_CLASS, PRIVACY_PATH } from '@/lib/constants';
 
 import { NO_HOUSEHOLD_COPY } from './onboarding-copy';
+
+/**
+ * The full stop after the notice link, kept on its line: `INLINE_LINK_CLASS` is `inline-flex`, and a
+ * line may break after an inline-flex box, which would start a line with "." at some widths.
+ */
+const nextStop = NO_HOUSEHOLD_COPY.nextAfter.slice(0, 1);
+const nextRest = NO_HOUSEHOLD_COPY.nextAfter.slice(1);
 
 /**
  * "This account has no household" (AUTH-1 1c-2) — the state `PickerEmptyState` must stop absorbing.
@@ -63,7 +71,17 @@ export function NoHouseholdState() {
         </a>
       </p>
       <p>{NO_HOUSEHOLD_COPY.wrongAccount}</p>
-      <p>{NO_HOUSEHOLD_COPY.next}</p>
+      <p>
+        {NO_HOUSEHOLD_COPY.nextBefore}
+        {/* Same tab: nothing on this screen is lost by leaving it. */}
+        <span className="whitespace-nowrap">
+          <a href={`${PRIVACY_PATH}#${NOTICE_CONTACT_ID}`} className={INLINE_LINK_CLASS}>
+            {NO_HOUSEHOLD_COPY.nextLink}
+          </a>
+          {nextStop}
+        </span>
+        {nextRest}
+      </p>
     </div>
   );
 }
