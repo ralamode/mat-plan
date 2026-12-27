@@ -14,14 +14,15 @@ import { cn } from '@/lib/utils';
  * V1-9b B2-prep for Clear this day.
  *
  * - **`variant`** styles the action: `'destructive'` for an action that removes something. It stays
- *   `type="submit"` either way, so Enter in a field and the button still send the same form
- *   (the Copy dialog handles Enter itself, and only its label's sends).
+ *   `type="submit"` either way, so Enter in a field and the button still send the same form.
+ *   Two callers handle Enter themselves: in the Copy dialog only the label's sends, and in Clear this
+ *   day none does.
  * - **`cancel`** is Cancel's label, `AMEND_COPY.cancel` ("Cancel") unless a caller names it.
  *
  * - **The message is seen and heard**: a visible `Announcer`, mounted empty so a change is read,
  *   tied to the action with `aria-describedby`. The Sheet's own `status` is screen-reader only.
  * - **The action submits the form in the body** (`form=`): the Sheet renders its footer outside
- *   `children`, so Enter in a field and the button send the same form, with the exception above.
+ *   `children`, so Enter in a field and the button send the same form, with the two exceptions above.
  * - **Inactive is `aria-disabled`**, reachable, and a tap says why through `message`.
  * - **Narrow columns stack**: below 20rem (a container query) the action sits above Cancel, so
  *   neither clips at 200% zoom on a phone; at 100% on a 360px phone they stay side by side.
