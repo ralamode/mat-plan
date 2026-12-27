@@ -471,6 +471,8 @@ flowchart TD
       replay by `used_client_id` among the caller's memberships, then any membership) before it
       reads the adult's verified primary address from Clerk, outside any transaction; the `User`
       never leaves `projectClerkUser`.
+    - **An unknown key in the body is dropped by the parse, not refused**, so an email or a
+      household id sent there is never read.
     - **One predicate** (`queries/setup/admission.ts`, D8): the screen resolver and the writer's
       consuming `UPDATE` both ask `isEligibleCreateAdmission`; a join admission fails it (RG48).
     - **`/p` is where setup is served, and the action's one importer** (2w3): no household and

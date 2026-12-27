@@ -26,7 +26,8 @@ import { setupHouseholdForCaller } from '@/lib/dal/setup/setup';
  *    `not_found` and `retry`.
  * 3. `setupHouseholdSchema`: exactly a `clientId`, a name and the version of the 13+ statement the
  *    adult ticked. No email and no household id: the email is read from Clerk by the DAL, never
- *    from the request. Anything else is `invalid`, a missing or unlisted version included.
+ *    from the request. A value that fails is `invalid`, a missing or unlisted version included. An
+ *    unknown key is dropped by the parse, so an email or household id in the body is never read.
  * 4. One DAL call (`lib/dal/setup/setup.ts`), which answers a member or a replay with no Clerk
  *    call and reads the verified primary address for everyone else.
  * 5. A writer word (`SETUP_REFUSALS`) leaves as its public word (`publicSetupRefusal`: every
