@@ -1,5 +1,6 @@
 import { addDays, isMinuteOfDay, isoDaySchema, localWeekday } from '@mat-plan/shared';
 
+import { needsYear } from './entries/last-time';
 import { APP_LOCALE } from './i18n/locale';
 import { localDateParts } from './local-day';
 
@@ -107,10 +108,10 @@ export function localWeekStartIso(day: string): string {
 
 /**
  * A day in a sentence, as the day page's date line names it: `today`, or `on Tue, Nov 10`
- * (`formatDayShort`). Shared by every "… today / on <day>" line, so they cannot drift.
+ * (`pastDayShort`, so with its year from 300 days back). Shared by every "… today / on <day>" line, so they cannot drift.
  */
 export function onDayText(day: string, today: string): string {
-  return day === today ? 'today' : `on ${formatDayShort(day)}`;
+  return day === today ? 'today' : `on ${pastDayShort(day, today)}`;
 }
 
 export const TODAY_SAID = 'today';
@@ -191,6 +192,18 @@ export function formatDayLong(iso: string): string {
  * tile, the Put-on dialog) never splits the date across two lines (15 PR 3's UX review).
  */
 export const unbrokenDay = (day: string) => formatDayShort(day).replace(/ /g, '\u00a0');
+
+/** ", 2025" for a day about a year or more before `today` (`needsYear`), else nothing. */
+const yearAfter = (day: string, today: string) =>
+  needsYear(today, day) ? `, ${day.slice(0, 4)}` : '';
+
+/** `formatDayShort` for a day that may be long past: "Sun, Nov 9", or "Sun, Nov 9, 2025". */
+export const pastDayShort = (day: string, today: string): string =>
+  `${formatDayShort(day)}${yearAfter(day, today)}`;
+
+/** `unbrokenDay` with `pastDayShort`'s year, after an ordinary space: the line may break there. */
+export const unbrokenPastDay = (day: string, today: string): string =>
+  `${unbrokenDay(day)}${yearAfter(day, today)}`;
 
 /**
  * An athlete's last day, the one rule for "Who's on it" and the Put-on dialog: "last day today" when
