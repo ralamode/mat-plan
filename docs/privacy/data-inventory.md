@@ -1016,10 +1016,12 @@ household, and exported in the month's strength log with no workout name. Each o
 the origin `typed`, so extras are a third writer of origins beside the ✓ and Change. **A removed
 extra is hidden, not erased:** it can be put back only while its day is today or yesterday, is left
 out of the export, and is kept until the athlete or the household is erased. Unlike an un-ticked
-row, it is never reused, so each Remove leaves one more hidden row. Written by nothing until the
-second PR of 2w8 puts the control on the day page. **That PR owes the notice a re-read:** its two
-sentences on how a number was entered speak only of a program's sets, and its account of what
-hiding does names no Remove.
+row, it is never reused, so each Remove leaves one more hidden row. The day page's
+"Add an extra" and Remove write them, for any member of the household. The items to pick from come
+from a read of their own, `GET /programs/items`: the household's own items and the library, the list
+the builder's picker already shows the same members, never cached and nothing logged. **The notice
+owes extras a sentence:** its two on how a number was entered speak only of a program's sets, and its
+account of what hiding does names no Remove (board `feat-extras-3`).
 
 ### 1b. Reference data (no personal content)
 

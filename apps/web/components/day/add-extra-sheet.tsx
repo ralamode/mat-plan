@@ -12,6 +12,7 @@ import { flushSync } from 'react-dom';
 
 import { MovementPicker, type MovementPickerProps } from '@/components/movements/movement-picker';
 import { Button } from '@/components/ui/button';
+import { PENDING_CLASS } from '@/components/ui/pending-class';
 import { FieldLabel } from '@/components/ui/field-label';
 import { Sheet } from '@/components/ui/sheet';
 import { SheetFormFooter } from '@/components/ui/sheet-form-footer';
@@ -22,15 +23,18 @@ import { formatDayShort } from '@/lib/date';
 import type { MovementOptionDTO, MovementPickerData } from '@/lib/movements/movement-option';
 import { cn } from '@/lib/utils';
 
-import { DAY_COPY, EXTRA_COPY, extraRefusalCopy } from './day-copy';
+import { DAY_COPY, EXTRA_COPY, extraNotDone, extraRefusalCopy, type RefusalCopy } from './day-copy';
 import { useDay } from './day-context';
 import {
   EMPTY_EXTRA,
   extraFields,
+  fieldsHint,
+  plainOnlyText,
   readExtra,
   type ExtraField,
   type ExtraText,
 } from './extra-values';
+import { settle } from './use-extras';
 
 /** The details sheet's stable name (`Sheet`'s `id`, kept in `history.state`). */
 const SHEET_ID = 'add-extra';
@@ -52,6 +56,8 @@ export type Added = {
   name: string;
   result: Extract<ExtraResult, { ok: true }>;
   trackingType: DayExtra['trackingType'];
+  /** The sheet was closed before the answer: focus is the person's, not the section's to move. */
+  away: boolean;
 };
 
 /**
@@ -65,11 +71,15 @@ export type Added = {
  * picker closes on a pick, and the details sheet opens only once the picker's history entry is gone
  * (`afterSheetEntry`); "Change item" goes back the same way. Each returns focus to the opener.
  *
+ * **Closing never stops a sent Add** and is never held: on a dead connection the answer can take a
+ * long time, and the next set waits for no one. While it sends, Cancel reads "Close" and "Change
+ * item" waits; after a close the answer goes to the page (`onAdded` with `away`, `onFailedAway`).
+ *
  * The opener, `step` and `next` live in the section's `AddExtra` (`extras-section.tsx`), which loads
- * this module apart from the day page's code (`React.lazy`): the picker is most of its size, and a
- * day that does not offer Add never fetches it. Mounted at the first tap and kept, so a pick and its
- * numbers outlive a close. Only where the section offers Add: `addExtra` and the picker's data are
- * handed in, the day is today and the athlete is on a program.
+ * this module apart from the day page's code: the picker is most of its size, and a day that does
+ * not offer Add never fetches it. Mounted once the items are loaded and kept, so a pick and its
+ * numbers outlive a close. Only where the section offers Add: `addExtra` and `loadItems` are handed
+ * in, the day is today and the athlete is on a program.
  */
 export function AddExtraSheets({
   athlete,
@@ -77,6 +87,10 @@ export function AddExtraSheets({
   picker,
   howTo,
   onAdded,
+  onClosedDay,
+  onSending,
+  onFailedAway,
+  onStaleItems,
   step,
   setStep,
   nextRef,
@@ -87,12 +101,20 @@ export function AddExtraSheets({
   picker: MovementPickerData;
   howTo?: MovementPickerProps['howTo'];
   onAdded: (added: Added) => void;
+  /** The day no longer takes extras: the `item` was not added. */
+  onClosedDay: (item: string) => void;
+  /** The item an Add in flight is for, or `null` once it is answered. */
+  onSending: (item: string | null) => void;
+  /** An Add that did not happen, answered after the sheet was closed. */
+  onFailedAway: (copy: RefusalCopy) => void;
+  /** An Add was refused for an item that has gone or changed: the list is out of date. */
+  onStaleItems: () => void;
   step: AddStep;
   setStep: (step: AddStep) => void;
   nextRef: RefObject<AddNext>;
   openerRef: RefObject<HTMLButtonElement | null>;
 }) {
-  const { actions, profilePublicId, day, reload, closeDay } = useDay();
+  const { actions, profilePublicId, day, reload } = useDay();
   const base = useId();
   const fieldRefs = {
     sets: useRef<HTMLInputElement>(null),
@@ -105,8 +127,11 @@ export function AddExtraSheets({
   const [offerReload, setOfferReload] = useState(false);
   const [pending, setPending] = useState(false);
   const sent = useRef<{ key: string; clientId: string } | null>(null);
-  const done = useRef<Added | null>(null);
-  const { begin, isCurrent, cancel } = useAttempt();
+  /** What to do once the details sheet has closed and focus is back. */
+  const after = useRef<(() => void) | null>(null);
+  /** The sheet was closed while its Add was sending. */
+  const away = useRef(false);
+  const { begin, isCurrent } = useAttempt();
 
   const write = actions.addExtra;
   if (!write) return null;
@@ -117,9 +142,8 @@ export function AddExtraSheets({
   const formId = `${base}-form`;
 
   function close() {
-    cancel();
+    away.current = pending;
     nextRef.current = null;
-    setPending(false);
     setStep('closed');
   }
 
@@ -157,34 +181,39 @@ export function AddExtraSheets({
     const clientId = sent.current?.key === key ? sent.current.clientId : newId();
     sent.current = { key, clientId };
     const n = begin();
+    away.current = false;
     setPending(true);
-    let result: ExtraResult;
-    try {
-      result = await write({
-        clientId,
-        profilePublicId,
-        day,
-        itemPublicId: picked.publicId,
-        ...values,
-      });
-    } catch {
-      result = { ok: false, reason: ROW_REFUSAL.retry };
-    }
+    onSending(picked.name);
+    const result = await settle(
+      write({ clientId, profilePublicId, day, itemPublicId: picked.publicId, ...values }),
+    );
+    // Only leaving the screen ends the attempt; a closed sheet does not.
     if (!isCurrent(n)) return;
     setPending(false);
+    onSending(null);
+    const { name, trackingType } = picked;
+    const wasAway = away.current;
+    /** Closes the sheet and acts once focus is back, or acts now when it is closed already. */
+    const leave = (then: () => void) => {
+      if (wasAway) return then();
+      after.current = then;
+      setStep('closed');
+    };
     if (result.ok) {
       sent.current = null;
-      done.current = { name: picked.name, result, trackingType: picked.trackingType };
-      setStep('closed');
+      leave(() => onAdded({ name, result, trackingType, away: wasAway }));
       reload();
       return;
     }
-    if (result.reason === ROW_REFUSAL.closed_day) {
-      close();
-      closeDay();
-      return;
+    if (result.reason === ROW_REFUSAL.closed_day) return leave(() => onClosedDay(name));
+    if (result.reason === ROW_REFUSAL.not_found || result.reason === ROW_REFUSAL.bad_value) {
+      onStaleItems();
     }
-    const copy = extraRefusalCopy(result.reason, picked.name);
+    const copy =
+      wasAway && result.reason !== ROW_REFUSAL.not_scheduled
+        ? extraNotDone('add', name, result)
+        : extraRefusalCopy(result.reason, athlete);
+    if (wasAway) return onFailedAway(copy);
     setMessage(copy.message);
     setOfferReload(copy.reload);
   }
@@ -195,7 +224,8 @@ export function AddExtraSheets({
       <MovementPicker
         open={step === 'picking'}
         onOpenChange={(open) => {
-          if (open) return setStep('picking');
+          // Forward onto the picker's history entry waits too, while an Add is sending.
+          if (open) return pending ? undefined : setStep('picking');
           setStep(nextRef.current === 'details' ? 'between' : 'closed');
         }}
         title={EXTRA_COPY.title}
@@ -225,18 +255,19 @@ export function AddExtraSheets({
             afterSheetEntry(() => setStep('picking'));
             return;
           }
-          const added = done.current;
-          done.current = null;
+          const then = after.current;
+          after.current = null;
           // Said from here, once focus is back: a page-level message in the closing tick is lost
           // under the sheet's `aria-hidden` (`sheet.tsx`, "What consumers owe").
-          if (added) onAdded(added);
+          then?.();
         }}
         footer={
           <SheetFormFooter
             formId={formId}
             messageId={messageId}
             message={message}
-            action={EXTRA_COPY.submit}
+            action={pending ? EXTRA_COPY.sending : EXTRA_COPY.submit}
+            cancel={pending ? EXTRA_COPY.closeSending : undefined}
             inactive={pending}
             onCancel={close}
             lead={<p className={cn('text-sm', NAME_WRAP_CLASS)}>{EXTRA_COPY.lead(athlete)}</p>}
@@ -270,9 +301,11 @@ export function AddExtraSheets({
                 type="button"
                 variant="outline"
                 size="lg"
+                className={PENDING_CLASS}
+                // Held while an Add sends: a second pick would land beside the first.
+                aria-disabled={pending || undefined}
                 onClick={() => {
-                  cancel();
-                  setPending(false);
+                  if (pending) return;
                   nextRef.current = 'picker';
                   setStep('between');
                 }}
@@ -324,11 +357,11 @@ export function AddExtraSheets({
                     </p>
                   ))}
                 <p id={hintId} className="text-muted-foreground text-sm">
-                  {fields.sets ? EXTRA_COPY.doneHint : EXTRA_COPY.oneHint}
+                  {fieldsHint(picked.trackingType, fields.sets)}
                 </p>
               </fieldset>
             ) : (
-              <p className="text-muted-foreground text-sm">{EXTRA_COPY.checkOnly}</p>
+              <p className="text-muted-foreground text-sm">{plainOnlyText(picked.trackingType)}</p>
             )}
             {offerReload ? (
               <Button

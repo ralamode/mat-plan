@@ -319,7 +319,8 @@ path and **creating** the deliberate one.
       options (`getHowTo`, `lib/dal/program/picker.ts`) and answers the strict `CatalogHowTo` or
       one byte-identical 404. The loader keeps this invariant: a 404 is `null`; any other failure,
       or a body the schema refuses, **rejects**. A page supplies it through `WorkoutEditorPage`,
-      because a Server Component cannot pass a function to a Client Component.
+      because a Server Component cannot pass a function to a Client Component; the day page's "Add an
+      extra" gets it from `LiveDayScreen`, which imports it on the first tap.
 
 15. **Filters narrow the library; they never make a name new** (CAT-3 B2-ii;
     [spec](../specs/cat-3-movement-library.md) P7 to P10, P15). What lives between files:

@@ -149,7 +149,7 @@ function expectedData({ screen: name, fixture }: PreviewSelection): Record<strin
       // `copiesReps` (L4): the fake copies the set before, so the screen shows what it stores.
       return {
         plan: of(DAYS),
-        picker: { options: pickerOptions },
+        loadItems: expect.any(Function),
         howTo: previewHowTo,
         copiesReps: true,
       };

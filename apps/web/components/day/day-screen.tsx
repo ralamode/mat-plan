@@ -7,7 +7,6 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNod
 import { Announcer } from '@/components/ui/announcer';
 import { Callout } from '@/components/ui/callout';
 import type { MovementPickerProps } from '@/components/movements/movement-picker';
-import type { MovementPickerData } from '@/lib/movements/movement-option';
 import { NAME_WRAP_CLASS, NOTICE_CLASS } from '@/lib/constants';
 import { deviceToday } from '@/lib/date';
 import { cn } from '@/lib/utils';
@@ -15,7 +14,7 @@ import { cn } from '@/lib/utils';
 import { type Announcement, nextAnnouncements } from './announcements';
 import { DayContext, type DayContextValue } from './day-context';
 import { DAY_COPY } from './day-copy';
-import { ExtrasSection } from './extras-section';
+import { ExtrasSection, type LoadItems } from './extras-section';
 import { nothingLoggedNotice, restNotice } from './day-notices';
 import { MoveBackLine } from './move-back-line';
 import { MovedAwayNotice } from './moved-line';
@@ -52,17 +51,16 @@ export type DayScreenProps = {
    */
   moveControl?: ReactNode;
   /**
-   * **What "Add an extra"'s picker lists** (Beta 1 crossing 3; chunk 3a's R3, for L1-4): the
-   * household's movements, as the program builder's picker reads them. The preview harness passes
-   * its `picker-options` fixture now; the live page passes the real read at `addExtra`'s Gate B
-   * (crossing 3 step 4). Omitted, no extra can be picked, so L1-4 offers "Add an extra" only when
-   * both this and `actions.addExtra` are handed in.
+   * **Reads what "Add an extra"'s picker lists** (Beta 1 crossing 3; BETA1-G1 2w8): the household's
+   * movements, as the program builder's picker lists them, on the first tap of Add. A read and not
+   * data, because every ✓ would send several hundred rows again. `LiveDayScreen` binds the route's;
+   * the preview hands in its fixture. Omitted, no extra can be picked, so "Add an extra" shows only
+   * when both this and `actions.addExtra` are handed in.
    */
-  picker?: MovementPickerData;
+  loadItems?: LoadItems;
   /**
-   * "How to" for a library row in that picker (CAT-3 P16). ⚠️ A function, so the live page (a
-   * Server Component) cannot pass it: step 4 binds the loader in a client module, as the builder's
-   * workout editor does.
+   * "How to" for a library row in that picker (CAT-3 P16). A function, so the live page (a Server
+   * Component) cannot pass it: `LiveDayScreen` binds the loader.
    */
   howTo?: MovementPickerProps['howTo'];
   /**
@@ -133,7 +131,7 @@ function DayBody({
   plan,
   actions,
   moveControl,
-  picker,
+  loadItems,
   howTo,
   copiesReps = false,
 }: DayScreenProps) {
@@ -141,6 +139,8 @@ function DayBody({
   const headingId = useId();
   const [failed, setFailed] = useState<ReadonlySet<string>>(() => new Set());
   const [closed, setClosed] = useState(false);
+  // The device's day when this day was opened: a different one at a tap means midnight has passed.
+  const [openedOn] = useState(deviceToday);
   // One keyed node per sentence (`announcements.ts`): a new key each call, so the same sentence
   // twice in a row is a new node and is read twice.
   const [said, setSaid] = useState<{ held: Announcement[]; n: number }>({ held: [], n: 0 });
@@ -222,6 +222,10 @@ function DayBody({
       setRowStored,
       // The notice takes focus, which reads it; the live region would say it a second time.
       closeDay: () => setClosed(true),
+      pinDay: () => {
+        pinDayBeforeWrite({ day: viewedDay, today });
+        return deviceToday() !== openedOn;
+      },
       // A reload after midnight would show the new today: the day is pinned first (a `closed_day`
       // two midnights on reloads too, UX panel 12c).
       reload: () => {
@@ -233,6 +237,7 @@ function DayBody({
       plan.profilePublicId,
       viewedDay,
       today,
+      openedOn,
       actions,
       readOnly,
       copiesReps,
@@ -314,7 +319,7 @@ function DayBody({
             );
           })}
           {/* Extras (L11), after the workouts as the prototype has them; nothing until wired. */}
-          <ExtrasSection plan={plan} picker={picker} howTo={howTo} />
+          <ExtrasSection plan={plan} loadItems={loadItems} howTo={howTo} />
           <Announcer messages={said.held} />
         </section>
       </DayMoveContext>

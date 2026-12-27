@@ -137,7 +137,8 @@ export type ExtraSetRow = {
  *
  * A quantity is in its type's slot (`TRACKING_TYPE_FIELDS`), so the export and every set reader
  * find it where a ✓ puts it. A `duration` extra is in `sec`, not the `min` a program row logs in
- * (`dayExtraSchema`'s table): the quantity carries its unit, so nothing reads one as the other.
+ * (`dayExtraSchema`'s table): the quantity carries its unit, so nothing reads one as the other. A
+ * count whose item has no unit is stored in `count`; a distance with none takes no number.
  *
  * Which numbers a type takes is `extraAmountFits` (`packages/shared`), the rule the day fake and the
  * form read too. Nothing sent is a plain ✓ on any type: one set with no number. A quantity in the item's own unit needs the item to have

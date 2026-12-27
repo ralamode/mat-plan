@@ -109,6 +109,11 @@ screen with a `// pending-screen:` marker (setup, starter) goes live in a separa
 (2w3, 2w11), which drops the marker, so the writer can merge and be proved before any person can
 reach it.
 
+_Changed for 2w8 (board `lane/feat-extras/split`, 2026-12-27): the extras picker's data is not a prop.
+A prop would put several hundred options in the day page and send them again with every ✓. It is a
+GET Route Handler, `app/programs/items/route.ts`, authorised and scoped as the How to read is, loaded
+on the first tap of Add; a client module (`live-day-screen.tsx`) hands `DayScreen` the loader._
+
 **D3. Change days goes last in slice 3, after extras, because its key does.** Change days writes a
 closed and an open row for one weekday, which the old unique key `(assignment, weekday)` refuses.
 The new key arrives in (h)–(i), which waits for (g), which waits for (f). (f) opens only on chunk 1's
@@ -544,6 +549,9 @@ and the three actions, unwired: no page passes them, so no control shows. The se
 for what each type takes (`extraAmountFits`) is one function in `packages/shared`, used by the
 writer, the details sheet and the preview fake.
 
+_Not in either, waiting for the maintainer:_ where a distance's unit comes from (the sheet logs a plain
+✓ and says so), and a limit on extras per day.
+
 ### 2w9 · Each athlete trains on their own days (P1, Change days)
 
 | File                                                                       | Change                                                                                                                                                                                                       |
@@ -787,3 +795,23 @@ account fails closed, and `--fresh` wins over an old pending invitation (correct
 **P2s, taken:** one probe per test, the wiring assertion, the stale order in the table (correctness);
 "your device made", the second Sentry report, the tester guide (privacy, UX); the live walk's three
 cases (security). **Asked:** the dead button. **Filed:** the rest.
+
+### 2w8's second PR (2026-12-27): UX, before building
+
+P0 0 · P1 8 · P2 9, each checked against the code.
+
+| #   | Finding                                                                                     | Verdict  | Fix                                                                                                                        |
+| --- | ------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Off a program, Remove on the only extra takes the screen, and its Undo, away                | P1 holds | `LiveDayScreen` stays once shown; an extra alone shows the screen                                                          |
+| 2   | The first tap waits on the network with nothing said, then a sheet can open over other work | P1 holds | "Loading items…"; opens only if the person has not moved on; gives up after 10 s                                           |
+| 3   | A sheet whose code fails to load ends in the page's error screen                            | P1 holds | Loaded with the items; one line under the button, and the next tap tries again                                             |
+| 4   | An Add that meets midnight closes the whole day and never names what was lost               | P1 holds | Only Add goes, the line names the item, and the tap on Add checks first                                                    |
+| 5   | Cancel while sending drops the answer, so an extra can appear, or be lost, unsaid           | P1 holds | Closing is allowed and the answer is always said; no automatic re-read after a dropped connection, which could lose typing |
+| 6   | An old Undo stays under a second Remove, so a tap can restore the wrong extra               | P1 holds | One write at a time; the old Undo is off the screen while it saves                                                         |
+| 7   | A duration is asked for in seconds: "30" for a run stores 30 seconds                        | P1 holds | Typed and shown in minutes, stored in seconds                                                                              |
+| 8   | A lift's sheet does not say its weight is not logged                                        | P1 holds | Said under the fields                                                                                                      |
+
+**P2s, taken:** the list read again after an item is refused as gone; How to on the live sheet; no
+distance field without a unit; Clear this day counts extras; "{item} is back." after focus lands; the
+failure words name the item and the next step; reps and counts state their range; long names wrap;
+"not on a program" names the athlete, not the item.
