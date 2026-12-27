@@ -50,10 +50,10 @@ import { writeWorldProgram, type WorldItem } from './write-world';
  * on one slot a day (`MAX_DAY_SLOTS`), and no cap counts a household's programs. The word stays in
  * the contract (`copyStarterResultSchema`) for a starter that would pass a cap.
  *
- * **Unique violations (plan D9).** Under the lock no second copy can reach the insert, so
- * `uq_program_blocks_household_starter` is a backstop: a `23505` on it, by name, rolls the savepoint
- * back and re-reads steps 3 and 4 (a twin committed first), and answers `retry` if neither finds one.
- * Any other error is thrown.
+ * **Unique violations (plan D9).** Under the lock no second copy can reach the insert. A plain
+ * `createProgram` can, and the slug's key answers it first (step 6's `raced`). So a `23505` on
+ * `uq_program_blocks_household_starter` has no known trigger; if one comes, by name, it rolls the
+ * savepoint back and answers the same way. Any other error is thrown.
  */
 export async function copyStarter(
   exec: Executor,

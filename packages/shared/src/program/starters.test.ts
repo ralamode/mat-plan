@@ -123,6 +123,13 @@ describe('The Daily Five is the maintainer’s confirmed record (K11)', () => {
     }
   });
 
+  it('🔴 the description says only what the record says, its dose included', () => {
+    const minutes = /\*\*duration:\*\* ~(\d+–\d+) min/.exec(RECORD)![1];
+    const [, kit] = /\*\*notes:\*\* ([^.]+\.)/.exec(RECORD.replace(/\n\s+/g, ' '))!;
+    const [, finisher] = /\*\*Finisher[^*]*\*\* (\d+ [^.]+\.)/.exec(RECORD)!;
+    expect(DAILY_FIVE.description).toBe(`About ${minutes} minutes. ${kit} Finish with ${finisher}`);
+  });
+
   it('is named as the record names it, on every day', () => {
     expect(RECORD).toContain('**name / slug:** "Daily Five" → `daily_five`');
     expect(DAILY_FIVE).toMatchObject({ name: 'Daily Five', slug: 'daily_five' });

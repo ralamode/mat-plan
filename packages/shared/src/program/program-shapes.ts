@@ -765,8 +765,8 @@ export type CopyDraft = z.infer<typeof copyDraftSchema>;
 
 /**
  * **The starter programs a household may copy, by slug** (Beta 1 spec K11, D6). G1 has one, the
- * Daily Five. A slug is only the starter's name: what the Daily Five holds is a `World` constant
- * that waits for the maintainer's confirmation in chunk 2w, and `copyStarterSchema` names no slug
+ * Daily Five. A slug is only the starter's name: what the Daily Five holds is `DAILY_FIVE`
+ * (`./starters`), the maintainer's confirmed record, and `copyStarterSchema` names no slug
  * at G1 (`./writes`, where `starterSlugSchema` waits for that optional key: a write's parser, so
  * not in the barrel).
  *

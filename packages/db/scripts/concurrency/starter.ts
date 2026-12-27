@@ -88,8 +88,9 @@ async function copyBehindACreate(
 /**
  * **Two taps on "Make an editable copy" at once** (Beta 1 spec K11; chunk 2w 2w10, D9), from two
  * devices, so with two `clientId`s. The first copy answers inside a transaction its session holds
- * open; the second must be reported blocked by that session (`lockHouseholdStarter`) before the first
- * commits, and then finds the first's copy: `existed: true`, never a refusal and never a second copy.
+ * open; the second must be reported blocked by that session before the first
+ * commits (by the starter lock; without it, by the first's uncommitted row, so this case does not
+ * prove the lock: `verifyStarter` does), and then finds the first's copy: `existed: true`, never a refusal and never a second copy.
  */
 export const STARTER_RACE_CASES: readonly RaceCase[] = [
   {
