@@ -1128,6 +1128,10 @@
         border: 1px solid var(--border);
         border-radius: var(--radius);
       }
+      .band .slot {
+        background: var(--background);
+        padding-block: 0.75rem;
+      }
       .slot > * {
         flex: 1 1 100%;
         min-width: 0;
@@ -1972,13 +1976,24 @@
           name: w.name,
           program: D.progs[prog].name,
           notes: {},
-          items: w.items.map((x) => ({
-            ...x,
-            load: own(who, key, x.id) ?? x.load,
-            sets: Array(x.n).fill(null),
-          })),
+          items: plannedItems(who, key, w.items),
           ...more,
         };
+      }
+      function plannedItems(who, key, items) {
+        return items.map((x) => ({
+          ...x,
+          load: own(who, key, x.id) ?? x.load,
+          sets: Array(x.n).fill(null),
+        }));
+      }
+      /* A workout moved onto a day that has a newer version of it: both are offered, and one is due. */
+      const versOf = (who, iso, key) => D.vers?.[`${who}|${iso}|${key}`];
+      function itemsOn(who, iso, key) {
+        const v = versOf(who, iso, key);
+        return v?.pick === 'old'
+          ? plannedItems(who, key, v.items)
+          : plannedItems(who, key, work(key).items);
       }
       const planned = (x) =>
         x.tick
@@ -2177,9 +2192,17 @@
       /* A set added with "+ Add set" counts once it is logged, never before. */
       const setsOf = (s) => s.items.flatMap((x) => x.sets.filter((v, k) => v || k < x.n));
       const pendingSet = (x) => x.sets.length > x.n && !x.sets.at(-1);
-      const live = (s) => s.kind === 'act' || setsOf(s).some(Boolean);
+      /* A practice picked to stand in for a workout is only a plan until it is ticked or logged. */
+      const live = (s) => (s.kind === 'act' ? !s.plan : setsOf(s).some(Boolean));
       const finished = (s) =>
-        setsOf({ items: s.items.filter((x) => !x.opt) }).every(Boolean) && live(s);
+        live(s) &&
+        (s.kind === 'act'
+          ? Boolean(s.done)
+          : setsOf({ items: s.items.filter((x) => !x.opt) }).every(Boolean));
+      const recordsIn = (s) => (s.kind === 'act' ? 1 : setsOf(s).filter(Boolean).length);
+      const nameOf = (s) => (s.kind === 'act' ? s.type : s.name);
+      /* The workout a session is done for. One taken off again (`off`) is done for none. */
+      const roleOf = (s) => (s.off ? null : s.instead || s.key || null);
       const logged = (who, iso) => sess(who, iso).filter(live);
       const idx = (order, id) => order.findIndex((x) => x.id === id);
       const workdays = (o, from, n) => {
@@ -2204,9 +2227,9 @@
       /* Whoever has logged a set today keeps today's workout, whatever changes in the program (the spec). */
       const startedToday = (o) => {
         const s = sess(o.who, TODAY).find(
-          (x) => x.key && (live(x) || x.instead) && (x.instead || x.key).split('/')[0] === o.prog,
+          (x) => roleOf(x) && (live(x) || x.instead) && roleOf(x).split('/')[0] === o.prog,
         );
-        return s ? s.instead || s.key : o.today;
+        return s ? roleOf(s) : o.today;
       };
       function dues(who, iso) {
         if (iso < TODAY) return D.past[who]?.[iso] || [];
@@ -2220,10 +2243,13 @@
         return [...new Set(out)];
       }
       /* What is being done for a planned workout: its replacement, when there is one. */
-      const doing = (who, iso, key) =>
-        work(sess(who, iso).find((s) => s.instead === key)?.key || key)?.name;
+      const standIn = (who, iso, key) => sess(who, iso).find((s) => s.instead === key);
+      const doing = (who, iso, key) => {
+        const s = standIn(who, iso, key);
+        return s?.kind === 'act' ? s.type : work(s?.key || key)?.name;
+      };
       const doneFor = (who, iso, key) =>
-        sess(who, iso).some((s) => (s.key === key || s.instead === key) && finished(s));
+        sess(who, iso).some((s) => !s.off && (s.key === key || s.instead === key) && finished(s));
       const need = (who, iso) =>
         dues(who, iso).filter((k) => {
           const w = work(k);
@@ -2727,7 +2753,7 @@
       /* One more set than planned. Until it is ticked, the same button takes it away. */
       const MOST_SETS = 20;
       function setButton(s, x, i) {
-        if (x.tick || !(P.adding || isLive(P.iso))) return '';
+        if (x.tick || s.off || !(P.adding || isLive(P.iso))) return '';
         const n = x.sets.length;
         const id = `sets-${s.id}-${x.id}`;
         if (pendingSet(x))
@@ -2746,7 +2772,9 @@
       }
       /* A deleted record keeps its place until it is erased: what it was, never its numbers or who deleted it. */
       const sameSession = (r, s) =>
-        r.slot.key ? r.slot.key === s.key && r.slot.instead === s.instead : r.slot.sid === s.id;
+        r.slot.key
+          ? r.slot.key === s.key && r.slot.instead === s.instead && r.slot.off === s.off
+          : r.slot.sid === s.id;
       const slotAll = (s, i, k) =>
         D.bin.filter(
           (r) =>
@@ -2859,7 +2887,9 @@
         return `<section class="band" aria-labelledby="w-${s.id}"><div class="foldhead"><h${level} id="w-${s.id}" tabindex="-1">${esc(s.name)}</h${level}>${can ? foldBtn(s.id, s.name, busy(s)) : ''}</div>
     <p class="count">${s.program ? `${esc(s.program)}${orig ? ` · instead of ${esc(orig.name)}` : ''} · ${done} of ${all.length} sets` : `Not in a program · ${count(done, 'set')}`}</p>
     ${lastOn ? `<p class="hint">Last day on ${esc(s.program)}. Editing ${esc(s.name)} there can still change this workout until a set is logged.</p>` : ''}
-    ${canSwap ? (live(s) ? inert('Not doing this one?', `open-swap-${s.id}`, s.name, `To do another workout instead, un-tick what is logged in ${s.name} first.`) : btn('Not doing this one?', `swap|${s.instead || s.key}`, { cls: 'ghost', id: `open-swap-${s.id}`, aria: `Not doing this one? ${s.name}`, pop: true })) : ''}
+    ${s.instead ? '' : under(`box-${s.key}`)}${s.instead ? '' : versionLine(s)}
+    ${canSwap ? (live(s) ? inert('Not doing this one?', `open-swap-${s.id}`, s.name, orig ? `To do something else instead, go back to ${orig.name} first.` : `To do something else instead, un-tick what is logged in ${s.name} first.`) : btn('Not doing this one?', `swap|${s.instead || s.key}`, { cls: 'ghost', id: `open-swap-${s.id}`, aria: `Not doing this one? ${s.name}`, pop: true })) : ''}
+    ${s.instead ? '' : countAgain(s)}
     ${offerAdd ? btn('Add forgotten sets', 'add-late|', { id: 'add-late' }) : ''}
     ${hid ? '<p class="notice" id="untick-line">Nothing is logged in this workout now, so its note is hidden. Tick a set and it comes back.</p>' : ''}
     <ul class="items" role="list">${s.items
@@ -2872,6 +2902,110 @@
       )
       .join('')}</ul>
     ${P.adding && s.program ? btn('Done adding', 'done-adding', { cls: 'primary' }) : ''}</section>`;
+      }
+      /* ── what stands in for a workout, and going back to it ── */
+      const canGoBack = () => !P.adding && (isLive(P.iso) || canAddLate(P.iso));
+      const until = (iso) => (iso === TODAY ? 'the end of today' : `the end of ${fmt(iso)}`);
+      const goBackBtn = (s, key) =>
+        canGoBack()
+          ? btn(`Go back to ${work(key).name}`, `unswap|${s.id}`, {
+              cls: 'ghost',
+              id: 'undo-swap',
+              pop: live(s),
+            })
+          : '';
+      /* One that was taken off can stand in again while the day is open and nothing is in its place. */
+      function countAgain(s) {
+        if (!canGoBack()) return '';
+        return sess(P.who, P.iso)
+          .filter(
+            (x) => x.off === s.key && live(x) && (x.kind !== 'act' || x.done || isLive(P.iso)),
+          )
+          .map((x) => {
+            const label = `Count ${x.kind === 'act' ? x.type.toLowerCase() : x.name} as ${s.name} again`;
+            return live(s)
+              ? inert(
+                  label,
+                  `again-${x.id}`,
+                  '',
+                  `${isLive(P.iso) ? 'Un-tick' : 'Delete'} what is logged in ${s.name} first.`,
+                )
+              : btn(label, `count-again|${x.id}`, { cls: 'ghost', id: `again-${x.id}` });
+          })
+          .join('');
+      }
+      /* A practice in a workout's place: its minutes and its ✓, on the day like a set. */
+      function practiceBox(s, a, gone) {
+        const open = isLive(P.iso);
+        const fin = finished(a);
+        const low = a.type.toLowerCase();
+        const id = `in-${a.id}`;
+        const bad = P.err?.field === id ? P.err.text : '';
+        const by = ago(P.iso) ? 'midnight tonight' : `the end of tomorrow, ${fmt(TOMORROW)}`;
+        const tickBtn = (act, off) =>
+          `<button type="button" class="tick" id="tick-${a.id}" aria-pressed="${fin}"${attrs({ 'aria-label': `${a.type} done, instead of ${s.name}`, 'aria-disabled': off ? 'true' : undefined, 'data-act': act })}>✓</button>`;
+        const late = `Practice wasn’t ticked in time, so it can’t count as ${s.name}.`;
+        const row = open
+          ? `<div class="slotform"><label class="slot-n" for="${id}">Minutes</label><input class="field" id="${id}" data-row inputmode="numeric" autocomplete="off" value="${esc(P.rows[id] ?? a.min ?? '')}"${attrs({ 'aria-invalid': bad ? 'true' : undefined, 'aria-describedby': [bad ? `${id}-e` : '', fin ? '' : `${id}-h`].filter(Boolean).join(' ') })} />${tickBtn(`practice|${a.id}`)}</div>${bad ? `<p class="err" id="${id}-e">${esc(bad)}</p>` : ''}${fin ? '' : `<p class="hint" id="${id}-h">10 to 300. Add the minutes and tap ✓ by ${esc(by)}.</p>`}`
+          : live(a)
+            ? `<div class="slotform"><span class="slot-n">${a.min ? `${a.min} min` : 'Not timed'}</span>${tickBtn(`why|${fin ? `To stop counting practice as ${s.name}, use “Go back to ${s.name}”.` : late}`, true)}</div>`
+            : '';
+        const missed =
+          open || fin || gone.length
+            ? ''
+            : `<p class="sm">${esc(`${late}${canGoBack() ? ` If ${s.name} was done, go back to it and add its sets by ${until(add(P.iso, LATE_DAYS))}.` : ''}`)}</p>`;
+        return `<section class="band" aria-labelledby="w-${s.id}"><h3 id="w-${s.id}" tabindex="-1">${esc(s.name)}</h3><p>${fin ? `Done as ${esc(low)} ✓` : `Replaced by ${esc(low)}`}</p>${under(`box-${s.key}`)}${fin || !open ? '' : `<p class="sm muted">Once practice has its minutes and a ✓, ${esc(s.name)} counts as done. Until then, it’s still due.</p>`}
+    <div class="slot"><h4>${esc(a.type)}</h4>${row}${missed}${live(a) ? `<div>${btn('Change or delete', `change-act|${a.id}`, { cls: 'ghost', id: `act-${a.id}`, aria: `Change or delete ${low}${a.min ? `, ${a.min} min` : ''}`, pop: true })}</div>` : ''}${under(a.id)}</div>${gone.length ? `<ul class="sets" role="list">${gone.map((r) => goneRow(r, r.what, r.session.id)).join('')}</ul>` : ''}${goBackBtn(a, s.key)}</section>`;
+      }
+      /* A replacement taken off with sets in it: only what was logged, and no place for more. */
+      function offWorkout(s) {
+        const n = recordsIn(s);
+        const from = work(s.off)?.name || 'the workout';
+        const detail = `not counted as ${from}`;
+        if (folded(s.id) && P.note?.sid !== s.id)
+          return `<h4 id="w-${s.id}">${foldLine(s.id, s.name, detail, count(n, 'set'), '')}</h4>`;
+        const items = s.items
+          .map((x, i) => {
+            const rows = x.sets
+              .map((v, k) => (v || slotAll(s, i, k).length ? pastRow(s, x, i, k) : ''))
+              .join('');
+            return rows
+              ? `<li class="item"><h5>${esc(x.name)}</h5><ul class="sets" role="list">${rows}</ul>${itemFoot(s, x, i)}</li>`
+              : '';
+          })
+          .join('');
+        return `<section class="stack" aria-labelledby="w-${s.id}"><div class="foldhead"><h4 id="w-${s.id}" tabindex="-1">${esc(s.name)}</h4>${foldBtn(s.id, s.name, busy(s))}</div><p class="count">${count(n, 'set')} · ${esc(detail)}</p><ul class="items" role="list">${items}</ul></section>`;
+      }
+
+      /* ── two versions of one workout on a day: either one, never both ── */
+      const versNames = (v) => ({
+        old: `${DAYNAME[weekday(v.from)]}’s version`,
+        new: 'Today’s version',
+      });
+      function versionLine(s) {
+        const v = !s.off && versOf(P.who, P.iso, s.key);
+        if (!v?.pick || !isLive(P.iso)) return '';
+        const label = 'Pick the other version';
+        return `<p class="sm muted">${esc(versNames(v)[v.pick])}. The other one isn’t due.</p>${live(s) ? inert(label, 'other-ver', `of ${s.name}`, 'Un-tick what is logged first to pick the other version.') : btn(label, `version|${s.key}|`, { cls: 'ghost', id: 'other-ver', aria: `${label} of ${s.name}` })}`;
+      }
+      function versionBox(s, v) {
+        const names = versNames(v);
+        const sides = { old: v.items, new: work(s.key).items };
+        const card = (which) => {
+          const other = which === 'old' ? 'new' : 'old';
+          const lines = sides[which].map((x) => {
+            const y = sides[other].find((z) => z.id === x.id);
+            const mark = !y
+              ? 'Only in this version'
+              : target(y) !== target(x)
+                ? `${target(x)} here, ${target(y)} in ${names[other].replace('Today', 'today')}`
+                : '';
+            return { x, mark };
+          });
+          lines.sort((a, b) => Boolean(b.mark) - Boolean(a.mark));
+          return `<li class="item"><h4>${esc(names[which])}</h4><ul class="rows" role="list">${lines.map(({ x, mark }) => `<li class="row"><span>${esc(x.name)}</span><span class="sets">${esc(target(x))}</span>${mark ? `<span class="sm" style="flex-basis: 100%"><strong>${esc(mark)}</strong></span>` : ''}</li>`).join('')}</ul>${btn('Do this one', `version|${s.key}|${which}`, { id: `ver-${which}`, aria: `Do this one: ${names[which].replace('Today', 'today')}` })}</li>`;
+        };
+        return `<section class="band" aria-labelledby="w-${s.id}"><h3 id="w-${s.id}" tabindex="-1">${esc(s.name)}</h3><p class="count">${esc(s.program)}</p>${under(`box-${s.key}`)}<p>${DAYNAME[weekday(v.from)]}’s ${esc(s.name)} was moved to today, and the workout has changed since. Do either version, not both. The other one won’t count as missed.</p><ul class="items" role="list">${card('old')}${card('new')}</ul>${btn('Not doing this one?', `swap|${s.key}`, { cls: 'ghost', id: `open-swap-${s.id}`, aria: `Not doing this one? ${s.name}`, pop: true })}</section>`;
       }
       /* Every workout due that day, planned from the program until something is logged in it. */
       function sessionsFor(who, iso) {
@@ -2899,15 +3033,15 @@
         for (const s of now)
           if (s.key && !live(s) && !used(s) && work(s.key)) {
             const was = s.items;
-            s.items = session(who, s.key).items;
+            s.items = itemsOn(who, iso, s.key);
             for (const x of s.items) {
               const y = was.find((z) => z.id === x.id);
               if (y) x.sets.push(...Array(y.sets.length - y.n).fill(null));
             }
           }
         for (const key of keys)
-          if (work(key) && !now.some((s) => s.key === key && !s.instead))
-            now.push(session(who, key));
+          if (work(key) && !now.some((s) => s.key === key && !s.instead && !s.off))
+            now.push(session(who, key, { items: itemsOn(who, iso, key) }));
         return now;
       }
       const byDue = (who, iso) => (a, b) =>
@@ -2916,16 +3050,16 @@
       /* ── a cleared day ── */
       const twinOf = (r, s) =>
         sess(r.who, r.iso).find((x) =>
-          s.key ? x.key === s.key && x.instead === s.instead : x.id === s.id,
+          s.key ? x.key === s.key && x.instead === s.instead && x.off === s.off : x.id === s.id,
         );
       /* One workout has one replacement: an empty one gives way, one with sets stays. */
       const rivals = (r, s) =>
-        s.key
+        roleOf(s)
           ? sess(r.who, r.iso).filter(
               (x) =>
-                x.key &&
-                (x.instead || x.key) === (s.instead || s.key) &&
-                (x.key !== s.key || x.instead !== s.instead),
+                roleOf(x) === roleOf(s) &&
+                x.id !== s.id &&
+                (!s.key || x.key !== s.key || x.instead !== s.instead),
             )
           : [];
       const inWay = (r, s) => rivals(r, s).find(live);
@@ -2937,7 +3071,7 @@
       }
       const inPlace = (x) =>
         x.instead
-          ? `${x.name} is logged instead of ${work(x.instead).name} that day, and a workout has one replacement.`
+          ? `${nameOf(x)} is logged instead of ${work(x.instead).name} that day, and a workout has one replacement.`
           : `${x.name} itself is logged that day, so nothing can be put in instead of it.`;
       function fits(r) {
         let n = 0;
@@ -2967,7 +3101,9 @@
       function pastNotice(sessions) {
         if (P.adding) return '';
         const any = logged(P.who, P.iso).length > 0;
-        const missing = sessions.some((s) => s.program && !finished(s));
+        const missing = sessions.some(
+          (s) => s.program && !s.off && !doneFor(P.who, P.iso, roleOf(s)),
+        );
         const parts = [];
         if (!any && !dues(P.who, P.iso).length)
           parts.push('No workout was due on this day, so there are no sets to add.');
@@ -3047,8 +3183,8 @@
     }</div>`);
       }
       /* What is finished folds to one line when the person comes back to the day, never while they work (D38). */
-      const foldLine = (id, label, detail, total) =>
-        `<button type="button" class="folded" id="fold-${id}" aria-expanded="false" aria-label="${esc([label, detail, total].filter(Boolean).join(', '))}" data-act="fold|${id}"><span aria-hidden="true">✓</span><span class="t">${esc(label)}${detail ? `<span class="sm muted"> · ${esc(detail)}</span>` : ''}</span><span class="sm muted">${esc(total)}</span><span aria-hidden="true">▸</span></button>`;
+      const foldLine = (id, label, detail, total, mark = '✓') =>
+        `<button type="button" class="folded" id="fold-${id}" aria-expanded="false" aria-label="${esc([label, detail, total].filter(Boolean).join(', '))}" data-act="fold|${id}"><span aria-hidden="true">${mark}</span><span class="t">${esc(label)}${detail ? `<span class="sm muted"> · ${esc(detail)}</span>` : ''}</span><span class="sm muted">${esc(total)}</span><span aria-hidden="true">▸</span></button>`;
       /* Nothing typed, asked or half done is ever behind a line (D38). Held, Collapse keeps its place, unseen. */
       const busy = (s) =>
         P.note?.sid === s.id ||
@@ -3070,7 +3206,7 @@
       const foldBtn = (id, label, held) =>
         `<button type="button" class="btn ghost${held ? ' fold-wait' : ''}" id="fold-${id}" aria-expanded="true" aria-label="${esc(`Collapse ${label}`)}" data-act="fold|${id}">Collapse</button>`;
       const twoPrograms = () =>
-        new Set(sess(P.who, P.iso).flatMap((s) => s.program || [])).size > 1;
+        new Set(sess(P.who, P.iso).flatMap((s) => (!s.off && s.program) || [])).size > 1;
       const folded = (id) => P.fold?.includes(id);
       function programLine() {
         const on = D.on.filter((o) => o.who === P.who && (!o.to || o.to >= TODAY));
@@ -3121,20 +3257,33 @@
       function day() {
         if (P.iso > TODAY) return comingDay();
         const past = !isLive(P.iso);
-        P.fold ||= past
-          ? []
-          : [
-              ...sess(P.who, P.iso)
-                .filter((s) => s.kind === 'workout' && s.program && finished(s) && !busy(s))
-                .map((s) => s.id),
-              ...(weighOn() && !P.w ? ['weigh'] : []),
-            ];
+        P.fold ||= sess(P.who, P.iso)
+          .filter((s) => s.kind === 'workout' && s.off && live(s) && !busy(s))
+          .map((s) => s.id)
+          .concat(
+            past
+              ? []
+              : [
+                  ...sess(P.who, P.iso)
+                    .filter(
+                      (s) => s.kind === 'workout' && s.program && !s.off && finished(s) && !busy(s),
+                    )
+                    .map((s) => s.id),
+                  ...(weighOn() && !P.w ? ['weigh'] : []),
+                ],
+          );
         const all = sessionsFor(P.who, P.iso);
         const sessions = all.filter((s) => s.kind === 'workout');
-        const plan = sessions.filter((s) => s.program).sort(byDue(P.who, P.iso));
-        const owns = sessions.filter((s) => !s.program);
-        const acts = all.filter((s) => s.kind === 'act');
-        const gone = D.bin.filter((r) => r.session && r.who === P.who && r.iso === P.iso);
+        const plan = sessions.filter((s) => s.program && !s.off).sort(byDue(P.who, P.iso));
+        const offs = sessions.filter((s) => s.off);
+        const acts = all.filter((s) => s.kind === 'act' && !s.instead);
+        const goneActs = D.bin.filter((r) => r.session && r.who === P.who && r.iso === P.iso);
+        /* A deleted practice waits where it stood, while a practice still stands there. */
+        const goneIn = (key) =>
+          goneActs.filter(
+            (r) => r.session.instead === key && standIn(P.who, P.iso, key)?.kind === 'act',
+          );
+        const gone = goneActs.filter((r) => !goneIn(r.session.instead).includes(r));
         const w = weighOn();
         const wGone = D.bin.filter((r) => r.weigh && r.who === P.who && r.iso === P.iso);
         const extra =
@@ -3150,16 +3299,18 @@
                 : historyLink();
         const bands = plan
           .map((s) => {
-            const swap = plan.find((x) => x.instead === s.key && !s.instead);
-            if (!swap) return band(s);
+            const swap = !s.instead && standIn(P.who, P.iso, s.key);
+            const v = !s.instead && versOf(P.who, P.iso, s.key);
+            if (!swap) return v && !v.pick && !live(s) ? versionBox(s, v) : band(s);
+            if (swap.kind === 'act') return practiceBox(s, swap, goneIn(s.key));
             const fin = finished(swap);
-            return `<section class="band" aria-labelledby="w-${s.id}"><h3 id="w-${s.id}" tabindex="-1">${esc(s.name)}</h3><p>${fin ? `Done as ${esc(swap.name)} ✓` : `Replaced by ${esc(swap.name)}`}</p>${fin ? '' : `<p class="sm muted">Finishing ${esc(swap.name)} counts as ${esc(s.name)}. Until then, ${esc(s.name)} isn’t done.</p>`}${live(swap) ? inert(`Go back to ${s.name}`, 'undo-swap', '', `To go back to ${s.name}, un-tick what is logged in ${swap.name} first.`) : btn(`Go back to ${s.name}`, `unswap|${swap.id}`, { cls: 'ghost', id: 'undo-swap' })}</section>`;
+            return `<section class="band" aria-labelledby="w-${s.id}"><h3 id="w-${s.id}" tabindex="-1">${esc(s.name)}</h3><p>${fin ? `Done as ${esc(swap.name)} ✓` : `Replaced by ${esc(swap.name)}`}</p>${under(`box-${s.key}`)}${fin ? '' : `<p class="sm muted">Finishing ${esc(swap.name)} counts as ${esc(s.name)}. Until then, ${esc(s.name)} isn’t done.</p>`}${goBackBtn(swap, s.key)}</section>`;
           })
           .join('');
         /* Drawn first, so a message can find its row before the top claims it. */
         const other =
-          owns.length || acts.length || gone.length || !past
-            ? `<section class="stack" aria-labelledby="other-h"><h3 id="other-h">Other training</h3>${acts.length || gone.length ? `<ul class="sets" role="list">${acts.map(actRow).join('')}${gone.map((r) => goneRow(r, r.what, r.session.id)).join('')}</ul>` : ''}${past ? '' : `${btn('+ Log wrestling practice', 'act|Wrestling practice', { id: 'log-practice', pop: true })}${btn('+ Log something else', 'sheet|pick', { id: 'log-other', pop: true })}<p class="hint">${beside() ? 'A walk, conditioning or another activity. For one more exercise, use Extras below the workout.' : 'A walk, conditioning, strength or another activity.'}</p>`}</section>`
+          offs.length || acts.length || gone.length || !past
+            ? `<section class="stack" aria-labelledby="other-h"><h3 id="other-h">Other training</h3>${acts.length || gone.length ? `<ul class="sets" role="list">${acts.map(actRow).join('')}${gone.map((r) => goneRow(r, r.what, r.session.id)).join('')}</ul>` : ''}${offs.map(offWorkout).join('')}${past ? '' : `${btn('+ Log wrestling practice', 'act|Wrestling practice', { id: 'log-practice', pop: true })}${btn('+ Log something else', 'sheet|pick', { id: 'log-other', pop: true })}<p class="hint">${beside() ? 'A walk, conditioning or another activity. For one more exercise, use Extras below the workout.' : 'A walk, conditioning, strength or another activity.'}</p>`}</section>`
             : '';
         const weighIn =
           w || wGone.length || !past
@@ -3191,11 +3342,14 @@
           .flatMap((iso) => logged(who, iso).map((s) => ({ iso, s })));
       function card({ iso, s }) {
         const lines = [];
-        if (s.kind === 'act') lines.push(s.min ? `${s.min} min` : 'Not timed');
-        else {
+        const for_ = s.instead && work(s.instead) ? `instead of ${work(s.instead).name}` : '';
+        if (s.kind === 'act') {
+          lines.push(s.min ? `${s.min} min` : 'Not timed');
+          if (for_) lines.push(`${for_}${s.done ? '' : ' · not ticked as done'}`);
+        } else {
           const all = setsOf(s);
           lines.push(
-            `${s.program} · ${s.instead && work(s.instead) ? `instead of ${work(s.instead).name} · ` : ''}${all.filter(Boolean).length} of ${all.length} sets`,
+            `${s.program} · ${for_ ? `${for_} · ` : ''}${s.off ? `${work(s.off) ? `not counted as ${work(s.off).name} · ` : ''}${count(recordsIn(s), 'set')}` : `${recordsIn(s)} of ${all.length} sets`}`,
             s.items
               .filter((x) => x.sets.some(Boolean))
               .map((x) => x.name)
@@ -3213,9 +3367,11 @@
         const gaps = Array.from({ length: LATE_DAYS }, (_, i) => add(TODAY, -1 - i)).flatMap((d) =>
           dues(P.who, d).flatMap((key) => {
             if (doneFor(P.who, d, key) || !work(key)) return [];
-            const s =
-              sess(P.who, d).find((x) => x.instead === key) ||
-              sess(P.who, d).find((x) => x.key === key);
+            const s = standIn(P.who, d, key) || sess(P.who, d).find((x) => x.key === key && !x.off);
+            if (s?.kind === 'act')
+              return [
+                [d, `${work(key).name}, ${s.type.toLowerCase()} instead, not ticked as done`],
+              ];
             const n = s ? setsOf(s).filter(Boolean).length : 0;
             return [
               [
@@ -3612,10 +3768,11 @@
           const s = q.sid ? find(q.sid) : null;
           const type = s ? s.type : q.type;
           const low = type.toLowerCase();
+          const planned_ = sess(P.who, P.iso).find((x) => x.plan && x.type === type);
           const same = s ? [] : logged(P.who, P.iso).filter((x) => x.type === type);
           return {
             title: s ? `Change ${low}` : `Log ${low}`,
-            body: `<p class="sm muted">${esc(name())} · ${esc(named(P.iso))}</p>${same.length ? `<p class="notice">Already logged ${esc(said(P.iso))}: ${esc(list(same.map((x) => (x.min ? `${low}, ${x.min} min` : `${low}, not timed`))))}. Saving adds another one.</p>` : ''}${field('f-min', 'Minutes (optional)', s?.min ?? '', { mode: 'numeric', hint: 'Leave it empty if nobody timed it.' })}`,
+            body: `<p class="sm muted">${esc(name())} · ${esc(named(P.iso))}</p>${same.length ? `<p class="notice">Already logged ${esc(said(P.iso))}: ${esc(list(same.map((x) => (x.min ? `${low}, ${x.min} min` : `${low}, not timed`))))}. Saving adds another one.</p>` : ''}${!s && planned_ ? `<p class="notice">This logs a separate practice. For the one that replaces ${esc(work(planned_.instead).name)}, use its ✓ on the day.</p>` : ''}${s?.instead && s.done ? field('f-min', 'Minutes', s.min ?? '', { mode: 'numeric', hint: '10 to 300. A completed practice needs them.' }) : field('f-min', 'Minutes (optional)', s?.min ?? '', { mode: 'numeric', hint: s?.instead && !isLive(P.iso) ? `Changing them doesn’t make it count as ${work(s.instead).name}.` : 'Leave it empty if nobody timed it.' })}`,
             foot: `${submit(s ? 'Save' : `Log ${low}`)}${cancel()}${s ? btn(`Delete this ${low}…`, 'del-act', { cls: 'danger' }) : ''}`,
           };
         },
@@ -3633,7 +3790,7 @@
             title: x
               ? `Delete set ${q.k + 1} of ${x.name}?`
               : `Delete this ${s.type.toLowerCase()}?`,
-            body: `<p class="sm muted">${esc(name())} · ${esc(named(P.iso))}</p><p>${esc(words)}. ${x ? (last ? `It is the last set in ${esc(s.name)}, so the workout leaves History${Object.keys(s.notes).length ? '. Its notes go with it, and come back with the first set put back' : ''}.` : '') : 'It leaves History.'} ${esc(keepWords())}</p>${foretell(
+            body: `<p class="sm muted">${esc(name())} · ${esc(named(P.iso))}</p><p>${esc(words)}. ${x ? (last ? `It is the last set in ${esc(s.name)}, so the workout leaves History${Object.keys(s.notes).length ? '. Its notes go with it, and come back with the first set put back' : ''}.` : '') : `It leaves History.${s.instead && s.done && isLive(P.iso) ? ` ${esc(work(s.instead).name)} is then still due ${ago(P.iso) ? 'from yesterday' : 'today'}.` : ''}`} ${esc(keepWords())}</p>${foretell(
               () => {
                 if (x) find(q.sid).items[q.i].sets[q.k] = null;
                 else D.db[P.who][P.iso] = sess(P.who, P.iso).filter((y) => y.id !== q.sid);
@@ -3649,10 +3806,7 @@
         }),
         clear() {
           const there = logged(P.who, P.iso);
-          const n = there.reduce(
-            (t, s) => t + (s.kind === 'act' ? 1 : setsOf(s).filter(Boolean).length),
-            0,
-          );
+          const n = there.reduce((t, s) => t + recordsIn(s), 0);
           const parts = there.map((s) =>
             s.kind === 'act'
               ? `1 ${s.type.toLowerCase()}`
@@ -3679,14 +3833,19 @@
         },
         swap(q) {
           const key = q.key;
-          const cur = sess(P.who, P.iso).find((s) => s.instead === key);
-          const w = cur ? work(cur.key) : work(key);
+          const cur = standIn(P.who, P.iso, key);
+          const w = work(key);
+          const when = ago(P.iso) ? 'yesterday' : 'today';
+          const practices = logged(P.who, P.iso).filter(
+            (s) => s.type === 'Wrestling practice' && !s.instead,
+          );
+          const offOf = (id) => sess(P.who, P.iso).find((s) => s.off && s.key === id);
           const [mine] = key.split('/');
           const mineOn = D.on.find((o) => o.who === P.who && o.prog === mine);
           const next = mineOn && workdays(mineOn, add(P.iso, 1), 1)[0];
           return {
-            title: `Do another workout instead of ${w.name}`,
-            body: `<p class="sm">For ${esc(name())}, ${ago(P.iso) ? 'yesterday' : 'today'} only. To skip it, leave ${esc(w.name)} as it is. The day then counts as missed.</p>${Object.values(
+            title: `What’s happening instead of ${w.name}?`,
+            body: `<p class="sm">For ${esc(name())}, ${when} only. To skip it, leave ${esc(w.name)} as it is. The day then counts as missed.</p><fieldset class="radios"><legend class="field-label">Practice</legend>${practices.map((s) => radio('alt', `act:${s.id}`, `Wrestling practice, ${s.min ? `${s.min} min` : 'not timed'}`, { hint: `Already logged ${when}.${s.min ? '' : ' Needs its minutes to count.'}` })).join('')}${radio('alt', 'act:new', practices.length ? 'Another wrestling practice' : 'Wrestling practice', { hint: 'Pick it before or after. It counts once it has its minutes and a ✓.' })}</fieldset>${Object.values(
               D.progs,
             )
               .filter((p) => !p.archived)
@@ -3695,12 +3854,30 @@
                   const id = `${p.id}/${k}`;
                   return id === key ? cur : id !== cur?.key && !dues(P.who, P.iso).includes(id);
                 });
+                opts.sort(
+                  ([a], [b]) => Boolean(offOf(`${p.id}/${b}`)) - Boolean(offOf(`${p.id}/${a}`)),
+                );
                 return opts.length
-                  ? `<fieldset class="radios"><legend class="field-label">${esc(p.name)}</legend>${opts.map(([k, x]) => radio('alt', `${p.id}/${k}`, x.name, { hint: `${`${p.id}/${k}` === key ? 'The one planned. ' : ''}${count(x.items.length, 'item')}${next && keyAt(mineOn, next) === `${p.id}/${k}` ? `. Still ${name()}’s next one on ${fmt(next)}` : ''}` })).join('')}</fieldset>`
+                  ? `<fieldset class="radios"><legend class="field-label">${esc(p.name)}</legend>${opts.map(([k, x]) => radio('alt', `${p.id}/${k}`, x.name, { hint: `${`${p.id}/${k}` === key ? 'The one planned. ' : ''}${offOf(`${p.id}/${k}`) ? `${count(recordsIn(offOf(`${p.id}/${k}`)), 'set')} already logged ${when}` : count(x.items.length, 'item')}${next && keyAt(mineOn, next) === `${p.id}/${k}` ? `. Still ${name()}’s next one on ${fmt(next)}` : ''}` })).join('')}</fieldset>`
                   : '';
               })
               .join('')}${fieldErr()}`,
             foot: `${submit('Do this instead')}${cancel()}`,
+          };
+        },
+        'go-back'(q) {
+          const s = find(q.sid);
+          const orig = work(s.instead).name;
+          const isAct = s.kind === 'act';
+          const what = isAct ? 'Practice' : s.name;
+          const n = recordsIn(s);
+          const due = isLive(P.iso)
+            ? `${orig} will be due again ${ago(P.iso) ? 'for yesterday' : 'today'}.`
+            : `${orig} takes its place back, and its sets can be added until ${until(add(P.iso, LATE_DAYS))}.`;
+          return {
+            title: `Go back to ${orig}?`,
+            body: `<p>${esc(due)}</p>${foretell(() => detach(find(q.sid)), 0)}<p>${isAct ? 'The practice stays on this day, under Other training.' : `The ${n === 1 ? '' : `${n} `}${esc(s.name)} ${n === 1 ? 'set stays' : 'sets stay'} on this day, under Other training.`}</p>${isAct && !s.done ? '' : `<p class="sm">${esc(what)} can count again until ${esc(until(add(P.iso, LATE_DAYS)))}, if nothing is logged in ${esc(orig)}.</p>`}`,
+            foot: `${submit(`Go back to ${orig}`)}${cancel(`Keep ${isAct ? 'practice' : s.name}`)}`,
           };
         },
         'swap-check': (q) => ({
@@ -3920,9 +4097,10 @@
               : ` The longest streak goes from ${days(was.best)} to ${days(now.best)}.`
             : ` The streak goes from ${days(was.n)} to ${days(now.n)}.`;
         const last = add(P.iso, LATE_DAYS);
-        const back = isLive(P.iso)
-          ? ''
-          : ` Put ${n === 1 ? 'it' : 'them'} back by ${last === TODAY ? 'the end of today' : fmt(last)} for the day to count again.`;
+        const back =
+          isLive(P.iso) || !n
+            ? ''
+            : ` Put ${n === 1 ? 'it' : 'them'} back by ${last === TODAY ? 'the end of today' : fmt(last)} for the day to count again.`;
         return `<p class="notice" id="del-streak">${esc(`${lead}.${streaks}${back}`)}</p>`;
       }
       const keepWords = (n = 1) =>
@@ -4011,6 +4189,7 @@
             sid: s.id,
             key: s.key,
             instead: s.instead,
+            off: s.off,
             i,
             k,
             v: x.sets[k],
@@ -4181,7 +4360,7 @@
             const now = s.kind === 'workout' && twinOf(r, s);
             if (!now) {
               there.push(s);
-              back += s.kind === 'act' ? 1 : setsOf(s).filter(Boolean).length;
+              back += recordsIn(s);
               continue;
             }
             now.notes = { ...s.notes, ...now.notes };
@@ -4198,7 +4377,7 @@
           const left = r.n - back;
           if (stuck.length) {
             r.kept = stuck;
-            r.n = stuck.flatMap(setsOf).filter(Boolean).length;
+            r.n = stuck.reduce((n, s) => n + recordsIn(s), 0);
             r.what = `Whole day, ${count(r.n, 'record')}`;
           } else done();
           if (stuck.length && !back) return report(`Not restored. ${inPlace(other)}`, where);
@@ -4217,7 +4396,10 @@
         if (r.slot) giveWay(r, r.slot.shell);
         let key;
         if (r.session) {
-          there.push(r.session);
+          const taken = inWay(r, r.session);
+          if (taken) return report(`Not restored. ${inPlace(taken)}`, where);
+          giveWay(r, r.session);
+          D.db[r.who][r.iso].push(r.session);
           key = r.session.id;
         } else {
           let s = there.find((x) => sameSession(r, x));
@@ -4241,8 +4423,9 @@
       }
       const owed = () => {
         const k = need(P.who, P.iso).find((x) => !doneFor(P.who, P.iso, x));
+        const s = k && standIn(P.who, P.iso, k);
         return k
-          ? `${doing(P.who, P.iso, k)} is still due ${ago(P.iso) ? 'from yesterday' : 'today'}.`
+          ? `${s?.kind === 'act' ? work(k).name : doing(P.who, P.iso, k)} is still due ${ago(P.iso) ? 'from yesterday' : 'today'}.`
           : '';
       };
 
@@ -4297,7 +4480,9 @@
       const draftAt = () => `${P.who}|${P.iso}`;
       function keepRows() {
         if (P.view !== 'day') return;
-        const kept_ = { sets: {}, weigh: null };
+        const kept_ = { sets: {}, weigh: null, acts: {} };
+        for (const s of sess(P.who, P.iso))
+          if (P.rows[`in-${s.id}`] !== undefined) kept_.acts[s.id] = P.rows[`in-${s.id}`];
         for (const s of sess(P.who, P.iso))
           (s.items || []).forEach((x, i) =>
             x.sets.forEach((v, k) => {
@@ -4328,6 +4513,7 @@
                 }
               }),
             );
+        for (const [id, text] of Object.entries(kept_.acts)) P.rows[`in-${id}`] = text;
         const { weigh } = kept_;
         const w = weighOn();
         if (!weigh || (w && !weigh.edit)) return;
@@ -4553,18 +4739,115 @@
         (D.aside ||= {})[asideId(s.key, who, iso)] = s.notes;
         return true;
       }
+      const onDay = () => (ago(P.iso) ? 'yesterday' : 'today');
+      function takeOut(key) {
+        const off = standIn(P.who, P.iso, key);
+        const kept = off && putAside(off);
+        D.db[P.who][P.iso] = sess(P.who, P.iso).filter((s) => s !== off);
+        return kept
+          ? ` The note on ${off.name} is kept. It comes back if ${off.name} is picked again.`
+          : '';
+      }
       function doSwap(q) {
         sessionsFor(P.who, P.iso);
+        /* One already logged that day and taken off is the same one, never a second. */
+        const again = sess(P.who, P.iso).find((s) => s.off && s.key === q.alt);
         /* A second pick takes the first one's place, so one workout stays due. */
-        const off = sess(P.who, P.iso).find((s) => s.instead === q.key);
-        const kept = off && putAside(off);
-        const there = (D.db[P.who][P.iso] = sess(P.who, P.iso).filter((s) => s !== off));
-        there.push(
+        const note = takeOut(q.key);
+        if (again) return putIn(again, q.key);
+        sess(P.who, P.iso).push(
           session(P.who, q.alt, { instead: q.key, notes: { ...D.aside?.[asideId(q.alt)] } }),
         );
-        doneOn(
-          `${work(q.alt).name} is on ${ago(P.iso) ? 'yesterday' : 'today'} instead of ${work(q.key).name}.${kept ? ` The note on ${off.name} is kept. It comes back if ${off.name} is picked again.` : ''}`,
+        return report(
+          `${work(q.alt).name} is on ${onDay()} instead of ${work(q.key).name}.${note}`,
+          { at: `box-${q.key}` },
         );
+      }
+      function doPractice(key, id) {
+        sessionsFor(P.who, P.iso);
+        const there = id !== 'new' && find(id);
+        if (there?.done) {
+          takeOut(key);
+          return putIn(there, key);
+        }
+        const note = takeOut(key);
+        if (there) {
+          delete there.off;
+          there.instead = key;
+        } else
+          sess(P.who, P.iso).push({
+            ...act('Wrestling practice', null),
+            instead: key,
+            plan: true,
+          });
+        return report(
+          `Wrestling practice is on ${onDay()} instead of ${work(key).name}. It counts once it has its minutes and a ✓.${note}`,
+          { at: `box-${key}` },
+        );
+      }
+      /* Its deleted sets move with it, so each can still be put back in its own place. */
+      function retag(s, tags) {
+        const moved = D.bin.filter(
+          (r) => r.slot && r.who === P.who && r.iso === P.iso && sameSession(r, s),
+        );
+        for (const x of [s, ...moved.flatMap((r) => [r.slot, r.slot.shell])]) {
+          delete x.instead;
+          delete x.off;
+          Object.assign(x, tags);
+        }
+      }
+      const detach = (s) => retag(s, { off: s.instead });
+      function putIn(s, key) {
+        const before = judge(P.who, P.iso);
+        retag(s, { instead: key });
+        P.fold = (P.fold || []).filter((id) => id !== s.id);
+        const on = finished(s);
+        report(
+          `${nameOf(s)} ${on ? `counts as ${work(key).name} again.` : `is on again instead of ${work(key).name}.`} ${effect(P.who, P.iso, before)}`,
+          { at: `box-${key}` },
+        );
+      }
+      function goBack(s) {
+        const key = s.instead;
+        const before = judge(P.who, P.iso);
+        detach(s);
+        if (s.kind === 'workout') P.fold = [...(P.fold || []), s.id];
+        report(
+          `${work(key).name} is back. ${s.kind === 'act' ? 'The practice is' : `${s.name} is`} under Other training. ${effect(P.who, P.iso, before)}`,
+          { at: `box-${key}` },
+        );
+      }
+      function tickPractice(sid) {
+        const s = find(sid);
+        const box = `in-${sid}`;
+        const id = `tick-${sid}`;
+        if (again_(id)) return undefined;
+        const raw = String(value(box) ?? '').trim();
+        const min = raw ? num(raw) : null;
+        if (min === null || min < 10 || min > 300)
+          return refuse(box, 'Enter the minutes, 10 to 300, then ✓.');
+        tapped = { id, t: Date.now() };
+        const before = judge(P.who, P.iso);
+        const was = s.min;
+        const { name: orig } = work(s.instead);
+        delete P.rows[box];
+        if (s.done && min !== was) {
+          s.min = min;
+          const undo = () => s.min === min && Boolean((s.min = was));
+          return report(`${s.type}: changed ${was} min to ${min} min.`, { undo, at: sid });
+        }
+        const off = s.done;
+        Object.assign(s, { min, done: !off });
+        delete s.plan;
+        const more = effect(P.who, P.iso, before);
+        const text = (
+          off
+            ? `Un-ticked. ${orig} is still due ${ago(P.iso) ? 'from yesterday' : 'today'}. The practice stays logged, ${min} min. ${more}`
+            : `${s.type} logged, ${min} min. It counts as ${orig}. ${more}`
+        ).trim();
+        Object.assign(P, { err: null, msg: { text, at: sid } });
+        render(id);
+        return say(text);
       }
       const rebase = (p, o, next) => {
         const from = startedToday(o) || o.from > TODAY ? nextDays(o)[0] : workdays(o, TODAY, 1)[0];
@@ -4714,10 +4997,32 @@
         swap: (key) => openSheet({ kind: 'swap', key }),
         unswap: (sid) => {
           const s = find(sid);
+          if (live(s)) return openSheet({ kind: 'go-back', sid });
+          const key = s.instead;
           putAside(s);
           D.db[P.who][P.iso] = sess(P.who, P.iso).filter((x) => x !== s);
-          doneOn(
-            `${work(s.instead).name} is back. ${s.name} is off ${ago(P.iso) ? 'that day' : 'today'}.`,
+          return report(
+            `${work(key).name} is back. ${nameOf(s)} is off ${isLive(P.iso) && !ago(P.iso) ? 'today' : 'that day'}.`,
+            { at: `box-${key}` },
+          );
+        },
+        'count-again': (sid) => {
+          const s = find(sid);
+          takeOut(s.off);
+          putIn(s, s.off);
+        },
+        practice: (sid) => steady(`tick-${sid}`, `tick-${sid}`, () => tickPractice(sid)),
+        version: (key, which) => {
+          const v = versOf(P.who, P.iso, key);
+          v.pick = which || null;
+          const s = sessionsFor(P.who, P.iso).find((x) => x.key === key && !x.instead && !x.off);
+          s.items = itemsOn(P.who, P.iso, key);
+          P.rows = {};
+          report(
+            which
+              ? `${versNames(v)[which]} is on today. The other one isn’t due.`
+              : 'Pick either version.',
+            { at: `box-${key}` },
           );
         },
         undo: () => {
@@ -5238,18 +5543,29 @@
             const min = raw ? num(raw) : null;
             const floor = type === 'Wrestling practice' ? 10 : 1;
             if (raw && (min === null || min < floor || min > 300))
-              return refuse('f-min', `Enter whole minutes, ${floor} to 300, or leave it empty.`);
+              return refuse(
+                'f-min',
+                s?.done && s.instead
+                  ? 'Enter the minutes, 10 to 300. A completed practice needs them.'
+                  : `Enter whole minutes, ${floor} to 300, or leave it empty.`,
+              );
+            if (!raw && s?.done && s.instead)
+              return refuse(
+                'f-min',
+                `Enter the minutes, 10 to 300. ${isLive(P.iso) ? 'To leave them empty, un-tick the practice first.' : 'A completed practice needs them.'}`,
+              );
             const words = (m) => (m ? `${m} min` : 'not timed');
             if (s) {
               const old = s.min;
               const [who, iso] = [P.who, P.iso];
               const undo = () => {
-                const ok = s.min === min && sess(who, iso).includes(s);
+                const ok = s.min === min && sess(who, iso).includes(s) && Boolean(old || !s.done);
                 if (ok) s.min = old;
                 return ok;
               };
               const from = words(old);
               s.min = min;
+              delete P.rows[`in-${s.id}`];
               return report(`${type}: changed ${from} to ${words(min)}. ${eff()}`, {
                 undo,
                 at: s.id,
@@ -5266,6 +5582,9 @@
             if (q.k === undefined) {
               D.db[P.who][P.iso] = sess(P.who, P.iso).filter((x) => x !== s);
               r = toBin({ what: s.type, session: s });
+              /* The workout's place stays the practice's, empty, until someone goes back. */
+              if (s.instead)
+                sess(P.who, P.iso).push({ ...act(s.type, null), instead: s.instead, plan: true });
             } else r = drop(s, q.i, q.k);
             return report(`${r.what}: deleted. ${eff()}`, {
               at: q.k === undefined ? s.id : rowId(s, q.i, q.k),
@@ -5277,10 +5596,7 @@
             if (value('f-word').trim().toLowerCase() !== 'clear')
               return refuse('f-word', 'Type the word clear.');
             const kept = logged(P.who, P.iso);
-            const n = kept.reduce(
-              (t, s) => t + (s.kind === 'act' ? 1 : setsOf(s).filter(Boolean).length),
-              0,
-            );
+            const n = kept.reduce((t, s) => t + recordsIn(s), 0);
             D.db[P.who][P.iso] = [];
             toBin({ what: `Whole day, ${count(n, 'record')}`, n, kept });
             P.note = null;
@@ -5292,14 +5608,17 @@
           if (q.kind === 'swap') {
             const alt = picked('alt');
             if (!alt) return refuse('', 'Nothing changed yet. Choose a workout first.');
-            if (alt === q.key)
-              return ACT.unswap(sess(P.who, P.iso).find((s) => s.instead === q.key).id);
+            if (alt === q.key) return ACT.unswap(standIn(P.who, P.iso, q.key).id);
+            if (alt.startsWith('act:')) return doPractice(q.key, alt.slice(4));
+            if (sess(P.who, P.iso).some((s) => s.off && s.key === alt))
+              return doSwap({ key: q.key, alt });
             const c = weightCheck(P.who, alt, (key, x) => own(P.who, key, x.id) ?? x.load);
             if (c.far.length || c.none.length)
               return openSheet({ kind: 'swap-check', key: q.key, alt, c, form: { ...P.typed } });
             return doSwap({ key: q.key, alt });
           }
           if (q.kind === 'swap-check') return doSwap(q);
+          if (q.kind === 'go-back') return goBack(find(q.sid));
           if (q.kind === 'to-week' || q.kind === 'to-turns') {
             const p = prog();
             const people = onProg(p.id);
@@ -5528,8 +5847,54 @@
           },
           steps: [
             'On Maya’s day, press “Not doing this one?” and choose the Hotel workout.',
-            'Go back to Workout A, or finish the Hotel workout and see the day count.',
+            'Tick a set or all of them, then press “Go back to Workout A”. The sets stay, under Other training. Then press “Count Hotel workout as Workout A again”.',
             'In Programs, open Mat strength and move Workout C up. The page says what each person gets before you save. Leo has started today, so Leo’s today stays.',
+          ],
+        },
+        {
+          id: 'practice',
+          title: 'Practice instead of a workout',
+          line: 'Maya had wrestling practice today, not Workout A.',
+          start: () => {
+            fresh();
+            return phone({ view: 'day' });
+          },
+          steps: [
+            'On Maya’s day, press “Not doing this one?” and choose Wrestling practice.',
+            'Type the minutes and tap ✓. Workout A counts as done, and so does the day.',
+            'Press “Go back to Workout A” and read what happens to the practice. It stays, under Other training.',
+            'Press “Count wrestling practice as Workout A again”.',
+          ],
+        },
+        {
+          id: 'versions',
+          title: 'Two versions of one workout',
+          line: 'Ava’s Saturday workout moved to today, and it has changed since.',
+          start: () => {
+            fresh();
+            D.progs.travel.week = { 2: 'H', 6: 'H' };
+            D.on.push({
+              id: nid('o'),
+              who: 'ava',
+              prog: 'travel',
+              from: '2027-01-09',
+              days: [2, 6],
+              base: { iso: TODAY, slot: 'h1' },
+            });
+            const [squat, push] = D.progs.travel.works.H.items;
+            D.vers = {
+              [`ava|${TODAY}|travel/H`]: {
+                from: '2027-01-09',
+                items: [{ ...squat, reps: 8 }, push],
+                pick: null,
+              },
+            };
+            return phone({ view: 'day', who: 'ava' });
+          },
+          steps: [
+            'Compare the two versions of the Hotel workout. What differs is in bold.',
+            'Press “Do this one” on either. The other one isn’t due any more.',
+            'Until a set is logged, “Pick the other version” changes it.',
           ],
         },
         {
@@ -5554,6 +5919,17 @@
           if (then) then();
         };
       const wA = (who = 'leo') => sessionsFor(who, TODAY).find((s) => s.key === 'mat/A');
+      const hotelDone = () => {
+        doSwap({ key: 'mat/A', alt: 'travel/H' });
+        for (const x of standIn('maya', TODAY, 'mat/A').items)
+          x.sets = x.sets.map(() => ({ reps: x.reps, ...(x.load ? { load: x.load } : {}) }));
+      };
+      /* Maya's last Saturday, with a practice in the place of the workout that was due. */
+      const pastSwap = (done) => {
+        P.iso = '2027-01-09';
+        const [key] = dues('maya', P.iso);
+        D.db.maya[P.iso] = [{ ...act('Wrestling practice', 90), instead: key, done }];
+      };
       const STATES = {
         menu: null,
         setup: at$('new-group'),
@@ -5609,6 +5985,29 @@
           toBin({ what: 'Whole day, 10 records', n: 10, kept: logged('maya', P.iso) });
           D.db.maya[P.iso] = [];
         }),
+        'practice-picked': at$('practice', {}, () => doPractice('mat/A', 'new')),
+        'practice-ticked': at$('practice', {}, () => {
+          doPractice('mat/A', 'new');
+          P.rows[`in-${standIn('maya', TODAY, 'mat/A').id}`] = '75';
+          render();
+          tickPractice(standIn('maya', TODAY, 'mat/A').id);
+        }),
+        'practice-choose': at$('practice', {}, () => {
+          D.db.maya[TODAY] = [act('Wrestling practice', 60)];
+          P.sheet = { kind: 'swap', key: 'mat/A' };
+        }),
+        'practice-too-late': at$('practice', {}, () => pastSwap(false)),
+        'practice-past': at$('practice', {}, () => pastSwap(true)),
+        'go-back': at$('swap', {}, () => {
+          hotelDone();
+          P.sheet = { kind: 'go-back', sid: standIn('maya', TODAY, 'mat/A').id };
+        }),
+        'went-back': at$('swap', {}, () => {
+          hotelDone();
+          goBack(standIn('maya', TODAY, 'mat/A'));
+        }),
+        'versions-choose': at$('versions'),
+        'versions-picked': at$('versions', {}, () => ACT.version('travel/H', 'old')),
         'day-swapped': at$('swap', {}, () => doSwap({ key: 'mat/A', alt: 'travel/H' })),
         'last-time': at$('free', {
           view: 'day',
@@ -5751,7 +6150,7 @@
       Object.keys(STATES).map((k) => [k, k.replace(/-/g, ' ')]),
       'menu',
     )}</div>
-    <h2>Not in here</h2><ul class="dots"><li>Creating a program, picking a new exercise, renaming, moving a workout to another day, and members and roles: they work as they do today, or have their own prototype.</li><li>Putting several people on a program at once, a later start date and the preview of the first week; the starter programs and building one (a new athlete’s day shows both, as gate 1 has them, but they open nothing); editing a program’s week, and an athlete’s own days.</li><li>More than one weigh-in a day: before practice, after practice and before bed, with the practice and overnight differences.</li><li>In the workout editor: supersets, instructions and kinds of weight.</li><li>What happens with no signal, and two people saving a program at once.</li><li>The streak calendar, excused days and hiding streaks: they come in a later slice.</li><li>The full list of time zones: only a few are listed here.</li></ul>`;
+    <h2>Not in here</h2><ul class="dots"><li>Creating a program, picking a new exercise, renaming, moving a workout to another day, and members and roles: they work as they do today, or have their own prototype.</li><li>Putting several people on a program at once, a later start date and the preview of the first week; the starter programs and building one (a new athlete’s day shows both, as gate 1 has them, but they open nothing); editing a program’s week, and an athlete’s own days.</li><li>A practice other than wrestling, or one with its own name, in a workout’s place.</li><li>In “Two versions of one workout”: Saturday itself doesn’t show that its workout was moved away.</li><li>More than one weigh-in a day: before practice, after practice and before bed, with the practice and overnight differences.</li><li>In the workout editor: supersets, instructions and kinds of weight.</li><li>What happens with no signal, and two people saving a program at once.</li><li>The streak calendar, excused days and hiding streaks: they come in a later slice.</li><li>The full list of time zones: only a few are listed here.</li></ul>`;
       }
       function render(focus) {
         placed = false;
@@ -5838,6 +6237,12 @@
               P.fold,
               P.w && [P.w.edit, Boolean(P.w.ask)],
               P.view === 'day' && Boolean(weighOn()),
+              P.view === 'day' &&
+                sess(P.who, P.iso).map((s) => [
+                  s.instead,
+                  s.off,
+                  versOf(P.who, P.iso, s.key)?.pick,
+                ]),
               (P.order || prog()?.order)?.length,
               P.edit?.items.length,
             ])
@@ -5897,6 +6302,7 @@
         spotTimer = setTimeout(() => (el.hidden = true), SPOT_MS);
       }
       const SHEET_DONE = {
+        'go-back': 'Changed',
         change: 'Saved',
         act: 'Saved',
         del: 'Deleted',
