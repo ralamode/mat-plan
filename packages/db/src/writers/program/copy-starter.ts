@@ -51,9 +51,10 @@ import { writeWorldProgram, type WorldItem } from './write-world';
  * the contract (`copyStarterResultSchema`) for a starter that would pass a cap.
  *
  * **Unique violations (plan D9).** Under the lock no second copy can reach the insert. A plain
- * `createProgram` can, and the slug's key answers it first (step 6's `raced`). So a `23505` on
- * `uq_program_blocks_household_starter` has no known trigger; if one comes, by name, it rolls the
- * savepoint back and answers the same way. Any other error is thrown.
+ * `createProgram` can: the slug's key answers one of the same name, and the re-read by `clientId` one
+ * of the same id (step 6's `raced`). So a `23505` on `uq_program_blocks_household_starter` has no
+ * known trigger; if one comes, by name, it rolls the savepoint back and answers the same way. Any
+ * other error is thrown.
  */
 export async function copyStarter(
   exec: Executor,

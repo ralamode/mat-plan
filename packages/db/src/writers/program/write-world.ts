@@ -109,13 +109,13 @@ export async function writeWorldProgram(
   ) {
     return { written: false, why: 'raced' };
   }
+  const { programPublicId } = must(created, `program ${program.id}`);
   // `createProgram` answers a `clientId` with whatever program holds it. One without this starter's
   // mark is another request's: it is never written into.
   const block = await programBlockByClientId(tx, scope, clientId);
   if ((block?.starterSlug ?? null) !== (starterSlug ?? null)) {
     return { written: false, why: 'raced' };
   }
-  const { programPublicId } = must(created, `program ${program.id}`);
 
   const workoutIds = new Map<string, string>();
   for (const workout of program.workouts) {
