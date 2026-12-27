@@ -3,7 +3,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { APP_HOME_PATH } from '@/lib/constants';
+import { NOTICE_CONTACT_ID } from '@/app/privacy/notice-article';
+import { APP_HOME_PATH, PRIVACY_PATH } from '@/lib/constants';
 
 import { NO_HOUSEHOLD_COPY } from './onboarding-copy';
 import { code, WEB_DIR } from '@/test/source-scan';
@@ -24,6 +25,10 @@ import { NoHouseholdState } from './no-household-state';
  */
 afterEach(cleanup);
 
+/** The last paragraph, as it read before the notice link went in. */
+const NEXT_LINE =
+  'Otherwise, ask for help at the address in the privacy notice. Adding an account is done by hand, and nothing on this screen can do it.';
+
 describe('NoHouseholdState', () => {
   it('renders NO heading — the page’s own h1 already branches to this state’s heading', () => {
     // The distinction from `PickerEmptyState`, which DOES carry an `<h2>`: there the page keeps
@@ -43,8 +48,25 @@ describe('NoHouseholdState', () => {
       NO_HOUSEHOLD_COPY.checkAgainHint,
       NO_HOUSEHOLD_COPY.checkAgain,
       NO_HOUSEHOLD_COPY.wrongAccount,
-      NO_HOUSEHOLD_COPY.next,
+      NEXT_LINE,
     ]);
+  });
+
+  it('links "privacy notice" to the notice’s contact section, in the same sentence as before', () => {
+    // The sentence is pinned whole (a contract test): splitting it round the link changed no word.
+    expect(
+      NO_HOUSEHOLD_COPY.nextBefore + NO_HOUSEHOLD_COPY.nextLink + NO_HOUSEHOLD_COPY.nextAfter,
+    ).toBe(NEXT_LINE);
+    const { container } = render(<NoHouseholdState />);
+    const link = screen.getByRole('link', { name: NO_HOUSEHOLD_COPY.nextLink });
+    expect(link.getAttribute('href')).toBe(`${PRIVACY_PATH}#${NOTICE_CONTACT_ID}`);
+    // Same tab: nothing on this screen is lost by leaving it.
+    expect(link.getAttribute('target')).toBeNull();
+    // The full stop sits with the link, so no line can start with it.
+    const kept = link.parentElement;
+    expect(kept?.className).toContain('whitespace-nowrap');
+    expect(kept?.textContent).toBe(`${NO_HOUSEHOLD_COPY.nextLink}.`);
+    expect(container.querySelectorAll('a')).toHaveLength(2);
   });
 
   it('offers Check again as a native link home, so it is a full load even from /p itself', () => {

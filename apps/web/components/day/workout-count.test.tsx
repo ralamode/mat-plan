@@ -178,6 +178,20 @@ describe('a workout’s count follows its rows at the tap (PERF-3 1b)', () => {
       expect(headingText(MORNING)).toContain(DAY_COPY.doneMark);
     });
 
+    it('a bonus set’s refused ✓ on a done workout shows "1 not saved" and holds Collapse while it does', async () => {
+      // In a `compact:` band the chip sits in the slot a held Collapse leaves empty (workout-card.tsx
+      // `chipInSlot`), so a usable Collapse must never show beside it: not even when the failed
+      // save is one that cannot change whether the workout is done.
+      const { hold } = mountHeld(todayTwoPrograms);
+      await doneWithABonusSet(hold);
+      hold.refuse = ROW_REFUSAL.retry;
+      await press(bonusTick());
+      expect(bonusTick().getAttribute('aria-pressed')).toBe('false');
+      expect(headingText(MORNING)).toContain(DAY_COPY.notSaved(1));
+      expect(collapse(MORNING).disabled, 'Collapse is held while "1 not saved" shows').toBe(true);
+      expect(collapse(MORNING).getAttribute('aria-hidden')).toBe('true');
+    });
+
     it('an un-tick of a listed extra set keeps "Done ✓" while it saves', async () => {
       const { hold } = mountHeld(todayTwoPrograms);
       await doneWithABonusSet(hold);

@@ -56,6 +56,7 @@ import {
 import {
   DESKTOP_VIEWPORT,
   doubleTextNow,
+  expectHydrated,
   expectNoHorizontalOverflow,
   NARROW_VIEWPORT,
   settleAnimations,
@@ -635,6 +636,39 @@ for (const { viewport, doubled, places } of [
   }) => {
     test.slow();
     await expectFixKeepsCursor(page, { ...viewport, doubled, places });
+  });
+}
+
+for (const viewport of [NARROW_VIEWPORT, TABLET_VIEWPORT]) {
+  test(`the answered save shows the far weight’s exercise above its note: ${viewport.width}px`, async ({
+    page,
+  }) => {
+    // The note's words name only the number: where the card's heading and the whole note fit above
+    // the save bar, the page rests with both in view (`focusNote`). At 200% text a note alone is
+    // taller than the room, and its own top rests at the screen's (the fit test below).
+    await page.setViewportSize(viewport);
+    await page.goto(
+      previewHref({ screen: 'workout-editor', fixture: 'heavy-a-draft', failNext: false }),
+    );
+    await expectHydrated(page);
+    const card = page.getByRole('listitem').filter({
+      has: page.getByRole('group', { name: /Goblet squat$/ }),
+    });
+    await card.getByLabel(/^Weight/).fill('200');
+    const save = page.getByRole('button', { name: EDITOR_COPY.save, exact: true });
+    await save.click();
+    const note = card.getByRole('group', { name: /Check the number/ });
+    await expect(note).toBeFocused();
+    const bar = page.locator('div.sticky', { has: save });
+    const heading = card.getByRole('heading', { name: /Goblet squat$/ });
+    await settleAnimations(page);
+    const [h, n, b] = [
+      (await heading.boundingBox())!,
+      (await note.boundingBox())!,
+      (await bar.boundingBox())!,
+    ];
+    expect(h.y, 'the heading is on screen').toBeGreaterThanOrEqual(0);
+    expect(n.y + n.height, 'the whole note clears the save bar').toBeLessThanOrEqual(b.y);
   });
 }
 

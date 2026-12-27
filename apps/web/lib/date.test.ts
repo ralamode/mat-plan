@@ -6,6 +6,7 @@ import {
   formatDayLong,
   lastDayText,
   isIanaTimeZone,
+  keptDaySaid,
   localDayIso,
   localMinutesSinceMidnight,
   localWeekStartIso,
@@ -205,11 +206,19 @@ describe('daySaid and onDaySaid', () => {
   it.each([
     ['today', '2026-12-31', 'today', 'today'],
     ['tomorrow', '2027-01-01', 'tomorrow', 'tomorrow'],
-    ['yesterday', '2026-12-30', 'Wed, Dec 30', 'on Wed, Dec 30'],
+    ['yesterday', '2026-12-30', 'yesterday', 'yesterday'],
+    ['two days back', '2026-12-29', 'Tue, Dec 29', 'on Tue, Dec 29'],
     ['two days ahead', '2027-01-02', 'Sat, Jan 2', 'on Sat, Jan 2'],
   ])('%s: "on" goes before a date only', (_when, day, said, onSaid) => {
     expect(daySaid(day, today)).toBe(said);
     expect(onDaySaid(daySaid(day, today))).toBe(onSaid);
+  });
+
+  it('keptDaySaid: "set for" today or later, "on" a day that has passed', () => {
+    expect(keptDaySaid(today, today)).toBe('set for today');
+    expect(keptDaySaid('2027-01-02', today)).toBe('set for Sat, Jan 2');
+    expect(keptDaySaid('2026-12-30', today)).toBe('on yesterday');
+    expect(keptDaySaid('2026-12-29', today)).toBe('on Tue, Dec 29');
   });
 
   // `tsc` checks this one: "Today" or a plain string is refused, not turned into "on Today".
@@ -222,7 +231,7 @@ describe('daySaid and onDaySaid', () => {
   });
 
   // `daySaid` asserts the type for a date, so its shape is pinned here for every weekday.
-  it.each([1, 2, 3, 4, 5, 6, 7])('a date %i days back has the shape SaidDay names', (back) => {
+  it.each([2, 3, 4, 5, 6, 7, 8])('a date %i days back has the shape SaidDay names', (back) => {
     expect(daySaid(addDays(today, -back), today)).toMatch(
       /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat), \S+ \d+$/,
     );
