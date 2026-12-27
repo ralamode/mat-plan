@@ -344,7 +344,9 @@ flowchart LR
     - **Opening a label closes the one that was open**, so the tapped text is held under the thumb
       (`holdUnderThumb`). The tap is also recorded, on its own time, because a phone's keyboard can
       move the page later: ✕, Undo, ↑ ↓ and another label ignore its second tap. "+ Add" answers it,
-      and the same text keeps its field focused. Focusing the field can scroll
+      and the same text keeps its field focused. Once the field has changed (`touched`), a tap on its
+      own text keeps what was typed, its refusal and the cursor; untouched, it selects the label, as
+      on opening. Focusing the field can scroll
       the page, so the label's own suggestions, Save and Cancel ignore it too, until the field changes.
     - **The suggested label that is chosen has a 2px edge and a fill** (`CHOSEN_CLASS`), an underline
       under forced colours; never the filled button's look, which is Save's.
