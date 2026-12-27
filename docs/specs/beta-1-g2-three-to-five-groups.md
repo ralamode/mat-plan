@@ -297,16 +297,24 @@ An idle athlete's days are settled by the next writer that reaches them, and a r
 meanwhile.
 
 **The catch-up has a limit,** because no nightly job keeps it small and a program edit owes it for every
-athlete it locks. It is counted in **athlete-days**: one athlete's one ended day, due to settle or not
-copied yet. No transaction catches up more than `CATCH_UP_LIMIT_ATHLETE_DAYS`, 300.
+athlete it locks. It is counted in **athlete-days**: one athlete's one ended day that is still owed. A day
+is owed when its date has come and it has no stored verdict, or when its date has not come and it has no
+copy. A day with a stored verdict is never owed, copied or not, and nor is one before the group's zone was
+confirmed. Until S2 stores verdicts, any ended day with no copy is owed. No transaction catches up more
+than `CATCH_UP_LIMIT_ATHLETE_DAYS`, 300.
 
-- The writer counts what it owes before it takes any lock. At 300 or fewer, everything happens in its one
+- The writer counts what it owes before it takes its locks. At 300 or fewer, everything happens in its one
   transaction.
+- No batch starts until the caller's role, the target's group, a repeat and the confirmation have been
+  checked. The final transaction checks them again.
 - Above 300, the same call first works the backlog off in short transactions of its own. Each takes one
   athlete, under that athlete's lock as an athlete-only write does, and at most 300 days, oldest first. The
   writer then takes its locks, catches up what is left and writes, in one transaction.
 - It counts again under its locks. If more than 300 are owed even then, it writes nothing more and answers
-  `retry`. The finished batches stay, so the next try has less to do.
+  `retry`. The finished batches stay, so the next try has less to do. A call that is running
+  out of its time starts no more batches and answers `retry` too. S1's plan sets that time.
+- An operator's correction runs no batch on a dry run, which reports what is owed. If `--apply` fails after a
+  batch, its message says the batches were kept.
 - **A batch is safe to commit before the edit,** and stays if the edit is then refused: it stores only what
   those days already asked for. A page reads the same before and after it (ST10).
 
@@ -712,7 +720,7 @@ means the race harness (`db:concurrency`), with a mutation that must turn it red
 | ST19 | The policy chooser **shall** say that under daily activity a planned rest day with no activity counts as missed. No screen **shall** urge training on a rest day                                                                                                                                                                                                                                                            |
 | ST20 | **When** a workout moved to a day ends there not done and is moved on later, that day **shall** show "Moved to …" with the new day, **shall** be judged as a day it moved away from, and the calendar **shall** give it both the moved-here and the moved marks, in words too. Fixture: Monday's Run moved to Tuesday, Tuesday ending with it not done, and on Wednesday moved on to Thursday (Delta 2, item 6)             |
 | ST21 | `settlesOn` **shall** be fixed when the day ends (Delta 2, item 2). A workout pulled forward six days and not started then **shall** make it 14 days later; moved home before the day ended, 8; moved home after, still 14; done there, 8                                                                                                                                                                                   |
-| ST22 | **When** a program edit owes a longer catch-up than the limit, no transaction **shall** exceed it, and ended days **shall** keep their outcomes. **If** the call stops between two batches, **then** the finished ones **shall** stay, the program **shall** be unchanged, and the edit sent again **shall** succeed. On two connections, a ✓ **shall** succeed between batches. Fixture: ten athletes, each a year behind  |
+| ST22 | **When** a program edit owes a longer catch-up than the limit, no transaction **shall** exceed it and, left alone, the edit **shall** apply in that call. **If** it stops after a batch, **then** that batch **shall** stay, the program **shall** be unchanged, and the edit sent again **shall** apply. While one athlete's batch is held open, a ✓ for another **shall not** wait. Fixture: ten athletes, a year behind  |
 
 ### Training day (TD)
 
@@ -1115,7 +1123,7 @@ once.
 | 1   | A Google-only account can confirm again, provably after asking                                                                   | The join's first slice, before S2 | § Confirm it's you                           |
 | 2   | Chunk 2w lands the move and change-days writers, and makes a logging write lock the athlete `FOR SHARE` as Amendment 6 describes | S1's plan, on `main`              | S1 waits, or adds the lock                   |
 | 3   | Locking the athletes of a program for an edit is quick at this size                                                              | A timed test with 10 athletes     | Capture runs per athlete, with the edit last |
-| 4   | Ten athletes, each a year behind, are caught up inside one edit                                                                  | S1's plan, timed on real Postgres | Smaller batches; out of time, `retry`        |
+| 4   | Ten athletes, each a year behind, are caught up inside one edit's time                                                           | S1's plan, timed on real Postgres | Smaller batches; out of time, `retry`        |
 | 5   | The scheduler from `PURGE-1` PR 1 is there before S2                                                                             | `main`                            | S2 builds the first scheduled run            |
 | 6   | A chart library fits the Progress route's bundle budget                                                                          | S4's plan, measured               | Plain SVG                                    |
 | 7   | No supported client older than the tracking start is still writing                                                               | The deploy record on the day      | The start moves later                        |
@@ -1348,10 +1356,10 @@ and the signed scheduling record keep saying the same thing. None of D31 to D33,
 
 ### People
 
-1. **An invited adult joins as a Member, and an Admin can make them an Admin afterwards** _(maintainer,
-   2026-12-27)_. D23 stands as written, so this item changes nothing above. `changeRole` makes a Member an Admin,
-   after a recent sign-in, and every adult in the group is told for 14 days (D2, § Confirm it's you). Until roles
-   ship, the join still makes every joiner an owner ([its plan](../plans/beta1-join.md)), and those adults stay owners.
+1. **An adult invited once roles ship joins as a Member, and an Admin can make them an Admin afterwards**
+   _(maintainer, 2026-12-27)_. D23 stands as written, so this item changes nothing above. `changeRole` makes a Member an Admin,
+   after a recent sign-in, and every adult in the group is told for 14 days (D2, § Confirm it's you). An
+   invitation sent before roles ship still makes an owner ([the join's plan](../plans/beta1-join.md)).
 
 ### When a day is final, and what is kept
 
