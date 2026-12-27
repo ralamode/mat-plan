@@ -16,8 +16,9 @@ import { freeProgramSlug, lostSlugRace, programNameTaken } from './program-name'
  * 2. **The replay, before any check** (AGENTS.md → Idempotency; `write-path.md` invariant 12): a
  *    block this household holds under `clientId` is answered with its id, so a retried create is
  *    never told its own name is taken. Household-scoped, so another household's use of the id is
- *    not seen. Only template blocks carry a `client_id` (the seed writes none), so a hit is always
- *    this attempt's program; one removed since answers `not_found` (the key is spent).
+ *    not seen. Only template blocks carry a `client_id` (the seed writes none), so a hit is this
+ *    attempt's program, or a starter's copy if the caller reused that copy's id: nothing is
+ *    written either way. One removed since answers `not_found` (the key is spent).
  * 3. **The name** ({@link programNameTaken}, excluding this attempt): `name_taken`.
  * 4. **Insert** through `insertProgramBlockOwnedBy` (it sets `kind = template` and mints the
  *    `public_id`), with a slug free in the household ({@link freeProgramSlug}), then re-read by
