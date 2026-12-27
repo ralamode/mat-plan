@@ -330,9 +330,12 @@ path and **creating** the deliberate one.
     - **The panel (`movement-filter-panel.tsx`) replaces the body and footer**, as the new-item
       form does; the search and the Filters button are hidden, not unmounted. **Escape closes the
       panel only**, through the sheet's `onEscapeKeyDown` (the consumer calls `preventDefault`); the
-      back gesture and ✕ still close the sheet. A repeated Escape does nothing in the panel, the
-      list or the new-item form: a held one would close the panel and then the sheet. Focus goes to the panel's heading on open and to
-      Filters on close, through a ref the next render reads, since neither exists until it draws.
+      back gesture and ✕ still close the sheet. A repeated Escape never reaches the picker's
+      handler: the `Sheet` ignores every repeat while it is open, so a held one closes the panel and
+      stops there. Focus goes to the panel's heading on open and to Filters on close, through a ref
+      the next render reads, since neither exists until it draws. **Filters ignores a held Enter**
+      (`holdRepeat`'s check): Back, Show and the list's Clear filters all move focus to it, and the repeat
+      would click it and open the panel again.
     - **One region**: while the panel is open the sheet's status is the panel's last change
       ("Lats on. 2 movements."), and the panel's visible count is plain text.
     - **Counts are `movementFilterCounts`'**, computed only while the panel is open. A choice whose

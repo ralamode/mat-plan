@@ -37,9 +37,9 @@ import { WorkoutOccurrenceContext } from './workout-occurrence';
  * count** (plan §4 "As built": `total` 0 never reads as done). The count is the rows' as they
  * show it, so it moves at the tap (`shownProgress`, PERF-3 1b); "Done ✓" and "Collapse" wait while
  * a save that can change whether it is done is in flight (`saving`), and arrive when it settles. "1 not saved"
- * (on a chip of the page's colour) stays beside it while a row's save has failed, so a failure that scrolled out of sight is still
- * seen. On a look-ahead day, where nothing can be logged, the line says the workout's size instead
- * ("6 items", as v12).
+ * (on a chip of the page's colour) stays beside it, or under it in a `compact:` band, while a row's
+ * save has failed, so a failure that scrolled out of sight is still seen. On a look-ahead
+ * day, where nothing can be logged, the line says the workout's size instead ("6 items", as v12).
  *
  * **Supersets** (13b): neighbouring items of one group sit together under "Superset A", with each
  * item's ordinal label (A1, A2: `supersetLabels`, the contract's rule) and the group's rest after
@@ -109,7 +109,11 @@ export const WorkoutCard = memo(function WorkoutCard({
   // "Collapse" keeps its slot on any workout that can be logged and has rows, held (in place but
   // unusable) until finished and while busy: so it never comes or goes under a thumb (12c-iii review).
   const slot = !readOnly && !future && total > 0;
+  // ⚠️ `finished` needs `notSaved === 0`, and a row showing a message is `busy`, so "N not saved"
+  // always holds Collapse: in a `compact:` band the chip sits in the slot a held Collapse leaves
+  // empty (`chipInSlot`), never over a usable one.
   const held = busy || !finished;
+  const chipInSlot = slot && held;
   const { folded, bodyId, lineRef, collapseRef, nameRef, cardRef, open, collapse } = useCollapse(
     finished,
     held,
@@ -215,7 +219,12 @@ export const WorkoutCard = memo(function WorkoutCard({
           {/* At the right on its own line, the edge it sits on from 640px; `sm:ml-auto` keeps it
               there if a very long name still wraps the row. In a `compact:` band (large text on a
               phone, L1-6) Collapse always sits under the count, right-aligned: on one line, "N not
-              saved" arriving would wrap Collapse and move the rows under a thumb (invariant 24). */}
+              saved" arriving would wrap Collapse and move the rows under a thumb (invariant 24).
+              And "N not saved" leaves the count's line there for the top of Collapse's slot, which
+              is empty while it shows (Collapse is held): beside a two-digit count at 320px with
+              200% text the line wrapped and moved the rows. One line (`whitespace-nowrap`), and
+              under the count rather than centred in the slot, so it reads as the count's status,
+              not as a button. */}
           <div
             className={cn(
               'flex items-center gap-x-1 self-end sm:ml-auto sm:self-auto',
@@ -229,13 +238,29 @@ export const WorkoutCard = memo(function WorkoutCard({
               // thumb, and back (PERF-3 1b; invariant 24). `10ch` holds the widest count a workout
               // can reach, "600 of 600" (`MAX_WORKOUT_ITEMS` × `MAX_SETS_PER_MOVEMENT`): six
               // tabular digits at 1ch each, and two spaces and "of" narrower than the 4ch left.
-              <p className="text-muted-foreground min-w-[10ch] text-right text-sm tabular-nums">
+              <p
+                className={cn(
+                  'text-muted-foreground min-w-[10ch] text-right text-sm tabular-nums',
+                  chipInSlot && 'compact:relative',
+                )}
+              >
                 {progress}
                 {notSaved > 0 ? (
                   <>
-                    {progress ? <span aria-hidden="true"> · </span> : null}
+                    {progress ? (
+                      <span aria-hidden="true" className={cn(chipInSlot && 'compact:hidden')}>
+                        {' · '}
+                      </span>
+                    ) : null}
                     {/* On a chip: `destructive` is 4.31:1 on the light band, 4.76:1 on the page. */}
-                    <span className={cn(ON_BAND_SURFACE_CLASS, 'text-destructive rounded px-1')}>
+                    <span
+                      className={cn(
+                        ON_BAND_SURFACE_CLASS,
+                        'text-destructive rounded px-1',
+                        chipInSlot &&
+                          'compact:absolute compact:top-full compact:right-0 compact:whitespace-nowrap',
+                      )}
+                    >
                       {DAY_COPY.notSaved(notSaved)}
                     </span>
                   </>
