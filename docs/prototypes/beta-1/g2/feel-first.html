@@ -1000,7 +1000,7 @@
       .progline {
         align-items: center;
       }
-      .held {
+      .fold-wait {
         visibility: hidden;
       }
       .foldhead {
@@ -3068,7 +3068,7 @@
             }),
         );
       const foldBtn = (id, label, held) =>
-        `<button type="button" class="btn ghost${held ? ' held' : ''}" id="fold-${id}" aria-expanded="true" aria-label="${esc(`Collapse ${label}`)}" data-act="fold|${id}">Collapse</button>`;
+        `<button type="button" class="btn ghost${held ? ' fold-wait' : ''}" id="fold-${id}" aria-expanded="true" aria-label="${esc(`Collapse ${label}`)}" data-act="fold|${id}">Collapse</button>`;
       const twoPrograms = () =>
         new Set(sess(P.who, P.iso).flatMap((s) => s.program || [])).size > 1;
       const folded = (id) => P.fold?.includes(id);
@@ -6023,7 +6023,8 @@
         if (t.matches('[data-row]')) {
           P.rows[t.id] = t.value;
           for (const s of sess(P.who, P.iso))
-            if (s.items) document.getElementById(`fold-${s.id}`)?.classList.toggle('held', busy(s));
+            if (s.items)
+              document.getElementById(`fold-${s.id}`)?.classList.toggle('fold-wait', busy(s));
         } else if (t.type === 'radio') P.typed[t.name] = t.value;
         else P.typed[t.id] = t.type === 'checkbox' ? t.checked : t.value;
         P.last = t.id;
