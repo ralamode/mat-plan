@@ -182,10 +182,23 @@ export function ItemCard({
     </div>
   );
 
-  const shownErrors = (['sets', 'reps', 'value', 'unit'] as const).flatMap((field) => {
+  /**
+   * A number field's refusal, in the grid straight after its field. With two or four to a row it
+   * spans the row and comes after every field (`order`), as the dropped line before it; one to a
+   * row, it sits under its own field, which can be a screen away from the grid's end at 200% text.
+   * Text only, never focusable, so moving it leaves the Tab order as it was.
+   */
+  const refusal = (field: 'sets' | 'reps' | 'value' | 'unit') => {
     const error = errorOf(field);
-    return error ? [{ field, message: error.message }] : [];
-  });
+    return error ? (
+      <p
+        id={errorId(field)}
+        className="text-destructive col-span-full order-2 text-sm @max-3xs:order-none"
+      >
+        {error.message}
+      </p>
+    ) : null;
+  };
 
   return (
     <li
@@ -221,8 +234,11 @@ export function ItemCard({
           <div className="@container flex flex-col gap-2">
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 @max-3xs:grid-cols-1">
               {fields.sets ? numberField('sets', card.sets, EDITOR_COPY.sets, false) : null}
+              {refusal('sets')}
               {fields.reps ? numberField('reps', card.reps, EDITOR_COPY.reps, true) : null}
+              {refusal('reps')}
               {quantity ? numberField('value', card.value, quantity, true) : null}
+              {refusal('value')}
               {groups.length ? (
                 <div className="flex min-w-0 flex-col gap-1">
                   <FieldLabel htmlFor={unitFieldId(id)}>{EDITOR_COPY.unit}</FieldLabel>
@@ -252,17 +268,20 @@ export function ItemCard({
                   </select>
                 </div>
               ) : null}
+              {refusal('unit')}
+              {/* Before the refusals with two or four to a row; one to a row, after Unit, the last
+              field it is about. */}
+              {card.dropped && quantity ? (
+                <p
+                  id={droppedId}
+                  className="text-muted-foreground col-span-full order-1 text-sm @max-3xs:order-none"
+                >
+                  {droppedText(card.dropped, TRACKING_TYPE_FIELDS[card.item.trackingType].unit)}
+                </p>
+              ) : null}
             </div>
-            {card.dropped && quantity ? (
-              <p id={droppedId} className="text-muted-foreground text-sm">
-                {droppedText(card.dropped, TRACKING_TYPE_FIELDS[card.item.trackingType].unit)}
-              </p>
-            ) : null}
-            {shownErrors.map(({ field, message }) => (
-              <p key={field} id={errorId(field)} className="text-destructive text-sm">
-                {message}
-              </p>
-            ))}
+            {/* After the grid at every width: under Weight, at 200% text a note would split the
+            weight from its unit, and the note rests at its own top anyway (`focusNote`). */}
             {weightNotes}
           </div>
         ) : (
