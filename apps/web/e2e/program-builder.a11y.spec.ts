@@ -627,7 +627,8 @@ for (const doubled of [false, true]) {
 }
 
 for (const { viewport, doubled, places } of [
-  // Not Fix at the very top at normal text: there its right half can still have Unit under it.
+  // Not Fix at the very top at normal text, nor a first card with the page at its top: the page
+  // can't scroll enough there, and another field can still be under the finger.
   { viewport: NARROW_VIEWPORT, doubled: false, places: [1, 0.5] },
   { viewport: TABLET_VIEWPORT, doubled: false, places: [1, 0.5] },
   { viewport: SMALLEST_VIEWPORT, doubled: true, places: [1, 0.5, 0] },

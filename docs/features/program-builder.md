@@ -612,7 +612,9 @@ flowchart LR
       Instructions or Unit, and a second tap there took the cursor. An answered note takes no focus
       (no `tabIndex`, its `mousedown` prevented), so a tap on its words leaves the cursor in the
       field. Where both can't be in view (200% text), the field itself goes under the finger. Left
-      open: at normal text, Fix tapped near the screen's top on its right half can have Unit there.
+      open, where the page can't scroll enough: Fix tapped near the screen's top, away from the weight
+      field, can have Unit, Sets or Reps there; on a tablet with the page at its top (a first card, a
+      short workout), Instructions.
       Walked by `expectFixKeepsCursor` (`e2e/far-weight-taps.ts`). A key's Fix only reveals the field.
     - **Fix's field clears the bar as measured** (`reveal`): the form's `scroll-mb-40` reaches its controls,
       never the note's `div`. The fit walk (`program-builder.a11y.spec.ts`) holds the two notes at

@@ -382,8 +382,9 @@ export function WorkoutEditorScreen({
    * page can't show the field too (large text), on the field itself, when it is that wide. At once,
    * as after Keep.
    *
-   * ⚠️ Left as it was: at normal text, Fix tapped near the top of the screen on its right half can
-   * still have Unit under it. Nothing changes unless a unit is picked.
+   * ⚠️ Left as it was, where the page can't scroll enough: Fix tapped near the top of the screen,
+   * away from the weight field, can still have Unit, Sets or Reps under it, and on a tablet with the
+   * page at its top (a first card, a short workout), Instructions.
    */
   function restAfterFix(at: TapPoint, note: WeightNote, field: HTMLElement) {
     const words = document.getElementById(weightNoteId(note.card, note.slot));
