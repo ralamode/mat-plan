@@ -131,8 +131,8 @@ export function WeekEditor({
   // The last of those that is not a ✕: ↑ ↓ and "+ Add" check this one, so they still answer a quick
   // tap that follows a ✕.
   const lastFormAt = useRef<number | undefined>(undefined);
-  // The last tap that opened a label: ✕, Undo, ↑ ↓ and another label check it. Not "+ Add", which
-  // never lands where the label's text was, so a quick tap on it still answers.
+  // The last tap that opened a label: ✕, Undo, ↑ ↓ and another label check it. Not "+ Add", so a
+  // quick tap on it still answers: at large text a repeat could land there, but only opens a form.
   const lastLabel = useRef<{ at: number; key: string } | undefined>(undefined);
   // That tap, for the label's own form: until its field changes, a tap in it can be the same one.
   const labelOpenedAt = useRef<number | undefined>(undefined);

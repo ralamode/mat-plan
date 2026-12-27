@@ -433,6 +433,7 @@ describe('the week editor (FAM-1 10)', () => {
       const box = form.getByRole<HTMLInputElement>('checkbox', { name: weekdayName(4) });
       const field = form.getByLabelText<HTMLInputElement>(/^Label/);
       clock.again(box);
+      expect(box.checked).toBe(false);
       clock.again(box.closest('label')!);
       clock.again(form.getByRole('button', { name: 'Morning' }));
       expect(box.checked).toBe(false);
