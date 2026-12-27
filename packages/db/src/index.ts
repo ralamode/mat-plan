@@ -66,6 +66,11 @@ export { shownItemName } from './queries/shown-item-name';
 // row count, which only a real database can report.
 export * from './writers/profile';
 export * from './writers/ownership';
+// GROUP-1 PR 1: an admin renames their own group, and the read of its name. By name, for
+// `apps/web/lib/dal/household-settings.ts`, the one importer `apps/web/test/program-imports.test.ts`
+// allows.
+export { renameHousehold } from './writers/household';
+export { householdName } from './queries/household-name';
 // FAM-1 11b: the row writer, its un-tick and its re-tick, for step 12b's Server Actions.
 export * from './writers/day';
 // FAM-1 12a: the day resolver, and 12b's scope-miss read (`prescriptionLiveIn`), for step 12b's
