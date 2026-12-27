@@ -14,6 +14,10 @@ import { DAY, householdWith, loggableItem, race, renames, type Write } from './m
  * **An extra being added while something else happens to it** (Beta 1 G1 chunk 2w 2w8). Staged as
  * `./movement-rename.ts` stages its own: the winner holds its transaction open, and the loser must
  * be reported blocked by it before it commits.
+ *
+ * The rename case proves that the rename waits, not that `addExtra` takes its own lock on the item:
+ * by the time the rename starts, the stored entry's foreign key holds the same lock. The writer's own
+ * lock is pinned by mutation 1076.
  */
 
 /** A household with one item, and an athlete on a program today who may add it as an extra. */
