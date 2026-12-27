@@ -126,6 +126,29 @@ export const ONBOARDING_COPY = {
      */
     retryAtName: 'Couldn’t create the group. Try again.',
     retryAgainAtName: (tries: number) => `Couldn’t create the group after ${tries} tries.`,
+    /**
+     * After an answer that never came, while the name in the box is not one that was sent: a retry
+     * answers with the group an earlier send made, name and all. `names` are those sent, unanswered
+     * and not in the box; it claims no order. `tries` 0: the note alone, with no failed save on screen.
+     */
+    mayExist: (names: readonly string[], tries: number) => {
+      const quoted = names.map((name) => `“${name}”`);
+      const last = quoted.pop();
+      const listed = quoted.length > 0 ? `${quoted.join(', ')} or ${last}` : last;
+      const note = `The group may already exist as ${listed} and keep that name.`;
+      if (tries === 0) return note;
+      const lead =
+        tries === 1 ? 'Couldn’t confirm this saved.' : `Not confirmed after ${tries} tries.`;
+      return `${lead} ${note} Try again.`;
+    },
+    /**
+     * A tab left open across a deploy: no retry from it can work. It makes no claim about the group,
+     * which an earlier send whose answer was lost may have created.
+     */
+    outOfDate: 'This page is out of date. Reload it. The name and tick won’t be kept.',
+    reload: 'Reload',
+    /** Under the name field, when the message below the button says more than one line there can. */
+    seeMessage: 'See the message below Create.',
   },
   /**
    * Add an athlete, while the group has none (archived ones count): the page setup leads to.

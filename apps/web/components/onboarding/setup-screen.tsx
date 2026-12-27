@@ -8,7 +8,7 @@ import {
   HOUSEHOLD_NAME_MAX,
   SETUP_PUBLIC_REFUSAL,
 } from '@mat-plan/shared/values';
-import { useRouter } from 'next/navigation';
+import { unstable_isUnrecognizedActionError, useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 
@@ -16,7 +16,7 @@ import { Announcer } from '@/components/ui/announcer';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { NameField } from '@/components/ui/name-field';
-import { focusField, useAttempt } from '@/components/ui/use-attempt';
+import { focusField, isSameTap, useAttempt } from '@/components/ui/use-attempt';
 import {
   ADD_ATHLETE_PATH,
   APP_HOME_PATH,
@@ -24,6 +24,7 @@ import {
   CTA_CLASS,
   INLINE_LINK_CLASS,
   MAIN_CONTENT_ID,
+  NAME_WRAP_CLASS,
   PRIVACY_PATH,
 } from '@/lib/constants';
 
@@ -76,8 +77,9 @@ export function setupOutcome(result: SetupResult): SetupOutcome {
 /**
  * Failures in a row: the count changes the message's words each time. `atName`: one of them found the
  * adult typing in the name, so it shows under that field too, until the failure clears.
+ * `outOfDate`: a deploy replaced this page's build, so no retry from it can land; only a load helps.
  */
-type Failure = { tries: number; atName: boolean };
+type Failure = { tries: number; atName: boolean; outOfDate: boolean };
 
 /** What the polite region says, keyed by one rising count so each new line is a new node. */
 type Spoken = { key: number; text: string };
@@ -130,6 +132,12 @@ function revealMessage(
  * - **The form posts nowhere before hydration.** `method="post"` and no `action`: the write takes an
  *   object, not FormData, so a tap before hydration only reloads the page, and the name never lands
  *   in a URL (`e2e/form-before-hydration.spec.ts` is the risk's precedent).
+ * - **Create is served `disabled`, and enabled at hydration**, because that reload would put the
+ *   default name back and clear the tick with nothing said. The native attribute, not
+ *   `aria-disabled`: only it also stops Enter in the name field from submitting. It is enabled in the
+ *   mount effect below, in one batch with what was typed: an earlier render of its own would put the
+ *   default name in the field first. `autoComplete="off"` on it, because Firefox restores a button's
+ *   disabled state on a reload.
  * - **One request per tap**: a ref, not state, guards the send, so a double tap in one frame sends
  *   once. The button stays pending after a success or a load, until the route changes.
  * - The name is prefilled with `HOUSEHOLD_DEFAULT_NAME`, so a parent who does not care types nothing
@@ -163,6 +171,20 @@ function revealMessage(
  *   a line that left then would move Create out from under the tap (its arrival moves Create down
  *   once). It has no role and the field is not marked invalid: the live region speaks, and the name
  *   is not what failed.
+ * - **After a lost answer the group may exist under the name that was sent**, and a retry replays that
+ *   first result, whatever name it sends. So the name stays editable, and while it differs from one
+ *   sent with no answer, the message below Create says the group may keep that one. The replay takes
+ *   whichever send landed, so every unanswered name but the one in the box is listed. The line under
+ *   the field points to it for as long as it is there, whoever is typing: a phone's keyboard can
+ *   cover the message, and Enter sends without passing it. Read out once after each failure, by the
+ *   edit that brings it up. A typed `retry` made no group, and
+ *   says nothing about an earlier send, so it neither adds a name nor clears one. A refusal here
+ *   clears the failure but not this, because the risk outlives it.
+ * - **A tab left open across a deploy** sends an action id the new build does not know, so every
+ *   retry fails the same way. Next names that error, and the message then says the page is out of
+ *   date, with a Reload. Never a load by itself: it clears the name and the tick, so the message says
+ *   so first and the person presses it. Reload ignores a tap in the moment it appears, because the
+ *   scroll to the message can put it where Create was.
  *
  * Synchronous, with no server-only import: the preview's harness, a client component, imports it.
  */
@@ -183,6 +205,12 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
   const createRef = useRef<HTMLButtonElement>(null);
   // Whether the name or the tick changed since the send: `onSubmit` closes over the old values.
   const edited = useRef(false);
+  // Whether the note about an earlier name was read out since the last failure (docblock).
+  const noteSaid = useRef(false);
+  // When the last failure was shown.
+  const failedAt = useRef<number | undefined>(undefined);
+  // False until hydration: Create is not usable before then (docblock).
+  const [ready, setReady] = useState(false);
   const [name, setName] = useState<string>(HOUSEHOLD_DEFAULT_NAME);
   const [error, setError] = useState<string | null>(null);
   const [ticked, setTicked] = useState(false);
@@ -191,6 +219,8 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
   const [failure, setFailure] = useState<Failure | null>(null);
   const [spoken, setSpoken] = useState<Spoken | null>(null);
   const [pending, setPending] = useState(false);
+  // Names sent whose answer never came: any one of them may be the group's name already.
+  const [unanswered, setUnanswered] = useState<readonly string[]>([]);
 
   useEffect(() => {
     // Before hydration, the DOM took what was typed or ticked and state did not (docblock).
@@ -198,12 +228,29 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
     if (typed !== undefined) setName((current) => (typed === current ? current : typed));
     const tickedBefore = statementRef.current?.checked;
     if (tickedBefore) setTicked(true);
+    setReady(true);
   }, []);
 
   const say = (text: string) => setSpoken((last) => ({ key: (last?.key ?? 0) + 1, text }));
 
-  const retryText = (tries: number) => (tries === 1 ? COPY.retry : COPY.retryAgain(tries));
-  const failureText = failure ? retryText(failure.tries) : '';
+  /** The unanswered names that are not the name now in the box. */
+  const otherNames = (names: readonly string[], inBox: string) =>
+    names.filter((sent) => sent !== inBox.trim());
+  const mayKeep = otherNames(unanswered, name);
+  const textFor = (failed: Failure | null, names: readonly string[]) => {
+    if (failed?.outOfDate) return COPY.outOfDate;
+    if (names.length > 0) return COPY.mayExist(names, failed?.tries ?? 0);
+    if (!failed) return '';
+    return failed.tries === 1 ? COPY.retry : COPY.retryAgain(failed.tries);
+  };
+  const messageText = textFor(failure, mayKeep);
+  const textAtName = () => {
+    if (mayKeep.length > 0) return COPY.seeMessage;
+    if (!failure?.atName) return null;
+    if (failure.outOfDate) return COPY.seeMessage;
+    return failure.tries === 1 ? COPY.retryAtName : COPY.retryAgainAtName(failure.tries);
+  };
+  const atNameText = textAtName();
 
   // Focus first, then the alert renders and is heard: no flush, so focus never cuts it off.
   const refuseName = () => {
@@ -244,13 +291,18 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
     setPending(true);
     const mine = begin();
     let result: SetupResult;
+    let outOfDate = false;
+    let names = unanswered;
     try {
       result = await actions.setupHousehold({
         clientId: sentId.current,
         name: trimmed,
         audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
       });
-    } catch {
+    } catch (error) {
+      outOfDate = unstable_isUnrecognizedActionError(error);
+      // An unknown action never ran; any other lost answer may have made the group with this name.
+      if (!outOfDate && !names.includes(trimmed)) names = [...names, trimmed];
       // A lost response is a `retry`: the same `clientId` answers the first result if it landed.
       result = { ok: false, reason: SETUP_PUBLIC_REFUSAL.retry };
     }
@@ -277,15 +329,21 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
         const tries = (failure?.tries ?? 0) + 1;
         const typing = speak && document.activeElement === fieldRef.current;
         const atName = typing || (failure?.atName ?? false);
+        const failed: Failure = { tries, atName, outOfDate };
+        // The field's own value: the person may have typed since the send.
+        const others = otherNames(names, fieldRef.current?.value ?? trimmed);
+        noteSaid.current = outOfDate || others.length > 0;
         // Before the render: the message moves everything below Create down.
         const keepFocus = focusOnScreen();
         // Rendered at once, so the callout exists to focus and no keystroke lands between the
         // decision and the focus move. A frame callback ran before the render under CI load.
         flushSync(() => {
           setPending(false);
-          setFailure({ tries, atName });
-          if (speak) say(retryText(tries));
+          setFailure(failed);
+          setUnanswered(names);
+          if (speak) say(textFor(failed, others));
         });
+        failedAt.current = performance.now();
         if (!speak) {
           // Not a plain `focus()`: that may scroll further than showing the message needs, which
           // moves the button the adult is about to tap.
@@ -341,15 +399,18 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
               edited.current = true;
               setName(value);
               setError(null);
+              const others = otherNames(unanswered, value);
+              if (others.length > 0 && !noteSaid.current) {
+                noteSaid.current = true;
+                say(COPY.mayExist(others, 0));
+              }
             }}
             error={error}
           />
-          {failure?.atName ? (
+          {atNameText ? (
             <p className="flex gap-1.5 text-sm">
               <span aria-hidden="true">⚠</span>
-              <span>
-                {failure.tries === 1 ? COPY.retryAtName : COPY.retryAgainAtName(failure.tries)}
-              </span>
+              <span>{atNameText}</span>
             </p>
           ) : null}
         </div>
@@ -390,13 +451,35 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
         <Button
           ref={createRef}
           type="submit"
+          disabled={!ready}
+          // Spread: React passes it on, but its types know it on inputs only (docblock: Firefox).
+          {...{ autoComplete: 'off' }}
           aria-disabled={pending || undefined}
-          aria-describedby={failure && !pending ? failureId : undefined}
+          aria-describedby={messageText && !pending ? failureId : undefined}
           className={CTA_CLASS}
         >
           {pending ? COPY.creating : COPY.create}
         </Button>
-        {failure ? <Callout ref={calloutRef} messageId={failureId} message={failureText} /> : null}
+        {messageText ? (
+          <Callout
+            ref={calloutRef}
+            messageId={failureId}
+            message={<span className={NAME_WRAP_CLASS}>{messageText}</span>}
+          >
+            {failure?.outOfDate ? (
+              <Button
+                type="button"
+                variant="outline"
+                className={CTA_CLASS}
+                onClick={() => {
+                  if (!isSameTap(failedAt.current, performance.now())) fullLoad(APP_HOME_PATH);
+                }}
+              >
+                {COPY.reload}
+              </Button>
+            ) : null}
+          </Callout>
+        ) : null}
         <Announcer message={spoken?.text ?? ''} messageKey={spoken?.key} />
       </form>
     </section>
