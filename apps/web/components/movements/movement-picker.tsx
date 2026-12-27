@@ -872,8 +872,7 @@ export function MovementPicker({
           : howMessage || multiple?.notice || keptNote || status
       }
       onEscapeKeyDown={(event) => {
-        // A held Escape repeats: after closing the panel, it would close the sheet too.
-        if (event.repeat) return event.preventDefault();
+        // A held Escape's repeats never reach here: the Sheet ignores them.
         if (!panelOpen) return;
         // Escape closes the panel only, as a nested dialog's would (panel row 11).
         event.preventDefault();
@@ -955,6 +954,12 @@ export function MovementPicker({
                 size="lg"
                 aria-label={COPY.filtersName(filtersOn)}
                 onClick={openPanel}
+                // Back, Show and the list's Clear filters move focus here: a held Enter's repeat
+                // would click it and open the panel again. `holdRepeat`'s check, written out: the
+                // query-privacy test allows this file no import from `components/weights-check/`.
+                onKeyDown={(event) => {
+                  if (event.repeat && event.key === 'Enter') event.preventDefault();
+                }}
                 className="shrink-0 text-base"
               >
                 {COPY.filters(filtersOn)}
