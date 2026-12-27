@@ -143,8 +143,8 @@ import {
  * `openProfile`), under `lock_timeout`. So a row write either holds the profile before the core
  * reaches it (the core waits, then sees its rows) or waits at its first lock behind the core's
  * `FOR UPDATE`, holding nothing, and answers `not_found` once the core commits, or 55P03 past
- * `LOCK_TIMEOUT`. ⚠️ Another log write that does not start there can still cross the core's order;
- * Postgres then aborts one side (`40P01`); if that is the erasure, re-run from the dry run. So can a
+ * `LOCK_TIMEOUT`. ⚠️ No log writer is known to cross the core's order today; one that
+ * locked a session or an entry before the profile would, and Postgres then aborts one side (`40P01`); if that is the erasure, re-run from the dry run. So can a
  * `lock_timeout`. `db:verify` pins the order and the mode from this file's source: PGlite has one
  * connection, so no proof can show a wait.
  *

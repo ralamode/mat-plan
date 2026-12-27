@@ -66,8 +66,8 @@ export async function rowTransaction(
  * `clearDay`'s), after `lock_timeout` (`setLocalLockTimeout`), so a ✓ behind a stuck profile writer
  * (an erasure mid-flight) throws 55P03 after `LOCK_TIMEOUT` instead of hanging. A schedule write
  * (`lockAthletes`, `FOR NO KEY UPDATE`) waits on it and it on the schedule write, so a ✓ never lands
- * between a schedule write's check and its write; two logging writes share it and don't wait on each
- * other. ⚠️ The bound covers every later lock wait in the transaction too (an entry's `FOR UPDATE`
+ * between a schedule write's check and its write; two logging writes share it, so neither waits on the
+ * other's profile lock (on the same entry they still can). ⚠️ The bound covers every later lock wait in the transaction too (an entry's `FOR UPDATE`
  * behind another phone's un-tick), as it does for `clearDay`. `db:verify` pins the mode, the order and
  * the timeout from this source (PGlite cannot show a wait).
  */

@@ -2801,7 +2801,7 @@ async function verifyStep5({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
     assert.equal(
       await dueOn(undated, addDays(D, -7)),
       false,
-      'chunk 2w 2w4: a weekday row with no effective_from is not due before its assignment’s first day',
+      'chunk 2w 2w4: an undated weekday row is not due before its assignment starts (the assignment’s own bound)',
     );
   });
   console.log(

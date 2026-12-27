@@ -180,13 +180,13 @@ only way a notice about minors' health data is worth anything.
 > Not exported (§6; spec K6: a schedule fact, not a logged value). notice.md: no change while the table
 > holds nothing. Both of its sentences that deny recording who did what, and the onboarding notice's line, are owed
 > by the first writer of `moved_by` or `reason` (re-review triggers, below).
-> 🔴 **§1a re-read 2026-12-27 for `BETA1-G1` chunk 2w 2w4** ([plan](../plans/beta1-g1-chunk-2w-writers.md) → § 2w4):
+> 🔴 **§1a / §4 re-read 2026-12-27 for `BETA1-G1` chunk 2w 2w4** ([plan](../plans/beta1-g1-chunk-2w-writers.md) → § 2w4):
 > Put on now writes `effective_from` on each of the seven weekday rows it stores: the start day, the
 > same date the assignment's `active_from` already holds. The day page and the tick read a weekday only
 > on the days its row is in effect, and the program page reads the weekdays back for the athletes on
 > it (same household, same readers). Every assignment still holds all seven rows, so the table is not
 > yet an athlete's own weekly schedule; the re-read below still waits for the first writer of fewer
-> than seven rows (Change days, 2w9). No new column, value, reader outside the household, processor,
+> than seven rows (Change days, 2w9). No new column or fact (the date repeats `active_from`), reader outside the household, processor,
 > log, export or retention. notice.md: no change.
 > 🔴 **§1a / §2 / §6 re-read 2026-12-12 for `BETA1-G1` chunk 1 (b)** ([plan](../plans/beta1-g1-chunk-1-migrations.md) → § (b)):
 > migration `0035` adds four nullable columns to `program_assignment_weekdays`: `effective_from` and
@@ -1175,6 +1175,12 @@ only when it was not started, so the list also says what was missed. The day pag
 for its athlete, with what was moved onto or off the day. Both are sent to the browser before Move day
 opens (2w6), so no screen shows them yet. Same audience: any member can already open that athlete's day
 page. `moved_by` is never selected, and an archived athlete's list is empty.
+
+**Added at `BETA1-G1` chunk 2w 2w4 (2026-12-27): the weekdays each athlete trains a program on.** A
+program's page data now holds, for each athlete on it, those weekdays (all seven until Change days,
+2w9) and the day a change to them would apply from: today, their start day if later, or tomorrow once a
+set of that program is logged today, so it also says that something was logged. It is sent to the browser
+before Change days opens, and no screen shows it yet. Same audience.
 
 **Added at FAM-1 15 PR 3 (2026-11-19): Home's athlete tiles.** Each live athlete's tile names the
 programs they are on, with the day one that has not begun starts and "last day today" for one taken

@@ -37,6 +37,7 @@ import {
   WORKOUT_NAME_MAX,
   emptyWeek,
   MONDAY_FIRST,
+  ON_PROGRAM,
   WEEKDAYS,
   weekDaysSchema,
   SEED_PROFILE_4_PUBLIC_ID,
@@ -4491,9 +4492,18 @@ async function verifySeedE2eAthlete({ A_SCOPE, B_SCOPE }: VerifyContext): Promis
         );
       }
     }
+    // `onProgram` and `programs` too: since chunk 2w 2w4 the workouts alone also need a weekday in effect,
+    // so an assignment read that ignored its dates (mutations 184 and 233) would show only here.
+    const dayBefore = await resolveDayPlan(exec, {
+      scope: A_SCOPE,
+      profilePublicId: SEED_PROFILE_4_PUBLIC_ID,
+      day: addDays(SEED_E2E_START_DAY, -1),
+      today: SEED_E2E_START_DAY,
+      catalog: [],
+    });
     assert.deepEqual(
-      await plan(addDays(SEED_E2E_START_DAY, -1), SEED_E2E_START_DAY),
-      [],
+      [dayBefore?.onProgram, dayBefore?.programs, dayBefore?.workouts],
+      [ON_PROGRAM['not-this-day'], [], []],
       'FAM-1 e2e athlete: …and nothing the day before the start',
     );
 
@@ -6077,10 +6087,11 @@ async function verifyDatedPutOnAndDays({ A_SCOPE }: VerifyContext): Promise<void
       );
     }
 
-    // One athlete with no weekday in effect: their rows are taken away.
+    // One athlete with no weekday in effect yet: their rows start in a week. Not removed rows, so that
+    // mutation 979 (the facts read a removed weekday) still fails on its own proof first.
     await tx
       .update(w)
-      .set({ deletedAt: sql`now()` })
+      .set({ effectiveFrom: addDays(T, 7) })
       .where(
         inArray(
           w.assignmentId,

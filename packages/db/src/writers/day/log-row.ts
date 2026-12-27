@@ -71,7 +71,7 @@ import {
  *   2w 2w4): step 1 takes the profile row `FOR SHARE`, under `lock_timeout`, before any entry lock
  *   (`openProfile`). So a ✓, an un-tick, a re-tick and a Change never interleave with a schedule
  *   write for the same athlete (`lockAthletes`, `FOR NO KEY UPDATE`, which waits on it), and two of
- *   them don't wait on each other.
+ *   them don't wait on each other's profile lock (on the same entry they still can).
  * - The caller supplies `today` (the athlete's active-timezone day) and the `workout_item` activity
  *   type id (resolved app-side, before the transaction), as SCALE-1 requires; nothing here reads a
  *   clock.

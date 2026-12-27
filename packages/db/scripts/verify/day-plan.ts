@@ -2869,7 +2869,8 @@ async function verifyReplayRules(): Promise<void> {
 /**
  * **The day's list follows the dated weekday rows** (plan § 2w4; spec P1). One athlete on the Family
  * program (`p1`: Friday holds w1 and w2, Saturday w1, w3 and w4), every weekday dated from its first
- * day. Each day is read as its own today, so the window and the preview rules stay out of it. A
+ * day. Each day is read as its own today, except the last case, which reads both days from one later
+ * today, so a read that asked about today instead of the day would show. A
  * weekday whose row has not started or has ended lists none of the program's workouts, while the
  * program stays on the day (`programs`, `onProgram`); and a later dated row, as Change days will
  * write one, leaves the day before it as it was (P1's last line).
@@ -2902,8 +2903,8 @@ async function verifyDatedWeekdays(): Promise<void> {
       activeTo: null,
     });
     const workoutIds = (wids: string[]) => wids.map((wid) => H.ids.get(fixtureIds.workout(wid))!);
-    const read = async (sp: VerifyTx, day: string) => {
-      const plan = await resolve(sp, H, 'dated', day, day);
+    const read = async (sp: VerifyTx, day: string, today = day) => {
+      const plan = await resolve(sp, H, 'dated', day, today);
       return {
         onProgram: plan.onProgram,
         programs: plan.programs.map((p) => p.programPublicId),
@@ -2972,11 +2973,20 @@ async function verifyDatedWeekdays(): Promise<void> {
       );
     });
 
-    // P1's last line: what Change days will write on day X (Saturday), dropping Friday. Every open row
-    // closes the day before X, and a new row opens from X for each weekday kept. The day before X
-    // keeps the weekdays in effect on it; X and after follow the new rows.
+    // P1's last line: from day X (Saturday) Friday is dropped. The day before X keeps the weekdays in
+    // effect on it; X and after follow the new rows. Every open row closes and each kept weekday
+    // reopens from X, so a kept weekday's two periods meet at X. Change days itself will write less:
+    // it closes and opens only the weekdays that change (`decideChangeDays`).
+    // 🔴 Both Fridays are read from one today, the Friday after the change: read as its own today, the
+    // first Friday could not tell "due on the day" from "due today".
     await inSavepoint(tx, async (sp) => {
-      const fridayBefore = await read(sp, FRIDAY);
+      const NEXT_FRIDAY = addDays(FRIDAY, 7);
+      const fridayBefore = await read(sp, FRIDAY, NEXT_FRIDAY);
+      assert.deepEqual(
+        fridayBefore,
+        listed(FRIDAY_LIST),
+        'chunk 2w 2w4 calibration: a week later, last Friday still lists Friday’s workouts',
+      );
       // An ended row beside an open one of the same weekday is legal once migration (h) replaces this
       // unique key with one that holds `effective_from`; dropped here as (h) will, as `seedWeekdays`
       // does. The savepoint rolls it back.
@@ -2993,7 +3003,7 @@ async function verifyDatedWeekdays(): Promise<void> {
         })),
       );
       assert.deepEqual(
-        await read(sp, FRIDAY),
+        await read(sp, FRIDAY, NEXT_FRIDAY),
         fridayBefore,
         'chunk 2w 2w4: a past day’s list is unchanged after a later dated row (P1): the Friday before the change still lists Friday’s workouts',
       );
@@ -3003,7 +3013,7 @@ async function verifyDatedWeekdays(): Promise<void> {
         'chunk 2w 2w4: from the change’s first day, a weekday it kept lists the program’s workouts from the new row',
       );
       assert.deepEqual(
-        await read(sp, addDays(FRIDAY, 7)),
+        await read(sp, NEXT_FRIDAY),
         nothingDue,
         'chunk 2w 2w4: a Friday after a change that dropped Friday lists the program but none of its workouts',
       );

@@ -83,8 +83,8 @@ erasure graph".
    the second pass, after the athletes). The day's row writers (✓, un-tick, re-tick, Change) take the
    athlete's profile `FOR SHARE` as their first lock since Beta 1 chunk 2w 2w4, before any session or
    entry, so they wait on the core at that lock holding nothing, or the core waits on them
-   ([day-writers.md](./day-writers.md) invariant 38). Another log write that does not start there
-   **can** still cross the order, and Postgres then aborts one side: if that is the erasure, re-run
+   ([day-writers.md](./day-writers.md) invariant 38). No log writer is known to cross the
+   order today; one that locked a session or an entry before the profile **would**, and Postgres then aborts one side: if that is the erasure, re-run
    from the dry run.
    Pinned from the source (mutations `285`, `286`, `331`), since PGlite cannot show a wait.
    **At athlete grain** the list is `ATHLETE_LOCK_ORDER`: `LOCK_ORDER`'s athlete-grain tables once
