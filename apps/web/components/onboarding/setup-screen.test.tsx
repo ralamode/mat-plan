@@ -886,15 +886,14 @@ describe('SetupScreen — before hydration', () => {
     expect(create.getAttribute('autocomplete')).toBe('off');
     const name = container.querySelector<HTMLInputElement>('input[type="text"]')!;
     name.value = 'The Smiths';
-    // Create turning on must not put the default name in the field, not even for one render.
-    const seen: string[] = [];
-    const watch = new MutationObserver(() => seen.push(name.value));
-    watch.observe(container, { attributes: true, childList: true, subtree: true });
+    // Every value React writes to the field is recorded: the default name must never be one.
+    const written = vi.spyOn(HTMLInputElement.prototype, 'value', 'set');
     expect(await hydrate(container, ui)).toEqual([]);
-    watch.disconnect();
+    const values = written.mock.calls.map(([value]) => value);
+    written.mockRestore();
+    expect(values).not.toContain(HOUSEHOLD_DEFAULT_NAME);
+    expect(name.value).toBe('The Smiths');
     expect(create.disabled).toBe(false);
-    expect(seen.length).toBeGreaterThan(0);
-    expect(new Set(seen)).toEqual(new Set(['The Smiths']));
   });
 });
 
@@ -953,6 +952,14 @@ describe('SetupScreen — a lost answer, then another name', () => {
     expect(callout(COPY.mayExist(names, 2))).toBeTruthy();
   });
 
+  it('lists a name sent twice once', async () => {
+    mount(lost);
+    await sendAndSettle();
+    await sendAndSettle();
+    type('The Smiths');
+    expect(callout(COPY.mayExist([HOUSEHOLD_DEFAULT_NAME], 2))).toBeTruthy();
+  });
+
   it('a retry the server did answer adds no name, and clears none', async () => {
     let answer: () => Promise<SetupResult> = answering(SETUP_RESULTS.retry);
     mount(() => answer());
@@ -1003,6 +1010,21 @@ describe('SetupScreen — a tab left open across a deploy', () => {
     expect(fullLoad).toHaveBeenCalledExactlyOnceWith(APP_HOME_PATH);
   });
 
+  it('keeps the message and Reload when Create is then refused here', async () => {
+    const { setupHousehold } = mount(unknownAction);
+    await sendAndSettle();
+    fireEvent.change(field(), { target: { value: ' ' } });
+    fireEvent.click(submit());
+    expect(callout(COPY.outOfDate)).toBeTruthy();
+    expect(reload()).toBeTruthy();
+    fireEvent.change(field(), { target: { value: 'The Smiths' } });
+    fireEvent.click(box());
+    fireEvent.click(submit());
+    expect(setupHousehold).toHaveBeenCalledTimes(1);
+    expect(callout(COPY.outOfDate)).toBeTruthy();
+    expect(reload()).toBeTruthy();
+  });
+
   it('after a lost answer, an out-of-date page shows only its own message', async () => {
     let answer: () => Promise<SetupResult> = () => Promise.reject(new Error('network'));
     mount(() => answer());
@@ -1014,11 +1036,31 @@ describe('SetupScreen — a tab left open across a deploy', () => {
     expect(screen.queryByText(/may already exist/)).toBeNull();
   });
 
-  it('never says the group may exist for a name this page could not send', async () => {
-    mount(unknownAction);
+  it('stays out of date when a later send is lost, and never says that name may be the group’s', async () => {
+    let answer: () => Promise<SetupResult> = unknownAction;
+    mount(() => answer());
+    await sendAndSettle();
+    answer = () => Promise.reject(new Error('network'));
+    await sendAndSettle();
+    expect(callout(COPY.outOfDate)).toBeTruthy();
+    // The server knows the action again: the out-of-date message, which would hide a wrong name, goes.
+    answer = answering(SETUP_RESULTS.retry);
     await sendAndSettle();
     fireEvent.change(field(), { target: { value: 'The Smiths' } });
-    expect(callout(COPY.outOfDate)).toBeTruthy();
+    expect(callout(COPY.retryAgain(3))).toBeTruthy();
+    expect(screen.queryByText(/may already exist/)).toBeNull();
+  });
+
+  it('typing when the answer arrives: the line under the name points to the message', async () => {
+    const pending = deferred<SetupResult>();
+    mount(() => pending.promise);
+    fireEvent.click(box());
+    fireEvent.submit(field().closest('form')!);
+    // Tapped into during the save: that is what counts as typing.
+    field().focus();
+    await act(async () => pending.reject(new UnrecognizedActionError('not found')));
+    expect(screen.getByText(COPY.seeMessage)).toBeTruthy();
+    expect(spoken()).toBe(COPY.outOfDate);
   });
 
   it('any other failure offers no reload', async () => {

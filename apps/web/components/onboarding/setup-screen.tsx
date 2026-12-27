@@ -135,8 +135,8 @@ function revealMessage(
  * - **Create is served `disabled`, and enabled at hydration**, because that reload would put the
  *   default name back and clear the tick with nothing said. The native attribute, not
  *   `aria-disabled`: only it also stops Enter in the name field from submitting. It is enabled in the
- *   mount effect below, in one batch with what was typed: an earlier render of its own would put the
- *   default name in the field first. `autoComplete="off"` on it, because Firefox restores a button's
+ *   mount effect below, in one batch with what was typed, so Create never sends the default name in
+ *   its place. `autoComplete="off"` on it, because Firefox restores a button's
  *   disabled state on a reload.
  * - **One request per tap**: a ref, not state, guards the send, so a double tap in one frame sends
  *   once. The button stays pending after a success or a load, until the route changes.
@@ -231,6 +231,10 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
     setReady(true);
   }, []);
 
+  // A refusal here is the problem now, not the last save. An out-of-date page still is one, and its
+  // Reload is the only way on, so that failure stays.
+  const clearFailure = () => setFailure((last) => (last?.outOfDate ? last : null));
+
   const say = (text: string) => setSpoken((last) => ({ key: (last?.key ?? 0) + 1, text }));
 
   /** The unanswered names that are not the name now in the box. */
@@ -265,8 +269,7 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
     // Both missing: both errors show, and focus goes to the first field.
     if (!trimmed) {
       setStatementError(!ticked);
-      // Refused here: that is the problem now, not the last save.
-      setFailure(null);
+      clearFailure();
       setSpoken(null);
       return refuseName();
     }
@@ -276,7 +279,7 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
       // Rendered before focus moves, so the box is read with its error (docblock).
       flushSync(() => {
         setStatementError(true);
-        setFailure(null);
+        clearFailure();
         if (onBox) say(COPY.statementRequired);
         else setSpoken(null);
       });
@@ -300,7 +303,8 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
         audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
       });
     } catch (error) {
-      outOfDate = unstable_isUnrecognizedActionError(error);
+      // Once out of date, always: a later send lost on the way did not run either.
+      outOfDate = failure?.outOfDate || unstable_isUnrecognizedActionError(error);
       // An unknown action never ran; any other lost answer may have made the group with this name.
       if (!outOfDate && !names.includes(trimmed)) names = [...names, trimmed];
       // A lost response is a `retry`: the same `clientId` answers the first result if it landed.
