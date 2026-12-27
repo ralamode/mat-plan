@@ -665,6 +665,10 @@ flowchart LR
   resizes, a sheet shortens (and unpins its footer below 480px of height) and the status bar follows
   the page's bottom edge. Either can happen between two `boundingBox()` reads: the Copy dialog's
   footer, already stacked, measured as upside down (`program-builder.a11y.spec.ts`).
+- **200% text on a page already open is `doubleTextNow(page)`** (`e2e/contexts.ts`): it sets the
+  browser's own setting, checks that rem media queries see it, and waits for the layout to settle.
+- **A message that is already on screen does not prove a tap landed.** Unticking the weight check
+  brings "tick the box" back, so its walk waits for the inactive Start's own click before reading it.
 
 - **The sheet pops its history entry on close, and in jsdom that `popstate` lands in the next
   test**, closing its sheet. A test file that opens a sheet stubs `history.back` (as

@@ -3,6 +3,7 @@ import { expect, test, type Locator } from '@playwright/test';
 import { previewHref } from '../app/design/program/preview-registry';
 import { EDITOR_COPY } from '../components/program-builder/builder-text';
 import {
+  doubleTextNow,
   expectDoubleText,
   expectHydrated,
   expectNoHorizontalOverflow,
@@ -79,10 +80,7 @@ test('a weight shows whole in the workout editor at 320px, at normal text and at
   ]) {
     const state = `${width}px${doubled ? ' with 200% text' : ''}`;
     await page.setViewportSize({ ...SMALLEST_VIEWPORT, width });
-    if (doubled) {
-      await setDoubleText(page);
-      await expect(() => expectDoubleText(page)).toPass({ timeout: 5_000 });
-    }
+    if (doubled) await doubleTextNow(page);
     await settleAnimations(page);
     const boxes = await fieldBoxes(card);
     expect(

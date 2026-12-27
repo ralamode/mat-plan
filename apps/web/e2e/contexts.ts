@@ -35,7 +35,7 @@ const DOUBLE_TEXT_PX = 32;
 
 /**
  * Set the browser's own text setting to 200%, for a phone viewport. Call it before the page loads,
- * and {@link expectDoubleText} after.
+ * and {@link expectDoubleText} after; on a page already open, call {@link doubleTextNow} instead.
  *
  * It is Chromium's font-size setting (`Page.setFontSizes` over CDP), the one a person changes: a
  * root `font-size` override leaves media queries at 16px, so a rem query (`narrow:`) would not see
@@ -129,6 +129,16 @@ export async function settleAnimations(page: Page): Promise<void> {
         ),
     ),
   );
+}
+
+/**
+ * {@link setDoubleText} on a page that is already open: waits until the page shows the setting (the
+ * check retries, as it takes a moment to apply) and its layout has settled.
+ */
+export async function doubleTextNow(page: Page): Promise<void> {
+  await setDoubleText(page);
+  await expect(() => expectDoubleText(page)).toPass({ timeout: 5_000 });
+  await settleAnimations(page);
 }
 
 /**
