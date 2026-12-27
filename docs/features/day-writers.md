@@ -498,8 +498,9 @@ same way, except:
       `verify/extras.ts` (mutations 1071–1075, 1077 and 1078; 1070 fails
       first in `verify/day-plan.ts`, 1076 in `verify/day.ts`'s lock proof).
     - **A removed extra stays hidden** and is not reused by a later Add.
-    - **An extra cleared with its day is not Undo's to restore** (`not_found`): only that clear's own
-      Restore all brings it back, so an old Undo on another phone cannot undo part of a clear.
+    - **An extra cleared with its day is not Undo's to restore** (`not_found`, to a Remove too): only
+      that clear's own Restore all brings it back, so an old Undo on another phone cannot undo part
+      of a clear. Proved in `verifyClearedDay`; no mutation patch yet.
 
 ## Changing it
 

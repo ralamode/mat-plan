@@ -564,6 +564,11 @@ async function verifyClearedDay(): Promise<void> {
       '2w8 4: an old Undo does not bring back an extra cleared with its day',
     );
     assert.deepEqual(await f.listed(), [], '2w8 4: the refused Undo changed nothing');
+    refused(
+      await f.remove(kept.entryPublicId),
+      ROW_REFUSAL.not_found,
+      '2w8 4: Remove, from a page that has not seen the clear, offers no Undo it would refuse',
+    );
     const back = await restoreClear(asTx(tx), { ...theDay, hiddenAt: cleared.hiddenAt });
     assert.ok('items' in back, '2w8 4: Restore all');
     assert.deepEqual(
@@ -576,6 +581,7 @@ async function verifyClearedDay(): Promise<void> {
       removed,
       '2w8 4: the one removed before the clear keeps its own token',
     );
+    ok(await f.restore(gone.entryPublicId), '2w8 4: and its own Undo still brings it back');
   });
 }
 

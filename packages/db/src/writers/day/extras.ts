@@ -242,6 +242,8 @@ export async function removeExtra(
   const { scope, input } = args;
   return extraTransaction(db, async (tx) => {
     const extra = await openExtra(tx, args);
+    // Cleared with its day by another phone: its Undo would be refused (`restoreExtra`), so no token.
+    if (extra.clearedWithDay) refuse(ROW_REFUSAL.not_found);
     if (extra.hiddenAt !== null) return answer(extra);
     const hidden = await hideEntries(tx, {
       profilePublicId: input.profilePublicId,
