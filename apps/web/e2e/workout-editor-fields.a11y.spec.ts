@@ -97,6 +97,52 @@ test('a weight shows whole in the workout editor at 320px, at normal text and at
   }
 });
 
+test('a refusal sits under its own field one to a row, and after the fields two to a row', async ({
+  page,
+}) => {
+  await page.setViewportSize(NARROW_VIEWPORT);
+  await page.goto(EDITOR);
+  await expectHydrated(page);
+  const card = page.getByRole('listitem').filter({
+    has: page.getByRole('group', { name: /DB bench press$/ }),
+  });
+  const sets = card.getByLabel(EDITOR_COPY.sets, { exact: true });
+  await sets.fill('');
+  await page.getByRole('button', { name: EDITOR_COPY.save, exact: true }).click();
+  await expect(sets).toBeFocused();
+  const refusal = card.locator(`#${await sets.getAttribute('aria-describedby')}`);
+  await expect(refusal).toBeVisible();
+
+  for (const doubled of [false, true]) {
+    const state = `360px${doubled ? ' with 200% text' : ''}`;
+    if (doubled) await doubleTextNow(page);
+    await settleAnimations(page);
+    const fields = await fieldBoxes(card);
+    const columns = new Set(fields.map((box) => Math.round(box.x))).size;
+    expect(columns, `${state}: columns`).toBe(doubled ? 1 : 2);
+    const [setsBox, said] = [(await sets.boundingBox())!, (await refusal.boundingBox())!];
+    if (doubled) {
+      // The grid's own gap, no more. Measured on main before this: 472px below Sets, under the bar.
+      const gap = await card
+        .locator('.grid')
+        .evaluate((grid) => parseFloat(getComputedStyle(grid).rowGap));
+      expect(
+        said.y - (setsBox.y + setsBox.height),
+        `${state}: right under Sets`,
+      ).toBeLessThanOrEqual(gap + 0.5);
+      expect(said.y + said.height, `${state}: above Reps`).toBeLessThanOrEqual(fields[1]!.y);
+    } else {
+      const lowest = Math.max(
+        ...(await card
+          .locator('.grid')
+          .locator('input, select')
+          .evaluateAll((els) => els.map((el) => el.getBoundingClientRect().bottom))),
+      );
+      expect(said.y, `${state}: after every field`).toBeGreaterThanOrEqual(lowest);
+    }
+  }
+});
+
 test('linking or unlinking two exercises keeps the card’s fields in place at 200% text', async ({
   page,
 }) => {
