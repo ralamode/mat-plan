@@ -31,7 +31,8 @@ import type { NextConfig } from 'next';
  * ⚠️ Under `next dev`, editing a `.env*` file reloads the environment without this line
  * (`server/lib/router-utils/setup-dev-bundler.js:705-708`). Harmless in 16.5.2 for the
  * collectors already built, which keep their value. Not for the upgrade menu's, whose value is read
- * only once Next's security lookup answers: an edit before then can leave that one collector on.
+ * only once Next's security lookup answers: an edit before then can leave the parent's collectors on
+ * (the menu's, and the one built when dev stops).
  * Re-read the line numbers above on a Next bump.
  */
 process.env.NEXT_TELEMETRY_DISABLED = '1';
