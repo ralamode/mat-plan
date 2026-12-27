@@ -308,7 +308,8 @@ describe('Sheet — focus return, which Radix does NOT do for us', () => {
     // A repeat after a step back (the picker's panel) or a nested layer's close is not a new press.
     render(<Harness />);
     const trigger = openAndCapture();
-    expect(fireEvent.keyDown(dialog(), { key: 'Escape', repeat: true })).toBe(false);
+    // Still open is the check: Radix prevents the default of an Escape it closes on, too.
+    fireEvent.keyDown(dialog(), { key: 'Escape', repeat: true });
     expect(screen.queryByRole('dialog')).not.toBeNull();
     await closeVia(() => fireEvent.keyDown(dialog(), { key: 'Escape' }));
     expect(document.activeElement).toBe(trigger);

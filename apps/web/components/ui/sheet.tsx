@@ -129,12 +129,13 @@ export type SheetProps = {
    * at a time, below). Not called for the back gesture or the ✕, which always close the sheet,
    * nor for a repeated Escape.
    *
-   * **A held Escape is one press.** While the sheet is open it ignores every repeat, before this
-   * handler and whether or not one is passed: after a step back (the picker's panel, Put on's
-   * weight check) or a nested layer's close, a repeat would close the whole sheet. The guard ends
-   * when the sheet does: a repeat after the first press closed it belongs to whatever has focus
-   * then, and a page that acts on Escape ignores it itself (the workout editor's discard question,
-   * `workout-editor-screen.tsx`'s `!event.repeat`).
+   * **A held Escape is one press.** While the sheet is open it ignores every repeat for its own
+   * close, before this handler and whether or not one is passed (a nested Radix layer on top takes
+   * the key first, and an element's own `onKeyDown` inside the sheet still sees repeats): after a
+   * step back (the picker's panel, Put on's weight check) or a nested layer's close, a repeat would
+   * close the whole sheet. The guard ends when the sheet does: a repeat after the first press
+   * closed it belongs to whatever has focus then, and a page that acts on Escape ignores it itself
+   * (the workout editor's discard question, `workout-editor-screen.tsx`'s `!event.repeat`).
    */
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
   /**

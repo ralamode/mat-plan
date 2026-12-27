@@ -235,9 +235,10 @@ describe('the panel (P7; panel rows 11 to 13, 17)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
-  it("Filters holds back a held Enter: Back, Show and the list's Clear filters focus it", () => {
+  it('Filters holds back a held Enter once Back returns focus to it', () => {
     // jsdom makes no click from a keydown, so the guard shows as the keydown's default prevented;
-    // the reopen itself was seen in Chromium (a repeat on Filters after Back or Show).
+    // the reopen itself was seen in Chromium (a repeat on Filters after Back or Show). Show and the
+    // list's Clear filters focus the same button (the tests above), so one path proves the guard.
     render(<Harness />);
     open();
     openPanel();
