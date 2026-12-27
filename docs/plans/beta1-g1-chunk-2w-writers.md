@@ -535,7 +535,7 @@ on: its answer is built field by field, so the writer's `applied: false` never r
 statements: a Change committed between them would have answered its numbers with no `applied`. It
 reads the `client_id` again under the lock, since a new ✓ may have taken the entry over. Two race
 cases and mutations 1134 and 1135 prove both. (3) Mutations 1132 (a new ✓ keeps the flag) and 1133 (a re-tick
-clears it).
+clears it). This PR's patches are 1130 to 1135, from the block 1130–1139, not 930–999.
 
 ### 2w8 · Extras are saved (L11)
 

@@ -496,7 +496,7 @@ sequenceDiagram
   Note over W: outside the window (today, yesterday) → closed_day
   W->>DB: who holds clientId? (unguarded, pinned)
   alt held by this write
-    DB-->>W: live → ok with stored values · hidden → own_hidden
+    DB-->>W: entry FOR SHARE · hidden → own_hidden · another ✓ took it over → slot_taken · changed since → ok, applied false · else ok with stored values
   else held by anything else
     DB-->>W: not_found
   end

@@ -349,13 +349,16 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
     `movement.name` (`rowItem`'s overloads).
     - **The order:** movement, then the revive's entry lock, the rename's order. `amendRow` locks its
       entry at step 2, before `rowItem`, so it must never pass the option: against a rename it would
-      deadlock. It never writes the name.
+      deadlock. It never writes the name. **A replay's `FOR SHARE` (invariant 35) is an entry lock too,
+      at step 3 before any movement lock: safe only because every `answerHolder` call is returned at
+      once, so nothing is locked after it.** Never carry on past it.
     - **The waits it adds:** an entry insert's foreign-key check already took this lock, later; the
       revive (an `UPDATE` that keeps `movement_id`) took none. Held from step 6, a ✓ on a
       household-owned item now holds the movement before it needs the profile, the reverse of the
       household erasure's `LOCK_ORDER`: one more route to the `40P01` that erasure already accepts
       (one side aborts; an aborted erasure re-runs from its dry run). The row writers set no
-      `lock_timeout`, so a ✓ waits as long as the rename holds the row.
+      `lock_timeout`, so a ✓ waits as long as the rename holds the row. A replay waits the same way
+      behind whatever holds its entry: a Change, an un-tick, a new ✓, a Clear day, a rename, an erasure.
     - **A new writer of `movement_name`** (the planned extras writer, if an extra's entry carries the
       name) takes the same lock before its entry lock, and joins the proof:
       `verifyLogLocksTheMovement` fails when any file under `writers/` but `log-row.ts` names
