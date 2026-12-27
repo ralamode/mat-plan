@@ -333,8 +333,15 @@ flowchart LR
       one was: a second tap within `DOUBLE_TAP_MS` removes, restores, moves and opens nothing. Two
       times are kept: ✕, Undo and a label check the last of all of these; ↑ ↓ and "+ Add" check all
       but ✕'s, so they still answer a quick tap after it. A refused Save or Add counts (its focus can
-      scroll the page); Escape doesn't. The add form's Add and Cancel ignore only the tap that opened
-      the form, until a field changes, so a retry works. Not yet covered: a tap that opens a label.
+      scroll the page); Escape doesn't. The add form ignores only the tap that opened it, on
+      everything in it (`ignoreSameTap`), until a field changes, so a retry works.
+    - **Opening a label closes the one that was open**, so the tapped text is held under the thumb
+      (`holdUnderThumb`). The tap is also recorded, on its own time, because a phone's keyboard can
+      move the page later: ✕, Undo, ↑ ↓ and another label ignore its second tap. "+ Add" answers it,
+      and the same text keeps its field focused. Focusing the field can scroll
+      the page, so the label's own suggestions, Save and Cancel ignore it too, until the field changes.
+    - **The suggested label that is chosen has a 2px edge and a fill** (`CHOSEN_CLASS`), an underline
+      under forced colours; never the filled button's look, which is Save's.
     - **A held Enter on Add, a label's Save, ✕ or Undo acts once** (`holdRepeat`); on ↑ ↓ it keeps
       moving the slot.
     - **A slot's label is edited by tapping its text**, focused in the same tap, with the add form's

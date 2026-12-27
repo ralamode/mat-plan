@@ -16,7 +16,7 @@ import {
   WEEK_COPY,
 } from '../builder-text';
 import { FieldLabel } from '@/components/ui/field-label';
-import { focusField, isSameTap } from '@/components/ui/use-attempt';
+import { focusField, ignoreSameTap, isSameTap } from '@/components/ui/use-attempt';
 import { DaysLabelFields, firstOpenDay } from './days-label-fields';
 import { daysWith, type Slot, type Week } from './week-draft';
 
@@ -61,7 +61,7 @@ export function AddForm({
   const [error, setError] = useState<string | null>(null);
   const [workoutError, setWorkoutError] = useState<string | null>(null);
   const [labelError, setLabelError] = useState<string | null>(null);
-  // Until a field changes, Add or Cancel can be the tap that opened the form, repeated.
+  // Until a field changes, a tap in the form can be the one that opened it, repeated.
   const openingTap = useRef(openedAt);
   const daysRef = useRef<HTMLFieldSetElement>(null);
   const hasIt = workout ? daysWith(week, workout) : new Set<Weekday>();
@@ -100,6 +100,7 @@ export function AddForm({
         }
         onAdd({ workoutPublicId: workout, label: parsed.data }, ticked);
       }}
+      onClickCapture={(event) => ignoreSameTap(openingTap.current, event)}
       onChange={() => {
         openingTap.current = undefined;
       }}
@@ -164,7 +165,6 @@ export function AddForm({
           type="button"
           variant="ghost"
           onClick={(event) => {
-            if (isSameTap(openingTap.current, event.timeStamp)) return;
             onTap(event.timeStamp);
             onCancel();
           }}

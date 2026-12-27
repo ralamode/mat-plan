@@ -11,7 +11,14 @@ import {
   type Weekday,
 } from '@mat-plan/shared';
 import { useRouter } from 'next/navigation';
-import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEventHandler,
+  type RefObject,
+} from 'react';
 import { flushSync } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
@@ -42,7 +49,7 @@ import {
 } from '../builder-text';
 import { weekdayName } from '@/lib/date';
 import type { StatusTone } from '../status-line';
-import { focusField, holdUnderThumb, isSameTap } from '@/components/ui/use-attempt';
+import { focusField, holdUnderThumb, ignoreSameTap, isSameTap } from '@/components/ui/use-attempt';
 import { AddForm, addWorkoutId } from './add-form';
 import { SlotLabelField } from './days-label-fields';
 import {
@@ -124,6 +131,11 @@ export function WeekEditor({
   // The last of those that is not a ✕: ↑ ↓ and "+ Add" check this one, so they still answer a quick
   // tap that follows a ✕.
   const lastFormAt = useRef<number | undefined>(undefined);
+  // The last tap that opened a label: ✕, Undo, ↑ ↓ and another label check it. Not "+ Add", so a
+  // quick tap on it still answers: at large text a repeat could land there, but only opens a form.
+  const lastLabel = useRef<{ at: number; key: string } | undefined>(undefined);
+  // That tap, for the label's own form: until its field changes, a tap in it can be the same one.
+  const labelOpenedAt = useRef<number | undefined>(undefined);
   /** An Undo, or a tap that opens, closes or (a refusal's scroll) moves a form. */
   const formTapped = (at: number) => {
     lastShiftAt.current = at;
@@ -214,7 +226,7 @@ export function WeekEditor({
   }
 
   function move(day: Weekday, index: number, direction: MoveDirection, at: number) {
-    if (isSameTap(lastFormAt.current, at)) return;
+    if (isSameTap(lastFormAt.current, at) || isSameTap(lastLabel.current?.at, at)) return;
     const slot = week[day][index]!;
     const atEnd = direction === 'up' ? index === 0 : index === week[day].length - 1;
     if (atEnd)
@@ -229,7 +241,7 @@ export function WeekEditor({
   }
 
   function remove(day: Weekday, index: number, at: number) {
-    if (isSameTap(lastShiftAt.current, at)) return;
+    if (isSameTap(lastShiftAt.current, at) || isSameTap(lastLabel.current?.at, at)) return;
     lastShiftAt.current = at;
     const slot = week[day][index]!;
     const next = removeSlot(week, day, index);
@@ -246,7 +258,7 @@ export function WeekEditor({
     if (!removed) return;
     // On one line, the ✕ sat where Undo is: a double tap on ✕ is not an Undo. Nor is one on "+ Add",
     // whose place Undo takes when the form opens.
-    if (isSameTap(lastShiftAt.current, at)) return;
+    if (isSameTap(lastShiftAt.current, at) || isSameTap(lastLabel.current?.at, at)) return;
     // Nor is a double tap on Undo a removal or a move: the restored ✕ or ↓ sits where Undo was.
     formTapped(at);
     const { day, index, slot } = removed;
@@ -254,10 +266,22 @@ export function WeekEditor({
     control(day, slot.workoutPublicId, 'text')?.focus();
   }
 
-  /** Opens a slot's label under it, focused in the same tap so a phone raises its keyboard. */
+  /**
+   * Opens a slot's label under it, focused in the same tap so a phone raises its keyboard. The text
+   * stays under the thumb when a label open above it closes. The tap is recorded even when nothing
+   * moved: the keyboard can move the page after this returns.
+   */
   function openLabel(day: Weekday, workout: string, label: string | null, at: number) {
     if (isSameTap(lastShiftAt.current, at)) return;
-    flushSync(() => setEditing({ day, workout, value: label ?? '', error: null }));
+    // The same text again is let through: it puts focus back in its field.
+    const key = controlKey(day, workout, 'text');
+    if (lastLabel.current?.key !== key && isSameTap(lastLabel.current?.at, at)) return;
+    lastLabel.current = { at, key };
+    labelOpenedAt.current = at;
+    holdUnderThumb(
+      () => control(day, workout, 'text'),
+      () => setEditing({ day, workout, value: label ?? '', error: null }),
+    );
     const field = document.getElementById(labelFieldId(day, workout)) as HTMLInputElement | null;
     field?.focus();
     field?.select();
@@ -454,10 +478,16 @@ export function WeekEditor({
                               id={labelFieldId(day, slot.workoutPublicId)}
                               value={editing.value}
                               error={editing.error}
-                              onChange={(value) => setEditing({ ...editing, value, error: null })}
+                              onChange={(value) => {
+                                labelOpenedAt.current = undefined;
+                                setEditing({ ...editing, value, error: null });
+                              }}
                               onSave={saveLabel}
                               onCancel={cancelLabel}
                               onTap={formTapped}
+                              onClickCapture={(event) =>
+                                ignoreSameTap(labelOpenedAt.current, event)
+                              }
                             />
                           ) : null}
                         </li>
@@ -542,6 +572,7 @@ function LabelEditor({
   onSave,
   onCancel,
   onTap,
+  onClickCapture,
 }: {
   id: string;
   value: string;
@@ -551,10 +582,13 @@ function LabelEditor({
   onCancel: () => void;
   /** Save, Cancel, or Enter (a phone's Go), with its time. Not Escape, which is no tap. */
   onTap: (at: number) => void;
+  /** Holds back the tap that opened the label, repeated: focusing the field can scroll the page. */
+  onClickCapture: MouseEventHandler;
 }) {
   return (
     <div
       className="flex flex-col gap-2 rounded-lg border p-3"
+      onClickCapture={onClickCapture}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();
