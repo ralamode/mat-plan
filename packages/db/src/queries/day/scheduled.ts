@@ -5,7 +5,7 @@ import { schema } from '../../client';
 import type { HouseholdScope } from '../../scope';
 import type { Executor } from '../../writers/executor';
 import { liveAthleteTemplateBlockIn } from '../../writers/ownership';
-import { assignmentCurrentAsOf, assignmentOnDay } from '../program-assignments';
+import { assignmentCurrentAsOf, assignmentDueOn, assignmentOnDay } from '../program-assignments';
 
 /**
  * **A live week slot on the day's weekday**, any block, any workout: the half of `scheduledOn` that
@@ -70,9 +70,9 @@ export async function isScheduledOn(
  * is the parent rule `assignmentOnDay`'s docblock asks for.
  *
  * ⚠️ **On the program, not due on the weekday.** It uses `assignmentOnDay`, not `assignmentDueOn`:
- * the plan's rule is "on that day", and every put-on writes all seven weekday rows (§5 step 6c), so
- * the two agree for every assignment FAM-1 makes. If ASSIGN-1 lets an athlete drop weekdays, this
- * and 12a's resolver move to `assignmentDueOn` together, or the page and the ✓ disagree.
+ * a miss here is `program_changed` (the fake's answer for a workout missing from the athlete's day).
+ * The weekday is the next step's, `isDueThatDay` (Beta 1 P1, chunk 2w 2w4), whose miss is
+ * `not_scheduled` (spec K12).
  */
 export async function isOnProgramThatDay(
   exec: Executor,
@@ -90,11 +90,38 @@ export async function isOnProgramThatDay(
 }
 
 /**
+ * **Is this program due for this athlete on this day?** One of their assignment rows of it is due on
+ * the day (`assignmentDueOn`, Beta 1 P1): on it that day, with a weekday row in effect that day. The ✓ asks it after
+ * `isOnProgramThatDay`, so an athlete on the program on a weekday they don't train it is refused
+ * `not_scheduled` (spec K12: one predicate, one code), not `program_changed`. The day resolver lists a
+ * program's week slots only where the same predicate holds (`DayAssignment.dueOnDay`), so the page and
+ * the ✓ agree.
+ *
+ * Until Change days (2w9) every assignment holds all seven weekdays from its first day, so this is
+ * true wherever `isOnProgramThatDay` is.
+ */
+export async function isDueThatDay(
+  exec: Executor,
+  profileId: number,
+  blockId: number,
+  day: string,
+): Promise<boolean> {
+  const a = schema.programAssignments;
+  const [row] = await exec
+    .select({ id: a.id })
+    .from(a)
+    .where(and(eq(a.profileId, profileId), eq(a.blockId, blockId), assignmentDueOn(day)))
+    .limit(1);
+  return row !== undefined;
+}
+
+/**
  * **This athlete's assignment rows that are on `day`** (`assignmentOnDay`, step 5's one spelling of
  * the range), any program. One conjunct for the row writer's step 8 (`isOnProgramThatDay`, which adds
  * the block) and the day resolver (`dayAssignments`: `onProgram`, `programs` and `canGoForward`), so
- * the page and the ✓ agree on who is on what. When ASSIGN-1 moves to `assignmentDueOn`, it moves
- * here, once.
+ * the page and the ✓ agree on who is on what. **On, not due:** an athlete on a program is on it on a
+ * weekday they don't train it too (the page lists the program, with nothing due from it); which
+ * weekdays are due is `assignmentDueOn`'s, through `isDueThatDay` and `DayAssignment.dueOnDay`.
  *
  * It judges the assignment row only; a reader adds the live parents and the scope (E1).
  */
@@ -111,6 +138,11 @@ export type DayAssignment = {
   idx: number;
   activeFrom: string;
   activeTo: string | null;
+  /**
+   * Due on the viewed day: on it, and a weekday row in effect that day (`assignmentDueOn`, Beta 1
+   * P1). The day lists a program's week slots only from a row that is.
+   */
+  dueOnDay: boolean;
   /** On the viewed day (`onProgramOn`). */
   onDay: boolean;
   /** Current as of today: on it now or starting later (`assignmentCurrentAsOf`). */
@@ -122,7 +154,7 @@ export type DayAssignment = {
 /**
  * **The day resolver's assignment read** (FAM-1 12a, decision E1's live anchor): every live
  * assignment row of the athlete whose block is a live template block of the scope AND of the
- * athlete's own household (`liveAthleteTemplateBlockIn`), with three flags. One query, in `(idx, id)` order.
+ * athlete's own household (`liveAthleteTemplateBlockIn`), with four flags. One query, in `(idx, id)` order.
  *
  * So a hidden program, a program of another household (runbook pre-flight (h)) and a hidden
  * assignment are on nothing: not on the day, not current, not ahead. Kept in this file, beside
@@ -142,6 +174,7 @@ export async function dayAssignments(
   const flag = (condition: ReturnType<typeof and>) => sql<boolean>`coalesce(${condition}, false)`;
   return exec
     .select({
+      dueOnDay: flag(assignmentDueOn(dates.day)),
       id: a.id,
       blockId: a.blockId,
       programPublicId: b.publicId,
