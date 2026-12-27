@@ -65,6 +65,7 @@ import {
   dayLineText,
   AMEND_WEIGHT_FIELD,
 } from '../e2e/steps';
+import { holdNavigation } from '../e2e/contexts';
 import { RENAME_COPY } from '../app/settings/movements/rename-copy';
 import { captureScreenshot, routeSlug } from './capture';
 import { DAY_COPY, EXTRA_COPY, PROGRAM_COPY } from '../components/day/day-copy';
@@ -1294,15 +1295,10 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     if (!(await switcher.isVisible())) return;
     const target = switcher.locator('a:not([aria-current])').first();
     const href = (await target.getAttribute('href'))!;
-    // Held, never answered: the navigation's own RSC request (not a prefetch), so the fallback stays.
-    await page.route('**/*', (route) => {
-      const req = route.request();
-      const h = req.headers();
-      return new URL(req.url()).pathname === href && h['rsc'] && !h['next-router-prefetch']
-        ? undefined
-        : route.continue();
-    });
+    // Held, never released: the capture is of the loading fallback, and the page closes held.
+    const { held } = await holdNavigation(page, href);
     await target.click();
+    await held;
     await page.locator('main[aria-busy="true"]').waitFor();
     await switcher.locator(`a[aria-current="page"][href="${href}"]`).waitFor();
   },
@@ -1311,15 +1307,10 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     if (!(await rail.isVisible())) return;
     const target = rail.locator('ul a:not([aria-current])').first();
     const href = (await target.getAttribute('href'))!;
-    // Held, never answered: the navigation's own RSC request (not a prefetch), so the fallback stays.
-    await page.route('**/*', (route) => {
-      const req = route.request();
-      const h = req.headers();
-      return new URL(req.url()).pathname === href && h['rsc'] && !h['next-router-prefetch']
-        ? undefined
-        : route.continue();
-    });
+    // Held, never released: the capture is of the loading fallback, and the page closes held.
+    const { held } = await holdNavigation(page, href);
     await target.click();
+    await held;
     await page.locator('main[aria-busy="true"]').waitFor();
     await rail.locator(`a[aria-current="page"][href="${href}"]`).waitFor();
   },
