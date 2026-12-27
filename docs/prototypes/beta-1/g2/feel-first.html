@@ -1000,6 +1000,9 @@
       .progline {
         align-items: center;
       }
+      .held {
+        visibility: hidden;
+      }
       .foldhead {
         display: flex;
         flex-wrap: wrap;
@@ -2158,6 +2161,7 @@
         from: null,
         typed: {},
         rows: {},
+        drafts: {},
         w: null,
         note: null,
         zone: null,
@@ -2851,8 +2855,8 @@
         const hid = !live(s) && Object.keys(s.notes || {}).length;
         const can = s.program && isLive(P.iso) && finished(s);
         if (can && folded(s.id) && P.note?.sid !== s.id)
-          return `<section class="band" aria-label="${esc(s.name)}"><h${level} id="w-${s.id}" tabindex="-1">${foldLine(s.id, s.name, `${s.program}, ${done} of ${all.length} sets`, `${s.program} · ${done} of ${all.length}`)}</h${level}></section>`;
-        return `<section class="band" aria-labelledby="w-${s.id}"><div class="foldhead"><h${level} id="w-${s.id}" tabindex="-1">${esc(s.name)}</h${level}>${can ? foldBtn(s.id, s.name) : ''}</div>
+          return `<section class="band" aria-label="${esc(s.name)}"><h${level} id="w-${s.id}" tabindex="-1">${foldLine(s.id, s.name, twoPrograms() ? s.program : '', `${done} of ${all.length} sets`)}</h${level}></section>`;
+        return `<section class="band" aria-labelledby="w-${s.id}"><div class="foldhead"><h${level} id="w-${s.id}" tabindex="-1">${esc(s.name)}</h${level}>${can ? foldBtn(s.id, s.name, busy(s)) : ''}</div>
     <p class="count">${s.program ? `${esc(s.program)}${orig ? ` · instead of ${esc(orig.name)}` : ''} · ${done} of ${all.length} sets` : `Not in a program · ${count(done, 'set')}`}</p>
     ${lastOn ? `<p class="hint">Last day on ${esc(s.program)}. Editing ${esc(s.name)} there can still change this workout until a set is logged.</p>` : ''}
     ${canSwap ? (live(s) ? inert('Not doing this one?', `open-swap-${s.id}`, s.name, `To do another workout instead, un-tick what is logged in ${s.name} first.`) : btn('Not doing this one?', `swap|${s.instead || s.key}`, { cls: 'ghost', id: `open-swap-${s.id}`, aria: `Not doing this one? ${s.name}`, pop: true })) : ''}
@@ -3043,14 +3047,30 @@
     }</div>`);
       }
       /* What is finished folds to one line when the person comes back to the day, never while they work (D38). */
-      const foldLine = (id, label, said, detail) =>
-        `<button type="button" class="folded" id="fold-${id}" aria-expanded="false" aria-label="${esc([label, said].filter(Boolean).join(', '))}" data-act="fold|${id}"><span aria-hidden="true">✓</span><span class="t">${esc(label)}</span><span class="sm muted">${esc(detail)}</span><span aria-hidden="true">▸</span></button>`;
-      const foldBtn = (id, label) =>
-        btn('Collapse', `fold|${id}`, {
-          cls: 'ghost',
-          id: `fold-${id}`,
-          aria: `Collapse ${label}`,
-        });
+      const foldLine = (id, label, detail, total) =>
+        `<button type="button" class="folded" id="fold-${id}" aria-expanded="false" aria-label="${esc([label, detail, total].filter(Boolean).join(', '))}" data-act="fold|${id}"><span aria-hidden="true">✓</span><span class="t">${esc(label)}${detail ? `<span class="sm muted"> · ${esc(detail)}</span>` : ''}</span><span class="sm muted">${esc(total)}</span><span aria-hidden="true">▸</span></button>`;
+      /* Nothing typed, asked or half done is ever behind a line (D38). Held, Collapse keeps its place, unseen. */
+      const busy = (s) =>
+        P.note?.sid === s.id ||
+        s.items.some(
+          (x, i) =>
+            pendingSet(x) ||
+            x.sets.some((v, k) => {
+              const id = rowId(s, i, k);
+              return (
+                P.far?.row === id ||
+                P.err?.row === id ||
+                fieldsOf(x).some((f) => {
+                  const text = P.rows[`in-${id}-${f}`];
+                  return text !== undefined && text.trim() !== String(v?.[f] ?? '');
+                })
+              );
+            }),
+        );
+      const foldBtn = (id, label, held) =>
+        `<button type="button" class="btn ghost${held ? ' held' : ''}" id="fold-${id}" aria-expanded="true" aria-label="${esc(`Collapse ${label}`)}" data-act="fold|${id}">Collapse</button>`;
+      const twoPrograms = () =>
+        new Set(sess(P.who, P.iso).flatMap((s) => s.program || [])).size > 1;
       const folded = (id) => P.fold?.includes(id);
       function programLine() {
         const on = D.on.filter((o) => o.who === P.who && (!o.to || o.to >= TODAY));
@@ -3105,9 +3125,9 @@
           ? []
           : [
               ...sess(P.who, P.iso)
-                .filter((s) => s.kind === 'workout' && s.program && finished(s))
+                .filter((s) => s.kind === 'workout' && s.program && finished(s) && !busy(s))
                 .map((s) => s.id),
-              ...(D.weigh[P.who].some((x) => x.on === P.iso) ? ['weigh'] : []),
+              ...(weighOn() && !P.w ? ['weigh'] : []),
             ];
         const all = sessionsFor(P.who, P.iso);
         const sessions = all.filter((s) => s.kind === 'workout');
@@ -3144,8 +3164,8 @@
         const weighIn =
           w || wGone.length || !past
             ? w && folded('weigh')
-              ? `<section class="stack" aria-label="Bodyweight"><h3 id="wi-h">${foldLine('weigh', 'Bodyweight', weighText(w), weighText(w))}</h3></section>`
-              : `<section class="stack" aria-labelledby="wi-h"><div class="foldhead"><h3 id="wi-h">Bodyweight</h3>${w && !past ? foldBtn('weigh', 'Bodyweight') : ''}</div><ul class="sets" role="list">${w ? (P.w?.edit ? weighForm(w) : weighRow(w)) : ''}${wGone.map((r) => goneRow(r, 'Weigh-in', w || !past ? '' : 'weigh')).join('')}${w || past ? '' : weighForm()}</ul>${past ? '' : '<p class="sm muted">More than one weigh-in a day (before practice, after practice, before bed): a Beta 1 feature; not in this prototype.</p>'}</section>`
+              ? `<section class="stack" aria-label="Bodyweight"><h3 id="wi-h">${foldLine('weigh', 'Bodyweight', weighBefore() ? sinceLast(w) : '', weighText(w))}</h3></section>`
+              : `<section class="stack" aria-labelledby="wi-h"><div class="foldhead"><h3 id="wi-h">Bodyweight</h3>${w && !past ? foldBtn('weigh', 'Bodyweight', Boolean(P.w)) : ''}</div><ul class="sets" role="list">${w ? (P.w?.edit ? weighForm(w) : weighRow(w)) : ''}${wGone.map((r) => goneRow(r, 'Weigh-in', w || !past ? '' : 'weigh')).join('')}${w || past ? '' : weighForm()}</ul>${past ? '' : '<p class="sm muted">More than one weigh-in a day (before practice, after practice, before bed): a Beta 1 feature; not in this prototype.</p>'}</section>`
             : '';
         const extras = beside()
           ? `<section class="stack" aria-labelledby="extras-h"><h3 id="extras-h">Extras</h3><p class="hint">One more exercise beside today’s program.</p>${btn('+ Add an extra', 'soon', { id: 'add-extra' })}</section>`
@@ -4273,6 +4293,48 @@
         trail[here] = spot();
         location.hash = `s${here}`;
       }
+      /* What is typed on a day and not logged waits there, on that phone, with its own exercise. */
+      const draftAt = () => `${P.who}|${P.iso}`;
+      function keepRows() {
+        if (P.view !== 'day') return;
+        const kept_ = { sets: {}, weigh: null };
+        for (const s of sess(P.who, P.iso))
+          (s.items || []).forEach((x, i) =>
+            x.sets.forEach((v, k) => {
+              for (const f of fieldsOf(x)) {
+                const text = P.rows[`in-${rowId(s, i, k)}-${f}`];
+                if (text !== undefined) kept_.sets[`${s.id}|${x.id}|${k}|${f}`] = text;
+              }
+            }),
+          );
+        const w = weighOn();
+        const text = P.rows['in-weigh'];
+        const u = P.rows['weigh-unit'];
+        if (w ? P.w?.edit && (text !== String(w.n) || u !== unitOfWeigh(w)) : text || u)
+          kept_.weigh = { text, u, edit: Boolean(w) };
+        P.drafts[draftAt()] = kept_;
+      }
+      function bringRows() {
+        const kept_ = P.view === 'day' && P.drafts[draftAt()];
+        if (!kept_) return;
+        delete P.drafts[draftAt()];
+        if (P.iso <= TODAY)
+          for (const s of sessionsFor(P.who, P.iso))
+            (s.items || []).forEach((x, i) =>
+              x.sets.forEach((v, k) => {
+                for (const f of fieldsOf(x)) {
+                  const text = kept_.sets[`${s.id}|${x.id}|${k}|${f}`];
+                  if (text !== undefined) P.rows[`in-${rowId(s, i, k)}-${f}`] = text;
+                }
+              }),
+            );
+        const { weigh } = kept_;
+        const w = weighOn();
+        if (!weigh || (w && !weigh.edit)) return;
+        if (weigh.text !== undefined) P.rows['in-weigh'] = weigh.text;
+        if (weigh.u) P.rows['weigh-unit'] = weigh.u;
+        if (w) P.w = { edit: true };
+      }
       function show_(n) {
         const t = trail[n];
         here = n;
@@ -4297,6 +4359,7 @@
         D = app.data;
         P = t.phone;
         app.at = app.phones.indexOf(P);
+        keepRows();
         if (P.adding) leaveAdding();
         Object.assign(P, {
           sheet: null,
@@ -4317,6 +4380,7 @@
           all: {},
           ...t.v,
         });
+        bringRows();
         if (P.view === 'editor') P.edit = structuredClone(prog().works[P.work]);
         render('page-h');
         scrollTo(0, t.y);
@@ -4370,6 +4434,7 @@
       function go(view, over = {}, instead = false) {
         leaving();
         const last = trail[here - 1];
+        keepRows();
         if (P.adding) leaveAdding();
         Object.assign(P, {
           view,
@@ -4391,6 +4456,7 @@
           all: {},
           ...over,
         });
+        bringRows();
         app.steps = false;
         if (view !== 'progress') P.find = over.find || '';
         const again =
@@ -4941,7 +5007,7 @@
           .format(NOW)
           .replace(/\u202f/g, ' ')
           .toLowerCase();
-      /* More than 8% from the last weigh-in asks once, then saves (L13). */
+      /* More than 8% from the last weigh-in asks once, then saves (L13). It never says a percentage (L17). */
       function weighAsk(n, u) {
         const last = weighBefore();
         if (!last) return '';
@@ -4951,7 +5017,7 @@
         const other = u === 'lb' ? 'kg' : 'lb';
         const then = inUnit(last, other);
         const day_ = gap(P.iso, last.on) <= 6 ? DAYNAME[weekday(last.on)] : fmt(last.on);
-        return `Check the number: ${n} ${u} is ${Math.round(Math.abs(n - was) * 10) / 10} ${u} (${(Math.floor(off * 1000) / 10).toFixed(1)}%) from ${day_}’s weigh-in, ${weighText(last)}.${Math.abs(n - then) / then <= 0.08 ? ` Did you mean ${other}? If so, tap Fix the number, switch the unit, then ✓.` : ''}`;
+        return `Check the number: ${n} ${u} is ${Math.round(Math.abs(n - was) * 10) / 10} ${u} from ${day_}’s weigh-in, ${weighText(last)}.${Math.abs(n - then) / then <= 0.08 ? ` Did you mean ${other}? If so, tap Fix the number, switch the unit, then ✓.` : ''}`;
       }
       const SUBMIT = {
         weigh(sure) {
@@ -5954,8 +6020,11 @@
       document.addEventListener('input', (e) => {
         const t = e.target;
         if (!app || !t.id || t.closest('#menu')) return;
-        if (t.matches('[data-row]')) P.rows[t.id] = t.value;
-        else if (t.type === 'radio') P.typed[t.name] = t.value;
+        if (t.matches('[data-row]')) {
+          P.rows[t.id] = t.value;
+          for (const s of sess(P.who, P.iso))
+            if (s.items) document.getElementById(`fold-${s.id}`)?.classList.toggle('held', busy(s));
+        } else if (t.type === 'radio') P.typed[t.name] = t.value;
         else P.typed[t.id] = t.type === 'checkbox' ? t.checked : t.value;
         P.last = t.id;
         /* The question is about the number that was typed, so it goes when that number changes. */
