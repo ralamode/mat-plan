@@ -174,7 +174,6 @@ export async function dayAssignments(
   const flag = (condition: ReturnType<typeof and>) => sql<boolean>`coalesce(${condition}, false)`;
   return exec
     .select({
-      dueOnDay: flag(assignmentDueOn(dates.day)),
       id: a.id,
       blockId: a.blockId,
       programPublicId: b.publicId,
@@ -185,6 +184,7 @@ export async function dayAssignments(
       onDay: flag(onProgramOn(profileId, dates.day)),
       current: flag(assignmentCurrentAsOf(dates.today)),
       onNextDay: flag(onProgramOn(profileId, addDays(dates.day, 1))),
+      dueOnDay: flag(assignmentDueOn(dates.day)),
     })
     .from(a)
     .innerJoin(b, eq(b.id, a.blockId))
