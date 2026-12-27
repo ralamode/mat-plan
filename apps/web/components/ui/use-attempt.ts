@@ -64,7 +64,10 @@ export function holdUnderThumb(
   }
 }
 
-/** A refused field: focused, and scrolled to the middle, because a phone's keyboard covers the bottom. */
+/**
+ * Focuses a field (most often a refused one) and scrolls it to the middle, because a phone's
+ * keyboard covers the bottom.
+ */
 export function focusField(field: HTMLElement | null | undefined) {
   field?.focus();
   field?.scrollIntoView?.({ block: 'center' });
