@@ -127,8 +127,8 @@ export const ONBOARDING_COPY = {
     retryAgainAtName: (tries: number) => `Couldn’t create the group after ${tries} tries.`,
   },
   /**
-   * Add an athlete, while the group has never had one (archived ones count): the page setup leads
-   * to. A state, not "just created", so it is true for someone who arrives later too.
+   * Add an athlete, while the group has none (archived ones count): the page setup leads to.
+   * A state, not "just created", so it is true for someone who arrives later too.
    */
   firstAthlete: {
     /** The page's name first, so a cut-off tab still names the page. */

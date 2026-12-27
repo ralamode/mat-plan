@@ -94,6 +94,8 @@ const page = () => document.body.textContent;
 /** The no-group block's paragraphs. */
 const NO_GROUP_LINES = [
   NO_HOUSEHOLD_COPY.what,
+  NO_HOUSEHOLD_COPY.checkAgainHint,
+  NO_HOUSEHOLD_COPY.checkAgain,
   NO_HOUSEHOLD_COPY.wrongAccount,
   NO_HOUSEHOLD_COPY.next,
 ];
