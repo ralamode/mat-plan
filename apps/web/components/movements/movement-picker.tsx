@@ -57,6 +57,7 @@ import { Button } from '@/components/ui/button';
 import {
   FilterPanelBody,
   FilterPanelFooter,
+  ignoreHeldEnter,
   type FilterChange,
 } from '@/components/movements/movement-filter-panel';
 import { SHEET_COPY, Sheet, sheetStatusId } from '@/components/ui/sheet';
@@ -954,12 +955,8 @@ export function MovementPicker({
                 size="lg"
                 aria-label={COPY.filtersName(filtersOn)}
                 onClick={openPanel}
-                // Back, Show and the list's Clear filters move focus here: a held Enter's repeat
-                // would click it and open the panel again. `holdRepeat`'s check, written out: the
-                // query-privacy test allows this file no import from `components/weights-check/`.
-                onKeyDown={(event) => {
-                  if (event.repeat && event.key === 'Enter') event.preventDefault();
-                }}
+                // Back, Show and the list's Clear filters move focus here.
+                onKeyDown={ignoreHeldEnter}
                 className="shrink-0 text-base"
               >
                 {COPY.filters(filtersOn)}
@@ -1288,6 +1285,8 @@ function CreateTop({
           if (issue) return;
           multiple.onCreate(typed);
         }}
+        // The caller's Cancel moves focus here.
+        onKeyDown={ignoreHeldEnter}
         className="h-auto min-h-11 w-full justify-start whitespace-normal wrap-anywhere text-base aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
       >
         {multiple.createLabel(typed)}
@@ -1441,6 +1440,7 @@ function OptionRow({
             aria-checked={checked}
             {...{ [OPTION_ID_ATTR]: option.publicId }}
             onClick={() => mode.onPick(option)}
+            onKeyDown={ignoreHeldEnter}
             className="focus-visible:ring-ring hover:border-border aria-checked:border-foreground grid min-h-12 min-w-0 flex-1 grid-cols-[auto_minmax(0,1fr)] items-center gap-3 rounded-lg border border-transparent px-3 py-2 text-left outline-none focus-visible:ring-3"
           >
             <span
@@ -1474,6 +1474,8 @@ function OptionRow({
             // Only while open: a reference to an element that is not there points at nothing.
             aria-controls={howState ? howId : undefined}
             onClick={() => mode.howTo?.toggle(rowKey, option)}
+            // Hide and Try again move focus here.
+            onKeyDown={ignoreHeldEnter}
             // Looks like its own button beside the pick target (the prototype's): underlined, medium,
             // and a divider at 3:1, so a thumb can tell where the row ends.
             className="focus-visible:ring-ring hover:bg-muted border-muted-foreground/60 min-h-11 w-17 shrink-0 rounded-lg border-l px-2 text-sm font-medium underline underline-offset-3 outline-none focus-visible:ring-3 @max-xs:self-start"
@@ -1672,6 +1674,7 @@ function Group({
           // Only while open: a reference to an element that is not there points at nothing.
           aria-controls={open ? bodyId : undefined}
           onClick={onToggle}
+          onKeyDown={ignoreHeldEnter}
           className={cn(
             'focus-visible:ring-ring hover:bg-muted flex min-h-11 w-full items-center gap-2 rounded-lg text-left outline-none focus-visible:ring-3 focus-visible:ring-inset [--forced-focus-offset:-3px]',
             indent === 'kind' && 'pl-3',
