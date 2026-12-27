@@ -193,17 +193,9 @@ export function RenameForm({
 
   // Below `duplicate`, `stale` and `invalid`: the spoken line lasts only while one of them, or the
   // page-level refusal, is on screen (`useArrivalFocus`'s `reasonShown`).
-  const arrival = useArrivalFocus(
-    state,
-    ATHLETE_FORM_COPY.notSavedCheckMessage,
-    Boolean(duplicate || stale || invalid || state.error),
-  );
-  const nothingShown = useNothingShown(
-    state,
-    pending,
-    // The latch as THIS answer leaves it: `stale` itself is one render behind when the answer changes.
-    Boolean(duplicate || state.stale || (stale && !state.duplicate) || invalid || state.error),
-  );
+  const reasonShown = Boolean(duplicate || stale || invalid || state.error);
+  const arrival = useArrivalFocus(state, ATHLETE_FORM_COPY.notSavedCheckMessage, reasonShown);
+  const nothingShown = useNothingShown(state, pending, reasonShown);
   const { firstState: firstAnswer, settle: settleArrival, arrived: arrivedByPost } = arrival;
   /** The arrived refusal's target, for the native `autofocus` (D4); `null` on every later render. */
   const autoFocusOn = arrival.autoFocus ? refusalFocusTarget(state) : null;

@@ -52,6 +52,7 @@ import {
   THEME_COPY,
   E2E_HOUSEHOLD_ATHLETES,
   HOUSEHOLD_FULL,
+  RESTORING_LABEL,
 } from '../lib/constants';
 import { isIanaTimeZone, localDayIso, weekdayName } from '../lib/date';
 import {
@@ -527,6 +528,10 @@ const STATES = {
   'unhydrated-duplicate': null,
   'unhydrated-restored': seedArchivedAthlete,
   'unhydrated-restore-failed': seedArchivedAthlete,
+  // The add form's two in-flight states: a mistake corrected before its refusal arrived, and a Restore
+  // still being sent (see INTERACTIONS).
+  'add-corrected-in-flight': null,
+  'restore-in-flight': seedArchivedAthlete,
   // The setup screen after a save that failed: the message below Create (see INTERACTIONS).
   'setup-save-failed': null,
   // The same failure met while typing the name: the line under the field (see INTERACTIONS).
@@ -1117,6 +1122,40 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
       .getByRole('button', { name: ATHLETE_FORM_COPY.restoreMatch(SEED_PROFILE_3_NAME) })
       .click();
     await page.getByText(ATHLETE_FORM_COPY.restoreFailedBeforeLoad).waitFor();
+  },
+  // Add with no kind chosen, its answer held until one is: every error is corrected by then.
+  'add-corrected-in-flight': async (page: Page) => {
+    let answer = () => {};
+    const corrected = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(
+      (url) => url.pathname === ADD_ATHLETE_PATH,
+      async (route) => {
+        if (route.request().method() === 'POST') await corrected;
+        await route.continue();
+      },
+    );
+    await page
+      .getByRole('textbox', { name: ATHLETE_FORM_COPY.nameLabel, exact: true })
+      .fill('New Athlete');
+    await page.getByRole('button', { name: ATHLETE_FORM_COPY.add, exact: true }).click();
+    await page.getByRole('button', { name: ATHLETE_FORM_COPY.adding, exact: true }).waitFor();
+    await page
+      .getByRole('radio', { name: new RegExp(`^${PROFILE_KIND_LABELS[PROFILE_KIND.adult]}`) })
+      .check();
+    answer();
+    await page.getByText(ATHLETE_FORM_COPY.notAddedTapAgain).waitFor();
+  },
+  // Never answered, so nobody is restored and each width finds the athlete still archived.
+  'restore-in-flight': async (page: Page) => {
+    await warnOnDuplicate(SEED_PROFILE_3_NAME, PROFILE_KIND.kid)(page);
+    await page.route(
+      (url) => url.pathname === ADD_ATHLETE_PATH,
+      (route) => (route.request().method() === 'POST' ? undefined : route.continue()),
+    );
+    await page
+      .getByRole('button', { name: ATHLETE_FORM_COPY.restoreMatch(SEED_PROFILE_3_NAME) })
+      .click();
+    await page.getByRole('button', { name: RESTORING_LABEL, exact: true }).waitFor();
   },
   'bodyweight-closed': gotoDaysAgo(CLOSED_DAY_WITH_WEIGHT),
   // Retry-safe: the three widths share one database, and only the first finds the button.

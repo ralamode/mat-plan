@@ -150,7 +150,9 @@ export function useNothingShown(
   const [nothingShown, setNothingShown] = useState(false);
   if (state !== answered) {
     setAnswered(state);
-    setNothingShown(!state.ok && !reasonShown);
+    // The render this queues drops it if a reason shows. Not decided here: rename's `stale` latch
+    // still holds the previous answer's value in this one.
+    setNothingShown(!state.ok);
   } else if (nothingShown && reasonShown) {
     setNothingShown(false);
   }
