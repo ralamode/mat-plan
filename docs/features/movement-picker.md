@@ -217,6 +217,11 @@ path and **creating** the deliberate one.
       "How to" beside it, and a thumb aimed at the box never lands on it; no `aria-current`;
     - a tap toggles and the sheet stays open; Enter selects the one unambiguous match (never
       deselects, never creates) and clears the search;
+    - **a held Enter is one press** (`ignoreHeldEnter`, in both modes where the control exists): a browser clicks a focused button
+      again at every repeat, so a multi row would tick and untick, and a button that has just been
+      given focus would undo the press that moved it there. It is on the multi row, "How to" (Hide
+      and Try again focus it), the create button (the caller's Cancel focuses it), the group
+      headings and Filters. A new button here that toggles, or that receives focus, takes it too;
     - "create" is the caller's: the button sits at the TOP of the body (with the keyboard up, the
       footer is about 110 rows down), is withheld when the text already names a movement (invariants 4 and 13),
       and hands the typed text to `onCreate`. The component still never writes (invariant 2). `createDescribedBy` ties the button to a line of the caller's as well (FAM-1 7b-ii: the builder's household-full line, whose words also replace the no-match hint at the cap);
@@ -333,9 +338,8 @@ path and **creating** the deliberate one.
       back gesture and ✕ still close the sheet. A repeated Escape never reaches the picker's
       handler: the `Sheet` ignores every repeat while it is open, so a held one closes the panel and
       stops there. Focus goes to the panel's heading on open and to Filters on close, through a ref
-      the next render reads, since neither exists until it draws. **Filters ignores a held Enter**
-      (`holdRepeat`'s check): Back, Show and the list's Clear filters all move focus to it, and the repeat
-      would click it and open the panel again.
+      the next render reads, since neither exists until it draws. Filters ignores a held Enter (invariant 12): Back, Show and
+      the list's Clear filters all move focus to it.
     - **One region**: while the panel is open the sheet's status is the panel's last change
       ("Lats on. 2 movements."), and the panel's visible count is plain text.
     - **Counts are `movementFilterCounts`'**, computed only while the panel is open. A choice whose
