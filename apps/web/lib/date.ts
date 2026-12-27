@@ -116,23 +116,28 @@ export function onDayText(day: string, today: string): string {
 
 export const TODAY_SAID = 'today';
 export const TOMORROW_SAID = 'tomorrow';
+export const YESTERDAY_SAID = 'yesterday';
 
 type ShortWeekday = 'Sun' | 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat';
 /**
- * A day already said for the middle of a sentence: "today", "tomorrow", or a date in the
+ * A day already said for the middle of a sentence: "today", "tomorrow", "yesterday", or a date in the
  * shape `daySaid` writes. `onDaySaid` refuses a plain `string` and "Today" (which it would turn into
  * "on Today"); a literal in the short date's shape passes. A type only, checked by `tsc`.
  */
 export type SaidDay =
-  typeof TODAY_SAID | typeof TOMORROW_SAID | `${ShortWeekday}, ${string} ${number}`;
+  | typeof TODAY_SAID
+  | typeof TOMORROW_SAID
+  | typeof YESTERDAY_SAID
+  | `${ShortWeekday}, ${string} ${number}`;
 
 /**
- * A day inside a move's sentences: "today", "tomorrow", or the date. The day page's move line and
- * the program page's both say it with this.
+ * A day inside a move's sentences: "today", "tomorrow", "yesterday", or the date. The day page's
+ * move line and the program page's both say it with this.
  */
 export function daySaid(day: string, today: string): SaidDay {
   if (day === today) return TODAY_SAID;
   if (day === addDays(today, 1)) return TOMORROW_SAID;
+  if (day === addDays(today, -1)) return YESTERDAY_SAID;
   // `formatDayShort` is "Tue, Nov 17", which `Intl` can only type as a string.
   return formatDayShort(day) as SaidDay;
 }
@@ -142,7 +147,14 @@ export function daySaid(day: string, today: string): SaidDay {
  * (never "on today"). Takes `daySaid`'s answer, since most lines get their days already said.
  */
 export const onDaySaid = (said: SaidDay): string =>
-  said === TODAY_SAID || said === TOMORROW_SAID ? said : `on ${said}`;
+  said === TODAY_SAID || said === TOMORROW_SAID || said === YESTERDAY_SAID ? said : `on ${said}`;
+
+/**
+ * The day a workout keeps, after "stays": "set for" today or a later day, "on" a day that has passed
+ * ("stays on yesterday"), where "set for" would read as a booking.
+ */
+export const keptDaySaid = (day: string, today: string): string =>
+  `${day < today ? 'on' : 'set for'} ${daySaid(day, today)}`;
 
 /**
  * Human-readable long date from a `YYYY-MM-DD` calendar date.

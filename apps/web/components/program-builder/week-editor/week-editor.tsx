@@ -120,6 +120,8 @@ export function WeekEditor({
     workout: string;
     value: string;
     error: string | null;
+    /** The field changed since it opened: a tap on its text then keeps what was typed. */
+    touched: boolean;
   } | null>(null);
   const inFlight = useRef(false);
   const queued = useRef<Week | null>(null);
@@ -269,7 +271,8 @@ export function WeekEditor({
   /**
    * Opens a slot's label under it, focused in the same tap so a phone raises its keyboard. The text
    * stays under the thumb when a label open above it closes. The tap is recorded even when nothing
-   * moved: the keyboard can move the page after this returns.
+   * moved: the keyboard can move the page after this returns. Its own text again, once the field
+   * changed, keeps what was typed and the cursor where it was.
    */
   function openLabel(day: Weekday, workout: string, label: string | null, at: number) {
     if (isSameTap(lastShiftAt.current, at)) return;
@@ -278,13 +281,16 @@ export function WeekEditor({
     if (lastLabel.current?.key !== key && isSameTap(lastLabel.current?.at, at)) return;
     lastLabel.current = { at, key };
     labelOpenedAt.current = at;
-    holdUnderThumb(
-      () => control(day, workout, 'text'),
-      () => setEditing({ day, workout, value: label ?? '', error: null }),
-    );
+    const typed = editing?.day === day && editing.workout === workout && editing.touched;
+    if (!typed) {
+      holdUnderThumb(
+        () => control(day, workout, 'text'),
+        () => setEditing({ day, workout, value: label ?? '', error: null, touched: false }),
+      );
+    }
     const field = document.getElementById(labelFieldId(day, workout)) as HTMLInputElement | null;
     field?.focus();
-    field?.select();
+    if (!typed) field?.select();
   }
 
   function openAdd(day: Weekday, at: number) {
@@ -480,7 +486,7 @@ export function WeekEditor({
                               error={editing.error}
                               onChange={(value) => {
                                 labelOpenedAt.current = undefined;
-                                setEditing({ ...editing, value, error: null });
+                                setEditing({ ...editing, value, error: null, touched: true });
                               }}
                               onSave={saveLabel}
                               onCancel={cancelLabel}

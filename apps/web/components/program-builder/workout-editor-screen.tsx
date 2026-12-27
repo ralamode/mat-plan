@@ -338,12 +338,30 @@ export function WorkoutEditorScreen({
     }
   }
 
-  /** Focuses a note and rests its top at the screen's, so its words are what is read first. */
-  function focusNote(note: WeightNote) {
+  /**
+   * Focuses a note and rests its top at the screen's, so its words are what is read first.
+   *
+   * `withHeading`: where the card's heading and the whole note fit above the save bar, the page
+   * scrolls as little as shows both instead, so the note's exercise is on screen (its words name
+   * only the number). Not for a tapped Keep: `restAfterKeep` starts from the note's top.
+   */
+  function focusNote(note: WeightNote, withHeading = false) {
     const element = document.getElementById(weightNoteId(note.card, note.slot));
     if (!element) return;
     element.focus({ preventScroll: true });
-    window.scrollBy(0, element.getBoundingClientRect().top - REVEAL_MARGIN);
+    const box = element.getBoundingClientRect();
+    const heading = withHeading ? document.getElementById(cardHeadingId(note.card)) : null;
+    if (heading) {
+      const top = heading.getBoundingClientRect().top;
+      const bottom =
+        (barRef.current?.getBoundingClientRect().top ?? window.innerHeight) - REVEAL_MARGIN;
+      if (box.bottom - top <= bottom - REVEAL_MARGIN) {
+        if (top < REVEAL_MARGIN) window.scrollBy(0, top - REVEAL_MARGIN);
+        else if (box.bottom > bottom) window.scrollBy(0, box.bottom - bottom);
+        return;
+      }
+    }
+    window.scrollBy(0, box.top - REVEAL_MARGIN);
   }
 
   /**
@@ -409,7 +427,7 @@ export function WorkoutEditorScreen({
       setNotes(next);
       setAsked({ named });
     });
-    if (next[0]) focusNote(next[0]);
+    if (next[0]) focusNote(next[0], true);
   }
 
   /**
@@ -426,7 +444,8 @@ export function WorkoutEditorScreen({
       setKept((all) => [...all.filter((k) => weightKey(k) !== key), keptFrom(note)]);
       setNotes((all) => all.filter((n) => weightKey(n) !== key));
     });
-    if (next) focusNote(next);
+    // A tapped Keep's rest (`restAfterKeep`) starts from the note's top; a key's shows the heading.
+    if (next) focusNote(next, y === null);
     // Save is in the sticky bar, on screen already. ⚠️ Without `preventScroll`, WebKit scrolls for it
     // after `restAfterKeep` has measured, and can bring a Remove under the finger.
     else saveRef.current?.focus({ preventScroll: true });
@@ -669,7 +688,7 @@ export function WorkoutEditorScreen({
   async function save(at: number) {
     if (pending) return;
     // A note still open is answered first: Save goes back to it and sends nothing.
-    if (openNotes[0]) return focusNote(openNotes[0]);
+    if (openNotes[0]) return focusNote(openNotes[0], true);
     // A Save straight after the last Keep is that Keep's double tap.
     if (grace.within(at)) return;
     const read = readDraft(loaded.draft, { name, description, cards });
