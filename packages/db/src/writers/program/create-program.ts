@@ -1,4 +1,5 @@
 import { createProgramSchema, PROGRAM_REFUSAL, type ProgramResult } from '@mat-plan/shared';
+import type { StarterSlug } from '@mat-plan/shared/program/starters';
 
 import type { HouseholdScope } from '../../scope';
 import type { Executor } from '../executor';
@@ -28,6 +29,11 @@ export async function createProgram(
   exec: Executor,
   scope: HouseholdScope,
   input: unknown,
+  /**
+   * Not the action's: `copyStarter` (`./copy-starter.ts`) names the starter the block is a copy of,
+   * through `writeWorldProgram`. No input carries it, so no request can set it.
+   */
+  internal: { starterSlug?: StarterSlug } = {},
 ): Promise<ProgramResult<{ programPublicId: string }>> {
   const parsed = createProgramSchema.safeParse(input);
   if (!parsed.success) return { ok: false, reason: PROGRAM_REFUSAL.invalid };
@@ -52,7 +58,13 @@ export async function createProgram(
 
   const slug = await freeProgramSlug(exec, scope, name);
   await lostSlugRace(exec, (tx) =>
-    insertProgramBlockOwnedBy(tx, scope, { clientId, slug, name, notes: null }),
+    insertProgramBlockOwnedBy(tx, scope, {
+      clientId,
+      slug,
+      name,
+      notes: null,
+      ...(internal.starterSlug === undefined ? {} : { starterSlug: internal.starterSlug }),
+    }),
   );
 
   return (await answer()) ?? { ok: false, reason: PROGRAM_REFUSAL.retry };

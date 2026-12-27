@@ -1,19 +1,14 @@
 import {
-  emptyWeek,
   SEED_PROFILE_2_PUBLIC_ID,
   SEED_PROFILE_4_PUBLIC_ID,
   SEED_PROFILE_PUBLIC_ID,
   type ProgramResult,
-  type Weekday,
   WEEKDAYS,
-  newId,
   PROGRAM_REFUSAL,
 } from '@mat-plan/shared';
 import {
   DAY_PLAN_FIXTURE_SOURCES,
   fixtureIds,
-  programView,
-  workoutDraft,
   type World,
 } from '@mat-plan/shared/program/fixtures';
 
@@ -23,18 +18,16 @@ import type { CatalogMovement } from '@mat-plan/shared';
 import { schema } from '../../client';
 import type { HouseholdScope } from '../../scope';
 import type { Executor } from '../executor';
-import { isLiveProfile, programBlockByClientId } from '../ownership';
+import { isLiveProfile } from '../ownership';
 import { putOn } from './assign';
-import { createProgram } from './create-program';
 import { newItem } from './new-item';
-import { saveWeek } from './save-week';
-import { saveWorkout } from './save-workout';
 import {
   SEED_E2E_ATHLETES,
   SEED_E2E_COUNTS,
   SEED_E2E_PROGRAM_CLIENT_ID,
   SEED_E2E_WORLD,
 } from './seed-e2e';
+import { writeWorldProgram, type WorldItem } from './write-world';
 
 /**
  * The world the program contract's fixtures are built from (the prototype's `seed()`), as the
@@ -117,6 +110,7 @@ function skip(what: string, why: string): void {
  * fixtures say (`docs/plans/fam-1-family-program.md` §4, "Named fixtures"; FAM-1 step 6c-i).
  *
  * **Built with the real program writers**, so what is seeded is what a person could have made:
+ * each program through `writeWorldProgram` (`./write-world.ts`, which `copyStarter` shares), so
  * `createProgram`, `newItem` (an item the household or the catalog already has is reused, as the
  * picker would), `saveWorkout`, `saveWeek` and `putOn`. `putOn` is given each start day as its
  * `today`, so a start in the past is the start a person made that day.
@@ -146,7 +140,7 @@ export async function seedProgramFixtures(
   library: readonly CatalogMovement[],
 ): Promise<void> {
   await db.transaction(async (tx) => {
-    const items = new Map<string, { itemPublicId: string; name: string }>();
+    const items = new Map<string, WorldItem>();
     await seedWorld(
       tx,
       scope,
@@ -190,7 +184,7 @@ async function liveActive(tx: Executor, scope: HouseholdScope, profilePublicId: 
 async function seedWorld(
   tx: Executor,
   scope: HouseholdScope,
-  items: Map<string, { itemPublicId: string; name: string }>,
+  items: Map<string, WorldItem>,
   world: World,
   athletes: Readonly<Record<string, string>>,
   clientIdOf: (programId: string) => string,
@@ -213,71 +207,22 @@ async function seedWorld(
 
   const made = new Map<string, string>();
   for (const program of world.programs) {
-    const clientId = clientIdOf(program.id);
-    if (await programBlockByClientId(tx, scope, clientId)) continue;
-
-    // Every item first, so a program whose item cannot be used writes no program at all.
-    const real = new Map<string, { itemPublicId: string; name: string }>();
-    for (const workout of program.workouts) {
-      for (const item of workout.items) {
-        const found = await itemFor(item.iid);
-        if (found) real.set(item.iid, found);
-      }
-    }
-    const unusable = program.workouts.flatMap((w) => w.items).find((item) => !real.has(item.iid));
-    if (unusable) {
+    const outcome = await writeWorldProgram(tx, scope, world, program.id, {
+      clientId: clientIdOf(program.id),
+      itemFor,
+    });
+    if (outcome.written) {
+      made.set(program.id, outcome.programPublicId);
+    } else if (outcome.why === 'unusable_item') {
       skip(
         `program ${program.id}`,
-        `item ${unusable.iid} exists with another tracking type, or the household is at its item cap`,
+        `item ${outcome.itemKey} exists with another tracking type, or the household is at its item cap`,
       );
-      continue;
-    }
-
-    const created = await createProgram(tx, scope, { clientId, name: program.name });
-    // A person's own program already has this name: theirs stays, the fixture is left out.
-    if (!created.ok && created.reason === PROGRAM_REFUSAL.name_taken) {
+    } else if (outcome.why === 'name_taken') {
+      // A person's own program already has this name: theirs stays, the fixture is left out.
       skip(`program ${program.id}`, 'the household has a program of that name');
-      continue;
     }
-    const { programPublicId } = must(created, `program ${program.id}`);
-
-    const workoutIds = new Map<string, string>();
-    for (const workout of program.workouts) {
-      const draft = workoutDraft(world, program.id, workout.wid);
-      // One statement at a time: a transaction is one connection.
-      const itemsOf = [];
-      for (const [i, item] of workout.items.entries()) {
-        const { itemPublicId, name } = real.get(item.iid)!;
-        itemsOf.push({
-          ...draft.items[i]!,
-          prescriptionClientId: newId(),
-          itemPublicId,
-          itemName: name,
-        });
-      }
-      const { workoutPublicId } = must(
-        await saveWorkout(tx, scope, {
-          ...draft,
-          programPublicId,
-          workoutClientId: newId(),
-          workoutPublicId: null,
-          items: itemsOf,
-        }),
-        `workout ${workout.wid}`,
-      );
-      workoutIds.set(fixtureIds.workout(workout.wid), workoutPublicId);
-    }
-
-    const { week } = programView(world, program.id);
-    const days = emptyWeek();
-    for (const weekday of WEEKDAYS) {
-      days[weekday as Weekday] = week[weekday].map((slot) => ({
-        ...slot,
-        workoutPublicId: workoutIds.get(slot.workoutPublicId)!,
-      }));
-    }
-    must(await saveWeek(tx, scope, { programPublicId, days }), `week of ${program.id}`);
-    made.set(program.id, programPublicId);
+    // `exists`: a program the household already has (by its fixed `client_id`) is left as it is.
   }
 
   // Each athlete's programs, in the world's order. `putOn` places each by the Programs list

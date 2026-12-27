@@ -1,5 +1,6 @@
 import { and, asc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { TrackingType } from '@mat-plan/shared';
+import type { StarterSlug } from '@mat-plan/shared/program/starters';
 
 import { schema } from '../client';
 import {
@@ -306,10 +307,11 @@ export function programBlockInHousehold(scope: HouseholdScope) {
 
 /**
  * `households.id = <scope>` — THE household row itself (`PRIV-3`). Here because it unwraps
- * `scope.householdId`, which only this module may do. Two consumers: the erasure graph
- * (`src/erasure/graph.ts`), and `newItem`'s advisory lock (`writers/program/new-item.ts`, C35), which
- * reads only the row's `id` as the lock's key, so the household's own items are counted one add at
- * a time. No writer writes a household row through it.
+ * `scope.householdId`, which only this module may do. Its consumers: the erasure graph
+ * (`src/erasure/graph.ts`), and the advisory locks that key on the row's `id` alone: `newItem`'s
+ * (`lockHouseholdItems`, C35), so the household's own items are counted one add at a time, and
+ * `copyStarter`'s (`lockHouseholdStarter`, spec K11), so a household's starter is copied once. No
+ * writer writes a household row through it.
  */
 export function householdRowIs(scope: HouseholdScope) {
   return eq(schema.households.id, scope.householdId);
@@ -723,7 +725,14 @@ export function workoutIsLive() {
 export async function insertProgramBlockOwnedBy(
   exec: Executor,
   scope: HouseholdScope,
-  row: { clientId: string; slug: string; name: string; notes: string | null },
+  row: {
+    clientId: string;
+    slug: string;
+    name: string;
+    notes: string | null;
+    /** Set only by `copyStarter`: the starter this block is the household's copy of (spec K11). */
+    starterSlug?: StarterSlug;
+  },
 ): Promise<void> {
   await exec
     .insert(schema.programBlocks)
@@ -735,6 +744,7 @@ export async function insertProgramBlockOwnedBy(
       slug: row.slug,
       name: row.name,
       notes: row.notes,
+      starterSlug: row.starterSlug ?? null,
     })
     .onConflictDoNothing({
       target: [schema.programBlocks.householdId, schema.programBlocks.clientId],
