@@ -827,7 +827,8 @@ gantt
   That order is a forecast in [§ Lanes for Beta 1](#g1b-and-g2-on-the-same-surfaces), never a
   dependency here.
 - **G2's bars are the chunks of [its spec](../specs/beta-1-g2-three-to-five-groups.md#chunks-and-order),** approved at 103 to 130 PRs
-  _(maintainer, 2026-12-23)_; S1 is now planned at 20, which makes it 110 to 134, and the spec's Delta 2 112 to 138.
+  _(maintainer, 2026-12-23)_; S1 is now planned at 20, which makes it 110 to 134, and the spec's Delta 2 makes it
+  112 to 138, approved _(maintainer, 2026-12-27)_.
   ⚠️ _Changed 2026-12-24 (maintainer):_ the build starts once the maintainer has clicked through one
   prototype of all of G2 and confirmed it. It no longer waits for the two weeks of use, whose
   findings land during the build as new answers or rows. The cost is possible rework on slices
@@ -851,7 +852,7 @@ The G1 spec, signed off on 2026-11-30, re-cut all of it, so the list is gone;
 - **When:** the chart above.
 
 **Gate 2, 3 to 5 groups, is specified** in [its own spec](../specs/beta-1-g2-three-to-five-groups.md), approved at 103 to 130 PRs
-_(maintainer, 2026-12-23)_, now 112 to 138 with S1 planned at 20 and the spec's Delta 2, and not built.
+_(maintainer, 2026-12-23)_, now 112 to 138 with S1 planned at 20 and the spec's Delta 2 _(approved: maintainer, 2026-12-27)_, and not built.
 ⚠️ _Changed 2026-12-24 (maintainer):_ the two weeks of use are the maintainer's own household's, and they run beside G2's build instead of before it. The maintainer still reads the
 feedback before widening.
 
@@ -1167,7 +1168,7 @@ reason. Sequencing changes nothing but the order book.
 
 #### G2
 
-**[G2's spec](../specs/beta-1-g2-three-to-five-groups.md) is approved as sized, 103 to 130 PRs** _(maintainer, 2026-12-23)_, now 112 to 138 with S1 planned at 20 and the spec's Delta 2. It holds the
+**[G2's spec](../specs/beta-1-g2-three-to-five-groups.md) is approved as sized, 103 to 130 PRs** _(maintainer, 2026-12-23)_, now 112 to 138 with S1 planned at 20 and the spec's Delta 2 _(approved: maintainer, 2026-12-27)_. It holds the
 order ([§ Chunks and order](../specs/beta-1-g2-three-to-five-groups.md#chunks-and-order)), who builds each part
 ([§ Lanes](../specs/beta-1-g2-three-to-five-groups.md#lanes)) and the size ([§ Sizing](../specs/beta-1-g2-three-to-five-groups.md#sizing)), so none of them is
 repeated here. It replaces the provisional order this section held. What matters to the lanes above:

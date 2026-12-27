@@ -785,7 +785,7 @@ _Signed: the maintainer, 2026-12-24 (by merging PR #1206)._
 
 Proposed by the [G2 spec's Delta 2](../specs/beta-1-g2-three-to-five-groups.md#delta-2-2026-12-24-the-maintainers-later-decisions),
 which records the maintainer's decisions of 2026-12-23 and 2026-12-24. Like Amendment 7, it says nothing the spec does
-not. The spec keeps the detail: the formula, the vectors (29 to 38) and the cases (ST7, ST20, ST21, PG5, PG12 and
+not. The spec keeps the detail: the formula, the vectors (29 to 38) and the cases (ST7, ST20 to ST22, PG5, PG12 and
 PG17 to PG21). Nothing is stored by this amendment.
 
 It changes Amendment 6's **point 4**, Amendment 7's **points 2, 3 and 6**, and the 2026-11-14 notes under decision 5.
@@ -803,8 +803,9 @@ allow can reach a settled day.
 item 3). "One row per athlete and day, **even when nothing was due**" and "a nightly job, in bounded batches" are
 withdrawn. While nothing destructive has acted, a closed day's facts are worked out from dated facts. Every writer that
 would destroy a fact first settles each of its athletes' days whose date has come, then copies the facts of every other
-ended day, in its own transaction, through one shared helper. The kept facts last as long as the athlete's training
-history and go with either erasure. Decision 5's settle-before-edit still holds.
+ended day, in its own transaction, through one shared helper. One transaction catches up at most 300 athlete-days; a
+longer backlog is worked off first, in batches, inside the same call. The kept facts last as long as the athlete's
+training history and go with either erasure. Decision 5's settle-before-edit still holds.
 
 **3. What a capture keeps, and when** (Amendment 7, point 3, "Capture"; Delta 2, items 9 and 10). Beside its sets,
 measure and optional flag, each captured row keeps the reps, time, distance and weight as a person wrote them, and
