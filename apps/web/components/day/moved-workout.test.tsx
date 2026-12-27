@@ -94,9 +94,9 @@ describe('the new day: "Moved here from" (P4)', () => {
   it('describes the moved-in card, outside its heading, and no other card', () => {
     const plan = fixture('move-destination');
     const heavy = plan.workouts.find((w) => w.name === 'Heavy A')!;
-    show(plan, 'move-destination');
     // A chained move (D → T1 → here): the line names D, its own day, never T1, which lists nothing.
     heavy.moved!.fromDay = addDays(heavy.moved!.firstDueDay, 1);
+    show(plan, 'move-destination');
     const said = DAY_COPY.movedHere(formatDayShort(heavy.moved!.firstDueDay));
     expect(description(workout('Heavy A'))).toBe(said);
     // The heading's own name is unchanged: the line is not inside it.
