@@ -25,6 +25,7 @@ import {
   noHistoryText,
 } from './builder-text';
 import type { EditorCard } from './editor-draft';
+import type { TapPoint } from './tap-rest';
 import { holdRepeat, type useSureGrace } from '@/components/weights-check/sure-grace';
 
 type NamedAthlete = CheckWeight['athletes'][number];
@@ -130,7 +131,7 @@ export const keptFrom = (note: WeightNote): KeptWeight => ({
  * the muted surface, never the destructive colour, no `aria-invalid`, no `role="alert"`. The number
  * stays the adult's: the note never suggests, changes or lowers it.
  *
- * - A group that takes focus (`tabIndex={-1}`), named by the card's heading and its text, and
+ * - A group that takes focus until Fix answers it (`tabIndex={-1}`), named by the card's heading and its text, and
  *   described by the save bar's line (`lineId`), which says nothing was saved.
  * - "Fix the number", then "Keep 200 lb": stacked, full width, both outline (a load that reaches a
  *   child is never the filled default). Each name adds the item.
@@ -161,7 +162,8 @@ export function FarWeightNote({
   everyone: boolean;
   /** The editor's one grace, shared by its notes and its Save. */
   grace: ReturnType<typeof useSureGrace>;
-  onFix: () => void;
+  /** With the tap's place in the viewport, `null` when it was a key. */
+  onFix: (at: TapPoint | null) => void;
   /** With the tap's height in the viewport, `null` when it was a key. */
   onKeep: (y: number | null) => void;
 }) {
@@ -169,11 +171,11 @@ export function FarWeightNote({
   // The note mounts only after a save answered in this browser, so its today never meets a server's.
   const today = deviceToday();
   /** The taps' own `event.timeStamp`s, as the editor's other double-tap guards (`isSameTap`). */
-  const answer = (act: (y: number | null) => void) => (event: MouseEvent) => {
+  const answer = (act: (at: TapPoint | null) => void) => (event: MouseEvent) => {
     if (grace.within(event.timeStamp)) return;
     grace.restart(event.timeStamp);
     // A key's click has no place on the screen, and says so with `detail` 0.
-    act(event.detail > 0 ? event.clientY : null);
+    act(event.detail > 0 ? { x: event.clientX, y: event.clientY } : null);
   };
   const keep = keepWeightText(note.value, note.unit);
 
@@ -181,7 +183,10 @@ export function FarWeightNote({
     <div
       id={weightNoteId(note.card, note.slot)}
       role="group"
-      tabIndex={-1}
+      // Answered with Fix, its words rest under the finger (`restAfterFix`): a press on them must not
+      // take the cursor from the weight field.
+      tabIndex={note.fixed ? undefined : -1}
+      onMouseDown={note.fixed ? (event) => event.preventDefault() : undefined}
       aria-labelledby={`${headingId} ${textId}`}
       aria-describedby={lineId}
       onFocus={(event) => {
@@ -223,7 +228,7 @@ export function FarWeightNote({
             className="h-auto min-h-11 w-full whitespace-normal"
             aria-label={forItemLabel(keep, item)}
             onKeyDown={holdRepeat}
-            onClick={answer(onKeep)}
+            onClick={answer((at) => onKeep(at && at.y))}
           >
             {keep}
           </Button>

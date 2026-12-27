@@ -62,7 +62,7 @@ import {
   SMALLEST_VIEWPORT,
   TABLET_VIEWPORT,
 } from './contexts';
-import { expectKeepsStayApart } from './far-weight-taps';
+import { expectFixKeepsCursor, expectKeepsStayApart } from './far-weight-taps';
 import { openPrograms } from './steps';
 
 /**
@@ -136,6 +136,18 @@ async function expectDayNamesFit(days: Locator, columns: number, context: string
     cells.filter((cell) => cell.top === cells[0]!.top),
     `${context}: ${columns} columns`,
   ).toHaveLength(columns);
+}
+
+/** The save bar's two buttons end inside it: a little past it, the page still doesn't scroll. */
+async function expectInsideBar(bar: Locator, context: string): Promise<void> {
+  const edges = await bar.evaluate((el) => ({
+    bar: el.getBoundingClientRect().right,
+    buttons: [...el.querySelectorAll('button')].map((b) => b.getBoundingClientRect().right),
+  }));
+  expect(edges.buttons, `${context}: two buttons`).toHaveLength(2);
+  expect(Math.max(...edges.buttons), `${context} end inside the bar`).toBeLessThanOrEqual(
+    edges.bar + 0.5,
+  );
 }
 
 /** Home → Programs → the fixture program, by taps; answers the program page's URL. */
@@ -614,6 +626,21 @@ for (const doubled of [false, true]) {
   });
 }
 
+for (const { viewport, doubled, places } of [
+  // Not Fix at the very top at normal text, nor a first card with the page at its top: the page
+  // can't scroll enough there, and another field can still be under the finger.
+  { viewport: NARROW_VIEWPORT, doubled: false, places: [1, 0.5] },
+  { viewport: TABLET_VIEWPORT, doubled: false, places: [1, 0.5] },
+  { viewport: SMALLEST_VIEWPORT, doubled: true, places: [1, 0.5, 0] },
+]) {
+  test(`a second tap where Fix was keeps the cursor in the weight: ${viewport.width}px, ${doubled ? 200 : 100}% text (chunk 9 plan P8)`, async ({
+    page,
+  }) => {
+    test.slow();
+    await expectFixKeepsCursor(page, { ...viewport, doubled, places });
+  });
+}
+
 test('a save that asks about two far weights fits at 320px and at 200% text (chunk 9 plan P8)', async ({
   page,
 }) => {
@@ -678,11 +705,13 @@ test('a save that asks about two far weights fits at 320px and at 200% text (chu
     }
   }
 
-  // Still at 200% text: the bar's other pair of buttons, and the width the app promises.
+  // Still at 200% text: the bar's two pairs of buttons, and the width the app promises.
+  await expectInsideBar(bar, 'Cancel and Save');
   await page.getByRole('button', { name: BUILDER_COPY.cancel, exact: true }).click();
   await expect(page.getByText(EDITOR_COPY.discardQuestion, { exact: true })).toBeVisible();
   await settleAnimations(page);
   await expectNoHorizontalOverflow(page, 'the discard question at 320px with 200% text');
+  await expectInsideBar(page.locator('form div.sticky'), 'the discard question');
   await page.getByRole('button', { name: EDITOR_COPY.keepEditing, exact: true }).click();
   await expect(save).toBeVisible();
   await resizeTo(page, NARROW_VIEWPORT);
