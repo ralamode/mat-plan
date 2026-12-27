@@ -55,10 +55,9 @@ import {
 } from './a11y-checks';
 import {
   DESKTOP_VIEWPORT,
-  expectDoubleText,
+  doubleTextNow,
   expectNoHorizontalOverflow,
   NARROW_VIEWPORT,
-  setDoubleText,
   settleAnimations,
   SMALLEST_VIEWPORT,
   TABLET_VIEWPORT,
@@ -88,9 +87,6 @@ async function expectTheBar(page: Page, context: string): Promise<void> {
   await expectLinkTargets(page.getByRole('main'), context);
   await expectNoHorizontalOverflow(page, context);
 }
-
-/** The browser's default text size, which 200% doubles. */
-const BROWSER_TEXT_PX = 16;
 
 /**
  * Resizes the page and waits until the page itself reports the new width. Read straight after
@@ -682,12 +678,7 @@ test('a save that asks about two far weights fits at 320px and at 200% text (chu
   for (const doubled of [false, true]) {
     const state = doubled ? '320px at 200% text' : '320px';
     if (doubled) {
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 2 * BROWSER_TEXT_PX } });
-      await expect
-        .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize))
-        .toBe(`${2 * BROWSER_TEXT_PX}px`);
-      await settleAnimations(page);
+      await doubleTextNow(page);
       await expectNoHorizontalOverflow(page, 'far-weight notes at 320px with 200% text');
     }
     for (const note of await notes.all()) {
@@ -734,11 +725,7 @@ test("the week's controls fit at 320px and at 200% text, with a form open too", 
   await resizeTo(page, { width: 320, height: 640 });
   for (const doubled of [false, true]) {
     const state = `the week at 320px${doubled ? ' with 200% text' : ''}`;
-    if (doubled) {
-      await setDoubleText(page);
-      await expect(() => expectDoubleText(page)).toPass({ timeout: 5_000 });
-      await settleAnimations(page);
-    }
+    if (doubled) await doubleTextNow(page);
     await expectNoHorizontalOverflow(page, state);
     const column = (await week.boundingBox())!;
     const text = (await name.boundingBox())!;
@@ -820,13 +807,7 @@ test('the weights Put on asks about fit at 320px and at 200% text (chunk 9 plan 
   });
   for (const doubled of [false, true]) {
     const state = `the weight check at 320px${doubled ? ' with 200% text' : ''}`;
-    if (doubled) {
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 2 * BROWSER_TEXT_PX } });
-      await expect
-        .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize))
-        .toBe(`${2 * BROWSER_TEXT_PX}px`);
-    }
+    if (doubled) await doubleTextNow(page);
     await expectNoOverflowWithin(dialog, state);
     // At the top, some of the first far weight shows, whatever the footer's height: at 200% text a
     // pinned footer covered every one of them while Start stayed in view.
@@ -899,18 +880,16 @@ test('🔴 one point, tapped slowly again and again, never starts the program (c
   // meet the box and then an active Start. Real taps, on the box's words, with the box itself still
   // below the fold: there the browser's own label tap scrolls it into view. A short screen's footer
   // scrolls with the list, so Start could arrive under the finger.
-  const cdp = await page.context().newCDPSession(page);
   const words = dialog.getByText(WEIGHTS_CHECK_COPY.confirm, { exact: true });
-  for (const [width, height, text] of [
-    [360, 430, 1],
-    [360, 780, 2],
+  for (const [width, height, doubled] of [
+    [360, 430, false],
+    [360, 780, true],
   ] as const) {
-    const at = `${width}x${height}, ${text}x text`;
+    const at = `${width}x${height}${doubled ? ', 200% text' : ''}`;
     await page.setViewportSize({ width, height });
-    await cdp.send('Page.setFontSizes', { fontSizes: { standard: text * BROWSER_TEXT_PX } });
-    await expect
-      .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize))
-      .toBe(`${text * BROWSER_TEXT_PX}px`);
+    // The sheet's layout changes below 480px of height; `resizeTo` waits for the width alone.
+    await page.waitForFunction((h) => window.visualViewport?.height === h, height);
+    if (doubled) await doubleTextNow(page);
     const places = async () => [await box.boundingBox(), await startWith.boundingBox()];
     /** The places once the last resize has stopped moving them. */
     const settledPlaces = async () => {
@@ -953,7 +932,13 @@ test('🔴 one point, tapped slowly again and again, never starts the program (c
     await startWith.scrollIntoViewIfNeeded();
     const settled = await settledPlaces();
     const start = settled[1]!;
+    // Start marks its own click: the slow taps above already brought up "tick the box", and an untick
+    // brings it back, so the message says nothing about whether this tap landed.
+    await startWith.evaluate((el, mark) => {
+      el.addEventListener('click', () => el.setAttribute('data-tapped', mark), { once: true });
+    }, at);
     await page.touchscreen.tap(start.x + start.width / 2, start.y + start.height / 2);
+    await expect(startWith, `${at}: the tap landed on Start`).toHaveAttribute('data-tapped', at);
     await expect(
       dialog.getByRole('status').filter({ hasText: WEIGHTS_CHECK_COPY.tickFirst }),
     ).toHaveCount(1);
