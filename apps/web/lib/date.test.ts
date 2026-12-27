@@ -13,7 +13,9 @@ import {
   minutesToClock,
   onDaySaid,
   onDayText,
+  pastDayShort,
   type SaidDay,
+  unbrokenPastDay,
   weekdayName,
 } from './date';
 
@@ -197,6 +199,7 @@ describe('onDayText', () => {
     expect(onDayText('2026-11-14', '2026-11-14')).toBe('today');
     // 2026-11-10 is a Tuesday; the runtime's zone never enters (UTC-anchored).
     expect(onDayText('2026-11-10', '2026-11-14')).toBe('on Tue, Nov 10');
+    expect(onDayText('2025-11-09', '2026-11-14')).toBe('on Sun, Nov 9, 2025');
   });
 });
 
@@ -235,6 +238,18 @@ describe('daySaid and onDaySaid', () => {
     expect(daySaid(addDays(today, -back), today)).toMatch(
       /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat), \S+ \d+$/,
     );
+  });
+});
+
+describe('pastDayShort and unbrokenPastDay', () => {
+  it('say the year from 300 days back, counted in days', () => {
+    const day = '2026-01-02';
+    expect(pastDayShort(day, addDays(day, 299))).toBe('Fri, Jan 2');
+    expect(pastDayShort(day, addDays(day, 300))).toBe('Fri, Jan 2, 2026');
+    // Another calendar year, but days ago: no year. A day to come never carries one.
+    expect(pastDayShort('2025-12-28', '2026-01-04')).toBe('Sun, Dec 28');
+    expect(pastDayShort('2027-01-02', day)).toBe('Sat, Jan 2');
+    expect(unbrokenPastDay(day, addDays(day, 300))).toBe('Fri,\u00a0Jan\u00a02, 2026');
   });
 });
 

@@ -392,7 +392,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
 
 25. 🔴 **The page's title is its day, never its athlete** (`dayTitle` in `day-nav.tsx`, from
     `generateMetadata`; D8). Next's route announcer reads a title that CHANGES, so paging days and
-    arriving are USUALLY announced ("Tomorrow · Sat, Nov 21"). ⚠️ **Best-effort, not guaranteed:**
+    arriving are USUALLY announced ("Tomorrow · Sat, Nov 21"). From 300 days back the title and the
+    date line carry the year ("Sun, Nov 9, 2025", `pastDayShort`), as "Last time" does. ⚠️ **Best-effort, not guaranteed:**
     the title streams in after the tree commits, and when it is late the announcer reads the
     `<h1>`, the athlete's name, or (title still stale) says nothing (tech-debt "The route announcer
     sometimes says the athlete"). **So the day nav says the day itself:** `day-nav-live.tsx` writes
