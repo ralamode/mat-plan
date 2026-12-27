@@ -1078,6 +1078,8 @@ export const CLOSED_DAY_NOTICE = 'Past days are locked. Today and yesterday stay
 
 /** The pending label on every Save button (amend islands and the routine editor). */
 export const SAVING_LABEL = 'Saving…';
+
+/** The pending label on every Restore button. */
 export const RESTORING_LABEL = 'Restoring…';
 
 /**
@@ -1118,6 +1120,9 @@ export const SIGN_OUT_COPY = {
     'Signing out ends this session on this device. Getting back in needs the Google account linked to this group.',
 } as const;
 
+/** Also said by a refused Restore, which ends with its own next step. */
+const TOO_MANY_SAVES = 'Too many saves just now.';
+
 /**
  * AUTH-1 1c-3b — the mutation limiter's refusal. **Distinct from `NO_PROFILE_*` on purpose.**
  *
@@ -1129,7 +1134,6 @@ export const SIGN_OUT_COPY = {
  *
  * Says what to do, because unlike the others there is something to do.
  */
-const TOO_MANY_SAVES = 'Too many saves just now.';
 export const RATE_LIMITED = `${TOO_MANY_SAVES} Wait a moment and try again.`;
 
 /**
@@ -1227,6 +1231,10 @@ export const E2E_HOUSEHOLD_ATHLETES = 100;
  */
 export const SETTINGS_HEADING = 'Group settings';
 
+/** The two forms' submit labels, named in their "tap it again" lines, so line and button agree. */
+const ADD_ATHLETE_LABEL = 'Add athlete';
+const SAVE_NAME_LABEL = 'Save name';
+
 /**
  * The athlete form's copy (PROF-1 a-r; a-1's add form reuses it).
  *
@@ -1238,10 +1246,6 @@ export const SETTINGS_HEADING = 'Group settings';
  * `saved` is a **statement of fact**, not praise — the `NOTHING_LOGGED` / `PICKER_EMPTY_COPY`
  * family ("the app's voice is a receipt, not a coach", ONB-1 R20).
  */
-/** The two forms' submit labels, named in their "tap it again" lines, so line and button agree. */
-const ADD_ATHLETE_LABEL = 'Add athlete';
-const SAVE_NAME_LABEL = 'Save name';
-
 export const ATHLETE_FORM_COPY = {
   nameLabel: 'Name',
   /**
