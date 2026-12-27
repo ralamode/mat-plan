@@ -1,12 +1,14 @@
-diff --git a/packages/db/src/writers/program/copy-starter.ts b/packages/db/src/writers/program/copy-starter.ts
-index df4024e..b35bc14 100644
---- a/packages/db/src/writers/program/copy-starter.ts
-+++ b/packages/db/src/writers/program/copy-starter.ts
-@@ -85,7 +85,6 @@ export async function copyStarter(
-       if (outcome.written) {
-         return { ok: true, programPublicId: outcome.programPublicId, existed: false };
-       }
--      if (outcome.why === 'name_taken') return { ok: false, reason: PROGRAM_REFUSAL.name_taken };
-       // `exists` was answered at step 3 under the lock, and every item resolved at step 5.
-       throw new Error(`copyStarter: the world writer answered ${outcome.why}`);
-     } catch (e) {
+diff --git a/packages/db/src/writers/program/write-world.ts b/packages/db/src/writers/program/write-world.ts
+index 90a7a86ce..cd46fcd22 100644
+--- a/packages/db/src/writers/program/write-world.ts
++++ b/packages/db/src/writers/program/write-world.ts
+@@ -100,9 +100,6 @@ export async function writeWorldProgram(
+     { clientId, name: program.name },
+     starterSlug === undefined ? {} : { starterSlug },
+   );
+-  if (!created.ok && created.reason === PROGRAM_REFUSAL.name_taken) {
+-    return { written: false, why: 'name_taken' };
+-  }
+   if (
+     !created.ok &&
+     (created.reason === PROGRAM_REFUSAL.retry || created.reason === PROGRAM_REFUSAL.not_found)
