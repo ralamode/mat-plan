@@ -88,8 +88,9 @@ const field = () => screen.getByLabelText(BODYWEIGHT_COPY.weightLabel) as HTMLIn
 // behind Tailwind (`border-[thin]`, `border-[calc(…)]`, `[padding-inline:4px]` were all missed by
 // one). Variants are dropped first, at the last `:` outside a `[…]` or `(…)`, so a typed value like
 // px-[length:4px] stays whole and the app's own variants (narrow:) need no stylesheet. A child or
-// placeholder variant (`*:px-2`, `placeholder:px-2`) is counted too: stricter, never looser. Core Tailwind's theme only: an app spacing token or
-// @utility in globals.css would compile to nothing here.
+// placeholder variant (`*:px-2`, `placeholder:px-2`) is counted too: stricter, never looser. It
+// compiles the app's own app/globals.css, its imports resolved as the build resolves them, so a
+// class built from an app token (`bg-brand`) or an app @utility counts as core Tailwind's do.
 const utility = (cls: string) => {
   let depth = 0;
   let start = 0;
@@ -100,31 +101,56 @@ const utility = (cls: string) => {
   }
   return cls.slice(start);
 };
-// The app's own tailwindcss (apps/web/node_modules), the version that builds its CSS.
-const TAILWIND_CSS = join(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../../node_modules/tailwindcss/index.css',
-);
-const TAILWIND_SOURCE = readFileSync(TAILWIND_CSS, 'utf8');
-/** The properties a class's utility sets. A fresh compile per class: `build` accumulates. */
-const propertiesOf = async (cls: string) => {
-  const tailwind = await compile("@import 'tailwindcss';", {
-    base: dirname(TAILWIND_CSS),
-    loadStylesheet: async () => ({
-      path: TAILWIND_CSS,
-      base: dirname(TAILWIND_CSS),
-      content: TAILWIND_SOURCE,
-    }),
+const WEB = join(dirname(fileURLToPath(import.meta.url)), '../../..');
+const GLOBALS_CSS = join(WEB, 'app/globals.css');
+const GLOBALS_SOURCE = readFileSync(GLOBALS_CSS, 'utf8');
+/**
+ * A package stylesheet `@import` (`tailwindcss`, `tw-animate-css`, `shadcn/tailwind.css`), from the
+ * app's own node_modules (the versions that build its CSS), by the package's `exports` and its
+ * `style` condition, as the build's resolver reads them. Read from the file, since a package's
+ * `exports` may not list its package.json. A relative import resolves against its sheet.
+ */
+const stylesheetPath = (id: string, base: string) => {
+  if (id.startsWith('.')) return join(base, id);
+  const parts = id.split('/');
+  const name = id.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0]!;
+  const manifest = JSON.parse(
+    readFileSync(join(WEB, 'node_modules', name, 'package.json'), 'utf8'),
+  );
+  const entry: string | { style: string } = manifest.exports[`.${id.slice(name.length)}`];
+  return join(WEB, 'node_modules', name, typeof entry === 'string' ? entry : entry.style);
+};
+/**
+ * The properties a class's utility sets, compiled with the app's globals.css (and `extra`, a test's
+ * planted rule after it). A fresh compile per class: `build` accumulates.
+ */
+const propertiesOf = async (cls: string, extra = '') => {
+  const tailwind = await compile(GLOBALS_SOURCE + extra, {
+    base: dirname(GLOBALS_CSS),
+    loadStylesheet: async (id, base) => {
+      const path = stylesheetPath(id, base);
+      return { path, base: dirname(path), content: readFileSync(path, 'utf8') };
+    },
   });
-  // Only the utilities layer: preflight above it sets padding on every element.
-  const utilities = tailwind.build([utility(cls)]).split('@layer utilities')[1] ?? '';
+  // Only the utilities layer's block: preflight and globals.css's base layer above it, and its
+  // unlayered rules after it, set padding and borders on elements no class names.
+  const css = tailwind.build([utility(cls)]);
+  const start = css.indexOf('@layer utilities {');
+  let end = start;
+  for (let depth = 0; start >= 0 && end < css.length; end++) {
+    if (css[end] === '{') depth++;
+    else if (css[end] === '}' && --depth === 0) break;
+  }
+  const utilities = start < 0 ? '' : css.slice(start, end);
   return [...utilities.matchAll(/^\s*([a-z-]+):/gm)].map((match) => match[1]);
 };
 const PADDING = /^padding/;
 const BORDER_WIDTH = /^border(-(top|right|bottom|left|inline|block)(-(start|end))?)?(-width)?$/;
-const setting = async (classes: string[], property: RegExp) => {
+const setting = async (classes: string[], property: RegExp, extra = '') => {
   const sets = await Promise.all(
-    classes.map(async (cls) => (await propertiesOf(cls)).some((name) => property.test(name))),
+    classes.map(async (cls) =>
+      (await propertiesOf(cls, extra)).some((name) => property.test(name)),
+    ),
   );
   return classes.filter((_, i) => sets[i]);
 };
@@ -228,6 +254,25 @@ describe('BodyweightSection — its states', () => {
     const all = [...padding, ...borderWidth, ...neither];
     expect(await setting(all, PADDING)).toEqual(padding);
     expect(await setting(all, BORDER_WIDTH)).toEqual(borderWidth);
+  });
+
+  it('the filter compiles the app’s own globals.css: an app token or @utility counts as core Tailwind’s do', async () => {
+    // The compile is the app's stylesheet, not core Tailwind alone: `bg-brand` exists only through
+    // globals.css's theme (--color-brand), and core Tailwind compiles it to nothing.
+    expect(await propertiesOf('bg-brand')).toContain('background-color');
+    // A spacing token and an @utility globals.css may add later, planted after it: each sets
+    // padding or a border width, so the narrow: minimum above would count it.
+    const planted = `
+      @theme { --spacing-gutter: 1rem; }
+      @utility field-edge { border-inline-width: 3px; }
+      @utility field-room { padding-inline: 0.5rem; }`;
+    const app = ['px-gutter', 'narrow:px-gutter', 'field-room', 'field-edge', 'border-brand'];
+    expect(await setting(app, PADDING, planted)).toEqual([
+      'px-gutter',
+      'narrow:px-gutter',
+      'field-room',
+    ]);
+    expect(await setting(app, BORDER_WIDTH, planted)).toEqual(['field-edge']);
   });
 
   it('the ✓ fills while a weight waits to be sent, and goes back to outline when emptied (3b-life-b B3)', () => {

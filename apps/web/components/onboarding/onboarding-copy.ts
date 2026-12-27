@@ -1,4 +1,10 @@
-import { ADD_ATHLETE_COPY, APP_NAME, PRIVACY_LINK_LABEL, SIGN_OUT_COPY } from '@/lib/constants';
+import {
+  ADD_ATHLETE_COPY,
+  APP_NAME,
+  opensInNewTab,
+  PRIVACY_LINK_LABEL,
+  SIGN_OUT_COPY,
+} from '@/lib/constants';
 
 /**
  * **The onboarding screens' words** (BETA1-G1 chunk 0 PR 9, P36): lane O's module. The setup and
@@ -101,7 +107,7 @@ export const ONBOARDING_COPY = {
      * string, the hint inside the link: the link is `inline-flex`, which drops the space before a
      * separate element, and text outside it is missed by someone moving from link to link.
      */
-    privacyLink: `${PRIVACY_LINK_LABEL} (opens in a new tab)`,
+    privacyLink: opensInNewTab(PRIVACY_LINK_LABEL),
     nameLabel: 'Group name',
     /** No screen shows the name yet, so the hint promises nothing about who sees it. */
     nameHint: 'A label for your group, such as Home.',

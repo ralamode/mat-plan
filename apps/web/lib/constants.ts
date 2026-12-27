@@ -385,6 +385,12 @@ export const SIGN_IN_COPY = {
 export const FOOTER_COPY = { home: APP_NAME, privacy: 'Privacy notice' } as const;
 
 /**
+ * A link's name when it opens a new tab. Inside the link's own text, never beside it: someone moving
+ * from link to link hears only the link.
+ */
+export const opensInNewTab = (label: string) => `${label} (opens in a new tab)`;
+
+/**
  * A quiet, tap-target-sized inline link. Extracted at PRIV-2, when the (now deleted) gate page's
  * way-back link had it inline and the footer became the second use site (AGENTS.md — the second
  * occurrence is the trigger). The sign-in screen's privacy link is the third.
