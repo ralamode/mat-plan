@@ -213,6 +213,7 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   one person triggers it: each reload of the "not linked yet" page is one Backend API call. Accepted
   at G1, where every such adult was invited by hand (the onboarding plan, item 4).
   Since 2026-12-23 (chunk 2w PR 2w3) the home page `/p` makes this read, so the loop is reachable.
+  Since 2026-12-26 that screen has a "Check again" link, which makes the loop easier to hit.
 - **Impact:** one person reloading in a loop spends Clerk's API rate limit for everyone. A Clerk
   refusal shows "not linked yet" and reports one fixed tag, so nobody is let in wrongly, but an
   invited adult could be told they are not linked while the limit recovers.

@@ -16,13 +16,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
 const fullLoad = vi.fn();
 vi.mock('./full-load', () => ({ fullLoad: (path: string) => fullLoad(path) }));
 
-import {
-  ADD_ATHLETE_PATH,
-  APP_HOME_PATH,
-  MAIN_CONTENT_ID,
-  PRIVACY_LINK_LABEL,
-  PRIVACY_PATH,
-} from '@/lib/constants';
+import { ADD_ATHLETE_PATH, APP_HOME_PATH, MAIN_CONTENT_ID, PRIVACY_PATH } from '@/lib/constants';
 
 import { hydrate, reset as resetHydrated, serverRender } from '@/test/arrived-answer';
 
@@ -109,8 +103,11 @@ describe('SetupScreen', () => {
     ].map((s) => text.indexOf(s));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    const link = screen.getByRole('link', { name: PRIVACY_LINK_LABEL });
+    const link = screen.getByRole('link', { name: COPY.privacyLink });
     expect(link.getAttribute('href')).toBe(PRIVACY_PATH);
+    // A new tab, and it says so: leaving this one would drop the typed name and the tick.
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.textContent).toMatch(/new tab/);
   });
 
   it('the privacy lines say weigh-ins and everyone on a signed-in phone, and never that only the group can see', () => {
@@ -444,7 +441,7 @@ describe('SetupScreen — a save that fails', () => {
   ])('with what has focus %s, scrolls to the message and does not scroll back', async (_w, at) => {
     const { answer } = held();
     const calls = watchScroll(ON_SCREEN);
-    const link = screen.getByRole('link', { name: PRIVACY_LINK_LABEL });
+    const link = screen.getByRole('link', { name: COPY.privacyLink });
     link.getBoundingClientRect = () => at as DOMRect;
     send();
     link.focus();
@@ -459,7 +456,7 @@ describe('SetupScreen — a save that fails', () => {
   ])('a fraction of a pixel off the screen, %s, still counts as on it', async (_w, at) => {
     const { answer } = held();
     const calls = watchScroll(ON_SCREEN);
-    const link = screen.getByRole('link', { name: PRIVACY_LINK_LABEL });
+    const link = screen.getByRole('link', { name: COPY.privacyLink });
     link.getBoundingClientRect = () => at as DOMRect;
     send();
     link.focus();
@@ -598,7 +595,7 @@ describe('SetupScreen — a save that fails', () => {
     await answer({ ok: false, reason: SETUP_PUBLIC_REFUSAL.invalid });
     expect(screen.queryByText(COPY.retryAgainAtName(2))).toBeNull();
     // The failure cleared, so the next one starts again, with no line unless someone is typing.
-    screen.getByRole('link', { name: PRIVACY_LINK_LABEL }).focus();
+    screen.getByRole('link', { name: COPY.privacyLink }).focus();
     send();
     await answer();
     expect(callout()).toBeTruthy();
@@ -627,7 +624,7 @@ describe('SetupScreen — a save that fails', () => {
   it('leaves focus on a link the adult moved to, and speaks instead', async () => {
     const { answer } = held();
     send();
-    const link = screen.getByRole('link', { name: PRIVACY_LINK_LABEL });
+    const link = screen.getByRole('link', { name: COPY.privacyLink });
     link.focus();
     await answer();
     expect(document.activeElement).toBe(link);
@@ -676,7 +673,7 @@ describe('SetupScreen — a save that fails', () => {
     const { answer } = held();
     send();
     // Moved on during the send, so the failure is spoken rather than focused.
-    screen.getByRole('link', { name: PRIVACY_LINK_LABEL }).focus();
+    screen.getByRole('link', { name: COPY.privacyLink }).focus();
     await answer();
     expect(spoken()).toBe(COPY.retry);
     fireEvent.change(field(), { target: { value: ' ' } });

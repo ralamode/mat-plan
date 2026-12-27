@@ -8,7 +8,6 @@ import {
   HOUSEHOLD_NAME_MAX,
   SETUP_PUBLIC_REFUSAL,
 } from '@mat-plan/shared/values';
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
@@ -24,7 +23,6 @@ import {
   CTA_CLASS,
   INLINE_LINK_CLASS,
   MAIN_CONTENT_ID,
-  PRIVACY_LINK_LABEL,
   PRIVACY_PATH,
 } from '@/lib/constants';
 
@@ -315,9 +313,10 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
           <p key={line}>{line}</p>
         ))}
         <p>
-          <Link href={PRIVACY_PATH} className={INLINE_LINK_CLASS}>
-            {PRIVACY_LINK_LABEL}
-          </Link>
+          {/* A new tab: leaving this one would drop the typed name and the tick. */}
+          <a href={PRIVACY_PATH} target="_blank" rel="noopener" className={INLINE_LINK_CLASS}>
+            {COPY.privacyLink}
+          </a>
         </p>
       </section>
 
