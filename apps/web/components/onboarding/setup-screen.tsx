@@ -303,7 +303,8 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
         audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
       });
     } catch (error) {
-      // Once out of date, always: a later send lost on the way did not run either.
+      // Out of date until the server answers: a send lost meanwhile is taken as not run. After a
+      // rollback it may have, which only leaves out the note.
       outOfDate = failure?.outOfDate || unstable_isUnrecognizedActionError(error);
       // An unknown action never ran; any other lost answer may have made the group with this name.
       if (!outOfDate && !names.includes(trimmed)) names = [...names, trimmed];
