@@ -97,7 +97,7 @@ const NO_GROUP_LINES = [
   NO_HOUSEHOLD_COPY.checkAgainHint,
   NO_HOUSEHOLD_COPY.checkAgain,
   NO_HOUSEHOLD_COPY.wrongAccount,
-  NO_HOUSEHOLD_COPY.next,
+  NO_HOUSEHOLD_COPY.nextBefore + NO_HOUSEHOLD_COPY.nextLink + NO_HOUSEHOLD_COPY.nextAfter,
 ];
 
 afterEach(() => {
