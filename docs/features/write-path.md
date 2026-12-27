@@ -733,10 +733,14 @@ The shapes those lanes agree on, the fakes and the preview route are
     comes BEFORE the replay lookup on purpose: a same-key twin then finds its twin's row instead of
     counting it ([plan](../plans/td-athlete-cap-lock.md)).
     ⚠️ **`locks.ts` holds one session-scoped lock, and it is not the app's**: `ADVISORY_LOCK.admitCorrection`
-    serializes the admit correction (`scripts/corrections/admit.ts`, chunk 2w 2w2), which spans Clerk calls no
-    transaction may hold. It is taken with `pg_try_advisory_lock` on one dedicated client over the direct
-    string, never behind PgBouncer, and a run that finds it held refuses. No app path may copy it: every
-    lock the app takes stays `_xact_` (the file's header).
+    serializes the admit correction (`scripts/corrections/admit.ts`, chunk 2w 2w2), which spans Clerk calls. The
+    correction takes it with `pg_try_advisory_lock` on one dedicated client over the direct string, never
+    behind PgBouncer, and a run that finds it held refuses. No app path may copy it: every lock the app takes
+    stays `_xact_` (the file's header). The admit decision itself lives in `src/admit/core.ts` since the
+    operator Admit screen's PR 1 ([plan](../plans/beta1-admit-screen.md) D1, D2), and the app's way to the
+    same key is `src/admit/lock.ts`'s `withAdmitLockTx`: a **transaction** lock on a holder transaction kept
+    open across the Clerk calls, the one transaction allowed to span them (`locks.ts`'s header says why).
+    The two locks exclude each other; `db:concurrency` proves both directions (mutation 1090).
     ⚠️ **`uq_profiles_client_id` is GLOBAL and non-partial**, so a caller-chosen key collides across
     households by design — which makes `profileByClientId`'s `inHousehold` the only thing standing
     between household B and household A's row. **Without it, B's replay of A's key returns A's

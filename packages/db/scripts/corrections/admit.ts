@@ -1,25 +1,28 @@
-import { and, eq, inArray, isNotNull, isNull, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 
-import { isLocalDbHost } from '@mat-plan/shared';
+import { hasAdmissionEmailShape, isAdmittableEmail, isLocalDbHost } from '@mat-plan/shared';
 
-import { schema, type Database } from '../../src/client';
-import {
-  createAdmissionStanding,
-  normalizeAdmissionEmail,
-} from '../../src/queries/setup/admission';
-import { countDue, isPurgeDue } from '../../src/queries/setup/purge';
-import { ADMISSION_LIVE_CREATE_EMAIL_UNIQUE_INDEX } from '../../src/schema';
-import { rowsOf, setLocalTimeouts, type Executor } from '../../src/writers/executor';
-import { ADVISORY_LOCK } from '../../src/writers/locks';
 import {
   ClerkCallFailed,
   guardedPort,
-  INVITATION_STATUSES,
-  isForAddress,
   type ClerkInvitationsPort,
   type InvitationFact,
-} from './clerk-invitations';
+} from '../../src/admit/clerk-port';
+import {
+  ADMIT_DAYS,
+  admitStepOne,
+  decideAdmit,
+  deleteInvitationsOf,
+  type AdmitHold,
+  type AdmitMode,
+  type AdmitOutcome,
+} from '../../src/admit/core';
+import { schema, type Database } from '../../src/client';
+import { normalizeAdmissionEmail } from '../../src/queries/setup/admission';
+import { countDue, isPurgeDue } from '../../src/queries/setup/purge';
+import { rowsOf, setLocalTimeouts, type Executor } from '../../src/writers/executor';
+import { ADVISORY_LOCK } from '../../src/writers/locks';
 import {
   PIN_REFUSAL,
   pinnedHostIssue,
@@ -51,12 +54,11 @@ import { note, summaryLine, type CorrectionLine } from './summary';
  * - **The key must match the target** ({@link clerkKeyIssue}), before any call: the target is
  *   `DATABASE_URL_UNPOOLED` alone; `sk_live_` only against production's exact pinned direct host,
  *   `sk_test_` never against any spelling of it and only against a target recognised as safe.
- * - **Read first, then act** (D7 steps 1–4): the database's standing admission, then Clerk's
- *   accounts, then its invitations decide the outcome; nothing is written, at Clerk or here, before
- *   step 4. Anything a read cannot confirm fails closed (RG49).
- * - **The invitation is created first and the admission written second.** README rule 7's
- *   departure: an invitation lives outside any transaction. A crash between the two leaves a pending
- *   invitation, which the next admit reads as "matching pending" and completes, or `--remove` deletes.
+ * - **The decision is the admit core's** (`src/admit/core.ts`, since the operator Admit screen plan's
+ *   PR 1): read first, then act (D7 steps 1–4), the invitation created first and the admission
+ *   written second (README rule 7's departure). The core answers in words; {@link linesOf} turns each
+ *   into the line or refusal this correction has always printed. Flags, the dry run, the key check,
+ *   `--remove`, `--purge` and every printed line stay here.
  * - **One run at a time** (RG50(f)): a session-scoped advisory lock on one dedicated client
  *   (`locks.ts` names the exception), checked before every write; a run that finds it held refuses.
  * - **Nothing reaches the output raw.** A database failure prints its SQLSTATE and constraint
@@ -74,7 +76,7 @@ export const CLERK_SECRET_KEY_ENV = 'CLERK_SECRET_KEY';
 /** The one target any run accepts (`correctionTargetUrl({ kind: 'erasure' })` reads it, alone). */
 export const TARGET_URL_ENV = 'DATABASE_URL_UNPOOLED';
 /** Days an admission, and the invitation the correction creates, stays usable (Decided 4). */
-export const ADMIT_DAYS = 14;
+export { ADMIT_DAYS };
 
 export const ADMIT_FLAG = {
   recover: '--recover',
@@ -89,9 +91,7 @@ export const ADMIT_FLAGS: readonly string[] = Object.values(ADMIT_FLAG);
 export const DUE_ADDRESSES_BEGIN = '----- due addresses: begin -----';
 export const DUE_ADDRESSES_END = '----- due addresses: end -----';
 
-const DAY_MS = 86_400_000;
-
-type Mode = 'admit' | 'recover' | 'fresh' | 'remove' | 'purge';
+type Mode = AdmitMode | 'remove' | 'purge';
 
 /** The one mode the flags name; more than one, or a flag in the wrong mode, refuses. */
 export function admitModeOf(flags: ReadonlySet<string>, apply: boolean): Mode {
@@ -182,17 +182,27 @@ export function clerkKeyIssue(
   return `${CLERK_SECRET_KEY_ENV} is not a Clerk secret key (sk_live_ or sk_test_); nothing done`;
 }
 
-/** The address from the environment, normalized, or a refusal that never echoes it. */
-export function admitEmailOf(raw: string | undefined): string {
+/**
+ * The address from the environment, normalized, or a refusal that never echoes it. A plain admit
+ * also needs a dot in the domain (`isAdmittableEmail`, the screen's own check); `--remove`,
+ * `--recover` and `--fresh` keep the shape alone, so an address stored before that rule can still be
+ * removed or replaced.
+ */
+export function admitEmailOf(raw: string | undefined, mode: Mode): string {
   if (raw === undefined || raw.trim() === '') {
     throw new CorrectionRefusal(`${ADMIT_EMAIL_ENV} is not set; nothing done`);
   }
   const email = normalizeAdmissionEmail(raw);
   // `admissions_email_shape_check`'s own shape, checked here so a refusal names the input, not a
   // constraint; 254 is an address's longest valid length.
-  if (email.length > 254 || !/^[!-~]+@[!-~]+$/.test(email)) {
+  if (!hasAdmissionEmailShape(email)) {
     throw new CorrectionRefusal(
       `${ADMIT_EMAIL_ENV} is not one printable-ASCII address with an @; nothing done`,
+    );
+  }
+  if (mode === 'admit' && !isAdmittableEmail(email)) {
+    throw new CorrectionRefusal(
+      `${ADMIT_EMAIL_ENV} has no dot in its domain, so it cannot be admitted; nothing done`,
     );
   }
   return email;
@@ -258,290 +268,150 @@ function failedClosed(err: unknown, done: string): never {
   throw err;
 }
 
-/** An invitation as the decision reads it, or `null` when a field is missing or unknown. */
-type Invitation = {
-  id: string;
-  status: (typeof INVITATION_STATUSES)[number];
-  revoked: boolean;
-  createdAt: number;
-};
-function invitationOf(fact: InvitationFact): Invitation | null {
-  const { id, status, revoked, createdAt } = fact;
-  if (typeof id !== 'string' || id === '') return null;
-  if (!(INVITATION_STATUSES as readonly unknown[]).includes(status)) return null;
-  if (revoked !== undefined && typeof revoked !== 'boolean') return null;
-  if (typeof createdAt !== 'number' || !Number.isFinite(createdAt)) return null;
-  return {
-    id,
-    status: status as Invitation['status'],
-    revoked: revoked === true,
-    createdAt,
-  };
-}
+/** The core's `no_id`, as this correction has always refused it. */
+const NO_ID_REFUSAL =
+  'K13: an invitation for this address has no id, so it cannot be deleted; fails closed, nothing deleted';
 
-/** `email`'s invitations, exact match only, every field checked; anything unreadable fails closed. */
-async function invitationsFor(port: ClerkInvitationsPort, email: string): Promise<Invitation[]> {
-  const out: Invitation[] = [];
-  for (const fact of await port.listInvitations(email)) {
-    if (!isForAddress(fact, email)) continue;
-    const inv = invitationOf(fact);
-    if (!inv) {
-      throw new CorrectionRefusal(
-        'K13: an invitation for this address has an unknown status or a missing field; fails closed, nothing written',
-      );
-    }
-    out.push(inv);
-  }
-  return out;
-}
-
-/**
- * Deletes each invitation, re-checking on the delete path itself that it is for `email`. An
- * invitation for this exact address with no id fails closed BEFORE any delete, so the caller's
- * admission is never deleted beside an invitation that could not be.
- */
-async function deleteInvitationsOf(
+/** {@link deleteInvitationsOf}, refusing as this correction does when an invitation has no id. */
+async function deleteInvitations(
   port: ClerkInvitationsPort,
   email: string,
   progress: AdmitProgress,
 ): Promise<number> {
-  // D7: `query` is a search and can return other addresses; a delete matches exactly, here.
-  const mine = (await port.listInvitations(email)).filter((fact) => isForAddress(fact, email));
-  const ids = mine.map((fact) => fact.id);
-  if (ids.some((id) => typeof id !== 'string' || id === '')) {
-    throw new CorrectionRefusal(
-      'K13: an invitation for this address has no id, so it cannot be deleted; fails closed, nothing deleted',
-    );
-  }
-  let deleted = 0;
-  for (const id of ids as string[]) {
-    await port.deleteInvitation(id);
-    deleted += 1;
-    progress.invitationsDeleted += 1;
-  }
+  const deleted = await deleteInvitationsOf(port, email, progress);
+  if (deleted === 'no_id') throw new CorrectionRefusal(NO_ID_REFUSAL);
   return deleted;
-}
-
-/** Step 1's other half: an unused JOIN admission for `email` (never touched, RG48). */
-async function holdsJoinAdmission(exec: Executor, email: string): Promise<boolean> {
-  const rows = await exec
-    .select({ id: schema.admissions.id })
-    .from(schema.admissions)
-    .where(
-      and(
-        eq(schema.admissions.email, email),
-        isNull(schema.admissions.usedAt),
-        isNotNull(schema.admissions.householdId),
-      ),
-    )
-    .limit(1);
-  return rows.length > 0;
-}
-
-type Standing = 'eligible' | 'expired' | 'join' | 'none';
-async function standingOf(exec: Executor, email: string): Promise<Standing> {
-  const create = await createAdmissionStanding(exec, email);
-  if (create !== 'none') return create;
-  return (await holdsJoinAdmission(exec, email)) ? 'join' : 'none';
-}
-
-/**
- * D7 step 1, shared by the dry run and the apply: what the database already holds decides first,
- * before any Clerk call. Returns a finished answer, or `null` to go on.
- */
-function stepOne(standing: Standing, mode: 'admit' | 'recover' | 'fresh'): CorrectionLine[] | null {
-  if (standing === 'join') {
-    throw new CorrectionRefusal(
-      'this address holds a join admission, which this correction never touches (RG48); nothing done',
-    );
-  }
-  if (standing === 'eligible') {
-    if (mode !== 'admit') {
-      throw new CorrectionRefusal(
-        `a live create admission already stands for this address, so ${ADMIT_FLAG[mode]} does not apply; nothing done`,
-      );
-    }
-    // RG50(b): returned unchanged, its expiry not extended.
-    return [
-      note('a live create admission already stands for this address; unchanged (K13, RG50(b))'),
-    ];
-  }
-  // V2: `--recover` and `--fresh` both replace an expired row (each by its own branch of K13's table);
-  // a plain admit never does, so a replacement is always named on the command line.
-  if (standing === 'expired' && mode === 'admit') {
-    throw new CorrectionRefusal(
-      `this address's create admission has expired; nothing written. ${ADMIT_FLAG.fresh} replaces it, ` +
-        `or ${ADMIT_FLAG.recover} when the address already has an account (RG50(e))`,
-    );
-  }
-  if (standing === 'none' && mode === 'fresh') {
-    throw new CorrectionRefusal(
-      `${ADMIT_FLAG.fresh} replaces an expired admission, and this address holds none; nothing done`,
-    );
-  }
-  return null;
-}
-
-/** An admission row for `email`, expiring `expiresAt`, written only while the lock is held. */
-async function writeAdmission(
-  exec: Executor,
-  assertHeld: () => Promise<void>,
-  email: string,
-  expiresAt: Date | 'now+ADMIT_DAYS',
-  replaceExpired: boolean,
-): Promise<'written' | 'already'> {
-  try {
-    await exec.transaction(async (tx) => {
-      await setLocalTimeouts(tx, '30s');
-      await assertHeld();
-      if (replaceExpired) {
-        // `--fresh`: the expired row and its replacement in one transaction (K13, RG50(e)).
-        await tx
-          .delete(schema.admissions)
-          .where(
-            and(
-              eq(schema.admissions.email, email),
-              isNull(schema.admissions.usedAt),
-              isNull(schema.admissions.householdId),
-              sql`${schema.admissions.expiresAt} <= now()`,
-            ),
-          );
-      }
-      await tx.insert(schema.admissions).values({
-        email,
-        expiresAt:
-          expiresAt === 'now+ADMIT_DAYS'
-            ? sql`now() + make_interval(days => ${ADMIT_DAYS})`
-            : expiresAt,
-      });
-    });
-    return 'written';
-  } catch (err) {
-    const cause = driverErrorOf(err) as { code?: unknown; constraint?: unknown };
-    // The backstop for RG50(f): another writer's live create row won. The transaction rolled back;
-    // the answer is row (b), read again by the caller, never a throw.
-    if (cause?.code === '23505' && cause.constraint === ADMISSION_LIVE_CREATE_EMAIL_UNIQUE_INDEX) {
-      return 'already';
-    }
-    throw err;
-  }
 }
 
 const ALREADY_LINE = note(
   'another run wrote a live create admission for this address first; unchanged (K13, RG50(b))',
 );
 
-/** The admit, `--recover` and `--fresh` modes, holding the lock (D7 steps 1–4). */
+/**
+ * **The core's word as this correction's line**, or its refusal, word for word what it printed before
+ * the decision moved (the operator Admit screen plan, D2). `mode` picks the line where one word has
+ * two: a standing admission is a plain admit's note and a replacement's refusal.
+ */
+export function linesOf(outcome: AdmitOutcome, mode: AdmitMode): CorrectionLine[] {
+  const refuse = (message: string): never => {
+    throw new CorrectionRefusal(message);
+  };
+  const wrote = (replaced: boolean) =>
+    replaced ? 'replaced 1 expired create admission' : 'wrote 1 create admission';
+  switch (outcome.kind) {
+    case 'join':
+      return refuse(
+        'this address holds a join admission, which this correction never touches (RG48); nothing done',
+      );
+    case 'standing':
+      if (mode !== 'admit') {
+        return refuse(
+          `a live create admission already stands for this address, so ${ADMIT_FLAG[mode]} does not apply; nothing done`,
+        );
+      }
+      // RG50(b): returned unchanged, its expiry not extended.
+      return [
+        note('a live create admission already stands for this address; unchanged (K13, RG50(b))'),
+      ];
+    case 'expired':
+      return refuse(
+        `this address's create admission has expired; nothing written. ${ADMIT_FLAG.fresh} replaces it, ` +
+          `or ${ADMIT_FLAG.recover} when the address already has an account (RG50(e))`,
+      );
+    case 'nothing_to_replace':
+      return refuse(
+        `${ADMIT_FLAG.fresh} replaces an expired admission, and this address holds none; nothing done`,
+      );
+    case 'account':
+      return refuse(
+        `K13: an account already exists for this address (${outcome.accounts} found); nothing written. ` +
+          `${ADMIT_FLAG.recover} writes the admission for an exact verified-primary match (RG50(d))`,
+      );
+    case 'account_not_exact':
+      return refuse(
+        `${ADMIT_FLAG.recover} needs exactly one account whose verified primary address is this one ` +
+          `(${outcome.accounts} found, none or more than one exact); nothing written (A3, RG50(d))`,
+      );
+    case 'no_account':
+      return refuse(
+        `${ADMIT_FLAG.recover} needs an existing account for this address, and Clerk has none; nothing written`,
+      );
+    case 'unreadable_invitation':
+      return refuse(
+        'K13: an invitation for this address has an unknown status or a missing field; fails closed, nothing written',
+      );
+    case 'accepted':
+      return refuse(
+        'K13: an accepted invitation for this address, with no account behind it; fails closed, nothing written',
+      );
+    case 'several_pending':
+      return refuse(
+        `K13: ${outcome.pending} pending invitations for this address; fails closed, nothing written`,
+      );
+    case 'pending_too_old':
+      return refuse(
+        'K13: the pending invitation for this address is too old to confirm usable; nothing written. ' +
+          `Run ${ADMIT_FLAG.remove}, then a plain admit`,
+      );
+    case 'revoked_or_expired':
+      return refuse(
+        `K13: this address's invitations are revoked or expired; nothing written. Run ${ADMIT_FLAG.remove}, then a plain admit (RG50(c))`,
+      );
+    case 'undeletable_invitation':
+      return refuse(NO_ID_REFUSAL);
+    case 'already':
+      return [ALREADY_LINE];
+    case 'written':
+      if (outcome.via === 'account') {
+        return [
+          `${wrote(outcome.replaced)} for an existing account's address; no invitation sent (K13, RG50(d))`,
+        ];
+      }
+      if (outcome.via === 'pending') {
+        return [
+          `${wrote(outcome.replaced)} for a matching pending invitation; no second invitation sent (K13, RG50(a))`,
+        ];
+      }
+      return [
+        mode === 'fresh'
+          ? `replaced 1 expired create admission and sent 1 new invitation (K13, RG50(e))`
+          : `sent 1 invitation and wrote 1 create admission (K13)`,
+      ];
+  }
+}
+
+/** This correction's session lock as the core's hold: each write is a transaction, re-checked. */
+function sessionHold(exec: Executor, assertHeld: () => Promise<void>): AdmitHold {
+  return {
+    reads: exec,
+    write: (fn) =>
+      exec.transaction(async (tx) => {
+        await setLocalTimeouts(tx, '30s');
+        await assertHeld();
+        return fn(tx);
+      }),
+  };
+}
+
+/** The admit, `--recover` and `--fresh` modes, holding the lock (D7 steps 1–4, in the core). */
 async function admitApply(
   exec: Executor,
   assertHeld: () => Promise<void>,
   port: ClerkInvitationsPort,
   email: string,
-  mode: 'admit' | 'recover' | 'fresh',
+  mode: AdmitMode,
   now: Date,
   progress: AdmitProgress,
 ): Promise<CorrectionLine[]> {
-  const standing = await standingOf(exec, email);
-  const early = stepOne(standing, mode);
-  if (early) return early;
-  // Every write below replaces the expired row in its own transaction when one stands (RG50(e)).
-  const replaceExpired = standing === 'expired';
-
-  // Step 2: an account for this address.
-  const accounts = await port.findAccounts(email);
-  if (accounts.length > 0) {
-    const exact =
-      accounts.length === 1 &&
-      accounts[0]!.primaryVerified &&
-      accounts[0]!.primaryEmail !== null &&
-      normalizeAdmissionEmail(accounts[0]!.primaryEmail) === email;
-    if (mode !== 'recover') {
-      throw new CorrectionRefusal(
-        `K13: an account already exists for this address (${accounts.length} found); nothing written. ` +
-          `${ADMIT_FLAG.recover} writes the admission for an exact verified-primary match (RG50(d))`,
-      );
-    }
-    if (!exact) {
-      throw new CorrectionRefusal(
-        `${ADMIT_FLAG.recover} needs exactly one account whose verified primary address is this one ` +
-          `(${accounts.length} found, none or more than one exact); nothing written (A3, RG50(d))`,
-      );
-    }
-    // A3: the admission is written and nothing is sent.
-    const r = await writeAdmission(exec, assertHeld, email, 'now+ADMIT_DAYS', replaceExpired);
-    progress.admissionWritten = r === 'written';
-    return r === 'written'
-      ? [
-          `${replaceExpired ? 'replaced 1 expired create admission' : 'wrote 1 create admission'} for an existing account's address; no invitation sent (K13, RG50(d))`,
-        ]
-      : [ALREADY_LINE];
-  }
-  if (mode === 'recover') {
-    throw new CorrectionRefusal(
-      `${ADMIT_FLAG.recover} needs an existing account for this address, and Clerk has none; nothing written`,
-    );
-  }
-
-  // Step 3: the address's invitations.
-  const invitations = await invitationsFor(port, email);
-  if (invitations.some((i) => i.status === 'accepted')) {
-    throw new CorrectionRefusal(
-      'K13: an accepted invitation for this address, with no account behind it; fails closed, nothing written',
-    );
-  }
-  const pending = invitations.filter((i) => i.status === 'pending' && !i.revoked);
-  if (pending.length > 1) {
-    throw new CorrectionRefusal(
-      `K13: ${pending.length} pending invitations for this address; fails closed, nothing written`,
-    );
-  }
-  const onlyPending = pending[0];
-  if (onlyPending) {
-    const expiresAt = onlyPending.createdAt + ADMIT_DAYS * DAY_MS;
-    if (expiresAt >= now.getTime() + DAY_MS) {
-      // RG50(a): confirmed usable, whoever made it; write the admission, send nothing. Under
-      // `--fresh` this is how a run that sent and then failed to write is finished (V2): the
-      // expired row is replaced against the invitation already sent, never a second email.
-      const r = await writeAdmission(exec, assertHeld, email, new Date(expiresAt), replaceExpired);
-      progress.admissionWritten = r === 'written';
-      return r === 'written'
-        ? [
-            `${replaceExpired ? 'replaced 1 expired create admission' : 'wrote 1 create admission'} for a matching pending invitation; no second invitation sent (K13, RG50(a))`,
-          ]
-        : [ALREADY_LINE];
-    }
-    if (mode !== 'fresh') {
-      throw new CorrectionRefusal(
-        'K13: the pending invitation for this address is too old to confirm usable; nothing written. ' +
-          `Run ${ADMIT_FLAG.remove}, then a plain admit`,
-      );
-    }
-  } else if (invitations.length > 0 && mode !== 'fresh') {
-    // RG50(c): revoked or expired only; never treated as usable.
-    throw new CorrectionRefusal(
-      `K13: this address's invitations are revoked or expired; nothing written. Run ${ADMIT_FLAG.remove}, then a plain admit (RG50(c))`,
-    );
-  }
-
-  // Step 4: act.
-  if (mode === 'fresh') await deleteInvitationsOf(port, email, progress);
-  const created = await port.createInvitation(email, ADMIT_DAYS);
-  progress.sent += 1;
-  const createdAt = invitationOf(created)?.createdAt;
-  const r = await writeAdmission(
-    exec,
-    assertHeld,
+  const outcome = await decideAdmit(
+    sessionHold(exec, assertHeld),
+    port,
     email,
-    createdAt === undefined ? 'now+ADMIT_DAYS' : new Date(createdAt + ADMIT_DAYS * DAY_MS),
-    replaceExpired,
+    mode,
+    now,
+    progress,
   );
-  progress.admissionWritten = r === 'written';
-  if (r === 'already') return [ALREADY_LINE];
-  return [
-    mode === 'fresh'
-      ? `replaced 1 expired create admission and sent 1 new invitation (K13, RG50(e))`
-      : `sent 1 invitation and wrote 1 create admission (K13)`,
-  ];
+  return linesOf(outcome, mode);
 }
 
 /** `--remove`, holding the lock: every invitation for the address, then its unused admissions. */
@@ -553,7 +423,7 @@ async function removeApply(
   progress: AdmitProgress,
 ): Promise<CorrectionLine[]> {
   // Invitations first: a Clerk failure stops here with the admission kept, so a re-run can finish.
-  const invitations = await deleteInvitationsOf(port, email, progress);
+  const invitations = await deleteInvitations(port, email, progress);
   const admissions = await exec.transaction(async (tx) => {
     await setLocalTimeouts(tx, '30s');
     await assertHeld();
@@ -640,7 +510,7 @@ async function purgeApply(
       // A due row beside another unused one (a due join beside a live create): the due row only,
       // and the invitations stay for the live one.
       if (others > 0) kept += 1;
-      else invitations += await deleteInvitationsOf(port, email, progress);
+      else invitations += await deleteInvitations(port, email, progress);
       const gone = await exec.transaction(async (tx) => {
         await setLocalTimeouts(tx, '30s');
         await assertHeld();
@@ -741,7 +611,7 @@ async function dryRun(deps: AdmitDeps, mode: Mode): Promise<CorrectionLine[]> {
     }
     return lines;
   }
-  const email = admitEmailOf(deps.env.email);
+  const email = admitEmailOf(deps.env.email, mode);
   if (mode === 'remove') {
     const rows = await exec
       .select({ id: schema.admissions.id })
@@ -753,8 +623,8 @@ async function dryRun(deps: AdmitDeps, mode: Mode): Promise<CorrectionLine[]> {
       ),
     ];
   }
-  const early = stepOne(await standingOf(exec, email), mode);
-  if (early) return early;
+  const early = await admitStepOne(exec, email, mode);
+  if (early) return linesOf(early, mode);
   return [
     note(
       `--apply would ask Clerk for this address's accounts and invitations, then act by K13's table (${mode}); Clerk is not called on a dry run`,
@@ -784,7 +654,7 @@ export async function runAdmit(deps: AdmitDeps): Promise<CorrectionLine[]> {
     if (!deps.apply) return await dryRun(deps, mode);
 
     // Before any call: the address or the purge's instant, and the key against the target.
-    const email = mode === 'purge' ? null : admitEmailOf(deps.env.email);
+    const email = mode === 'purge' ? null : admitEmailOf(deps.env.email, mode);
     const asOf = mode === 'purge' ? purgeAsOfOf(deps.env.purgeAsOf) : null;
     const keyIssue = clerkKeyIssue(deps.env.clerkKey, deps.env.targetUrl);
     if (keyIssue) throw new CorrectionRefusal(keyIssue);

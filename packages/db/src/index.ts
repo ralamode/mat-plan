@@ -84,6 +84,16 @@ export * from './queries/program';
 // By NAME: the predicate fragment and the setup scope stay in the package.
 export * from './writers/setup';
 export { holdsEligibleCreateAdmission, normalizeAdmissionEmail } from './queries/setup/admission';
+// The operator Admit screen, PR 1: the admit core, for the screen's DAL (PR 3). The plain admit only:
+// the decision that takes a mode (`--recover`, `--fresh`) stays in the package, for the correction.
+// `program-imports.test.ts` pins each of these to no importer until PR 3.
+export { admitAddress, ADMIT_DAYS, type AdmitAnswer, type AdmitLock } from './admit/core';
+export { ADMIT_DEADLINE_MS, withAdmitLockTx } from './admit/lock';
+export {
+  clerkInvitationsPortOver,
+  type ClerkBackendClient,
+  type ClerkInvitationsPort,
+} from './admit/clerk-port';
 // PURGE-1 PR 1's scheduled check counts with the purge's own predicate (numbers only, no Clerk).
 export { ADMISSION_PURGE_AFTER_DAYS, countDue, countOverdue } from './queries/setup/purge';
 // The fixed-identity seed public_ids (household + kid profiles) — re-exported so

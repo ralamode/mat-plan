@@ -518,6 +518,27 @@ describe('the address and the modes', () => {
     },
   );
 
+  it('a plain admit refuses an address with no dot in its domain, calling Clerk nothing', async () => {
+    const message = await refusal(
+      deps({ env: { ...deps().env, email: 'parent@example' }, port: throwingPort }),
+    );
+    expect(message).toContain('no dot in its domain');
+    expect(message).not.toContain('parent@example');
+    expect(await rows()).toHaveLength(0);
+  });
+
+  it('--remove still takes an address with no dot in its domain, stored before that rule', async () => {
+    await admission('parent@example', 7);
+    clerk.invite('parent@example', 'pending', NOW.getTime());
+    const lines = await runAdmit(
+      deps({ flags: [ADMIT_FLAG.remove], env: { ...deps().env, email: 'parent@example' } }),
+    );
+    expect(writes(lines)).toEqual([
+      'deleted 1 invitation(s) and 1 unused admission(s) for the address',
+    ]);
+    expect(await rows()).toHaveLength(0);
+  });
+
   it('compares the address trimmed and lower-cased', async () => {
     await runAdmit(deps({ env: { ...deps().env, email: `  ${EMAIL.toUpperCase()} ` } }));
     expect((await rows())[0]!.email).toBe(EMAIL);

@@ -99,3 +99,20 @@ export async function createAdmissionStanding(
   if (!row) return 'none';
   return row.eligible ? 'eligible' : 'expired';
 }
+
+/**
+ * **When this email's eligible create admission ends**, or `null` when none stands (the predicate
+ * above). The admit core reads it to say until when an admission it found, or lost a race to, works
+ * (the operator Admit screen plan, D2 and D5).
+ */
+export async function eligibleCreateAdmissionExpiry(
+  exec: Executor,
+  email: string,
+): Promise<Date | null> {
+  const [row] = await exec
+    .select({ expiresAt: schema.admissions.expiresAt })
+    .from(schema.admissions)
+    .where(isEligibleCreateAdmission(email))
+    .limit(1);
+  return row?.expiresAt ?? null;
+}

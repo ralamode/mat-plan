@@ -1,8 +1,8 @@
 diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
-index 4c5f0d07..f71e68ae 100644
+index 390e7191a..6f433c5e7 100644
 --- a/packages/db/scripts/corrections/admit.ts
 +++ b/packages/db/scripts/corrections/admit.ts
-@@ -168,7 +168,7 @@
+@@ -177,7 +177,7 @@ export function clerkKeyIssue(
      }
      if (isLocalDbHost(targetUrl)) return null;
      if (host === '') return 'the target URL names no host; nothing done';

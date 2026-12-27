@@ -473,6 +473,8 @@ flowchart TD
       never leaves `projectClerkUser`.
     - **One predicate** (`queries/setup/admission.ts`, D8): the screen resolver and the writer's
       consuming `UPDATE` both ask `isEligibleCreateAdmission`; a join admission fails it (RG48).
+      `eligibleCreateAdmissionExpiry` puts the same predicate to one email and answers the date it
+      ends, or null; the admit core (`src/admit/core.ts`) reads it to say until when an admission works.
     - **`/p` is where setup is served, and the action's one importer** (2w3): no household and
       `getSetupEligibility().eligible` shows `SetupScreen` in place of the no-group state; everyone
       else sees what they saw before. The resolver is `cache()`d, so the title and the page share
