@@ -43,3 +43,20 @@ closes, not only until its spec is signed.
 against the code and the rules. None of them checked it against what the maintainer had approved.
 That check, run afterwards, found three mismatches: rest between superset rounds, the same workout
 twice in a day, and whether a copy's label is frozen.
+
+## What a new prototype starts from
+
+A new release's prototype builds on what was already accepted _(maintainer, 2026-12-26)_. It does one of two things:
+
+- **It waits** until the milestone it follows is over, and takes that as its base.
+- **It starts as a copy** of the last accepted prototype: at least its screens and its look. If that
+  folder has been deleted, copy it from git history.
+
+In a copy:
+
+- **Only what the new spec decides changes.** Each change is named, with its decision or spec id, in the
+  prototype's About text or in the PR.
+- **A feature the copy doesn't support stays visible,** as a placeholder on the page that names the
+  version it belongs to: "A Beta 1 feature; not in this prototype". Don't use a browser alert: it
+  blocks automated test runs.
+- **A screen that no accepted prototype has** is built fresh.
