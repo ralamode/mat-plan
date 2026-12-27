@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/program/write-world.ts b/packages/db/src/writers/program/write-world.ts
+index 67a31c6..3cd2384 100644
+--- a/packages/db/src/writers/program/write-world.ts
++++ b/packages/db/src/writers/program/write-world.ts
+@@ -95,7 +95,7 @@ export async function writeWorldProgram(
+     tx,
+     scope,
+     { clientId, name: program.name },
+-    starterSlug === undefined ? {} : { starterSlug },
++    {},
+   );
+   if (!created.ok && created.reason === PROGRAM_REFUSAL.name_taken) {
+     return { written: false, why: 'name_taken' };

@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/program/copy-starter.ts b/packages/db/src/writers/program/copy-starter.ts
+index df4024e..b35bc14 100644
+--- a/packages/db/src/writers/program/copy-starter.ts
++++ b/packages/db/src/writers/program/copy-starter.ts
+@@ -85,7 +85,6 @@ export async function copyStarter(
+       if (outcome.written) {
+         return { ok: true, programPublicId: outcome.programPublicId, existed: false };
+       }
+-      if (outcome.why === 'name_taken') return { ok: false, reason: PROGRAM_REFUSAL.name_taken };
+       // `exists` was answered at step 3 under the lock, and every item resolved at step 5.
+       throw new Error(`copyStarter: the world writer answered ${outcome.why}`);
+     } catch (e) {

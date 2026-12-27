@@ -1,13 +1,13 @@
-diff --git a/packages/db/src/writers/program/seed-fixtures.ts b/packages/db/src/writers/program/seed-fixtures.ts
-index 7651e523..d5f6291c 100644
---- a/packages/db/src/writers/program/seed-fixtures.ts
-+++ b/packages/db/src/writers/program/seed-fixtures.ts
-@@ -202,7 +202,7 @@ async function seedWorld(
-   const made = new Map<string, string>();
-   for (const program of world.programs) {
-     const clientId = clientIdOf(program.id);
--    if (await programBlockByClientId(tx, scope, clientId)) continue;
-+    if ((await programBlockByClientId(tx, scope, clientId))?.deleted) continue;
+diff --git a/packages/db/src/writers/program/write-world.ts b/packages/db/src/writers/program/write-world.ts
+index 67a31c6..a6d6830 100644
+--- a/packages/db/src/writers/program/write-world.ts
++++ b/packages/db/src/writers/program/write-world.ts
+@@ -79,7 +79,7 @@ export async function writeWorldProgram(
+   const { clientId, itemFor, starterSlug } = options;
+   const program = world.programs.find((p) => p.id === programId);
+   if (!program) throw new Error(`writeWorldProgram: no program ${programId} in the world`);
+-  if (await programBlockByClientId(tx, scope, clientId)) return { written: false, why: 'exists' };
++  if ((await programBlockByClientId(tx, scope, clientId))?.deleted) return { written: false, why: 'exists' };
  
-     // Every item first, so a program whose item cannot be used writes no program at all.
-     const real = new Map<string, { itemPublicId: string; name: string }>();
+   const real = new Map<FixtureItemKey, WorldItem>();
+   for (const workout of program.workouts) {

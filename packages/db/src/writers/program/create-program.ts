@@ -58,13 +58,7 @@ export async function createProgram(
 
   const slug = await freeProgramSlug(exec, scope, name);
   await lostSlugRace(exec, (tx) =>
-    insertProgramBlockOwnedBy(tx, scope, {
-      clientId,
-      slug,
-      name,
-      notes: null,
-      ...(internal.starterSlug === undefined ? {} : { starterSlug: internal.starterSlug }),
-    }),
+    insertProgramBlockOwnedBy(tx, scope, { clientId, slug, name, notes: null, ...internal }),
   );
 
   return (await answer()) ?? { ok: false, reason: PROGRAM_REFUSAL.retry };
