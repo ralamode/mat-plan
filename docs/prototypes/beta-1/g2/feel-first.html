@@ -2197,7 +2197,7 @@
       const finished = (s) =>
         live(s) &&
         (s.kind === 'act'
-          ? Boolean(s.done)
+          ? Boolean(s.done && s.min)
           : setsOf({ items: s.items.filter((x) => !x.opt) }).every(Boolean));
       const recordsIn = (s) => (s.kind === 'act' ? 1 : setsOf(s).filter(Boolean).length);
       const nameOf = (s) => (s.kind === 'act' ? s.type : s.name);
@@ -2701,7 +2701,9 @@
       function liveRow(s, x, i, k) {
         const v = x.sets[k];
         const id = rowId(s, i, k);
-        const was = v || (isLive(P.iso) && slotBin(s, i, k)?.slot.v);
+        const was =
+          v ||
+          (isLive(P.iso) && sameVer(slotBin(s, i, k)?.slot.shell, s) && slotBin(s, i, k).slot.v);
         const bad = P.err?.row === id ? P.err : null;
         const day_ = previousDay(P.who, x.name, P.iso);
         const prev = day_?.sets[k];
@@ -2917,12 +2919,20 @@
       /* One that was taken off can stand in again while the day is open and nothing is in its place. */
       function countAgain(s) {
         if (!canGoBack()) return '';
-        return sess(P.who, P.iso)
-          .filter(
-            (x) => x.off === s.key && live(x) && (x.kind !== 'act' || x.done || isLive(P.iso)),
-          )
+        const off = sess(P.who, P.iso).filter(
+          (x) => x.off === s.key && live(x) && (x.kind !== 'act' || finished(x) || isLive(P.iso)),
+        );
+        const several = off.filter((x) => x.kind === 'act').length > 1;
+        return off
           .map((x) => {
-            const label = `Count ${x.kind === 'act' ? x.type.toLowerCase() : x.name} as ${s.name} again`;
+            const what =
+              x.kind === 'act'
+                ? `${x.type.toLowerCase()}${several ? ` (${x.min ? `${x.min} min` : 'not timed'})` : ''}`
+                : x.name;
+            const label =
+              x.kind === 'act' && !finished(x)
+                ? `Use ${what} instead of ${s.name}`
+                : `Count ${what} as ${s.name} again`;
             return live(s)
               ? inert(
                   label,
@@ -2948,7 +2958,7 @@
         const row = open
           ? `<div class="slotform"><label class="slot-n" for="${id}">Minutes</label><input class="field" id="${id}" data-row inputmode="numeric" autocomplete="off" value="${esc(P.rows[id] ?? a.min ?? '')}"${attrs({ 'aria-invalid': bad ? 'true' : undefined, 'aria-describedby': [bad ? `${id}-e` : '', fin ? '' : `${id}-h`].filter(Boolean).join(' ') })} />${tickBtn(`practice|${a.id}`)}</div>${bad ? `<p class="err" id="${id}-e">${esc(bad)}</p>` : ''}${fin ? '' : `<p class="hint" id="${id}-h">10 to 300. Add the minutes and tap ✓ by ${esc(by)}.</p>`}`
           : live(a)
-            ? `<div class="slotform"><span class="slot-n">${a.min ? `${a.min} min` : 'Not timed'}</span>${tickBtn(`why|${fin ? `To stop counting practice as ${s.name}, use “Go back to ${s.name}”.` : late}`, true)}</div>`
+            ? `<div class="slotform"><span class="slot-n">${a.min ? `${a.min} min` : 'Not timed'}</span>${tickBtn(`why|${fin ? `${canGoBack() ? `To stop counting practice as ${s.name}, use “Go back to ${s.name}”.` : 'This day’s streak result is final, so this can’t change.'}` : late}`, true)}</div>`
             : '';
         const missed =
           open || fin || gone.length
@@ -2978,6 +2988,7 @@
       }
 
       /* ── two versions of one workout on a day: either one, never both ── */
+      const sameVer = (a, b) => Boolean(a) && (a.ver || '') === (b.ver || '');
       const versNames = (v) => ({
         old: `${DAYNAME[weekday(v.from)]}’s version`,
         new: 'Today’s version',
@@ -2986,7 +2997,7 @@
         const v = !s.off && versOf(P.who, P.iso, s.key);
         if (!v?.pick || !isLive(P.iso)) return '';
         const label = 'Pick the other version';
-        return `<p class="sm muted">${esc(versNames(v)[v.pick])}. The other one isn’t due.</p>${live(s) ? inert(label, 'other-ver', `of ${s.name}`, 'Un-tick what is logged first to pick the other version.') : btn(label, `version|${s.key}|`, { cls: 'ghost', id: 'other-ver', aria: `${label} of ${s.name}` })}`;
+        return `<p class="sm muted">${esc(versNames(v)[v.pick])}</p>${live(s) ? inert(label, 'other-ver', `of ${s.name}`, 'Un-tick what is logged first to pick the other version.') : btn(label, `version|${s.key}|`, { cls: 'ghost', id: 'other-ver', aria: `${label} of ${s.name}` })}`;
       }
       function versionBox(s, v) {
         const names = versNames(v);
@@ -3005,7 +3016,7 @@
           lines.sort((a, b) => Boolean(b.mark) - Boolean(a.mark));
           return `<li class="item"><h4>${esc(names[which])}</h4><ul class="rows" role="list">${lines.map(({ x, mark }) => `<li class="row"><span>${esc(x.name)}</span><span class="sets">${esc(target(x))}</span>${mark ? `<span class="sm" style="flex-basis: 100%"><strong>${esc(mark)}</strong></span>` : ''}</li>`).join('')}</ul>${btn('Do this one', `version|${s.key}|${which}`, { id: `ver-${which}`, aria: `Do this one: ${names[which].replace('Today', 'today')}` })}</li>`;
         };
-        return `<section class="band" aria-labelledby="w-${s.id}"><h3 id="w-${s.id}" tabindex="-1">${esc(s.name)}</h3><p class="count">${esc(s.program)}</p>${under(`box-${s.key}`)}<p>${DAYNAME[weekday(v.from)]}’s ${esc(s.name)} was moved to today, and the workout has changed since. Do either version, not both. The other one won’t count as missed.</p><ul class="items" role="list">${card('old')}${card('new')}</ul>${btn('Not doing this one?', `swap|${s.key}`, { cls: 'ghost', id: `open-swap-${s.id}`, aria: `Not doing this one? ${s.name}`, pop: true })}</section>`;
+        return `<section class="band" aria-labelledby="w-${s.id}"><h3 id="w-${s.id}" tabindex="-1">${esc(s.name)}</h3><p class="count">${esc(s.program)}</p>${under(`box-${s.key}`)}<p>${DAYNAME[weekday(v.from)]}’s ${esc(s.name)} was moved to today, and the workout has changed since. Do either version, not both. The other one won’t count as missed.</p><ul class="items" role="list">${card('old')}${card('new')}</ul>${btn('Not doing this one?', `swap|${s.key}`, { cls: 'ghost', id: `open-swap-${s.id}`, aria: `Not doing this one? ${s.name}`, pop: true })}${countAgain(s)}</section>`;
       }
       /* Every workout due that day, planned from the program until something is logged in it. */
       function sessionsFor(who, iso) {
@@ -3042,6 +3053,10 @@
         for (const key of keys)
           if (work(key) && !now.some((s) => s.key === key && !s.instead && !s.off))
             now.push(session(who, key, { items: itemsOn(who, iso, key) }));
+        /* Each knows its version, so a set put back later comes back in the one it was logged in. */
+        for (const s of now)
+          if (s.key && !s.instead && !s.off && !live(s) && versOf(who, iso, s.key))
+            s.ver = versOf(who, iso, s.key).pick;
         return now;
       }
       const byDue = (who, iso) => (a, b) =>
@@ -3125,8 +3140,9 @@
         }
         return `<p class="notice">${esc(parts.join(' '))} ${link('Back to today', `day|${TODAY}`)}</p>`;
       }
+      const offWords = (s) => (work(s.off) ? `not counted as ${work(s.off).name}` : '');
       const actRow = (s) =>
-        `<li><button type="button" class="setrow" id="act-${s.id}" data-act="change-act|${s.id}"><span class="v">${esc(s.type)}</span> <span class="n">${s.min ? `${s.min} min` : 'Not timed'}</span> <span class="c">Change</span></button>${under(s.id)}</li>`;
+        `<li><button type="button" class="setrow" id="act-${s.id}" data-act="change-act|${s.id}"><span class="v">${esc(s.type)}</span> <span class="n">${s.min ? `${s.min} min` : 'Not timed'}${s.off ? ` · ${esc(offWords(s))}` : ''}</span> <span class="c">Change</span></button>${under(s.id)}</li>`;
 
       /* The day page opens six days ahead (LOOK_AHEAD_DAYS). */
       const AHEAD = add(TODAY, 6);
@@ -3345,7 +3361,8 @@
         const for_ = s.instead && work(s.instead) ? `instead of ${work(s.instead).name}` : '';
         if (s.kind === 'act') {
           lines.push(s.min ? `${s.min} min` : 'Not timed');
-          if (for_) lines.push(`${for_}${s.done ? '' : ' · not ticked as done'}`);
+          if (s.off && offWords(s)) lines.push(offWords(s).replace('not', 'Not'));
+          if (for_) lines.push(`${for_}${finished(s) ? '' : ' · not ticked as done'}`);
         } else {
           const all = setsOf(s);
           lines.push(
@@ -3858,7 +3875,7 @@
                   ([a], [b]) => Boolean(offOf(`${p.id}/${b}`)) - Boolean(offOf(`${p.id}/${a}`)),
                 );
                 return opts.length
-                  ? `<fieldset class="radios"><legend class="field-label">${esc(p.name)}</legend>${opts.map(([k, x]) => radio('alt', `${p.id}/${k}`, x.name, { hint: `${`${p.id}/${k}` === key ? 'The one planned. ' : ''}${offOf(`${p.id}/${k}`) ? `${count(recordsIn(offOf(`${p.id}/${k}`)), 'set')} already logged ${when}` : count(x.items.length, 'item')}${next && keyAt(mineOn, next) === `${p.id}/${k}` ? `. Still ${name()}’s next one on ${fmt(next)}` : ''}` })).join('')}</fieldset>`
+                  ? `<fieldset class="radios"><legend class="field-label">${esc(p.name)}</legend>${opts.map(([k, x]) => radio('alt', `${p.id}/${k}`, x.name, { hint: `${`${p.id}/${k}` === key ? 'The one planned. ' : ''}${offOf(`${p.id}/${k}`) && live(offOf(`${p.id}/${k}`)) ? `${count(recordsIn(offOf(`${p.id}/${k}`)), 'set')} already logged ${when}` : count(x.items.length, 'item')}${next && keyAt(mineOn, next) === `${p.id}/${k}` ? `. Still ${name()}’s next one on ${fmt(next)}` : ''}` })).join('')}</fieldset>`
                   : '';
               })
               .join('')}${fieldErr()}`,
@@ -3872,11 +3889,13 @@
           const what = isAct ? 'Practice' : s.name;
           const n = recordsIn(s);
           const due = isLive(P.iso)
-            ? `${orig} will be due again ${ago(P.iso) ? 'for yesterday' : 'today'}.`
+            ? finished(s) || !isAct
+              ? `${orig} will be due again ${ago(P.iso) ? 'for yesterday' : 'today'}.`
+              : `${orig} is still due ${ago(P.iso) ? 'from yesterday' : 'today'}.`
             : `${orig} takes its place back, and its sets can be added until ${until(add(P.iso, LATE_DAYS))}.`;
           return {
             title: `Go back to ${orig}?`,
-            body: `<p>${esc(due)}</p>${foretell(() => detach(find(q.sid)), 0)}<p>${isAct ? 'The practice stays on this day, under Other training.' : `The ${n === 1 ? '' : `${n} `}${esc(s.name)} ${n === 1 ? 'set stays' : 'sets stay'} on this day, under Other training.`}</p>${isAct && !s.done ? '' : `<p class="sm">${esc(what)} can count again until ${esc(until(add(P.iso, LATE_DAYS)))}, if nothing is logged in ${esc(orig)}.</p>`}`,
+            body: `<p>${esc(due)}</p>${foretell(() => detach(find(q.sid)), 0)}<p>${isAct ? 'The practice stays on this day, under Other training.' : `The ${n === 1 ? '' : `${n} `}${esc(s.name)} ${n === 1 ? 'set stays' : 'sets stay'} on this day, under Other training.`}</p>${isAct && !finished(s) ? '' : `<p class="sm">${esc(what)} can count again until ${esc(until(add(P.iso, LATE_DAYS)))}, if nothing is logged in ${esc(orig)}.</p>`}`,
             foot: `${submit(`Go back to ${orig}`)}${cancel(`Keep ${isAct ? 'practice' : s.name}`)}`,
           };
         },
@@ -4327,6 +4346,21 @@
         Object.assign(P, { adding: false, rows: {}, err: null });
         return added.length;
       }
+      /* What was logged in one version never lands in the other: its version is picked again with it. */
+      function otherVersion(r) {
+        for (const s of r.kept || (r.slot ? [r.slot.shell] : [])) {
+          const v = s.ver && !s.instead && !s.off && versOf(r.who, r.iso, s.key);
+          if (!v || v.pick === s.ver || inWay(r, s)) continue;
+          const now = twinOf(r, s);
+          if (now && live(now))
+            return `Sets are logged in the other version of ${s.name}, and a day has one. Un-tick those first if this is the right one.`;
+          v.pick = s.ver;
+          if (!now) continue;
+          s.notes = { ...s.notes, ...now.notes };
+          D.db[r.who][r.iso] = sess(r.who, r.iso).filter((x) => x !== now);
+        }
+        return '';
+      }
       /* A restore fills empty places only, and never replaces something newer. */
       function restore(id) {
         const r = D.bin.find((x) => x.id === id);
@@ -4349,6 +4383,8 @@
             P.view === 'bin' ? where : { at: 'weigh' },
           );
         }
+        const wrong = otherVersion(r);
+        if (wrong) return report(`Not restored. ${wrong}`, where);
         const there = (D.db[r.who][r.iso] ||= []);
         if (r.kept) {
           let back = 0;
@@ -4766,13 +4802,14 @@
       function doPractice(key, id) {
         sessionsFor(P.who, P.iso);
         const there = id !== 'new' && find(id);
-        if (there?.done) {
+        if (there && finished(there)) {
           takeOut(key);
           return putIn(there, key);
         }
         const note = takeOut(key);
         if (there) {
           delete there.off;
+          there.done = false;
           there.instead = key;
         } else
           sess(P.who, P.iso).push({
@@ -4800,6 +4837,7 @@
       function putIn(s, key) {
         const before = judge(P.who, P.iso);
         retag(s, { instead: key });
+        if (s.kind === 'act') s.done = finished(s);
         P.fold = (P.fold || []).filter((id) => id !== s.id);
         const on = finished(s);
         report(
@@ -4813,7 +4851,7 @@
         detach(s);
         if (s.kind === 'workout') P.fold = [...(P.fold || []), s.id];
         report(
-          `${work(key).name} is back. ${s.kind === 'act' ? 'The practice is' : `${s.name} is`} under Other training. ${effect(P.who, P.iso, before)}`,
+          `${work(key).name} is back. ${s.kind === 'act' ? 'The practice is' : `${s.name} is`} under Other training. ${effect(P.who, P.iso, before).replace('Put it back', 'Count it again')}`,
           { at: `box-${key}` },
         );
       }
@@ -4823,7 +4861,8 @@
         const id = `tick-${sid}`;
         if (again_(id)) return undefined;
         const raw = String(value(box) ?? '').trim();
-        const min = raw ? num(raw) : null;
+        /* With the box empty, a second tap still un-ticks, and the minutes stay as they were. */
+        const min = raw ? num(raw) : s.done ? s.min : null;
         if (min === null || min < 10 || min > 300)
           return refuse(box, 'Enter the minutes, 10 to 300, then ✓.');
         tapped = { id, t: Date.now() };
@@ -5017,13 +5056,10 @@
           v.pick = which || null;
           const s = sessionsFor(P.who, P.iso).find((x) => x.key === key && !x.instead && !x.off);
           s.items = itemsOn(P.who, P.iso, key);
-          P.rows = {};
-          report(
-            which
-              ? `${versNames(v)[which]} is on today. The other one isn’t due.`
-              : 'Pick either version.',
-            { at: `box-${key}` },
-          );
+          for (const id of Object.keys(P.rows)) if (id.startsWith(`in-${s.id}-`)) delete P.rows[id];
+          report(which ? 'Picked. The other one isn’t due.' : 'Pick either version.', {
+            at: `box-${key}`,
+          });
         },
         undo: () => {
           const m = P.msg;
@@ -5559,7 +5595,8 @@
               const old = s.min;
               const [who, iso] = [P.who, P.iso];
               const undo = () => {
-                const ok = s.min === min && sess(who, iso).includes(s) && Boolean(old || !s.done);
+                const ok =
+                  s.min === min && sess(who, iso).includes(s) && Boolean(old || !s.done || s.off);
                 if (ok) s.min = old;
                 return ok;
               };
