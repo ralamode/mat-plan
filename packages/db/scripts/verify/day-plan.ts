@@ -66,6 +66,7 @@ import {
 import { prescriptionLiveIn } from '../../src/queries/day/prescription-live-in';
 import { scheduleFacts } from '../../src/queries/program/schedule-facts';
 import type { HouseholdScope } from '../../src/scope';
+import { addExtra } from '../../src/writers/day/extras';
 import { logRow, untickRow } from '../../src/writers/day/log-row';
 import { hideEntries } from '../../src/writers/hide';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
@@ -385,6 +386,26 @@ async function seedWorld(tx: VerifyTx, world: World, label: string, activityType
     );
     await plantOrigins(tx, r.entryPublicId, u.origins);
   }
+  // Chunk 2w 2w8: a G1 world's extras, through the real writer, in the order they were logged, so
+  // the resolver's list is the writer's and the fake's fixture is compared with both. Before the
+  // archived athletes below: an extra is logged while its athlete may still log.
+  for (const x of world.g1 ? [...(world.extras ?? [])].sort((a, b) => a.n - b.n) : []) {
+    const r = await addExtra(asDb(tx), {
+      scope: SEEDED_SCOPE,
+      today: x.day,
+      activityTypeId,
+      input: {
+        clientId: newId(),
+        profilePublicId: profiles.get(x.ath)!.publicId,
+        day: x.day,
+        itemPublicId: ids.get(fixtureIds.item(x.iid))!,
+        ...(x.sets === undefined ? {} : { sets: x.sets }),
+        ...(x.amount === undefined ? {} : { amount: x.amount }),
+      },
+    });
+    assert.ok(r.ok, `G1 2w8 ${label}: the seeder adds extra e${x.n} (got ${JSON.stringify(r)})`);
+    ids.set(fixtureIds.entry(x.n), r.entryPublicId);
+  }
   // Chunk 2w 2w5: a G1 world's weekday periods, its moves and its archived athletes, last, so every
   // ✓ above lands on a day the workout is due at home.
   if (world.g1) {
@@ -494,6 +515,8 @@ function expectedPlan(
     translate(
       {
         ...fixture,
+        // Beta 1 G1 2w8: a FAM-1 world logs no extras, and the resolver lists `extras` on every day.
+        extras: [],
         movedAway: keys.movedAway ?? [],
         ...(listed ? { occurrences: keys.occurrences } : {}),
       },
@@ -667,11 +690,12 @@ const ORIGIN_FIXTURES = [
 ] as const;
 
 /**
- * The one G1 key of a day no producer emits yet, removed from both sides (P48's paths): extras are
- * chunk 2w's 2w8. `noCopy` is compared: no writer stores it until G1b, but the read hands back a planted
- * one, and `origins-and-marked-weight` plants it.
+ * The G1 keys of a day no producer emits yet, removed from both sides (P48's paths): none since
+ * chunk 2w's 2w8 produced `extras`, which `seedWorld` adds through the real writer. Kept as the one
+ * place a later key is listed. `noCopy` is compared: no writer stores it until G1b, but the read
+ * hands back a planted one, and `origins-and-marked-weight` plants it.
  */
-const NOT_PRODUCED_YET = ['extras'];
+const NOT_PRODUCED_YET: string[] = [];
 
 /**
  * **Chunk 2b's read against its pending fixtures** (plan § 2b): each one's G1 world seeded, its
@@ -693,7 +717,7 @@ async function verifyPendingOrigins(): Promise<void> {
         asJson(translate(withoutPaths(fixture, NOT_PRODUCED_YET), seeded.ids, name)),
         `G1 2b: the resolver, on the planted state, deep-equals pending ${name}`,
       );
-      console.log(`✓ G1 2b: the resolver deep-equals pending ${name}, less extras`);
+      console.log(`✓ G1 2b: the resolver deep-equals pending ${name}`);
     });
   }
 }
@@ -733,7 +757,7 @@ async function verifyMoves(): Promise<void> {
     'G1 2w5: the pending days hold a workout moved in, one moved away and a movable one',
   );
   console.log(
-    `✓ G1 2w5: the resolver deep-equals ${names.length} pending days with seeded moves, less extras`,
+    `✓ G1 2w5: the resolver deep-equals ${names.length} pending days with seeded moves and extras`,
   );
 }
 
