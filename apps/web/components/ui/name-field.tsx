@@ -67,7 +67,7 @@ export function NameField({
   /**
    * What a phone's Enter key says. It only labels the key: in a form with a submit button, Enter
    * submits whatever this says, unless the form handles the key itself (the workout editor, the
-   * new-item form). `go` where Enter submits the form, `next` where it moves on, `done`
+   * new-item form, the Copy dialog). `go` where Enter submits the form, `next` where it moves on, `done`
    * where it only closes the keyboard. Never `go` with `multiline`, where Enter types a new line.
    */
   enterKeyHint?: 'done' | 'next' | 'go';

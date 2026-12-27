@@ -336,8 +336,15 @@ flowchart LR
       one was: a second tap within `DOUBLE_TAP_MS` removes, restores, moves and opens nothing. Two
       times are kept: ✕, Undo and a label check the last of all of these; ↑ ↓ and "+ Add" check all
       but ✕'s, so they still answer a quick tap after it. A refused Save or Add counts (its focus can
-      scroll the page); Escape doesn't. The add form's Add and Cancel ignore only the tap that opened
-      the form, until a field changes, so a retry works. Not yet covered: a tap that opens a label.
+      scroll the page); Escape doesn't. The add form ignores only the tap that opened it, on
+      everything in it (`ignoreSameTap`), until a field changes, so a retry works.
+    - **Opening a label closes the one that was open**, so the tapped text is held under the thumb
+      (`holdUnderThumb`). The tap is also recorded, on its own time, because a phone's keyboard can
+      move the page later: ✕, Undo, ↑ ↓ and another label ignore its second tap. "+ Add" answers it,
+      and the same text keeps its field focused. Focusing the field can scroll
+      the page, so the label's own suggestions, Save and Cancel ignore it too, until the field changes.
+    - **The suggested label that is chosen has a 2px edge and a fill** (`CHOSEN_CLASS`), an underline
+      under forced colours; never the filled button's look, which is Save's.
     - **A held Enter on Add, a label's Save, ✕ or Undo acts once** (`holdRepeat`); on ↑ ↓ it keeps
       moving the slot.
     - **A slot's label is edited by tapping its text**, focused in the same tap, with the add form's
@@ -620,6 +627,15 @@ flowchart LR
       finger; it keeps nothing. Never a smooth scroll, and focus never scrolls by itself (WebKit does it
       after the measuring). The answered save and a key's Keep rest the focused note's top at the
       screen's. Walked with four notes by `e2e/far-weight-taps.ts`.
+    - **After a tap on Fix, the page rests with the note's words under the finger** (`restAfterFix`,
+      `restingScroll`), the weight field still in view: Fix's place would otherwise go to
+      Instructions or Unit, and a second tap there took the cursor. An answered note takes no focus
+      (no `tabIndex`, its `mousedown` prevented), so a tap on its words leaves the cursor in the
+      field. Where both can't be in view (200% text), the field itself goes under the finger. Left
+      open, where the page can't scroll enough: Fix tapped near the screen's top, away from the weight
+      field, can have Unit, Sets or Reps there; on a tablet with the page at its top (a first card, a
+      short workout), Instructions.
+      Walked by `expectFixKeepsCursor` (`e2e/far-weight-taps.ts`). A key's Fix only reveals the field.
     - **Fix's field clears the bar as measured** (`reveal`): the form's `scroll-mb-40` reaches its controls,
       never the note's `div`. The fit walk (`program-builder.a11y.spec.ts`) holds the two notes at
       320px, and at 320px with the browser's text at 200%.
@@ -662,6 +678,10 @@ flowchart LR
   resizes, a sheet shortens (and unpins its footer below 480px of height) and the status bar follows
   the page's bottom edge. Either can happen between two `boundingBox()` reads: the Copy dialog's
   footer, already stacked, measured as upside down (`program-builder.a11y.spec.ts`).
+- **200% text on a page already open is `doubleTextNow(page)`** (`e2e/contexts.ts`): it sets the
+  browser's own setting, checks that rem media queries see it, and waits for the layout to settle.
+- **A message that is already on screen does not prove a tap landed.** Unticking the weight check
+  brings "tick the box" back, so its walk waits for the inactive Start's own click before reading it.
 
 - **The sheet pops its history entry on close, and in jsdom that `popstate` lands in the next
   test**, closing its sheet. A test file that opens a sheet stubs `history.back` (as

@@ -1,3 +1,5 @@
+import { APP_HOME_PATH, INLINE_LINK_CLASS } from '@/lib/constants';
+
 import { NO_HOUSEHOLD_COPY } from './onboarding-copy';
 
 /**
@@ -43,12 +45,23 @@ import { NO_HOUSEHOLD_COPY } from './onboarding-copy';
  * it, and until 1c-3b there was no control to prescribe — which is why 1c-2 carried a `notYet`
  * line rather than a button that would have lied about what it did (the argument that parked #303).
  *
+ * **Check again** goes to `/p` from every page that shows this, because only `/p` can offer setup. It
+ * sits after `what`: `next` opens with "Otherwise", which answers `wrongAccount`, and ends by saying
+ * nothing here can add an account.
+ *
  * Pure sync Server Component — no state, no `'use client'`.
  */
 export function NoHouseholdState() {
   return (
     <div className="flex max-w-prose flex-col gap-3">
       <p>{NO_HOUSEHOLD_COPY.what}</p>
+      <p>{NO_HOUSEHOLD_COPY.checkAgainHint}</p>
+      <p>
+        {/* Native, not `<Link>`: a full load, even from `/p` itself. */}
+        <a href={APP_HOME_PATH} className={INLINE_LINK_CLASS}>
+          {NO_HOUSEHOLD_COPY.checkAgain}
+        </a>
+      </p>
       <p>{NO_HOUSEHOLD_COPY.wrongAccount}</p>
       <p>{NO_HOUSEHOLD_COPY.next}</p>
     </div>

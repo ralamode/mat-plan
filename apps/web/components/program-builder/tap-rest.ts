@@ -3,6 +3,9 @@ export const TAP_SLACK = 24;
 
 export type Span = { top: number; bottom: number };
 
+/** Where a tap was, in the viewport. */
+export type TapPoint = { x: number; y: number };
+
 /**
  * The smallest scroll (`window.scrollBy`'s sign: down is positive) that leaves every span at least
  * `TAP_SLACK` from the viewport height `y`, among those the page can reach; `null` when none does.
@@ -24,4 +27,21 @@ export function clearingScroll(
     .filter((by) => by >= -reach.up && by <= reach.down && clears(by))
     .sort((a, b) => Math.abs(a) - Math.abs(b));
   return found[0] ?? null;
+}
+
+/**
+ * The smallest scroll that puts `words` under the viewport height `y`, a slip from their ends, while
+ * `field` stays wholly inside `view`; `null` when the page can't do both.
+ */
+export function restingScroll(
+  y: number,
+  words: Span,
+  field: Span,
+  view: Span,
+  reach: { up: number; down: number },
+): number | null {
+  const slack = Math.min(TAP_SLACK, (words.bottom - words.top) / 2);
+  const least = Math.max(words.top + slack - y, field.bottom - view.bottom, -reach.up);
+  const most = Math.min(words.bottom - slack - y, field.top - view.top, reach.down);
+  return least > most ? null : Math.min(Math.max(0, least), most);
 }

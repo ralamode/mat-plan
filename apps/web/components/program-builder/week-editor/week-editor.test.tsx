@@ -425,6 +425,23 @@ describe('the week editor (FAM-1 10)', () => {
       expect(all.saveWeek).toHaveBeenCalledTimes(1);
     });
 
+    it('+ Add, when a day or a suggestion of the new form takes its place', () => {
+      page();
+      const clock = tapClock();
+      clock.tap(screen.getByRole('button', { name: addOnLabel(2) }));
+      const form = within(screen.getByRole('form', { name: addOnLabel(2) }));
+      const box = form.getByRole<HTMLInputElement>('checkbox', { name: weekdayName(4) });
+      const field = form.getByLabelText<HTMLInputElement>(/^Label/);
+      clock.again(box);
+      expect(box.checked).toBe(false);
+      clock.again(box.closest('label')!);
+      clock.again(form.getByRole('button', { name: 'Morning' }));
+      expect(box.checked).toBe(false);
+      expect(field.value).toBe('');
+      clock.tap(box);
+      expect(box.checked).toBe(true);
+    });
+
     it('+ Add, when the rows of another day take its place', () => {
       const { all } = page();
       const clock = tapClock();
@@ -455,6 +472,63 @@ describe('the week editor (FAM-1 10)', () => {
       expect(slotNames(6)).toEqual(SATURDAY);
       clock.tap(down());
       expect(slotNames(6)[2]).toContain('Heavy B');
+    });
+
+    describe('a tap that opens a label, when another row takes its place', () => {
+      it.each([
+        ['✕', () => cross()],
+        ['↑', () => up()],
+        ['↓', () => down()],
+        ['another label', () => label(2)],
+      ])('%s does nothing', (_, target) => {
+        const { all } = page();
+        const clock = tapClock();
+        clock.tap(label(0));
+        clock.again(target());
+        expect(slotNames(6)).toEqual(SATURDAY);
+        expect(all.saveWeek).not.toHaveBeenCalled();
+        expect(label(0).getAttribute('aria-expanded')).toBe('true');
+        // A new tap still acts.
+        clock.tap(cross());
+        expect(all.saveWeek).toHaveBeenCalledTimes(1);
+      });
+
+      it('Undo does nothing', () => {
+        page();
+        const clock = tapClock();
+        const undo = () => screen.getByRole('button', { name: undoLabel('Heavy B', 6) });
+        clock.tap(cross());
+        clock.tap(label(0));
+        clock.again(undo());
+        expect(screen.queryByRole('button', { name: removeFromLabel('Heavy B', 6) })).toBeNull();
+        clock.tap(undo());
+        expect(slotNames(6)).toEqual(SATURDAY);
+      });
+
+      it('the label’s own suggestions, Save and Cancel do nothing', () => {
+        const { all } = page();
+        const clock = tapClock();
+        clock.tap(label(0));
+        const field = within(day(6)).getByLabelText<HTMLInputElement>(/^Label/);
+        for (const name of ['Evening', BUILDER_COPY.save, BUILDER_COPY.cancel])
+          clock.again(button(name));
+        expect(field.value).toBe('Morning');
+        expect(field.isConnected).toBe(true);
+        clock.tap(button('Evening'));
+        expect(field.value).toBe('Evening');
+        expect(all.saveWeek).not.toHaveBeenCalled();
+      });
+
+      it('the same text keeps its field focused, and + Add still answers', () => {
+        page();
+        const clock = tapClock();
+        clock.tap(label(0));
+        label(0).focus();
+        clock.again(label(0));
+        expect(document.activeElement).toBe(within(day(6)).getByLabelText(/^Label/));
+        clock.again(screen.getByRole('button', { name: addOnLabel(1) }));
+        expect(screen.getByRole('form', { name: addOnLabel(1) })).toBeTruthy();
+      });
     });
 
     it('but ↑ and + Add still answer a quick tap after ✕, and ↑ after ↑', () => {
@@ -663,6 +737,22 @@ describe('the week editor (FAM-1 10)', () => {
     expect(field.getAttribute('aria-invalid')).toBe('true');
     expect(within(day(6)).getByText(WEEK_COPY.labelInvalid)).toBeTruthy();
     expect(all.saveWeek).not.toHaveBeenCalled();
+  });
+
+  it('the suggestion that is the label now looks chosen, and only it', () => {
+    page();
+    const edit = within(day(6)).getAllByRole('button', {
+      name: new RegExp(WEEK_COPY.editLabel),
+    })[0]!;
+    const clock = tapClock();
+    clock.tap(edit);
+    const suggestion = (name: string) => within(day(6)).getByRole('button', { name });
+    expect(suggestion('Morning').getAttribute('aria-pressed')).toBe('true');
+    expect(suggestion('Morning').classList).toContain('inset-ring-1');
+    expect(suggestion('Evening').classList).not.toContain('inset-ring-1');
+    clock.tap(suggestion('Evening'));
+    expect(suggestion('Evening').classList).toContain('inset-ring-1');
+    expect(suggestion('Morning').classList).not.toContain('inset-ring-1');
   });
 
   it('Escape closes the label editor; an unchanged label sends nothing', () => {

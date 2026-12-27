@@ -569,7 +569,7 @@ export const MIN_TAP_TARGET_PX = 44;
 export const ADD_ATHLETE_COPY = {
   heading: 'Add athlete',
   subhead: 'Someone you train, or yourself',
-  /** The `<h1>` of `/p/new`, and its static `metadata.title` (D8). */
+  /** The `<h1>` of `/p/new`, and its title once the group has an athlete (PROF-1 D8). */
   pageHeading: 'Add an athlete',
   /**
    * The line under the `<h1>` of `/p/new` (13+ decided item 3, verbatim: the lawyer reviews these

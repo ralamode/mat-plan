@@ -1,4 +1,4 @@
-import { ADD_ATHLETE_COPY, APP_NAME, SIGN_OUT_COPY } from '@/lib/constants';
+import { ADD_ATHLETE_COPY, APP_NAME, PRIVACY_LINK_LABEL, SIGN_OUT_COPY } from '@/lib/constants';
 
 /**
  * **The onboarding screens' words** (BETA1-G1 chunk 0 PR 9, P36): lane O's module. The setup and
@@ -95,6 +95,12 @@ export const ONBOARDING_COPY = {
       /** "Who can see it" → "The maintainer" (never a person's name: the repo is public). */
       `The person who runs ${APP_NAME} can also see everything in the database.`,
     ],
+    /**
+     * The notice's link. A new tab, so the typed name and the tick are still here afterwards. One
+     * string, the hint inside the link: the link is `inline-flex`, which drops the space before a
+     * separate element, and text outside it is missed by someone moving from link to link.
+     */
+    privacyLink: `${PRIVACY_LINK_LABEL} (opens in a new tab)`,
     nameLabel: 'Group name',
     /** No screen shows the name yet, so the hint promises nothing about who sees it. */
     nameHint: 'A label for your group, such as Home.',
@@ -119,6 +125,15 @@ export const ONBOARDING_COPY = {
      */
     retryAtName: 'Couldn’t create the group. Try again.',
     retryAgainAtName: (tries: number) => `Couldn’t create the group after ${tries} tries.`,
+  },
+  /**
+   * Add an athlete, while the group has none (archived ones count): the page setup leads to.
+   * A state, not "just created", so it is true for someone who arrives later too.
+   */
+  firstAthlete: {
+    /** The page's name first, so a cut-off tab still names the page. */
+    title: `${ADD_ATHLETE_COPY.pageHeading}: your group is set up`,
+    line: 'Your group is set up. Next, add someone you train, or yourself.',
   },
   /**
    * O-6: household settings' Help section (the prototype's "Help → Feedback", O5). 🔴 **Never the
@@ -173,6 +188,16 @@ export const NO_HOUSEHOLD_COPY = {
   /** Before the signed-in address (`signed-in-as-line.tsx`): which account "this account" is. */
   signedInAs: 'Signed in as',
   what: `A group is where ${APP_NAME} keeps a set of athletes and their logs. This account isn’t in one, so this screen has nothing to show. That is about the account, not about anyone’s training history.`,
+  /**
+   * Shown to every reader, always, in the same words: on this screen a failed read at the sign-in
+   * service and a plain "no" look alike (`getSetupEligibility`), so it neither says the check failed
+   * nor that one ran, and it says nothing of an invitation. ⚠️ **Setting up only, never "or see a
+   * group":** a failed read cannot hide a group that exists, and that would send a wrong-account
+   * reader round a loop.
+   */
+  checkAgainHint:
+    'If you expected to set up a group here, a check may not have finished. Try once more; if this screen comes back, read on.',
+  checkAgain: 'Check again',
   /**
    * The only cause the reader can fix alone.
    * ⚠️ **Predicated on the ACT, not on owning accounts.** "If you have more than one Google account"

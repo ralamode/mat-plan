@@ -44,6 +44,7 @@ import {
   whichLabel,
 } from '../components/program-builder/move-copy';
 import { PREVIEW_PROGRAM_VIEWS, previewHref } from '../app/design/program/preview-registry';
+import { DOUBLE_TAP_MS } from '../components/ui/use-attempt';
 import { MIN_TAP_TARGET_PX } from '../lib/constants';
 import { PROGRAMS_PATH } from '../lib/program-routes';
 import {
@@ -54,15 +55,14 @@ import {
 } from './a11y-checks';
 import {
   DESKTOP_VIEWPORT,
-  expectDoubleText,
+  doubleTextNow,
   expectNoHorizontalOverflow,
   NARROW_VIEWPORT,
-  setDoubleText,
   settleAnimations,
   SMALLEST_VIEWPORT,
   TABLET_VIEWPORT,
 } from './contexts';
-import { expectKeepsStayApart } from './far-weight-taps';
+import { expectFixKeepsCursor, expectKeepsStayApart } from './far-weight-taps';
 import { openPrograms } from './steps';
 
 /**
@@ -87,9 +87,6 @@ async function expectTheBar(page: Page, context: string): Promise<void> {
   await expectLinkTargets(page.getByRole('main'), context);
   await expectNoHorizontalOverflow(page, context);
 }
-
-/** The browser's default text size, which 200% doubles. */
-const BROWSER_TEXT_PX = 16;
 
 /**
  * Resizes the page and waits until the page itself reports the new width. Read straight after
@@ -136,6 +133,18 @@ async function expectDayNamesFit(days: Locator, columns: number, context: string
     cells.filter((cell) => cell.top === cells[0]!.top),
     `${context}: ${columns} columns`,
   ).toHaveLength(columns);
+}
+
+/** The save bar's two buttons end inside it: a little past it, the page still doesn't scroll. */
+async function expectInsideBar(bar: Locator, context: string): Promise<void> {
+  const edges = await bar.evaluate((el) => ({
+    bar: el.getBoundingClientRect().right,
+    buttons: [...el.querySelectorAll('button')].map((b) => b.getBoundingClientRect().right),
+  }));
+  expect(edges.buttons, `${context}: two buttons`).toHaveLength(2);
+  expect(Math.max(...edges.buttons), `${context} end inside the bar`).toBeLessThanOrEqual(
+    edges.bar + 0.5,
+  );
 }
 
 /** Home → Programs → the fixture program, by taps; answers the program page's URL. */
@@ -614,6 +623,21 @@ for (const doubled of [false, true]) {
   });
 }
 
+for (const { viewport, doubled, places } of [
+  // Not Fix at the very top at normal text, nor a first card with the page at its top: the page
+  // can't scroll enough there, and another field can still be under the finger.
+  { viewport: NARROW_VIEWPORT, doubled: false, places: [1, 0.5] },
+  { viewport: TABLET_VIEWPORT, doubled: false, places: [1, 0.5] },
+  { viewport: SMALLEST_VIEWPORT, doubled: true, places: [1, 0.5, 0] },
+]) {
+  test(`a second tap where Fix was keeps the cursor in the weight: ${viewport.width}px, ${doubled ? 200 : 100}% text (chunk 9 plan P8)`, async ({
+    page,
+  }) => {
+    test.slow();
+    await expectFixKeepsCursor(page, { ...viewport, doubled, places });
+  });
+}
+
 test('a save that asks about two far weights fits at 320px and at 200% text (chunk 9 plan P8)', async ({
   page,
 }) => {
@@ -654,12 +678,7 @@ test('a save that asks about two far weights fits at 320px and at 200% text (chu
   for (const doubled of [false, true]) {
     const state = doubled ? '320px at 200% text' : '320px';
     if (doubled) {
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 2 * BROWSER_TEXT_PX } });
-      await expect
-        .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize))
-        .toBe(`${2 * BROWSER_TEXT_PX}px`);
-      await settleAnimations(page);
+      await doubleTextNow(page);
       await expectNoHorizontalOverflow(page, 'far-weight notes at 320px with 200% text');
     }
     for (const note of await notes.all()) {
@@ -678,11 +697,13 @@ test('a save that asks about two far weights fits at 320px and at 200% text (chu
     }
   }
 
-  // Still at 200% text: the bar's other pair of buttons, and the width the app promises.
+  // Still at 200% text: the bar's two pairs of buttons, and the width the app promises.
+  await expectInsideBar(bar, 'Cancel and Save');
   await page.getByRole('button', { name: BUILDER_COPY.cancel, exact: true }).click();
   await expect(page.getByText(EDITOR_COPY.discardQuestion, { exact: true })).toBeVisible();
   await settleAnimations(page);
   await expectNoHorizontalOverflow(page, 'the discard question at 320px with 200% text');
+  await expectInsideBar(page.locator('form div.sticky'), 'the discard question');
   await page.getByRole('button', { name: EDITOR_COPY.keepEditing, exact: true }).click();
   await expect(save).toBeVisible();
   await resizeTo(page, NARROW_VIEWPORT);
@@ -704,11 +725,7 @@ test("the week's controls fit at 320px and at 200% text, with a form open too", 
   await resizeTo(page, { width: 320, height: 640 });
   for (const doubled of [false, true]) {
     const state = `the week at 320px${doubled ? ' with 200% text' : ''}`;
-    if (doubled) {
-      await setDoubleText(page);
-      await expect(() => expectDoubleText(page)).toPass({ timeout: 5_000 });
-      await settleAnimations(page);
-    }
+    if (doubled) await doubleTextNow(page);
     await expectNoHorizontalOverflow(page, state);
     const column = (await week.boundingBox())!;
     const text = (await name.boundingBox())!;
@@ -790,13 +807,7 @@ test('the weights Put on asks about fit at 320px and at 200% text (chunk 9 plan 
   });
   for (const doubled of [false, true]) {
     const state = `the weight check at 320px${doubled ? ' with 200% text' : ''}`;
-    if (doubled) {
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send('Page.setFontSizes', { fontSizes: { standard: 2 * BROWSER_TEXT_PX } });
-      await expect
-        .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize))
-        .toBe(`${2 * BROWSER_TEXT_PX}px`);
-    }
+    if (doubled) await doubleTextNow(page);
     await expectNoOverflowWithin(dialog, state);
     // At the top, some of the first far weight shows, whatever the footer's height: at 200% text a
     // pinned footer covered every one of them while Start stayed in view.
@@ -869,18 +880,16 @@ test('🔴 one point, tapped slowly again and again, never starts the program (c
   // meet the box and then an active Start. Real taps, on the box's words, with the box itself still
   // below the fold: there the browser's own label tap scrolls it into view. A short screen's footer
   // scrolls with the list, so Start could arrive under the finger.
-  const cdp = await page.context().newCDPSession(page);
   const words = dialog.getByText(WEIGHTS_CHECK_COPY.confirm, { exact: true });
-  for (const [width, height, text] of [
-    [360, 430, 1],
-    [360, 780, 2],
+  for (const [width, height, doubled] of [
+    [360, 430, false],
+    [360, 780, true],
   ] as const) {
-    const at = `${width}x${height}, ${text}x text`;
+    const at = `${width}x${height}${doubled ? ', 200% text' : ''}`;
     await page.setViewportSize({ width, height });
-    await cdp.send('Page.setFontSizes', { fontSizes: { standard: text * BROWSER_TEXT_PX } });
-    await expect
-      .poll(() => page.evaluate(() => getComputedStyle(document.documentElement).fontSize))
-      .toBe(`${text * BROWSER_TEXT_PX}px`);
+    // The sheet's layout changes below 480px of height; `resizeTo` waits for the width alone.
+    await page.waitForFunction((h) => window.visualViewport?.height === h, height);
+    if (doubled) await doubleTextNow(page);
     const places = async () => [await box.boundingBox(), await startWith.boundingBox()];
     /** The places once the last resize has stopped moving them. */
     const settledPlaces = async () => {
@@ -923,7 +932,13 @@ test('🔴 one point, tapped slowly again and again, never starts the program (c
     await startWith.scrollIntoViewIfNeeded();
     const settled = await settledPlaces();
     const start = settled[1]!;
+    // Start marks its own click: the slow taps above already brought up "tick the box", and an untick
+    // brings it back, so the message says nothing about whether this tap landed.
+    await startWith.evaluate((el, mark) => {
+      el.addEventListener('click', () => el.setAttribute('data-tapped', mark), { once: true });
+    }, at);
     await page.touchscreen.tap(start.x + start.width / 2, start.y + start.height / 2);
+    await expect(startWith, `${at}: the tap landed on Start`).toHaveAttribute('data-tapped', at);
     await expect(
       dialog.getByRole('status').filter({ hasText: WEIGHTS_CHECK_COPY.tickFirst }),
     ).toHaveCount(1);
@@ -969,4 +984,33 @@ test('when two start together, the shared-targets line is in view with Start at 
     await dialog.getByRole('checkbox', { name: athlete, exact: true }).check();
   }
   await expect(dialog.getByText(sameTargetsText(name))).toBeInViewport();
+});
+
+test('opening a label in the week keeps its workout under the thumb when the one above closes', async ({
+  page,
+}) => {
+  const fixture = 'athlete-weekdays';
+  await page.setViewportSize(NARROW_VIEWPORT);
+  await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
+  // An iPhone's Safari has no scroll anchoring to hide the jump, so neither does this.
+  await page.addStyleTag({ content: '* { overflow-anchor: none !important; }' });
+  const week = page.getByRole('region', { name: BUILDER_COPY.week, exact: true });
+  const texts = week.getByRole('button', { name: new RegExp(`^${WEEK_COPY.editLabel}`) });
+  const above = texts.first();
+  const tapped = texts.nth(5);
+  await expect(async () => {
+    await above.click();
+    await expect(above).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
+
+  // Past the double-tap guard: this is a separate tap.
+  await page.waitForTimeout(DOUBLE_TAP_MS);
+  // High on the screen, so focusing the field under it needs no scroll of the browser's own.
+  await tapped.evaluate((node) => window.scrollBy(0, node.getBoundingClientRect().top - 150));
+  const before = (await tapped.boundingBox())!;
+  const point = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
+  await page.mouse.click(point.x, point.y);
+  await expect(above).toHaveAttribute('aria-expanded', 'false');
+  await expect(tapped).toHaveAttribute('aria-expanded', 'true');
+  expect((await tapped.boundingBox())!.y, 'the tapped text stays put').toBeCloseTo(before.y, 0);
 });
