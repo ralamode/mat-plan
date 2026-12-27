@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 
-import { newId } from '@mat-plan/shared';
+import { newId, PROGRAM_REFUSAL } from '@mat-plan/shared';
 import { CATALOG_MOVEMENTS } from '@mat-plan/shared/catalog/data';
 import { DAILY_FIVE } from '@mat-plan/shared/program/starters';
 import type { CopyStarterResult } from '@mat-plan/shared/program/writes';
@@ -9,9 +9,81 @@ import { eq } from 'drizzle-orm';
 import { schema } from '../../src/client';
 import { seedCatalog } from '../../src/seed';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
-import { copyStarter } from '../../src/writers/program';
+import { copyStarter, createProgram } from '../../src/writers/program';
 
-import { inFlight, type RaceCase, waitUntilBlocked } from './harness';
+import { inFlight, type RaceCase, type RaceContext, waitUntilBlocked } from './harness';
+
+/**
+ * **A plain `createProgram` that wins between the copy's checks and its insert.** It takes no starter
+ * lock, so only the unique indexes make the copy wait. The create is held open until the copy is
+ * reported blocked by it, then commits. The copy must refuse and leave the created program as it is.
+ */
+async function copyBehindACreate(
+  ctx: RaceContext,
+  what: string,
+  create: { clientId: string; name: string },
+  copyClientId: string,
+): Promise<void> {
+  const setup = await ctx.open('the setup');
+  const slugs = DAILY_FIVE.items.map((item) => item.slug);
+  await seedCatalog(
+    setup.db,
+    CATALOG_MOVEMENTS.filter((m) => slugs.includes(m.slug)),
+  );
+  const [row] = await setup.db
+    .insert(schema.households)
+    .values({ publicId: newId(), name: what.slice(0, 40) })
+    .returning({ id: schema.households.id });
+  const householdId = row!.id;
+  const scope = householdScopeForScript(householdId);
+
+  const creating = await ctx.open('the create');
+  const copying = await ctx.open('the copy');
+  let release!: () => void;
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let answered!: () => void;
+  const created = new Promise<void>((resolve) => {
+    answered = resolve;
+  });
+  const held = inFlight(
+    creating.db.transaction(async (tx) => {
+      const made = await createProgram(tx, scope, create);
+      assert.ok(made.ok, `${what}: the create is made`);
+      answered();
+      await released;
+    }),
+  );
+  await Promise.race([created, held.promise]);
+  const losing = inFlight(copyStarter(copying.db, scope, { clientId: copyClientId }));
+  try {
+    await waitUntilBlocked(setup, copying, creating, losing, what);
+  } finally {
+    release();
+  }
+  await held.promise;
+  const sameId = create.clientId === copyClientId;
+  assert.deepEqual(
+    await losing.promise,
+    { ok: false, reason: sameId ? PROGRAM_REFUSAL.invalid : PROGRAM_REFUSAL.retry },
+    `${what}: the copy is refused, not thrown and not answered as made`,
+  );
+  const blocks = await setup.db
+    .select({ id: schema.programBlocks.id, name: schema.programBlocks.name })
+    .from(schema.programBlocks)
+    .where(eq(schema.programBlocks.householdId, householdId));
+  assert.deepEqual(
+    blocks.map(({ name }) => name),
+    [create.name],
+    `${what}: only the created program is there`,
+  );
+  const workouts = await setup.db
+    .select({ id: schema.workouts.id })
+    .from(schema.workouts)
+    .where(eq(schema.workouts.blockId, blocks[0]!.id));
+  assert.deepEqual(workouts, [], `${what}: nothing was written into the created program`);
+}
 
 /**
  * **Two taps on "Make an editable copy" at once** (Beta 1 spec K11; chunk 2w 2w10, D9), from two
@@ -81,6 +153,20 @@ export const STARTER_RACE_CASES: readonly RaceCase[] = [
         [{ publicId: won.programPublicId }],
         'K11 race: the household holds one copy',
       );
+    },
+  },
+  {
+    name: 'starter: a create under the same client id wins: the copy writes nothing into it',
+    async run(ctx) {
+      const clientId = newId();
+      await copyBehindACreate(ctx, 'K11 race, same id', { clientId, name: 'Our Own' }, clientId);
+    },
+  },
+  {
+    name: 'starter: a create of the same name wins: the copy answers retry',
+    async run(ctx) {
+      const create = { clientId: newId(), name: DAILY_FIVE.name };
+      await copyBehindACreate(ctx, 'K11 race, same name', create, newId());
     },
   },
 ];

@@ -148,8 +148,8 @@ export type StarterWorld = {
  * **A starter as a fixture `World`**, the shape the program writers are fed from
  * (`writers/program/write-world.ts`) and the read-only screen's `programView` reads (spec K11).
  *
- * The world's item keys are the prototype's (`FIXTURE_ITEM_KEYS`, pinned to it), and none of them
- * names these movements, so the adapter lends them in order: item `i` takes the `i`-th key, with the
+ * The world's item keys are the prototype's (`FIXTURE_ITEM_KEYS`, pinned to it), and they do not
+ * cover every movement here, so the adapter lends them in order, whatever each names: item `i` takes the `i`-th key, with the
  * starter's own name and type. Which key it is never leaves this function: a writer resolves an item
  * through `slugOf`, and `starters.test.ts` holds that every name, set, rep, second and note that comes
  * out equals the constant's row, in order. The keys no item uses keep the prototype's entries, which

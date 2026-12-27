@@ -221,6 +221,8 @@ async function seedWorld(
     } else if (outcome.why === 'name_taken') {
       // A person's own program already has this name: theirs stays, the fixture is left out.
       skip(`program ${program.id}`, 'the household has a program of that name');
+    } else if (outcome.why === 'raced') {
+      throw new Error(`seedProgramFixtures: program ${program.id} raced another writer`);
     }
     // `exists`: a program the household already has (by its fixed `client_id`) is left as it is.
   }

@@ -41,7 +41,9 @@ import { writeWorldProgram, type WorldItem } from './write-world';
  *    live library row of the starter's type throws, with nothing written: it is a library that is not
  *    the one the starter was confirmed against, not something a person can cause.
  * 6. **Write** through `writeWorldProgram`, with `starter_slug` set, in a savepoint. A program the
- *    household already named "Daily Five" answers `name_taken`, nothing written.
+ *    household already named "Daily Five" answers `name_taken`, nothing written. `createProgram`
+ *    does not take the starter lock, so one may commit in between, under this `clientId` or this
+ *    name: steps 3 and 4 are read again (`invalid` for the id), and `retry` answers the name.
  *
  * **What `limit_reached` means here: nothing today.** No copy makes a household item (step 5), so
  * `MAX_HOUSEHOLD_ITEMS` is never met, the copy is one program with one workout (`MAX_PROGRAM_WORKOUTS`)
@@ -72,6 +74,9 @@ export async function copyStarter(
     const found = await answer(tx, scope, clientId, starter);
     if (found) return found;
 
+    const answerAgain = async (): Promise<CopyStarterResult> =>
+      (await answer(tx, scope, clientId, starter)) ?? { ok: false, reason: PROGRAM_REFUSAL.retry };
+
     const items = await libraryItems(tx, starter);
     const { world, programId, slugOf } = starterWorld(starter);
     try {
@@ -86,16 +91,12 @@ export async function copyStarter(
         return { ok: true, programPublicId: outcome.programPublicId, existed: false };
       }
       if (outcome.why === 'name_taken') return { ok: false, reason: PROGRAM_REFUSAL.name_taken };
+      if (outcome.why === 'raced') return await answerAgain();
       // `exists` was answered at step 3 under the lock, and every item resolved at step 5.
       throw new Error(`copyStarter: the world writer answered ${outcome.why}`);
     } catch (e) {
       if (!isUniqueViolationOn(e, PROGRAM_BLOCK_STARTER_UNIQUE_INDEX)) throw e;
-      return (
-        (await answer(tx, scope, clientId, starter)) ?? {
-          ok: false,
-          reason: PROGRAM_REFUSAL.retry,
-        }
-      );
+      return await answerAgain();
     }
   });
 }

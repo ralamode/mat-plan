@@ -28,11 +28,13 @@ export type WorldItem = { itemPublicId: string; name: string };
 /**
  * What writing one world program came to. `exists`: the household already holds a block under its
  * `client_id` (live or removed), left as it is. `unusable_item`: an item key resolved to nothing.
- * `name_taken`: the household has a program of that name. Only `written` wrote anything.
+ * `name_taken`: the household has a program of that name. `raced`: another request's program was
+ * made between this call's checks and its insert, under this `clientId` or this name; the caller
+ * reads again. Only `written` wrote anything.
  */
 export type WorldProgramOutcome =
   | { written: true; programPublicId: string }
-  | { written: false; why: 'exists' | 'name_taken' }
+  | { written: false; why: 'exists' | 'name_taken' | 'raced' }
   | { written: false; why: 'unusable_item'; itemKey: FixtureItemKey };
 
 /**
@@ -59,7 +61,8 @@ function must<T extends object>(result: ProgramResult<T>, what: string): { ok: t
  * 2. **Every item first** (`itemFor`, the caller's), so a program whose item cannot be used writes
  *    no program at all: `unusable_item`.
  * 3. **The program**, with `starterSlug` when it is a starter's copy; a name the household already
- *    uses: `name_taken`.
+ *    uses: `name_taken`. A plain `createProgram` takes no lock of a caller's, so it can win the
+ *    `clientId` or the name first: `raced`, and nothing goes into that other program.
  * 4. **Each workout, then the week.**
  *
  * Call it inside the caller's transaction: a run that fails partway leaves nothing, because the
@@ -99,6 +102,18 @@ export async function writeWorldProgram(
   );
   if (!created.ok && created.reason === PROGRAM_REFUSAL.name_taken) {
     return { written: false, why: 'name_taken' };
+  }
+  if (
+    !created.ok &&
+    (created.reason === PROGRAM_REFUSAL.retry || created.reason === PROGRAM_REFUSAL.not_found)
+  ) {
+    return { written: false, why: 'raced' };
+  }
+  // `createProgram` answers a `clientId` with whatever program holds it. One without this starter's
+  // mark is another request's: it is never written into.
+  const block = await programBlockByClientId(tx, scope, clientId);
+  if ((block?.starterSlug ?? null) !== (starterSlug ?? null)) {
+    return { written: false, why: 'raced' };
   }
   const { programPublicId } = must(created, `program ${program.id}`);
 

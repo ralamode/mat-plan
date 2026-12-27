@@ -535,9 +535,13 @@ flowchart TD
       e2e's, a preview's) can't copy the starter yet: 2w11 needs them there.
     - **`limit_reached` is never answered**: no cap applies. A program already named "Daily Five"
       answers `name_taken`; a `clientId` spent on another program answers `invalid`.
+    - **A plain `createProgram` takes no starter lock**, so it can commit under the copy's `clientId`
+      or name between the copy's checks and its insert. `writeWorldProgram` answers `raced` and writes
+      nothing into that program: `invalid` for the id, `retry` for the name.
     - `createProgram`'s fourth argument is how the slug is set. No request can reach it: the DAL
       passes three.
-    - `db:verify`: `verifyStarter`. `db:concurrency`: two copies at once. Mutations 1080 to 1088.
+    - `db:verify`: `verifyStarter`. `db:concurrency`: two copies at once, and a create that wins the id
+      or the name. Mutations 1080 to 1089.
 
 ## Changing it
 

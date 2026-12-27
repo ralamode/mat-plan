@@ -756,12 +756,20 @@ export async function programBlockByClientId(
   exec: Executor,
   scope: HouseholdScope,
   clientId: string,
-): Promise<{ id: number; publicId: string; kind: ProgramBlockKind; deleted: boolean } | null> {
+): Promise<{
+  id: number;
+  publicId: string;
+  kind: ProgramBlockKind;
+  deleted: boolean;
+  /** The starter this block is a copy of, or `null` for any other program. */
+  starterSlug: string | null;
+} | null> {
   const [row] = await exec
     .select({
       id: schema.programBlocks.id,
       publicId: schema.programBlocks.publicId,
       kind: schema.programBlocks.kind,
+      starterSlug: schema.programBlocks.starterSlug,
       deletedAt: schema.programBlocks.deletedAt,
     })
     .from(schema.programBlocks)
@@ -774,6 +782,7 @@ export async function programBlockByClientId(
         // CHECK-pinned to PROGRAM_BLOCK_KINDS; parsing narrows it without a cast.
         kind: programBlockKindSchema.parse(row.kind),
         deleted: row.deletedAt !== null,
+        starterSlug: row.starterSlug,
       }
     : null;
 }

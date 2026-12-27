@@ -43,7 +43,8 @@ async function household(tx: VerifyTx, name: string) {
     .insert(schema.households)
     .values({ publicId: newId(), name })
     .returning({ id: schema.households.id });
-  return { id: row!.id, scope: householdScopeForScript(row!.id) };
+  const scope = householdScopeForScript(row!.id);
+  return { id: row!.id, scope };
 }
 
 async function withLibrary(tx: VerifyTx) {
@@ -376,8 +377,9 @@ async function verifyRefusals(): Promise<void> {
       'K11: a clientId that is not a uuid is refused',
     );
     assert.deepEqual(await blocksOf(tx, a.id), before, 'K11: …and no refusal writes a program');
+    const gone = householdScopeForScript(2 ** 40);
     assert.deepEqual(
-      await copy(tx, householdScopeForScript(2 ** 40)),
+      await copy(tx, gone),
       { ok: false, reason: PROGRAM_REFUSAL.not_found },
       'K11: a household that is gone is not_found',
     );

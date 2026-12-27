@@ -581,6 +581,11 @@ _2026-12-27, as built (the open choices settled on the board):_
 - **Two taps at once are one at a time**, under a per-household lock; (e)'s key is the backstop.
 - **For 2w11:** the test library holds one of the eight movements, so an e2e or preview database can't
   copy the starter until it holds them all.
+- **Also for 2w11, when the copy becomes reachable:** a notice sentence that a ready-made program can be
+  copied in and that the app keeps which program is that copy (the notice lane's file), and the
+  inventory's export line (§6) for `starter_slug`.
+- **A plain `createProgram` takes no starter lock**, so it can win the copy's `clientId` or its name in
+  between. The copy then writes nothing into that program and answers `invalid` or `retry`.
 
 ### 2w11 · "Try the starter" is live (slice 5 closes)
 
