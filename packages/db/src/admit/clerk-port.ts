@@ -42,16 +42,22 @@ export type AccountFact = {
   primaryVerified: boolean;
 };
 
+/**
+ * Throws when no further request to Clerk may start. A listing is several requests (a status and a
+ * page each), so it asks before every one; the app's lock passes its deadline here (`lock.ts`, D1).
+ */
+export type MayCall = () => void;
+
 export interface ClerkInvitationsPort {
   /** Accounts holding `email` among their addresses, any of them (primary or not). */
-  findAccounts(email: string): Promise<AccountFact[]>;
+  findAccounts(email: string, mayCall?: MayCall): Promise<AccountFact[]>;
   /**
    * Every invitation Clerk's search returns for `email`, all four statuses. ⚠️ `query` is a search,
    * so this can include OTHER addresses: the caller matches exactly.
    */
-  listInvitations(email: string): Promise<InvitationFact[]>;
+  listInvitations(email: string, mayCall?: MayCall): Promise<InvitationFact[]>;
   /** Every `pending` invitation on the instance, for the purge's stranded count. */
-  listPendingInvitations(): Promise<InvitationFact[]>;
+  listPendingInvitations(mayCall?: MayCall): Promise<InvitationFact[]>;
   createInvitation(email: string, expiresInDays: number): Promise<InvitationFact>;
   deleteInvitation(id: string): Promise<void>;
 }
@@ -96,10 +102,12 @@ const PAGE = 100;
 const MAX_PAGES = 50;
 
 async function allPages<T>(
+  mayCall: MayCall | undefined,
   fetch: (offset: number) => Promise<{ data: T[]; totalCount: number }>,
 ): Promise<T[]> {
   const out: T[] = [];
   for (let page = 0; page < MAX_PAGES; page += 1) {
+    mayCall?.();
     const { data } = await fetch(page * PAGE);
     out.push(...data);
     if (data.length < PAGE) return out;
@@ -171,9 +179,9 @@ function invitationFact(inv: ClerkInvitation): InvitationFact {
  */
 export function clerkInvitationsPortOver(clerk: ClerkBackendClient): ClerkInvitationsPort {
   return {
-    findAccounts: (email) =>
+    findAccounts: (email, mayCall) =>
       clerkCall(async () => {
-        const users = await allPages((offset) =>
+        const users = await allPages(mayCall, (offset) =>
           clerk.users.getUserList({ emailAddress: [email], limit: PAGE, offset }),
         );
         return users.map((u) => {
@@ -184,21 +192,21 @@ export function clerkInvitationsPortOver(clerk: ClerkBackendClient): ClerkInvita
           };
         });
       }),
-    listInvitations: (email) =>
+    listInvitations: (email, mayCall) =>
       clerkCall(async () => {
         const out: InvitationFact[] = [];
         for (const status of INVITATION_STATUSES) {
-          const rows = await allPages((offset) =>
+          const rows = await allPages(mayCall, (offset) =>
             clerk.invitations.getInvitationList({ query: email, status, limit: PAGE, offset }),
           );
           out.push(...rows.map(invitationFact));
         }
         return out;
       }),
-    listPendingInvitations: () =>
+    listPendingInvitations: (mayCall) =>
       clerkCall(async () =>
         (
-          await allPages((offset) =>
+          await allPages(mayCall, (offset) =>
             clerk.invitations.getInvitationList({ status: 'pending', limit: PAGE, offset }),
           )
         ).map(invitationFact),
@@ -236,9 +244,9 @@ export function isForAddress(fact: { email: unknown }, email: string): boolean {
  */
 export function guardedPort(port: ClerkInvitationsPort): ClerkInvitationsPort {
   return {
-    findAccounts: (email) => clerkCall(() => port.findAccounts(email)),
-    listInvitations: (email) => clerkCall(() => port.listInvitations(email)),
-    listPendingInvitations: () => clerkCall(() => port.listPendingInvitations()),
+    findAccounts: (email, mayCall) => clerkCall(() => port.findAccounts(email, mayCall)),
+    listInvitations: (email, mayCall) => clerkCall(() => port.listInvitations(email, mayCall)),
+    listPendingInvitations: (mayCall) => clerkCall(() => port.listPendingInvitations(mayCall)),
     createInvitation: (email, days) => clerkCall(() => port.createInvitation(email, days)),
     deleteInvitation: (id) => clerkCall(() => port.deleteInvitation(id)),
   };

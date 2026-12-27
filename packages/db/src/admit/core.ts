@@ -3,11 +3,7 @@ import { and, eq, isNotNull, isNull, sql } from 'drizzle-orm';
 import { isAdmittableEmail } from '@mat-plan/shared';
 
 import { schema } from '../client';
-import {
-  createAdmissionStanding,
-  eligibleCreateAdmissionExpiry,
-  normalizeAdmissionEmail,
-} from '../queries/setup/admission';
+import { createAdmissionStandingAndEnd, normalizeAdmissionEmail } from '../queries/setup/admission';
 import { ADMISSION_LIVE_CREATE_EMAIL_UNIQUE_INDEX } from '../schema';
 import type { Executor } from '../writers/executor';
 import {
@@ -196,13 +192,9 @@ async function holdsJoinAdmission(exec: Executor, email: string): Promise<boolea
 type Standing =
   { kind: 'eligible'; expiresAt: Date } | { kind: 'expired' } | { kind: 'join' } | { kind: 'none' };
 async function standingOf(exec: Executor, email: string): Promise<Standing> {
-  const create = await createAdmissionStanding(exec, email);
-  if (create === 'eligible') {
-    const expiresAt = await eligibleCreateAdmissionExpiry(exec, email);
-    // It ended between the two reads: it is expired now.
-    return expiresAt ? { kind: 'eligible', expiresAt } : { kind: 'expired' };
-  }
-  if (create === 'expired') return { kind: 'expired' };
+  const create = await createAdmissionStandingAndEnd(exec, email);
+  if (create.standing === 'eligible') return { kind: 'eligible', expiresAt: create.expiresAt };
+  if (create.standing === 'expired') return { kind: 'expired' };
   return (await holdsJoinAdmission(exec, email)) ? { kind: 'join' } : { kind: 'none' };
 }
 
@@ -284,11 +276,12 @@ async function wroteOrAlready(
 ): Promise<AdmitOutcome> {
   tally.admissionWritten = r !== 'already';
   if (r !== 'already') return { kind: 'written', ...written, expiresAt: r.written };
+  // This run lost to a live row either way: `null` says its end date could not be read back.
+  const winner = await createAdmissionStandingAndEnd(hold.reads, email).catch(() => null);
   return {
     kind: 'already',
     sent: written.via === 'sent',
-    // The winner's admission stands whether or not its end date can be read: `null` says it wasn't.
-    expiresAt: await eligibleCreateAdmissionExpiry(hold.reads, email).catch(() => null),
+    expiresAt: winner?.standing === 'eligible' ? winner.expiresAt : null,
   };
 }
 
@@ -383,7 +376,9 @@ type ReplacementOnly =
 
 /** A plain admit's answer: a decision, or what stopped one. */
 export type AdmitAnswer =
-  | Exclude<AdmitOutcome, { kind: ReplacementOnly }>
+  | Exclude<AdmitOutcome, { kind: ReplacementOnly | 'already' }>
+  /** Another writer's admission landed first; one whose end date can't be read back is `unsure`. */
+  | { kind: 'already'; sent: boolean; expiresAt: Date }
   /** Another admit, remove or purge run holds the lock. Nothing was called or written. */
   | { kind: 'busy' }
   /** The address fails the shared check (`isAdmittableEmail`). Nothing was called or written. */
@@ -423,6 +418,7 @@ export async function admitAddress(input: {
     const outcome = run.value;
     // A plain admit cannot reach these; if it ever did, it is not confirmed.
     if (REPLACEMENT_ONLY.has(outcome.kind)) return { kind: 'unsure' };
+    if (outcome.kind === 'already' && outcome.expiresAt === null) return { kind: 'unsure' };
     return outcome as AdmitAnswer;
   } catch {
     return { kind: 'unsure' };

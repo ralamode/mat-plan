@@ -306,6 +306,44 @@ describe('admitAddress: every answer, its Clerk calls and its rows', () => {
     expect(await rows()).toHaveLength(1);
   });
 
+  it('a race lost after a usable pending invitation says this run sent nothing', async () => {
+    clerk.invite(EMAIL, 'pending', NOW.getTime() - DAY);
+    let competing: Date | undefined;
+    const got = await admit({
+      lock: pgliteLock({
+        beforeWrite: async () => {
+          competing = await admission(10);
+        },
+      }),
+    });
+    expect(got).toEqual({ kind: 'already', sent: false, expiresAt: competing });
+    expect(clerk.ops()).not.toContain(CREATE);
+  });
+
+  it('a race lost to a row whose end date cannot be read back is unsure', async () => {
+    const inner = pgliteLock({ beforeWrite: async () => void (await admission(10)) });
+    const lock: AdmitLock = (port, fn) =>
+      inner(port, async (held) => {
+        let lostRace = false;
+        const reads = new Proxy(held.reads, {
+          get(target, key, self) {
+            if (key === 'select' && lostRace) throw new Error('the read-back failed');
+            return Reflect.get(target, key, self) as unknown;
+          },
+        });
+        return fn({
+          ...held,
+          reads,
+          write: (write) =>
+            held.write(write).finally(() => {
+              lostRace = true;
+            }),
+        });
+      });
+    expect(await admit({ lock })).toEqual({ kind: 'unsure' });
+    expect(await rows()).toHaveLength(1);
+  });
+
   it('busy: another run holds the lock, and Clerk is not called', async () => {
     expect(await admit({ lock: pgliteLock({ busy: true }) })).toEqual({ kind: 'busy' });
     expect(clerk.calls).toEqual([]);

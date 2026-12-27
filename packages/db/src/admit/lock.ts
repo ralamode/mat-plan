@@ -4,7 +4,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { schema, type Database } from '../client';
 import { rowsOf, setLocalTimeouts } from '../writers/executor';
 import { ADVISORY_LOCK } from '../writers/locks';
-import type { ClerkInvitationsPort } from './clerk-port';
+import type { ClerkInvitationsPort, MayCall } from './clerk-port';
 import type { HeldAdmitLock } from './core';
 
 /**
@@ -67,19 +67,29 @@ export type HoldClock = {
   isOpen: () => boolean;
 };
 
-function bounded<T>(call: () => Promise<T>, kind: 'read' | 'send', clock: HoldClock): Promise<T> {
-  if (!clock.isOpen()) return Promise.reject(new AdmitHoldEnded());
-  const elapsed = clock.now() - clock.takenAt;
-  if (elapsed >= clock.limits.start) return Promise.reject(new AdmitDeadlinePassed());
-  const left = (kind === 'read' ? clock.limits.start : clock.limits.send) - elapsed;
+function bounded<T>(
+  call: (mayCall: MayCall) => Promise<T>,
+  kind: 'read' | 'send',
+  clock: HoldClock,
+): Promise<T> {
+  const elapsed = () => clock.now() - clock.takenAt;
+  // Asked before the call, and by a listing before each of its requests.
+  const mayCall: MayCall = () => {
+    if (!clock.isOpen()) throw new AdmitHoldEnded();
+    if (elapsed() >= clock.limits.start) throw new AdmitDeadlinePassed();
+  };
+  const limit = kind === 'read' ? clock.limits.start : clock.limits.send;
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new AdmitDeadlinePassed()), left);
+    mayCall(); // A throw here rejects the promise.
+    const timer = setTimeout(() => reject(new AdmitDeadlinePassed()), limit - elapsed());
     // An answer after the deadline settles nothing: the promise was already rejected.
-    (async () => call())().then(
+    (async () => call(mayCall))().then(
       (value) => {
         clearTimeout(timer);
-        if (clock.isOpen()) resolve(value);
-        else reject(new AdmitHoldEnded());
+        if (!clock.isOpen()) reject(new AdmitHoldEnded());
+        // A stalled event loop can run this before the overdue timer.
+        else if (elapsed() >= limit) reject(new AdmitDeadlinePassed());
+        else resolve(value);
       },
       (err: unknown) => {
         clearTimeout(timer);
@@ -95,9 +105,11 @@ function bounded<T>(call: () => Promise<T>, kind: 'read' | 'send', clock: HoldCl
  */
 export function boundedPort(port: ClerkInvitationsPort, clock: HoldClock): ClerkInvitationsPort {
   return {
-    findAccounts: (email) => bounded(() => port.findAccounts(email), 'read', clock),
-    listInvitations: (email) => bounded(() => port.listInvitations(email), 'read', clock),
-    listPendingInvitations: () => bounded(() => port.listPendingInvitations(), 'read', clock),
+    findAccounts: (email) => bounded((mayCall) => port.findAccounts(email, mayCall), 'read', clock),
+    listInvitations: (email) =>
+      bounded((mayCall) => port.listInvitations(email, mayCall), 'read', clock),
+    listPendingInvitations: () =>
+      bounded((mayCall) => port.listPendingInvitations(mayCall), 'read', clock),
     createInvitation: (email, days) =>
       bounded(() => port.createInvitation(email, days), 'send', clock),
     deleteInvitation: (id) => bounded(() => port.deleteInvitation(id), 'send', clock),
@@ -125,7 +137,7 @@ export async function withAdmitLockTx<T>(
     lost = true;
   };
   client.on('error', onError);
-  let broken: Error | undefined;
+  let failed = false;
   try {
     const holder = drizzle(client, { schema, casing: 'snake_case' });
     return await holder.transaction(async (tx) => {
@@ -158,12 +170,14 @@ export async function withAdmitLockTx<T>(
       }
     });
   } catch (err) {
-    broken = err instanceof Error ? err : new Error('the admit lock failed');
+    failed = true;
     throw err;
   } finally {
     ended = true;
-    // A client that failed or was lost is destroyed, never returned to the pool mid-transaction.
-    client.release(broken ?? (lost ? new Error('the holder connection was lost') : undefined));
+    // After any failure the client is destroyed, never returned to the pool mid-transaction. The
+    // error is a fresh one: the pool hands it to its `release` listeners, and a failed insert's own
+    // error carries the address.
+    client.release(failed || lost ? new Error('the admit holder ended') : undefined);
     // The pool put its own listener back on release.
     client.removeListener('error', onError);
   }

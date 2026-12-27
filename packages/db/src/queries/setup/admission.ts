@@ -91,28 +91,29 @@ export async function createAdmissionStanding(
   verifiedPrimaryEmail: string | null,
 ): Promise<'eligible' | 'expired' | 'none'> {
   if (verifiedPrimaryEmail === null) return 'none';
-  const [row] = await exec
-    .select({ eligible: sql<boolean>`${isEligibleCreateAdmission(verifiedPrimaryEmail)}` })
-    .from(schema.admissions)
-    .where(unusedCreateAdmissionFor(verifiedPrimaryEmail))
-    .limit(1);
-  if (!row) return 'none';
-  return row.eligible ? 'eligible' : 'expired';
+  return (await createAdmissionStandingAndEnd(exec, verifiedPrimaryEmail)).standing;
 }
 
 /**
- * **When this email's eligible create admission ends**, or `null` when none stands (the predicate
- * above). The admit core reads it to say until when an admission it found, or lost a race to, works
- * (the operator Admit screen plan, D2 and D5).
+ * The same standing, with the end date an eligible admission carries. The admit core reads it to say
+ * until when an admission it found, or lost a race to, works (the operator Admit screen plan, D2 and
+ * D5). ⚠️ **One statement on purpose:** a setup can consume the admission between two reads, and a
+ * date that came back missing from the second would read as "expired", which `--recover` replaces.
  */
-export async function eligibleCreateAdmissionExpiry(
+export async function createAdmissionStandingAndEnd(
   exec: Executor,
   email: string,
-): Promise<Date | null> {
+): Promise<{ standing: 'eligible'; expiresAt: Date } | { standing: 'expired' | 'none' }> {
   const [row] = await exec
-    .select({ expiresAt: schema.admissions.expiresAt })
+    .select({
+      eligible: sql<boolean>`${isEligibleCreateAdmission(email)}`,
+      expiresAt: schema.admissions.expiresAt,
+    })
     .from(schema.admissions)
-    .where(isEligibleCreateAdmission(email))
+    .where(unusedCreateAdmissionFor(email))
     .limit(1);
-  return row?.expiresAt ?? null;
+  if (!row) return { standing: 'none' };
+  return row.eligible
+    ? { standing: 'eligible', expiresAt: row.expiresAt }
+    : { standing: 'expired' };
 }

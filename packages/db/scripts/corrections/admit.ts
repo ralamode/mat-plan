@@ -29,7 +29,7 @@ import {
   PRODUCTION_DB_HOST_SHA256,
   productionHostDigest,
 } from './erasure-gates';
-import { CorrectionRefusal, driverErrorOf, redactedFields } from './redact';
+import { CorrectionRefusal, redactedFields } from './redact';
 import { note, summaryLine, type CorrectionLine } from './summary';
 
 /**
@@ -202,7 +202,7 @@ export function admitEmailOf(raw: string | undefined, mode: Mode): string {
   }
   if (mode === 'admit' && !isAdmittableEmail(email)) {
     throw new CorrectionRefusal(
-      `${ADMIT_EMAIL_ENV} has no dot in its domain, so it cannot be admitted; nothing done`,
+      `${ADMIT_EMAIL_ENV}'s domain needs a dot between two names, so it cannot be admitted; nothing done`,
     );
   }
   return email;

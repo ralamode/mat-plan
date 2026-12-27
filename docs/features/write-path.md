@@ -740,7 +740,9 @@ The shapes those lanes agree on, the fakes and the preview route are
     operator Admit screen's PR 1 ([plan](../plans/beta1-admit-screen.md) D1, D2), and the app's way to the
     same key is `src/admit/lock.ts`'s `withAdmitLockTx`: a **transaction** lock on a holder transaction kept
     open across the Clerk calls, the one transaction allowed to span them (`locks.ts`'s header says why).
-    The two locks exclude each other; `db:concurrency` proves both directions (mutation 1090).
+    The two locks exclude each other; `db:concurrency` proves both directions, with a patch
+    for each property the holder rests on: `1090` the lock is the holder's, `1091` so is the write, `1092`
+    it may not sit idle past a minute, `1093` no Clerk call starts once it is lost.
     ⚠️ **`uq_profiles_client_id` is GLOBAL and non-partial**, so a caller-chosen key collides across
     households by design — which makes `profileByClientId`'s `inHousehold` the only thing standing
     between household B and household A's row. **Without it, B's replay of A's key returns A's

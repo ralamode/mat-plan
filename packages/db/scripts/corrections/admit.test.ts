@@ -522,7 +522,7 @@ describe('the address and the modes', () => {
     const message = await refusal(
       deps({ env: { ...deps().env, email: 'parent@example' }, port: throwingPort }),
     );
-    expect(message).toContain('no dot in its domain');
+    expect(message).toContain('domain needs a dot between two names');
     expect(message).not.toContain('parent@example');
     expect(await rows()).toHaveLength(0);
   });
@@ -538,6 +538,20 @@ describe('the address and the modes', () => {
     ]);
     expect(await rows()).toHaveLength(0);
   });
+
+  it.each([ADMIT_FLAG.fresh, ADMIT_FLAG.recover])(
+    '%s still replaces an expired admission for an address with no dot in its domain',
+    async (flag) => {
+      const old = 'parent@example';
+      await admission(old, -1);
+      if (flag === ADMIT_FLAG.recover) {
+        clerk.accounts.push({ primaryEmail: old, primaryVerified: true, addresses: [old] });
+      }
+      await runAdmit(deps({ flags: [flag], env: { ...deps().env, email: old } }));
+      const [row] = await rows();
+      expect(row!.expiresAt.getTime()).toBeGreaterThan(Date.now());
+    },
+  );
 
   it('compares the address trimmed and lower-cased', async () => {
     await runAdmit(deps({ env: { ...deps().env, email: `  ${EMAIL.toUpperCase()} ` } }));
