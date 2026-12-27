@@ -634,11 +634,11 @@ only: a Gantt chart has no `style` line, so the label is the only highlight a re
 file's chart never carries a PR number. **Dates are forecasts, not commitments.** _Redrawn 2026-12-26_ from measured pace:
 
 - all lanes together merged about 16 PRs a day over the last two weeks (227 from Dec 11 to 24);
-- one migration can be unapplied on `main` at a time, and five were applied from Dec 10 to 21.
+- one migration can be unapplied on `main` at a time, and six were applied from Dec 10 to 26.
 
-⚠️ **The migrations are the chart's weakest forecast.** Chunk 1 has seven left (counting (h)–(i) and
-(l)–(m) as one each), chunk 7 has five, and G2's spec counts 15 to 17. The chart puts those 27 to 29
-into about three weeks, against five since Dec 10. If that pace doesn't rise, S1 to S7 and the
+⚠️ **The migrations are the chart's weakest forecast.** Chunk 1 has six left (counting (h)–(i) and
+(l)–(m) as one each), chunk 7 has five, and G2's spec counts 15 to 17. The chart puts those 26 to 28
+into about three weeks, against six since Dec 10. If that pace doesn't rise, S1 to S7 and the
 widening slip.
 
 **Who edits the chart** (so that it is not a file every lane edits, `parallel-work.md` gate 6):
@@ -729,7 +729,7 @@ gantt
   Chunk 2w - dated weekdays (slice 3)                  :crit,   w2k, after rtn, 1d
   Chunk 2w - Move day works (slice 3)                  :        w2d, after w2k w2r, 1d
   Chunk 2w - extras, and edited sets marked (slice 4)  :        w2x, after rtn, 2d
-  Chunk 1 - migration (e)                              :crit, active, me, 2026-12-25, 2d
+  Chunk 1 - migration (e)                              :done,   me, 2026-12-26, 1d
   Chunk 2w - the starter goes live (slice 5)           :        w2s, after me d5, 1d
   Chunk 1 - migrations (f) to (i)                      :crit,   m1f, after w2k me, 3d
   Chunk 2w - Change days (slice 3)                     :crit,   w2c, after m1f w2d w2x, 1d
@@ -786,10 +786,9 @@ gantt
   names a bar above it. Chunk 0's are its plan's table (§ The PRs), edge for edge.
 - **A `done` bar carries the date its work merged,** so it no longer moves with the bars before it.
 - **The migration queue is one serial queue.** Its order is (a), (d), (b), (c), then the 13+ tick's
-  migration (`a13m`, [plan](../plans/beta1-audience-13-plus-statement.md)), all applied, then (e),
-  then (f) to (m), then chunk 7. (e) was held for the alignment until 2026-12-25, when the maintainer
-  released it. It is built, and the maintainer merges it on Dec 26, or else on Dec 28.
-  Nothing else merges on the day it does. (f) to (i) also come after the writer that dates weekdays, and Change days
+  migration (`a13m`, [plan](../plans/beta1-audience-13-plus-statement.md)), then (e),
+  all applied, then (f) to (m), then chunk 7. (e) was held for the alignment until 2026-12-25, when the
+  maintainer released it, and was applied on Dec 26. (f) to (i) also come after the writer that dates weekdays, and Change days
   comes after them, so they are drawn apart from (j) and (k), which wait for every writer. G2's
   migrations join the same queue; the chart can't draw one queue shared by two sections.
 - **"Signing in with an invite creates a household" is slice 2.** The writer, the 13+ tick and the
@@ -808,14 +807,14 @@ gantt
   and what named it names (j) and (k).
 - **Two open PRs hold the way to the invite, and each waits for the maintainer.**
   - `JOIN-1`'s return to Settings after signing in (`rtn`) waits for three sign-in checks, which have no
-    date. `main` is held for migration (e) on Dec 26, so this is drawn a day later than before. The PR that
+    date. `main` was held for migration (e) on Dec 26, so this is drawn a day later than before. The PR that
     dates weekdays, Move day, the extras and the e2e admission seam all edit files it changes, so they start
     after it. So do `create-household` refusing and the join.
   - The library's fixes (`cat1`) wait for a rehearsal against a copy of the database. `create-household` refusing
     waits for that too, and so do the catalog's retype and load classes (chunk 8's 8.3 and 8.4).
 - **The writer bars are drawn at their earliest, by [chunk 2w's plan](../plans/beta1-g1-chunk-2w-writers.md#decisions)'s
   "Waits for" column.** The extras wait for no other writer, so they are no longer drawn behind Move day, and the
-  starter waits only for migration (e). The reads that show a move are on `main`; nothing shows on screen until
+  starter waited only for migration (e), which is applied. The reads that show a move are on `main`; nothing shows on screen until
   Move day stores one. Change days still comes after the extras (the plan's D3). They share one
   builder's queue, so where bars overlap, the later ones slip.
 - **The lane bars are [§ Lanes for Beta 1](#lanes-for-beta-1-vertical-slicing)'s.** L, P and O stay. L's and P's screens
