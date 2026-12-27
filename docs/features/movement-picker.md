@@ -217,11 +217,12 @@ path and **creating** the deliberate one.
       "How to" beside it, and a thumb aimed at the box never lands on it; no `aria-current`;
     - a tap toggles and the sheet stays open; Enter selects the one unambiguous match (never
       deselects, never creates) and clears the search;
-    - **a held Enter is one press** (`ignoreHeldEnter`, in both modes where the control exists): a browser clicks a focused button
-      again at every repeat, so a multi row would tick and untick, and a button that has just been
-      given focus would undo the press that moved it there. It is on the multi row, "How to" (Hide
-      and Try again focus it), the create button (the caller's Cancel focuses it), the group
-      headings and Filters. A new button here that toggles, or that receives focus, takes it too;
+    - **a held Enter is one press** (`ignoreHeldEnter`, `movement-filter-panel.tsx`; in both modes
+      where the control exists): a browser clicks a focused button again at every repeat, so a multi
+      row would tick and untick, and a button that has just been given focus would undo the press
+      that moved it there. It is on the multi row, "How to" (Hide and Try again focus it), the create
+      button (the caller's Cancel focuses it), the group headings, Filters and the panel's "Show all
+      equipment". A new button here that toggles, or that receives focus, takes it too;
     - "create" is the caller's: the button sits at the TOP of the body (with the keyboard up, the
       footer is about 110 rows down), is withheld when the text already names a movement (invariants 4 and 13),
       and hands the typed text to `onCreate`. The component still never writes (invariant 2). `createDescribedBy` ties the button to a line of the caller's as well (FAM-1 7b-ii: the builder's household-full line, whose words also replace the no-match hint at the cap);

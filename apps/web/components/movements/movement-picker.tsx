@@ -25,7 +25,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -58,6 +57,7 @@ import { Button } from '@/components/ui/button';
 import {
   FilterPanelBody,
   FilterPanelFooter,
+  ignoreHeldEnter,
   type FilterChange,
 } from '@/components/movements/movement-filter-panel';
 import { SHEET_COPY, Sheet, sheetStatusId } from '@/components/ui/sheet';
@@ -233,16 +233,6 @@ export function listedAs(
 
 /** A row, plus the single tag it earns. One tag per row, by precedence (panel 2 · 5). */
 type Row = { option: MovementOptionDTO; tag: string | null };
-
-/**
- * A held Enter is one press: a browser clicks a focused button again at every repeat, so a row would
- * tick and untick, and a button that just received focus would undo the press that moved it there.
- * Space needs nothing (it clicks on release). `holdRepeat`'s check, written out: the query-privacy
- * test allows this file no import from `components/weights-check/`.
- */
-function ignoreHeldEnter(event: KeyboardEvent<HTMLButtonElement>) {
-  if (event.repeat && event.key === 'Enter') event.preventDefault();
-}
 
 /** How a row behaves: a pick (single), or a checkbox (multi); both may carry "How to". */
 type RowMode = { howTo: HowToControl | null } & (
