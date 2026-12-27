@@ -29,6 +29,7 @@ import {
   bodyweightSection,
   changeWeight,
   escapeRegExp,
+  farNoteName,
   isoDaysAgo,
   lifeSection,
   logBodyweight,
@@ -37,6 +38,7 @@ import {
   openCollapsed,
   practiceChange,
   shownWeight,
+  tenth,
 } from './steps';
 
 /**
@@ -576,25 +578,6 @@ function gainSince(value: string, before: string, beforeDay: string): string {
     WEIGH_IN_COPY.more(amount),
   );
 }
-
-/**
- * The far weigh-in note's name (L13): `value` set against `reference`, the weigh-in logged on
- * `when` (as `noteWhen` says it). The difference is unsigned and to a tenth, as the note words it;
- * built from the copy and the numbers, never from the app's `judgeWeighIn`, like `gainSince`.
- */
-function farNoteName(value: string, reference: string, when: string): string {
-  return WEIGH_IN_COPY.checkNumber(
-    shownWeight(value),
-    formatValueUnit(tenth(Math.abs(Number(value) - Number(reference))), DEFAULT_BODYWEIGHT_UNIT),
-    WEIGH_IN_COPY.refDay(when, shownWeight(reference)),
-  );
-}
-
-/**
- * A difference to a tenth, as the change line and the far note show it: in whole thousandths (a
- * weight's three places), a half away from zero. Written here, never imported from the app.
- */
-const tenth = (n: number) => (Math.sign(n) * Math.round(Math.abs(Math.round(n * 1000)) / 100)) / 10;
 
 /** The ✓'s announcement (A-05): the weight logged, then its change line. */
 const announcedLog = (value: string, line: string) =>
