@@ -20,6 +20,7 @@ import { foldStrengthMonth, strengthMonthRows } from '../../src/queries/export-m
 import { resolvePrescribed } from '../../src/queries/export-prescribed';
 import { addExtra, removeExtra, restoreExtra } from '../../src/writers/day/extras';
 import { clearDay } from '../../src/writers/hide';
+import { insertMovementOwnedBy } from '../../src/writers/ownership';
 import {
   expectOk,
   PROGRAM_ROW_FIXTURE_DAY as DAY,
@@ -307,16 +308,12 @@ async function verifyAddRefusals(): Promise<void> {
     );
     // 4 — the item: none, another household's own, a hidden one (plan D9).
     refused(await f.add({ itemPublicId: newId() }), ROW_REFUSAL.not_found, '2w8 2: no such item');
-    const [foreign] = await tx
-      .insert(schema.movements)
-      .values({
-        publicId: newId(),
-        slug: 'verify-2w8-foreign',
-        name: 'Foreign',
-        householdId: f.F_SCOPE.householdId,
-        trackingType: TRACKING_TYPE.reps,
-      })
-      .returning({ publicId: schema.movements.publicId });
+    const foreign = { publicId: newId(), slug: 'verify-2w8-foreign', name: 'Foreign' };
+    await insertMovementOwnedBy(asTx(tx), f.F_SCOPE, {
+      ...foreign,
+      isBodyweight: false,
+      trackingType: TRACKING_TYPE.reps,
+    });
     refused(
       await f.add({ itemPublicId: foreign.publicId, sets: 3, amount: 10 }),
       ROW_REFUSAL.not_found,

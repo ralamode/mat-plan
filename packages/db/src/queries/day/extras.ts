@@ -1,6 +1,5 @@
 import {
-  MAX_REPS_PER_SET,
-  MAX_STORABLE_QUANTITY,
+  extraAmountFits,
   type QuantitySlot,
   TRACKING_TYPE,
   TRACKING_TYPE_FIELDS,
@@ -139,8 +138,8 @@ export type ExtraSetRow = {
  * find it where a ✓ puts it. A `duration` extra is in `sec`, not the `min` a program row logs in
  * (`dayExtraSchema`'s table): the quantity carries its unit, so nothing reads one as the other.
  *
- * Nothing sent is a plain ✓ on any type: one set with no number. `amount` is above 0 and at most
- * `MAX_STORABLE_QUANTITY` (the schema's); a quantity in the item's own unit needs the item to have
+ * Which numbers a type takes is `extraAmountFits` (`packages/shared`), the rule the day fake and the
+ * form read too. Nothing sent is a plain ✓ on any type: one set with no number. A quantity in the item's own unit needs the item to have
  * one (`movements.unit_default`), or there is no unit to store it in.
  */
 export function extraSetRows(
@@ -149,30 +148,23 @@ export function extraSetRows(
 ): ExtraSetRow[] | null {
   if (sent.sets === undefined || sent.amount === undefined) return [{ quantities: [] }];
   const { sets, amount } = sent;
-  if (!(amount > 0) || amount > MAX_STORABLE_QUANTITY) return null;
+  if (!extraAmountFits(item.trackingType, sets, amount)) return null;
   const each = (row: ExtraSetRow) => Array.from({ length: sets }, () => row);
   // In the type's own slot (`TRACKING_TYPE_FIELDS`: a distance's is `distance`), as a ✓ stores it.
   const slot = TRACKING_TYPE_FIELDS[item.trackingType].slot;
   const quantity = (unit: Unit | null) =>
-    unit === null || slot === null ? null : { quantities: [{ slot, unit, value: amount }] };
+    unit === null || slot === null ? null : each({ quantities: [{ slot, unit, value: amount }] });
   switch (item.trackingType) {
     case TRACKING_TYPE.check:
       return null;
     case TRACKING_TYPE.reps:
     case TRACKING_TYPE.weight_reps:
-      if (!Number.isInteger(amount) || amount > MAX_REPS_PER_SET) return null;
       return each({ reps: amount, quantities: [] });
     case TRACKING_TYPE.time_sets:
-      return each(quantity('sec')!);
-    case TRACKING_TYPE.distance: {
-      const row = quantity(item.unit);
-      return row && each(row);
-    }
     case TRACKING_TYPE.duration:
-      return sets === 1 ? [quantity('sec')!] : null;
-    case TRACKING_TYPE.count: {
-      const row = quantity(item.unit);
-      return sets === 1 && Number.isInteger(amount) && row ? [row] : null;
-    }
+      return quantity('sec');
+    case TRACKING_TYPE.distance:
+    case TRACKING_TYPE.count:
+      return quantity(item.unit);
   }
 }

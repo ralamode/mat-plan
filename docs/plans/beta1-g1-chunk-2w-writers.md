@@ -538,6 +538,12 @@ L's extras (#1023) go live. D9's check on `itemPublicId`. The per-type table (ow
 export includes an extra (L11), proved by a test on the export path. Inventory: extras (O4). (j) opens
 once it has merged and (h)–(i) is applied (c1 `:185`).
 
+_Split into two PRs (board, 2026-12-27)._ The first holds the writer, the read, the proofs, the DAL
+and the three actions, unwired: no page passes them, so no control shows. The second wires
+`dayActions`, adds the picker's read and the browser tests, and records its change to D2. The rule
+for what each type takes (`extraAmountFits`) is one function in `packages/shared`, used by the
+writer, the details sheet and the preview fake.
+
 ### 2w9 · Each athlete trains on their own days (P1, Change days)
 
 | File                                                                       | Change                                                                                                                                                                                                       |

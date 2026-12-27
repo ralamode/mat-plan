@@ -1009,6 +1009,12 @@ newly named ones is exported except `sessions.workout_name`, an entry's and a se
 the strength log renders as a skipped or failed set), and an entry's activity, metric and unit in the
 check-ins file; the rest come only with the full copy on request, as the notice says. ✅ **The notice says so since 2026-12-01:** its "Technical bits" names the time each thing was saved, last changed and hidden _(the maintainer approved it)_.
 
+**Extras** (Beta 1 G1 chunk 2w 2w8): an exercise done outside the program is an ordinary `entries`
+row with its `entry_sets` and `entry_set_quantities`, holding no program item and no session. No new
+column, reader or recipient: it is read on the athlete's own day, erased with the athlete, and
+exported in the month's strength log with no workout name. Removing one hides it, as an un-tick does.
+Written by nothing until the second PR of 2w8 puts the control on the day page.
+
 ### 1b. Reference data (no personal content)
 
 `units` · `equipment` · `muscles` · `quantity_slots` · `activity_type_categories` · `activity_types` ·

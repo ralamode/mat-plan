@@ -1,5 +1,6 @@
 import { addExtraSchema } from '@mat-plan/shared/program/writes';
 import {
+  MAX_REPS_PER_SET,
   MAX_SETS_PER_MOVEMENT,
   MAX_STORABLE_QUANTITY,
   TRACKING_TYPE,
@@ -65,6 +66,18 @@ describe('readExtra', () => {
     expect(readExtra(TRACKING_TYPE.count, 'count', text('', '2.5'))).toMatchObject({
       errors: { amount: EXTRA_COPY.err.howMany },
     });
+  });
+
+  it('refuses reps past the most one set may log, which the writer answers bad_value', () => {
+    for (const type of [TRACKING_TYPE.reps, TRACKING_TYPE.weight_reps]) {
+      expect(readExtra(type, null, text('3', String(MAX_REPS_PER_SET)))).toMatchObject({
+        ok: true,
+      });
+      expect(readExtra(type, null, text('3', String(MAX_REPS_PER_SET + 1)))).toEqual({
+        ok: false,
+        errors: { amount: EXTRA_COPY.err.reps },
+      });
+    }
   });
 
   it('a duration or a count is one value, sent with one set', () => {

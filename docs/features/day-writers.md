@@ -5,6 +5,8 @@ owns:
   - packages/db/src/queries/day/
   - packages/db/scripts/verify/day.ts
   - packages/db/scripts/verify/day-plan.ts
+  # Beta 1 G1 chunk 2w 2w8: the extras' writes and read.
+  - packages/db/scripts/verify/extras.ts
   # Beta 1 G1 chunk 2w 2w5: a world's moves and weekday periods as rows, for both pages' proofs.
   - packages/db/scripts/verify/move-facts.ts
   # Beta 1 chunk 0 PR 11: the day's DAL, its row actions and the reads test, from day-page.md (F16).
@@ -335,8 +337,8 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
     bodyweight, practice and a row agree. The page reads today too, from the same zone, to resolve
     the day it renders and hand it to `getDayPlan`.
 34. 🔴 **A writer that copies `movements.name` onto an entry reads the movement row `FOR KEY SHARE`
-    first, before any entry lock; today that writer is `logRow` alone, and Change never locks the
-    movement.** A rename (the runbook's "A typed item's name, replaced on its logs (Q12)" Apply, and PRIV-3 3c-iii's script,
+    first, before any entry lock; today those writers are `logRow` and
+    `addExtra`, and Change never locks the movement.** A rename (the runbook's "A typed item's name, replaced on its logs (Q12)" Apply, and PRIV-3 3c-iii's script,
     [plan](../plans/priv-3-guarded-deletion.md) R3c-4) locks the row `FOR UPDATE`, then rewrites
     `entries.movement_name`. `logRow` passes `rowItem` `lockMovement: 'key share'`, so step 6's read
     takes the lock in the same statement: a ✓ already past step 6 commits first and is renamed with
@@ -354,10 +356,10 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
       household erasure's `LOCK_ORDER`: one more route to the `40P01` that erasure already accepts
       (one side aborts; an aborted erasure re-runs from its dry run). The row writers set no
       `lock_timeout`, so a ✓ waits as long as the rename holds the row.
-    - **A new writer of `movement_name`** (the planned extras writer, if an extra's entry carries the
-      name) takes the same lock before its entry lock, and joins the proof:
-      `verifyLogLocksTheMovement` fails when any file under `writers/` but `log-row.ts` names
-      `movementName`.
+    - **`addExtra`** reads the item, its name included, in the one statement that takes the lock, and
+      takes no entry lock (mutation 1076). **A new writer of `movement_name`** takes the same lock
+      before its entry lock, and joins the proof: `verifyLogLocksTheMovement` fails when any file
+      under `writers/` but `log-row.ts` and `extras.ts` names `movementName`.
     - **The proof:** with `session_replication_role = replica` (every foreign-key check on
       `movements` takes the same table lock and would hide a missing one), `rowItem` unlocked takes no
       lock, a ✓ and `rowItem` locked do; the source pins the one `.for(` in `row-steps.ts`, the

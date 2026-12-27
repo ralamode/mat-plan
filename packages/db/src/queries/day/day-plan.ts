@@ -158,14 +158,18 @@ export async function resolveDayPlan(
   const itemsOf = async (
     slots: readonly DueSlot[],
     logged: readonly LoggedRow[],
-    extras: readonly ExtraRow[],
+    extrasRead: Promise<readonly ExtraRow[]>,
   ) => {
     const scheduledIds = new Set(slots.map((s) => s.workoutId));
     const liveWorkoutIds = new Set([
       ...scheduledIds,
       ...logged.filter((r) => r.workoutId !== null && r.workoutLive).map((r) => r.workoutId!),
     ]);
-    const prescriptions = await livePrescriptions(exec, [...liveWorkoutIds]);
+    // The prescriptions do not wait for the extras: only the movement read needs both.
+    const [prescriptions, extraRows] = await Promise.all([
+      livePrescriptions(exec, [...liveWorkoutIds]),
+      extrasRead,
+    ]);
 
     // E2: one movement read, under `movementIsAvailableTo`, for the live items and the logged rows.
     const movements = await availableMovements(
@@ -175,11 +179,11 @@ export async function resolveDayPlan(
         ...prescriptions.map((p) => p.movementId),
         ...logged.flatMap((r) => (r.movementId === null ? [] : [r.movementId])),
         // Beta 1 G1 2w8: the day's extras, through the same read (E2), so one not available is dropped.
-        ...extras.map((x) => x.movementId),
+        ...extraRows.map((x) => x.movementId),
       ],
       supervisionBySlug(args.catalog),
     );
-    return { prescriptions, movements };
+    return { prescriptions, movements, extraRows };
   };
 
   // ── The reads after the athlete: two branches, started together (PERF-3 PR 4) ──────────────────
@@ -197,22 +201,23 @@ export async function resolveDayPlan(
   const heldRead = writable
     ? heldEntriesOnDay(exec, profile.id, day)
     : Promise.resolve(new Map<string, number>());
-  // Beta 1 G1 2w8: the day's live extras, beside the live anchor; their movements ride `itemsOf`'s
-  // one movement read.
+  // Beta 1 G1 2w8: the day's live extras start beside the anchors and are read by the time the
+  // prescriptions are, so they add no round trip; their movements ride `itemsOf`'s one movement read.
+  // In the outer `Promise.all` too, so a failure is observed whichever read fails first.
   const extrasRead = readExtras(exec, { profileId: profile.id, day, live: true });
   const [anchors, { stored, held }] = await Promise.all([
-    Promise.all([liveAnchor(exec, scope, profile.id, { day, today }), loggedRead, extrasRead]).then(
-      async ([live, logged, extraRows]) => ({
+    Promise.all([liveAnchor(exec, scope, profile.id, { day, today }), loggedRead]).then(
+      async ([live, logged]) => ({
         ...live,
         logged,
-        extraRows,
-        ...(await itemsOf(live.slots, logged, extraRows)),
+        ...(await itemsOf(live.slots, logged, extrasRead)),
       }),
     ),
     Promise.all([loggedRead, heldRead]).then(async ([logged, held]) => ({
       held,
       stored: await readStoredRows(exec, [...logged.map((r) => r.id), ...held.values()]),
     })),
+    extrasRead,
   ]);
   const { assignments, current, onDay, slots, keys, logged, extraRows, prescriptions, movements } =
     anchors;

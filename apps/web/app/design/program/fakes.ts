@@ -38,7 +38,7 @@ import {
   weekRepeatsAWorkout,
   ON_PROGRAM,
   showsOnlyLogged,
-  TRACKING_TYPE,
+  extraAmountFits,
   type DayActions,
   type DayExtra,
   type DayItem,
@@ -760,18 +760,11 @@ const extraDone = (extra: DayExtra, hiddenAt?: string): ExtraResult => {
 };
 
 /**
- * Whether an extra's amount is one its item's type takes (`dayExtraSchema`'s table): none on a
- * `check`, a whole number of reps or a count, and one value (`sets: 1`) for a `duration` or a `count`.
+ * Whether an extra's amount is one its item's type takes: the shared rule, so the fake refuses what
+ * the writer refuses. `addExtraSchema` sends `sets` with every `amount`.
  */
 function amountFits(type: TrackingType, sets: number | undefined, amount: number) {
-  if (type === TRACKING_TYPE.check) return false;
-  const single = type === TRACKING_TYPE.duration || type === TRACKING_TYPE.count;
-  if (single && sets !== 1) return false;
-  const whole =
-    type === TRACKING_TYPE.reps ||
-    type === TRACKING_TYPE.weight_reps ||
-    type === TRACKING_TYPE.count;
-  return !whole || Number.isInteger(amount);
+  return sets !== undefined && extraAmountFits(type, sets, amount);
 }
 
 /** What the program builder's screens read, held by the fake between calls. */

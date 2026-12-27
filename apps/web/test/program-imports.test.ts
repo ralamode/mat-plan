@@ -159,6 +159,10 @@ const OVERRIDES: Record<string, readonly string[]> = {
   resolveDayPlan: [DAY_DAL],
   logRow: [DAY_DAL],
   untickRow: [DAY_DAL],
+  // The extras writes (chunk 2w 2w8).
+  addExtra: [DAY_DAL],
+  removeExtra: [DAY_DAL],
+  restoreExtra: [DAY_DAL],
   retickRow: [DAY_DAL],
   amendRow: [DAY_DAL],
   prescriptionLiveIn: [DAY_DAL],
@@ -572,11 +576,15 @@ const DB_IMPORTERS: Record<string, Record<string, string>> = {
   'packages/db/src/queries/live-sets.ts': {
     [DB_INDEX]: 're-export',
     'packages/db/src/queries/day/stored-row-values.ts': 'static',
+    // An extra's stored sets (chunk 2w 2w8).
+    'packages/db/src/queries/day/extras.ts': 'static',
   },
   // logRow, untickRow, retickRow, amendRow: the day writers' barrel, then the entry.
   'packages/db/src/writers/day/amend-row.ts': {
     'packages/db/src/writers/day/index.ts': 're-export',
   },
+  // addExtra, removeExtra, restoreExtra (chunk 2w 2w8).
+  'packages/db/src/writers/day/extras.ts': { 'packages/db/src/writers/day/index.ts': 're-export' },
   'packages/db/src/writers/day/log-row.ts': { 'packages/db/src/writers/day/index.ts': 're-export' },
   'packages/db/src/writers/day/index.ts': { [DB_INDEX]: 'star' },
   // The ownership helpers: the entry, and lane P's writers and reads, which compose them; the day

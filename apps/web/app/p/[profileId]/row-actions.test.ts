@@ -49,6 +49,9 @@ vi.mock('@/lib/dal/day/day', () => ({
   untickDayRow: vi.fn(async () => ({ ...LOGGED, hiddenAt: HIDDEN_AT })),
   retickDayRow: vi.fn(async () => LOGGED),
   amendDayRow: vi.fn(async () => LOGGED),
+  addDayExtra: vi.fn(async () => EXTRA),
+  removeDayExtra: vi.fn(async () => ({ ...EXTRA, hiddenAt: HIDDEN_AT })),
+  restoreDayExtra: vi.fn(async () => EXTRA),
 }));
 // Program order (15c): the program DAL, and the one rule that revalidates after an assignment change.
 vi.mock('@/lib/dal/program/writes', () => ({
@@ -59,7 +62,15 @@ vi.mock('@/lib/dal/program/revalidate', () => ({ refreshAssignment: vi.fn() }));
 import { refresh, revalidatePath } from 'next/cache';
 
 import { getActiveLocalDay } from '@/lib/active-timezone';
-import { amendDayRow, logDayRow, retickDayRow, untickDayRow } from '@/lib/dal/day/day';
+import {
+  addDayExtra,
+  amendDayRow,
+  logDayRow,
+  removeDayExtra,
+  restoreDayExtra,
+  retickDayRow,
+  untickDayRow,
+} from '@/lib/dal/day/day';
 import { getProfileByPublicId } from '@/lib/dal/profiles';
 import { refreshAssignment } from '@/lib/dal/program/revalidate';
 import { reorderHouseholdPrograms } from '@/lib/dal/program/writes';
@@ -68,9 +79,12 @@ import { checkMutationLimit, ROW_WRITE_RATE_LIMIT } from '@/lib/rate-limit';
 import { describeActionMatrices, writer } from '@/test/action-matrix';
 
 import {
+  addExtraAction,
   amendRowAction,
   logRowAction,
+  removeExtraAction,
   reorderProgramsAction,
+  restoreExtraAction,
   retickRowAction,
   untickRowAction,
 } from './row-actions';
@@ -88,6 +102,7 @@ const TODAY = '2031-03-04';
 // The row's day differs from today, so an action that passed `day` as `today` is caught.
 const YESTERDAY = '2031-03-03';
 const LOGGED = { ok: true, entryPublicId: ENTRY_ID, values: { reps: 5, quantities: [] } } as const;
+const EXTRA = { ok: true, entryPublicId: ENTRY_ID, sets: 3, amount: 10, unit: null } as const;
 // `LOGGED` as a writer's replay answer: the same row, with a mutable `quantities` the writer's type takes.
 const LOGGED_AGAIN = { ...LOGGED, values: { ...LOGGED.values, quantities: [] } };
 
@@ -113,6 +128,20 @@ const amendInput = () => ({
   values: { reps: 6, quantities: [] },
 });
 
+const addExtraInput = () => ({
+  clientId: '019826b4-0000-7000-8000-0000000000c2',
+  profilePublicId: PROFILE_ID,
+  day: YESTERDAY,
+  itemPublicId: '019826b4-0000-7000-8000-0000000000a3',
+  sets: 3,
+  amount: 10,
+});
+// Remove and its Undo send the same four fields (`removeExtraSchema`, `restoreExtraSchema`).
+const extraIdInput = () => ({
+  ...untickInput(),
+  clientId: '019826b4-0000-7000-8000-0000000000c3',
+});
+
 const PROGRAM_A = '019826b4-0000-7000-8000-0000000000a1';
 const PROGRAM_B = '019826b4-0000-7000-8000-0000000000a2';
 const orderInput = () => ({
@@ -125,16 +154,26 @@ const ROW_NOT_FOUND = { ok: false, reason: ROW_REFUSAL.not_found } as const;
 
 beforeEach(() => vi.clearAllMocks());
 
-/** The five actions are the contract's members: each accepts the member's input and answers it. */
+/** The eight actions are the contract's members: each accepts the member's input and answers it. */
 ({
   logRow: logRowAction,
   untickRow: untickRowAction,
   retickRow: retickRowAction,
   amendRow: amendRowAction,
   reorderPrograms: reorderProgramsAction,
+  addExtra: addExtraAction,
+  removeExtra: removeExtraAction,
+  restoreExtra: restoreExtraAction,
 }) satisfies Pick<
   DayActions,
-  'logRow' | 'untickRow' | 'retickRow' | 'amendRow' | 'reorderPrograms'
+  | 'logRow'
+  | 'untickRow'
+  | 'retickRow'
+  | 'amendRow'
+  | 'reorderPrograms'
+  | 'addExtra'
+  | 'removeExtra'
+  | 'restoreExtra'
 >;
 
 /**
@@ -142,7 +181,7 @@ beforeEach(() => vi.clearAllMocks());
  * under the ROW limit (each binding declares it, compared by identity), and a household scope miss,
  * answered byte for byte as the unauthenticated refusal, with nothing refreshed.
  *
- * ⚠️ **All five are household-addressed since PERF-3 2a** (`row-actions.registry.ts`). The four row
+ * ⚠️ **All eight are household-addressed**, the row writes since PERF-3 2a (`row-actions.registry.ts`). The four row
  * writes were profile-addressed, and the matrix's wrong-household rows mocked
  * `getProfileByPublicId` to `null`; the action no longer calls it, so those rows moved: the
  * household matrix drives each row write's DAL to `not_found` (its `scopeMiss`), the foreign-athlete
@@ -204,6 +243,42 @@ describeActionMatrices({
       limit: ROW_WRITE_RATE_LIMIT,
       scopeMiss: () => vi.mocked(amendDayRow).mockResolvedValueOnce(ROW_NOT_FOUND),
     },
+    addExtraAction: {
+      fn: addExtraAction,
+      // A replay answers as the first call did (`writers/day/extras.ts`).
+      writers: [writer(addDayExtra, EXTRA)],
+      invalid: {
+        key: 'profilePublicId',
+        value: 'x',
+        answer: { ok: false, reason: ROW_REFUSAL.bad_value },
+      },
+      limit: ROW_WRITE_RATE_LIMIT,
+      scopeMiss: () => vi.mocked(addDayExtra).mockResolvedValueOnce(ROW_NOT_FOUND),
+    },
+    removeExtraAction: {
+      fn: removeExtraAction,
+      // A replay answers as the first call did (`writers/day/extras.ts`).
+      writers: [writer(removeDayExtra, { ...EXTRA, hiddenAt: HIDDEN_AT })],
+      invalid: {
+        key: 'profilePublicId',
+        value: 'x',
+        answer: { ok: false, reason: ROW_REFUSAL.bad_value },
+      },
+      limit: ROW_WRITE_RATE_LIMIT,
+      scopeMiss: () => vi.mocked(removeDayExtra).mockResolvedValueOnce(ROW_NOT_FOUND),
+    },
+    restoreExtraAction: {
+      fn: restoreExtraAction,
+      // A replay answers as the first call did (`writers/day/extras.ts`).
+      writers: [writer(restoreDayExtra, EXTRA)],
+      invalid: {
+        key: 'profilePublicId',
+        value: 'x',
+        answer: { ok: false, reason: ROW_REFUSAL.bad_value },
+      },
+      limit: ROW_WRITE_RATE_LIMIT,
+      scopeMiss: () => vi.mocked(restoreDayExtra).mockResolvedValueOnce(ROW_NOT_FOUND),
+    },
     // Household-addressed, under the DEFAULT limiter (no `limit`): a reorder is not a row write.
     reorderProgramsAction: {
       fn: reorderProgramsAction,
@@ -217,6 +292,9 @@ describeActionMatrices({
     untickRowAction: untickInput,
     retickRowAction: retickInput,
     amendRowAction: amendInput,
+    addExtraAction: addExtraInput,
+    removeExtraAction: extraIdInput,
+    restoreExtraAction: extraIdInput,
     reorderProgramsAction: orderInput,
   },
 });
@@ -389,6 +467,82 @@ describe('the row actions (FAM-1 12b)', () => {
     });
     expect(refresh).not.toHaveBeenCalled();
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * The three extras writes (Beta 1 G1 chunk 2w 2w8): beside the shared matrices, what those cannot
+ * express. What the writer decides (the item, the amount by type, the day, the program) is
+ * `db:verify`'s (`packages/db/scripts/verify/extras.ts`).
+ */
+describe('the extras actions (Beta 1 K9)', () => {
+  const EXTRAS = [
+    ['add', addExtraAction, addDayExtra, addExtraInput, EXTRA],
+    ['remove', removeExtraAction, removeDayExtra, extraIdInput, { ...EXTRA, hiddenAt: HIDDEN_AT }],
+    ['restore', restoreExtraAction, restoreDayExtra, extraIdInput, EXTRA],
+  ] as const;
+
+  it.each([
+    ['sets with no amount', () => addExtraAction({ ...addExtraInput(), amount: undefined })],
+    ['an amount with no sets', () => addExtraAction({ ...addExtraInput(), sets: undefined })],
+    ['an amount of 0', () => addExtraAction({ ...addExtraInput(), amount: 0 })],
+    ['no client id', () => addExtraAction({ ...addExtraInput(), clientId: undefined })],
+    ['a day that is not a day', () => addExtraAction({ ...addExtraInput(), day: '2031-13-40' })],
+    ['a remove with no client id', () => removeExtraAction(untickInput())],
+    ['a restore with no client id', () => restoreExtraAction(untickInput())],
+    ['not an object at all', () => addExtraAction('a string')],
+  ])('%s is bad_value, and nothing is read or written', async (_label, call) => {
+    expect(await call()).toEqual({ ok: false, reason: ROW_REFUSAL.bad_value });
+    for (const [, , dal] of EXTRAS) expect(dal).not.toHaveBeenCalled();
+    expect(getActiveLocalDay).not.toHaveBeenCalled();
+    expect(refresh).not.toHaveBeenCalled();
+  });
+
+  it.each(EXTRAS)(
+    '%s: hands the DAL the parsed input and the zone’s today, answers field by field, and refreshes once',
+    async (_label, action, dal, input, answer) => {
+      vi.mocked(dal).mockResolvedValueOnce({ ...answer, name: 'never sent' } as never);
+      // An origin or a load the client sends is not the contract's: dropped, never passed on.
+      const sent = { ...input(), origins: { reps: VALUE_ORIGIN.copied }, weight: 100 };
+      expect(await action(sent)).toEqual(answer);
+      expect(vi.mocked(dal).mock.calls).toEqual([[input(), TODAY]]);
+      expect(getProfileByPublicId).not.toHaveBeenCalled();
+      expect(refresh).toHaveBeenCalledTimes(1);
+      expect(revalidatePath).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(EXTRAS)(
+    '🔴 %s for another household’s athlete: the DAL’s not_found passes through with no-session bytes, nothing refreshed',
+    async (_label, action, dal, input) => {
+      const FOREIGN_ATHLETE = '019826b4-0000-7000-8000-0000000000f1';
+      vi.mocked(dal).mockResolvedValueOnce(ROW_NOT_FOUND);
+      const foreign = await action({ ...input(), profilePublicId: FOREIGN_ATHLETE });
+      expect(vi.mocked(dal).mock.calls[0]![0]).toEqual({
+        ...input(),
+        profilePublicId: FOREIGN_ATHLETE,
+      });
+      vi.mocked(sessionUserOrNull).mockResolvedValueOnce(null);
+      const noSession = await action(input());
+      expect(JSON.stringify(foreign)).toBe(JSON.stringify(noSession));
+      vi.mocked(checkMutationLimit).mockResolvedValueOnce({ allowed: false, reason: 'limited' });
+      expect(await action(input())).toEqual({ ok: false, reason: ROW_REFUSAL.retry });
+      expect(dal).toHaveBeenCalledTimes(1);
+      expect(refresh).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    ROW_REFUSAL.closed_day,
+    ROW_REFUSAL.not_scheduled,
+    ROW_REFUSAL.bad_value,
+    ROW_REFUSAL.slot_taken,
+  ])('the writer’s %s reaches the screen as it is, with nothing refreshed', async (reason) => {
+    for (const [, action, dal, input] of EXTRAS) {
+      vi.mocked(dal).mockResolvedValueOnce({ ok: false, reason });
+      expect(await action(input())).toEqual({ ok: false, reason });
+    }
+    expect(refresh).not.toHaveBeenCalled();
   });
 });
 

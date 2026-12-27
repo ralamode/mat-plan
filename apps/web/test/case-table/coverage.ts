@@ -45,6 +45,9 @@ export const WITHOUT_A_CASE: Readonly<Record<string, string>> = {
   // `app/p/[profileId]/row-actions.ts`: `logRowAction` and `untickRowAction` have cases.
   amendRowAction: earlier,
   retickRowAction: earlier,
+  addExtraAction: apart,
+  removeExtraAction: apart,
+  restoreExtraAction: apart,
   reorderProgramsAction: earlier,
   // `app/programs/actions.ts`
   createProgramAction: earlier,

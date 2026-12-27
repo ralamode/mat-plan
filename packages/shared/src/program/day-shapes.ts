@@ -4,11 +4,16 @@ import { supervisionSchema } from '../catalog/vocabulary';
 import { isoDaySchema } from '../date';
 import { keyBySelf } from '../enums';
 import { hiddenAtSchema } from '../hide';
-import { movementLabelSchema, trackingTypeSchema } from '../movements';
+import {
+  movementLabelSchema,
+  TRACKING_TYPE,
+  type TrackingType,
+  trackingTypeSchema,
+} from '../movements';
 import { MAX_HOUSEHOLD_ATHLETES } from '../profiles';
 import { SLOT_LABEL_MAX } from '../programming';
 import { MAX_SETS_PER_MOVEMENT } from '../strength-session';
-import { unitSchema } from '../units';
+import { MAX_REPS_PER_SET, MAX_STORABLE_QUANTITY, unitSchema } from '../units';
 import {
   athleteLabelSchema,
   lowerCaseUuidSchema,
@@ -169,7 +174,7 @@ const dayItemSchema = z.object({
  * | Type          | `amount`                                        | `unit`              |
  * | ------------- | ----------------------------------------------- | ------------------- |
  * | `check`       | none: a plain ✓                                 | `null`              |
- * | `reps`        | reps, a whole number                            | `null`              |
+ * | `reps`        | reps, a whole number to `MAX_REPS_PER_SET`      | `null`              |
  * | `weight_reps` | reps, a whole number; the load is never `amount` | `null`              |
  * | `time_sets`   | seconds                                         | `sec`               |
  * | `distance`    | a distance                                      | the item's distance unit |
@@ -201,6 +206,33 @@ export const SETS_WITH_AMOUNT = {
     (extra.sets == null) === (extra.amount == null),
   message: 'an extra has both sets and an amount, or neither',
 };
+
+/**
+ * **Whether an item of this type takes this many sets of this amount**: `dayExtraSchema`'s table as
+ * one function, so the writer, the day fake and "Add an extra" cannot answer differently. No amount
+ * on a `check`; whole reps, 1 to `MAX_REPS_PER_SET`; a whole count; one value (`sets: 1`) for a
+ * `duration` or a `count`; every amount above 0 and storable. `false` is the writer's `bad_value`.
+ *
+ * For an extra with both numbers. One with neither is a plain ✓, which every type takes. `sets`
+ * within `MAX_SETS_PER_MOVEMENT` is `addExtraSchema`'s to check.
+ */
+export function extraAmountFits(type: TrackingType, sets: number, amount: number): boolean {
+  if (!(amount > 0) || amount > MAX_STORABLE_QUANTITY) return false;
+  switch (type) {
+    case TRACKING_TYPE.check:
+      return false;
+    case TRACKING_TYPE.reps:
+    case TRACKING_TYPE.weight_reps:
+      return Number.isInteger(amount) && amount <= MAX_REPS_PER_SET;
+    case TRACKING_TYPE.time_sets:
+    case TRACKING_TYPE.distance:
+      return true;
+    case TRACKING_TYPE.duration:
+      return sets === 1;
+    case TRACKING_TYPE.count:
+      return sets === 1 && Number.isInteger(amount);
+  }
+}
 
 export const dayExtraSchema = dayExtraFieldsSchema.refine(SETS_WITH_AMOUNT.check, {
   message: SETS_WITH_AMOUNT.message,

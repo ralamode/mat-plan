@@ -1,8 +1,8 @@
 import {
+  extraAmountFits,
   isPlainDecimal,
   isWholeNumber,
   MAX_SETS_PER_MOVEMENT,
-  MAX_STORABLE_QUANTITY,
   quantityText,
   TRACKING_TYPE,
   type DayExtra,
@@ -15,8 +15,8 @@ import { EXTRA_COPY } from './day-copy';
 /**
  * **What an extra's fields mean** (Beta 1 L11, K9; chunk 3a L1-4), as pure functions: which fields
  * "Add an extra" shows for an item's type, what was typed as `sets` and `amount`, and how a listed
- * extra reads ("3 × 15"). The table is `dayExtraSchema`'s (`packages/shared`), which the writer
- * checks; this only reads what was typed by the same rules, so a sent extra is never `bad_value`.
+ * extra reads ("3 × 15"). The table is `dayExtraSchema`'s and its rule `extraAmountFits`
+ * (`packages/shared`), which the writer checks too, so a sent extra is never `bad_value`.
  */
 
 export type ExtraField = 'sets' | 'amount';
@@ -92,8 +92,7 @@ export function readExtra(type: TrackingType, unit: Unit | null, text: ExtraText
   if (amountText === '') errors.amount = EXTRA_COPY.err.both;
   else if (
     !(fields.whole ? isWholeNumber(amountText) : isPlainDecimal(amountText)) ||
-    !(amount > 0) ||
-    amount > MAX_STORABLE_QUANTITY
+    !extraAmountFits(type, sets, amount)
   ) {
     errors.amount = amountError(type);
   }

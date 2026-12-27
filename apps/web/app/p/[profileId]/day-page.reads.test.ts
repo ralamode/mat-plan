@@ -39,10 +39,11 @@ const MOVEMENT_ID = '019826b4-0000-7000-8000-0000000000f1';
 const ENTRY_ID = '019826b4-0000-7000-8000-0000000000e1';
 const SET_ID = '019826b4-0000-7000-8000-0000000000c1';
 const WEIGH_IN_ID = '019826b4-0000-7000-8000-0000000000e2';
+const EXTRA_ID = '019826b4-0000-7000-8000-0000000000e3';
 const HOUSEHOLD_ID = 4242;
 /** Internal ids, as the rows carry them. */
 const ID = { profile: 7, block: 100, workout: 10, prescription: 20, movement: 30, session: 50 };
-const ENTRY = { today: 40, previous: 41, weighIn: 42 } as const;
+const ENTRY = { today: 40, previous: 41, weighIn: 42, extra: 43 } as const;
 const TODAY = '2031-03-04';
 const TOMORROW = '2031-03-05';
 /** The day after tomorrow: bound only when the page asks about tomorrow (its `onNextDay`). */
@@ -51,11 +52,12 @@ const AFTER_TOMORROW = '2031-03-06';
 const READ_ONLY_DAY = '2031-03-01';
 
 /**
- * The world's two switches: whether the viewed day also holds a weigh-in (R4, BETA1-G1 3a), and
- * whether an earlier one exists for the read of the weigh-in before the day to find. Both off by
+ * The world's three switches: whether the viewed day also holds a weigh-in (R4, BETA1-G1 3a), and
+ * whether an earlier one exists for the read of the weigh-in before the day to find, and
+ * whether an extra is logged today (2w8). All off by
  * default, so the first case's world is the one its docblock describes.
  */
-const world = { weighedIn: false, weighedBefore: false };
+const world = { weighedIn: false, weighedBefore: false, extra: false };
 /** The earlier weigh-in, as `lastBodyweight` returns it when `world.weighedBefore`. */
 const PRIOR = { value: 82, unit: 'lb', day: '2031-02-20' } as const;
 
@@ -73,6 +75,8 @@ const READS = {
     /^select "entries"\."id", "entries"\."public_id", "entries"\."prescription_set"/,
   // Beta 1 G1 chunk 2b: the slots an un-ticked set may be held in, on a writable day.
   'plan: held slots': /^select "entries"\."id", "entries"\."deleted_at", "entries"\."hide_reason"/,
+  // Beta 1 G1 chunk 2w 2w8: the day's live extras (`readExtras`).
+  'plan: extras': /^select "id", "public_id", "movement_id", to_char\("deleted_at"/,
   'plan: prescriptions': /^select "prescriptions"\."id"/,
   'plan: movements': /^select "id", "public_id", "name", "tracking_type"/,
   'plan: previous': /^select distinct on/,
@@ -131,6 +135,8 @@ function rowsFor(name: Read, values: unknown[]): unknown[][] {
               ...[ID.block, PROGRAM_ID, true, ID.prescription, PRESCRIPTION_ID],
             ],
           ];
+    case 'plan: extras':
+      return world.extra && !tomorrow ? [[ENTRY.extra, EXTRA_ID, ID.movement, null]] : [];
     case 'plan: prescriptions':
       return [[ID.prescription, PRESCRIPTION_ID, ID.workout, ID.movement, 0, 1, '5', ...nulls(8)]];
     case 'plan: movements':
@@ -286,14 +292,15 @@ beforeEach(() => {
   gate.held.length = 0;
   world.weighedIn = false;
   world.weighedBefore = false;
+  world.extra = false;
 });
 
 describe('the day page reads what it needs at the same time (PERF-3 PR 4)', () => {
-  it('today: 21 statements in 10 round trips (19 in 18 before), at most 4 in flight', async () => {
+  it('today: 22 statements in 10 round trips (19 in 18 before), at most 5 in flight', async () => {
     const rounds = await roundsOf();
     // The same statements as before PR 4, by read, each one's SQL and values unchanged, plus chunk
-    // 2b's held slots (`heldEntriesOnDay`) and 2w5's schedule facts (`scheduleFacts`), each of which
-    // adds a statement and no round trip.
+    // 2b's held slots (`heldEntriesOnDay`), 2w5's schedule facts (`scheduleFacts`) and 2w8's extras
+    // (`readExtras`), each of which adds a statement and no round trip.
     expect(
       rounds
         .flat()
@@ -311,6 +318,7 @@ describe('the day page reads what it needs at the same time (PERF-3 PR 4)', () =
           'plan: schedule facts',
           'plan: logged rows',
           'plan: held slots',
+          'plan: extras',
           'sets', // the logged rows' values, and the held sets'
           'quantities',
           'plan: prescriptions',
@@ -335,7 +343,8 @@ describe('the day page reads what it needs at the same time (PERF-3 PR 4)', () =
       ['athletes', 'clears', 'entries', 'plan: athlete'],
       // The resolver's two anchors, and the entries' sets.
       // The held slots start beside the logged rows; the stored values wait for both.
-      ['plan: assignments', 'plan: held slots', 'plan: logged rows', 'sets'],
+      // So do the day's extras; with none logged there are no sets to read for them.
+      ['plan: assignments', 'plan: extras', 'plan: held slots', 'plan: logged rows', 'sets'],
       // The schedule facts wait for the assignments, as the week's slots do.
       ['plan: schedule facts', 'plan: week slots', 'quantities', 'sets'],
       ['last bodyweight', 'plan: prescriptions', 'quantities'],
@@ -344,7 +353,17 @@ describe('the day page reads what it needs at the same time (PERF-3 PR 4)', () =
       ['sets'],
       ['quantities'],
     ]);
-    expect(Math.max(...rounds.map((r) => r.length)), 'the widest round').toBe(4);
+    expect(Math.max(...rounds.map((r) => r.length)), 'the widest round').toBe(5);
+  });
+
+  it('an extra logged today adds its sets and their quantities, and no round trip (2w8)', async () => {
+    world.extra = true;
+    const rounds = await roundsOf();
+    expect(rounds, 'round trips').toHaveLength(10);
+    expect(rounds.flat(), 'statements').toHaveLength(24);
+    expect(Math.max(...rounds.map((r) => r.length)), 'the widest round').toBe(5);
+    // Its movement rides the one movement read.
+    expect(rounds.flat().filter((q) => q.name === 'plan: movements')).toHaveLength(1);
   });
 
   it('a future day that falls back reads today’s records once, beside today’s plan, in 13 rounds', async () => {

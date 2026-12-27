@@ -1,11 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import { SUPERVISION_KIND } from '../catalog/vocabulary';
-import { TRACKING_TYPE } from '../movements';
+import { TRACKING_TYPE, TRACKING_TYPES } from '../movements';
 import { QUANTITY_SLOT } from '../quantity-slots';
 import { EXAMPLE } from '../test-support/contract-schemas';
+import { MAX_REPS_PER_SET, MAX_STORABLE_QUANTITY } from '../units';
 import { PROGRAM_REFUSAL, TRANSPORT_REFUSALS, type TransportRefusal } from './actions';
-import { dayExtraSchema, ROW_REFUSALS, rowResultSchema, rowUntickSchema } from './day-shapes';
+import {
+  dayExtraSchema,
+  extraAmountFits,
+  ROW_REFUSALS,
+  rowResultSchema,
+  rowUntickSchema,
+} from './day-shapes';
 import { STARTER_SLUG } from './program-shapes';
 import {
   addExtraSchema,
@@ -36,6 +43,36 @@ const anExtra = {
 };
 const anUntick = { profilePublicId: A_PROFILE, day: A_DAY, entryPublicId: AN_ENTRY };
 const anExtraSuccess = { ok: true, entryPublicId: AN_ENTRY, sets: 3, amount: 10, unit: null };
+
+describe('extraAmountFits: which numbers an extra of each type takes (dayExtraSchema’s table)', () => {
+  /** Per type, what it does with a whole number, a decimal, two sets, and one past the rep cap. */
+  const TABLE = {
+    check: { whole: false, decimal: false, twoSets: false, pastRepCap: false },
+    reps: { whole: true, decimal: false, twoSets: true, pastRepCap: false },
+    weight_reps: { whole: true, decimal: false, twoSets: true, pastRepCap: false },
+    time_sets: { whole: true, decimal: true, twoSets: true, pastRepCap: true },
+    distance: { whole: true, decimal: true, twoSets: true, pastRepCap: true },
+    duration: { whole: true, decimal: true, twoSets: false, pastRepCap: true },
+    count: { whole: true, decimal: false, twoSets: false, pastRepCap: true },
+  } satisfies Record<(typeof TRACKING_TYPES)[number], Record<string, boolean>>;
+
+  it.each(TRACKING_TYPES)('%s', (type) => {
+    expect({
+      whole: extraAmountFits(type, 1, 12),
+      decimal: extraAmountFits(type, 1, 12.5),
+      twoSets: extraAmountFits(type, 2, 12),
+      pastRepCap: extraAmountFits(type, 1, MAX_REPS_PER_SET + 1),
+    }).toEqual(TABLE[type]);
+    // No type takes zero, a negative, or more than the column holds.
+    for (const amount of [0, -1, MAX_STORABLE_QUANTITY + 1]) {
+      expect(extraAmountFits(type, 1, amount), String(amount)).toBe(false);
+    }
+  });
+
+  it('the rep cap itself is taken', () => {
+    expect(extraAmountFits(TRACKING_TYPE.reps, 1, MAX_REPS_PER_SET)).toBe(true);
+  });
+});
 
 describe('addExtra', () => {
   it('takes sets and an amount together, or neither, and refuses one alone', () => {
