@@ -24,5 +24,7 @@ export const RESTORE_CHECK_COPY = {
   /** "Add an athlete" has no lists: it says why nothing changed, and links to where they are. */
   stillArchived: (name: string) =>
     `${name} is still archived. Some of their programs’ weights need a check first.`,
+  /** Its polite line when focus was elsewhere at load: a pointer to that block, not a failure. */
+  checkMessage: 'Still archived. Check the message above the form.',
   checkInSettings: (name: string, settings: string) => `Check ${name}’s weights in ${settings}`,
 } as const;

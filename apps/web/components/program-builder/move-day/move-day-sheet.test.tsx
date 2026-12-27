@@ -44,6 +44,7 @@ import {
   moveActionText,
   moveADayLabel,
   moveDayLabel,
+  keptDaySaid,
   moveDaySaid,
   movedFromText,
   movedLineText,
@@ -614,7 +615,7 @@ describe('Move day: a pick the list takes away is said, and focus stays in the s
       name: NAME,
       workout: 'Heavy B',
       to: moveDaySaid(TOMORROW, TODAY),
-      on: moveDaySaid(TODAY, TODAY),
+      kept: keptDaySaid(TODAY, TODAY),
       home: false,
     }).line;
     await waitFor(() => expect(within(sheet).getByText(MOVE_SHEET_COPY.noDayLeft)).toBeTruthy());
@@ -744,7 +745,7 @@ describe('Move day: a pick the list takes away is said, and focus stays in the s
         name: NAME,
         workout: 'Conditioning',
         to: moveDaySaid(TOMORROW, TODAY),
-        on: moveDaySaid(conditioning.onDay, TODAY),
+        kept: keptDaySaid(conditioning.onDay, TODAY),
         home: false,
       }).line;
       await waitFor(() => expect(lineIn(moveTo())).toBe(line));
@@ -905,7 +906,7 @@ describe('Move day: each answer', () => {
     name: NAME,
     workout: 'Heavy B',
     to: moveDaySaid(TOMORROW, TODAY),
-    on: moveDaySaid(TODAY, TODAY),
+    kept: keptDaySaid(TODAY, TODAY),
     home: false,
   };
   const pickAndMove = () => {

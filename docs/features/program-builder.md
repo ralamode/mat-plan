@@ -103,7 +103,7 @@ flowchart LR
 | `apps/web/components/ui/use-attempt.ts`                                 | `useAttempt()` (one write's attempt; a late answer is dropped), `focusField`, `isSameTap` (the double-tap guards) and `holdUnderThumb` (a moved control kept under the thumb, clear of a bottom bar), shared by the name forms, the workout editor and the week editor. Shared UI since BETA1-G1 chunk 0 PR 13.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `apps/web/components/ui/field-label.tsx`                                | A field's label with "(optional)" (`OPTIONAL_LABEL`, `lib/constants.ts`). Shared UI since BETA1-G1 chunk 0 PR 13.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `apps/web/components/program-builder/workout-editor-screen.tsx`         | `WorkoutEditorScreen({ draft, picker, actions, program? })`: the cards, one Save, and the save bar with its status line and its own "Not saved yet" line after a save that asked about weights (P8): the notes, the kept weights and where focus goes (invariant 22).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `apps/web/components/program-builder/item-card.tsx`                     | One item's card: fields by type, a unit select, instructions (its hint, `instructionsHint`, names only the counts the card has boxes for: counts live in the boxes, never in the text), Up, Down, Remove; the link to the next card; the group's rest; under its fields, the screen's far-weight notes, whose text describes the weight field.                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `apps/web/components/program-builder/item-card.tsx`                     | One item's card: fields by type, a unit select, instructions (its hint, `instructionsHint`, names only the counts the card has boxes for: counts live in the boxes, never in the text), Up, Down, Remove; the link to the next card; the group's rest; each refusal after its field in the grid (invariant 14); under the fields, the screen's far-weight notes, whose text describes the weight field.                                                                                                                                                                                                                                                                                                                                                                                            |
 | `apps/web/components/program-builder/far-weight-note.tsx`               | `FarWeightNote` (chunk 9 plan P8): the note on a card whose weight a save asked about, its grace, and the pure halves: `notesFromAnswer` (drops a stale entry), `keptFrom`, `inCardOrder`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `apps/web/components/weights-check/sure-grace.ts`                       | `useSureGrace`: one double-tap grace per screen, shared by every button that answers a question about a weight; `holdRepeat` for a held Enter.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `apps/web/components/weights-check/weights-to-check.tsx`                | `WeightsToCheck`, `WeightsConfirm` and `WeightsCheckFooter` (chunk 9 plan P9 and P10): the weights Put on and Restore ask about first, far ones on top, the tick and the two buttons. Each screen passes its own words. Group settings draws them too, so this directory is in no lane and loads no zod (`zod-free.test.ts`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
@@ -198,7 +198,13 @@ flowchart LR
     to a row on a phone (four in one row leave 43px of text at 360px), and one to a row when their
     grid is under 16rem, which only enlarged text or page zoom reaches (two to a row cut "22.5" at
     320px with 200% text; `workout-editor-fields.a11y.spec.ts` holds it, and that a link moves no
-    field sideways); "Used by …" under the
+    field sideways). One to a row, each refusal sits under its own field; two or four to a row,
+    the refusals come after every field, as before. The dropped line comes before the refusals
+    there, and after Unit's refusal one to a row. They are grid children placed by CSS `order`,
+    never focusable, so the Tab order is the same at every width. The far-weight notes stay after
+    the grid at every width: under Weight they would split the weight from its unit at 200% text,
+    and they take focus, so moving them by `order` would put the Tab order out of step with what
+    is seen; "Used by …" under the
     heading (a lb→kg switch changes everyone's load); the back link names the program only when
     the route passes `program` (the preview does not; 7b does); "(optional)" on the fields a blank
     is allowed in; a superset shows its letter and a rule, not the prototype's tinted pill; "type
@@ -341,7 +347,9 @@ flowchart LR
     - **Opening a label closes the one that was open**, so the tapped text is held under the thumb
       (`holdUnderThumb`). The tap is also recorded, on its own time, because a phone's keyboard can
       move the page later: ✕, Undo, ↑ ↓ and another label ignore its second tap. "+ Add" answers it,
-      and the same text keeps its field focused. Focusing the field can scroll
+      and the same text keeps its field focused. Once the field has changed (`touched`), a tap on its
+      own text keeps what was typed, its refusal and the cursor; untouched, it selects the label, as
+      on opening. Focusing the field can scroll
       the page, so the label's own suggestions, Save and Cancel ignore it too, until the field changes.
     - **The suggested label that is chosen has a 2px edge and a fill** (`CHOSEN_CLASS`), an underline
       under forced colours; never the filled button's look, which is Save's.
@@ -575,10 +583,12 @@ flowchart LR
       **No Move back after a Move back**: its line names the day it left instead.
     - **The lines say the same day the same way** (`move-copy.ts`; the rule is
       `lib/date.ts`'s `daySaid`, shared with the day page's move line): `moveDaySaid` gives "today",
-      "tomorrow" or the date, and `onDaySaid` puts "on" before a date only, never "on today" (its
+      "tomorrow", "yesterday" or the date, and `onDaySaid` puts "on" before a date only, never "on today" (its
       `SaidDay` type refuses a plain string, so a line's `to` is said with `daySaid` first); a
-      line that keeps a workout where it is says "stays set for {day}". After a move home the
-      button reads `moveToLabel`: the line's own "today"/"tomorrow", else the date's weekday,
+      line that keeps a workout where it is says `keptDaySaid`: "stays set for {day}", or "stays on
+      {day}" once the day has passed. Where the day is yesterday (a missed workout moved back), the
+      lines say "was moved back to yesterday" and "is no longer planned for yesterday". After a move home the
+      button reads `moveToLabel`: the line's own "today"/"tomorrow"/"yesterday", else the date's weekday,
       always the start of its accessible name (WCAG 2.5.3). Its day is a receipt's `fromDay`, at
       most `MOVE_AHEAD_DAYS` ahead, so the weekday is never today's (a guard takes the date if that
       window reaches a week). After a move home, the lines that answer its "Move to" drop "back":
@@ -626,8 +636,12 @@ flowchart LR
       the page ends first, and after the last Keep, it takes the smallest scroll that clears them.
       At the page's top, Fix can be under the
       finger; it keeps nothing. Never a smooth scroll, and focus never scrolls by itself (WebKit does it
-      after the measuring). The answered save and a key's Keep rest the focused note's top at the
-      screen's. Walked with four notes by `e2e/far-weight-taps.ts`.
+      after the measuring). The answered save, a Save with a note open and a key's Keep show the
+      focused note with its card's heading where both fit above the bar, scrolling as little as
+      that takes (none when both are in view), since the note's words name only the number; else
+      the note's top rests at the screen's (200% text). A tapped Keep starts from the note's top,
+      so the rest above is measured from it (`focusNote`; `program-builder.a11y.spec.ts` holds
+      the heading at 360px and 820px). Walked with four notes by `e2e/far-weight-taps.ts`.
     - **After a tap on Fix, the page rests with the note's words under the finger** (`restAfterFix`,
       `restingScroll`), the weight field still in view: Fix's place would otherwise go to
       Instructions or Unit, and a second tap there took the cursor. An answered note takes no focus

@@ -6,7 +6,7 @@ import {
   type RowRefusal,
 } from '@mat-plan/shared';
 
-import { daySaid, onDaySaid, onDayText, weekdayName } from '@/lib/date';
+import { daySaid, keptDaySaid, onDaySaid, onDayText, weekdayName } from '@/lib/date';
 import {
   ATHLETE_SWITCHER_LABEL,
   NOT_SAVED_RELOAD,
@@ -180,28 +180,40 @@ export const DAY_COPY = {
    * P2: the line after a move from a card, and after its Move back (chunk 3a L1-3b; the
    * prototype's `change.move` and `undone.move`). Each takes the ISO days and `today`, and says
    * them itself: "on" before a date only ("is back today", "is back on Tue, Dec 15"), and "set for"
-   * where a day is kept, as the program page's move lines (#1063). Its own words, not the sheet's,
+   * where a day is kept, as the program page's move lines (#1063). A day before today has its own
+   * words ("was moved back to yesterday"): a missed workout's Move back goes to one, and a line left
+   * open past midnight comes to name one. Its own words, not the sheet's,
    * whose "use Move a day again" would contradict the Move back beside it.
    */
   moveLine: {
     moved: (workout: string, from: string, to: string, today: string) =>
       `Moved ${workout} from ${daySaid(from, today)} to ${daySaid(to, today)}.`,
     back: (workout: string, day: string, today: string) =>
-      `${workout} is back ${onDaySaid(daySaid(day, today))}.`,
+      day < today
+        ? `${workout} was moved back to ${daySaid(day, today)}.`
+        : `${workout} is back ${onDaySaid(daySaid(day, today))}.`,
+    /** Move back found it there already: another phone or tab moved it back first. */
+    backElsewhere: (workout: string, day: string, today: string) =>
+      day < today
+        ? `${workout} was already moved back to ${daySaid(day, today)}.`
+        : `${workout} is already back ${onDaySaid(daySaid(day, today))}. It was moved back somewhere else.`,
     already: (workout: string, day: string, today: string) =>
-      `${workout} is already set for ${daySaid(day, today)}. Nothing changed.`,
+      `${workout} ${day < today ? 'was' : 'is'} already set for ${daySaid(day, today)}. Nothing changed.`,
     reasonNotSaved: 'The reason wasn’t saved.',
     failed: 'Couldn’t move it back. Check the connection and try again.',
-    /** A started day is today or a past day (only those log): "set for" would read as a booking. */
     started: (workout: string, day: string, today: string) =>
-      `${workout} has been started, so it stays ${day < today ? onDaySaid(daySaid(day, today)) : `set for ${daySaid(day, today)}`}.`,
+      `${workout} has been started, so it stays ${keptDaySaid(day, today)}.`,
     notDue: (workout: string, home: string, day: string, today: string) =>
-      `${workout} isn’t due ${onDaySaid(daySaid(home, today))} any more, so it stays set for ${daySaid(day, today)}.`,
+      `${workout} ${
+        home < today
+          ? `is no longer planned for ${daySaid(home, today)}`
+          : `isn’t due ${onDaySaid(daySaid(home, today))} any more`
+      }, so it stays ${keptDaySaid(day, today)}.`,
     changed: 'The week changed somewhere else. It now shows the latest; nothing was moved.',
     /** A Move back whose answer was lost, once a re-read shows it can't be offered: it may have landed. */
     unconfirmed: 'Couldn’t confirm the move back. The page now shows where it is.',
   },
-  /** A day inside the move line's sentences: "today", "tomorrow", or the date. */
+  /** A day inside the move line's sentences: "today", "tomorrow", "yesterday", or the date. */
   daySaid,
   /** A row logged against a prescription the program has since changed (D7; v12's wording). */
   loggedAgainst: (text: string) => `Logged rows were against ${text}.`,

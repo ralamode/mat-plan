@@ -227,6 +227,14 @@ export const NAME_WRAP_CLASS = 'min-w-0 wrap-anywhere';
 export const CHOICE_BUTTON_CLASS =
   'h-auto w-full min-w-0 py-2.5 text-left text-base whitespace-normal';
 
+/**
+ * A native checkbox or radio at 24px, in the text's colour: group setup's 13+ statement
+ * (`setup-screen.tsx`) and the exercise filters (`movement-filter-panel.tsx`). ⚠️ Each hint under
+ * one of these boxes is indented `ml-9`, which is this `size-6` (24px) plus its label's `gap-3`
+ * (12px): a change to the size here is a change to those hints' `ml-9` too.
+ */
+export const CHOICE_INPUT_CLASS = 'size-6 shrink-0 accent-current';
+
 /** The public source repository: `owner/name`, as the GitHub API wants it (screenshot publishing). */
 export const GITHUB_REPO = 'ralamode/mat-plan';
 /** …and as a page, linked from the landing. */
@@ -375,6 +383,12 @@ export const SIGN_IN_COPY = {
  * mark and privacy link instead, so it is NOT this footer that gets a reader out of there.
  */
 export const FOOTER_COPY = { home: APP_NAME, privacy: 'Privacy notice' } as const;
+
+/**
+ * A link's name when it opens a new tab. Inside the link's own text, never beside it: someone moving
+ * from link to link hears only the link.
+ */
+export const opensInNewTab = (label: string) => `${label} (opens in a new tab)`;
 
 /**
  * A quiet, tap-target-sized inline link. Extracted at PRIV-2, when the (now deleted) gate page's
@@ -1071,6 +1085,9 @@ export const CLOSED_DAY_NOTICE = 'Past days are locked. Today and yesterday stay
 /** The pending label on every Save button (amend islands and the routine editor). */
 export const SAVING_LABEL = 'Saving…';
 
+/** A Restore button's label while it is sent: the add form's, and the cleared day's (`CLEAR_DAY_COPY`). */
+export const RESTORING_LABEL = 'Restoring…';
+
 /**
  * A day-page ✓ tapped again this soon after the tap accepted before it is a double tap and is
  * ignored, whether or not that tap's save has landed (PERF-3 PR 3, decided 2; "Always, as
@@ -1109,6 +1126,9 @@ export const SIGN_OUT_COPY = {
     'Signing out ends this session on this device. Getting back in needs the Google account linked to this group.',
 } as const;
 
+/** Also said by a refused Restore, which ends with its own next step. */
+const TOO_MANY_SAVES = 'Too many saves just now.';
+
 /**
  * AUTH-1 1c-3b — the mutation limiter's refusal. **Distinct from `NO_PROFILE_*` on purpose.**
  *
@@ -1120,7 +1140,7 @@ export const SIGN_OUT_COPY = {
  *
  * Says what to do, because unlike the others there is something to do.
  */
-export const RATE_LIMITED = 'Too many saves just now. Wait a moment and try again.';
+export const RATE_LIMITED = `${TOO_MANY_SAVES} Wait a moment and try again.`;
 
 /**
  * The refusal every profile-addressed Server Action returns when it has no profile to act on —
@@ -1217,6 +1237,10 @@ export const E2E_HOUSEHOLD_ATHLETES = 100;
  */
 export const SETTINGS_HEADING = 'Group settings';
 
+/** The two forms' submit labels, named in their "tap it again" lines, so line and button agree. */
+const ADD_ATHLETE_LABEL = 'Add athlete';
+const SAVE_NAME_LABEL = 'Save name';
+
 /**
  * The athlete form's copy (PROF-1 a-r; a-1's add form reuses it).
  *
@@ -1290,7 +1314,7 @@ export const ATHLETE_FORM_COPY = {
   startsWithNoProgram: (programs: string) =>
     `New athletes start with no program. Put them on one or more from ${programs}.`,
   /** The submit. Named for what it does, not "Save" — this screen CREATES. */
-  add: 'Add athlete',
+  add: ADD_ATHLETE_LABEL,
   /**
    * The duplicate warning (PROF-1 a-1d). ⚠️ **Hedged on purpose — "looks like", never "already
    * exists".** `foldName` is lossy by design: it strips every combining mark, so voiced kana (が/か),
@@ -1381,6 +1405,8 @@ export const ATHLETE_FORM_COPY = {
   addNewInstead: (name: string, kind: string) => `Add a new ${name} (${kind}) instead`,
   /** `restoreAthleteAction`'s own failure copy is "No athlete found to save.", nonsense here. */
   restoreFailed: (name: string) => `Couldn’t restore ${name}. Try again.`,
+  /** The same, when the rate limit refused it: another tap now would be refused too. */
+  restoreLimited: (name: string) => `Couldn’t restore ${name}. ${RATE_LIMITED}`,
   /**
    * The submit's pending label. ⚠️ **Not `SAVING_LABEL`** ("Saving…"): this screen adds, and the two
    * labels on one button ("Add athlete" → "Saving…") describe different acts. `SAVING_LABEL` stays
@@ -1388,7 +1414,7 @@ export const ATHLETE_FORM_COPY = {
    */
   adding: 'Adding…',
   /** The one submit. Named for what it saves, so it still reads correctly beside a 40-char name. */
-  save: 'Save name',
+  save: SAVE_NAME_LABEL,
   /** Shown in a `role="status"` region after a successful rename, before the page navigates back. */
   saved: 'Name saved.',
   /**
@@ -1398,6 +1424,13 @@ export const ATHLETE_FORM_COPY = {
    */
   notSavedCheckMessage: 'Not saved. Check the message on this form.',
   /**
+   * Everything wrong was corrected while the answer was on its way, so no error shows. Without a line
+   * the button only goes back to its label (`useNothingShown`). Not "yet": straight after "Adding…"
+   * that reads as "still working".
+   */
+  notAddedTapAgain: `Not added. Tap ${ADD_ATHLETE_LABEL} again.`,
+  notSavedTapAgain: `Not saved. Tap ${SAVE_NAME_LABEL} again.`,
+  /**
    * A Restore tapped before the page loaded (D6). Nameless, because the envelope carries only the
    * restored athlete's id; that is why it is not `SETTINGS_COPY.restoredResult(name)`.
    */
@@ -1405,6 +1438,10 @@ export const ATHLETE_FORM_COPY = {
   openRestored: 'Open the restored athlete',
   /** The same Restore, refused; the link below it is `SETTINGS_COPY.heading`, the screen it names. */
   restoreFailedBeforeLoad: `Couldn’t restore that athlete. You can restore them from ${SETTINGS_HEADING}.`,
+  /** The rate limit is per person, so Group settings refuses them too until it passes. */
+  restoreLimitedBeforeLoad: `Couldn’t restore that athlete. ${TOO_MANY_SAVES} Wait a moment, then restore them from ${SETTINGS_HEADING}.`,
+  /** The polite line for either: a pointer, because focus may already have read the block itself. */
+  notRestoredCheckMessage: 'Not restored. Check the message above the form.',
   /** The day page's link to this screen, and the spec that locates it. One definition. */
   renameLink: (name: string) => `→ Rename ${name}`,
   /** The rename screen's way back to the athlete. */
@@ -1624,7 +1661,7 @@ export const CLEAR_DAY_COPY = {
   restoreAll: 'Restore all',
   /** When "all" would be untrue: an earlier clear, or a day logged again since. */
   restoreN: (n: number) => `Restore ${entriesText(n)}`,
-  restoring: 'Restoring…',
+  restoring: RESTORING_LABEL,
   restored: 'Day restored.',
   restoredSome: (r: number, k: number) =>
     `Restored ${r}. ${plural(k, {
