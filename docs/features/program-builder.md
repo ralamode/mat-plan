@@ -607,6 +607,13 @@ flowchart LR
       finger; it keeps nothing. Never a smooth scroll, and focus never scrolls by itself (WebKit does it
       after the measuring). The answered save and a key's Keep rest the focused note's top at the
       screen's. Walked with four notes by `e2e/far-weight-taps.ts`.
+    - **After a tap on Fix, the page rests with the note's words under the finger** (`restAfterFix`,
+      `restingScroll`), the weight field still in view: Fix's place would otherwise go to
+      Instructions or Unit, and a second tap there took the cursor. An answered note takes no focus
+      (no `tabIndex`, its `mousedown` prevented), so a tap on its words leaves the cursor in the
+      field. Where both can't be in view (200% text), the field itself goes under the finger. Left
+      open: at normal text, Fix tapped near the screen's top on its right half can have Unit there.
+      Walked by `expectFixKeepsCursor` (`e2e/far-weight-taps.ts`). A key's Fix only reveals the field.
     - **Fix's field clears the bar as measured** (`reveal`): the form's `scroll-mb-40` reaches its controls,
       never the note's `div`. The fit walk (`program-builder.a11y.spec.ts`) holds the two notes at
       320px, and at 320px with the browser's text at 200%.
