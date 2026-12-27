@@ -20,6 +20,7 @@ import { focusField, useAttempt } from '@/components/ui/use-attempt';
 import {
   ADD_ATHLETE_PATH,
   APP_HOME_PATH,
+  CHOICE_INPUT_CLASS,
   CTA_CLASS,
   INLINE_LINK_CLASS,
   MAIN_CONTENT_ID,
@@ -309,9 +310,13 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
         <h2 id={privacyHeadingId} className="text-xl font-semibold">
           {COPY.privacyHeading}
         </h2>
-        {COPY.privacy.map((line) => (
-          <p key={line}>{line}</p>
-        ))}
+        {/* A list, so four facts are heard as four. `pl-5` keeps each bullet's lines aligned: at
+            360px that leaves 308px of text, about one line more than plain paragraphs. */}
+        <ul className="flex list-disc flex-col gap-2 pl-5">
+          {COPY.privacy.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
         <p>
           {/* A new tab: leaving this one would drop the typed name and the tick. */}
           <a href={PRIVACY_PATH} target="_blank" rel="noopener" className={INLINE_LINK_CLASS}>
@@ -367,7 +372,7 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
               aria-describedby={
                 statementError ? `${statementErrorId} ${statementHintId}` : statementHintId
               }
-              className="mt-0.5 size-6 shrink-0 accent-current"
+              className={`mt-0.5 ${CHOICE_INPUT_CLASS}`}
             />
             {AUDIENCE_STATEMENT_WORDING[CURRENT_AUDIENCE_STATEMENT_VERSION].text}
           </label>

@@ -37,6 +37,7 @@ import {
   MOVE_SHEET_COPY,
   moveActionText,
   moveDayLabel,
+  keptDaySaid,
   moveDaySaid,
   movedFromText,
   movedText,
@@ -407,7 +408,7 @@ export function MoveDaySheet({
       name: athlete.name,
       workout: picked.name,
       to: moveDaySaid(to.day, today),
-      on: moveDaySaid(picked.onDay, today),
+      kept: keptDaySaid(picked.onDay, today),
       home: isHome(picked, to.day),
     });
     if (answer.then === 'stay') {

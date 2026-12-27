@@ -22,7 +22,12 @@ export function shortDate(viewedDay: string, day: string): string {
   });
 }
 
-const needsYear = (viewedDay: string, day: string) => isoDayDiff(viewedDay, day) >= YEAR_FROM;
+/**
+ * Whether `day` is far enough before the viewed day (or today) to say its year. `lib/date.ts` takes
+ * it from here, never the reverse: this module stays free of zod, which that one imports.
+ */
+export const needsYear = (viewedDay: string, day: string): boolean =>
+  isoDayDiff(viewedDay, day) >= YEAR_FROM;
 
 /**
  * The day suffix of `Last time 72.5 lb · Tue` (V1-24 3b-bw, plan W1): `null` when the weigh-in was

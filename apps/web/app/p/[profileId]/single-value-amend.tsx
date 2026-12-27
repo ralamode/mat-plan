@@ -61,7 +61,7 @@ export type AmendAsk = {
  * number being corrected would land in a narrow box in the gutter, and neither CI gate can see that.
  * So the form is `w-full` and drops beneath the value deterministically. Its first line is the field,
  * the unit and the icon-only ✓ / ✕ (`InlineEditActions`, maintainer 2026-11-16): ~139px fixed, so the
- * field keeps ~155px. What keeps the pair on that line is the field's `flex-1 min-w-0` (a zero
+ * field keeps ~155px. What keeps the ✓ ✕ on that line is the `flex-1 min-w-0` on the field and on its wrapper (a zero
  * basis that shrinks), not the absence of `flex-wrap`: a fixed field width over ~155px would push the
  * ✕ onto its own line, which passes every gate, so the a11y spec measures that the pair shares the
  * field's row. The
@@ -71,12 +71,20 @@ export type AmendAsk = {
  * **Except at or below 20rem** (BETA1-G1 3a R7c, carried by L2-3; L16): the `narrow:` variant
  * (`app/globals.css`) follows the browser's text size, so it fires at 320px with normal text and up to
  * 640px with 200% text. At 320px with 200% text the row has ~222px (288 less the row's border and
- * `px-4`), and the ✓ ✕ alone are 192: on one line the field fell to ~50px, hiding the number, and the
- * ✕ spilled past the section. So at `narrow:` the line may wrap, and does only when the field, at its
- * own width, cannot share it: the ✓ ✕ (one flex item, `InlineEditActions`) drop beneath, right-aligned
- * so the ✕ stays at the outer edge, and the field grows beside its unit. Measured (Chromium, 200%):
- * the field is ~179px at 320 and ~249px at 390, the unit on its line. `bodyweight-receipt.spec.ts`
- * holds the line to that at both widths.
+ * `px-4`), and the ✓ ✕ alone are 192. So at `narrow:` the line may wrap: the field and its unit are one
+ * flex item, the ✓ ✕ (`InlineEditActions`) the other, and the ✓ ✕ drop beneath, right-aligned so the ✕
+ * stays at the outer edge, whenever the field's item would fall under its minimum width.
+ * - **The minimum, `5.875rem + 26px`, is the widest weight beside its unit**: `200.000` with `kg`, the
+ *   wider unit (`lb`'s `500.000` needs less), and the gap between them, in rem since they grow with
+ *   the text; then the field's own padding and border in px, since those don't. Practice's `300 min`
+ *   needs less. It is on the wrapper of the two, never on the field alone, which would push `min` off the number's
+ *   line at 320px. `min(100%, …)` keeps it inside a row narrower than that.
+ * - **The field's side padding stays 12px** (`narrow:px-[12px]`): `px-3` would be 24px a side at 200%,
+ *   and at 320px that hid the last digit of a three-decimal weight.
+ * - Measured (Chromium, 200%): 144px of text room for kg at 320px, where `200.000` needs ~133; the ✓ ✕ beneath
+ *   up to ~515px, on the field's line from 520. `bodyweight-receipt.spec.ts` holds it from 320 to
+ *   540px, and at 150% text and at 260px (a phone zoomed to 150%), where the minimum is tightest;
+ *   `bodyweight-section.test.tsx` ties the 26px to the field's padding and border.
  *
  * ## The unit is text, never a picker
  *
@@ -382,38 +390,41 @@ export function SingleValueAmend({
       ))}
       <input type="hidden" name="seenValue" value={logged.value} readOnly />
 
-      {/* The field's `flex-1 min-w-0` keeps the ✓ and ✕ on this line (the docblock's width math),
-          except at `narrow:` (20rem, the browser's text size included; BETA1-G1 3a R7c): there the
-          ✓ ✕ wrap beneath the field and its unit when they cannot share the line, at the right. */}
+      {/* The `flex-1 min-w-0` on the field and on its wrapper keeps the ✓ and ✕ on this line (the
+          docblock's width math), except at `narrow:` (20rem, the browser's text size included;
+          BETA1-G1 3a R7c): there the ✓ ✕ wrap beneath, at the right, when sharing the line would
+          leave the wrapper less than the widest weight and its unit need. */}
       <div className="flex items-center gap-2 narrow:flex-wrap narrow:justify-end">
-        <label htmlFor={ids.value} className="sr-only">
-          {fieldLabel}
-        </label>
-        <input
-          ref={(node) => {
-            inputRef.current = node;
-            return takeField(node);
-          }}
-          id={ids.value}
-          name="value"
-          type="text"
-          inputMode={inputMode}
-          autoComplete="off"
-          value={value}
-          onChange={(e) => {
-            setValue(e.target.value);
-            setBlankRefused(false);
-            // The question was about the number it judged; a new one is judged again (L13).
-            ask?.clear();
-          }}
-          readOnly={busy}
-          aria-invalid={valueErr ? true : undefined}
-          aria-describedby={describedBy}
-          className={`${INPUT_CLASS} min-w-0 flex-1`}
-        />
-        <span aria-hidden="true" className="text-base">
-          {logged.unit}
-        </span>
+        <div className="flex min-w-0 flex-1 items-center gap-2 narrow:min-w-[min(100%,calc(5.875rem+26px))]">
+          <label htmlFor={ids.value} className="sr-only">
+            {fieldLabel}
+          </label>
+          <input
+            ref={(node) => {
+              inputRef.current = node;
+              return takeField(node);
+            }}
+            id={ids.value}
+            name="value"
+            type="text"
+            inputMode={inputMode}
+            autoComplete="off"
+            value={value}
+            onChange={(e) => {
+              setValue(e.target.value);
+              setBlankRefused(false);
+              // The question was about the number it judged; a new one is judged again (L13).
+              ask?.clear();
+            }}
+            readOnly={busy}
+            aria-invalid={valueErr ? true : undefined}
+            aria-describedby={describedBy}
+            className={`${INPUT_CLASS} min-w-0 flex-1 narrow:px-[12px]`}
+          />
+          <span aria-hidden="true" className="text-base">
+            {logged.unit}
+          </span>
+        </div>
         <InlineEditActions
           confirm={{ label: saveLabel }}
           cancelLabel={copy.cancelLabel}

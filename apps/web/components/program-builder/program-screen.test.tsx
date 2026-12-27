@@ -159,9 +159,13 @@ describe('ProgramScreen (FAM-1 8a)', () => {
   });
 
   it('renders adult-program-with-copy: a copy names where it came from, frozen', () => {
-    render(<ProgramScreen program={adultProgramWithCopy} actions={actions()} />);
     const copy = adultProgramWithCopy.workouts.find((w) => w.copiedFrom)!;
-    expect(screen.getByText(copiedFromText(copy.copiedFrom!))).toBeTruthy();
+    // Long enough after the copy that its date carries a year, which only the program's today tells.
+    const today = addDays(copy.copiedFrom!.on, 300);
+    render(<ProgramScreen program={{ ...adultProgramWithCopy, today }} actions={actions()} />);
+    const said = copiedFromText(copy.copiedFrom!, today);
+    expect(said).toMatch(/, \d{4}$/);
+    expect(screen.getByText(said)).toBeTruthy();
     expect(screen.getAllByText(/^Copied from/)).toHaveLength(1);
   });
 
@@ -786,7 +790,7 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     name: ONE.name,
     workout: 'Conditioning',
     to: 'today',
-    on: 'tomorrow',
+    kept: 'set for tomorrow',
   } as const;
   it.each([
     ['limit_reached', MOVE_BACK_REFUSAL_COPY.limit_reached(refusalContext), false],
@@ -851,7 +855,7 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
           name: TWO.name,
           workout: 'Heavy B',
           to: 'tomorrow',
-          on: 'today',
+          kept: 'set for today',
           home: false,
         }).line,
       ),

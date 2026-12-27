@@ -11,22 +11,28 @@ import type { NextConfig } from 'next';
  * It is a process variable, not an `env` entry: `env` is inlined into the bundles and never
  * reaches Next's own collector. Setting it HERE covers CI, every Vercel build and every `pnpm dev`
  * with no variable to remember per environment, because Next evaluates this file before it starts
- * the collector. Read in the installed `next` (16.5.0): `build/index.js` loads this config
+ * the collector. Read in the installed `next` (16.5.2): `build/index.js` loads this config
  * (`:505`) before `new Telemetry` (`:563`), which reads the variable in its constructor. Under
  * `next dev` the server child loads it before its own `new Telemetry`
  * (`server/lib/router-server.js:165`) and sends the value to the CLI parent with its ready message
  * (`server/lib/start-server.js:585`); the parent creates its collector only after that message
- * (`cli/next-dev.js:155-160`). Any non-empty value disables it (`telemetry/storage.js:315`).
+ * (`cli/next-dev.js:155-160`). Next's upgrade menu (`experimental.agentUpgrade`, on by default) builds
+ * one in the parent too, from the value the child sends with it (`server/lib/router-server.js:199`,
+ * `build/index.js:576`, `lib/upgrade/prompt-output.js:185-191`). Any non-empty value disables it
+ * (`telemetry/storage.js:315`).
  *
  * ⚠️ Two commands do not load this file, so this line does not reach them.
  * `pnpm exec next telemetry status` reports only the shell's own setting, and sends nothing.
  * `next internal agent-feedback-instructions` (`cli/internal/agent-feedback-instructions.js:58`)
  * runs only for `experimental.agentFeedback`, which is off by default and unset here; re-read this
- * before turning it on.
+ * before turning it on. A scheduled `next upgrade` skips it too (`cli/next-upgrade.js:206-208`);
+ * nothing here runs one.
  *
  * ⚠️ Under `next dev`, editing a `.env*` file reloads the environment without this line
- * (`server/lib/router-utils/setup-dev-bundler.js:705-708`). Harmless in 16.5.0, whose collectors
- * keep the value they were built with, but not if a later Next builds a new one after a reload.
+ * (`server/lib/router-utils/setup-dev-bundler.js:705-708`). Harmless in 16.5.2 for the
+ * collectors already built, which keep their value. Not for the upgrade menu's, whose value is read
+ * only once Next's security lookup answers: an edit before then can leave the parent's collectors on
+ * (the menu's, and the one built when dev stops).
  * Re-read the line numbers above on a Next bump.
  */
 process.env.NEXT_TELEMETRY_DISABLED = '1';
@@ -74,7 +80,7 @@ const nextConfig: NextConfig = {
  * Consequence worth knowing: with upload disabled, the DSN is the ONLY credential Sentry needs.
  *
  * BUILD TELEMETRY IS OFF, for the reason Clerk's is above. Sentry's bundler plugin defaults
- * `telemetry` to true (`@sentry/bundler-plugins` 11.23.0, `core/options-mapping.js:16`) and, after
+ * `telemetry` to true (`@sentry/bundler-plugins` 11.26.0, `core/options-mapping.js:16`) and, after
  * each production compile, reports the build's configuration to sentry.io. It carries no user data,
  * but an SDK deciding on its own what to send to a vendor is the trade this file already declines.
  *

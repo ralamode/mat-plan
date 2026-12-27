@@ -304,6 +304,25 @@ describe('Sheet — focus return, which Radix does NOT do for us', () => {
     expect(screen.queryByRole('dialog')).not.toBeNull();
   });
 
+  it("ignores a held Escape's repeats, with or without a consumer's handler; a press still closes", async () => {
+    // A repeat after a step back (the picker's panel) or a nested layer's close is not a new press.
+    render(<Harness />);
+    const trigger = openAndCapture();
+    // Still open is the check: Radix prevents the default of an Escape it closes on, too.
+    fireEvent.keyDown(dialog(), { key: 'Escape', repeat: true });
+    expect(screen.queryByRole('dialog')).not.toBeNull();
+    await closeVia(() => fireEvent.keyDown(dialog(), { key: 'Escape' }));
+    expect(document.activeElement).toBe(trigger);
+
+    cleanup();
+    const onEscapeKeyDown = vi.fn();
+    render(<Harness onEscapeKeyDown={onEscapeKeyDown} />);
+    openAndCapture();
+    fireEvent.keyDown(dialog(), { key: 'Escape', repeat: true });
+    expect(onEscapeKeyDown).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeNull();
+  });
+
   it('still closes on Escape when the consumer only listens', async () => {
     const onEscapeKeyDown = vi.fn();
     render(<Harness onEscapeKeyDown={onEscapeKeyDown} />);
