@@ -908,6 +908,39 @@
         text-decoration: underline;
         text-underline-offset: 4px;
       }
+      .folded {
+        width: 100%;
+        min-height: 48px;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.125rem 0.625rem;
+        padding: 0.5rem 0.75rem;
+        background: var(--background);
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        font-size: 1rem;
+        font-weight: 600;
+        text-align: left;
+      }
+      .folded .t {
+        flex: 1 1 8rem;
+        min-width: 0;
+      }
+      .folded .sm {
+        font-weight: 400;
+      }
+      .progline {
+        align-items: center;
+      }
+      .foldhead {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0 0.75rem;
+        min-height: 44px;
+      }
       .setrow.empty {
         border: 0;
         padding-block: 0;
@@ -1914,6 +1947,7 @@
         sheet: null,
         err: null,
         msg: null,
+        fold: null,
         adding: false,
         from: null,
         typed: {},
@@ -2552,7 +2586,10 @@
           !s.instead &&
           D.on.some((o) => o.who === P.who && o.to === TODAY && o.prog === s.key.split('/')[0]);
         const hid = !live(s) && Object.keys(s.notes || {}).length;
-        return `<section class="band" aria-labelledby="w-${s.id}"><h${level} id="w-${s.id}" tabindex="-1">${esc(s.name)}</h${level}>
+        const can = s.program && isLive(P.iso) && finished(s);
+        if (can && folded(s.id) && P.note?.sid !== s.id)
+          return `<section class="band" aria-label="${esc(s.name)}"><h${level} id="w-${s.id}" tabindex="-1">${foldLine(s.id, s.name, `${s.program}, ${done} of ${all.length} sets`, `${s.program} · ${done} of ${all.length}`)}</h${level}></section>`;
+        return `<section class="band" aria-labelledby="w-${s.id}"><div class="foldhead"><h${level} id="w-${s.id}" tabindex="-1">${esc(s.name)}</h${level}>${can ? foldBtn(s.id, s.name) : ''}</div>
     <p class="count">${s.program ? `${esc(s.program)}${orig ? ` · instead of ${esc(orig.name)}` : ''} · ${done} of ${all.length} sets` : `Not in a program · ${count(done, 'set')}`}</p>
     ${lastOn ? `<p class="hint">Last day on ${esc(s.program)}. Editing ${esc(s.name)} there can still change this workout until a set is logged.</p>` : ''}
     ${canSwap ? (live(s) ? inert('Not doing this one?', `open-swap-${s.id}`, s.name, `To do another workout instead, un-tick what is logged in ${s.name} first.`) : btn('Not doing this one?', `swap|${s.instead || s.key}`, { cls: 'ghost', id: `open-swap-${s.id}`, aria: `Not doing this one? ${s.name}`, pop: true })) : ''}
@@ -2681,12 +2718,15 @@
       const actRow = (s) =>
         `<li><button type="button" class="setrow" id="act-${s.id}" data-act="change-act|${s.id}"><span class="v">${esc(s.type)}</span> <span class="n">${s.min ? `${s.min} min` : 'Not timed'}</span> <span class="c">Change</span></button>${under(s.id)}</li>`;
 
+      /* The day page opens six days ahead (LOOK_AHEAD_DAYS). */
+      const AHEAD = add(TODAY, 6);
       function dayHead(extra) {
         const next = add(P.iso, 1);
-        const cap = add(TODAY, 7);
         return `<header class="stack"><div class="topnav">${link('← All athletes', 'go|home')}${extra}</div>${h1(name())}${chips('day')}
-    <nav class="daynav" aria-label="Day">${link('‹', `day|${add(P.iso, -1)}`, { cls: 'arrow', aria: named(add(P.iso, -1)) })}<p class="day">${esc(named(P.iso).replace(/\u00a0/g, ' '))}</p>${P.iso < cap ? link('›', `day|${next}`, { cls: 'arrow', aria: named(next) }) : '<span class="arrow" style="visibility:hidden"></span>'}</nav></header>`;
+    <nav class="daynav" aria-label="Day">${link('‹', `day|${add(P.iso, -1)}`, { cls: 'arrow', aria: named(add(P.iso, -1)) })}<p class="day">${esc(named(P.iso).replace(/\u00a0/g, ' '))}</p>${P.iso < AHEAD ? link('›', `day|${next}`, { cls: 'arrow', aria: named(next) }) : '<span class="arrow" style="visibility:hidden"></span>'}</nav></header>`;
       }
+      /* On a program day one more exercise is an extra; on any other, strength is its own workout (LG1). */
+      const beside = () => P.iso === TODAY && dues(P.who, P.iso).length > 0;
       const programLink = () => link(`← ${D.progs[P.prog].name}`, `prog|${P.prog}`);
       const historyLink = () => link(`${name()}’s history ›`, 'go|history');
       function comingDay() {
@@ -2703,9 +2743,47 @@
       `<p>${onAny(P.who, P.iso) ? 'Rest day. Nothing is scheduled.' : 'Not on a program.'}</p>`
     }</div>`);
       }
+      /* What is finished folds to one line when the person comes back to the day, never while they work (D38). */
+      const foldLine = (id, label, said, detail) =>
+        `<button type="button" class="folded" id="fold-${id}" aria-expanded="false" aria-label="${esc([label, said].filter(Boolean).join(', '))}" data-act="fold|${id}"><span aria-hidden="true">✓</span><span class="t">${esc(label)}</span><span class="sm muted">${esc(detail)}</span><span aria-hidden="true">▸</span></button>`;
+      const foldBtn = (id, label) =>
+        btn('Collapse', `fold|${id}`, {
+          cls: 'ghost',
+          id: `fold-${id}`,
+          aria: `Collapse ${label}`,
+        });
+      const folded = (id) => P.fold?.includes(id);
+      function programLine() {
+        const on = D.on.filter((o) => o.who === P.who && (!o.to || o.to >= TODAY));
+        if (!on.length) return '';
+        const more = (o) =>
+          o.from > TODAY
+            ? ` (starts ${o.from === TOMORROW ? 'tomorrow' : fmt(o.from)})`
+            : o.to
+              ? ' (last day today)'
+              : '';
+        return `<div class="tools progline"><span class="sm muted">${on.length > 1 ? 'Programs' : 'Program'}:</span>${on.map((o) => `<span>${link(`${D.progs[o.prog].name} ›`, `prog|${o.prog}`)}${more(o) ? `<span class="sm muted">${esc(more(o))}</span>` : ''}</span>`).join('')}${on.filter((o) => !o.to).length > 1 ? btn('Program order', 'soon', { cls: 'ghost' }) : ''}</div>`;
+      }
+      /* The change since the last weigh-in, in plain words (L12). */
+      const weighBefore = () => D.weigh[P.who].filter((x) => x.on < P.iso).at(-1);
+      function sinceLast(w) {
+        const was = weighBefore();
+        if (!was) return 'First weigh-in';
+        const d = Math.round((w.n - was.n) * 10) / 10;
+        const by = Math.abs(d);
+        return `Since ${fmt(was.on)}: ${d ? `${d > 0 ? '+' : '−'}${by} lb (${by} lb ${d > 0 ? 'more' : 'less'})` : '0 lb (the same)'}`;
+      }
       function day() {
         if (P.iso > TODAY) return comingDay();
         const past = !isLive(P.iso);
+        P.fold ||= past
+          ? []
+          : [
+              ...sess(P.who, P.iso)
+                .filter((s) => s.kind === 'workout' && s.program && finished(s))
+                .map((s) => s.id),
+              ...(D.weigh[P.who].some((x) => x.on === P.iso) ? ['weigh'] : []),
+            ];
         const all = sessionsFor(P.who, P.iso);
         const sessions = all.filter((s) => s.kind === 'workout');
         const plan = sessions.filter((s) => s.program).sort(byDue(P.who, P.iso));
@@ -2736,21 +2814,27 @@
         /* Drawn first, so a message can find its row before the top claims it. */
         const other =
           owns.length || acts.length || gone.length || !past
-            ? `<section class="stack" aria-labelledby="other-h"><h3 id="other-h">Other training</h3>${acts.length || gone.length ? `<ul class="sets" role="list">${acts.map(actRow).join('')}${gone.map((r) => goneRow(r, r.what, r.session.id)).join('')}</ul>` : ''}${past ? '' : `${btn('+ Log wrestling practice', 'act|Wrestling practice', { id: 'log-practice', pop: true })}${btn('+ Log something else', 'sheet|pick', { id: 'log-other', pop: true })}`}</section>`
+            ? `<section class="stack" aria-labelledby="other-h"><h3 id="other-h">Other training</h3>${acts.length || gone.length ? `<ul class="sets" role="list">${acts.map(actRow).join('')}${gone.map((r) => goneRow(r, r.what, r.session.id)).join('')}</ul>` : ''}${past ? '' : `${btn('+ Log wrestling practice', 'act|Wrestling practice', { id: 'log-practice', pop: true })}${btn('+ Log something else', 'sheet|pick', { id: 'log-other', pop: true })}<p class="hint">${beside() ? 'A walk, conditioning or another activity. For one more exercise, use Extras below the workout.' : 'A walk, conditioning, strength or another activity.'}</p>`}</section>`
             : '';
         const weighIn =
           w || wGone.length || !past
-            ? `<section class="stack" aria-labelledby="wi-h"><h3 id="wi-h">Bodyweight</h3>${w || wGone.length ? `<ul class="sets" role="list">${w ? `<li><button type="button" class="setrow" id="weigh-row" data-act="sheet|weigh"><span class="v">${w.n} lb</span> <span class="c">Change</span></button>${under('weigh')}</li>` : ''}${wGone.map((r) => goneRow(r, 'Weigh-in', 'weigh')).join('')}</ul>` : ''}${w || past ? '' : btn('+ Log a weigh-in', 'sheet|weigh', { id: 'log-weigh', pop: true })}</section>`
+            ? w && folded('weigh')
+              ? `<section class="stack" aria-label="Bodyweight"><h3 id="wi-h">${foldLine('weigh', 'Bodyweight', `${w.n} lb`, `${w.n} lb`)}</h3></section>`
+              : `<section class="stack" aria-labelledby="wi-h"><div class="foldhead"><h3 id="wi-h">Bodyweight</h3>${w && !past ? foldBtn('weigh', 'Bodyweight') : ''}</div>${w || wGone.length ? `<ul class="sets" role="list">${w ? `<li><button type="button" class="setrow" id="weigh-row" data-act="sheet|weigh"><span class="v">${w.n} lb</span> <span class="c">Change</span></button><p class="hint">${esc(sinceLast(w))}</p>${under('weigh')}</li>` : ''}${wGone.map((r) => goneRow(r, 'Weigh-in', 'weigh')).join('')}</ul>` : ''}${w || past ? '' : btn('+ Log a weigh-in', 'sheet|weigh', { id: 'log-weigh', pop: true })}</section>`
             : '';
+        const extras = beside()
+          ? `<section class="stack" aria-labelledby="extras-h"><h3 id="extras-h">Extras</h3><p class="hint">One more exercise beside today’s program.</p>${btn('+ Add an extra', 'soon', { id: 'add-extra' })}</section>`
+          : '';
         const cleared = clearedNotice();
         const above = P.msg?.above;
         const top = message() + (above && !above.cleared ? msgBox(above, 'msg-top') : '');
         return shell(`${dayHead(extra)}<div class="stack"><h2 class="sr">${esc(named(P.iso))}</h2>${top}${cleared}
     ${past ? pastNotice(sessions) : ago(P.iso) ? yesterdayBlock() : streakBlock()}
-    ${past ? '' : `<p class="sm muted">${esc(programsOf(P.who))}</p>`}
+    ${past ? '' : programLine()}
     ${!plan.length && !past ? `<p class="notice">${onAny(P.who, P.iso) ? 'Rest day. Nothing is scheduled.' : 'Not on a program. Anything done can be added below.'}</p>` : ''}
+    ${other}${past && !P.adding ? '<p class="hint">Other training can be added to today and yesterday only.</p>' : ''}
     ${P.adding ? `<section class="notice stack" aria-labelledby="adding-h"><h3 id="adding-h" tabindex="-1">Adding to ${esc(fmt(P.iso))}</h3><p>Tick only what was done that day. ✓ with the boxes empty saves the numbers shown in them, so type over them if it was different. Each set keeps that date and is marked added late.</p></section>` : ''}
-    ${bands}${other}${weighIn}${past && !P.adding ? '<p class="hint">Other training can be added to today and yesterday only.</p>' : ''}
+    ${bands}${extras}${weighIn}
     ${P.adding ? '' : `<ul class="rowlist" role="list"><li>${link(`${name()}’s progress ›`, 'go|progress', { cls: 'openrow' })}</li>${logged(P.who, P.iso).length ? `<li>${btn('Clear this day…', 'sheet|clear', { cls: 'ghost', id: 'clear-btn', pop: true })}</li>` : ''}</ul>`}</div>`);
       }
 
@@ -3041,7 +3125,7 @@
             next ? `${o.from > TODAY ? 'First' : 'Next'}: ${words(next)}, ${fmt(next)}` : '',
           ].filter(Boolean);
           const who = name(o.who);
-          return `<li class="item"><p class="name">${esc(who)}</p><p class="sm muted">${o.to ? 'Last day today' : `${o.from > TODAY ? 'starts' : 'since'} ${esc(fmt(o.from))} · ${dayWords(o.days)}`}</p>${lines.map((l) => `<p class="sm">${esc(l)}</p>`).join('')}${next ? link(`Open ${who}’s ${fmt(next)}`, `whoday|${o.who}|${next}`, { id: `next-${o.who}` }) : ''}
+          return `<li class="item"><p class="name">${esc(who)}</p><p class="sm muted">${o.to ? 'Last day today' : `${o.from > TODAY ? 'starts' : 'since'} ${esc(fmt(o.from))} · ${dayWords(o.days)}`}</p>${lines.map((l) => `<p class="sm">${esc(l)}</p>`).join('')}${next && next <= AHEAD ? link(`Open ${who}’s ${fmt(next)}`, `whoday|${o.who}|${next}`, { id: `next-${o.who}` }) : ''}
       ${o.to ? '' : `<div class="tools">${onProg(p.id).length > 1 ? btn(`Give ${who} their own copy…`, `own|${o.id}`, { cls: 'ghost', id: `own-${o.who}`, pop: true }) : ''}${btn('Take off…', `take-off|${o.id}`, { cls: 'ghost danger', id: `off-${o.who}`, aria: `Take ${who} off`, pop: true })}</div>`}</li>`;
         };
         const rows = [...onProg(p.id), ...lastDay(p.id)];
@@ -3186,15 +3270,17 @@
         },
         pick: () => ({
           title: 'What was done?',
-          body: `<p class="sm muted">${esc(name())} · ${esc(named(P.iso))}</p><ul class="sets" role="list">${TYPES.map((t) => `<li><button type="button" class="pickrow" data-act="act|${t}">${t}</button></li>`).join('')}</ul>`,
+          body: `<p class="sm muted">${esc(name())} · ${esc(named(P.iso))}</p><ul class="sets" role="list">${TYPES.map((t) => `<li><button type="button" class="pickrow" data-act="act|${t}">${t}</button></li>`).join('')}${beside() ? '' : '<li><button type="button" class="pickrow" data-act="why|Next, the app’s exercise list opens. It isn’t part of this prototype.">Strength</button></li>'}</ul>`,
           foot: cancel(),
         }),
-        weigh() {
+        weigh(q) {
           const w = D.weigh[P.who].find((x) => x.on === P.iso);
           return {
             title: w ? 'Change weigh-in' : 'Log a weigh-in',
-            body: `<p class="sm muted">${esc(name())} · ${esc(named(P.iso))}</p>${field('f-weigh', 'Weight (lb)', w?.n ?? '', { mode: 'decimal' })}`,
-            foot: `${submit('Save')}${cancel()}${w ? btn('Delete this weigh-in…', 'sheet|del-weigh', { cls: 'danger' }) : ''}`,
+            body: `<p class="sm muted">${esc(name())} · ${esc(named(P.iso))}</p>${field('f-weigh', 'Weight (lb)', w?.n ?? '', { mode: 'decimal' })}${q.ask ? `<div class="ask" id="far" tabindex="-1" role="group" aria-labelledby="far-t"><p id="far-t">Not saved yet. ${esc(q.ask.text)}</p></div>` : ''}`,
+            foot: q.ask
+              ? `${btn('Fix the number', 'change-fix')}${submit(`Save ${q.ask.n} lb`, 'outline')}${cancel()}`
+              : `${submit('Save')}${cancel()}${w ? btn('Delete this weigh-in…', 'sheet|del-weigh', { cls: 'danger' }) : ''}`,
           };
         },
         del(q) {
@@ -3890,6 +3976,7 @@
           sheet: null,
           err: null,
           msg: null,
+          fold: null,
           typed: {},
           rows: {},
           note: null,
@@ -3962,6 +4049,7 @@
           sheet: null,
           err: null,
           msg: null,
+          fold: null,
           typed: {},
           rows: {},
           note: null,
@@ -4049,7 +4137,10 @@
         go('program', { prog: id });
         P.msg = {
           text: `${name(o.who)} starts this copy ${from === TOMORROW ? 'tomorrow' : fmt(from)}. First workout: ${first ? work(first).name : 'none yet'}, ${fmt(base.iso)}. Changes here reach only ${name(o.who)}.`,
-          go: [`Open ${name(o.who)}’s ${fmt(base.iso)}`, `whoday|${o.who}|${base.iso}`],
+          go: base.iso <= AHEAD && [
+            `Open ${name(o.who)}’s ${fmt(base.iso)}`,
+            `whoday|${o.who}|${base.iso}`,
+          ],
         };
         render('msg');
       }
@@ -4169,6 +4260,10 @@
             : openSheet({ kind }),
         close: closeSheet,
         tick: (sid, i, k) => tick(sid, Number(i), Number(k)),
+        fold: (id) => {
+          P.fold = folded(id) ? P.fold.filter((x) => x !== id) : [...P.fold, id];
+          render(`fold-${id}`);
+        },
         'far-fix': (id) => {
           P.far = null;
           render(`in-${id}-load`);
@@ -4177,7 +4272,7 @@
         'change-fix': () => {
           P.sheet.ask = null;
           spotText = 'Change the weight';
-          render('f-load');
+          render(P.sheet.kind === 'weigh' ? 'f-weigh' : 'f-load');
         },
         change: (sid, i, k) => openSheet({ kind: 'change', sid, i: Number(i), k: Number(k) }),
         'change-act': (sid) => openSheet({ kind: 'act', sid }),
@@ -4651,6 +4746,18 @@
             const n = num(value('f-weigh'), false);
             if (n === null) return refuse('f-weigh', 'Type the weight in numbers.');
             const w = D.weigh[P.who].find((x) => x.on === P.iso);
+            const last = weighBefore();
+            /* More than 8% from the last weigh-in asks once, then saves (L13). */
+            if (last && n !== w?.n && Math.abs(n - last.n) / last.n > 0.08 && q.ask?.n !== n) {
+              const d = Math.round((n - last.n) * 10) / 10;
+              P.err = null;
+              P.typed['f-weigh'] = value('f-weigh');
+              q.ask = {
+                n,
+                text: `Check the number: ${n} lb is ${Math.abs(d)} lb ${d > 0 ? 'more' : 'less'} than the ${fmt(last.on)} weigh-in, ${last.n} lb.`,
+              };
+              return render('far');
+            }
             const old = w?.n;
             const who = P.who;
             const undo = () => {
@@ -4978,6 +5085,16 @@
         settings: at$('free', { view: 'settings' }),
         'day-leo': at$('free', { view: 'day', who: 'leo' }),
         'day-sam': at$('free', { view: 'day', who: 'sam' }),
+        'day-folded': at$('free', { view: 'day', who: 'leo' }, () => {
+          doSets('leo', 'mat/A', 99);
+          D.weigh.leo.push({ on: TODAY, n: 121.8 });
+        }),
+        'weigh-far': at$('free', { view: 'day', who: 'leo' }, () => {
+          P.sheet = { kind: 'weigh' };
+          render();
+          $('#f-weigh').value = '150';
+          SUBMIT.sheet();
+        }),
         'day-ava': at$('free', { view: 'day', who: 'ava' }),
         'day-no-zone': at$('zone', { view: 'day' }),
         'day-yesterday': at$('free', { view: 'day', who: 'sam', iso: YESTERDAY }),
@@ -5134,7 +5251,7 @@
       Object.keys(STATES).map((k) => [k, k.replace(/-/g, ' ')]),
       'menu',
     )}</div>
-    <h2>Not in here</h2><ul class="dots"><li>Creating a program, picking a new exercise, renaming, moving a workout to another day, and members and roles: they work as they do today, or have their own prototype.</li><li>What happens with no signal, and two people saving a program at once.</li><li>The streak calendar, excused days and hiding streaks: they come in a later slice.</li><li>The full list of time zones: only a few are listed here.</li></ul>`;
+    <h2>Not in here</h2><ul class="dots"><li>Creating a program, picking a new exercise, renaming, moving a workout to another day, and members and roles: they work as they do today, or have their own prototype.</li><li>Putting several people on a program at once, a later start date and the preview of the first week; the starter programs; editing a program’s week, and an athlete’s own days.</li><li>In the workout editor: supersets, instructions and kinds of weight.</li><li>What happens with no signal, and two people saving a program at once.</li><li>The streak calendar, excused days and hiding streaks: they come in a later slice.</li><li>The full list of time zones: only a few are listed here.</li></ul>`;
       }
       function render(focus) {
         placed = false;
@@ -5211,6 +5328,7 @@
               P.sheet && [P.sheet.kind, Boolean(P.sheet.ask)],
               P.note && [P.note.item, P.note.mode],
               P.ask?.id,
+              P.fold,
               (P.order || prog()?.order)?.length,
               P.edit?.items.length,
             ])
@@ -5401,11 +5519,11 @@
           P.far = null;
           $('#far')?.remove();
         }
-        if (P.sheet?.ask && t.id === 'f-load') {
+        if (P.sheet?.ask && ['f-load', 'f-weigh'].includes(t.id)) {
           const at = t.selectionStart;
           P.sheet.ask = null;
-          render('f-load');
-          document.getElementById('f-load').setSelectionRange(at, at);
+          render(t.id);
+          document.getElementById(t.id).setSelectionRange(at, at);
         }
         if (P.view === 'editor') P.touched = true;
         if (t.matches('[data-zone]')) {
