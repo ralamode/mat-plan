@@ -545,8 +545,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       lines do: "on" before a date only ("is back today"), "set for" a day a workout keeps. A day
       before today has its own words ("was moved back to yesterday", "stays on yesterday"): a missed
       workout's Move back goes to one. An `ok` whose two days are one says another phone moved it
-      back (`backElsewhere`). Every answer is worded again each render, so a line left open past
-      midnight never calls yesterday "today".
+      back (`backElsewhere`). Move back's answers are
+      worded again each render, so one left open past midnight never calls yesterday "today"; the
+      sheet's own line (a stale answer) comes finished and keeps its words.
     - **Not here:** the missed-workout link sits under the day nav, which is the page's.
 
 30. 🔴 **Extras: each control waits on its member, and focus is handed, never pulled** (Beta 1 L11,

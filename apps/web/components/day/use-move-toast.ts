@@ -49,8 +49,9 @@ type Line = {
   focus: number;
   moved: Moved | null;
   /**
-   * Replaces the move's sentence once set; Move back is then gone. Said again each render, so a line
-   * left open past midnight never calls yesterday "today".
+   * Replaces the move's sentence once set; Move back is then gone. Move back's answers are said
+   * again each render, so one left open past midnight never calls yesterday "today"; a stale sheet's
+   * line comes finished, so it keeps its words.
    */
   said: ((today: string) => string) | null;
   /** Move back's one attempt: a retry resends it. */
