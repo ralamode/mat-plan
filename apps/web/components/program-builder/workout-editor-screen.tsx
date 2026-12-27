@@ -85,7 +85,7 @@ import { NameField } from '@/components/ui/name-field';
 import { noteArrival } from '@/lib/arrival';
 import { programPath } from '@/lib/program-routes';
 import { StatusLine, useStatusLine } from './status-line';
-import { clearingScroll, TAP_SLACK } from './tap-rest';
+import { clearingScroll, restingScroll, TAP_SLACK, type TapPoint } from './tap-rest';
 import { linkWithNext, normalizeSupersets, unlinkFromNext } from './supersets';
 import { useSureGrace } from '@/components/weights-check/sure-grace';
 import { focusField, holdUnderThumb, isSameTap, useAttempt } from '@/components/ui/use-attempt';
@@ -142,6 +142,11 @@ const ITEMS_FULL_ID = 'workout-items-full';
 export const WEIGHTS_LINE_ID = 'workout-weights-to-check';
 /** How far from the viewport's top, and above the save bar, a revealed note or field rests. */
 const REVEAL_MARGIN = 8;
+/**
+ * A save bar button: at 320px with 200% text the usual padding pushed Save past the bar. The query
+ * is `ItemCard`'s fields grid's own, a column only enlarged text or zoom makes this narrow.
+ */
+const BAR_BUTTON_CLASS = `${WRAP_BUTTON_CLASS} @max-3xs:px-1.5`;
 
 /**
  * Everything typed, as one comparable value: the screen is "changed" when it differs. Group keys
@@ -371,6 +376,31 @@ export function WorkoutEditorScreen({
     if (by) window.scrollBy(0, by);
   }
 
+  /**
+   * **Where the page rests after a tap on Fix**, so a second tap there, fast or slow, leaves the
+   * cursor in the weight field: on the note's words, which take no focus once answered. Where the
+   * page can't show the field too (large text), on the field itself, when it is that wide. At once,
+   * as after Keep.
+   *
+   * ⚠️ Left as it was, where the page can't scroll enough: Fix tapped near the top of the screen,
+   * away from the weight field, can still have Unit, Sets or Reps under it, and on a tablet with the
+   * page at its top (a first card, a short workout), Instructions.
+   */
+  function restAfterFix(at: TapPoint, note: WeightNote, field: HTMLElement) {
+    const words = document.getElementById(weightNoteId(note.card, note.slot));
+    if (!words) return;
+    const box = field.getBoundingClientRect();
+    const barTop = barRef.current?.getBoundingClientRect().top ?? window.innerHeight;
+    const view = { top: REVEAL_MARGIN, bottom: barTop - REVEAL_MARGIN };
+    const { scrollHeight, clientHeight } = document.documentElement;
+    const reach = { up: window.scrollY, down: scrollHeight - clientHeight - window.scrollY };
+    let by = restingScroll(at.y, words.getBoundingClientRect(), box, view, reach);
+    if (by === null && at.x >= box.left && at.x <= box.right) {
+      by = restingScroll(at.y, box, box, view, reach);
+    }
+    if (by) window.scrollBy(0, by);
+  }
+
   /** The save answered `check_weights`: nothing was saved. The notes replace any before them. */
   function ask(weights: readonly CheckWeight[], sent: WorkoutDraft) {
     const next = notesFromAnswer(weights, sent, cardsRef.current);
@@ -409,7 +439,8 @@ export function WorkoutEditorScreen({
   }
 
   /**
-   * Fix: the caret goes to the end of the card's weight field.
+   * Fix: the caret goes to the end of the card's weight field. `at` is the tap's place on screen,
+   * `null` for a key.
    *
    * ⚠️ **The note's text stays up** (UX verdict ux-2; the maintainer, 2026-12-23, B-20261223-2157):
    * it holds the athlete's last weight, the reference the new number is typed against. Only its
@@ -417,7 +448,7 @@ export function WorkoutEditorScreen({
    * number left as it was is not a Keep: it never enters `kept`, so the next Save asks again. The
    * plan's first version closed the note here: `setNotes((all) => all.filter(...))`.
    */
-  function fixWeight(note: WeightNote) {
+  function fixWeight(note: WeightNote, at: TapPoint | null) {
     const key = weightKey(note);
     flushSync(() => {
       setLeaving(false);
@@ -427,6 +458,7 @@ export function WorkoutEditorScreen({
     if (field instanceof HTMLInputElement) {
       reveal(field);
       field.setSelectionRange(field.value.length, field.value.length);
+      if (at) restAfterFix(at, note, field);
     }
   }
 
@@ -695,7 +727,8 @@ export function WorkoutEditorScreen({
       event.preventDefault();
       target.blur();
     }
-    if (event.key === 'Escape' && leaving) keepEditing();
+    // A held Escape that just closed the picker repeats here: it is not an answer.
+    if (event.key === 'Escape' && leaving && !event.repeat) keepEditing();
   };
 
   return (
@@ -833,7 +866,7 @@ export function WorkoutEditorScreen({
                         lineId={WEIGHTS_LINE_ID}
                         everyone={everyoneGetsIt}
                         grace={grace}
-                        onFix={() => fixWeight(note)}
+                        onFix={(at) => fixWeight(note, at)}
                         onKeep={(y) => keepWeight(note, y)}
                       />
                     ))}
@@ -874,7 +907,7 @@ export function WorkoutEditorScreen({
           does not push the bar up over a card. */}
         <div
           ref={barRef}
-          className="bg-background sticky bottom-0 flex flex-col gap-2 border-t pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
+          className="bg-background @container sticky bottom-0 flex flex-col gap-2 border-t pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
         >
           <div className="flex flex-col">
             <StatusLine status={status} alertId={SAVE_ALERT_ID} className="min-h-14 justify-end" />
@@ -894,7 +927,7 @@ export function WorkoutEditorScreen({
                   ref={keepEditingRef}
                   type="button"
                   variant="outline"
-                  className={`flex-1 ${WRAP_BUTTON_CLASS}`}
+                  className={`flex-1 ${BAR_BUTTON_CLASS}`}
                   onClick={keepEditing}
                 >
                   {EDITOR_COPY.keepEditing}
@@ -902,7 +935,7 @@ export function WorkoutEditorScreen({
                 <Button
                   type="button"
                   variant="outline"
-                  className={`text-destructive flex-1 ${WRAP_BUTTON_CLASS}`}
+                  className={`text-destructive flex-1 ${BAR_BUTTON_CLASS}`}
                   onClick={() => router.replace(back)}
                 >
                   {EDITOR_COPY.discard}
@@ -915,7 +948,7 @@ export function WorkoutEditorScreen({
                 ref={cancelRef}
                 type="button"
                 variant="ghost"
-                className={WRAP_BUTTON_CLASS}
+                className={BAR_BUTTON_CLASS}
                 onClick={(event) => leave(event.currentTarget)}
               >
                 {BUILDER_COPY.cancel}
@@ -923,7 +956,7 @@ export function WorkoutEditorScreen({
               <Button
                 ref={saveRef}
                 type="submit"
-                className={`flex-1 ${WRAP_BUTTON_CLASS} ${PENDING_CLASS}`}
+                className={`flex-1 ${BAR_BUTTON_CLASS} ${PENDING_CLASS}`}
                 aria-disabled={pending || undefined}
                 aria-describedby={`${SAVE_ALERT_ID} ${WEIGHTS_LINE_ID}`}
                 // A held Enter on the last Keep repeats here once focus lands: held back.

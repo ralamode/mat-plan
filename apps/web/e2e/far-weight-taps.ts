@@ -133,3 +133,74 @@ export async function expectKeepsStayApart(
     }
   }
 }
+
+/**
+ * Taps "Fix the number" in the preview's editor, then the same point again, fast and past the grace:
+ * the cursor stays in the weight field, which stays in view above the save bar. `shares` are how far
+ * across Fix the tap is: Fix is full width, and beside the weight there can be a unit.
+ */
+export async function expectFixKeepsCursor(
+  page: Page,
+  {
+    width,
+    height,
+    doubled,
+    places,
+    shares = [0.25, 0.5, 0.75],
+  }: {
+    width: number;
+    height: number;
+    doubled: boolean;
+    /** Where Fix is on screen when tapped, a fraction of the room above the save bar. */
+    places: readonly number[];
+    shares?: readonly number[];
+  },
+): Promise<void> {
+  await page.setViewportSize({ width, height });
+  if (doubled) await setDoubleText(page);
+  for (const place of places) {
+    for (const share of shares) {
+      const at = `${width}px, ${doubled ? 200 : 100}% text, Fix at ${place} down, ${share} across`;
+      await page.goto(
+        previewHref({ screen: 'workout-editor', fixture: 'heavy-a-draft', failNext: false }),
+      );
+      if (doubled) await expectDoubleText(page);
+      const card = page.getByRole('group', { name: new RegExp(`${ITEMS[1]}$`) });
+      const weight = card.getByLabel(/^Weight/);
+      await weight.fill('200');
+      const save = page.getByRole('button', { name: EDITOR_COPY.save, exact: true });
+      const bar = page.locator('div.sticky', { has: save });
+      await save.click();
+      const note = page.getByRole('group', { name: /Check the number/ });
+      await expect(note).toBeFocused();
+      const fix = note.getByRole('button').first();
+      await settleAnimations(page);
+      await fix.evaluate(
+        (el, [barEl, down]) => {
+          const box = el.getBoundingClientRect();
+          const room = (barEl as HTMLElement).getBoundingClientRect().top - box.height - 8;
+          window.scrollBy(0, box.top - Math.max(4, room * (down as number)));
+        },
+        [await bar.elementHandle(), place] as const,
+      );
+      await page.waitForTimeout(SURE_GRACE_MS + 50);
+      const box = (await fix.boundingBox())!;
+      const [x, y] = [box.x + box.width * share, box.y + box.height / 2];
+      await page.touchscreen.tap(x, y);
+      await expect(fix, at).toHaveCount(0);
+      await expect(weight, at).toBeFocused();
+      const [field, barBox] = [(await weight.boundingBox())!, (await bar.boundingBox())!];
+      expect(field.y, `the weight field is on screen: ${at}`).toBeGreaterThanOrEqual(0);
+      expect(field.y + field.height, `the weight field clears the bar: ${at}`).toBeLessThanOrEqual(
+        barBox.y,
+      );
+      for (const wait of [200, SURE_GRACE_MS + 50]) {
+        await page.waitForTimeout(wait);
+        await page.touchscreen.tap(x, y);
+        // A frame for a wrong target to take focus, or the check would pass before it does.
+        await page.evaluate(() => new Promise(requestAnimationFrame));
+        await expect(weight, `tapped again ${wait}ms later: ${at}`).toBeFocused();
+      }
+    }
+  }
+}
