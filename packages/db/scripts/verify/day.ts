@@ -3446,7 +3446,7 @@ async function verifyStoredOrigins(): Promise<void> {
  * the column, beside what a replay of the ✓ answers. Change sets it, a new ✓ on the un-ticked set (the
  * revive) clears it, un-tick and re-tick leave it. Mutations 1130 (Change does not set it), 1131 (the
  * replay says nothing), 1132 (the revive leaves it) and 1133 (a re-tick clears it) each fail one
- * assertion here; 1134 (the replay takes no lock) fails on `db:concurrency`.
+ * assertion here; 1134 (the replay takes no lock) and 1135 (it forgets whose entry it is) fail on `db:concurrency`.
  */
 async function verifyAmendedReplay(): Promise<void> {
   const wr = (reps: number): RowValues => ({

@@ -152,7 +152,8 @@ export async function classifyRowHolder(
  * 🔴 **The entry is locked `FOR SHARE` before it is read.** Its hidden state, its flag and its numbers
  * are separate statements, and Change and un-tick both take the row `FOR UPDATE`. Without the lock a
  * Change committed between two of them would answer its new numbers as this ✓'s own
- * (`scripts/concurrency/amended-replay.ts`).
+ * (`scripts/concurrency/amended-replay.ts`). Its `client_id` is read again there too: a new ✓ that
+ * revived the entry since the classifier's read put its own on it, so this one is `slot_taken`.
  *
  * ⚠️ **The pin decides before liveness**: a HIDDEN row of another household holding the id answers
  * `not_found`, never `own_hidden`, which would say "your deleted row" about someone else's
@@ -161,15 +162,21 @@ export async function classifyRowHolder(
 async function answerHolder(
   exec: Executor,
   holder: Extract<RowHolder, { held: true }>,
+  write: RowWrite,
 ): Promise<RowResult> {
   if (!holder.pinned) refuse(ROW_REFUSAL.not_found);
   const [row] = await exec
-    .select({ deletedAt: schema.entries.deletedAt, amended: schema.entries.amended })
+    .select({
+      clientId: schema.entries.clientId,
+      deletedAt: schema.entries.deletedAt,
+      amended: schema.entries.amended,
+    })
     .from(schema.entries)
     .where(eq(schema.entries.id, holder.entryId))
     .for('share');
   if (!row) refuse(ROW_REFUSAL.not_found);
   if (row.deletedAt !== null) refuse(ROW_REFUSAL.own_hidden);
+  if (row.clientId !== write.clientId) refuse(ROW_REFUSAL.slot_taken);
   return {
     ok: true,
     entryPublicId: holder.entryPublicId,
@@ -316,7 +323,7 @@ export async function logRow(
     // 3 — a replay, pinned. Before the program checks, so a replay answers as the first call did
     //     after the program changed.
     const earlier = await classifyRowHolder(tx, profileId, write);
-    if (earlier.held) return answerHolder(tx, earlier);
+    if (earlier.held) return answerHolder(tx, earlier, write);
 
     // 4 — the workout.
     const workout = await rowWorkout(tx, profileId, scope, { publicId: write.workoutPublicId });
@@ -550,7 +557,7 @@ export async function logRow(
       } catch (error) {
         if (isUniqueViolationOn(error, [ENTRY_CLIENT_ID_UNIQUE_INDEX])) {
           const holder = await classifyRowHolder(tx, profileId, write);
-          if (holder.held) return { answer: await answerHolder(tx, holder) };
+          if (holder.held) return { answer: await answerHolder(tx, holder, write) };
           throw error;
         }
         if (isUniqueViolationOn(error, [ENTRY_PRESCRIPTION_SET_UNIQUE_INDEX])) return null;
@@ -578,7 +585,7 @@ export async function logRow(
     // after each miss, so a refusal is always answered, never thrown.
     const explainMiss = async (): Promise<RowResult | null> => {
       const holder = await classifyRowHolder(tx, profileId, write);
-      if (holder.held) return answerHolder(tx, holder);
+      if (holder.held) return answerHolder(tx, holder, write);
       const [taken] = await tx
         .select({ id: schema.entries.id })
         .from(schema.entries)

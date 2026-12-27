@@ -244,7 +244,7 @@ only way a notice about minors' health data is worth anything.
 > `lane/migrations/a-amended-at`, and migrations-3): `0033` also adds `entries.amended`, TRUE or NULL,
 > whether a logged set was amended since its ✓ (spec § Delta 7). No time is kept: the replay reads only
 > set-or-not. **Written since chunk 2w's 2w7 (2026-12-27):** Change (`amendRow`) sets it on the one set
-> it changes, a new ✓ on that set after an un-tick clears it, and only a retried ✓ of the same set
+> it changes, a new ✓ on that set after an un-tick or a cleared day clears it, and only a retried ✓ of the same set
 > reads it. The notice's "Technical bits" already says the database keeps when a thing was last changed, which covers
 > the fact that it was. No processor, reader or retention changed.
 > 🔴 **§5 / §8 re-read 2026-12-04 for `PRIV-3` 2b-i** ([plan](../plans/priv-3-guarded-deletion.md) →

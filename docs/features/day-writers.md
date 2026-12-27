@@ -394,10 +394,12 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
       ✓ answers the row as stored with `applied: false`. A new ✓ on the un-ticked set clears it with
       NULL **in the revive's own `.set`, never in `UNHIDE`**: a re-tick uses `UNHIDE` too and must
       keep it. The replay takes the entry `FOR SHARE` before it reads the mark and the numbers
-      (`answerHolder`), so a Change being saved cannot land between the two reads. `writeRow`
+      (`answerHolder`), so a Change being saved cannot land between the two reads, and reads the
+      `client_id` again under that lock: a new ✓ may have taken the entry over, and then the retry is
+      `slot_taken`. `writeRow`
       (`row-actions.ts`) copies its answer key by key, so a new key of the result is added there too.
       The proof: `verifyAmendedReplay` (mutations 1130 to 1133) and the race
-      `scripts/concurrency/amended-replay.ts` (1134).
+      `scripts/concurrency/amended-replay.ts` (1134, 1135).
     - The day's read of origins is invariant 36.
     - **The proof:** `verifyStoredOrigins`, twenty vectors read from the columns. Mutations 714 (the
       ✓ ignores the copy), 719 (a revive forgets it), 705 (the insert drops the origins), 706 (every number `typed`), 707 (Change keeps every stored origin)

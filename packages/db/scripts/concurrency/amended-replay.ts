@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 
-import type { RowValues } from '@mat-plan/shared';
+import { ROW_REFUSAL, type RowValues } from '@mat-plan/shared';
 
-import { amendRow } from '../../src/writers/day';
+import { amendRow, untickRow } from '../../src/writers/day';
 
 import type { RaceCase, Session } from './harness';
 import { householdWith, loggableItem, race } from './movement-rename';
@@ -12,6 +12,9 @@ import { householdWith, loggableItem, race } from './movement-rename';
  * reads the row's flag and its numbers in separate statements, so it takes the entry `FOR SHARE`
  * first and waits for the Change (`answerHolder`, `writers/day/log-row.ts`). Without the lock, a
  * Change committed between the two reads would answer its numbers with no `applied: false`.
+ *
+ * And **a ✓ retried while a new ✓ of the un-ticked set is being saved**: the new one takes the entry
+ * over, so the retry is `slot_taken`, never `ok` with the new ✓'s numbers.
  */
 
 const CHANGED: RowValues = { reps: 7, quantities: [] };
@@ -22,8 +25,9 @@ export const AMENDED_REPLAY_RACE_CASES: readonly RaceCase[] = [
     async run(ctx) {
       const setup = await ctx.open('the setup');
       const { id, scope, ids } = await householdWith(setup, ['Yard One']);
-      const { ticks, profilePublicId, day } = await loggableItem(setup, id, ids[0]!);
-      const first = await ticks(setup.db, scope);
+      const { newTick, profilePublicId, day } = await loggableItem(setup, id, ids[0]!);
+      const tick = newTick();
+      const first = await tick(setup.db, scope);
       assert.ok(first.ok, '2w7 race: the set is logged');
       const { entryPublicId } = first;
       const { won, lost } = await race(
@@ -37,7 +41,7 @@ export const AMENDED_REPLAY_RACE_CASES: readonly RaceCase[] = [
             today: day,
             input: { profilePublicId, entryPublicId, values: CHANGED },
           }),
-        ticks,
+        tick,
         '2w7 race: the retried ✓ waits for the Change',
       );
       assert.deepEqual(
@@ -49,6 +53,41 @@ export const AMENDED_REPLAY_RACE_CASES: readonly RaceCase[] = [
         lost,
         { ok: true, entryPublicId, values: CHANGED, applied: false },
         '2w7 race: the retry answers the changed row, `applied: false`',
+      );
+    },
+  },
+  {
+    name: 'amended replay: a ✓ retried while a new ✓ of its un-ticked set is being saved: the set is taken',
+    async run(ctx) {
+      const setup = await ctx.open('the setup');
+      const { id, scope, ids } = await householdWith(setup, ['Yard One']);
+      const { newTick, profilePublicId, day } = await loggableItem(setup, id, ids[0]!);
+      const tick = newTick();
+      const first = await tick(setup.db, scope);
+      assert.ok(first.ok, '2w7 race: the set is logged');
+      const { entryPublicId } = first;
+      const gone = await untickRow(setup.db, {
+        scope,
+        today: day,
+        input: { profilePublicId, day, entryPublicId },
+      });
+      assert.ok(gone.ok, '2w7 race: the set is un-ticked');
+      const { won, lost } = await race(
+        ctx,
+        setup,
+        scope,
+        newTick(),
+        tick,
+        '2w7 race: the retried ✓ waits for the new ✓',
+      );
+      assert.ok(
+        won.ok && won.entryPublicId === entryPublicId,
+        '2w7 race: the new ✓ brings the entry back as its own',
+      );
+      assert.deepEqual(
+        lost,
+        { ok: false, reason: ROW_REFUSAL.slot_taken },
+        '2w7 race: the retry is told the set is taken, never given the new ✓’s numbers',
       );
     },
   },
