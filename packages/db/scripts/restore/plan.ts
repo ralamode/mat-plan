@@ -29,6 +29,9 @@ export const RESTORE_PLAN = {
   day_readiness: 'copy',
   ramp_targets: 'copy',
   prescription_targets: 'copy',
+  workout_moves: {
+    skip: "No writer yet (chunk 2w), so the table is empty; a restore loses nothing today. The move writer's PR decides whether moves are restored (copied with moved_by NULL, since members are never restored).",
+  },
   prescription_quantities: 'copy',
   prescriptions: 'copy',
   block_day_workouts: 'copy',

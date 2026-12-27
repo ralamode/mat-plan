@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation';
 
 import { AppShell } from '@/components/layout/app-shell';
 
-import { PROFILE_KIND_LABELS } from '@mat-plan/shared';
+import { PROFILE_KIND_STANDALONE_LABELS } from '@mat-plan/shared';
 
 import {
   ATHLETE_FORM_COPY,
@@ -112,7 +112,9 @@ export default async function RenameAthletePage({
             The kind is page metadata about who this is, the same shape as the day role on the day
             page's date line (V1-23 D1). It needs no caption, and the absence of a control is not a
             thing to apologise for. */}
-        <p className="text-muted-foreground text-sm">{PROFILE_KIND_LABELS[profile.kind]}</p>
+        <p className="text-muted-foreground text-sm">
+          {PROFILE_KIND_STANDALONE_LABELS[profile.kind]}
+        </p>
       </header>
 
       {/* `kind` gates the "both will show as" line in the duplicate warning (a-1d-ren): a picker

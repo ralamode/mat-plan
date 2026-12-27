@@ -37,14 +37,17 @@ import { note, summaryLine, type CorrectionLine } from './summary';
  *
  * ```
  * read -rs ADMIT_EMAIL; export ADMIT_EMAIL    (the address, never typed on a command line)
- * pnpm --filter @mat-plan/db db:correct admit              (dry run: reads the database only)
- * pnpm --filter @mat-plan/db db:correct admit --apply      (asks Clerk, then writes)
+ * DATABASE_URL_UNPOOLED=… pnpm --filter @mat-plan/db db:correct admit           (dry run: reads only)
+ * DATABASE_URL_UNPOOLED=… pnpm --filter @mat-plan/db db:correct admit --apply   (asks Clerk, then writes)
  * unset ADMIT_EMAIL
  * ```
  *
  * - **Inputs: the environment only.** The address from `ADMIT_EMAIL`, the key from
  *   `CLERK_SECRET_KEY`; neither is an argument, and neither is ever printed.
  * - **A dry run calls nothing at Clerk, in every mode** (spec `:461`): it is built with no port.
+ * - **Every run reads `DATABASE_URL_UNPOOLED` or refuses**, the dry run included
+ *   ({@link TARGET_UNSET}): the runner would otherwise fall back to `DATABASE_URL`, and a dry run
+ *   must read the database its `--apply` acts on.
  * - **The key must match the target** ({@link clerkKeyIssue}), before any call: the target is
  *   `DATABASE_URL_UNPOOLED` alone; `sk_live_` only against production's exact pinned direct host,
  *   `sk_test_` never against any spelling of it and only against a target recognised as safe.
@@ -68,7 +71,7 @@ export const PURGE_AS_OF_ENV = 'PURGE_AS_OF';
 export const ADMIT_EMAIL_ENV = 'ADMIT_EMAIL';
 /** The Clerk Backend API key, from the operator's environment; checked against the target. */
 export const CLERK_SECRET_KEY_ENV = 'CLERK_SECRET_KEY';
-/** The one target `--apply` accepts (`correctionTargetUrl({ kind: 'erasure' })` reads it, alone). */
+/** The one target any run accepts (`correctionTargetUrl({ kind: 'erasure' })` reads it, alone). */
 export const TARGET_URL_ENV = 'DATABASE_URL_UNPOOLED';
 /** Days an admission, and the invitation the correction creates, stays usable (Decided 4). */
 export const ADMIT_DAYS = 14;
@@ -121,6 +124,9 @@ export function keyCheckHost(host: string): string {
 /** A gate's refusal, re-worded for this correction: it erases nothing, it does nothing. */
 const asAdmitRefusal = (issue: string) => `${issue.replace(/; nothing erased$/, '')}; nothing done`;
 
+/** Every run's refusal when the direct string is unset, so a dry run reads what `--apply` writes. */
+export const TARGET_UNSET = `${TARGET_URL_ENV} is not set: every admit, remove or purge run, dry run included, reads the direct string only; nothing done`;
+
 const LIVE_KEY_NOT_PRODUCTION =
   'a production Clerk key against a database that is not production; nothing done';
 
@@ -141,6 +147,7 @@ export function clerkKeyIssue(
   targetUrl: string | undefined,
 ): string | null {
   if (!key) return `${CLERK_SECRET_KEY_ENV} is not set; nothing done`;
+  // Defence in depth: `runAdmit` refuses an unset target first (TARGET_UNSET); kept for a direct caller.
   if (!targetUrl) {
     return `${TARGET_URL_ENV} is not set: --apply connects through the direct string only; nothing done`;
   }
@@ -769,6 +776,11 @@ export async function runAdmit(deps: AdmitDeps): Promise<CorrectionLine[]> {
   const progress = newProgress();
   try {
     const mode = admitModeOf(deps.flags, deps.apply);
+    // Every run, the dry run included, reads the direct string or refuses. The runner falls back to
+    // `DATABASE_URL` when it is unset (`correctionTargetUrl()`), so without this a dry run could
+    // list a leftover database's due set, and the `--apply` copying its PURGE_AS_OF would then
+    // delete production's, never listed.
+    if (!deps.env.targetUrl) throw new CorrectionRefusal(TARGET_UNSET);
     if (!deps.apply) return await dryRun(deps, mode);
 
     // Before any call: the address or the purge's instant, and the key against the target.

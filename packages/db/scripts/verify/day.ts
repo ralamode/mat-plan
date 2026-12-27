@@ -3079,20 +3079,24 @@ async function verifyAmend(): Promise<void> {
  * is a proof of its own, so a patch fails on the one it breaks: mutations 705 (the set helper drops
  * the origins), 706 (the ✓ stores `typed` for every number), 707 (Change keeps every stored origin),
  * 708 (a cleared row counts as held) and 709 (Change drops a quantity's origin).
+ *
+ * **Chunk 2c (spec L4) adds the copy**, after them (vectors 11–20): empty reps take the nearest logged
+ * earlier set's, stored `copied` with that set, through the shared `rowCopy`. Mutation 714 (the ✓
+ * ignores the copy) fails vector 11, and 719 (a revive forgets it) vector 16.
  */
 async function verifyStoredOrigins(): Promise<void> {
   const originProof = (name: string, body: (f: Fixture, tx: VerifyTx) => Promise<void>) =>
     proof(name, body, 'G1 2a');
-  const { typed, prescribed } = VALUE_ORIGIN;
+  const { typed, prescribed, copied } = VALUE_ORIGIN;
   const wr = (reps: number, value: number): RowValues => ({
     reps,
     quantities: [{ slot: QUANTITY_SLOT.primary, unit: 'lb', value }],
   });
   /** Nothing typed: the screen sends an empty field as absent. */
   const EMPTY: RowValues = { quantities: [] };
-  /** The 3 × 8 at 25 lb row, set 1. */
-  const tickWr = (f: Fixture, values: RowValues) =>
-    f.tick({ prescriptionPublicId: f.p.weightReps.publicId, values });
+  /** The 3 × 8 at 25 lb row, set 1 unless said. */
+  const tickWr = (f: Fixture, values: RowValues, set = 1) =>
+    f.tick({ prescriptionPublicId: f.p.weightReps.publicId, set, values });
 
   type Stored = {
     reps: number | null;
@@ -3115,16 +3119,17 @@ async function verifyStoredOrigins(): Promise<void> {
     assert.equal(result.rows.length, 1, `G1 2a: ${entryPublicId} has one live set`);
     return result.rows[0];
   };
-  /** What the row stores: reps and the 25-or-other lb, each with its origin (never a copy here). */
+  /** What the row stores: reps and the 25-or-other lb, each with its origin; `repsFrom` for a copy. */
   const expected = (
     reps: number,
     repsOrigin: string | null,
     lb: number,
     lbOrigin: string | null,
+    repsFrom: number | null = null,
   ): Stored => ({
     reps,
     repsOrigin,
-    repsOriginSet: null,
+    repsOriginSet: repsFrom,
     quantities: [{ slot: QUANTITY_SLOT.primary, value: lb, origin: lbOrigin, originSet: null }],
   });
 
@@ -3250,6 +3255,176 @@ async function verifyStoredOrigins(): Promise<void> {
       await storedOf(tx, again.entryPublicId),
       expected(6, null, 30, null),
       'G1 2a 9: a held number with no origin, sent unchanged, keeps none (it reads unknown)',
+    );
+  });
+
+  // ── Chunk 2c: empty reps copy the set before (L4) ───────────────────────────────────────────────
+  const copyProof = (name: string, body: (f: Fixture, tx: VerifyTx) => Promise<void>) =>
+    proof(name, body, 'G1 2c');
+
+  // Mutation 714's vector. The 30 lb is typed on set 1 and never copied: a load is not G1a's to copy.
+  await copyProof('L4 11: an untouched set copies the set before', async (f, tx) => {
+    expectOk(await tickWr(f, wr(10, 30)), 'G1 2c 11: set 1');
+    const second = expectOk(await tickWr(f, EMPTY, 2), 'G1 2c 11: set 2, untouched');
+    assert.deepEqual(second.values, wr(10, 25), 'G1 2c 11: the ✓ answers the copied reps');
+    assert.deepEqual(
+      await storedOf(tx, second.entryPublicId),
+      expected(10, copied, 25, prescribed, 1),
+      'G1 2c 11: empty reps store set 1’s 10, copied from set 1; the load stays the prescription’s',
+    );
+  });
+
+  await copyProof('L4 12: a copy equal to the target is prescribed', async (f, tx) => {
+    expectOk(await tickWr(f, wr(8, 25)), 'G1 2c 12: set 1 at the target');
+    const second = expectOk(await tickWr(f, EMPTY, 2), 'G1 2c 12: set 2, untouched');
+    assert.deepEqual(
+      await storedOf(tx, second.entryPublicId),
+      expected(8, prescribed, 25, prescribed),
+      'G1 2c 12: a copy equal to the prescription’s reps gives way to it',
+    );
+  });
+
+  await copyProof('L4 13: the nearest logged earlier set', async (f, tx) => {
+    expectOk(await tickWr(f, wr(10, 25)), 'G1 2c 13: set 1');
+    expectOk(await tickWr(f, wr(6, 25), 2), 'G1 2c 13: set 2');
+    const third = expectOk(await tickWr(f, EMPTY, 3), 'G1 2c 13: set 3, untouched');
+    assert.deepEqual(
+      await storedOf(tx, third.entryPublicId),
+      expected(6, copied, 25, prescribed, 2),
+      'G1 2c 13: set 3 copies set 2’s 6, not set 1’s 10',
+    );
+  });
+
+  await copyProof('L4 14: reps typed are never replaced by the copy', async (f, tx) => {
+    expectOk(await tickWr(f, wr(10, 25)), 'G1 2c 14: set 1');
+    const second = expectOk(
+      await tickWr(f, { reps: 10, quantities: [] }, 2),
+      'G1 2c 14: set 2, 10 typed',
+    );
+    assert.deepEqual(
+      await storedOf(tx, second.entryPublicId),
+      expected(10, typed, 25, prescribed),
+      'G1 2c 14: reps sent are typed, even equal to the set before',
+    );
+  });
+
+  // The replay rule (RG20): nothing is refilled from a set that changed since.
+  await copyProof('L4 15: a replay after set 1 changed', async (f, tx) => {
+    const first = expectOk(await tickWr(f, wr(10, 25)), 'G1 2c 15: set 1');
+    const clientId = newId();
+    const write = { prescriptionPublicId: f.p.weightReps.publicId, set: 2, clientId };
+    const second = expectOk(await f.tick({ ...write, values: EMPTY }), 'G1 2c 15: set 2');
+    expectOk(await f.amend(first.entryPublicId, wr(12, 25)), 'G1 2c 15: Change set 1 to 12');
+    assert.deepEqual(
+      await f.tick({ ...write, values: EMPTY }),
+      second,
+      'G1 2c 15: the replay answers as the first ✓ did, with 10',
+    );
+    assert.deepEqual(
+      await storedOf(tx, second.entryPublicId),
+      expected(10, copied, 25, prescribed, 1),
+      'G1 2c 15: set 2 keeps the 10 it copied; nothing is refilled from the changed set',
+    );
+  });
+
+  await copyProof('L4 16: un-tick a copied set, then ✓ it', async (f, tx) => {
+    expectOk(await tickWr(f, wr(10, 25)), 'G1 2c 16: set 1');
+    const second = expectOk(await tickWr(f, EMPTY, 2), 'G1 2c 16: set 2, copied');
+    expectOk(await f.untick(second.entryPublicId), 'G1 2c 16: un-tick set 2');
+    const kept = expectOk(await tickWr(f, wr(10, 25), 2), 'G1 2c 16: ✓ with what it held');
+    assert.deepEqual(
+      await storedOf(tx, kept.entryPublicId),
+      expected(10, copied, 25, prescribed, 1),
+      'G1 2c 16: a held copy sent unchanged stays copied, from set 1 (RG07)',
+    );
+    // Left empty instead, on the same revive: a fresh copy, named as one. A set write that forgets
+    // the copy stores the same 10 as `prescribed`.
+    expectOk(await f.untick(kept.entryPublicId), 'G1 2c 16: un-tick set 2 again');
+    const empty = expectOk(await tickWr(f, EMPTY, 2), 'G1 2c 16: ✓ with nothing typed');
+    assert.equal(empty.entryPublicId, second.entryPublicId, 'G1 2c 16: the same entry revived');
+    assert.deepEqual(
+      await storedOf(tx, empty.entryPublicId),
+      expected(10, copied, 25, prescribed, 1),
+      'G1 2c 16: empty reps on a revived set are copied from set 1, never named prescribed',
+    );
+  });
+
+  await copyProof('L4 17: only this prescription’s own sets', async (f, tx) => {
+    // Another item of the same workout, and a LATER set of this one.
+    expectOk(
+      await f.tick({ prescriptionPublicId: f.p.range.publicId, values: wr(12, 25) }),
+      'G1 2c 17: another item’s set 1',
+    );
+    expectOk(await tickWr(f, wr(11, 25), 3), 'G1 2c 17: set 3 first');
+    const second = expectOk(await tickWr(f, EMPTY, 2), 'G1 2c 17: set 2, untouched');
+    assert.deepEqual(
+      await storedOf(tx, second.entryPublicId),
+      expected(8, prescribed, 25, prescribed),
+      'G1 2c 17: neither another item’s set nor a later set is a source',
+    );
+  });
+
+  await copyProof('L4 18: never another athlete’s set', async (f, tx) => {
+    const theirs = expectOk(
+      await f.tick({
+        prescriptionPublicId: f.p.weightReps.publicId,
+        profilePublicId: f.sibling.publicId,
+        values: wr(12, 25),
+      }),
+      'G1 2c 18: the sibling’s set 1',
+    );
+    // Runbook state (i): the sibling's live entry, planted in this athlete's session.
+    const mine = expectOk(
+      await f.tick({ prescriptionPublicId: f.p.check.publicId }),
+      'G1 2c 18: this athlete’s session',
+    );
+    const [session] = await tx
+      .select({ id: schema.entries.sessionId })
+      .from(schema.entries)
+      .where(eq(schema.entries.publicId, mine.entryPublicId));
+    const moved = await tx
+      .update(schema.entries)
+      .set({ sessionId: session.id })
+      .where(eq(schema.entries.publicId, theirs.entryPublicId))
+      .returning({ sessionId: schema.entries.sessionId });
+    assert.deepEqual(moved, [{ sessionId: session.id }], 'G1 2c 18: planted');
+    const second = expectOk(await tickWr(f, EMPTY, 2), 'G1 2c 18: set 2, untouched');
+    // The planted row is pre-flight (i)'s defect by construction: remove it before the sweep.
+    await tx.delete(schema.entries).where(eq(schema.entries.publicId, theirs.entryPublicId));
+    assert.deepEqual(
+      await storedOf(tx, second.entryPublicId),
+      expected(8, prescribed, 25, prescribed),
+      'G1 2c 18: a sibling’s set in this session is never copied',
+    );
+  });
+
+  // `8-12` gives no number, so an untouched set 1 is `bad_value`; set 2 has the copy to take.
+  await copyProof('L4 19: a target with no number takes the copy', async (f, tx) => {
+    const range = { prescriptionPublicId: f.p.repsText.publicId };
+    expectRefused(
+      await f.tick({ ...range, set: 2 }),
+      ROW_REFUSAL.bad_value,
+      'G1 2c 19: with nothing logged there is nothing to copy',
+    );
+    expectOk(await f.tick({ ...range, values: { reps: 9, quantities: [] } }), 'G1 2c 19: set 1');
+    const second = expectOk(await f.tick({ ...range, set: 2 }), 'G1 2c 19: set 2, untouched');
+    assert.deepEqual(
+      await storedOf(tx, second.entryPublicId),
+      { reps: 9, repsOrigin: copied, repsOriginSet: 1, quantities: [] },
+      'G1 2c 19: a range of reps is filled by the set before',
+    );
+  });
+
+  // Set 3 is ticked for the first time here, so nothing is revived: vector 16 has the revive.
+  await copyProof('L4 20: an un-ticked set is no source', async (f, tx) => {
+    expectOk(await tickWr(f, wr(10, 25)), 'G1 2c 20: set 1');
+    const second = expectOk(await tickWr(f, wr(6, 25), 2), 'G1 2c 20: set 2');
+    expectOk(await f.untick(second.entryPublicId), 'G1 2c 20: un-tick set 2');
+    const third = expectOk(await tickWr(f, EMPTY, 3), 'G1 2c 20: set 3, untouched');
+    assert.deepEqual(
+      await storedOf(tx, third.entryPublicId),
+      expected(10, copied, 25, prescribed, 1),
+      'G1 2c 20: with set 2 un-ticked, set 3 copies set 1’s 10',
     );
   });
 }

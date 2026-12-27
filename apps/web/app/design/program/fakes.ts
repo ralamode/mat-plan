@@ -2,6 +2,7 @@ import {
   addDays,
   dayOpenFor,
   assignDraftSchema,
+  CHECK_WEIGHTS,
   copyDraftSchema,
   copyName,
   createProgramSchema,
@@ -44,15 +45,20 @@ import {
   type DayPlan,
   type DayRow,
   type DayWorkout,
+  type KeptProgramWeight,
   type ProgramActions,
   type ProgramList,
   type ProgramRefusal,
   type ProgramView,
+  type QuantitySlot,
   type RowRefusal,
   type RowResult,
+  type SaveWorkout,
   type SetupActions,
   type TrackingType,
   type SetupRefusal,
+  type WorkoutDraft,
+  isCurrentAudienceStatement,
   publicSetupRefusal,
   SETUP_PUBLIC_REFUSAL,
   SETUP_REFUSAL,
@@ -67,6 +73,14 @@ import {
   decideMove,
   scheduleKeys,
 } from '@mat-plan/shared/program/schedule-rules';
+import {
+  changedWeights,
+  programWeightsToCheck,
+  SAVE_ASKS_ON,
+  weightsToCheck,
+  type LoggedWeight,
+  type PrescribedWeight,
+} from '@mat-plan/shared/program/weight-check';
 import {
   addExtraSchema,
   changeDaysSchema,
@@ -230,10 +244,9 @@ export type FakeDay = {
  *   entry was amended since its current ✓, the row as stored with `applied: false`; otherwise the
  *   identical first answer. The "amended" flag is set by an amend and cleared by a revive, the
  *   stand-in for the writer's `entries.amended` flag.
- * - **Origins** (P80) are `rowOrigins`', the rule 2w's writer shares: a ✓ derives them over the
+ * - **Origins** (P80) are `rowOrigins`', the rule the live writer shares: a ✓ derives them over the
  *   row's `unticked`, an amend over the row as logged. Empty reps are `copied` from the set before
- *   (`rowCopy`, R1). ⚠️ The live writer does not copy yet: it stores the prescription's reps,
- *   `prescribed`, until 2w (owed line P80). `last` comes only from a fixture.
+ *   (`rowCopy`, R1), as the live writer copies them (chunk 2c). `last` comes only from a fixture.
  * - **A slot holds at most one entry** (plan D35): a new ✓ on a set whose entry was un-ticked brings
  *   THAT entry back, as a new ✓ would have made it but for its id, and the entry answers to the new
  *   `clientId` from then on. A `clientId` an earlier revive replaced is forgotten, as the real
@@ -432,7 +445,6 @@ export function createFakeDayActions(
         let row = item.rows.find((r) => r.set === write.set);
         // Over an un-ticked set, a number sent unchanged keeps what it held (P80, L5); empty reps
         // copy the nearest logged earlier set's, unless they equal the prescription's (L2, L4, R1).
-        // ⚠️ The live writer fills from the prescription only until 2w (owed line P80).
         const filled = fillRowWithOrigins(
           item,
           write.values,
@@ -779,7 +791,29 @@ export type FakeProgramState = {
    * athlete's `days` and `occurrences` on the view are re-derived from them. Absent for a FAM-1 fixture, whose moves are `not_found`.
    */
   facts?: Record<string, ScheduleFacts>;
+  /**
+   * What the check on a prescribed weight reads (chunk 9 plan R19): the workouts as stored, so a save
+   * knows which weights it changes (a save updates them) and Put on what the program prescribes
+   * (R20), and what each athlete logged. Absent: the fake checks nothing.
+   */
+  weights?: { stored: WorkoutDraft[]; logged: FakeLoggedWeight[] };
 };
+
+/** One logged set's weight, by athlete, item and slot. */
+export type FakeLoggedWeight = LoggedWeight & {
+  profilePublicId: string;
+  itemPublicId: string;
+  slot: QuantitySlot;
+};
+/** One athlete's sets of a weight's movement and slot, as the check asks for them. */
+const setsOf =
+  (logged: readonly FakeLoggedWeight[]) => (profilePublicId: string, weight: PrescribedWeight) =>
+    logged.filter(
+      (set) =>
+        set.profilePublicId === profilePublicId &&
+        set.itemPublicId === weight.itemPublicId &&
+        set.slot === weight.slot,
+    );
 
 export type FakePrograms = {
   /** Every member, the optional ones included. */
@@ -800,6 +834,8 @@ const sameName = (a: string, b: string) => foldName(a) === foldName(b);
  *   athlete picked, a start day that is not today or tomorrow).
  * - A program's name is its own in the household, and a workout's in its program: `name_taken`.
  *   Names are compared folded (`foldName`), so a change of case or spacing is still the same name.
+ * - A save that sends `keptWeights` asks before it stores a weight far above what an athlete on the
+ *   program last logged: `check_weights`, last of its refusals, over the seed's `weights` (R19).
  * - A replayed create, save or copy (the same client id) answers as the first call did and adds
  *   nothing.
  * - A week names a workout at most once a day: `once_per_day`.
@@ -815,6 +851,8 @@ const sameName = (a: string, b: string) => foldName(a) === foldName(b);
  *   day is today: for them it undoes the Take off. Take off ends after today; a start that has not
  *   begun, or that began today with no set in the athlete's facts, is removed instead. It answers
  *   which (`lastDay`).
+ * - A Put on that sends `keptWeights` asks before anyone starts, about the program's weights that are
+ *   far above a new athlete's last or that they have nothing to compare with (R20).
  * - A copy never makes a second workout of one name in a program: that is `name_taken`, and a copy
  *   may carry its own name.
  */
@@ -922,6 +960,43 @@ export function createFakeProgramActions(
       }));
     }
   };
+  /**
+   * The weights a save asks about (R19): each new or changed one, for everyone on the program as of
+   * today or starting later. The view lists no archived athlete.
+   */
+  const weightsToAsk = (view: ProgramView, saved: SaveWorkout, workoutPublicId: string | null) => {
+    if (!state.weights) return [];
+    const { stored, logged } = state.weights;
+    const before = stored.find((w) => w.workoutPublicId === workoutPublicId);
+    return weightsToCheck({
+      weights: changedWeights(saved.items, before?.items ?? []),
+      athletes: view.athletes.filter((a) => a.lastDay === null || a.lastDay >= view.today),
+      logged: setsOf(logged),
+      kept: saved.keptWeights ?? [],
+      asksOn: SAVE_ASKS_ON,
+    });
+  };
+  /**
+   * The weights Put on asks about (R20): every one in the program, for the athletes it would newly
+   * put on, never one already on it. Nothing to ask without the seed's `weights`.
+   */
+  const weightsToAskOnStart = (
+    view: ProgramView,
+    athletes: ProgramView['candidates'],
+    kept: readonly KeptProgramWeight[],
+  ) => {
+    if (!state.weights) return [];
+    const { stored, logged } = state.weights;
+    return programWeightsToCheck({
+      workouts: view.workouts.flatMap(({ workoutPublicId, name }) => {
+        const cards = stored.find((w) => w.workoutPublicId === workoutPublicId)?.items;
+        return cards ? [{ programName: view.name, workoutPublicId, workoutName: name, cards }] : [];
+      }),
+      athletes,
+      logged: setsOf(logged),
+      kept,
+    });
+  };
   const listed = (programPublicId: string) =>
     state.programs.find((p) => p.programPublicId === programPublicId);
   /** The program on screen, when it is the one this write names. */
@@ -1000,9 +1075,17 @@ export function createFakeProgramActions(
         if (view?.workouts.some((w) => w !== existing && sameName(w.name, saved.name))) {
           return refuse(PROGRAM_REFUSAL.name_taken);
         }
+        // Last, and before any write (R19). A save without the list is not checked.
+        const weights = saved.keptWeights && view ? weightsToAsk(view, saved, known) : [];
+        if (weights.length > 0) return { ok: false, reason: CHECK_WEIGHTS, weights };
 
         const workoutPublicId = known ?? newId();
         minted.set(saved.workoutClientId, workoutPublicId);
+        if (state.weights) {
+          const { keptWeights: _, ...draft } = saved;
+          const others = state.weights.stored.filter((w) => w.workoutPublicId !== workoutPublicId);
+          state.weights.stored = [...others, { ...draft, workoutPublicId }];
+        }
         const summary = { name: saved.name, itemCount: saved.items.length };
         if (existing) Object.assign(existing, summary);
         else view?.workouts.push({ workoutPublicId, ...summary, usedOn: [], copiedFrom: null });
@@ -1174,6 +1257,10 @@ export function createFakeProgramActions(
           view.candidates.find((c) => c.profilePublicId === id),
         );
         if (picked.some((c) => !c)) return refuse(PROGRAM_REFUSAL.not_found);
+        const { keptWeights } = parsed.data;
+        const starting = picked.flatMap((c) => (c && !c.on ? [c] : []));
+        const weights = keptWeights ? weightsToAskOnStart(view, starting, keptWeights) : [];
+        if (weights.length > 0) return { ok: false, reason: CHECK_WEIGHTS, weights };
 
         // The new program takes its place in the household's order among the ones they keep.
         const rank = (name: string) => state.programs.findIndex((p) => p.name === name);
@@ -1412,6 +1499,11 @@ export type FakeSetupState = {
   admission: 'create' | SetupRefusal;
   /** `clientId`s another household's setup used. */
   usedElsewhere?: readonly string[];
+  /**
+   * The page is older than the 13+ statement's wording: setup answers `statement_outdated`. A seeded
+   * state, because the one listed version is the current one, so no parsed input can reach it.
+   */
+  statementOutdated?: true;
 };
 
 export type FakeSetup = { actions: SetupActions; failNext(): void };
@@ -1419,7 +1511,8 @@ export type FakeSetup = { actions: SetupActions; failNext(): void };
 /**
  * `SetupActions` over the caller's state (P61), answering `setupHousehold` by the table in
  * `setupResultSchema`'s docblock, in its order: the same `clientId` first (the identical first
- * result), a member (`existed: true`), another household's `clientId` (`not_found` with a create
+ * result), a member (`existed: true`), a 13+ statement that is not the current one
+ * (`statement_outdated`, whatever the admission is), another household's `clientId` (`not_found` with a create
  * admission, else `not_linked`, and the admission is left as it was), then the admission: a create
  * one makes the household, any other is its public word (`publicSetupRefusal`).
  */
@@ -1434,9 +1527,12 @@ export function createFakeSetupActions(seed: FakeSetupState): FakeSetup {
         if (failed()) return { ok: false, reason: SETUP_PUBLIC_REFUSAL.retry };
         const parsed = setupHouseholdSchema.safeParse(input);
         if (!parsed.success) return { ok: false, reason: SETUP_PUBLIC_REFUSAL.invalid };
-        const { clientId } = parsed.data;
+        const { clientId, audienceStatement } = parsed.data;
         if (made.of(clientId) === 'same') return { ok: true, existed: false };
         if (state.member) return { ok: true, existed: true };
+        if (state.statementOutdated || !isCurrentAudienceStatement(audienceStatement)) {
+          return { ok: false, reason: SETUP_PUBLIC_REFUSAL.statement_outdated };
+        }
         if (state.usedElsewhere?.includes(clientId)) {
           const reason =
             state.admission === 'create'

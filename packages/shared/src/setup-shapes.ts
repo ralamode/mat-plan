@@ -21,6 +21,15 @@ import { keyBySelf } from './key-by-self';
 export const HOUSEHOLD_NAME_MAX = 60;
 
 /**
+ * The name a household gets unless the adult types another (`PRIV-3` RC, D8): the value the
+ * setup screen prefills (Beta 1 spec O1, K13): a fixed, neutral name, so an adult who does not care
+ * submits it with one tap and nobody is invited to type a surname. Here, zod-free, because that
+ * screen is a client component; `./enums` and `./values` re-export it. It names REAL households, not seed rows
+ * (`seed-ids.ts`); the seed's fixture household (`seedFixtures`) writes it too, since `OPS-2` PR 1.
+ */
+export const HOUSEHOLD_DEFAULT_NAME = 'Home';
+
+/**
  * **Why the setup writer made nothing: its own answer, never sent to a client** (K12, O1). The word
  * is also the Sentry tag, which carries no email and no id. An adult who holds only a JOIN admission
  * (one issued with a household already set, § Delta 4) is `no_admission` too: no new word.
@@ -30,6 +39,11 @@ export const HOUSEHOLD_NAME_MAX = 60;
 export const SETUP_REFUSALS = ['no_admission', 'admission_used', 'admission_expired'] as const;
 export type SetupRefusal = (typeof SETUP_REFUSALS)[number];
 export const SETUP_REFUSAL = keyBySelf(SETUP_REFUSALS);
+
+/** Whether a setup answer's word is the writer's own, which must be mapped before a client sees it. */
+export function isSetupRefusal(reason: string): reason is SetupRefusal {
+  return (SETUP_REFUSALS as readonly string[]).includes(reason);
+}
 
 /**
  * **What a client is answered.** The three admission words are one outcome to a person, "not
@@ -43,8 +57,19 @@ export const SETUP_REFUSAL = keyBySelf(SETUP_REFUSALS);
  * after `not_found` it never sends that `clientId` again** (the composing page keys the screen by
  * its `clientId`, or the screen does a full load), or a resubmit would loop. The setup writer's owed
  * list holds the answer; the screen's half is the onboarding lane's.
+ * **`statement_outdated`: the 13+ statement sent is listed but no longer the current one**
+ * (`isCurrentAudienceStatement`), so the page is older than the wording and only a full load shows
+ * the new one. The writer answers it directly, before it reads any admission, so it is a word about
+ * the page and says nothing about the caller. It is therefore public and never a `SETUP_REFUSALS`
+ * word. A missing or unlisted version never gets this far: the schema refuses it (`invalid`).
  */
-export const SETUP_PUBLIC_REFUSALS = ['not_linked', 'invalid', 'not_found', 'retry'] as const;
+export const SETUP_PUBLIC_REFUSALS = [
+  'not_linked',
+  'invalid',
+  'not_found',
+  'statement_outdated',
+  'retry',
+] as const;
 export type SetupPublicRefusal = (typeof SETUP_PUBLIC_REFUSALS)[number];
 export const SETUP_PUBLIC_REFUSAL = keyBySelf(SETUP_PUBLIC_REFUSALS);
 

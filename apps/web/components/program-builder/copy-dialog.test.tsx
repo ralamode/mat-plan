@@ -1,13 +1,17 @@
 // @vitest-environment jsdom
 import {
   copyName,
+  MAX_DAY_SLOTS,
+  MONDAY_FIRST,
   PROGRAM_REFUSAL,
+  SLOT_LABEL_SUGGESTIONS,
   WORKOUT_NAME_MAX,
   type ProgramActions,
   type ProgramView,
+  type Weekday,
 } from '@mat-plan/shared';
 import { familyProgram, programsList } from '@mat-plan/shared/program/fixtures';
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -17,12 +21,14 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), refresh }
 import { createFakeProgramActions, type FakeProgramState } from '@/app/design/program/fakes';
 
 import {
+  BUILDER_COPY,
   COPY_COPY,
   copiedText,
   copyTakenElsewhereText,
   copyTakenText,
   copyTitle,
   copyToLabel,
+  dayFullLabel,
   doubleText,
   targetPeopleText,
   thisProgramOption,
@@ -128,13 +134,79 @@ describe('Copy to a program (FAM-1 10b)', () => {
     const name = within(dialog()).getByLabelText(/^Name/) as HTMLInputElement;
     expect(name.value).toBe(copyName(heavyA.name));
     fireEvent.click(day(1));
-    expect((within(dialog()).getByLabelText(/^Label/) as HTMLInputElement).value).toBe(
-      'After school',
-    );
+    const label = within(dialog()).getByLabelText(/^Label/) as HTMLInputElement;
+    expect(label.value).toBe('After school');
+    // Enter moves on from Name and copies from the label, and a phone's key says which.
+    expect(name.getAttribute('enterkeyhint')).toBe('next');
+    expect(label.getAttribute('enterkeyhint')).toBe('go');
     fireEvent.click(copyButton());
     expect(within(dialog()).getByText(copyTakenText(copyName(heavyA.name)))).toBeTruthy();
     expect(document.activeElement).toBe(name);
     expect(all.copyWorkout).not.toHaveBeenCalled();
+  });
+
+  describe('Enter copies only from the label', () => {
+    // jsdom does not submit a form on Enter, so each case reads whether the key's default (the
+    // browser's submit) was prevented: `fireEvent` answers false when it was.
+    const enter = (field: HTMLElement, init = {}) =>
+      fireEvent.keyDown(field, { key: 'Enter', ...init });
+    const nameField = () => within(dialog()).getByLabelText(/^Name/);
+    /** The dialog, copying into this program, with these days of its week full. */
+    function openHere(fullDays: readonly Weekday[] = []) {
+      const slot = MONDAY_FIRST.flatMap((d) => familyProgram.week[d])[0]!;
+      const week = { ...familyProgram.week };
+      for (const d of fullDays) week[d] = Array.from({ length: MAX_DAY_SLOTS }, () => slot);
+      const all = page({}, { ...familyProgram, week });
+      openCopy();
+      fireEvent.change(to(), { target: { value: familyProgram.programPublicId } });
+      nameField().focus();
+      return all;
+    }
+    const fullDay = (k: Weekday) =>
+      within(dialog()).getByRole('checkbox', { name: dayFullLabel(k) });
+
+    it('in Name it moves to the first day and does not submit', () => {
+      openHere();
+      expect(enter(nameField())).toBe(false);
+      expect(document.activeElement).toBe(day(1));
+    });
+
+    it('in Name it skips a full day; with every day full it stops on the first', () => {
+      openHere([1]);
+      enter(nameField());
+      expect(document.activeElement).toBe(day(2));
+      cleanup();
+      openHere(MONDAY_FIRST);
+      expect(enter(nameField())).toBe(false);
+      expect(document.activeElement).toBe(fullDay(1));
+    });
+
+    it.each([
+      ['a held key', { repeat: true }],
+      ['the end of a composition', { isComposing: true }],
+      ['the end of a composition in Safari', { keyCode: 229 }],
+    ])('in Name, %s neither moves nor submits', (_, init) => {
+      openHere();
+      expect(enter(nameField(), init)).toBe(false);
+      expect(document.activeElement).toBe(nameField());
+    });
+
+    it('on To, an open day or a full day it does nothing; in the label it submits', () => {
+      openHere([2]);
+      expect(enter(to())).toBe(false);
+      // Not the first day, so an Enter that moved to it would show.
+      fireEvent.click(day(3));
+      day(3).focus();
+      expect(enter(day(3))).toBe(false);
+      expect(document.activeElement).toBe(day(3));
+      expect(enter(fullDay(2))).toBe(false);
+      const label = within(dialog()).getByLabelText(/^Label/);
+      expect(enter(label)).toBe(true);
+      // Every other key, and Enter on a button (a suggested label), is left alone.
+      expect(fireEvent.keyDown(nameField(), { key: 'a' })).toBe(true);
+      const suggested = within(dialog()).getByRole('button', { name: SLOT_LABEL_SUGGESTIONS[0] });
+      expect(enter(suggested)).toBe(true);
+    });
   });
 
   it('into this program, the name typed is the one sent, and the bar names it', async () => {
@@ -170,6 +242,213 @@ describe('Copy to a program (FAM-1 10b)', () => {
     fireEvent.click(copyButton());
     await waitFor(() => expect(all.copyWorkout).toHaveBeenCalledTimes(2));
     expect(vi.mocked(all.copyWorkout).mock.calls[1]![0].name).toBe(copyName(heavyA.name));
+  });
+
+  it('each name refusal focuses the Name field, even when the next frame comes before it renders', async () => {
+    // A frame callback that runs at once is the worst case of a loaded machine: before React has
+    // rendered the field. Focus has to wait for the field itself, not for a frame.
+    vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => {
+      run(0);
+      return 0;
+    });
+    try {
+      const all = page({
+        copyWorkout: vi.fn().mockResolvedValue({ ok: false, reason: PROGRAM_REFUSAL.name_taken }),
+      });
+      openCopy();
+      fireEvent.change(to(), { target: { value: adultsOwn!.programPublicId } });
+      fireEvent.click(copyButton());
+      const name = await within(dialog()).findByLabelText(/^Name/);
+      await waitFor(() => expect(document.activeElement).toBe(name));
+
+      // Refused again, with focus moved away first so that staying put cannot pass.
+      copyButton().focus();
+      expect(document.activeElement).not.toBe(name);
+      fireEvent.click(copyButton());
+      await waitFor(() => expect(document.activeElement).toBe(name));
+      expect(all.copyWorkout).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  describe('To while a copy is being sent', () => {
+    /** Sends a copy to `adultsOwn` that stays unanswered until `answer` is called. */
+    function sending() {
+      let answer!: (result: Awaited<ReturnType<ProgramActions['copyWorkout']>>) => void;
+      const copyWorkout = vi.fn(
+        () => new Promise<Parameters<typeof answer>[0]>((resolve) => (answer = resolve)),
+      );
+      page({ copyWorkout });
+      openCopy();
+      fireEvent.change(to(), { target: { value: adultsOwn!.programPublicId } });
+      const button = copyButton();
+      // Where Safari leaves it: a tap there does not focus a button.
+      to().focus();
+      fireEvent.click(button);
+      return {
+        button,
+        copyWorkout,
+        answer: (reason: Parameters<typeof refusal>[0]) => answer(refusal(reason)),
+      };
+    }
+    const refusal = (reason: (typeof PROGRAM_REFUSAL)[keyof typeof PROGRAM_REFUSAL]) =>
+      ({ ok: false, reason }) as const;
+
+    it('cannot be changed until the answer comes, and hands its focus to the Copy button', async () => {
+      const { button, answer } = sending();
+      expect(to().disabled).toBe(true);
+      expect(document.activeElement).toBe(button);
+      answer(PROGRAM_REFUSAL.retry);
+      await waitFor(() => expect(to().disabled).toBe(false));
+      expect(to().value).toBe(adultsOwn!.programPublicId);
+      expect(document.activeElement).toBe(button);
+    });
+
+    it('focus that was not on To stays where it is', () => {
+      page({ copyWorkout: vi.fn(() => new Promise<never>(() => {})) });
+      openCopy();
+      fireEvent.change(to(), { target: { value: adultsOwn!.programPublicId } });
+      day(1).focus();
+      fireEvent.click(copyButton());
+      expect(to().disabled).toBe(true);
+      expect(document.activeElement).toBe(day(1));
+    });
+
+    it('locks Name, the days, the label and its suggestions, and a retry sends the same copy', async () => {
+      const answers: ((result: ReturnType<typeof refusal>) => void)[] = [];
+      const copyWorkout = vi.fn<ProgramActions['copyWorkout']>(
+        () => new Promise((resolve) => answers.push(resolve)),
+      );
+      const slot = MONDAY_FIRST.flatMap((d) => familyProgram.week[d])[0]!;
+      const fullMonday = Array.from({ length: MAX_DAY_SLOTS }, () => slot);
+      page({ copyWorkout }, { ...familyProgram, week: { ...familyProgram.week, 1: fullMonday } });
+      openCopy();
+      fireEvent.change(to(), { target: { value: familyProgram.programPublicId } });
+      const name = within(dialog()).getByLabelText(/^Name/) as HTMLInputElement;
+      fireEvent.click(day(3));
+      const label = within(dialog()).getByLabelText(/^Label/) as HTMLInputElement;
+      const [picked, other] = SLOT_LABEL_SUGGESTIONS.map((text) =>
+        within(dialog()).getByRole('button', { name: text }),
+      );
+      fireEvent.click(picked!);
+      const button = copyButton();
+      name.focus();
+      fireEvent.click(button);
+      expect(copyWorkout).toHaveBeenCalledTimes(1);
+
+      // The boxes are found by their usual names, so no day is said to be full or a rest day.
+      const boxes = MONDAY_FIRST.filter((d) => d !== 1).map((d) => day(d) as HTMLInputElement);
+      const locked = () => [
+        name.readOnly,
+        label.readOnly,
+        ...[...boxes, picked!, other!].map((c) => c.getAttribute('aria-disabled') === 'true'),
+      ];
+      expect(new Set(locked())).toEqual(new Set([true]));
+      // Enter has nowhere to go: focus stays in Name.
+      expect(fireEvent.keyDown(name, { key: 'Enter' })).toBe(false);
+      expect(document.activeElement).toBe(name);
+      for (const control of [...boxes, picked!, other!]) fireEvent.click(control);
+      expect(boxes.filter((b) => b.checked)).toEqual([day(3)]);
+      expect(label.value).toBe(SLOT_LABEL_SUGGESTIONS[0]);
+
+      await act(async () => answers[0]!(refusal(PROGRAM_REFUSAL.retry)));
+      expect(new Set(locked())).toEqual(new Set([false]));
+      fireEvent.click(button);
+      const [first, second] = copyWorkout.mock.calls.map(([draft]) => draft);
+      expect(second).toEqual(first);
+    });
+
+    it('Cancel still closes, and the next opening has it back', async () => {
+      sending();
+      fireEvent.click(within(dialog()).getByRole('button', { name: BUILDER_COPY.cancel }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      openCopy();
+      expect(to().disabled).toBe(false);
+    });
+
+    // Both orders: Cancel drops the answer by itself, and so does the next send.
+    describe.each([
+      ['a refusal', refusal(PROGRAM_REFUSAL.limit_reached)],
+      ['a success', { ok: true, workoutPublicId: 'late' } as const],
+    ])('a cancelled copy’s late answer, %s, does not reach the next opening', (_, late) => {
+      it.each([
+        ['before its copy is sent', false],
+        ['while its copy is being sent', true],
+      ])('%s', async (_when, sentFirst) => {
+        type Answer = Awaited<ReturnType<ProgramActions['copyWorkout']>>;
+        const answers: ((result: Answer) => void)[] = [];
+        page({ copyWorkout: vi.fn(() => new Promise<Answer>((resolve) => answers.push(resolve))) });
+        const send = () => {
+          fireEvent.change(to(), { target: { value: adultsOwn!.programPublicId } });
+          fireEvent.click(copyButton());
+        };
+        openCopy();
+        send();
+        fireEvent.click(within(dialog()).getByRole('button', { name: BUILDER_COPY.cancel }));
+        await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+        openCopy();
+        if (sentFirst) send();
+        await act(async () => answers[0]!(late));
+        // Still open, told nothing, and still waiting if it was.
+        expect(to().getAttribute('aria-invalid')).toBeNull();
+        expect(to().disabled).toBe(sentFirst);
+
+        // Its own answer does arrive.
+        if (!sentFirst) send();
+        expect(answers).toHaveLength(2);
+        await act(async () => answers[1]!(refusal(PROGRAM_REFUSAL.limit_reached)));
+        expect(to().disabled).toBe(false);
+        expect(to().getAttribute('aria-invalid')).toBe('true');
+      });
+    });
+
+    it('a full program focuses To each time, even when the next frame comes before it is enabled', async () => {
+      // As for the Name field above: a frame that runs at once finds To still disabled.
+      vi.stubGlobal('requestAnimationFrame', (run: FrameRequestCallback) => {
+        run(0);
+        return 0;
+      });
+      try {
+        const { button, copyWorkout, answer } = sending();
+        answer(PROGRAM_REFUSAL.limit_reached);
+        await waitFor(() => expect(document.activeElement).toBe(to()));
+        expect(to().getAttribute('aria-invalid')).toBe('true');
+
+        // Refused again, with focus moved away first so that staying put cannot pass.
+        button.focus();
+        fireEvent.click(button);
+        await waitFor(() => expect(copyWorkout).toHaveBeenCalledTimes(2));
+        expect(document.activeElement).toBe(button);
+        answer(PROGRAM_REFUSAL.limit_reached);
+        await waitFor(() => expect(document.activeElement).toBe(to()));
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    });
+  });
+
+  it('the same name refused twice is a new alert each time', async () => {
+    page({
+      copyWorkout: vi.fn().mockResolvedValue({ ok: false, reason: PROGRAM_REFUSAL.name_taken }),
+    });
+    openCopy();
+    fireEvent.change(to(), { target: { value: adultsOwn!.programPublicId } });
+    fireEvent.click(copyButton());
+    const first = await within(dialog()).findByText(/already has/);
+    const again = copyName(heavyA.name);
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(first.isConnected).toBe(false));
+    expect(
+      await within(dialog()).findByText(copyTakenElsewhereText(adultsOwn!.name, again)),
+    ).toBeTruthy();
+    const second = within(dialog()).getByText(copyTakenElsewhereText(adultsOwn!.name, again));
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(second.isConnected).toBe(false));
+    expect(
+      await within(dialog()).findByText(copyTakenElsewhereText(adultsOwn!.name, again)),
+    ).toBeTruthy();
   });
 
   it('a label prefilled from this program does not follow the copy to another one', () => {

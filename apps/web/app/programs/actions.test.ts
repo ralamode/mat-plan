@@ -8,6 +8,7 @@ import {
   WEEKDAYS,
 } from '@mat-plan/shared';
 import { heavyADraft } from '@mat-plan/shared/program/fixtures';
+import { PUT_ON_RESULTS, SAVE_WORKOUT_RESULTS } from '@mat-plan/shared/program/fixtures/pending';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -69,7 +70,7 @@ import {
   saveHouseholdWorkout,
   takeOffHouseholdProgram,
 } from '@/lib/dal/program/writes';
-import { describeActionMatrices } from '@/test/action-matrix';
+import { describeActionMatrices, writer } from '@/test/action-matrix';
 
 import {
   copyWorkoutAction,
@@ -81,6 +82,8 @@ import {
   saveWorkoutAction,
   takeOffAction,
 } from './actions';
+import * as programWritesModule from '@/lib/dal/program/writes';
+import * as actions from './actions';
 import { PROGRAM_ACTIONS } from './actions.contract';
 import { ACTION_REGISTRY } from './actions.registry';
 
@@ -127,6 +130,10 @@ const putOnInput = () => ({
 const takeOffInput = () => ({ programPublicId: PROGRAM_ID, profilePublicId: PROFILE_ID });
 
 const NOT_FOUND = { ok: false, reason: PROGRAM_REFUSAL.not_found } as const;
+/** Every action's answer to a body its schema rejects (`actions.ts`, each `safeParse` branch). */
+const INVALID = { ok: false, reason: PROGRAM_REFUSAL.invalid } as const;
+/** An id no schema here accepts: the bad-body rows break one id of the valid body with it. */
+const MALFORMED_ID = 'not-a-uuid';
 
 beforeEach(() => vi.clearAllMocks());
 
@@ -156,48 +163,61 @@ it('the real ProgramActions holds the six actions, and putOn and takeOff (step 1
  */
 describeActionMatrices({
   testFile: import.meta.url,
+  module: actions,
+  // The mocked modules this module's writers live in (DX-21: `action-pins.ts` → WRITER_FNS).
+  writerModules: [programWritesModule],
   registry: ACTION_REGISTRY,
   profileId: PROFILE_ID,
   principal: PRINCIPAL,
   bindings: {
     createProgramAction: {
       fn: createProgramAction,
-      writers: [createHouseholdProgram],
+      // A replay answers the stored program's id (`create-program.ts`, the replay before any check).
+      writers: [writer(createHouseholdProgram, { ok: true, programPublicId: PROGRAM_ID })],
+      invalid: { key: 'clientId', value: MALFORMED_ID, answer: INVALID },
       scopeMiss: () => vi.mocked(createHouseholdProgram).mockResolvedValueOnce(NOT_FOUND),
     },
     renameProgramAction: {
       fn: renameProgramAction,
-      writers: [renameHouseholdProgram],
+      writers: [writer(renameHouseholdProgram, { ok: true })],
+      invalid: { key: 'programPublicId', value: MALFORMED_ID, answer: INVALID },
       scopeMiss: () => vi.mocked(renameHouseholdProgram).mockResolvedValueOnce(NOT_FOUND),
     },
     saveWorkoutAction: {
       fn: saveWorkoutAction,
-      writers: [saveHouseholdWorkout],
+      writers: [writer(saveHouseholdWorkout, { ok: true, workoutPublicId: WORKOUT_ID })],
+      invalid: { key: 'programPublicId', value: MALFORMED_ID, answer: INVALID },
       scopeMiss: () => vi.mocked(saveHouseholdWorkout).mockResolvedValueOnce(NOT_FOUND),
     },
     saveWeekAction: {
       fn: saveWeekAction,
-      writers: [saveHouseholdWeek],
+      writers: [writer(saveHouseholdWeek, { ok: true })],
+      invalid: { key: 'programPublicId', value: MALFORMED_ID, answer: INVALID },
       scopeMiss: () => vi.mocked(saveHouseholdWeek).mockResolvedValueOnce(NOT_FOUND),
     },
     copyWorkoutAction: {
       fn: copyWorkoutAction,
-      writers: [copyHouseholdWorkout],
+      // A replay answers the first copy's workout (`copy-workout.ts`, the replay once the target is found).
+      writers: [writer(copyHouseholdWorkout, { ok: true, workoutPublicId: COPY_ID })],
+      invalid: { key: 'workoutPublicId', value: MALFORMED_ID, answer: INVALID },
       scopeMiss: () => vi.mocked(copyHouseholdWorkout).mockResolvedValueOnce(NOT_FOUND),
     },
     newItemAction: {
       fn: newItemAction,
-      writers: [newHouseholdItem],
+      writers: [writer(newHouseholdItem, { ok: true, ...ITEM })],
+      invalid: { key: 'trackingType', value: 'not-a-tracking-type', answer: INVALID },
       scopeMiss: () => vi.mocked(newHouseholdItem).mockResolvedValueOnce(NOT_FOUND),
     },
     putOnAction: {
       fn: putOnAction,
-      writers: [putOnHouseholdProgram],
+      writers: [writer(putOnHouseholdProgram, { ok: true })],
+      invalid: { key: 'programPublicId', value: MALFORMED_ID, answer: INVALID },
       scopeMiss: () => vi.mocked(putOnHouseholdProgram).mockResolvedValueOnce(NOT_FOUND),
     },
     takeOffAction: {
       fn: takeOffAction,
-      writers: [takeOffHouseholdProgram],
+      writers: [writer(takeOffHouseholdProgram, { ok: true, lastDay: TODAY })],
+      invalid: { key: 'profilePublicId', value: MALFORMED_ID, answer: INVALID },
       scopeMiss: () => vi.mocked(takeOffHouseholdProgram).mockResolvedValueOnce(NOT_FOUND),
     },
   },
@@ -346,6 +366,24 @@ describe('the program actions (FAM-1 7a-i, 7a-ii)', () => {
       programPublicId: heavyADraft.programPublicId,
       workoutClientId: heavyADraft.workoutClientId,
     });
+  });
+
+  it('the save hands on the kept weights, and the weights to check when it asks (R19)', async () => {
+    vi.mocked(saveHouseholdWorkout).mockResolvedValueOnce(SAVE_WORKOUT_RESULTS.checkWeights);
+    const input = { ...saveInput(), keptWeights: [] };
+    expect(await saveWorkoutAction(input)).toEqual(SAVE_WORKOUT_RESULTS.checkWeights);
+    expect(vi.mocked(saveHouseholdWorkout).mock.calls[0]![0].keptWeights).toEqual([]);
+    // Nothing was saved, so no page is refreshed.
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('Put on hands on the kept weights, and the weights to check when it asks (R20)', async () => {
+    vi.mocked(putOnHouseholdProgram).mockResolvedValueOnce(PUT_ON_RESULTS.checkWeights);
+    const input = { ...putOnInput(), keptWeights: [] };
+    expect(await putOnAction(input)).toEqual(PUT_ON_RESULTS.checkWeights);
+    expect(vi.mocked(putOnHouseholdProgram).mock.calls[0]![0].keptWeights).toEqual([]);
+    // Nobody was put on, so no page is refreshed.
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 
   /** Each action, its valid input, its DAL function, and the success the DAL answers. */

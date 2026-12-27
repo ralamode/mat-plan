@@ -205,3 +205,34 @@ export async function weekSlotsOn(
     .where(and(inArray(s.blockId, [...blockIds]), weekSlotOn(day)))
     .orderBy(asc(s.blockId), asc(s.idx));
 }
+
+/**
+ * **The workouts a move brought to the day** (Beta 1 P4, chunk 2w 2w5): the LIVE workouts of
+ * `blockIds` with these public ids, as a week slot names one, less its place and its label. The blocks
+ * are the caller's, already proved live and in scope by `dayAssignments`. No query for no ids, so a
+ * day nothing was moved to sends the statements it always did.
+ */
+export async function movedInSlots(
+  exec: Executor,
+  blockIds: readonly number[],
+  workoutPublicIds: readonly string[],
+): Promise<Omit<WeekSlot, 'idx' | 'label'>[]> {
+  if (blockIds.length === 0 || workoutPublicIds.length === 0) return [];
+  const w = schema.workouts;
+  return exec
+    .select({
+      blockId: w.blockId,
+      workoutId: w.id,
+      workoutPublicId: w.publicId,
+      name: w.name,
+      description: w.description,
+    })
+    .from(w)
+    .where(
+      and(
+        inArray(w.blockId, [...blockIds]),
+        inArray(w.publicId, [...workoutPublicIds]),
+        isNull(w.deletedAt),
+      ),
+    );
+}

@@ -1,7 +1,8 @@
 import { addDays, isoDayDiff } from '@mat-plan/shared';
-import { athletePath, DAY_NAV_LABEL, LOOK_AHEAD_DAYS, TICK_FOCUS_CLASS } from '@/lib/constants';
+import { DAY_NAV_LABEL, LOOK_AHEAD_DAYS, TICK_FOCUS_CLASS } from '@/lib/constants';
 import Link from 'next/link';
 
+import { dayHref } from '@/components/day/day-href';
 import { formatDayLong, formatDayShort, localWeekStartIso } from '@/lib/date';
 
 import {
@@ -103,8 +104,7 @@ export function DayNav({
   /** Look-ahead: the athlete is on a program the next day (`DayPlan.canGoForward`). */
   canGoForward?: boolean;
 }) {
-  const href = (d: string) =>
-    d === today ? athletePath(profileId) : `${athletePath(profileId)}?d=${d}`;
+  const href = (d: string) => dayHref(profileId, d, today);
   const bounds = dayNavBounds({ day, today, floor, canGoForward });
 
   const prev = addDays(day, -1);

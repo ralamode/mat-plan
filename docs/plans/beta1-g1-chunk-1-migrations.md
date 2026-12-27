@@ -86,7 +86,8 @@ it doesn't make "one starter per household" the model (K11).
 
 ## The queue
 
-**Order** (the board, 2026-12-01): (a), (d), (b), (c), (e), then (f)–(k) behind the writers, then
+**Order** (the board, 2026-12-01): (a), (d), (b), (c), then `a13m` (the 13+ statement,
+[its plan](./beta1-audience-13-plus-statement.md); added 2026-12-17), then (e), then (f)–(k) behind the writers, then
 (l)–(m) if adopted (D1), then chunk 7. **(h)–(i) is one PR, and so is (l)–(m)** (the panel; the
 sequencing thread amends the spec's letter list). **Chunk 1 is 10 PRs, or 11 with the EXCLUDE**
 (the spec's § Chunks said 11–13). **The merged grouping holds only once the spec agrees:** the
@@ -127,8 +128,9 @@ one-letter-per-migration list governs, and those two would ship as four PRs.
 - **Each migration's SQL:**
   - a header with the why, the locks and the row counts;
   - `SET lock_timeout` and `SET statement_timeout = '60s'`, each followed by a breakpoint. The lock
-    timeout is `'5s'`, except `'2s'` for (a) (since its 2026-12-10 amendment), (f), (h)–(i), (j) and
-    (l)–(m), which lock a table a live read or a logging write uses;
+    timeout is `'5s'`, except `'2s'` for (a) (since its 2026-12-10 amendment), (e) (2026-12-25), (f), (h)–(i), (j),
+    (l)–(m) and `a13m` (13+ PR 3, added 2026-12-18), which lock a table a live read or a logging
+    write uses;
   - Squawk's output pasted in the PR;
   - each `-- squawk-ignore` directly above its statement, with its reason on the line above it,
     never inline ([lessons.md](../lessons.md)).
@@ -137,7 +139,8 @@ one-letter-per-migration list governs, and those two would ship as four PRs.
   assertion: a `VALIDATE`'s `convalidated`, which no insert can tell apart from `NOT VALID`, and
   CHECK-to-const parity. It is never an expectation on a constraint's definition text, which a
   mutation can pass by editing the expected string.
-- **Deploy windows:** merge outside logging hours for (a), (b), (e), (f), (h)–(i), (j) and (l)–(m).
+- **Deploy windows:** merge outside logging hours for (a), (b), (e), (f), (h)–(i), (j), (l)–(m) and
+  `a13m`.
   - **(a), (b) and (e)** add a column to an existing table, and Drizzle's insert names every column in
     `schema.ts` (drizzle-orm `pg-core/dialect.js:359`). So the build from the merge fails that table's
     inserts with `42703` from the moment Vercel serves it until `migrate.yml` has applied. The two run
@@ -158,6 +161,10 @@ one-letter-per-migration list governs, and those two would ship as four PRs.
 
   - **(f), (h)–(i), (j) and (l)–(m)** take `ACCESS EXCLUSIVE` on a table the dated ✓ and resolver
     read, or that logging writes.
+  - **`a13m`** (13+ PR 3, migration `0037`, added 2026-12-18) takes `ACCESS EXCLUSIVE` on
+    `household_members`, which the membership resolver reads on every signed-in request. Its
+    `42703` window and which merge checklist it carries (the promotion gate only once the setup
+    action is mounted) are in [its plan](./beta1-audience-13-plus-statement.md) § The migration.
 - **If an apply fails after its build is live:** roll Vercel back to the previous production
   deployment, fix the cause, re-dispatch `migrate.yml`, then redeploy. The runbook entry, "Roll back
   Vercel and re-dispatch `migrate.yml`", lands with (c), the queue's first edit of
@@ -167,8 +174,11 @@ one-letter-per-migration list governs, and those two would ship as four PRs.
   `program-writers.md`. It may owe `erasure.md`. The one exception is (a)'s owed test, below.
 - **Each letter that adds a personal column** adds its line to `docs/privacy/data-inventory.md` §1a
   and O4's test. `no_copy` and the set columns are inventoried with the value origins, and
-  `used_client_id` with admissions. Each non-personal column goes in O4's named list, with its
-  reason.
+  `used_client_id` with admissions. A non-personal column goes in §1a too; O4's named
+  list takes only primary keys and structural foreign keys _(corrected 2026-12-25)_.
+
+_Amended 2026-12-18 (13+ PR 3's review): (e) is held for the alignment, so `a13m` (`0037`) goes
+before it; (e) now waits for `a13m` seen applied, and (f) for (e)._
 
 **What waits for what:**
 
@@ -178,8 +188,9 @@ one-letter-per-migration list governs, and those two would ship as four PRs.
 | (d)     | (a) seen applied. **Nothing of lane O's:** (d) no longer edits `docs/runbooks.md` (architecture lens, P1-1), so household setup waits for no document                                                                                                                                                                                                                  |
 | (b)     | (d) seen applied; M1 cut; M3 re-run; M8's rehearsal under 2 s                                                                                                                                                                                                                                                                                                          |
 | (c)     | (b) seen applied; chunk 0's `MOVE_REASONS` on `main` (PR 5); and, on `docs/runbooks.md` and `erasure.md`, lane O's O-3 and `PRIV-3` 2b, 3 and 3b, all before (c), which the board sequences with lane O                                                                                                                                                                |
-| (e)     | (c) seen applied; `STARTER_SLUGS` on `main` (the contract owner's)                                                                                                                                                                                                                                                                                                     |
-| (f)     | (e) seen applied; M4's positive cutover; M1 cut; M3 re-run; M8 repeated for (f)                                                                                                                                                                                                                                                                                        |
+| (e)     | `a13m` seen applied; `STARTER_SLUGS` on `main` (the contract owner's); held for the alignment until the board releases it                                                                                                                                                                                                                                              |
+| `a13m`  | (c) seen applied; the 13+ statement plan merged                                                                                                                                                                                                                                                                                                                        |
+| (f)     | (e) seen applied (and through it `a13m`); M4's positive cutover; M1 cut; M3 re-run; M8 repeated for (f)                                                                                                                                                                                                                                                                |
 | (g)     | (f) seen applied; M5 is zero                                                                                                                                                                                                                                                                                                                                           |
 | (h)–(i) | (g) seen applied; the old key's grep gates                                                                                                                                                                                                                                                                                                                             |
 | (j)     | (h)–(i) seen applied; every G1a writer that stores a value live in production, which fixes the cutoff; every set-insert site stamped with an origin (§ (j)); M6 is zero                                                                                                                                                                                                |
@@ -550,6 +561,37 @@ CREATE INDEX idx_workout_moves_moved_by ON workout_moves (moved_by);
   member-delete proof goes red); `771` puts `workout_moves` after `program_assignments` in
   `HOUSEHOLD_GRAPH` (P2 goes red); `782` drops `uq_workout_moves_change_id`.
 
+- **Amendment (2026-12-16, board `lane/migrations/c-drops-marker-check`, `c-follow-ons`,
+  `c-preflight-letter`, `c-program-edge`, migrations-7):** what (c) ships differs from the text above
+  in five places.
+  1. **No `workout_moves_one_marker_check`.** A move home clears the occurrence's rows that have no
+     `cleared_at` yet, superseded rows included (architecture.md §2j, RG23), so one row may carry both
+     markers. Mutation `769` therefore no longer drops the CHECK: it adds it back, and the proof that
+     a superseded row also takes `cleared_at` (so a move home can clear the whole chain) goes red. A
+     move home's replay rebuilds `fromDay` from the cleared group's one row without `superseded_at`
+     (the writer's, chunk 2w).
+  2. **The pre-flight for `moved_by` is `j`, not `i`.** Retired runbook letters are never reused.
+     Read every `i` in the Erasure and Proofs bullets above as `j`.
+  3. **The program and workout grains check `workout_moves` (R3b-8, R3c-7).** `workout_moves.workout_id`
+     is a new key into a `PROGRAM_GRAPH` and `WORKOUT_GRAPH` table, so each grain's catalog proof goes
+     red until it is mapped: `PROGRAM_EDGES` and `WORKOUT_EDGES` map it to a new check, `moves`. A move
+     of a listed workout refuses: at the program grain, anyone's but the excepted athlete's; at the
+     workout grain, own or foreign. Each has a planted refusal (P6b, P6c). Erasure's privacy lens reads
+     that hunk.
+  4. **More mutation numbers** (board migrations-7, 2026-12-16): `1000`–`1009`, appended to this lane's
+     block, for the arms this plan did not number (item 3, pre-flight `j` and the household
+     predicate's assignment conjunct).
+  5. **`admissions`' row in the household-delete step table** lands here only if the runbook still
+     types that table by hand. `PRIV-3` 2b replaced the hand SQL with the scripted core, which walks
+     `HOUSEHOLD_GRAPH`, and (d) already put `admissions` in the graph.
+  6. **The notice is not changed here.** The table holds nothing until chunk 2w's move writer, so the
+     notice's two sentences that deny recording who did what stay true; that writer changes them
+     (data-inventory.md → re-review trigger 3, which lists what it owes).
+  7. **"Within one household, a removed member's moves keep standing with no actor" (Erasure, above)
+     is wrong.** Removing a member is a soft delete, so `moved_by`'s `SET NULL` never fires within a
+     household: a removed member's moves keep naming them until the household's erasure, which
+     deletes H's moves before H's members (data-inventory.md §1a; #1113's privacy review).
+
 ### (e) `beta1_g1_1e_starter_slug` — `program_blocks.starter_slug`
 
 ```sql
@@ -569,10 +611,13 @@ CREATE UNIQUE INDEX uq_program_blocks_household_starter ON program_blocks (house
   maintainer's confirmation in chunk 2w; a slug is only its name.
 - **Locks:** `ACCESS EXCLUSIVE`, taken by the `ADD COLUMN` and held through the CHECK, the index build
   and the commit, on 6 rows. The index build's own `SHARE` adds nothing under it.
+  `lock_timeout` is 2 s, not the 5 s § The queue first gave (e), because the day page reads this table
+  _(amended 2026-12-25, when (e) was built)_.
 - **The `42703` window:** `program_blocks` gains a column, and the program writers' inserts name it.
   So it merges outside logging hours, as (a) does. **Merge checklist:** the promotion gate, as for
   (a).
-- **Inventory:** not personal, so it goes in O4's named list, with its reason.
+- **Inventory:** its line in `data-inventory.md` §1a, beside `slug` and `kind`. _(Corrected 2026-12-25:
+  this said O4's named list, but that list takes only primary keys and structural foreign keys.)_
 - **Proofs:** a second live copy is refused; a soft-deleted copy plus a new one is accepted; a NULL
   slug never collides; a slug outside `STARTER_SLUGS` is refused; `assertCheckCoversConst` pins the
   CHECK to the const.
@@ -764,7 +809,7 @@ ALTER TABLE program_assignment_weekdays ADD CONSTRAINT program_assignment_weekda
 - **Mutations:** `776` makes the bounds `'[)'` (a shared last day is accepted, and the proof goes
   red); `777` drops the `deleted_at` predicate (the soft-deleted proof goes red).
 
-**Numbers:** `760`–`798` used, from the board's blocks `760`–`779` and `780`–`799` (2026-12-01; `789`–`792` taken by (a)'s amendments and review, 2026-12-09 and 2026-12-10; `793`–`795` by (d)'s review and `796`–`798` by its decisions 5 and 6, 2026-12-11); `799` spare. Retired numbers are kept.
+**Numbers:** `760`–`798` used, from the board's blocks `760`–`779` and `780`–`799` (2026-12-01; `789`–`792` taken by (a)'s amendments and review, 2026-12-09 and 2026-12-10; `793`–`795` by (d)'s review and `796`–`798` by its decisions 5 and 6, 2026-12-11); `799` taken by `a13m` (below). `1000`–`1009` appended for (c)'s erasure arms (board migrations-7, 2026-12-16), `1000`–`1003` used by (c). `a13m` takes `799` (its pair CHECK) and `1004` (its version CHECK), from this lane's own blocks (2026-12-17). Retired numbers are kept.
 
 ## Maintainer steps (routed through the board)
 
@@ -821,7 +866,7 @@ while an earlier M1 cut comment is past its delete-by date with no deleted comme
 | (l)–(m) fails in `migrate.yml` on an overlap and blocks the queue                                   | M7 first. An overlap is the retryable case: a guarded correction fixes the rows, then the workflow is re-dispatched. An unavailable extension is the permanent case (§ The queue). An applied migration is never edited |
 | The extension can't be created by a migrator's role, and the pending batch fails                    | M2 on a Neon branch with that role, in production and preview. If it fails, (l)–(m) doesn't exist                                                                                                                       |
 | A migration from another queue lands between letters                                                | Only lane A writes migrations for Beta 1 (milestone). Each letter regenerates on top of `main`                                                                                                                          |
-| Lock waits on a table a live read or logging uses                                                   | Deploy windows; `lock_timeout` of 2 s for (a), (f), (h)–(i), (j) and (l)–(m), 5 s elsewhere, so a blocked DDL fails fast rather than queueing writes behind it                                                          |
+| Lock waits on a table a live read or logging uses                                                   | Deploy windows; `lock_timeout` of 2 s for (a), (e), (f), (h)–(i), (j), (l)–(m) and `a13m`, 5 s elsewhere, so a blocked DDL fails fast rather than queueing writes behind it                                             |
 | The build from a merge serves before its migration applies (`42703` on every insert into the table) | Windows for (a), (b) and (e); M10 confirms the apply; if it fails, roll Vercel back and re-dispatch (§ The queue)                                                                                                       |
 | (a) or (j) deadlocks against a writer                                                               | Both lock `entry_sets` before `entry_set_quantities` ((a) takes `entries` first), the writers' order, stated in each header                                                                                             |
 
@@ -884,7 +929,7 @@ re-creating it would fail. Recovery is fix-forward only.
 | F17 | Db-safety                       | M2 misses the preview project, and `rolsuper` is the wrong read                              | **accepted**          | Five environments; `has_database_privilege(…, 'CREATE')`; the branch `CREATE EXTENSION` is the binding test                                                                                                  |
 | F18 | Scope                           | M3 re-run on every letter                                                                    | **accepted**          | Only before (b), (f) and (l)–(m)                                                                                                                                                                             |
 | F19 | Db-safety                       | (f) as `--custom` leaves the drift guard red                                                 | **accepted**          | Generated normally, then hand-ordered                                                                                                                                                                        |
-| F20 | Correctness (`ID-1`)            | `moved_by`'s `SET NULL` has no guard kind                                                    | **accepted**          | Pre-flight `i` beside `e`, `f`, `g` (`graph.ts:236-259`; `h` is taken, `preflight.ts:40`), so erasing a household never nulls another's rows; answered in the `ID-1` table                                   |
+| F20 | Correctness (`ID-1`)            | `moved_by`'s `SET NULL` has no guard kind                                                    | **accepted**          | Pre-flight `j` beside `e`, `f`, `g` (`graph.ts:236-259`; `h` is taken, `preflight.ts:40`), so erasing a household never nulls another's rows; answered in the `ID-1` table                                   |
 | F21 | Scope                           | Open question 2                                                                              | **answered** (ruling) | 1,000 rows and 2 s stand; `starter_slug` gets a member CHECK from `STARTER_SLUGS`, mutation `783`                                                                                                            |
 | A1  | Architecture                    | (d) needn't wait on lane O's runbook PR                                                      | **accepted**          | `admissions`'s runbook row moves to (c). A hand delete without it fails closed (`23503`). Household setup no longer waits for a document                                                                     |
 | A2  | Architecture                    | `PRIV-3` 2b, 3 and 3b edit this queue's files and its guide                                  | **accepted**          | "Waits for" rows: all three before (c), sequenced by the board with lane O                                                                                                                                   |
@@ -961,6 +1006,6 @@ re-creating it would fail. Recovery is fix-forward only.
 | 1   | The principal is a login, never a profile            | Holds: `admissions` matches a login's verified email, and ties no profile to a login. `moved_by` is a membership, not a profile                                                                                                                                                                                               |
 | 2   | Every access decision via `getHouseholdScope()`      | Holds: no DAL here. Finding an admission sets no scope (K13); the writer queue's `ALLOWED_UNSCOPED` entry names that                                                                                                                                                                                                          |
 | 3   | Two memberships is a Beta 0 invariant, not the model | Holds: nothing new relies on one household per person. A join admission is left representable (D4)                                                                                                                                                                                                                            |
-| 4   | Nothing pins an athlete to a household               | Holds: `workout_moves` has no `household_id` (D3), and no key is built on `(household_id, profile)`. The starter key is on `program_blocks`. Once a profile can change household, a move in household B may name a member of household A; erasing A then hits pre-flight `i` instead of silently nulling B's `moved_by` (F20) |
+| 4   | Nothing pins an athlete to a household               | Holds: `workout_moves` has no `household_id` (D3), and no key is built on `(household_id, profile)`. The starter key is on `program_blocks`. Once a profile can change household, a move in household B may name a member of household A; erasing A then hits pre-flight `j` instead of silently nulling B's `moved_by` (F20) |
 | 5   | No age-based permission logic                        | Holds: no `kind` or birthdate is read                                                                                                                                                                                                                                                                                         |
 | 6   | Household roles stay a shared const plus a CHECK     | Holds: no role is added                                                                                                                                                                                                                                                                                                       |

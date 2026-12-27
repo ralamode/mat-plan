@@ -16,6 +16,7 @@ import { dayFullLabel, hasItLabel, WEEK_COPY } from '../builder-text';
 import { DAYS_COPY } from '../move-copy';
 import { weekdayName } from '@/lib/date';
 import { NameField } from '@/components/ui/name-field';
+import { PENDING_CLASS } from '@/components/ui/pending-class';
 
 /**
  * A slot's label and the days it goes on (FAM-1 step 10's add form; step 10b's Copy dialog takes
@@ -39,6 +40,7 @@ export function DaysLabelFields({
   full,
   daysError,
   labelError,
+  daysRef,
 }: {
   idPrefix: string;
   label: string;
@@ -53,6 +55,8 @@ export function DaysLabelFields({
   daysError: string | null;
   /** A refusal of the label (not one line of plain text), said on the field. */
   labelError: string | null;
+  /** The days' fieldset, so the form can focus a day after refusing them (`firstOpenDay`). */
+  daysRef: Ref<HTMLFieldSetElement>;
 }) {
   return (
     <>
@@ -64,10 +68,20 @@ export function DaysLabelFields({
         hasIt={hasIt}
         full={full}
         error={daysError}
+        announce
+        fieldsetRef={daysRef}
         legend={WEEK_COPY.days}
         hint={WEEK_COPY.oncePerDay}
       />
     </>
+  );
+}
+
+/** The first day that can still be ticked; the first day when none can. */
+export function firstOpenDay(fieldset: HTMLFieldSetElement | null) {
+  return (
+    fieldset?.querySelector<HTMLInputElement>('input:not([aria-disabled])') ??
+    fieldset?.querySelector<HTMLInputElement>('input')
   );
 }
 
@@ -92,7 +106,9 @@ export function DaysFieldset({
   rest = new Set(),
   dayLabel = weekdayName,
   restLabel,
+  locked = false,
   error = null,
+  announce = false,
   legend,
   hint,
   fieldsetRef,
@@ -113,7 +129,17 @@ export function DaysFieldset({
   dayLabel?: (day: Weekday) => string;
   /** A rest day's name; required with `rest`. */
   restLabel?: (day: Weekday) => string;
+  /**
+   * While a save is in flight: every day keeps its tick, name and focus, and a tap does nothing.
+   * Not one of the inactive kinds above, which say why a day can't be picked.
+   */
+  locked?: boolean;
   error?: string | null;
+  /**
+   * Says `error` as an alert, for a form that says it nowhere else. Focus on a day is not enough:
+   * the error describes the fieldset, which not every screen reader reads with the day.
+   */
+  announce?: boolean;
   legend: ReactNode;
   /** Under the days; `null` for none. A refusal (`error`) takes its place. */
   hint: string | null;
@@ -154,7 +180,7 @@ export function DaysFieldset({
                 <input
                   type="checkbox"
                   checked={checked}
-                  aria-disabled={inactive || undefined}
+                  aria-disabled={inactive || locked || undefined}
                   aria-label={
                     has
                       ? hasItLabel(day)
@@ -165,7 +191,7 @@ export function DaysFieldset({
                           : dayLabel(day)
                   }
                   onChange={() => {
-                    if (inactive) return;
+                    if (inactive || locked) return;
                     const next = new Set(days);
                     if (next.has(day)) next.delete(day);
                     else next.add(day);
@@ -189,7 +215,10 @@ export function DaysFieldset({
       </div>
       {said ? (
         <p
+          // A refusal is a new node, never the hint's reworded: an alert is read when it appears.
+          key={error ? 'error' : 'hint'}
           id={daysHintId}
+          role={error && announce ? 'alert' : undefined}
           className={error ? 'text-destructive text-sm' : 'text-muted-foreground text-sm'}
         >
           {said}
@@ -202,7 +231,8 @@ export function DaysFieldset({
 
 /**
  * A slot's label: the field and its suggestions. The add form, 10b's Copy dialog and the label
- * editor all take this one, so the field cannot drift between them.
+ * editor all take this one, so the field cannot drift between them. Enter submits the first two and
+ * saves in the label editor (its own key handler), so a phone's key says `go` in all three.
  */
 export function SlotLabelField({
   id,
@@ -210,6 +240,7 @@ export function SlotLabelField({
   onLabel,
   error,
   hint = WEEK_COPY.labelHint,
+  locked = false,
 }: {
   id: string;
   /** Under the field: the week's "use ↑ ↓" by default; the Copy dialog has no arrows. */
@@ -217,6 +248,8 @@ export function SlotLabelField({
   label: string;
   onLabel: (label: string) => void;
   error: string | null;
+  /** While a save is in flight: the field and its suggestions keep their value and focus. */
+  locked?: boolean;
 }) {
   return (
     <div className="flex flex-col gap-2">
@@ -226,15 +259,25 @@ export function SlotLabelField({
         hint={hint}
         value={label}
         max={SLOT_LABEL_MAX}
+        enterKeyHint="go"
         placeholder={WEEK_COPY.labelPlaceholder}
         onChange={onLabel}
         error={error}
+        readOnly={locked}
         optional
       />
-      <LabelSuggestions label={label} onLabel={onLabel} />
+      <LabelSuggestions label={label} onLabel={onLabel} locked={locked} />
     </div>
   );
 }
+
+/**
+ * The suggestion that is the label now: a 2px edge and a fill, and under forced colours, which drop
+ * both, an underline. None changes the button's width. Not the filled button's look: Save is below.
+ * Applied by a condition, not `aria-pressed:`, which the outline button's `dark:` classes would beat.
+ */
+const CHOSEN_CLASS =
+  'border-foreground bg-muted inset-ring-1 inset-ring-foreground dark:border-foreground dark:bg-muted dark:hover:bg-muted forced-colors:underline';
 
 /**
  * The label's suggestions, as buttons that fill the field (a `<datalist>` barely shows on iOS); a
@@ -243,9 +286,11 @@ export function SlotLabelField({
 export function LabelSuggestions({
   label,
   onLabel,
+  locked = false,
 }: {
   label: string;
   onLabel: (label: string) => void;
+  locked?: boolean;
 }) {
   return (
     <div className="flex flex-wrap gap-2">
@@ -254,9 +299,12 @@ export function LabelSuggestions({
           key={suggestion}
           type="button"
           variant="outline"
-          className="min-w-11"
+          className={cn('min-w-11', PENDING_CLASS, label === suggestion && CHOSEN_CLASS)}
           aria-pressed={label === suggestion}
-          onClick={() => onLabel(label === suggestion ? '' : suggestion)}
+          aria-disabled={locked || undefined}
+          onClick={() => {
+            if (!locked) onLabel(label === suggestion ? '' : suggestion);
+          }}
         >
           {suggestion}
         </Button>

@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/erasure/preflight.ts b/packages/db/src/erasure/preflight.ts
+index bdf18e28..8ad7e210 100644
+--- a/packages/db/src/erasure/preflight.ts
++++ b/packages/db/src/erasure/preflight.ts
+@@ -465,7 +465,7 @@ export async function workoutRefsRows(
+     sessions: { own: own.sessions, foreign: foreign.sessions },
+     entries: { own: own.entries, foreign: foreign.entries },
+     copies: { own: [], foreign: foreign.copies },
+-    moves: { own: own.moves, foreign: foreign.moves },
++    moves: { own: [], foreign: [] },
+   };
+ }
+ 

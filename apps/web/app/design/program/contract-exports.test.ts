@@ -21,6 +21,7 @@ import {
   supersetLabels,
   TRACKING_TYPE,
   type AddExtra,
+  type AudienceStatementVersion,
   type ChangeDays,
   type ChangeDaysResult,
   type CopyStarter,
@@ -157,7 +158,11 @@ describe('Beta 1’s extras and starter, from the root barrel (chunk 0 plan, PR 
 
 describe('household setup and the soft notes, from the root barrel (chunk 0 plan, PR 3)', () => {
   it('types setup’s input and K13’s answers, `joined` reserved', () => {
-    expectTypeOf<SetupHousehold>().toEqualTypeOf<{ clientId: string; name: string }>();
+    expectTypeOf<SetupHousehold>().toEqualTypeOf<{
+      clientId: string;
+      name: string;
+      audienceStatement: AudienceStatementVersion;
+    }>();
     type Success = Extract<SetupResult, { ok: true }>;
     expectTypeOf<Success['existed']>().toEqualTypeOf<boolean>();
     expectTypeOf<Success['joined']>().toEqualTypeOf<boolean | undefined>();

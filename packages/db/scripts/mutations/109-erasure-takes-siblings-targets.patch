@@ -1,17 +1,17 @@
 diff --git a/packages/db/src/erasure/graph.ts b/packages/db/src/erasure/graph.ts
+index 3410c1e5..eebd10e2 100644
 --- a/packages/db/src/erasure/graph.ts
 +++ b/packages/db/src/erasure/graph.ts
-@@ -86,8 +86,12 @@
-   { table: 'sessions', scope: (p: number) => sql`profile_id = ${p}` },
+@@ -117,7 +117,11 @@ export const ATHLETE_GRAPH = [
    { table: 'day_readiness', scope: (p: number) => sql`profile_id = ${p}` },
    { table: 'ramp_targets', scope: (p: number) => sql`profile_id = ${p}` },
+   { table: 'workout_moves', scope: (p: number) => sql`profile_id = ${p}` },
 -  { table: 'prescription_targets', scope: (p: number) => sql`profile_id = ${p}` },
-   {
++  {
 +    table: 'prescription_targets',
 +    scope: (p: number) =>
 +      sql`prescription_id IN (SELECT prescription_id FROM prescription_targets WHERE profile_id = ${p})`,
 +  },
-+  {
+   {
      table: 'program_assignment_weekdays',
      scope: (p: number) => sql`assignment_id IN ${P_ASSIGNMENTS(p)}`,
-   },

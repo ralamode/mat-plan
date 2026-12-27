@@ -9,9 +9,13 @@ vi.mock('@/lib/dal/profiles', () => ({
   listProfiles: vi.fn(async () => []),
   listHouseholdAthletes: vi.fn(async () => []),
 }));
+vi.mock('@/lib/dal/setup/setup', () => ({
+  getSetupEligibility: vi.fn(async () => ({ eligible: false })),
+}));
+vi.mock('@/app/setup-actions', () => ({ setupHouseholdAction: vi.fn() }));
 vi.mock('@/lib/dal/household', () => ({
-  HOUSEHOLD_STATE: { none: 'none', member: 'member' },
-  householdState: vi.fn(async () => ({ state: 'member' })),
+  HOUSEHOLD_STATE: { none: 'none', resolved: 'resolved' },
+  householdState: vi.fn(async () => ({ state: 'resolved' })),
 }));
 vi.mock('@/lib/active-timezone', () => ({ getActiveLocalDay: vi.fn(async () => '2026-11-19') }));
 vi.mock('@/lib/dal/program/reads', () => ({ getProgramsByAthlete: vi.fn(async () => new Map()) }));
@@ -30,7 +34,7 @@ afterEach(cleanup);
 describe('Home’s Household nav (FAM-1 7b-i)', () => {
   it('is a list: Programs first, then Settings, each a full-width row', async () => {
     render(await ProfilePickerPage());
-    const nav = screen.getByRole('navigation', { name: 'Household' });
+    const nav = screen.getByRole('navigation', { name: 'Programs and settings' });
     const rows = within(within(nav).getByRole('list')).getAllByRole('listitem');
     expect(rows.map((li) => within(li).getByRole('link').getAttribute('href'))).toEqual([
       PROGRAMS_PATH,

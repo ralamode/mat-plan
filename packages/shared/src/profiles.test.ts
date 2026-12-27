@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { PROFILE_KIND, PROFILE_KIND_LABELS, PROFILE_KINDS } from './enums';
+import {
+  PROFILE_KIND,
+  PROFILE_KIND_LABELS,
+  PROFILE_KIND_STANDALONE_LABELS,
+  PROFILE_KINDS,
+} from './enums';
 import {
   addAthleteSchema,
   athleteNameSchema,
@@ -136,11 +141,18 @@ describe('renameAthleteSchema', () => {
 });
 
 describe('PROFILE_KIND_LABELS', () => {
-  /** Criterion 9's own words: Child / Adult, with `kid` / `adult` still stored. */
+  /** The published labels: 13–17 / 18 or older (Child / Adult before 13+), with `kid` / `adult` still stored. */
   it('labels every stored kind, and the pair is the published copy', () => {
     for (const kind of PROFILE_KINDS) expect(PROFILE_KIND_LABELS[kind]).toBeTruthy();
-    expect(PROFILE_KIND_LABELS.kid).toBe('Child');
-    expect(PROFILE_KIND_LABELS.adult).toBe('Adult');
+    expect(PROFILE_KIND_LABELS.kid).toBe('13–17');
+    expect(PROFILE_KIND_LABELS.adult).toBe('18 or older');
+  });
+  /** Where a label stands alone (tile, edit page, settings list, nav rail): it names what it counts. */
+  it('the stand-alone pair says "Age", over the same two words', () => {
+    expect(PROFILE_KIND_STANDALONE_LABELS.kid).toBe('Age 13–17');
+    expect(PROFILE_KIND_STANDALONE_LABELS.adult).toBe('Age 18 or older');
+    for (const kind of PROFILE_KINDS)
+      expect(PROFILE_KIND_STANDALONE_LABELS[kind]).toContain(PROFILE_KIND_LABELS[kind]);
   });
 
   /** No extra keys: a label for a kind that cannot be stored is a surface nothing reaches. */
@@ -164,7 +176,7 @@ describe('addAthleteSchema (PROF-1 a-1)', () => {
    * 🔴 **The message is pinned because zod's DEFAULT would leak the schema's vocabulary.**
    * Probed on the pinned zod: `z.enum(PROFILE_KINDS)` with no message emits
    * `Invalid option: expected one of "kid"|"adult"` — the raw values. **`kid` must never reach a
-   * screen** _(maintainer, 2026-11-09)_; every surface renders it as "Child". So this asserts the
+   * screen** _(maintainer, 2026-11-09)_; every surface renders it as "13–17". So this asserts the
    * authored string, and the literal belongs on the assertion side exactly once.
    */
   it.each([
@@ -174,7 +186,7 @@ describe('addAthleteSchema (PROF-1 a-1)', () => {
     const parsed = addAthleteSchema.safeParse(body);
     expect(parsed.success).toBe(false);
     const message = parsed.success ? '' : (parsed.error.flatten().fieldErrors.kind?.[0] ?? '');
-    expect(message).toBe('Choose Child or Adult.');
+    expect(message).toBe('Choose their age: 13–17, or 18 or older.');
     // The guard on the guard: no stored value may appear in anything a person reads.
     for (const stored of PROFILE_KINDS) expect(message).not.toContain(stored);
   });

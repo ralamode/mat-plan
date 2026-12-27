@@ -12,7 +12,8 @@ this skill and those files disagree, **the files win**; fix this skill in the sa
 ## 0. Pick the lenses
 
 [AGENTS.md → "Review by risk"](../../../AGENTS.md#review-by-risk) names the lenses for each kind of
-change (at most three), whether an external read is owed, and the plan threshold. Read the row (or
+change (at most three; at most one for a low-risk change), whether an external read is owed, and the
+plan threshold. Read the row (or
 rows) the change matches and write the lens list at the top of the plan's review-response log before
 spawning anything. A UI change below the plan threshold still gets its `ux-reviewer` pass before
 implementation; its log goes in the PR description.
@@ -60,7 +61,7 @@ concurrently. The prompt only has to name the target: _"Review the plan at `docs
 (`Lens: 1` interaction · `Lens: 2` a11y/360px · `Lens: 3` trust); for any other UI change, once with
 all three sub-lenses, spawned `effort: medium`.
 
-A one-off lens with an inline prompt (perf/CWV for a heavy page) counts toward the three and may replace only `architecture-` or `correctness-reviewer`; name the lens it replaces.
+A one-off lens with an inline prompt (perf/CWV for a heavy page) counts toward the three and may replace only `architecture-` or `correctness-reviewer`; name the lens it replaces. On a low-risk change it never replaces the one lens.
 
 **Claims about third-party behaviour cite the source at the pinned version**, not its README. On
 DX-1 that rule turned "read-only by default" into "writes the job token into `.git/config`".

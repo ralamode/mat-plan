@@ -9,9 +9,13 @@ vi.mock('@/lib/dal/profiles', () => ({
   listProfiles: vi.fn(async () => []),
   listHouseholdAthletes: vi.fn(async () => []),
 }));
+vi.mock('@/lib/dal/setup/setup', () => ({
+  getSetupEligibility: vi.fn(async () => ({ eligible: false })),
+}));
+vi.mock('@/app/setup-actions', () => ({ setupHouseholdAction: vi.fn() }));
 vi.mock('@/lib/dal/household', () => ({
-  HOUSEHOLD_STATE: { none: 'none', member: 'member' },
-  householdState: vi.fn(async () => ({ state: 'member' })),
+  HOUSEHOLD_STATE: { none: 'none', resolved: 'resolved' },
+  householdState: vi.fn(async () => ({ state: 'resolved' })),
 }));
 vi.mock('@/lib/active-timezone', () => ({ getActiveLocalDay: vi.fn(async () => TODAY) }));
 vi.mock('@/lib/dal/program/reads', () => ({ getProgramsByAthlete: vi.fn(async () => new Map()) }));
@@ -23,7 +27,7 @@ vi.mock('@/components/layout/nav-rail-memory', async (importOriginal) => {
   return { ...actual, RememberRail: vi.fn(actual.RememberRail) };
 });
 
-import { PROFILE_KIND } from '@mat-plan/shared';
+import { PROFILE_KIND, PROFILE_KIND_STANDALONE_LABELS } from '@mat-plan/shared';
 
 import { PROGRAM_COPY } from '@/components/day/day-copy';
 import { forgetRail, RememberRail } from '@/components/layout/nav-rail-memory';
@@ -78,12 +82,15 @@ describe('Home’s tiles name each athlete’s programs (FAM-1 15 PR 3)', () => 
     const list = within(screen.getByRole('list', { name: SETTINGS_COPY.athletes }));
     expect(
       list.getByRole('link', {
-        name: 'Athlete One Child',
+        name: `Athlete One ${PROFILE_KIND_STANDALONE_LABELS.kid}`,
         description: PROGRAM_COPY.line([PROGRAM.name]),
       }),
     ).toBeTruthy();
     expect(
-      list.getByRole('link', { name: 'Athlete Two Child', description: NO_PROGRAM_YET_LINE }),
+      list.getByRole('link', {
+        name: `Athlete Two ${PROFILE_KIND_STANDALONE_LABELS.kid}`,
+        description: NO_PROGRAM_YET_LINE,
+      }),
     ).toBeTruthy();
   });
 

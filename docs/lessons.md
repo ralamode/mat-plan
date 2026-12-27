@@ -239,15 +239,16 @@ movement'`), which `architecture.md:99` already does and which renders. ⚠️ *
   - **A highlighted node is unreadable in GitHub's dark theme: light text on a light fill.** →
     A `style` or `classDef` that sets `fill` and no `color` keeps the theme's text colour, which is
     near-white in dark mode. **Every `fill` comes with a `color`**, at least 4.5:1 against it (the
-    progress chart's highlight: AGENTS.md → "Milestone PRs also embed a progress chart"). ⚠️ It
-    parses either way, so the `pr-mermaid` check below does not catch it: grep the block for
-    `fill:` before posting.
+    progress chart's highlight: AGENTS.md → "Milestone PRs also embed a progress chart"). It parses
+    either way, so the `pr-mermaid` check below reads the style statements too, and fails on a
+    `fill` with no `color` or a hex pair under 4.5:1 (since 2026-12-18).
     (2026-12-08: three `style` lines in `architecture.md` and one in `roadmap.md`.)
   - **Since DX-20 the `pr-mermaid` check parses every block in a PR description** with the Mermaid
     version GitHub renders with (12.3.0 on 2026-12-05), on open, push and every description edit.
-    Comments and tracked docs are not checked by CI: before posting, write the body to a file and
-    run `pnpm --dir .github/mermaid-check install --frozen-lockfile` once, then
-    `pnpm --dir .github/mermaid-check check --file <file>`.
+    Comments and tracked docs are not checked by CI. For a description or comment,
+    `.github/scripts/gh-post.mjs` runs the same checker before it posts. For a tracked doc, run
+    `pnpm --dir <main checkout>/.github/mermaid-check install --frozen-lockfile` once, then
+    `pnpm --dir <main checkout>/.github/mermaid-check check --file <file>`.
     - **When GitHub moves Mermaid (the re-probe):** fetch GitHub's viewer with `curl -sL`,
       `https://viewscreen.githubusercontent.com/markdown/mermaid`. It names one
       `/static/assets/mermaidMarkdown-<hash>.js`; `curl` that from the same host and
@@ -780,6 +781,15 @@ same-origin` (`REFERRER_POLICY`); never `serverActions.allowedOrigins: ['null']`
   Also declare the DOM per-file: `// @vitest-environment jsdom` (the suite default is `node`). (V1-3)
 
 ## CI / secrets
+
+- **A workflow on `pull_request_target` never runs, and nothing on the PR says so: its run ends in
+  `startup_failure` with no jobs, so `gh pr checks` does not list it.** → GitHub blocks
+  that event on public repositories by default since 2026-12-02; an Actions policy (Settings →
+  Actions → Policies) must allow it. `verifiers.yml` merged with a full self-test and failed all 34 of
+  its runs: the self-test ran the scripts and linted the YAML, and neither asks GitHub. → **Probe a new
+  event trigger on GitHub before its PR merges**: a do-nothing workflow on that event, in a throwaway
+  public repository when it only runs from the default branch. After the merge, read
+  `gh run list --workflow <file>`, not the PR's checks. (#1119; 2026-12-18.)
 
 - **`quality` turns red on its next run, on `main` and on any open PR, on a change that touched no
   dependency, with `check-audit: 1 high/critical production advisory(ies): <package> (GHSA-…)`.**

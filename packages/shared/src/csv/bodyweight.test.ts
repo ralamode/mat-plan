@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { DEFAULT_BODYWEIGHT_UNIT } from '../bodyweight';
-import { BODYWEIGHT_CSV_UNIT, buildBodyweight, type BodyweightRow, LB_PER_KG } from './bodyweight';
+import { LB_PER_KG } from '../units';
+import { BODYWEIGHT_CSV_UNIT, buildBodyweight, type BodyweightRow } from './bodyweight';
 
 const row = (o: Partial<BodyweightRow> = {}): BodyweightRow => ({
   date: '2026-09-30',

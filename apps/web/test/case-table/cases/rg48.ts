@@ -1,4 +1,4 @@
-import { newId, SETUP_PUBLIC_REFUSAL } from '@mat-plan/shared';
+import { CURRENT_AUDIENCE_STATEMENT_VERSION, newId, SETUP_PUBLIC_REFUSAL } from '@mat-plan/shared';
 import { expect } from 'vitest';
 
 import type { Case } from '../case';
@@ -32,7 +32,13 @@ export const rg48: Case = {
       });
     }
 
-    expect(await t.setup.setupHousehold({ clientId: newId(), name: 'The Joiners' })).toStrictEqual({
+    expect(
+      await t.setup.setupHousehold({
+        clientId: newId(),
+        name: 'The Joiners',
+        audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
+      }),
+    ).toStrictEqual({
       ok: false,
       reason: SETUP_PUBLIC_REFUSAL.not_linked,
     });

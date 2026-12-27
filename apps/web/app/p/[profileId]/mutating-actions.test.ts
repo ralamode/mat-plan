@@ -5,6 +5,12 @@ import { describe, expect, it } from 'vitest';
 // ⚠️ `MUTATING_ACTIONS` is no longer a literal in `./mutating-actions` (FAM-1 step 0b): it is the
 // merge of every Server Action module's own `*.registry.ts`, composed in test support. The runtime
 // pins below therefore read every module's entries, as they did when there was one literal.
+import {
+  EXCLUDED_ACTIONS,
+  HOUSEHOLD_ACTIONS,
+  PRINCIPAL_ACTIONS,
+  ROW_WRITE_LIMIT_ACTIONS,
+} from '@/test/action-pins';
 import { MUTATING_ACTIONS } from '@/test/action-registry';
 import { code, exportedActionSlices, serverActionModules, WEB_DIR } from '@/test/source-scan';
 
@@ -88,7 +94,7 @@ describe('the action registry is one kind of entry or the other', () => {
    * which `AUTH-1` 1d deleted. Every future entry is an edit to this line, read by a human.
    */
   it('nothing is excluded from the matrices today', () => {
-    expect(excludedActionNames(MUTATING_ACTIONS)).toEqual([]);
+    expect(excludedActionNames(MUTATING_ACTIONS)).toEqual(EXCLUDED_ACTIONS);
   });
 
   /**
@@ -109,26 +115,10 @@ describe('the action registry is one kind of entry or the other', () => {
     // 🔴 **Edited at PROF-1 a-1w, not deleted.** The matrix this was waiting for now exists
     // (`test/action-matrix.ts` → "every HOUSEHOLD-addressed Server Action"), so the assertion flips
     // from "there are none" to "these are the ones, and they are driven". A second household action
-    // must still edit this list, and whoever does reads why it is here.
-    // ⚠️ One entry per line, SORTED, each with a trailing comment (FAM-1 step 0b): two PRs adding
-    // one each then insert on different lines, and the comment keeps the formatter from folding
-    // the array onto one. Both sides are sorted, so the order modules are scanned in is not pinned.
-    expect(household.sort()).toEqual([
-      'addAthleteAction', // PROF-1 a-1w, `app/p/profile-actions.ts`
-      'amendRowAction', // PERF-3 2a, `row-actions.ts`: the day DAL checks the athlete
-      'copyWorkoutAction', // FAM-1 7a-ii, `app/programs/actions.ts`
-      'createProgramAction', // FAM-1 7a-i, `app/programs/actions.ts`
-      'logRowAction', // PERF-3 2a, `row-actions.ts`: the day DAL checks the athlete
-      'newItemAction', // FAM-1 7a-ii, `app/programs/actions.ts`
-      'putOnAction', // FAM-1 15, `app/programs/actions.ts`
-      'renameProgramAction', // FAM-1 7a-i, `app/programs/actions.ts`
-      'reorderProgramsAction', // FAM-1 15c, `row-actions.ts`
-      'retickRowAction', // PERF-3 2a, `row-actions.ts`: the day DAL checks the athlete
-      'saveWeekAction', // FAM-1 7a-ii, `app/programs/actions.ts`
-      'saveWorkoutAction', // FAM-1 7a-i, `app/programs/actions.ts`
-      'takeOffAction', // FAM-1 15, `app/programs/actions.ts`
-      'untickRowAction', // PERF-3 2a, `row-actions.ts`: the day DAL checks the athlete
-    ]);
+    // must still edit the list, and whoever does reads why it is here. The list lives in
+    // `test/action-pins.ts` since DX-21, one entry per line, sorted, with its comment; each module's
+    // own test checks its half of it, and this merged check catches a pin naming a removed action.
+    expect(household.sort()).toEqual([...HOUSEHOLD_ACTIONS].sort());
   });
 
   /**
@@ -140,9 +130,7 @@ describe('the action registry is one kind of entry or the other', () => {
     const principal = Object.entries(MUTATING_ACTIONS)
       .filter(([, v]) => 'scope' in v && (v.scope as string) === ACTION_SCOPE.principal)
       .map(([k]) => k);
-    expect(principal.sort()).toEqual([
-      'setupHouseholdAction', // chunk 2w 2w1, `app/setup-actions.ts`
-    ]);
+    expect(principal.sort()).toEqual([...PRINCIPAL_ACTIONS].sort());
   });
 });
 
@@ -196,12 +184,7 @@ describe('the actions that enter with the row-write rate limit are pinned (FAM-1
    * naming the module and why the action is a row write.
    */
   it('exactly these actions name a policy other than the default', () => {
-    expect(namingAPolicy.map((a) => a.name).sort()).toEqual([
-      'amendRowAction', // FAM-1 12d, `row-actions.ts`: a Change of a logged row's numbers
-      'logRowAction', // FAM-1 12b, `row-actions.ts`: a ✓
-      'retickRowAction', // FAM-1 12b, `row-actions.ts`: a ✓ put back after an un-tick
-      'untickRowAction', // FAM-1 12b, `row-actions.ts`: an un-tick
-    ]);
+    expect(namingAPolicy.map((a) => a.name).sort()).toEqual([...ROW_WRITE_LIMIT_ACTIONS].sort());
   });
 
   it('no Server Action module mentions the row policy except through a pinned action', () => {

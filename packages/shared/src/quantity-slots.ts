@@ -73,3 +73,11 @@ export const QUANTITY_SLOT_ROWS = QUANTITY_SLOT_CODES.flatMap((code) =>
 export function slotAcceptsDimension(slot: QuantitySlot, dimension: UnitDimension): boolean {
   return QUANTITY_SLOT_DIMENSIONS_BY_CODE[slot].includes(dimension);
 }
+
+/**
+ * **What a weight's number counts** (Beta 1 spec K3): all of it, what one hand holds, or what is on
+ * one side. A stored weight's basis is nullable, and `null` is "nobody said", never a guess at one.
+ */
+export const LOAD_BASES = ['total', 'each_hand', 'each_side'] as const;
+export type LoadBasis = (typeof LOAD_BASES)[number];
+export const LOAD_BASIS = keyBySelf(LOAD_BASES);

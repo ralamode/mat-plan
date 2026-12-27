@@ -10,19 +10,19 @@ import { serverActionModules, WEB_DIR } from './source-scan';
  *
  * `MUTATING_ACTIONS` used to be one literal that every new action extended. It is now the merge of
  * each module's own `ACTION_REGISTRY`, found by NAME rather than listed: for a module `x-actions.ts`
- * the entries are in `x-actions.registry.ts` beside it. So a new module adds files and edits none,
- * and two lanes adding modules cannot collide here. The rule, and the three files a module adds, are
+ * the entries are in `x-actions.registry.ts` beside it. So a new module edits nothing here, and two
+ * lanes adding modules cannot collide here. The rule, and the three files a module adds, are
  * in `app/p/[profileId]/mutating-actions.ts`.
  *
  * ⚠️ **TEST SUPPORT, and that is why discovery is allowed to live here.** It reads the filesystem
  * and imports by a computed path, which no module under `app/` should do. Nothing in the app imports
- * the merged registry: its consumers are `actions.test.ts` (the on-disk cross-check),
+ * the merged registry: its consumers are `action-wiring.test.ts` (the on-disk cross-check),
  * `mutating-actions.test.ts` (the pins) and `test/action-matrix.ts` (the per-module matrices).
  *
  * ⚠️ **Discovery starts from the MODULES, not from a glob of registry files.** A glob would report
  * only the registries that exist, so a module with none would simply be absent and the merged
  * registry would look complete. Starting from `serverActionModules()` makes the missing file a named
- * `null`, which `actions.test.ts` turns into a failure that says which file to add.
+ * `null`, which `action-wiring.test.ts` turns into a failure that says which file to add.
  */
 
 /** The one export every `*.registry.ts` carries. */
@@ -70,7 +70,7 @@ export const REGISTRY_SHARDS: readonly RegistryShard[] = await Promise.all(
  * question.
  *
  * ⚠️ A plain merge, so a name registered by two modules would silently collapse to one entry.
- * `actions.test.ts` pins that the merged size equals the sum of the parts.
+ * `action-wiring.test.ts` pins that the merged size equals the sum of the parts.
  */
 export const MUTATING_ACTIONS: ActionRegistry = Object.assign(
   {},

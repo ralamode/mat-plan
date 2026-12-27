@@ -1,4 +1,4 @@
-import { APP_NAME } from '@/lib/constants';
+import { ADD_ATHLETE_COPY, APP_NAME, PRIVACY_LINK_LABEL, SIGN_OUT_COPY } from '@/lib/constants';
 
 /**
  * **The onboarding screens' words** (BETA1-G1 chunk 0 PR 9, P36): lane O's module. The setup and
@@ -17,7 +17,7 @@ export const ONBOARDING_COPY = {
   aiLine: 'Drafted with AI help; every rep checked by a person.',
   noFailure: 'No set ever goes to failure.',
   noLoads:
-    'A starter carries no weights. Any target weight is typed by someone in your household, on your own copy, never by AI.',
+    'A starter carries no weights. Any target weight is typed by someone in your group, on your own copy, never by AI.',
   /** O2: the starter's action, and what it says once the household has a copy (a link to it). */
   makeCopy: 'Make an editable copy',
   alreadyHave: 'You already have a copy',
@@ -53,7 +53,7 @@ export const ONBOARDING_COPY = {
      * `limit_reached`. Which cap `copyStarter` checks is chunk 2w's to name (`owed.test.ts`), so
      * the words name the household's programs without a number; re-read when 2w names it.
      */
-    full: 'The household can’t take another program, so nothing was copied.',
+    full: 'The group can’t take another program, so nothing was copied.',
     copying: 'Copying…',
     /** Every other refusal, a lost response and an unknown word. */
     failed: 'Couldn’t copy it. Try again.',
@@ -66,8 +66,8 @@ export const ONBOARDING_COPY = {
    * that matter most (weigh-ins and children) and that none says only the household can see.
    */
   setup: {
-    heading: 'Set up your household',
-    next: 'Needed: a household name, then one athlete. Everything after that is optional.',
+    heading: 'Set up your group',
+    next: 'Needed: a group name and a tick, then one athlete. Everything after that is optional.',
     privacyHeading: 'Privacy notice',
     privacy: [
       /**
@@ -77,24 +77,63 @@ export const ONBOARDING_COPY = {
        * account id). "Your … from your Google account" so no one reads the picture as a child's.
        * No reasons for moving a workout: nothing stores one, and the notice does not list one.
        * Owed back, with the notice's line, by the first writer of `workout_moves.reason` (chunk 1
-       * migration (c)). ⚠️ Before setup the app also holds the address the reader was invited at
-       * (notice → "If you were invited"); nothing writes it yet. Chunk 2w's admit correction
-       * re-reads this line.
+       * migration (c)). The 13+ statement's version and time: "Who it is for".
        */
-      'The app keeps what your household enters: names, Child or Adult, programs, what was logged and weigh-ins. Clerk, which runs sign-in, keeps your email address, name and profile picture from your Google account.',
-      /** "Children": "the thing to know before you hand over the phone"; "Who can see it". */
-      'Anyone using a phone signed in to this household, children included, can see every athlete’s history, each other’s weigh-ins too.',
+      'The app keeps what your group enters: names, whether each athlete is 13–17 or 18 or older, programs, what was logged and weigh-ins. Clerk, which runs sign-in, keeps your email address, name and profile picture from your Google account. The app also keeps which version of the statement below you ticked, and when.',
+      /**
+       * "If you were invited" and the retention table's "The email address you were invited at":
+       * setup clears the admission's address in the write that makes the group
+       * (`packages/db/src/writers/setup/setup-household.ts`). "The app’s copy", because Clerk keeps
+       * the invitation, with the address, after setup (the notice's "Your invitation at Clerk").
+       */
+      'Creating the group deletes the app’s copy of the address you were invited at.',
+      /**
+       * "Athletes aged 13–17": "a teen tapping a tile is a teen using the app"; "Who can see it".
+       * "Everyone using it" is the decided wording (13+ item 5).
+       */
+      'Everyone using a phone signed in to this group can see every athlete’s history, each other’s weigh-ins too.',
       /** "Who can see it" → "The maintainer" (never a person's name: the repo is public). */
       `The person who runs ${APP_NAME} can also see everything in the database.`,
     ],
-    nameLabel: 'Household name',
+    /**
+     * The notice's link. A new tab, so the typed name and the tick are still here afterwards. One
+     * string, the hint inside the link: the link is `inline-flex`, which drops the space before a
+     * separate element, and text outside it is missed by someone moving from link to link.
+     */
+    privacyLink: `${PRIVACY_LINK_LABEL} (opens in a new tab)`,
+    nameLabel: 'Group name',
     /** No screen shows the name yet, so the hint promises nothing about who sees it. */
-    nameHint: 'A label for your household, such as Home.',
-    create: 'Create household',
+    nameHint: 'A label for your group, such as Home.',
+    /** Under the 13+ statement's box, always shown: the add-athlete form's own line. */
+    statementHint: ADD_ATHLETE_COPY.audience,
+    /**
+     * Create with the box unticked. A condition, not an order: it is also all this screen says to an
+     * adult who cannot tick the statement truthfully.
+     */
+    statementRequired: 'A group can be set up only if this is true. If it is, tick the box.',
+    create: 'Create group',
     creating: 'Creating…',
-    nameInvalid: 'Give the household a name.',
+    nameInvalid: 'Give the group a name.',
     /** The day page's words for a write that did not land (`day-copy.ts`), with the way forward. */
     retry: 'Couldn’t save. Try again.',
+    /** From the second failure in a row: the count makes each one differ, seen and heard. */
+    retryAgain: (tries: number) =>
+      `Couldn’t save after ${tries} tries. Check the connection and try again.`,
+    /**
+     * The same failure, under the name field for someone typing there. It names the group, so it does
+     * not read as a problem with the name, and stays on one line at 360px, so a repeat moves nothing.
+     */
+    retryAtName: 'Couldn’t create the group. Try again.',
+    retryAgainAtName: (tries: number) => `Couldn’t create the group after ${tries} tries.`,
+  },
+  /**
+   * Add an athlete, while the group has none (archived ones count): the page setup leads to.
+   * A state, not "just created", so it is true for someone who arrives later too.
+   */
+  firstAthlete: {
+    /** The page's name first, so a cut-off tab still names the page. */
+    title: `${ADD_ATHLETE_COPY.pageHeading}: your group is set up`,
+    line: 'Your group is set up. Next, add someone you train, or yourself.',
   },
   /**
    * O-6: household settings' Help section (the prototype's "Help → Feedback", O5). 🔴 **Never the
@@ -145,8 +184,20 @@ export const NO_HOUSEHOLD_COPY = {
    * case — that account is never linked, however long the reader waits.
    */
   subhead: 'Nothing is linked to this account.',
-  heading: 'No household for this account',
-  what: `A household is the group ${APP_NAME} keeps one family’s athletes and their logs in. This account isn’t in one, so this screen has nothing to show. That is about the account, not about anyone’s training history.`,
+  heading: 'No group for this account',
+  /** Before the signed-in address (`signed-in-as-line.tsx`): which account "this account" is. */
+  signedInAs: 'Signed in as',
+  what: `A group is where ${APP_NAME} keeps a set of athletes and their logs. This account isn’t in one, so this screen has nothing to show. That is about the account, not about anyone’s training history.`,
+  /**
+   * Shown to every reader, always, in the same words: on this screen a failed read at the sign-in
+   * service and a plain "no" look alike (`getSetupEligibility`), so it neither says the check failed
+   * nor that one ran, and it says nothing of an invitation. ⚠️ **Setting up only, never "or see a
+   * group":** a failed read cannot hide a group that exists, and that would send a wrong-account
+   * reader round a loop.
+   */
+  checkAgainHint:
+    'If you expected to set up a group here, a check may not have finished. Try once more; if this screen comes back, read on.',
+  checkAgain: 'Check again',
   /**
    * The only cause the reader can fix alone.
    * ⚠️ **Predicated on the ACT, not on owning accounts.** "If you have more than one Google account"
@@ -172,4 +223,24 @@ export const NO_HOUSEHOLD_COPY = {
    * `SiteFooter` renders on this page and links `PRIVACY_PATH`, and the notice carries the address.
    */
   next: 'Otherwise, ask for help at the address in the privacy notice. Adding an account is done by hand, and nothing on this screen can do it.',
+  /**
+   * The line under Sign out on this screen, in place of `SIGN_OUT_COPY.consequence`, whose "the Google
+   * account linked to this group" names a group this reader does not have (Tech-Debt (Beta 1) rank 173).
+   * The first sentence is that line's, true in every state. The second is the one fact the body lacks:
+   * signing out of the app leaves the browser signed in to Google, so the next "Sign in with Google" can
+   * pick the same account again. ⚠️ **It never says "sign in with a different account":** whether Google
+   * offers a choice is the browser's state, which no screen here can see (auth-1c-3b plan, open
+   * question B3), and `wrongAccount` above is the conditional advice, which this must not repeat without
+   * its condition. Chosen by the UX lens before the build (2026-12-22).
+   */
+  signOutConsequence:
+    'Signing out ends this session on this device. It doesn’t sign you out of Google.',
 } as const;
+
+/**
+ * The line under Sign out on `/p`: the no-group screen's own, or `SIGN_OUT_COPY.consequence` in the
+ * picker's two other states. A function so the branch has a test (`/p` is an async Server Component).
+ */
+export function signOutConsequence(noHousehold: boolean): string {
+  return noHousehold ? NO_HOUSEHOLD_COPY.signOutConsequence : SIGN_OUT_COPY.consequence;
+}

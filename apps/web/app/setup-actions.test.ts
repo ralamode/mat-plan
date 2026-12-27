@@ -1,6 +1,7 @@
 import { relative } from 'node:path';
 
 import {
+  CURRENT_AUDIENCE_STATEMENT_VERSION,
   E2E_SESSION_BYPASS_USER,
   publicSetupRefusal,
   SETUP_PUBLIC_REFUSAL,
@@ -84,7 +85,8 @@ vi.mock('@mat-plan/db', async (importOriginal) => ({
       _db: unknown,
       args: { verifiedPrimaryEmail: string | null; clientId: string },
     ): Promise<
-      { ok: true; existed: boolean } | { ok: false; reason: SetupRefusal | 'not_found' }
+      | { ok: true; existed: boolean }
+      | { ok: false; reason: SetupRefusal | 'not_found' | 'statement_outdated' }
     > => {
       const standing =
         args.verifiedPrimaryEmail === null
@@ -95,7 +97,14 @@ vi.mock('@mat-plan/db', async (importOriginal) => ({
           ? { ok: false, reason: 'not_found' }
           : { ok: false, reason: 'no_admission' };
       }
-      if (standing === 'create') return { ok: true, existed: false };
+      if (standing === 'create') {
+        // Stateful, as the real writer's commit is: the household now exists under this
+        // `clientId`, so the same body sent again is answered by `setupAnswerWithoutClerk`
+        // (`existed: false`, the replay) before any writer runs. `beforeEach` resets both.
+        world.ownClientId = args.clientId;
+        world.member = true;
+        return { ok: true, existed: false };
+      }
       if (standing === 'expired') return { ok: false, reason: 'admission_expired' };
       if (standing === 'used') return { ok: false, reason: 'admission_used' };
       return { ok: false, reason: 'no_admission' };
@@ -137,9 +146,11 @@ import { revalidatePath } from 'next/cache';
 
 import { setupAnswerWithoutClerk, setupHousehold } from '@mat-plan/db';
 
-import { describeActionMatrices } from '@/test/action-matrix';
+import { setupHouseholdForCaller } from '@/lib/dal/setup/setup';
+import { describeActionMatrices, writer } from '@/test/action-matrix';
 import { appSources, code, WEB_DIR } from '@/test/source-scan';
 
+import * as actions from './setup-actions';
 import { setupHouseholdAction } from './setup-actions';
 import { ACTION_REGISTRY } from './setup-actions.registry';
 
@@ -154,7 +165,15 @@ const SECONDARY = 'second@example.com';
 /** A Clerk-shaped id and message, which must never reach Sentry. */
 const CLERK_ERROR_TEXT = 'Clerk says user_2NNEqL2nrIRdJ194ndJqAHwEfxC is rate limited (429)';
 
-const body = (over: object = {}) => ({ clientId: CLIENT_ID, name: 'The One family', ...over });
+const body = (over: object = {}) => ({
+  clientId: CLIENT_ID,
+  name: 'The One family',
+  audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
+  ...over,
+});
+/** The valid body with one key gone, so a refusal can only be about that key. */
+const bodyWithout = (key: 'name' | 'audienceStatement') =>
+  Object.fromEntries(Object.entries(body()).filter(([k]) => k !== key));
 
 /** A primary (`ea_1`) with `status`, and optionally a VERIFIED secondary (`ea_2`) listed first. */
 function clerkUser(status: string | null, opts: { secondary?: boolean; primaryId?: null } = {}) {
@@ -195,7 +214,16 @@ describeActionMatrices({
   bindings: {
     setupHouseholdAction: {
       fn: setupHouseholdAction,
-      writers: [setupHousehold],
+      // The real writer's replay (`setup-household.ts`: `setupAnswerWithoutClerk` inside its
+      // transaction) answers the identical first result.
+      writers: [writer(setupHousehold, { ok: true, existed: false })],
+      invalid: {
+        key: 'clientId',
+        value: 'abc',
+        answer: { ok: false, reason: SETUP_PUBLIC_REFUSAL.invalid },
+      },
+      // The fake above records the first setup, so the action's own pre-writer read answers the replay.
+      replay: 'before-writer',
       principalRows: [
         {
           state: "another email's admission",
@@ -252,11 +280,17 @@ describeActionMatrices({
     },
   },
   validBody: { setupHouseholdAction: body },
+  module: actions,
+  // The mocked modules this module's writers live in (DX-21: `action-pins.ts` → WRITER_FNS).
+  writerModules: [{ setupAnswerWithoutClerk, setupHousehold }],
 });
 
 describe('setupHouseholdAction — the input', () => {
   it.each([
-    ['no name', { clientId: CLIENT_ID }],
+    ['no name', bodyWithout('name')],
+    ['no 13+ statement (the box was never ticked)', bodyWithout('audienceStatement')],
+    ['a 13+ statement that is not listed', body({ audienceStatement: 'v0' })],
+    ['a 13+ statement sent as a bare tick', body({ audienceStatement: true })],
     ['a blank name', body({ name: '   ' })],
     ['a name with a line break inside', body({ name: 'The\nOnes' })],
     ['a clientId that is not a lower-case UUID', body({ clientId: 'abc' })],
@@ -321,14 +355,22 @@ describe('setupHouseholdAction — the identity is the verified PRIMARY address 
     expect(revalidatePath).toHaveBeenCalledExactlyOnceWith('/', 'layout');
   });
 
-  it('the writer is handed the principal, the clientId and the name, and nothing of the User', async () => {
+  it('the writer is handed the principal, the clientId, the name and the ticked statement, and nothing of the User', async () => {
     await setupHouseholdAction(body());
     expect(vi.mocked(setupHousehold).mock.calls[0]?.[1]).toEqual({
       clerkUserId: PRINCIPAL,
       verifiedPrimaryEmail: STORED,
       clientId: CLIENT_ID,
       name: 'The One family',
+      audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
     });
+  });
+
+  it('the DAL hands on the version it was given, never the current one it could look up', async () => {
+    // Past the action's schema and the type: a DAL that filled the version in itself would record a
+    // statement nobody was shown.
+    await setupHouseholdForCaller(body({ audienceStatement: 'v0' }) as never);
+    expect(vi.mocked(setupHousehold).mock.calls[0]?.[1]).toMatchObject({ audienceStatement: 'v0' });
   });
 
   it('the primary is found by its id, never as emailAddresses[0]', async () => {
@@ -442,6 +484,16 @@ describe('setupHouseholdAction — the client hears only public words (K12, O1)'
     });
   });
 
+  it('statement_outdated passes as itself, is not reported, and revalidates nothing', async () => {
+    vi.mocked(setupHousehold).mockResolvedValueOnce({ ok: false, reason: 'statement_outdated' });
+    expect(await setupHouseholdAction(body())).toEqual({
+      ok: false,
+      reason: SETUP_PUBLIC_REFUSAL.statement_outdated,
+    });
+    expect(Sentry.captureMessage).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
   it('a success is built field by field: nothing else a writer returns reaches the client', async () => {
     vi.mocked(setupHousehold).mockResolvedValueOnce({
       ok: true,
@@ -454,11 +506,12 @@ describe('setupHouseholdAction — the client hears only public words (K12, O1)'
 });
 
 /**
- * ⚠️ **No route serves this action yet** (chunk 2w plan, 2w1's row): the setup screen goes live in
- * 2w3, which edits this list. Read from disk, not from git, so an uncommitted importer fails too;
- * `test/program-imports.test.ts` pins the same on the resolved import graph.
+ * **One page serves this action** (chunk 2w PR 2w3): the landing, which mounts the setup screen and
+ * hands it the action as a prop. A second importer puts the action in another route's manifest, so
+ * it is a reviewed change to this list. Read from disk, not from git, so an uncommitted importer
+ * fails too; `test/program-imports.test.ts` pins the same on the resolved import graph.
  */
-describe('nothing imports the setup action module before 2w3', () => {
+describe('only the landing imports the setup action module', () => {
   const IMPORTS_IT =
     /from\s+['"][^'"]*\/setup-actions['"]|import\(\s*['"][^'"]*\/setup-actions['"]/;
 
@@ -468,10 +521,10 @@ describe('nothing imports the setup action module before 2w3', () => {
     expect(IMPORTS_IT.test("import { x } from './setup-actions.registry';")).toBe(false);
   });
 
-  it('no non-test file under apps/web imports it', () => {
+  it('no non-test file under apps/web but app/p/page.tsx imports it', () => {
     const importers = appSources()
       .filter((f) => IMPORTS_IT.test(code(f)))
       .map((f) => relative(WEB_DIR, f));
-    expect(importers).toEqual([]);
+    expect(importers).toEqual(['app/p/page.tsx']);
   });
 });

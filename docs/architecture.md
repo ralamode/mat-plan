@@ -504,7 +504,10 @@ sequenceDiagram
   W->>DB: prescription IN that workout + live quantities
   W->>DB: movement available to the household, FOR KEY SHARE (its name is copied)
   W->>DB: scheduledOn(block, workout, weekday of the day)
-  Note over W: set and values: fillRowValues(prescribedTarget) → else bad_value
+  opt reps left empty, past set 1
+    W->>DB: the item's logged earlier sets that day (rowCopy picks the nearest)
+  end
+  Note over W: set and values: fillRowWithOrigins(prescribedTarget, copy) → else bad_value
   W->>DB: INSERT session ON CONFLICT DO NOTHING → re-select exactly one
   W->>DB: INSERT superset (if grouped) → re-select exactly one
   W->>DB: INSERT entry ON CONFLICT DO NOTHING (client_id, row arbiter)
@@ -539,7 +542,7 @@ flowchart TB
   W["writable = inWritableWindow(day, today) ∧ ¬archived (R1)<br/>future = day > today"]
   subgraph LIVE["Live branch — anchored on the assignment (E1)"]
     A["dayAssignments: liveAthleteTemplateBlockIn(scope, profile)<br/>flags: onProgramOn(day) · assignmentCurrentAsOf(today) · onProgramOn(day + 1)"]
-    S["weekSlotsOn(blocks on the day): weekSlotOn(day), live workouts"]
+    S["weekSlotsOn(blocks on the day): weekSlotOn(day), live workouts; scheduleFacts beside it: the moves"]
     PR["live prescriptions + live quantities<br/>prescriptionTerms → target, unit, text (E5)"]
   end
   subgraph LOGGED["Logged branch — anchored on the athlete (E1)"]
@@ -581,8 +584,8 @@ fixtures with ids mapped exactly.
 ## 2j. The fold: where a moved workout is due (BETA1-G1)
 
 **Decided, not built.** The rule is [ADR 0007](./decisions/0007-scheduling-model.md) Amendment 6,
-point 3, and the two must agree. The `workout_moves` table arrives with BETA1-G1 chunk 1 and its
-writers with chunk 2w ([spec](./specs/beta-1-g1-first-invited-family.md#workout-occurrences-k14)).
+point 3, and the two must agree. The `workout_moves` table exists since migration `0036` (BETA1-G1
+chunk 1 (c)) and its writers arrive with chunk 2w ([spec](./specs/beta-1-g1-first-invited-family.md#workout-occurrences-k14)).
 
 A workout occurrence is `(profile, assignment, workout, first_due_day)`, and **home** is that first
 due day. Each move of the occurrence is a row, and the rows are a chain. The fold reads the chain
@@ -701,6 +704,27 @@ flowchart TD
 author `{publicId, slug, name, isBodyweight: false}` and never `pattern` or `unit_default`, so a
 household row is always a **strictly worse** version of a curated one, and `programDayRows` reads
 exactly those columns as _"the movement's declaration"_.
+
+**A household row's slug follows a rename; a library row's never changes** (`MOV-1`). Typed text finds an
+item by its slug, so a frozen one would keep sending the old typo to the item and make a second item from
+the corrected name. A rename rewrites no log: the day page shows the group's own item by its current name.
+
+```mermaid
+flowchart TD
+  R["renameHouseholdMovement(id, new name, name seen)"] --> L["lock the group's items<br/>(the lock newItem takes)"]
+  L --> O{"the group's own live item?"}
+  O -- "no: library, another group's, unknown" --> NF["not_found"]
+  O -- yes --> S{"stored name?"}
+  S -- "already the new name" --> OK["ok, nothing written"]
+  S -- "not the name seen" --> ST["stale"]
+  S -- "the name seen" --> N{"does the new name<br/>name another item?"}
+  N -- "a library movement" --> C["catalog_name + its name"]
+  N -- "one of the group's" --> T["name_taken + its name"]
+  N -- "no, or same slug" --> U["update name and slug; ok"]
+```
+
+Two answers are not drawn: `invalid`, for an input that does not parse, before the lock; and, when only
+the unique index sees the clash, `name_taken`, or `retry` if the other row is gone by then.
 
 ```mermaid
 erDiagram
@@ -828,6 +852,10 @@ erDiagram
   program_blocks ||--o{ program_assignments : "block_id (5); template blocks only, writer-enforced"
   profiles ||--o{ program_assignments : "profile_id (5); same household, writer-enforced"
   program_assignments ||--o{ program_assignment_weekdays : "assignment_id (5)"
+  profiles ||--o{ workout_moves : "profile_id (0036)"
+  program_assignments ||--o{ workout_moves : "assignment_id (0036)"
+  workouts ||--o{ workout_moves : "workout_id (0036)"
+  household_members |o--o{ workout_moves : "moved_by, SET NULL (0036)"
 
   program_blocks {
     bigint id PK
@@ -835,6 +863,7 @@ erDiagram
     bigint household_id FK "the authz root"
     text kind "legacy or template (4a-i)"
     uuid client_id "UNIQUE per household; required on template"
+    text starter_slug "one live copy of each starter per household (0038)"
     text name
   }
   workouts {
@@ -898,6 +927,20 @@ erDiagram
     uuid opened_by_change_id "the Change days clientId that opened it (0035)"
     uuid closed_by_change_id "the Change days clientId that closed it (0035)"
   }
+  workout_moves {
+    bigint id PK
+    uuid change_id UK "the move's clientId (0036)"
+    bigint profile_id FK
+    bigint assignment_id FK
+    bigint workout_id FK
+    date first_due_day "home: the occurrence key with the three FKs"
+    date from_day "where it sat before this move"
+    date to_day "where it sits now; differs from from_day"
+    text reason "MOVE_REASONS or NULL"
+    bigint moved_by FK "the member who moved it; SET NULL"
+    timestamptz superseded_at "a later move; with superseded_by_change_id"
+    timestamptz cleared_at "a move home; with cleared_by_client_id"
+  }
 ```
 
 ## 5. Deploy & CI topology
@@ -909,11 +952,12 @@ flowchart TB
     S["<b>changed-scopes.mjs</b> (base's copy)<br/>run_mutations · run_build · run_e2e<br/>skip only on a literal false<br/>catalog data: not a mutation trigger"]
     Q["<b>quality</b><br/>prettier · eslint · tsc · vitest · next build (scoped) · bundle size<br/>+ drizzle-kit check + drift guard + PGlite db:verify"]
     E["<b>e2e</b><br/>Postgres 17 service · migrate+seed · Playwright smoke<br/>skips docs-only PRs (scoped) · ci-skip-e2e label override"]
-    M["<b>mutations</b> × 4 shards (scoped on a PR; skipped jobs take no runner)<br/>each patch must turn db:verify RED<br/>→ <b>mutations-total</b>: every patch ran once"]
+    M["<b>mutations</b> × 8 shards, only on a PR that touches the database layer<br/>(any other: skipped, and main proves it)<br/>each patch must turn db:verify RED<br/>→ <b>mutations-total</b>: every patch ran once"]
     S --> Q
     S --> E
     S --> M
     G["<b>gitleaks</b>"]
+    V["<b>verifiers</b>: allowed by an Actions policy since 2026-12-18 · not yet required<br/>(pull_request_target: main's workflow and scripts)<br/>detect: a verifier path or a skip label? → wait for the maintainer<br/>then main's feature-guide · catalog · status · hold-the-bar checks<br/>on the PR's tree, read as data"]
   end
   CI --> PREV["Vercel preview<br/>(preview scope: seed-only Neon project,<br/>own Upstash, no prod secret)"]
   DEV -. "a writer comments @claude review<br/>(on request only)" .-> CR["<b>claude-review</b> (advisory, never required)<br/>gate: secret set? if not, a dormant notice<br/>review: model, read-only token, PR head as data<br/>→ post: no model; scans, then one comment"]
@@ -921,7 +965,7 @@ flowchart TB
   PREV --> REV["review + squash-merge to main"]
   REV --> MIG["migrate-on-deploy<br/>GH Actions single migrator<br/>migrate.yml (prod) + migrate-preview.yml"]
   REV --> PROD["Vercel prod (pooled Neon, Node runtime)"]
-  REV --> MAIN["push to main: every mutation shard runs; a burst of pushes coalesces to at most two runs<br/>red → one issue, 'mutation gate red on main'"]
+  REV --> MAIN["push to main: 4 mutation shards, every patch the push can affect; a burst of pushes coalesces to at most two runs<br/>red → one issue, 'mutation gate red on main'; every patch green → it is closed"]
   MIG --> NEON[("Neon: production")]
   MIG --> NEONP[("Neon: mat-plan-preview<br/>seed-only, separate project")]
   PROD --> NEON
@@ -1061,10 +1105,10 @@ counts only, and an apply that restates the total and a digest read under the co
 
 ```mermaid
 flowchart TD
-  G["HOUSEHOLD_GRAPH<br/>22 tables, child before parent<br/>11 of them athlete grain, 5 program grain"]
+  G["HOUSEHOLD_GRAPH<br/>23 tables, child before parent<br/>12 of them athlete grain, 5 program grain"]
   P["db:verify P1 P2 P7 P8<br/>the catalog and a household in every table"]
   C["delete core (PRIV-3 2a, athlete grain 3-i, program grain 3b-i,<br/>workout and item grains 3c-i)<br/>lock the grain's parent rows<br/>re-run pre-flights: a to h, a b c h for one athlete,<br/>or named checks for programs, a workout or an item<br/>delete in graph order"]
-  EH["erase-household (PRIV-3 2b)<br/>household grain: all 22"]
+  EH["erase-household (PRIV-3 2b)<br/>household grain: all 23"]
   EA["erase-athlete (PRIV-3 3-ii)<br/>athlete grain: the 11"]
   RM["remove-programs, remove-workout, remove-item<br/>(PRIV-3 3b-ii, 3c-ii)<br/>refused while anyone's data refers to the target"]
   L["deletion ledger<br/>grain and public id"]

@@ -95,6 +95,16 @@ describe('SignOutButton (AUTH-1 1c-3b)', () => {
       SIGN_OUT_CONSEQUENCE_ID,
     );
   });
+
+  it.each([
+    ['live', SignOutButton],
+    ['placeholder', SignOutPlaceholder],
+  ])('the %s control reads the account line first, where the page has one', (_name, Control) => {
+    render(<Control accountLineId="account-line" />);
+    expect(screen.getByRole('button').getAttribute('aria-describedby')).toBe(
+      `account-line ${SIGN_OUT_CONSEQUENCE_ID}`,
+    );
+  });
 });
 
 describe('SignOutPlaceholder — what the keyless harness captures', () => {

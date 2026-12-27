@@ -1050,11 +1050,16 @@ const householdClaim: Correction = {
     const line = `claim household ${householdPublicId} for ${clerkUserId} as ${HOUSEHOLD_ROLE.owner}`;
     if (!apply) return [line];
 
-    await insertHouseholdMember(db, scope, {
-      publicId: newId(),
-      clerkUserId,
-      role: HOUSEHOLD_ROLE.owner,
-    });
+    await insertHouseholdMember(
+      db,
+      scope,
+      {
+        publicId: newId(),
+        clerkUserId,
+        role: HOUSEHOLD_ROLE.owner,
+      },
+      { kind: 'byHand' },
+    );
     return [line];
   },
 };
@@ -1167,11 +1172,16 @@ const createHousehold: Correction = {
           .returning({ id: schema.households.id });
         const scope = householdScopeForScript(household!.id);
         for (const clerkUserId of ids) {
-          await insertHouseholdMember(tx, scope, {
-            publicId: newId(),
-            clerkUserId,
-            role: HOUSEHOLD_ROLE.owner,
-          });
+          await insertHouseholdMember(
+            tx,
+            scope,
+            {
+              publicId: newId(),
+              clerkUserId,
+              role: HOUSEHOLD_ROLE.owner,
+            },
+            { kind: 'byHand' },
+          );
         }
         return [line('created')];
       });
@@ -1246,7 +1256,7 @@ export const ERASE_SEEDED_HOUSEHOLD_NAME = 'erase-seeded-household-2026-11-19';
  * ```
  *
  * - **No target input.** It resolves `SEED_HOUSEHOLD_PUBLIC_ID` itself, live or hidden, and erases
- *   through 2a's core (`src/erasure/erase.ts`): the same pre-flights (a)–(h), locks and order as every
+ *   through 2a's core (`src/erasure/erase.ts`): the same pre-flights (a)–(h) and (j), locks and order as every
  *   household deletion. Not a second walk.
  * - **Production by elimination** (`erasure-gates.ts`): refused when the direct string is unset, local,
  *   the preview's, names no database or carries a host override; then, on the connection that writes,
@@ -2246,7 +2256,7 @@ const admitEntry: Correction = {
       env: {
         email: process.env[ADMIT_EMAIL_ENV],
         clerkKey: process.env[CLERK_SECRET_KEY_ENV],
-        // V1: the direct string only, as an erasure reads it; unset refuses `--apply`.
+        // V1: the direct string only, as an erasure reads it; unset refuses every run (TARGET_UNSET).
         targetUrl: correctionTargetUrl({ kind: 'erasure' }),
         ci: process.env.CI,
         purgeAsOf: process.env[PURGE_AS_OF_ENV],

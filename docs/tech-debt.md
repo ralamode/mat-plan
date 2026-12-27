@@ -15,49 +15,95 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 
 ## Open
 
-### An adult athlete's own erasure tells "the owner", not each owner (added 2026-12-17, the 13+ notice's re-check)
+### A program can ask the athlete to note something, and the day page has nowhere to write it (added 2026-12-23, seen on a phone)
 
-- **What & why it's debt:** `docs/runbooks.md` → "Erase one athlete", Precondition 1, says the owner
-  is told before anything happens, in the singular. A household with two owners leaves the operator
-  to guess whether one or both are written to.
-- **Proposed fix:** the next erasure PR says each owner.
-- **Severity:** low (an adult's own request still cannot be cancelled by an owner).
+- **What & why it's debt:** an item's instructions are free text, so a program can say "floor or
+  feet-elevated (your level; note it)". The day page shows that text
+  (`components/day/row-parts.tsx`) and has no note field.
+- **Impact:** the athlete is asked for something the app cannot take, and which version they did is
+  not recorded.
+- **Proposed fix:** the item note in
+  [three to five groups](./specs/beta-1-g2-three-to-five-groups.md), slice S5 ("Last time and
+  note"; D14, LT5 to LT7), after its privacy review and the notice. That spec gives the note its own
+  table; the older `V1-9a` row in [plan.md](./plan.md) reuses `entries.notes`, which sits on one set
+  and would go when that set is un-ticked, so S5 settles `V1-9a` too. Until S5 ships, write
+  instructions that do not ask for a note.
+- **Severity:** low (nothing logged is lost or wrong).
 
-### An owner's request to erase an adult athlete's profile tells no one else (added 2026-12-17, the 13+ notice's re-check)
+### `create-household`'s Applied row says `pending` after it has run (added 2026-12-23, the by-hand group setup's review)
 
-- **What & why it's debt:** the day-0 message to the other owners covers a household and an owner's
-  request about an athlete aged 13–17 (#1120 item 4). An owner's request about an 18-or-older
-  athlete's profile tells neither the adult nor the other owners; the maintainer has not been asked.
-- **Proposed fix:** ask the maintainer; the next erasure PR writes the answer into the runbook and
-  the notice.
-- **Severity:** medium (an adult's training record can go on another adult's word alone).
+- **What & why it's debt:** the corrections register's Applied column (`packages/db/scripts/corrections/README.md`,
+  § Applied) is a date, `pending`, or `standing — never dated`, and is "the only record". The
+  `create-household-2026-11-17` row still says `pending`, though the fresh start ran it, and the
+  by-hand group setup (runbooks.md) now runs it on request. A date there would publish the day one
+  family's group was made, so the runbook leaves the row alone.
+- **Impact:** the register claims a correction that has run has not.
+- **Proposed fix:** make the row `standing — never dated`, as the erasure rows are, and add "and no
+  date" to the paragraph under the table that says it records neither target nor count.
+- **Severity:** low (a stale record; no wrong write).
 
-### A cancelled or lapsed erasure request's mail is kept after its ledger entry goes (added 2026-12-17, the 13+ notice's re-check)
+### Keeping an adult's 13+ statement after they leave is not weighed against "another adult can delete their own data" (added 2026-12-17, the 13+ statement plan's re-check)
 
-- **What & why it's debt:** "Erase one athlete" step 6 and "Delete a household" step 7 delete a
-  request's threads (the other owners' day-0 messages and objections included) only once the
-  deletion is done. A request withdrawn, cancelled after an objection, or lapsed never reaches that
-  step, and its ledger entry is deleted at once, so the mail stays in the maintainer's mailbox for
-  as long as the household is in the beta.
-- **Proposed fix:** ask the maintainer how long a cancelled request's mail is kept, then say so in
-  the ledger's `cancelled` rule and the notice.
-- **Severity:** medium (an objection about a minor's data outlives the request it belonged to).
+- **What & why it's debt:** D4 keeps the statement on a removed adult's hidden membership until the
+  household is erased. `DEL-1` (`docs/plan.md`) decided "Another adult can delete their own data";
+  the statement is that adult's own, and the plan neither sets the two against each other nor
+  records it for the future removal writer.
+- **Impact:** an adult who leaves has no request that removes their statement.
+- **Proposed fix:** record the question for `DEL-1`'s removal writer, or ask the maintainer with
+  the plan's other open questions.
+- **Severity:** low (no writer exists yet).
 
-### An adult athlete's own erasure is confirmed from the address the request came from (added 2026-12-17, the 13+ notice's review)
+### The create-household correction's refusal does not say what it reads to know the tick has shipped (added 2026-12-17, the 13+ statement plan's re-check)
 
-- **What & why it's debt:** "Erase one athlete" → Precondition 1 has an adult athlete confirm
-  their own erasure "from the address they first wrote from", and their full copy goes there
-  (runbooks.md; notice.md "Ask, and one athlete is erased"). The household rule calls acting on the
-  address a request came from unsafe. An owner confirms only which profile is the adult's, not that
-  the requesting address is theirs. Found by the security lens on the 13+ notice PR; the rule dates
-  from 2026-12-01 (#885, #890).
-- **Impact:** someone who knows the family could have an adult athlete's log erased and their copy,
-  bodyweight included, sent to themselves; the owner cannot cancel it.
-- **Proposed fix:** an adult with an account confirms at their sign-in address, as an owner does;
-  for one without, an owner confirms on their own channel both the profile and the requesting
-  address; the copy goes only to an address confirmed one of those ways. It changes the
-  maintainer's 2026-12-01 decision, so it waits on their answer (the 13+ notice PR, item 3).
-- **Severity:** high (an adult's data and a copy of it, on an unverified address).
+- **What & why it's debt:** D3, decided 2026-12-17 as recommended, has `create-household` refuse
+  once the setup tick ships (its own PR, 13+ PR 5b), but the plan does not say what the correction reads to know
+  that (for example, that a create admission has been used). The plan's text of the rejected
+  alternative also named only the notice, not spec § Delta 10 item 4 or `SECURITY.md`; moot now
+  that it is rejected.
+- **Impact:** PR 5b picks the trigger without a recorded reason.
+- **Proposed fix:** PR 5b names the trigger in its plan and tests the refusal on it.
+- **Severity:** low.
+
+### Which sign-in account is an adult athlete's rests on one owner's word (added 2026-12-17, #1123's review)
+
+- **What & why it's debt:** `docs/runbooks.md` → "Erase one athlete", Precondition 1: nothing in the
+  database links a profile to a person, so for both arms an owner says which `here: live` account is
+  the adult's. On an adult's own request nothing else checks it, and no owner can object. The
+  runbook's ⚠️ states the weakness, accepted by the maintainer (2026-12-17, #1123 round 1).
+  ⚠️ **Weaker still for a full copy asked for outside a deletion** (#1134's round-4 re-check, T1):
+  "Delete a household" step 1's "Whose copy goes where" covers every full copy, but the adult-profile
+  read and the owner's two questions run only inside a deletion, so a stand-alone request has no
+  written step asking an owner which profile is the asker's, nor which adults to leave out of an
+  owner's copy. Until it does, run Precondition 1's read and questions first.
+- **Impact:** an owner who names the wrong account sends the adult's confirmation, and their full
+  copy, to another member of the household; on a stand-alone copy, the asker's word alone would.
+- **Proposed fix:** `ID-1` links a profile to the account that is that person; the precondition then
+  reads the link instead of asking.
+- **Severity:** medium (another household member, never outside the household).
+
+### A request stopped for the maintainer has no time bound and no stated outcomes (added 2026-12-17, #1123's review)
+
+- **What & why it's debt:** `docs/runbooks.md` → "Erase one athlete" Precondition 1 and the ledger's
+  retention lines stop a request about an adult with no sign-in account, or one not `here: live` in
+  the household, for the maintainer to decide case by case. Since 2026-12-18 "Delete a household"
+  does the same for a whole household when someone who must be told cannot be, or it is not clear who
+  must be. Nothing says how long it may wait or
+  what the decision can be, so its ledger entry and the requester's address are kept with no date
+  limit, and the requester is told nothing about the wait.
+- **Proposed fix:** name the outcomes (erase under a stated check, or cancel and delete the entry
+  and its mail) and a time bound after which an undecided request lapses and the requester is told.
+- **Severity:** low (rare; nothing is erased while it waits; recorded as a row by the 2026-12-17
+  round-1 decision).
+
+### A deletion request whose owner never answers our questions has no lapse (added 2026-12-18, #1134's review)
+
+- **What & why it's debt:** `docs/runbooks.md` → "Delete a household" Precondition 1 asks the owner
+  who asked whose each adult profile is and who has turned 18, before any date is set. The 7-day
+  lapse covers only the re-confirmation just before the apply, so with no answer here the ledger
+  entry and the owner's address are kept under no written rule.
+- **Proposed fix:** extend the lapse to these questions: unanswered 7 days after they were sent, the
+  request lapses and the owner is told. Decide it with the row above.
+- **Severity:** low (nothing is erased while it waits).
 
 ### A reply that confirms a deletion is not checked for a forged sender (added 2026-12-17, the 13+ notice's review)
 
@@ -72,24 +118,29 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   for the address's domain, on the maintainer's thread; the same for the last check and a restore.
 - **Severity:** low (by hand, several warnings in the way).
 
+### A deletion's day-0 messages go sooner than the notice says (added 2026-12-18, #1134's review)
+
+- **What & why it's debt:** `docs/runbooks.md` → "Leaving" step 1 deletes a household's other mail on
+  the apply day and keeps only the confirmation thread until the restore point is deleted. The day-0
+  messages to the other owners and adult athletes are threads of their own, so they go on the apply
+  day, while the notice's retention table says the emails about a deletion are kept until the restore
+  point is deleted.
+- **Proposed fix:** decide which is meant, then say in "Leaving" step 1 and the notice's row which
+  threads go on which day.
+- **Severity:** low (it errs towards deleting sooner, and nothing reads them after the apply).
+
 ### An athlete's 13–17 or 18-or-older choice cannot change when they turn 18 (added 2026-12-17, the 13+ notice's review)
 
 - **What & why it's debt:** the notice now reads `profiles.kind` as an age band, but the app
   cannot change it once an athlete is added (`apps/web/lib/constants.ts`). An athlete added at 17
   stays "13–17", so they cannot ask for their own erasure and their copy goes only to an owner.
+  When an owner asks to delete the whole household, the runbook asks that owner who has turned 18, so
+  telling such an athlete rests on the owner's answer; "Erase one athlete" reads the stored choice
+  only and does not ask.
 - **Impact:** a real adult is treated as a minor until someone changes the row by hand.
 - **Proposed fix:** decide with 13+ PR 4 or `ID-1` how the band changes (an edit, or a correction),
   and say in the notice how to ask.
 - **Severity:** medium (an adult's own rights).
-
-### A restored household's owner has no 13+ statement on record (added 2026-12-17, the 13+ notice's review)
-
-- **What & why it's debt:** a restore copies no membership, and the owner who asked is bound back
-  by hand (runbooks.md → "The bind"). If the statement lives on the membership, the restored owner
-  has none: a third kind of adult the notice does not list.
-- **Proposed fix:** 13+ PR 3 decides whether the restore carries the statement, or the notice
-  lists the case once restore is built.
-- **Severity:** low (restore is not built).
 
 ### The notice does not describe the consent tick Clerk's sign-up shows (added 2026-12-17, the 13+ notice's review)
 
@@ -98,13 +149,6 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   checklist's box for it is still open. An invited adult will tick two boxes; the guide names one.
 - **Proposed fix:** read what Clerk stores in its dashboard, then say it in the Clerk rows.
 - **Severity:** low (Clerk already holds the account).
-
-### The notice says the app asks Clerk for your record each time you open it without a household (added 2026-12-17, the 13+ notice's review)
-
-- **What & why it's debt:** that read is in `apps/web/lib/dal/setup/setup.ts`, reached only from
-  the setup action no route mounts yet (#1103). It overstates, in the safe direction.
-- **Proposed fix:** when chunk 2w mounts the setup route, re-read the sentence against it.
-- **Severity:** low.
 
 ### Three of the notice tests' depth probes are not unique, so they cannot fail on the depth they name (added 2026-12-17, the 13+ notice's review)
 
@@ -129,15 +173,6 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   notice now calls "Athletes aged 13–17". Not live (the preview harness only).
 - **Proposed fix:** 13+ PR 4 (screen copy), as the inventory's 2026-12-17 entry lists.
 - **Severity:** low.
-
-### "Nobody can set up or join a household in the app" holds only while the tick ships first (added 2026-12-17, the 13+ notice's review)
-
-- **What & why it's debt:** the notice's "Who it is for" says so, and it is true today. The
-  milestone chart lets the setup screen go live (chunk 2w's integration) without waiting for the
-  tick (13+ PR 5).
-- **Proposed fix:** that integration PR ships the tick or re-reads the section first (recorded in
-  the inventory's 2026-12-17 entry); or the chart makes it wait on the tick.
-- **Severity:** medium (a published sentence that a merge order can make false).
 
 ### The notice does not say the first outside deletion waits on the restore drill (added 2026-12-17, the 13+ notice's review)
 
@@ -166,6 +201,8 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   The read is cached for one page render, and never made for a member, but nothing limits how often
   one person triggers it: each reload of the "not linked yet" page is one Backend API call. Accepted
   at G1, where every such adult was invited by hand (the onboarding plan, item 4).
+  Since 2026-12-23 (chunk 2w PR 2w3) the home page `/p` makes this read, so the loop is reachable.
+  Since 2026-12-26 that screen has a "Check again" link, which makes the loop easier to hit.
 - **Impact:** one person reloading in a loop spends Clerk's API rate limit for everyone. A Clerk
   refusal shows "not linked yet" and reports one fixed tag, so nobody is let in wrongly, but an
   invited adult could be told they are not linked while the limit recovers.
@@ -222,9 +259,8 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   `check-mermaid.mjs --file` over the changed markdown. `minimumReleaseAge: 10080` in the root
   `pnpm-workspace.yaml`, after checking what Dependabot and `pnpm install --frozen-lockfile` do with it.
 - **Also:** a `package.json` or `tsconfig*.json` under `.github/mermaid-check/` still runs the
-  mutation proof, because any of either is a trigger in `changed-scopes.mjs`, though that folder is
-  outside the pnpm workspace (its other files skip the proof since the blanket `.github/` trigger
-  was dropped, 2026-12-08). And nothing yet shows that Dependabot's own pnpm honours that folder's `minimumReleaseAge` for
+  mutation proof on `main` (not on its pull request), because any of either is a trigger in
+  `changed-scopes.mjs`, though that folder is outside the pnpm workspace. And nothing yet shows that Dependabot's own pnpm honours that folder's `minimumReleaseAge` for
   transitive versions. On its first PR there, compare each new
   lockfile version's publish time (`registry.npmjs.org/<name>` → `.time[<version>]`) with the PR's.
 - **Severity:** low.
@@ -564,29 +600,63 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
 
 ### The page's `<title>` briefly disappears after a Server Action's re-render (added 2026-11-26, from #830's e2e retry)
 
-- **What & why it's debt:** in #830's retry (run 45895755653), axe reported `document-title` at the
-  `log-bodyweight.spec.ts` scan "the logged practice row at 360px", right after a practice Change.
-  axe reads `document.title`, so the page really had no title at that moment. **Not reproduced
-  since** (investigated 2026-11-30, lane S), and the mechanism is still unknown.
-- **What is known:**
-  - **Where the title lives.** On first load the day page's title is streamed into `<body>` (Next's
-    streaming metadata). The first Server Action re-render moves it into `<head>`.
-  - **Eight local probes saw no gap.** A `MutationObserver` on the whole document saw the old title
-    leave and the new one arrive in the same commit every time. The conditions: a normal run; a slow
-    download (3 KB/s); the CPU throttled 20×; `generateMetadata` delayed 1.5 s; and an
-    **unrecognized Server Action**. That last one is what the same CI run's server logged ("Failed to
-    find Server Action"). It shows `error.tsx`, but the title stays.
-  - **Seen once in 200 CI runs** (2026-11-25 to 2026-11-30), with the same Next (16.4.6) and React
-    (19.3.1) as today.
-  - ⚠️ **The trace overstated it.** Playwright's trace snapshots never show a `<title>` that sits in
-    `<body>`. So the trace shows no title until it reaches `<head>`, about 370 to 425 ms after the
-    action, and the "gap" read from the trace was partly that artifact. The axe failure was not.
-- **What would catch the cause:** `expectNoAxeViolations` (`e2e/a11y-checks.ts`) now prints a
-  diagnostic when axe reports `document-title`: where each `<title>` sits, what `document.title`
-  reads, and the `<title>`/`<meta>`/`<link>` changes since that document's first scan. It asserts
-  nothing and swallows its own errors (`e2e/a11y-title-diagnostics.spec.ts`). **The next occurrence's
-  CI log names the cause; fix it then.**
-- **Impact:** low. The spec waits for the title before its scan.
+- **What & why it's debt:** after a save, the page can have no title for about 300 ms. It is a race,
+  so it is intermittent, and it is **Next's, with React's timing, not our code** (cause found
+  2026-12-24). When the e2e axe scan lands in the gap it fails on `document-title`. Seen on CI in run
+  45895755653 (`log-bodyweight.spec.ts`, whose scan now waits for the title first) and run
+  51652497728 (`clear-day.spec.ts`).
+- **The cause** (Next 16.5.2):
+  1. Next gives the page's metadata a new React key on every response (`getFlightMetadataKey` in
+     `dist/server/app-render/app-render.js`: the request's id plus `m`). So every re-render unmounts
+     the old `<title>`, `<meta>` and `<link>` tags and mounts a new set.
+  2. The new set sits in a Suspense boundary with no fallback (`dist/lib/metadata/metadata.js`). If
+     it isn't ready when React commits, nothing takes its place.
+  3. React shows a late boundary no sooner than 300 ms after the last fallback, so the gap lasts
+     about 300 ms.
+- **The evidence:** a bare Next app with none of our code, counting re-renders that lost the title:
+
+  | Bare app                                                            | Title lost |
+  | ------------------------------------------------------------------- | ---------- |
+  | Next 16.5.2                                                         | 10 of 400  |
+  | Next 16.5.2, patched to a constant key                              | 0 of 400   |
+  | Next 16.5.2, `htmlLimitedBots: /.*/` (the metadata is not streamed) | 0 of 400   |
+  | Next 16.6.0-canary.34 (the newest on 2026-12-24)                    | 18 of 640  |
+
+  In this app, one run each: the command below failed 2 of 21 tests on stock Next, both on
+  `document-title`, and none of 21 with the constant key or with the setting.
+
+  ```bash
+  pnpm e2e:local e2e/program-builder.a11y.spec.ts --project=a11y --repeat-each=5 -g "Copy dialog|Move back|move"
+  ```
+
+  **Not explained:** metadata delayed on purpose (50 to 500 ms) rarely or never lost the title. The
+  2026-11-30 probes, one of which delayed it 1.5 s, saw no gap either.
+
+- **`htmlLimitedBots: /.*/` was measured and declined** (2026-12-24). It closes the gap, but the page
+  then sends nothing until its title is ready, and the day page's title comes from the same reads as
+  its content. On a fresh load the day page's skeleton showed later (phone profile, production
+  build, 12 paired runs, median differences):
+
+  | Database                             | Skeleton                | Content       |
+  | ------------------------------------ | ----------------------- | ------------- |
+  | Local                                | 92 ms later (11 of 12)  | 219 ms sooner |
+  | 10 ms away (assumed, not production) | 296 ms later (12 of 12) | 112 ms sooner |
+
+  With the network and CPU throttled the medians moved by 20 ms at most, but the browser's simulated
+  latency hides part of the server's time. A tap from the picker showed no difference beyond noise.
+
+- **Not patching Next's key either:** the patch would edit a built file of Next's and need redoing on
+  every upgrade.
+- **What to do:** at each Next upgrade, check whether `getFlightMetadataKey` still builds its key from
+  the request's id, and run the command above. **Last checked: 16.5.2, and 16.6.0-canary.34 for the
+  bare app; both have the fault.** When it is gone upstream, close this entry. Until then an e2e
+  failure on `document-title` whose diagnostic (`e2e/a11y-checks.ts`) shows the tags leaving and
+  coming back is this fault; a title that never comes back is not. Don't read the gap off a
+  Playwright trace: its snapshots never show a `<title>` that sits in `<body>`, where the first load
+  puts it.
+- **Impact:** low. No page content moves. In almost every gap in the bare app, Next's route announcer
+  spoke the `<h1>` and then the title, so on the day page a save may be followed by the athlete's
+  name and then the day. That was read from the announcer's text, not heard with a screen reader.
 - **Severity:** low.
 
 ### After Clear on the Life row, the old editor stays on screen until the new form arrives (added 2026-11-26, from #830's e2e diagnosis) — ✅ CLOSED 2026-11-29

@@ -12,9 +12,9 @@ import type {
   NewItem,
   ProgramOrder,
   RenameProgram,
+  SaveWorkout,
   TakeOff,
   WeekDraft,
-  WorkoutDraft,
 } from './program-shapes';
 import type {
   AddExtra,
@@ -25,8 +25,10 @@ import type {
   ExtraResult,
   MoveWorkout,
   MoveWorkoutResult,
+  PutOnResult,
   RemoveExtra,
   RestoreExtra,
+  SaveWorkoutResult,
   SetupHousehold,
   SetupResult,
 } from './writes';
@@ -47,7 +49,7 @@ import type {
  *
  * `limit_reached` (contract change C35): the write would take the household's own items, a
  * program's workouts or a weekday's workouts past its cap (`MAX_HOUSEHOLD_ITEMS`,
- * `MAX_PROGRAM_WORKOUTS`, `MAX_DAY_SLOTS` in `./program-shapes`). Its own word, because `invalid`
+ * `MAX_PROGRAM_WORKOUTS`, `MAX_DAY_SLOTS` in `./limits`). Its own word, because `invalid`
  * reads as "something you typed is wrong" and a screen marks a field for it. A move answers it too, onto
  * a day that already holds the most moved workouts it may (RG03); a move home never does.
  *
@@ -165,6 +167,18 @@ export const CHANGE_DAYS_REFUSALS = [
 ] as const satisfies readonly ProgramRefusal[];
 export type ChangeDaysRefusal = (typeof CHANGE_DAYS_REFUSALS)[number];
 
+// What comparing a weight found, and the entry that keeps one: defined zod-free in `./kept-weights`,
+// re-exported here, where their importers find them.
+export { keptProgramWeight, keptWeight, WEIGHT_OUTCOME, WEIGHT_OUTCOMES } from './kept-weights';
+export type { WeightOutcome } from './kept-weights';
+
+/**
+ * **Nothing was stored, and these weights need a look first** (R19, R20): the workout save's word, and
+ * Put on's. Not in `PROGRAM_REFUSALS`: it comes with the weights, and only a write that checks can
+ * answer it.
+ */
+export const CHECK_WEIGHTS = 'check_weights';
+
 /** What a program write resolves to: `{ ok: true }` plus what it made, or a typed refusal. */
 export type ProgramResult<T extends object = object> =
   ({ ok: true } & T) | { ok: false; reason: ProgramRefusal };
@@ -212,8 +226,12 @@ export interface ProgramActions {
   /** A program is created by naming it. `clientId` is one create attempt; a retry reuses it. */
   createProgram(input: CreateProgram): Promise<ProgramResult<{ programPublicId: string }>>;
   renameProgram(input: RenameProgram): Promise<ProgramResult>;
-  /** Parsed by `saveWorkoutSchema`: the draft, with a name. */
-  saveWorkout(draft: WorkoutDraft): Promise<ProgramResult<{ workoutPublicId: string }>>;
+  /**
+   * Parsed by `saveWorkoutSchema`: the draft, with a name. **With `keptWeights`, the save asks before
+   * it stores a weight far above an athlete's last** (`saveWorkoutResultSchema`, `./writes`): the
+   * check is last in the refusal order and before any write.
+   */
+  saveWorkout(draft: SaveWorkout): Promise<SaveWorkoutResult>;
   saveWeek(draft: WeekDraft): Promise<ProgramResult>;
   copyWorkout(draft: CopyDraft): Promise<ProgramResult<{ workoutPublicId: string }>>;
   /**
@@ -245,7 +263,11 @@ export interface ProgramActions {
       isBodyweight: boolean;
     }>
   >;
-  putOn?(draft: AssignDraft): Promise<ProgramResult>;
+  /**
+   * **With `keptWeights`, it asks before anyone starts** (`putOnResultSchema`, `./writes`), about the
+   * weights far above an athlete's last and those they have nothing to compare with.
+   */
+  putOn?(draft: AssignDraft): Promise<PutOnResult>;
   /**
    * Resolves what it did, so the screen can say it truthfully (`takeOffSchema` has the rule):
    * `lastDay` is the day the athlete stays on through (today), or `null` when the start was removed

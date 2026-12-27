@@ -1,15 +1,19 @@
 #!/usr/bin/env node
 // check-mermaid: parse every Mermaid block in markdown with the Mermaid version GitHub renders with
-// (DX-20, docs/plans/dx-20-pr-mermaid-check.md). A syntax check: parse only, nothing is laid out or
-// rendered, so a diagram that parses can still fail later in GitHub's renderer (rare; not caught).
+// (DX-20, docs/plans/dx-20-pr-mermaid-check.md), and check the contrast its styles set. Parse only:
+// nothing is laid out or rendered, so a diagram that parses can still fail later in GitHub's renderer
+// (rare; not caught).
 //
 //   node check-mermaid.mjs --event "$GITHUB_EVENT_PATH"   # CI: the PR description in the payload
 //   node check-mermaid.mjs --file a.md [--file b.md …]    # local: any markdown, e.g.
 //                                                         #   gh pr view <n> --json body -q .body > f
+//   node check-mermaid.mjs --stdin < a.md                 # what .github/scripts/gh-post.mjs runs,
+//                                                         #   under node --permission, no copy on disk
 // Through `pnpm --dir .github/mermaid-check check --file <path>`, a relative path is read against the
 // directory pnpm was called from (INIT_CWD), not the package's.
 //
-// Exit codes: 0 every block parses (or there are none) · 1 at least one block does not parse ·
+// Exit codes: 0 every block passes (or there are none) · 1 at least one block does not parse, or sets
+//             a `fill` without a readable `color` (contrastProblems) ·
 //             2 usage or payload error (a re-run attempt included, see below) · 3 the checker crashed
 // (a rejected main(), an uncaught exception or an unhandled rejection). A crash has its own code so a
 // broken install never reads as a broken diagram. Every third-party import is dynamic, inside main().
@@ -58,7 +62,11 @@ function readSources(argv, env) {
   try {
     ({ values } = parseArgs({
       args: argv,
-      options: { event: { type: 'string' }, file: { type: 'string', multiple: true } },
+      options: {
+        event: { type: 'string' },
+        file: { type: 'string', multiple: true },
+        stdin: { type: 'boolean' },
+      },
       strict: true,
       allowPositionals: false,
     }));
@@ -66,12 +74,13 @@ function readSources(argv, env) {
     throw new UsageError(e.message);
   }
   const files = values.file ?? [];
-  if (values.event === undefined && files.length === 0) {
-    throw new UsageError('give --event <payload.json> or --file <markdown> (repeatable)');
+  const given = [values.event !== undefined, files.length > 0, values.stdin === true];
+  if (given.filter(Boolean).length !== 1) {
+    throw new UsageError(
+      'give one of --event <payload.json>, --file <markdown> (repeatable) or --stdin',
+    );
   }
-  if (values.event !== undefined && files.length > 0) {
-    throw new UsageError('give --event or --file, not both');
-  }
+  if (values.stdin) return [{ where: 'stdin', text: readFileSync(0, 'utf8') }];
   // pnpm runs a script in the package's directory; INIT_CWD is where it was called from.
   const base = env.npm_lifecycle_event === 'check' && env.INIT_CWD ? env.INIT_CWD : process.cwd();
   const read = (path) => {
@@ -116,6 +125,52 @@ function mermaidBlocks(md, text) {
     .map((t) => ({ line: t.map[0] + 1, code: t.content.replace(/\n$/, '') }));
 }
 
+/** WCAG relative luminance of `#rgb` or `#rrggbb`; null for anything else (a name, rgb(), an alpha). */
+function luminance(color) {
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color)?.[1];
+  if (!hex) return null;
+  const full = hex.length === 3 ? [...hex].map((c) => c + c).join('') : hex;
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const c = parseInt(full.slice(i, i + 2), 16) / 255;
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+const FILL = /(?:^|[\s,])fill\s*:\s*([^\s,]+)/gi;
+const COLOR = /(?:^|[\s,])color\s*:\s*([^\s,]+)/gi;
+/** The value a style statement ends up with for a property: the last one wins. */
+const lastValue = (statement, property) => [...statement.matchAll(property)].at(-1)?.[1];
+
+/**
+ * AGENTS.md's rule: a `style` or `classDef` that sets `fill` also sets `color`, at least 4.5:1 against
+ * it. Without `color`, GitHub's dark theme draws light text on a light fill. Any value counts as set;
+ * the ratio is computed only when both are plain hex.
+ */
+function contrastProblems(code) {
+  const problems = [];
+  const statements = code
+    .split('\n')
+    .filter((l) => !l.trim().startsWith('%%'))
+    .flatMap((l) => l.split(';'))
+    .map((s) => s.trim())
+    .filter((s) => /^(style|classDef)\s/.test(s));
+  for (const s of statements) {
+    const fill = lastValue(s, FILL);
+    if (!fill || /^(none|transparent)$/i.test(fill)) continue; // the text sits on the theme's own page
+    const color = lastValue(s, COLOR);
+    if (!color) {
+      problems.push(`"${s}" sets fill but no color; add color:#111827 (dark text) or color:#fff`);
+      continue;
+    }
+    const [a, b] = [luminance(fill), luminance(color)];
+    if (a === null || b === null) continue;
+    const ratio = (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+    if (ratio < 4.5) problems.push(`"${s}" has text at ${ratio.toFixed(2)}:1, below 4.5:1`);
+  }
+  return problems;
+}
+
 async function loadParser() {
   const { JSDOM } = await import('jsdom');
   // No runScripts, no resources, no url: the DOM exists only so DOMPurify (inside Mermaid) can run.
@@ -157,15 +212,17 @@ async function main(argv, env) {
     for (const { line, code } of mermaidBlocks(md, text)) {
       i += 1;
       blocks += 1;
+      let problems;
       try {
         await mermaid.parse(code);
+        problems = contrastProblems(code);
       } catch (e) {
+        problems = String(e?.message ?? e).split('\n');
+      }
+      if (problems.length > 0) {
         const first = code.split('\n').find((l) => l.trim() && !l.trim().startsWith('%%')) ?? '';
-        const message = String(e?.message ?? e)
-          .split('\n')
-          .join('\n      ');
         report.push(
-          `FAIL  ${where}  block ${i} at line ${line} (${first.trim()})\n      ${message}`,
+          `FAIL  ${where}  block ${i} at line ${line} (${first.trim()})\n      ${problems.join('\n      ')}`,
         );
       }
     }
@@ -200,7 +257,7 @@ main(process.argv.slice(2), process.env).then(
     closeWindow();
     if (inActions && failing > 0) {
       console.log(
-        `::error::${failing} of ${blocks} Mermaid block(s) do not parse; the log above names each one`,
+        `::error::${failing} of ${blocks} Mermaid block(s) fail; the log above names each one`,
       );
     }
     console.log(`${blocks} mermaid block(s), ${failing} failing`);

@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/day/log-row.ts b/packages/db/src/writers/day/log-row.ts
+index fbeb5c11f..5347fff82 100644
+--- a/packages/db/src/writers/day/log-row.ts
++++ b/packages/db/src/writers/day/log-row.ts
+@@ -266,7 +266,7 @@ async function copySource(
+     const values = stored.get(id);
+     return set !== null && values ? [{ set, logged: { values } }] : [];
+   });
+-  return rowCopy({ trackingType, target, rows }, write.set);
++  return rowCopy({ trackingType, target, rows: rows.slice(0, 0) }, write.set);
+ }
+ 
+ // ── logRow ──────────────────────────────────────────────────────────────────────────────────────────

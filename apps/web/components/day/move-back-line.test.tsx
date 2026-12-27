@@ -323,6 +323,117 @@ describe('the other answers', () => {
   });
 });
 
+describe('an answer that arrives late, after another move', () => {
+  // Naming the workout before the write has no case: the sheet is in the card, so losing it changes
+  // nothing on screen (the card leaves and no line shows, or it stays and the re-read names it).
+
+  // Conditioning left its first due day before (so it has Move back at once); Heavy B is due today.
+  const plan = () => fixture('moved-onto-a-due-day');
+  const later = (p: DayPlan) => addDays(p.today, 2);
+  const there = (p: DayPlan): MoveWorkoutResult => ({ ok: true, fromDay: p.day, toDay: later(p) });
+  const movedText = (p: DayPlan, workout: string) =>
+    DAY_COPY.moveLine.moved(workout, p.day, later(p), p.today);
+
+  /**
+   * The sheet in its two steps: Move sends the write, Close is its `onDone` once focus is back. A
+   * cancelled sheet is never closed here, as the real one then never calls `onDone`.
+   */
+  function TwoStep({ toDay }: { toDay: string }) {
+    const occurrence = useWorkoutOccurrence();
+    const move = useDayMove();
+    if (!occurrence || !move) return null;
+    const { workoutPublicId, firstDueDay, name } = occurrence;
+    return (
+      <>
+        <button
+          type="button"
+          onClick={() =>
+            void move.moveWorkout({
+              clientId: '0190f0a0-0000-7000-8000-000000020102',
+              profilePublicId: '00000000-0000-7000-8000-000000000001',
+              workoutPublicId,
+              firstDueDay,
+              toDay,
+            })
+          }
+        >{`Move ${name}`}</button>
+        <button
+          type="button"
+          onClick={() => move.onDone({ line: 'the sheet’s line', stale: false })}
+        >{`Close ${name}`}</button>
+      </>
+    );
+  }
+
+  /** The day over a `moveWorkout` whose nth write stays in flight until `answer(n, …)` or `drop(n)`. */
+  function showHeld(p: DayPlan) {
+    const held: { resolve(result: MoveWorkoutResult): void; reject(error: Error): void }[] = [];
+    const moveWorkout = () =>
+      new Promise<MoveWorkoutResult>((resolve, reject) => held.push({ resolve, reject }));
+    render(
+      <DayScreen
+        plan={p}
+        actions={actionsWith(moveWorkout)}
+        moveControl={<TwoStep toDay={later(p)} />}
+      />,
+    );
+    return {
+      answer: (n: number, result: MoveWorkoutResult) => act(async () => held[n]!.resolve(result)),
+      drop: (n: number) => act(async () => held[n]!.reject(new Error('dropped'))),
+    };
+  }
+
+  it('a cancelled move that lands after the next one does not give the line its workout', async () => {
+    const p = plan();
+    const { answer } = showHeld(p);
+    await tap('Move Conditioning'); // Cancelled in flight: its sheet never closes with an answer.
+    await tap('Move Heavy B');
+    await answer(1, there(p));
+    await answer(0, there(p));
+    await tap('Close Heavy B');
+    expect(group(movedText(p, 'Heavy B'))).toBeTruthy();
+  });
+
+  /**
+   * Conditioning moved, its Move back in flight, then Heavy B moved: the line is Heavy B's. Actions
+   * are sent one at a time, but closing a sheet is a history move, which lets the next write go
+   * before this one answers (Heavy B's sheet opened, cancelled, then opened again).
+   */
+  async function replaceTheLine(p: DayPlan) {
+    const held = showHeld(p);
+    await tap('Move Conditioning');
+    await held.answer(0, there(p));
+    await tap('Close Conditioning');
+    await tap(DAY_COPY.moveBackLabel('today'));
+    await tap('Move Heavy B');
+    await held.answer(2, there(p));
+    await tap('Close Heavy B');
+    expect(group(movedText(p, 'Heavy B'))).toBeTruthy();
+    return held;
+  }
+
+  it('a Move back that lands after a newer move leaves the newer move’s line', async () => {
+    const p = plan();
+    const { answer } = await replaceTheLine(p);
+    await answer(1, { ok: true, fromDay: later(p), toDay: p.day });
+    expect(group(movedText(p, 'Heavy B'))).toBeTruthy();
+  });
+
+  it('a Move back dropped after a newer move leaves the newer move’s line', async () => {
+    const p = plan();
+    const { drop } = await replaceTheLine(p);
+    await drop(1);
+    expect(group(movedText(p, 'Heavy B'))).toBeTruthy();
+  });
+
+  it('a Move back dropped after a newer move is not announced: its button has gone', async () => {
+    const p = plan();
+    const { drop } = await replaceTheLine(p);
+    await drop(1);
+    expect(screen.getByRole('status').textContent).not.toContain(DAY_COPY.moveLine.failed);
+  });
+});
+
 describe('DAY_COPY.moveLine says its days as a sentence does', () => {
   // The program page's rule (#1063): "on" before a date only, "set for" where a day is kept.
   const TODAY = '2026-12-14';

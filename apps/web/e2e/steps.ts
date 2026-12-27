@@ -5,6 +5,7 @@ import {
   PRACTICE_UNIT,
   PROFILE_KIND,
   PROFILE_KIND_LABELS,
+  TRACKING_TYPE,
   WEEKDAYS,
   type ProfileKind,
 } from '@mat-plan/shared';
@@ -17,6 +18,7 @@ import {
   COPY_COPY,
   copyTitle,
   copyToLabel,
+  ITEM_PICKER_COPY,
   PUT_ON_COPY,
   putOnTitle,
   startingNamesText,
@@ -341,11 +343,11 @@ export const AMEND_WEIGHT_FIELD = (() => {
  * ⚠️ **The athlete budget is shared.** Archiving does not free a slot, and a fresh e2e run spends
  * about 22 slots across every spec that adds one (counted 2026-11-20: 4 seeded, about 10 in
  * `athletes.spec.ts`, one each in eight more, the day page's Bodyweight and Life journey included
- * since FAM-1 12c-iii PR 2). **The e2e household's cap is `E2E_HOUSEHOLD_ATHLETES` (100), not
- * production's 25**: the harness arms the test session bypass, which raises it
- * (`docs/plans/td-e2e-athlete-slots.md`), so retries have room. This is the one place the e2e budget
- * is counted; the older "25" notes in single specs predate it. A new spec that adds athletes counts
- * itself here first.
+ * since FAM-1 12c-iii PR 2; Beta 1 L1-e's copied-reps journey adds one more, not recounted).
+ * **The e2e household's cap is `E2E_HOUSEHOLD_ATHLETES` (100), not production's 25**: the harness
+ * arms the test session bypass, which raises it (`docs/plans/td-e2e-athlete-slots.md`), so retries
+ * have room. This is the one place the e2e budget is counted; the older "25" notes in single
+ * specs predate it. A new spec that adds athletes counts itself here first.
  */
 export async function addAthlete(
   page: Page,
@@ -402,11 +404,11 @@ export async function archiveAdded(page: Page, names: readonly string[]): Promis
 // The program builder, as a parent uses it. Lifted from `program-builder.spec.ts` at FAM-1 15c, when
 // `day-page.spec.ts` became the second spec to build its own programs and put an athlete on them.
 
-/** Home → Programs, by the Household nav's row. */
+/** Home → Programs, by the home page's programs-and-settings nav. */
 export async function openPrograms(page: Page): Promise<void> {
   await page.goto(APP_HOME_PATH);
   await page
-    .getByRole('navigation', { name: 'Household' })
+    .getByRole('navigation', { name: 'Programs and settings' })
     .getByRole('link', { name: BUILDER_COPY.programsNavLink })
     .click();
   await expect(page).toHaveURL(PROGRAMS_PATH);
@@ -511,3 +513,14 @@ export const dayNav = (page: Page) => page.getByRole('navigation', { name: DAY_N
  * the page's title, which is the same day, and Playwright reads its shadow root too.
  */
 export const dayLineText = (page: Page, text: RegExp) => dayNav(page).getByText(text);
+
+/** From the open item picker: "+ New item", counted in reps. Leaves the picker open, the item ticked. */
+export async function makeNewItem(picker: Locator, name: string): Promise<void> {
+  await picker.getByRole('button', { name: ITEM_PICKER_COPY.newItem }).click();
+  await picker.getByLabel(ITEM_PICKER_COPY.name, { exact: true }).fill(name);
+  await picker.getByLabel(ITEM_PICKER_COPY.tracks).selectOption(TRACKING_TYPE.reps);
+  await picker.getByRole('button', { name: ITEM_PICKER_COPY.create, exact: true }).click();
+  await expect(
+    picker.getByRole('checkbox', { name: new RegExp(`^${escapeRegExp(name)}\\s*,`) }),
+  ).toBeChecked();
+}

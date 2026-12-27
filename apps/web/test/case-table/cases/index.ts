@@ -1,8 +1,10 @@
 import type { Case } from '../case';
 import { noHouseholdTick } from './no-household-tick';
+import { rg07 } from './rg07';
 import { rg08 } from './rg08';
 import { rg10 } from './rg10';
 import { rg11 } from './rg11';
+import { rg20 } from './rg20';
 import { rg48 } from './rg48';
 import { tickReadUntick } from './tick-read-untick';
 import { untickRefusedInput } from './untick-refused-input';
@@ -14,8 +16,10 @@ export const CASES: readonly Case[] = [
   untickRefusedInput,
   noHouseholdTick,
   untickReloadRetick,
+  rg07,
   rg08,
   rg10,
   rg11,
+  rg20,
   rg48,
 ];

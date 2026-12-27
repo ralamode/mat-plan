@@ -22,7 +22,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: APP_NAME,
-  description: 'Activity logger for wrestling S&C — kids and adult training.',
+  description: 'Training log for athletes 13 and up',
 };
 
 // Nonce-based CSP (see proxy.ts) is applied during SSR, so every route must be

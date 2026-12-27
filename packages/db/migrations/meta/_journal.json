@@ -253,6 +253,27 @@
       "when": 1797079990923,
       "tag": "0035_beta1_g1_1b_weekday_dates",
       "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797461579548,
+      "tag": "0036_beta1_g1_1c_workout_moves",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1797571611390,
+      "tag": "0037_beta1_a13m_audience_statement",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1798222554731,
+      "tag": "0038_beta1_g1_1e_starter_slug",
+      "breakpoints": true
     }
   ]
 }

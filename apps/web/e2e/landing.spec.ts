@@ -79,7 +79,7 @@ test.describe('public', () => {
   // points at `/sign-in` instead of `/gate`, and the way back is the mark rather than a text link —
   // the sign-in screen hides `SiteFooter` and carries its own copies of both links, so this is also
   // the round-trip proof for that decision.
-  test('Household sign-in leads to /sign-in, which links back', async ({ page }) => {
+  test('Sign in leads to /sign-in, which links back', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('link', { name: LANDING_COPY.signInCta, exact: true }).click();
     await expect(page).toHaveURL(SIGN_IN_PATH);

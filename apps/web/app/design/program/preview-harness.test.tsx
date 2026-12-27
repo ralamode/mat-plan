@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { newId, PROGRAM_REFUSAL, ROW_REFUSAL } from '@mat-plan/shared';
+import {
+  CHECK_WEIGHTS,
+  CURRENT_AUDIENCE_STATEMENT_VERSION,
+  newId,
+  PROGRAM_REFUSAL,
+  ROW_REFUSAL,
+} from '@mat-plan/shared';
 import {
   DAY_PLAN_FIXTURES,
   fixtureIds,
@@ -376,6 +382,31 @@ describe('the preview harness', () => {
     });
   });
 
+  it.each([
+    ['starter-stand-in', 16],
+    ['family-program', 2],
+  ] as const)('on %s, Put on has %i weights to ask about', async (fixture, count) => {
+    const program = VIEWS[fixture];
+    render(<PreviewHarness screen="program" fixture={fixture} failNext={false} />);
+    const answer = await act(() =>
+      latest().actions.putOn!({
+        programPublicId: program.programPublicId,
+        profilePublicIds: program.candidates
+          .filter((c) => !c.on)
+          .slice(0, 2)
+          .map((c) => c.profilePublicId),
+        from: program.today,
+        weekdays: [1],
+        keptWeights: [],
+      }),
+    );
+    expect(answer).toEqual({
+      ok: false,
+      reason: CHECK_WEIGHTS,
+      weights: Array(count).fill(expect.anything()),
+    });
+  });
+
   it('heads an archived athlete’s day with their name, though the switcher’s list leaves them out', () => {
     // The page has the name from the profile. `plan.athletes` is the switcher's list, and an
     // archived athlete is not in it (C18), so the harness reads the name from the fixture's world.
@@ -508,12 +539,17 @@ describe('the onboarding states', () => {
       'setup-existed': { ok: true, existed: true },
       'setup-not-linked': { ok: false, reason: 'not_linked' },
       'setup-not-found': { ok: false, reason: 'not_found' },
+      'setup-statement-outdated': { ok: false, reason: 'statement_outdated' },
     } as const satisfies Record<keyof typeof SETUP_SEEDS, unknown>;
     for (const [fixture, result] of Object.entries(expected)) {
       cleanup();
       render(<PreviewHarness screen="setup" fixture={fixture} failNext={false} />);
       const { props, actions } = latest();
-      const answer = await actions.setupHousehold!({ clientId: props.clientId, name: 'Home' });
+      const answer = await actions.setupHousehold!({
+        clientId: props.clientId,
+        name: 'Home',
+        audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
+      });
       expect(answer).toEqual(result);
     }
   });

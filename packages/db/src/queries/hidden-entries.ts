@@ -4,8 +4,9 @@ import type { HideReason } from '@mat-plan/shared';
 import { schema } from '../client';
 import type { HouseholdScope } from '../scope';
 import type { Executor } from '../writers/executor';
-import { isLiveProfile } from '../writers/ownership';
+import { isLiveProfile, movementInHousehold } from '../writers/ownership';
 import { hiddenAtText, ownedOnDay } from './clear-events';
+import { shownItemName } from './shown-item-name';
 
 /**
  * 🔴 **The repo's FIRST read that returns `deleted_at IS NOT NULL` rows, and it says so because every
@@ -33,6 +34,7 @@ export type HiddenEntryRow = {
   hideReason: HideReason | null;
   kind: string | null;
   metricKey: string | null;
+  /** The item's name as the day shows it ({@link shownItemName}). */
   movementName: string | null;
   value: string | null;
   unit: string;
@@ -54,22 +56,33 @@ export async function hiddenEntriesForDay(
   exec: Executor,
   args: { profilePublicId: string; scope: HouseholdScope; day: string },
 ): Promise<HiddenEntryRow[]> {
-  return exec
+  const rows = await exec
     .select({
       entryPublicId: schema.entries.publicId,
       hiddenAt: hiddenAtText,
       hideReason: schema.entries.hideReason,
       kind: schema.entries.kind,
       metricKey: schema.entries.metricKey,
-      movementName: schema.entries.movementName,
+      loggedName: schema.entries.movementName,
+      ownName: schema.movements.name,
       value: schema.entries.valueNum,
       unit: schema.entries.unit,
       createdAt: schema.entries.createdAt,
     })
     .from(schema.entries)
     .innerJoin(schema.profiles, eq(schema.entries.profileId, schema.profiles.id))
+    // 🔴 Only THIS household's own item joins. A log may point at an item another household owns (a
+    // known data fault), and that household's current name must never reach this one (mutation 1049).
+    .leftJoin(
+      schema.movements,
+      and(eq(schema.entries.movementId, schema.movements.id), movementInHousehold(args.scope)),
+    )
     .where(and(ownedOnDay(args), isNotNull(schema.entries.deletedAt)))
     .orderBy(desc(schema.entries.deletedAt), schema.entries.createdAt);
+  return rows.map(({ loggedName, ownName, ...row }) => ({
+    ...row,
+    movementName: shownItemName(ownName, loggedName),
+  }));
 }
 
 export type HiddenDayCount = { day: string; hidden: number };

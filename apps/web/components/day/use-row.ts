@@ -178,14 +178,17 @@ export function workoutKeyOf(workout: DayWorkout, index: number): string {
   return workout.workoutPublicId ?? `purged:${index}:${workout.name}`;
 }
 
-/** An item's identity in its workout: the prescription, or the item once that was removed. */
-export function itemKeyOf(item: DayItem): string {
-  return item.prescriptionPublicId ?? `item:${item.itemPublicId}`;
+/**
+ * A card's identity on the screen: its workout, and its item's key there. The key is the
+ * prescription's id, or, once that was removed, the one `useItemsShownThisVisit` gives the item.
+ */
+export function cardKeyOf(workoutKey: string, itemKey: string): string {
+  return `${workoutKey}/${itemKey}`;
 }
 
-/** A row's identity on the screen: workout, prescription (or item), set. */
-export function rowKeyOf(workoutKey: string, item: DayItem, row: Pick<DayRow, 'set'>): string {
-  return `${workoutKey}/${itemKeyOf(item)}/${row.set}`;
+/** A row's identity on the screen: its card, then its set. */
+export function rowKeyOf(cardKey: string, row: Pick<DayRow, 'set'>): string {
+  return `${cardKey}/${row.set}`;
 }
 
 /** Whether a row key belongs to a workout: the one place that reads the key's format back. */
@@ -204,7 +207,7 @@ export type ShownReport = (set: number, shown: boolean | undefined) => void;
 type Pending =
   | { write: 'tick'; shown: RowValues; copiedFrom: number | null }
   | { write: 'untick'; values: RowValues }
-  | { write: 'amend' };
+  | { write: 'amend'; values: RowValues };
 
 /**
  * A tap kept while a ✓ or un-tick saves (PERF-3 PR 3): what the person asked the row to show, not
@@ -215,7 +218,7 @@ type KeptTap = { want: 'logged' | 'unlogged' };
 
 export function useRow(
   workout: DayWorkout,
-  workoutKey: string,
+  cardKey: string,
   item: DayItem,
   row: DayRow,
   onShown?: ShownReport,
@@ -227,7 +230,7 @@ export function useRow(
   copy: RowCopy | null = null,
 ) {
   const day = useDay();
-  const rowKey = rowKeyOf(workoutKey, item, row);
+  const rowKey = rowKeyOf(cardKey, row);
 
   /**
    * The fields. A set the read lists as `unticked` opens holding its numbers (Beta 1 L5 across a
@@ -379,7 +382,7 @@ export function useRow(
       : pending?.write === 'untick'
         ? pending.values
         : (settled?.values ?? unticked?.values ?? null);
-  /** What the row shows once the write in flight lands (or now, when none is). */
+  /** What the row shows once a ✓ or un-tick lands (or now); for a Change, see the returned `saved`. */
   const saved: RowValues | null =
     pending?.write === 'tick'
       ? pending.shown
@@ -531,7 +534,7 @@ export function useRow(
     const target = entry;
     const write = day.actions.amendRow;
     if (!target || !write || busy) return RETRY;
-    setPending({ write: 'amend' });
+    setPending({ write: 'amend', values });
     const result = await settle(() =>
       write({ profilePublicId: day.profilePublicId, entryPublicId: target.entryPublicId, values }),
     );
@@ -960,12 +963,12 @@ export function useRow(
     error: shownError,
     logged,
     /**
-     * What the writer holds once a ✓ or un-tick in flight lands, a tap kept behind it aside (a
-     * Change in flight still gives the old values: filed with #1066's re-check): Server
+     * What the writer holds once the write in flight (a ✓, an un-tick or a Change) lands, a tap kept
+     * behind it aside: Server
      * Actions run one at a time, in the order sent, and a kept tap is sent only after the answer,
      * so a later set's ✓ copies from this, not from what a kept tap shows (L4).
      */
-    saved,
+    saved: pending?.write === 'amend' ? pending.values : saved,
     /** The set the reps shown logged were copied from (L4), for the logged cell's "as set n". */
     copiedFrom,
     /** What an empty reps field copies (L4): its placeholder and hint. */
@@ -982,6 +985,19 @@ export function useRow(
      * this visit and never logged, which its set table may offer to remove.
      */
     removable: !stored && !unsure && !busy && logged === null,
+    /** The row holds a stored entry, or has this visit (latched): never "an added set not ticked". */
+    stored,
+    /**
+     * Not logged, and the fields hold something other than what the un-tick left: "Collapse" must
+     * not hide it (invariant 24). It errs towards holding: one field of two cleared counts, and so
+     * does the old number left in the field when another phone re-ticked and un-ticked the set after
+     * this one did (the un-tick token is gone). Fields all empty never count.
+     */
+    typedOver:
+      logged === null &&
+      hasField &&
+      !sameText(text, EMPTY_TEXT) &&
+      !sameText(text, unticked ? textOf(item, unticked.values) : EMPTY_TEXT),
     /** A Change is saving: the one write whose ✓ is `aria-disabled` (a tap then is dropped). */
     amending: pending?.write === 'amend',
     /** The stored entry, for Change; `null` while a ✓ or un-tick is in flight. */

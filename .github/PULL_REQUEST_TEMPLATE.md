@@ -66,7 +66,7 @@
 <!-- Embed a Mermaid diagram for any pivotal flow, data-model, or schema change — it renders on GitHub
      and shows the reviewer the shape of the change. Reuse/update docs/architecture.md. Skip for trivial
      changes. A `style` or `classDef` that sets `fill` also sets `color` (at least 4.5:1), or dark mode
-     shows light text on a light box; the pr-mermaid check does not catch this. e.g.:
+     shows light text on a light box; the pr-mermaid check fails on this too. e.g.:
 ```mermaid
 erDiagram
   parent ||--o{ child : has

@@ -153,7 +153,7 @@ describe('set rows, PREVIOUS and Add set, per set', () => {
     expect(
       within(pushUps()).queryByRole('button', { name: DAY_COPY.addSetTo('Push-ups') }),
     ).toBeNull();
-    expect(status()).toBe(DAY_COPY.setAdded('Push-ups'));
+    expect(status()).toBe(DAY_COPY.setAdded('Push-ups', sets + 1));
 
     fireEvent.change(setField(pushUps(), 'Push-ups', sets + 1, SPOKEN.reps), {
       target: { value: '12' },
@@ -184,6 +184,8 @@ describe('set rows, PREVIOUS and Add set, per set', () => {
     });
     const el = () => card('Morning habits', 'Push-ups');
     await press(within(el()).getByRole('button', { name: DAY_COPY.addSetTo('Push-ups') }));
+    // The sentence itself, not the constant: it names the row's number, as "Remove set n"'s does.
+    expect(status()).toBe('Set 6 of Push-ups added.');
     fireEvent.change(setField(el(), 'Push-ups', 6, SPOKEN.reps), { target: { value: '10' } });
     await press(setTick(el(), 'Push-ups', 6));
     expect(control.actions.logRow.mock.calls[0]![0]).toMatchObject({ set: 6 });
@@ -259,7 +261,8 @@ describe('set rows, PREVIOUS and Add set, per set', () => {
     pushUps.rows = pushUps.rows.filter((r) => r.set !== last);
     await act(async () => control.setPlan(next));
     expect(setTick(el(), 'Push-ups', last).getAttribute('aria-pressed')).toBe('false');
-    expect(within(el()).queryByRole('button', { name: DAY_COPY.addSetTo('Push-ups') })).toBeNull();
+    // It was stored, so it does not hold "+ Add set" back.
+    expect(within(el()).getByRole('button', { name: DAY_COPY.addSetTo('Push-ups') })).toBeTruthy();
     await press(setTick(el(), 'Push-ups', last));
     expect(control.actions.retickRow).toHaveBeenCalledTimes(1);
   });
@@ -496,9 +499,67 @@ describe('L7: "Remove set n" on an added set never logged (chunk 3a L1-5)', () =
     await press(setTick(pushUps(), PUSH_UPS, added));
     expect(setTick(pushUps(), PUSH_UPS, added).getAttribute('aria-pressed')).toBe('false');
     expect(bodyRows(pushUps())).toHaveLength(added);
-    // Neither button: its ✓ re-ticks it.
+    // Its ✓ re-ticks it, so no Remove; it was stored, so it does not hold "+ Add set" back.
     expect(removeSet()).toBeNull();
+    expect(addSet()).toBeTruthy();
+  });
+
+  it('after an extra set is un-ticked, "+ Add set" adds the next number, one at a time', async () => {
+    mount(todayTwoPrograms);
+    await addOne();
+    await press(setTick(pushUps(), PUSH_UPS, added));
+    await press(setTick(pushUps(), PUSH_UPS, added));
+
+    await press(addSet()!);
+    expect(bodyRows(pushUps())).toHaveLength(added + 1);
+    expect(document.activeElement).toBe(setField(pushUps(), PUSH_UPS, added + 1, SPOKEN.reps));
+    // The new one was never stored: it waits for its ✓, and can be removed.
     expect(addSet()).toBeNull();
+    await press(
+      within(pushUps()).getByRole('button', {
+        name: DAY_COPY.removeSetLabel(PUSH_UPS, added + 1),
+      }),
+    );
+    expect(bodyRows(pushUps())).toHaveLength(added);
+    expect(document.activeElement).toBe(addSet());
+  });
+
+  it('"+ Add set" stays in place while an un-ticked extra set is ticked back', async () => {
+    const { hold } = mountHeld(todayTwoPrograms);
+    await addOne();
+    await press(setTick(pushUps(), PUSH_UPS, added));
+    await press(setTick(pushUps(), PUSH_UPS, added));
+    const button = addSet();
+    expect(button).toBeTruthy();
+
+    hold.gate = held();
+    await press(setTick(pushUps(), PUSH_UPS, added));
+    expect(addSet()).toBe(button);
+    await hold.gate.resolve();
+    expect(setTick(pushUps(), PUSH_UPS, added).getAttribute('aria-pressed')).toBe('true');
+    expect(addSet()).toBe(button);
+  });
+
+  it('is not offered after another phone un-ticks the set, once the page has shown it logged', async () => {
+    const control = mount(todayTwoPrograms);
+    await addOne();
+    fireEvent.change(setField(pushUps(), PUSH_UPS, added, SPOKEN.reps), {
+      target: { value: '12' },
+    });
+    await press(setTick(pushUps(), PUSH_UPS, added));
+    const shown = item(control.plan, 'Morning habits', PUSH_UPS).rows.find((r) => r.set === added);
+    expect(shown?.logged?.values.reps).toBe(12);
+
+    // The fresh data after the other phone's un-tick: a writable day lists only the extra sets
+    // logged. Nothing else "Remove set" reads says the set was stored; only `wasStored` does.
+    const fresh = structuredClone(control.plan);
+    const pushUpsRows = item(fresh, 'Morning habits', PUSH_UPS);
+    pushUpsRows.rows = pushUpsRows.rows.filter((r) => r.set !== added);
+    await act(async () => control.setPlan(fresh));
+    expect(setTick(pushUps(), PUSH_UPS, added).getAttribute('aria-pressed')).toBe('false');
+    expect(control.actions.untickRow).not.toHaveBeenCalled();
+    expect(removeSet()).toBeNull();
+    expect(addSet()).toBeTruthy();
   });
 
   it('is not offered while its ✓ is saving', async () => {
@@ -1275,6 +1336,37 @@ describe('L4: an empty reps field copies the set before (chunk 3a § L1-2)', () 
     // Set 2's kept un-tick has gone through: set 3 keeps 10, no longer what set 2 shows.
     await waitFor(() => expect(control.actions.untickRow).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(noteOf(3)).toBe(DAY_COPY.copied));
+  });
+
+  it('while a Change to set 1 saves, set 2 offers its new reps, the ones a ✓ then stores', async () => {
+    const { control, hold } = mountHeld(todayTwoPrograms, undefined, {
+      copiesReps: true,
+      change: true,
+    });
+    await logSet(1, '10');
+    expect(reps(2).getAttribute('placeholder')).toBe('10');
+    const gate = (hold.gate = held());
+    // A ✓ tap while a number is typed over saves the Change.
+    await logSet(1, '12');
+    expect(control.actions.amendRow).toHaveBeenCalledTimes(1);
+    expect(reps(2).getAttribute('placeholder')).toBe('12');
+    expect(describedTexts(reps(2))).toEqual([DAY_COPY.repsHint(12, 1)]);
+    await press(tickOf(2));
+    await gate.resolve();
+    const stored = item(control.plan, 'Heavy B', NAME).rows.find((r) => r.set === 2)!.logged;
+    expect(stored?.values.reps).toBe(12);
+    expect(stored?.origins?.reps).toEqual({ origin: 'copied', set: 1 });
+  });
+
+  it('a refused Change to set 1 puts set 2 back to the reps that are stored', async () => {
+    const { hold } = mountHeld(todayTwoPrograms, undefined, { copiesReps: true, change: true });
+    await logSet(1, '10');
+    const gate = (hold.gate = held());
+    await logSet(1, '12');
+    expect(reps(2).getAttribute('placeholder')).toBe('12');
+    hold.refuse = ROW_REFUSAL.retry;
+    await gate.resolve();
+    expect(reps(2).getAttribute('placeholder')).toBe('10');
   });
 
   it('a fast ✓ on set 3 while set 2 saves copies what set 2 shows, not the page’s data', async () => {

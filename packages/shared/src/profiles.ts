@@ -153,6 +153,9 @@ export type RenameAthleteInput = z.infer<typeof renameAthleteSchema>;
  * `HouseholdScope`). A second schema would imply the two bodies could diverge, which is precisely the
  * drift a shared contract exists to prevent.
  *
+ * **Restore alone may also send the weights kept** (chunk 9 plan R20): `restoreAthleteSchema`
+ * (`./program/writes`) extends this one, so the shared body still has one definition.
+ *
  * ⚠️ No `.strict()`, for the reason `renameAthleteSchema` gives: `FormData` arrives with React's own
  * fields on it.
  */
@@ -170,14 +173,14 @@ export type AthleteActionInput = z.infer<typeof athleteActionSchema>;
  * Probed on the pinned zod (4.6.7), `profileKindSchema` with no `message` emits
  * `Invalid option: expected one of "kid"|"adult"` — the raw enum VALUES. ⚠️ **`kid` is exactly the
  * word that must never reach a screen** _(maintainer, 2026-11-09)_: the column stores `kid` and every
- * surface renders it as **"Child"** through `PROFILE_KIND_LABELS`. #349 already removed a `Kind`
+ * surface renders it as **"13–17"** through `PROFILE_KIND_LABELS`. #349 already removed a `Kind`
  * label from the rename screen on the same ground.
  *
  * So the message says what a person chooses between, in their words, and `profiles.test.ts` pins the
  * string — the same way `athleteNameSchema`'s messages are authored at the schema rather than at the
  * use site.
  */
-export const CHOOSE_KIND_MESSAGE = 'Choose Child or Adult.';
+export const CHOOSE_KIND_MESSAGE = 'Choose their age: 13–17, or 18 or older.';
 
 /**
  * How many athletes one household may hold: defined, with the reasoning behind the number, in the

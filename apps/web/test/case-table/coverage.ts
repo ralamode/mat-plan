@@ -13,6 +13,9 @@ export const WITHOUT_A_CASE_BECAUSE = {
   form: 'a form action, outside the contract',
   /** It speaks the contract, and shipped in Beta 0 before the case table existed. */
   earlier: 'shipped before the case table',
+  /** It has a contract of its own, outside the three action objects a case can name. */
+  apart:
+    'not a member of the case table’s action objects; its action and writer have their own tests',
   /** A case calls it to set up what it is about. */
   step: 'a step of another case',
   /**
@@ -22,7 +25,7 @@ export const WITHOUT_A_CASE_BECAUSE = {
   owed: 'its cases are owed, named beside it',
 } as const;
 
-const { form, earlier, step } = WITHOUT_A_CASE_BECAUSE;
+const { form, earlier, apart, step } = WITHOUT_A_CASE_BECAUSE;
 
 export const WITHOUT_A_CASE: Readonly<Record<string, string>> = {
   // `app/p/[profileId]/actions.ts`
@@ -52,5 +55,7 @@ export const WITHOUT_A_CASE: Readonly<Record<string, string>> = {
   newItemAction: earlier,
   putOnAction: step,
   takeOffAction: earlier,
+  // `app/settings/movements/actions.ts`
+  renameMovementAction: apart,
   // `app/setup-actions.ts`: `setupHouseholdAction` has cases (RG10, RG48).
 };

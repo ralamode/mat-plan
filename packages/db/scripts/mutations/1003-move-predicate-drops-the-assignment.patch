@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/erasure/graph.ts b/packages/db/src/erasure/graph.ts
+index 450dbbe0..dd5edffe 100644
+--- a/packages/db/src/erasure/graph.ts
++++ b/packages/db/src/erasure/graph.ts
+@@ -371,7 +371,7 @@ export const HOUSEHOLD_GRAPH: readonly HouseholdGraphTable[] = [
+     // another household's workout goes with H, and that household's erasure aborts on the FK first.
+     table: schema.workoutMoves,
+     householdRows: (s) =>
+-      sql`(${schema.workoutMoves.profileId} IN ${profilesOf(s)} AND ${schema.workoutMoves.assignmentId} IN (SELECT ${schema.programAssignments.id} FROM ${schema.programAssignments} WHERE ${assignmentRows(s)}))`,
++      sql`(${schema.workoutMoves.profileId} IN ${profilesOf(s)})`,
+   },
+   {
+     // AND: a target of H's athlete on another household's prescription is matched by neither.

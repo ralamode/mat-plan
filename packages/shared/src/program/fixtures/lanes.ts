@@ -66,7 +66,21 @@ export const LANE_BLOCKS = {
     ordinals: [[22500, 22999]],
     athletes: [[45, 49]],
   },
-  migrations: { mutations: [[760, 799]], ordinals: [[23000, 23999]], athletes: [[50, 59]] },
+  migrations: {
+    mutations: [
+      [760, 799],
+      // 1000–1009: board, 2026-12-16
+      [1000, 1009],
+      // 1030–1049: board, 2026-12-23
+      [1030, 1049],
+      // 1050–1054: board, 2026-12-24
+      [1050, 1054],
+      // 1055–1064: board, 2026-12-24
+      [1055, 1064],
+    ],
+    ordinals: [[23000, 23999]],
+    athletes: [[50, 59]],
+  },
   upkeep: { mutations: [[650, 669]] },
   /** OPS-3 (restoring one household from backup). */
   'restore-drill': { mutations: [[850, 859]] },

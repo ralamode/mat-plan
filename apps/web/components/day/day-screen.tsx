@@ -68,9 +68,9 @@ export type DayScreenProps = {
   /**
    * **An empty reps field copies the set before** (L4; chunk 3a § L1-2, ruling
    * lane/day-page/l1-2-copies-reps): its placeholder, the ✓'s predicted value and the "as set n"
-   * line follow `rowCopy`. Unset, the screen behaves as before (the prescription's reps). The chunk
-   * 2 thin slice's 2c sets it in the commit that wires `rowCopy` into the day writer, so what the
-   * screen shows and what the ✓ stores change in one deploy. Reps only, never a load.
+   * line follow `rowCopy`. Unset, the screen behaves as before (the prescription's reps). The live
+   * page passes it since chunk 2c, whose commit wired `rowCopy` into the day writer: what the screen
+   * shows is what the ✓ stores, so never set or drop it apart from the writer's copy. Reps only, never a load.
    */
   copiesReps?: boolean;
 };

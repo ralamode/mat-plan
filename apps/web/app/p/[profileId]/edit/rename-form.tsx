@@ -26,7 +26,7 @@ import {
 } from '@/lib/constants';
 
 import { INITIAL_ACTION_STATE, type ActionState } from '../action-state';
-import { useArrivalFocus } from '../use-arrival-focus';
+import { useArrivalFocus, useWarningEditedAway } from '../use-arrival-focus';
 
 const NAME_INPUT_ID = 'athlete-name';
 
@@ -115,8 +115,6 @@ export function RenameForm({
 }) {
   const router = useRouter();
   const [state, formAction, pending] = useActionState(renameAthleteAction, INITIAL_ACTION_STATE);
-  const arrival = useArrivalFocus(state, ATHLETE_FORM_COPY.notSavedCheckMessage);
-  const { firstState: firstAnswer, settle: settleArrival, arrived: arrivedByPost } = arrival;
   /**
    * Seeded from the FIRST state's echo when the page arrived with a refusal (D3), else the stored
    * name. On a client mount the first state is `INITIAL_ACTION_STATE`, so this is the stored name.
@@ -158,9 +156,6 @@ export function RenameForm({
   const calloutRef = useRef<HTMLDivElement>(null);
   const staleRef = useRef<HTMLDivElement>(null);
   const errorRef = useRef<HTMLDivElement>(null);
-  /** The arrived refusal's target, for the native `autofocus` (D4); `null` on every later render. */
-  const autoFocusOn = arrival.autoFocus ? refusalFocusTarget(state) : null;
-
   /**
    * 🔴 **Shown only while the typed name still FOLDS to what the warning was issued for.** `state`
    * persists in `useActionState` until the next submit, so editing past the match would otherwise
@@ -187,6 +182,18 @@ export function RenameForm({
 
   const nameErrors = state.fieldErrors?.name;
   const invalid = (nameErrors?.length ?? 0) > 0;
+
+  // Below `duplicate`, `stale` and `invalid`: the spoken line lasts only while one of them, or the
+  // page-level refusal, is on screen (`useArrivalFocus`'s `reasonShown`).
+  const arrival = useArrivalFocus(
+    state,
+    ATHLETE_FORM_COPY.notSavedCheckMessage,
+    Boolean(duplicate || stale || invalid || state.error),
+  );
+  const { firstState: firstAnswer, settle: settleArrival, arrived: arrivedByPost } = arrival;
+  /** The arrived refusal's target, for the native `autofocus` (D4); `null` on every later render. */
+  const autoFocusOn = arrival.autoFocus ? refusalFocusTarget(state) : null;
+  const warningEditedAway = useWarningEditedAway(nameRef, calloutRef, Boolean(duplicate));
 
   /**
    * 🔴 **The warning is APPENDED to the field's description, not merely rendered below it.** A
@@ -249,9 +256,13 @@ export function RenameForm({
               ? errorRef.current
               : null;
     // The answer this page ARRIVED with (D5): focus only if nothing else is, else a spoken line.
-    if (state === firstAnswer) settleArrival(target);
-    else target?.focus();
-  }, [state, firstAnswer, settleArrival]);
+    // Unless the parent already edited the name past a duplicate before load: that warning is about
+    // to unmount, so there is nothing to focus or point at (`useWarningEditedAway`).
+    if (state !== firstAnswer) target?.focus();
+    else if (!(state.duplicate && warningEditedAway(state.duplicate.folded))) {
+      settleArrival(target);
+    }
+  }, [state, firstAnswer, settleArrival, warningEditedAway]);
 
   useEffect(() => {
     // D7: text typed BEFORE hydration is in the field's DOM but not in state, and the next

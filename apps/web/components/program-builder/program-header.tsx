@@ -107,6 +107,7 @@ export function ProgramHeader({
         label={BUILDER_COPY.programName}
         value={draft}
         max={PROGRAM_NAME_MAX}
+        enterKeyHint="go"
         onChange={onChange}
         error={error}
       />

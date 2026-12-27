@@ -1,4 +1,8 @@
 import {
+  CHECK_WEIGHTS,
+  keptProgramWeight,
+  keptWeight,
+  CURRENT_AUDIENCE_STATEMENT_VERSION,
   addDays,
   dayPlanSchema,
   existingItem,
@@ -16,17 +20,21 @@ import {
   TRACKING_TYPES,
   WORKOUT_NAME_MAX,
   type DayPlan,
+  type KeptWeight,
   type RowResult,
   type RowWrite,
+  type SaveWorkoutResult,
   type Weekday,
   WEEKDAYS,
   type AssignDraft,
   lowerCaseUuidSchema,
+  SETUP_PUBLIC_REFUSAL,
   SETUP_REFUSALS,
   type AddExtra,
   type ProgramView,
   VALUE_ORIGIN,
   type ValueOrigins,
+  WEIGHT_OUTCOME,
 } from '@mat-plan/shared';
 import {
   adultProgramWithCopy,
@@ -61,7 +69,9 @@ import {
   PENDING_PROGRAM_VIEW_FIXTURES,
   pendingDaySeed,
   pendingProgramFacts,
+  PUT_ON_RESULTS,
   ROW_RESULTS,
+  SAVE_WORKOUT_RESULTS,
   SETUP_RESULTS,
 } from '@mat-plan/shared/program/fixtures/pending';
 import { describe, expect, it } from 'vitest';
@@ -77,6 +87,7 @@ import {
   type FakeSetupState,
 } from './fakes';
 import { catalogPickerOptions, pickerOptions } from './picker-options';
+import { EDITOR_WEIGHTS, LONG_LIST_WEIGHTS } from './preview-seeds';
 
 /**
  * A library row for a test, under another name. 🔴 **Spread from a real one, never written out**:
@@ -1186,6 +1197,111 @@ describe('the fake ProgramActions: workouts and the week', () => {
     expect((await actions.saveWorkout({ ...heavyADraft, items: [fixed, ...rest] })).ok).toBe(true);
   });
 
+  describe('🔴 a far weight is asked about before anything is saved (chunk 9 plan R19)', () => {
+    /** Heavy A with these primary weights, by item name. */
+    const heavyAWith = (weights: Record<string, number>, unit: 'lb' | 'kg' = 'lb') => ({
+      ...heavyADraft,
+      items: heavyADraft.items.map((item) =>
+        item.itemName in weights
+          ? {
+              ...item,
+              quantities: [{ slot: 'primary' as const, unit, value: weights[item.itemName]! }],
+            }
+          : item,
+      ),
+    });
+    const far = heavyAWith({ 'DB bench press': 200, 'Goblet squat': 80 });
+    /** What a person who keeps every weight asked about sends back. */
+    const keepAll = (result: SaveWorkoutResult): KeptWeight[] => {
+      if (result.ok || result.reason !== CHECK_WEIGHTS) throw new Error('the save did not ask');
+      return result.weights.map(keptWeight);
+    };
+
+    it('answers the weights and saves nothing, then saves once they are kept', async () => {
+      const { actions, state } = builder({ weights: EDITOR_WEIGHTS });
+      const before = state();
+      const asked = await actions.saveWorkout({ ...far, keptWeights: [] });
+      expect(asked).toEqual(SAVE_WORKOUT_RESULTS.checkWeights);
+      expect(state()).toBe(before);
+
+      const keptWeights = keepAll(asked);
+      // One of the two kept: only the other is asked about again.
+      expect(await actions.saveWorkout({ ...far, keptWeights: keptWeights.slice(0, 1) })).toEqual({
+        ...SAVE_WORKOUT_RESULTS.checkWeights,
+        weights: SAVE_WORKOUT_RESULTS.checkWeights.weights.slice(1),
+      });
+      expect(await actions.saveWorkout({ ...far, keptWeights })).toEqual(
+        SAVE_WORKOUT_RESULTS.saved,
+      );
+      // The kept weights are stored now, so saving them again changes none and asks nothing.
+      expect(await actions.saveWorkout({ ...far, keptWeights: [] })).toEqual(
+        SAVE_WORKOUT_RESULTS.saved,
+      );
+    });
+
+    it('a new workout’s first save asks, asks again when sent again, and saves once kept', async () => {
+      const { actions } = builder({ weights: EDITOR_WEIGHTS });
+      const fresh = {
+        ...far,
+        workoutPublicId: null,
+        workoutClientId: newId(),
+        name: 'Heavy C',
+        items: far.items.map((item) => ({ ...item, prescriptionClientId: newId() })),
+      };
+      const asked = await actions.saveWorkout({ ...fresh, keptWeights: [] });
+      expect(asked).toMatchObject({ ok: false, reason: CHECK_WEIGHTS });
+      // Nothing was stored or minted by asking: the same save asks the same.
+      expect(await actions.saveWorkout({ ...fresh, keptWeights: [] })).toEqual(asked);
+
+      const saved = await actions.saveWorkout({ ...fresh, keptWeights: keepAll(asked) });
+      expect(saved.ok).toBe(true);
+      // The replay changes no weight, so it answers the same workout and asks nothing.
+      expect(await actions.saveWorkout({ ...fresh, keptWeights: [] })).toEqual(saved);
+    });
+
+    it('a save without the list is not checked, and neither is a fake with no weights', async () => {
+      const seeded = builder({ weights: EDITOR_WEIGHTS });
+      expect(await seeded.actions.saveWorkout(far)).toEqual(SAVE_WORKOUT_RESULTS.saved);
+      const bare = builder();
+      expect(await bare.actions.saveWorkout({ ...far, keptWeights: [] })).toEqual(
+        SAVE_WORKOUT_RESULTS.saved,
+      );
+    });
+
+    it('a save that changes no weight never asks, however far a stored one is', async () => {
+      const weights = { ...EDITOR_WEIGHTS, stored: [far] };
+      const { actions } = builder({ weights });
+      const renamed = { ...far, description: 'Heavier now', keptWeights: [] };
+      expect((await actions.saveWorkout(renamed)).ok).toBe(true);
+      // The same number in another unit is a changed weight.
+      const inKg = heavyAWith({ 'DB bench press': 200 }, 'kg');
+      expect(await actions.saveWorkout({ ...inKg, keptWeights: [] })).toMatchObject({
+        reason: CHECK_WEIGHTS,
+      });
+    });
+
+    it('is the last refusal: a taken name is said first', async () => {
+      const { actions } = builder({ weights: EDITOR_WEIGHTS });
+      expect(
+        await actions.saveWorkout({ ...far, name: conditioning.name, keptWeights: [] }),
+      ).toEqual(SAVE_WORKOUT_RESULTS.refused);
+    });
+
+    it('compares nobody whose last day has passed, and someone whose last day is today', async () => {
+      const onUntil = (lastDay: string) => {
+        const program = structuredClone(familyProgram);
+        for (const athlete of program.athletes) athlete.lastDay = lastDay;
+        return builder({ program, weights: EDITOR_WEIGHTS });
+      };
+      const draft = { ...far, keptWeights: [] };
+      const yesterday = addDays(familyProgram.today, -1);
+      expect((await onUntil(yesterday).actions.saveWorkout(draft)).ok).toBe(true);
+      expect(await onUntil(familyProgram.today).actions.saveWorkout(draft)).toEqual(
+        SAVE_WORKOUT_RESULTS.checkWeights,
+      );
+    });
+  });
+
   it('saves a week, and each workout says which days use it, Monday first', async () => {
     const { actions, view } = builder();
     const days = structuredClone(familyProgram.week);
@@ -1659,6 +1775,95 @@ describe('the fake ProgramActions: items and athletes', () => {
     const draft = { programPublicId, profilePublicIds: [off.profilePublicId], from: FIXTURE_TODAY };
     expect(await actions.putOn({ ...draft, weekdays: [1, 2, 3, 4, 5, 6] })).toEqual({ ok: true });
     expect(await actions.putOn({ ...draft, weekdays: [] })).toEqual(refusal('invalid'));
+  });
+
+  describe('🔴 Put on asks about the program’s weights before anyone starts (chunk 9 plan R20)', () => {
+    const adult = familyProgram.candidates.find((c) => !c.on)!;
+    const on = familyProgram.candidates.find((c) => c.on)!;
+    const start = (profilePublicIds = [adult.profilePublicId], programPublicId?: string) =>
+      onEveryDay({
+        programPublicId: programPublicId ?? familyProgram.programPublicId,
+        profilePublicIds,
+        from: FIXTURE_TODAY,
+      });
+
+    it('answers the weights and puts nobody on, then puts them on once the weights are kept', async () => {
+      const { actions, state, view } = builder({ weights: EDITOR_WEIGHTS });
+      const before = state();
+      const asked = await actions.putOn({ ...start(), keptWeights: [] });
+      expect(asked).toEqual(PUT_ON_RESULTS.checkWeights);
+      expect(state()).toBe(before);
+
+      const keptWeights = PUT_ON_RESULTS.checkWeights.weights.map(keptProgramWeight);
+      // The one they have nothing to compare with must be kept too.
+      expect(await actions.putOn({ ...start(), keptWeights: keptWeights.slice(0, 1) })).toEqual(
+        asked,
+      );
+      // A card's id is unique in its workout only: kept in another workout, it keeps nothing here.
+      const elsewhere = keptWeights.map((kept) => ({
+        ...kept,
+        workoutPublicId: conditioning.workoutPublicId,
+      }));
+      expect(await actions.putOn({ ...start(), keptWeights: elsewhere })).toEqual(asked);
+
+      expect(await actions.putOn({ ...start(), keptWeights })).toEqual(PUT_ON_RESULTS.done);
+      expect(view().athletes.map((a) => a.profilePublicId)).toContain(adult.profilePublicId);
+    });
+
+    it('never asks about someone already on it, or kept on from their last day', async () => {
+      const kept = { ...start([on.profilePublicId]), keptWeights: [] };
+      // Heavier than they ever lifted, so only the rule keeps this quiet.
+      const stored = structuredClone(EDITOR_WEIGHTS.stored);
+      stored[0]!.items[0]!.quantities[0]!.value = 200;
+      const weights = { ...EDITOR_WEIGHTS, stored };
+      expect(await builder({ weights }).actions.putOn(kept)).toEqual({ ok: true });
+      const ending = structuredClone(familyProgram);
+      const athlete = ending.athletes.find((a) => a.profilePublicId === on.profilePublicId)!;
+      athlete.lastDay = ending.today;
+      const back = builder({ program: ending, weights });
+      expect(await back.actions.putOn(kept)).toEqual({ ok: true });
+      expect(
+        back.view().athletes.find((a) => a.profilePublicId === on.profilePublicId)!.lastDay,
+      ).toBeNull();
+    });
+
+    it('🔴 the long list asks about sixteen weights for two athletes, then starts them', async () => {
+      const program = structuredClone(starterStandIn);
+      const { actions, view } = builder({ program, weights: LONG_LIST_WEIGHTS });
+      const two = program.candidates.slice(0, 2).map((c) => c.profilePublicId);
+      const start = onEveryDay({
+        programPublicId: program.programPublicId,
+        profilePublicIds: two,
+        from: FIXTURE_TODAY,
+      });
+      const asked = await actions.putOn({ ...start, keptWeights: [] });
+      if (asked.ok || asked.reason !== CHECK_WEIGHTS) throw new Error('it did not ask');
+      expect(asked.weights).toHaveLength(16);
+      // Every workout is on the list, and every weight names both athletes.
+      expect(new Set(asked.weights.map((w) => w.workoutPublicId)).size).toBe(4);
+      expect(asked.weights.every((w) => w.athletes.length === 2)).toBe(true);
+      expect(new Set(asked.weights.flatMap((w) => w.athletes.map((a) => a.outcome)))).toEqual(
+        new Set([WEIGHT_OUTCOME.far, WEIGHT_OUTCOME.no_history]),
+      );
+      const keptWeights = asked.weights.map(keptProgramWeight);
+      expect(await actions.putOn({ ...start, keptWeights })).toEqual({ ok: true });
+      expect(view().athletes.map((a) => a.profilePublicId)).toEqual(two);
+    });
+
+    it('a Put on without the list is not checked', async () => {
+      const { actions } = builder({ weights: EDITOR_WEIGHTS });
+      expect(await actions.putOn(start())).toEqual({ ok: true });
+    });
+
+    it('is the last refusal: a day that has passed and an athlete who cannot be put on come first', async () => {
+      const { actions } = builder({ weights: EDITOR_WEIGHTS });
+      const late = { ...start(), from: addDays(FIXTURE_TODAY, 2), keptWeights: [] };
+      expect(await actions.putOn(late)).toEqual(refusal('invalid'));
+      const nobody = fixtureIds.athlete('a9');
+      expect(
+        await actions.putOn({ ...start([adult.profilePublicId, nobody]), keptWeights: [] }),
+      ).toEqual(PUT_ON_RESULTS.refused);
+    });
   });
 
   it('a Put on from today is undone by Take off the same day: the start is removed', async () => {
@@ -3382,7 +3587,11 @@ describe('the fake ProgramActions: moves and Change days, from the facts (P59)',
 
 describe('the fake SetupActions: the table, in order (P61)', () => {
   const setup = (state: FakeSetupState) => createFakeSetupActions(state).actions;
-  const input = (clientId = newId()) => ({ clientId, name: 'Home' });
+  const input = (clientId = newId()) => ({
+    clientId,
+    name: 'Home',
+    audienceStatement: CURRENT_AUDIENCE_STATEMENT_VERSION,
+  });
 
   it('the first setup makes the household; its retry is the identical first result', async () => {
     const actions = setup({ member: false, admission: 'create' });
@@ -3430,9 +3639,45 @@ describe('the fake SetupActions: the table, in order (P61)', () => {
     ).toEqual(SETUP_RESULTS.existing);
   });
 
+  it.each(['create', ...SETUP_REFUSALS] as const)(
+    'a page older than the 13+ statement is statement_outdated, whatever the admission (%s)',
+    async (admission) => {
+      const used = newId();
+      const actions = setup({
+        member: false,
+        admission,
+        usedElsewhere: [used],
+        statementOutdated: true,
+      });
+      const outdated = { ok: false, reason: SETUP_PUBLIC_REFUSAL.statement_outdated };
+      expect(await actions.setupHousehold(input())).toEqual(outdated);
+      // Before the used-elsewhere check too, as the writer has it.
+      expect(await actions.setupHousehold(input(used))).toEqual(outdated);
+    },
+  );
+
+  it('a member on an old page is existed: the statement is asked of a new household only', async () => {
+    // The replay's half (the first answer kept across a wording change) is `db:verify`'s: this
+    // fake's state is seeded, so no call sequence reaches it.
+    expect(
+      await setup({
+        member: true,
+        admission: 'admission_used',
+        statementOutdated: true,
+      }).setupHousehold(input()),
+    ).toEqual(SETUP_RESULTS.existing);
+  });
+
+  it('a body with no 13+ statement is invalid', async () => {
+    const { audienceStatement: _dropped, ...noTick } = input();
+    expect(
+      await setup({ member: false, admission: 'create' }).setupHousehold(noTick as never),
+    ).toEqual({ ok: false, reason: SETUP_PUBLIC_REFUSAL.invalid });
+  });
+
   it('a name the schema refuses is invalid, and a failing call is the named retry', async () => {
     const fake = createFakeSetupActions({ member: false, admission: 'create' });
-    expect(await fake.actions.setupHousehold({ clientId: newId(), name: '' })).toEqual({
+    expect(await fake.actions.setupHousehold({ ...input(), name: '' })).toEqual({
       ok: false,
       reason: 'invalid',
     });

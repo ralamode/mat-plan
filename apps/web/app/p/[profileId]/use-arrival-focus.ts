@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useRef, useState } from 'react';
+import { foldName } from '@mat-plan/shared';
+import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
 import { INITIAL_ACTION_STATE, type ActionState } from './action-state';
 
@@ -26,7 +27,11 @@ import { INITIAL_ACTION_STATE, type ActionState } from './action-state';
  *   it focuses the target; otherwise it leaves focus where the parent put it and returns `line` for
  *   the form's polite live region. A load-time focus is not announced by mobile screen readers, and
  *   re-focusing the focused element fires nothing, so the line is the announcement.
- * - **The live region:** `line`, which is `''` again once a later answer replaces the first.
+ * - **The live region:** `line`, which is `''` again once a later answer replaces the first, or
+ *   once no reason it points at is on screen (`reasonShown`), and then stays `''`. "Check the message
+ *   on this form" with no message on the form is false, and on rename the line is visible. Latched,
+ *   not following the reason: a name typed back and forth across a duplicate match would otherwise
+ *   re-announce it on every crossing, which a hydrated form never does.
  *
  * ⚠️ **The decision is kept in a ref.** Dev StrictMode re-runs effects, and by then the first run's
  * `focus()` has changed `document.activeElement`: re-reading it would announce after a focus that
@@ -39,6 +44,8 @@ import { INITIAL_ACTION_STATE, type ActionState } from './action-state';
 export function useArrivalFocus(
   state: ActionState,
   line: string,
+  /** True while a reason the line points at is on screen (a callout, a field error, the alert). */
+  reasonShown: boolean,
 ): {
   /** The first state this island mounted with. */
   firstState: ActionState;
@@ -56,6 +63,11 @@ export function useArrivalFocus(
   const onFirst = arrived && state === firstState;
   const decision = useRef<'focus' | 'announce' | null>(null);
   const [announce, setAnnounce] = useState(false);
+  const [dismissed, setDismissed] = useState(false);
+  if (onFirst && announce && !reasonShown && !dismissed) {
+    // Adjusting state during render (React's documented pattern): the line goes with its reason.
+    setDismissed(true);
+  }
 
   const settle = useCallback(
     (target: HTMLElement | null) => {
@@ -71,5 +83,49 @@ export function useArrivalFocus(
     [arrived],
   );
 
-  return { firstState, arrived, autoFocus: onFirst, line: onFirst && announce ? line : '', settle };
+  return {
+    firstState,
+    arrived,
+    autoFocus: onFirst,
+    line: onFirst && announce && !dismissed ? line : '',
+    settle,
+  };
+}
+
+/**
+ * A duplicate warning the parent edited away BEFORE hydration: they changed the name so it no longer
+ * folds to the match, so the D7 sync is about to unmount the warning. Call the returned check from
+ * the `[state]` effect's first run with the warning's `folded`; it answers `true` when the warning is
+ * gone at load, and then the caller does NOT `settle` (focusing a warning that is about to go would
+ * scroll to it and read it out, then lose focus to `<body>`).
+ *
+ * If focus is on a control INSIDE the warning (Save anyway, Add another, Restore, Open), it would
+ * fall to `<body>` with the unmount, so the name field takes it, in the same commit as the unmount
+ * (a layout effect): focused any earlier, the field would still be described by the warning. Not
+ * when the warning's own box has focus: it is `tabIndex={-1}`, so only a tap put it there, often to
+ * put a phone's keyboard away, and focusing the field would bring the keyboard back.
+ */
+export function useWarningEditedAway(
+  nameRef: RefObject<HTMLInputElement | null>,
+  warningRef: RefObject<HTMLElement | null>,
+  /** Whether the warning renders now. */
+  shown: boolean,
+): (folded: string) => boolean {
+  const refocus = useRef(false);
+  useLayoutEffect(() => {
+    if (!refocus.current || shown) return;
+    refocus.current = false;
+    nameRef.current?.focus();
+  }, [shown, nameRef]);
+  return useCallback(
+    (folded: string) => {
+      const field = nameRef.current;
+      if (!field || foldName(field.value) === folded) return false;
+      const warning = warningRef.current;
+      const active = document.activeElement;
+      if (warning && active !== warning && warning.contains(active)) refocus.current = true;
+      return true;
+    },
+    [nameRef, warningRef],
+  );
 }

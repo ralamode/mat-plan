@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/writers/day/log-row.ts b/packages/db/src/writers/day/log-row.ts
-index f2cd4fd8..2457e1fc 100644
+index fbeb5c11f..e4efc62bb 100644
 --- a/packages/db/src/writers/day/log-row.ts
 +++ b/packages/db/src/writers/day/log-row.ts
-@@ -408,6 +408,7 @@ export async function logRow(
+@@ -481,6 +481,7 @@ export async function logRow(
       *   soft-deletes its set**, so another phone's un-tick or revive cannot leave a stale origin, and
       *   returned for the set write below.
       */
@@ -10,7 +10,7 @@ index f2cd4fd8..2457e1fc 100644
      const revive = async (): Promise<
        { entry: { id: number; publicId: string }; held?: HeldRow } | { answer: RowResult } | null
      > => {
-@@ -446,8 +447,12 @@ export async function logRow(
+@@ -519,8 +520,12 @@ export async function logRow(
            if (!row) return null;
            await sp
              .update(schema.entrySets)
@@ -24,9 +24,9 @@ index f2cd4fd8..2457e1fc 100644
            return row;
          });
          return revived ? { entry: revived, ...(held ? { held } : {}) } : null;
-@@ -525,7 +530,7 @@ export async function logRow(
+@@ -599,7 +604,7 @@ export async function logRow(
      const origins = held
-       ? fillRowWithOrigins({ trackingType, unit }, write.values, target, held)?.origins
+       ? fillRowWithOrigins({ trackingType, unit }, write.values, target, held, copy)?.origins
        : filled.origins;
 -    await insertEntrySetRows(tx, {
 +    if (!inPlace) await insertEntrySetRows(tx, {

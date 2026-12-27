@@ -269,8 +269,27 @@ export function quantityCeiling(unit: Unit): number | undefined {
   return MAX_QUANTITY_BY_UNIT[unit];
 }
 
+/** The units a weight is in: the `mass` codes, as literals so a type can be made of them. */
+export const MASS_UNITS = ['lb', 'kg'] as const satisfies readonly Unit[];
+export type MassUnit = (typeof MASS_UNITS)[number];
+
 /** Is this unit a weight? The one spelling of the check for a UNIT (`set-display.ts` checks a stored
  *  dimension instead, so it has no unit to pass). */
-export function isMassUnit(unit: Unit): boolean {
+export function isMassUnit(unit: Unit): unit is MassUnit {
   return UNIT_DIMENSION_BY_CODE[unit] === UNIT_DIMENSION.mass;
+}
+
+/** Pounds per kilogram: 1 / 0.45359237 (1 lb = 0.45359237 kg exactly) to 11 decimal places. Every
+ *  one-decimal output over the weigh-in form's range is identical to using the exact reciprocal (CSV-1). */
+export const LB_PER_KG = 2.20462262185;
+
+/** Decimals a converted weight is written with: the weigh-in form's own `step="0.1"`, so a converted
+ *  value claims no more precision than a typed one. */
+export const CONVERTED_WEIGHT_DECIMALS = 1;
+
+/** A weight in the other unit, or as it is when the units match. **Never rounded:** a rule compares
+ *  this number, and only a value shown is rounded (`CONVERTED_WEIGHT_DECIMALS`). */
+export function convertWeight(value: number, from: MassUnit, to: MassUnit): number {
+  if (from === to) return value;
+  return to === 'kg' ? value / LB_PER_KG : value * LB_PER_KG;
 }

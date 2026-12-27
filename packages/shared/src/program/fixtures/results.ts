@@ -1,9 +1,12 @@
 import type { RowResult } from '../day-shapes';
 import type {
   ChangeDaysResult,
+  CheckProgramWeight,
   CopyStarterResult,
   ExtraResult,
   MoveWorkoutResult,
+  PutOnResult,
+  SaveWorkoutResult,
   SetupResult,
 } from '../writes';
 import { deepFreeze } from './build';
@@ -87,6 +90,154 @@ export const CHANGE_DAYS_RESULTS = deepFreeze({
   changed: { ok: true, added: [], dropped: [5], from: TOMORROW },
   refused: { ok: false, reason: 'already_on_day' },
 } satisfies Record<string, ChangeDaysResult>);
+
+/**
+ * Save a workout (chunk 9 plan R19): saved; Heavy A's DB bench press typed as 200 lb and its Goblet
+ * squat as 80, far above what the two athletes last lifted (one in kilograms, one with nothing to
+ * compare); and a refusal. ⚠️ The last weights are the preview seed's (`EDITOR_WEIGHTS`), not the
+ * fixture world's logged sets: they are picked to show every line a note can have.
+ */
+export const SAVE_WORKOUT_RESULTS = deepFreeze({
+  saved: { ok: true, workoutPublicId: fixtureIds.workout('w2') },
+  checkWeights: {
+    ok: false,
+    reason: 'check_weights',
+    weights: [
+      {
+        prescriptionClientId: fixtureIds.prescriptionClient('w2', 'dbbench'),
+        slot: 'primary',
+        value: 200,
+        unit: 'lb',
+        athletes: [
+          {
+            outcome: 'far',
+            profilePublicId: fixtureIds.athlete('a1'),
+            name: 'Athlete One',
+            last: { value: 25, unit: 'lb', day: YESTERDAY },
+          },
+          {
+            outcome: 'far',
+            profilePublicId: fixtureIds.athlete('a2'),
+            name: 'Athlete Two',
+            last: { value: 10, unit: 'kg', day: '2026-11-11', inTargetUnit: 22 },
+          },
+        ],
+      },
+      {
+        prescriptionClientId: fixtureIds.prescriptionClient('w2', 'goblet'),
+        slot: 'primary',
+        value: 80,
+        unit: 'lb',
+        athletes: [
+          {
+            outcome: 'far',
+            profilePublicId: fixtureIds.athlete('a1'),
+            name: 'Athlete One',
+            last: { value: 30, unit: 'lb', day: YESTERDAY },
+          },
+          {
+            outcome: 'no_history',
+            profilePublicId: fixtureIds.athlete('a2'),
+            name: 'Athlete Two',
+          },
+        ],
+      },
+    ],
+  },
+  refused: { ok: false, reason: 'name_taken' },
+} satisfies Record<string, SaveWorkoutResult>);
+
+/**
+ * Put someone on a program (chunk 9 plan R20): done; Adult One starting the Family program, whose DB
+ * bench press is far above their last and whose Goblet squat they have never logged; and a refusal.
+ * The last weight is the preview seed's (`EDITOR_WEIGHTS`), as above.
+ */
+export const PUT_ON_RESULTS = deepFreeze({
+  done: { ok: true },
+  checkWeights: {
+    ok: false,
+    reason: 'check_weights',
+    weights: [
+      {
+        prescriptionClientId: fixtureIds.prescriptionClient('w2', 'dbbench'),
+        slot: 'primary',
+        value: 25,
+        unit: 'lb',
+        athletes: [
+          {
+            outcome: 'far',
+            profilePublicId: fixtureIds.athlete('a3'),
+            name: 'Adult One',
+            last: { value: 10, unit: 'lb', day: YESTERDAY },
+          },
+        ],
+        programName: 'Family program',
+        workoutPublicId: fixtureIds.workout('w2'),
+        workoutName: 'Heavy A',
+        itemName: 'DB bench press',
+      },
+      {
+        prescriptionClientId: fixtureIds.prescriptionClient('w2', 'goblet'),
+        slot: 'primary',
+        value: 30,
+        unit: 'lb',
+        athletes: [
+          {
+            outcome: 'no_history',
+            profilePublicId: fixtureIds.athlete('a3'),
+            name: 'Adult One',
+          },
+        ],
+        programName: 'Family program',
+        workoutPublicId: fixtureIds.workout('w2'),
+        workoutName: 'Heavy A',
+        itemName: 'Goblet squat',
+      },
+    ],
+  },
+  refused: { ok: false, reason: 'not_found' },
+} satisfies Record<string, PutOnResult>);
+
+/**
+ * Restore an athlete (chunk 9 plan R20): the `checkWeights` its action answers for Athlete Two, still
+ * on two programs, with one far weight in kilograms and one they have never logged. There is no fake
+ * for Restore, so a screen's test answers its mocked action with this. **A shape to draw, not the
+ * fixture world's own answer:** those workouts do not hold these weights. The list itself is the one
+ * Put on shows, whose preview is where its layout is seen in a browser.
+ */
+export const RESTORE_CHECK_WEIGHTS = deepFreeze([
+  {
+    prescriptionClientId: fixtureIds.prescriptionClient('w2', 'dbbench'),
+    slot: 'primary',
+    value: 200,
+    unit: 'lb',
+    athletes: [
+      {
+        outcome: 'far',
+        profilePublicId: fixtureIds.athlete('a2'),
+        name: 'Athlete Two',
+        last: { value: 10, unit: 'kg', day: '2026-11-11', inTargetUnit: 22 },
+      },
+    ],
+    programName: 'Family program',
+    workoutPublicId: fixtureIds.workout('w2'),
+    workoutName: 'Heavy A',
+    itemName: 'DB bench press',
+  },
+  {
+    prescriptionClientId: fixtureIds.prescriptionClient('w5', 'goblet'),
+    slot: 'primary',
+    value: 30,
+    unit: 'lb',
+    athletes: [
+      { outcome: 'no_history', profilePublicId: fixtureIds.athlete('a2'), name: 'Athlete Two' },
+    ],
+    programName: 'Stretching',
+    workoutPublicId: fixtureIds.workout('w5'),
+    workoutName: 'Evening stretch',
+    itemName: 'Goblet squat',
+  },
+] satisfies CheckProgramWeight[]);
 
 /**
  * A replay whose row has since been amended (K5; `rowResultSchema`'s docblock): `unticked-set`'s

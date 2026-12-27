@@ -4,9 +4,10 @@ import Link from 'next/link';
 import { newId } from '@mat-plan/shared';
 
 import { AppShell } from '@/components/layout/app-shell';
-import { listProfiles } from '@/lib/dal/profiles';
+import { listHouseholdAthletes, listProfiles } from '@/lib/dal/profiles';
 
 import { NoHouseholdPage } from '@/components/onboarding/no-household-page';
+import { ONBOARDING_COPY } from '@/components/onboarding/onboarding-copy';
 import { HOUSEHOLD_STATE, householdState } from '@/lib/dal/household';
 import { requireSession } from '@/lib/dal/session';
 import {
@@ -30,10 +31,28 @@ import { AddAthleteForm } from './add-athlete-form';
 export const runtime = 'nodejs';
 
 /**
- * A static title (PROF-1 D8), never the athlete's name — Next's route announcer reads it aloud on
- * navigation, and a name in a document title is a name spoken in a room.
+ * Whether this is a group with no athlete yet, where setup's Create lands: the page then says the
+ * group is set up. Archived athletes count, so a group that has only those is not told to add one
+ * where Restore may be what it needs. The state is asked too, because the list is also empty with
+ * no group at all.
  */
-export const metadata: Metadata = { title: ADD_ATHLETE_COPY.pageHeading };
+async function isFirstAthlete(): Promise<boolean> {
+  const { state } = await householdState();
+  return state === HOUSEHOLD_STATE.resolved && (await listHouseholdAthletes()).length === 0;
+}
+
+/**
+ * One of two fixed titles, never the athlete's name (PROF-1 D8) — Next's route announcer reads it
+ * aloud on navigation, and a name in a document title is a name spoken in a room.
+ */
+export async function generateMetadata(): Promise<Metadata> {
+  await requireSession();
+  return {
+    title: (await isFirstAthlete())
+      ? ONBOARDING_COPY.firstAthlete.title
+      : ADD_ATHLETE_COPY.pageHeading,
+  };
+}
 
 /**
  * `/p/new` — the add-athlete screen (PROF-1 a-1u).
@@ -88,6 +107,8 @@ export default async function AddAthletePage() {
     );
   }
 
+  const firstAthlete = await isFirstAthlete();
+
   return (
     <AppShell athletes={await listProfiles()}>
       {/* 🔴 **The back link is ABOVE the form, in the header — the day page's placement.** It was
@@ -99,12 +120,14 @@ export default async function AddAthletePage() {
           {ALL_ATHLETES_LINK}
         </Link>
         <h1 className="text-3xl font-semibold tracking-tight">{ADD_ATHLETE_COPY.pageHeading}</h1>
+        {firstAthlete ? <p>{ONBOARDING_COPY.firstAthlete.line}</p> : null}
+        <p className="text-muted-foreground text-sm">{ADD_ATHLETE_COPY.audience}</p>
       </header>
 
       <AddAthleteForm clientId={newId()} />
 
       {/* 🔴 **The RECOVERY lives here, role-branched — it is not part of the permanence sentence.**
-          The form says "Set once — the app can't change it afterwards."; what to do about a wrong
+          The form says "Set once — the app can’t change it, even if a 13–17 athlete turns 18."; what to do about a wrong
           choice depends on who is reading. An owner gets the real procedure INCLUDING its cost (the
           archived athlete keeps its history, so adding again splits one person's record in two). A
           member gets `ownerOnly`, because the first version told every member to "archive them in

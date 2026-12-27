@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/setup/setup-household.ts b/packages/db/src/writers/setup/setup-household.ts
+index 0a33ca9e2..c4bae0f31 100644
+--- a/packages/db/src/writers/setup/setup-household.ts
++++ b/packages/db/src/writers/setup/setup-household.ts
+@@ -275,7 +275,7 @@ async function makeHousehold(
+       clerkUserId: caller.clerkUserId,
+       role: HOUSEHOLD_ROLE.owner,
+     },
+-    { kind: 'ticked', version: audienceStatement },
++    { kind: 'byHand' },
+   );
+ }
+ 

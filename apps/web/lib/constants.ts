@@ -78,6 +78,9 @@ export const athleteRoutinePath = (publicId: string) => `${athletePath(publicId)
  */
 export const SETTINGS_PATH = '/settings';
 
+/** Where a group renames an exercise it added (`MOV-1`). */
+export const SETTINGS_MOVEMENTS_PATH = `${SETTINGS_PATH}/movements`;
+
 /** Where an athlete is added (PROF-1 a-1). A sibling of `/p`: the form is household-scoped. */
 export const ADD_ATHLETE_PATH = `${APP_HOME_PATH}/new`;
 
@@ -104,6 +107,13 @@ export const PRIVACY_PATH = '/privacy';
  * the route would silently drift from this constant; passing props keeps one definition.
  */
 export const SIGN_IN_PATH = '/sign-in';
+
+/**
+ * How recent a sign-in must be for `hasRecentSignIn()` (`lib/dal/session.ts`): the default, and the
+ * longest a caller may ask for. A page may ask for less than the action behind it, so a form that
+ * opens has time left to be sent.
+ */
+export const RECENT_SIGN_IN_MINUTES = 10;
 
 /**
  * The request header `proxy.ts` sets to this request's CSP nonce, which the layouts read: the root
@@ -176,6 +186,12 @@ export const APP_NAME = 'mat-plan';
 export const CTA_CLASS = 'h-auto w-full py-2.5 text-center text-base whitespace-normal';
 
 /**
+ * {@link CTA_CLASS}'s escape hatch for a `Button` that keeps its own width and text size: at 200%
+ * text its label wraps instead of running past the screen. On one line it is still 44px tall.
+ */
+export const WRAP_BUTTON_CLASS = 'h-auto py-2.5 whitespace-normal';
+
+/**
  * The wrap rule for **every element that renders an athlete's name** (PROF-1 D11).
  *
  * 🔴 **`wrap-anywhere`, never `break-words`, and the difference is not cosmetic.** The two break
@@ -221,20 +237,38 @@ export const GITHUB_REPO_URL = `https://github.com/${GITHUB_REPO}`;
  * (no counts, dates, "currently", "next", "until", roadmap) and no security adjective.
  */
 export const LANDING_COPY = {
-  lead: 'Strength-and-conditioning logging for a parent coaching their own kids.',
+  lead: 'Strength-and-conditioning logging for athletes 13 and up, and the adults who coach them.',
   origin: 'I built it to replace the trainer I was paying to write my kids’ programming.',
   sourceCta: 'See how it’s built on GitHub',
   /** The README's tour of one write through the code, so a phone reader skips GitHub's file tree. */
   sourceAnchor: '#how-a-write-travels',
   /** Points at `SIGN_IN_PATH`. Was `gateCta` and pointed at `/gate` until AUTH-1 1d. */
-  signInCta: 'Household sign-in',
+  signInCta: 'Sign in',
 } as const;
+
+/**
+ * The privacy notice's link on the two screens that ask a person to decide something: sign-in
+ * (`SIGN_IN_COPY.privacyLink`) and the setup screen. The footer's link has its own words
+ * (`FOOTER_COPY.privacy`).
+ *
+ * Short on purpose _(maintainer, 2026-11-05)_. It read "What this app stores, and how to get it
+ * back or delete it" — accurate, and a full line of underlined text under a self-contained card,
+ * which read as a paragraph rather than a link. The page it reaches still covers export and
+ * deletion; the label only has to be worth tapping.
+ * ⚠️ Keep it a statement of what the reader GETS, not a category name. "Data Policy" or "Privacy"
+ * would be shorter still and tell them less — the register here is the `SIGN_IN_COPY.notYet`
+ * family, plain language over labels.
+ *
+ * Its own constant because the setup screen is a client component: this file is in the chunk every
+ * route loads, and a client read of `SIGN_IN_COPY` puts that whole object in it.
+ */
+export const PRIVACY_LINK_LABEL = 'What this app stores';
 
 /**
  * The sign-in screen's copy (AUTH-1 1a, narrowed at 1d).
  *
  * `heading` names the MECHANISM rather than the product, and must not be a bare "Sign in":
- * `LANDING_COPY.signInCta` calls this "Household sign-in", so a screen saying "sign-in isn't
+ * `LANDING_COPY.signInCta` calls this "Sign in", so a screen saying "sign-in isn't
  * switched on" would contradict the button the reader tapped one screen earlier. Naming Google
  * separates them. ⚠️ It is the `<h1>` of the DARK state ONLY — when Clerk is configured the card
  * renders its own `<h1>` and this page deliberately yields rather than hiding the vendor's
@@ -251,11 +285,14 @@ export const LANDING_COPY = {
  * (home) and privacy link** — `SiteFooter` is suppressed on this subtree. ⚠️ An earlier draft of this
  * line said "the footer", which is exactly wrong on the one route where the footer is `null`.
  *
- * `processor` + `privacyLink` are the lit state only, and they are DISCLOSURE AT THE DECISION POINT:
+ * `processor` (lit state only) + `privacyLink` (both states) are DISCLOSURE AT THE DECISION POINT:
  * the footer's "Privacy notice" link is chrome below a vendor card, Google's own consent screen
  * appears only AFTER the tap and is skipped for a returning account, and Clerk's "Secured by Clerk"
  * badge is a vendor's branding, not our disclosure. The link is labelled by what it ANSWERS rather
  * than by the document's title, which is also what keeps it distinct from the footer's.
+ *
+ * ⚠️ Read it from server components only: one read in a client component loads every line here on
+ * every route (`PRIVACY_LINK_LABEL`, above).
  */
 export const SIGN_IN_COPY = {
   heading: 'Sign in with Google',
@@ -326,16 +363,7 @@ export const SIGN_IN_COPY = {
    */
   processor:
     'This screen is run by Clerk. Signing in tells Clerk your email address, your name and your profile picture — that is Google’s minimum and cannot be narrowed. This app stores only which account signed in, and nothing about your athletes is ever sent to Google.',
-  /**
-   * Short on purpose _(maintainer, 2026-11-05)_. It read "What this app stores, and how to get it
-   * back or delete it" — accurate, and a full line of underlined text under a self-contained card,
-   * which read as a paragraph rather than a link. The page it reaches still covers export and
-   * deletion; the label only has to be worth tapping.
-   * ⚠️ Keep it a statement of what the reader GETS, not a category name. "Data Policy" or "Privacy"
-   * would be shorter still and tell them less — the register here is the `notYet` /
-   * `PICKER_EMPTY_COPY` family, plain language over labels.
-   */
-  privacyLink: 'What this app stores',
+  privacyLink: PRIVACY_LINK_LABEL,
 } as const;
 
 /**
@@ -540,9 +568,15 @@ export const MIN_TAP_TARGET_PX = 44;
  */
 export const ADD_ATHLETE_COPY = {
   heading: 'Add athlete',
-  subhead: 'A child, or yourself',
-  /** The `<h1>` of `/p/new`, and its static `metadata.title` (D8). */
+  subhead: 'Someone you train, or yourself',
+  /** The `<h1>` of `/p/new`, and its title once the group has an athlete (PROF-1 D8). */
   pageHeading: 'Add an athlete',
+  /**
+   * The line under the `<h1>` of `/p/new` (13+ decided item 3, verbatim: the lawyer reviews these
+   * words). Under the heading, NOT in the age fieldset's `aria-describedby`: it is said once on
+   * arrival rather than with every radio (UX panel, 2026-12-17).
+   */
+  audience: `${APP_NAME} is for people 13 and older.`,
 } as const;
 
 /**
@@ -719,7 +753,8 @@ export const LIFE_COPY = {
  * The ring on an element focused by script, never by Tab (the program builder's headings, the
  * athlete switcher, and a refusal or line a form arrived with, `td-unhydrated-refusal.md` D4). With
  * `tabIndex={-1}` at the use site. The day page's rows hand focus to a real
- * control instead since V1-24 3b-life.
+ * control instead since V1-24 3b-life, except when a refresh takes the control away under focus: the
+ * exercise's name takes it (day-page.md invariant 24).
  */
 export const FOCUS_TARGET_CLASS = 'focus-visible:ring-ring outline-none focus-visible:ring-3';
 
@@ -820,7 +855,8 @@ export const BODYWEIGHT_COPY = {
   logged: LOGGED_SR_LABEL,
   /**
    * The muted hint over the unlogged row (plan W10): `Last time 72.5 lb`, with the day when it was not
-   * yesterday (`· Tue`, or `· Nov 3` from a week back). Never a placeholder or a prefill.
+   * yesterday (`· Tue`, `· Nov 3` from a week back, `· Nov 3, 2025` from 300 days back). Never a
+   * placeholder or a prefill.
    */
   lastTime: (value: string, when: string | null) =>
     when ? `${LAST_TIME_PREFIX} ${value} · ${when}` : `${LAST_TIME_PREFIX} ${value}`,
@@ -838,15 +874,21 @@ export const BODYWEIGHT_COPY = {
    *   "remove the extra" would invite a guess that corrupts the trend.
    * Both say it **can’t be fixed in the app yet**, so a parent doesn't hunt for a delete control that
    * doesn't exist; the fix is `db:correct`.
+   *
+   * Both also say where else to ask (maintainer, 2026-12-17): the person reading
+   * may BE a group admin, and only a correction can remove the row. "Help" is
+   * `ONBOARDING_COPY.help.heading`, which this module cannot import (onboarding-copy imports it);
+   * `components/onboarding/onboarding-copy.test.ts` pins the route against both headings.
+   * `SETTINGS_HEADING` is declared below, read only when the function runs.
    */
   duplicates: (values: readonly string[]) => {
     const n = values.length;
     if (new Set(values).size === 1) {
       return n === 2
-        ? 'Logged twice — the extra can’t be removed in the app yet; ask a parent.'
-        : `Logged ${n} times — the extras can’t be removed in the app yet; ask a parent.`;
+        ? `Logged twice — the extra can’t be removed in the app yet; ask a group admin, or write to us (${SETTINGS_HEADING} → Help).`
+        : `Logged ${n} times — the extras can’t be removed in the app yet; ask a group admin, or write to us (${SETTINGS_HEADING} → Help).`;
     }
-    return 'The weights differ — ask a parent which is right; it can’t be fixed in the app yet.';
+    return `The weights differ — ask a group admin which is right, or write to us (${SETTINGS_HEADING} → Help); it can’t be fixed in the app yet.`;
   },
   /** A read-only day with nothing logged (v12, and Life's) — otherwise the section is a bare heading. */
   noneOnClosedDay: NOTHING_LOGGED,
@@ -1062,8 +1104,9 @@ export const SIGN_OUT_COPY = {
    * way down. It stays a separate constant so the two can diverge without hunting call sites.
    */
   loading: 'Sign out',
+  /** Not on the no-group screen, which has no group to name: `NO_HOUSEHOLD_COPY.signOutConsequence`. */
   consequence:
-    'Signing out ends this session on this device. Getting back in needs the Google account linked to this household.',
+    'Signing out ends this session on this device. Getting back in needs the Google account linked to this group.',
 } as const;
 
 /**
@@ -1127,8 +1170,7 @@ export const NO_ATHLETE_SAVE = 'No athlete found to save.';
  * ⚠️ Only reachable by a crafted request — the UI renders no Archive control for a member — which is
  * why the DAL also emits a signal when it fires (`reportAuthorityRefusal`).
  */
-export const OWNER_ONLY_ATHLETE =
-  'Only the person who set up this household can archive an athlete.';
+export const OWNER_ONLY_ATHLETE = 'Only a group admin can archive an athlete.';
 
 /**
  * The add refusal (PROF-1 a-1w).
@@ -1154,7 +1196,7 @@ export const NO_ATHLETE_ADD = 'Couldn’t add this athlete.';
  * contradicting the invariant asserted three files away, in the same PR. There is no in-app way to
  * free a slot today, so the honest instruction is the ask channel the notice already names.
  */
-export const HOUSEHOLD_FULL = `A household can hold ${MAX_HOUSEHOLD_ATHLETES} athletes. Write to us if you need more.`;
+export const HOUSEHOLD_FULL = `A group can hold ${MAX_HOUSEHOLD_ATHLETES} athletes. Write to us if you need more.`;
 
 /**
  * The household athlete cap **while the test session bypass is armed**, in place of
@@ -1173,7 +1215,7 @@ export const E2E_HOUSEHOLD_ATHLETES = 100;
  * Household settings' name. Import it as `SETTINGS_COPY.heading`; this binding exists only because
  * `ATHLETE_FORM_COPY`, declared before `SETTINGS_COPY`, names the screen in a sentence too.
  */
-const SETTINGS_HEADING = 'Household settings';
+export const SETTINGS_HEADING = 'Group settings';
 
 /**
  * The athlete form's copy (PROF-1 a-r; a-1's add form reuses it).
@@ -1198,12 +1240,12 @@ export const ATHLETE_FORM_COPY = {
   /**
    * The add form's fieldset legend (PROF-1 a-1u).
    *
-   * ⚠️ **"Child or adult?", not "Who is this?"** — a UX lens's finding, and it is about what a screen
+   * ⚠️ **A legend that names the question ("Athlete’s age"; "Child or adult?" before 13+), not "Who is this?"** — a UX lens's finding, and it is about what a screen
    * reader says: the legend is announced with EVERY radio, so a user heard "Who is this? Child…", and
    * the answer to "who is this" is a **name**, which is the next field and outside this fieldset. The
    * legend has to name the question the radios actually answer.
    */
-  legend: 'Child or adult?',
+  legend: 'Athlete’s age',
   /**
    * The permanence, stated as a FACT with the recovery beside it (UX lens 3, trust).
    *
@@ -1214,7 +1256,7 @@ export const ATHLETE_FORM_COPY = {
    * ⚠️ It must not read as a warning — nothing has gone wrong, and a parent adding their first child
    * should not meet an alarm.
    */
-  kindPermanence: 'Set once — the app can’t change it afterwards.',
+  kindPermanence: 'Set once — the app can’t change it, even if a 13–17 athlete turns 18.',
   /**
    * The recovery, moved OFF the permanence sentence and role-branched (UX lens, 2026-11-09).
    *
@@ -1225,14 +1267,14 @@ export const ATHLETE_FORM_COPY = {
    * history, so adding again splits one person's record across two athletes. Saying so is the
    * difference between a recovery and a reassurance.
    */
-  kindRecoveryOwnerBefore: 'Added the wrong kind? Archive them in',
+  kindRecoveryOwnerBefore: 'Picked the wrong age? Archive them in',
   /**
    * The member's lead-in, composed with `OWNER_ONLY_ATHLETE` (the shared const the edit screen also
    * shows). ⚠️ **A lead-in, not a second copy of the refusal** — without it the member branch rendered
-   * a bare "Only the person who set up this household can archive an athlete." under an add form,
+   * a bare "Only a group admin can archive an athlete." under an add form,
    * which reads as orphaned: true, but not visibly an answer to anything on the screen.
    */
-  kindRecoveryMemberBefore: 'Added the wrong kind?',
+  kindRecoveryMemberBefore: 'Picked the wrong age?',
   kindRecoveryOwnerAfter: 'and add them again — what they logged stays with the archived athlete.',
   /**
    * What a new athlete starts with (FAM-1 15, v12's line): no program. One line under the kind
@@ -1279,7 +1321,7 @@ export const ATHLETE_FORM_COPY = {
    * and give neither option primacy.
    */
   duplicateArchivedOtherKind: (stored: string, storedKind: string, chosenKind: string) =>
-    `${stored} is saved as ${storedKind}, and that can’t be changed. You chose ${chosenKind}.`,
+    `${stored} is saved as age ${storedKind}, and that can’t be changed. You chose ${chosenKind}.`,
   /** Tiles show name + kind only, so two "Sam" Child tiles are indistinguishable. */
   /**
    * ⚠️ **Only true when the two names are spelled IDENTICALLY.** The fold is lossy, so a match can be
@@ -1381,9 +1423,9 @@ export const ATHLETE_FORM_COPY = {
  * `ownerOnly` takes the SAME slot for a member, because a member looks for the missing Archive where
  * the athletes are, not under "Archived".
  *
- * ⚠️ **"The person who set up this household", never a name.** `household_members` stores
+ * ⚠️ **"A group admin": never a name, never "the".** A group can have several. `household_members` stores
  * `clerk_user_id` and `role` and no name or email (`schema.ts`), and the DAL reads no Clerk profile
- * fields — so the app *cannot* say who the owner is. Copy implying it could would be a promise the
+ * fields — so the app *cannot* say who the admins are. Copy implying it could would be a promise the
  * data model cannot keep.
  */
 export const SETTINGS_COPY = {
@@ -1476,7 +1518,7 @@ export const ATHLETE_SWITCHER_LABEL = 'Switch athlete';
 /**
  * The app shell's nav rail (`UI-5`).
  *
- * 🔴 **`settings` is "Settings", deliberately NOT `SETTINGS_COPY.heading` ("Household settings").**
+ * 🔴 **`settings` is "Settings", deliberately NOT `SETTINGS_COPY.heading` ("Group settings").**
  * The archived day page, `/p/new` and `/edit` each render that phrase as a prose link, and two
  * visible links with the same accessible name on one page is the Playwright strict-mode collision
  * #333 already shipped once. ⚠️ This is the one place that reasoning lives — `nav-rail.tsx` and the
@@ -1537,7 +1579,7 @@ export const CLEAR_DAY_COPY = {
    * wrong athlete. `parts` are the summary's pieces, already phrased.
    */
   body: (name: string, parts: readonly string[], deadline: string) =>
-    `This hides the entries logged for ${name} today, for everyone in your household: ${formatList(
+    `This hides the entries logged for ${name} today, for everyone in your group: ${formatList(
       parts,
     )}. You can put them back with Restore all until ${deadline}, unless something new is logged ` +
     `in their place first.`,

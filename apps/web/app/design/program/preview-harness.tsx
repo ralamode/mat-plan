@@ -49,7 +49,7 @@ import {
   PREVIEW_PROGRAM_VIEWS as VIEWS,
   type PreviewSelection,
 } from './preview-registry';
-import { SETUP_SEEDS, STARTER_SEEDS } from './preview-seeds';
+import { EDITOR_WEIGHTS, LONG_LIST_WEIGHTS, SETUP_SEEDS, STARTER_SEEDS } from './preview-seeds';
 
 /**
  * Mounts one screen with one named fixture and the fakes, exactly as a real route mounts it with
@@ -94,7 +94,13 @@ function PreviewScreen({ screen, fixture, failNext }: PreviewSelection) {
       const facts = isPendingView(fixture) ? pendingProgramFacts(fixture) : undefined;
       return (
         <ProgramsPreview
-          seed={{ ...BUILDER, programs: previewHouseholdOf(fixture, program), program, facts }}
+          seed={{
+            ...BUILDER,
+            programs: previewHouseholdOf(fixture, program),
+            program,
+            facts,
+            weights: fixture === 'starter-stand-in' ? LONG_LIST_WEIGHTS : EDITOR_WEIGHTS,
+          }}
           failNext={failNext}
         >
           {(state, actions) =>
@@ -107,7 +113,10 @@ function PreviewScreen({ screen, fixture, failNext }: PreviewSelection) {
       // Both draft fixtures are workouts of the Family program, so that is the program on screen,
       // and the one the editor is told it belongs to (`program`).
       return (
-        <ProgramsPreview seed={{ ...BUILDER, program: familyProgram }} failNext={failNext}>
+        <ProgramsPreview
+          seed={{ ...BUILDER, program: familyProgram, weights: EDITOR_WEIGHTS }}
+          failNext={failNext}
+        >
           {(state, actions) => {
             const draft = named(WORKOUT_DRAFT_FIXTURES, fixture);
             return (
@@ -288,7 +297,7 @@ function DayPreview({ selection }: { selection: PreviewSelection }) {
           why an archived athlete's day needs no line of its own from the day screen, and no
           `archived` field on the plan (maintainer, 2026-11-17: "One merged notice"). Shown here from
           the fixture's world, in the page's own words, so the state reads as it will. On the real
-          page "Household settings" is a link; the preview names it and links nowhere. */}
+          page "Group settings" is a link; the preview names it and links nowhere. */}
       {athlete.archived ? (
         <p className={`${NOTICE_CLASS} ${NAME_WRAP_CLASS}`}>
           {SETTINGS_COPY.archivedNotice(athlete.name)} {SETTINGS_COPY.heading}.
@@ -312,7 +321,7 @@ function DayPreview({ selection }: { selection: PreviewSelection }) {
       />
       {/* "Add an extra"'s picker (crossing 3, R3): the same fixture the builder's picker lists.
           `copiesReps` (L4): the fake's ✓ already copies the set before (`rowCopy`), so the screen
-          shows the copy it stores; the live page passes it once its writer copies too (2c). */}
+          shows the copy it stores; the live page passes it too, its writer copying by the same rule. */}
       <DayScreen
         plan={plan}
         actions={fake.actions}

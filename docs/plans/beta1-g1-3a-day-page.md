@@ -398,6 +398,12 @@ including 320 px at 200% text with the note open, which the preview route cannot
 from its seat's block in `lanes.ts` (seat 1: athletes a20–a24, ordinals 20000–20499, mutations
 735–739; seat 2: a25–a29, 20500–20999, 730–734).
 
+_2026-12-23, slice 1 as built (board `lane/day-page/l1-e-go`):_ the journey adds its own athlete and
+program through the forms, as Program order's and the fold's journeys do, instead of seeding from
+`lanes.ts`: a ✓ and an un-tick change every later visit to the day, and `lanes.ts` is a contract
+file. It copies the fixture's Heavy A onto every weekday, so it passes on any day, and finds its
+item on the page, since the copy takes the household's own movement names.
+
 ## Contract requests
 
 Filed with the desk as one batch (`day-page-2`) and answered before this plan's PR opened (board

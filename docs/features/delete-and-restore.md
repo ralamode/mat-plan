@@ -56,6 +56,8 @@ filter. None of them can be checked by looking at a single file.
 | `app/p/[profileId]/clear-day.tsx`, `clear-day-banner.tsx`, `clear-day-outcome.ts`, `clear-day-notice.ts` (+ tests) | **The screen (B2-ii).** The foot's "Clear this day…" and its type-to-confirm dialog; the banner above the program line, with Restore all on the newest clear and the outcome line every result lands on; and the channel between them. 🔴 **Both islands stay mounted on every day they can act on**, keyed by athlete and day: a clear empties the day and a restore removes its event, so a conditional mount would unmount the reporter mid-answer. Focus crosses the two through `lib/a11y/focus-handoff.ts`. |
 | `lib/entries/clear-summary.ts`, `restore-deadline.ts` (+ tests)                                                    | The dialog's counts, from the page's own `plan` and `entries` (they sum to what `clearDay` locks, by construction), and the deadline in relative words from `WRITABLE_DAY_RADIUS`.                                                                                                                                                                                                                                                                                                                                |
 
+Since `DX-21` PR 1 the matrices in `clear-day-actions.test.ts` also run the bad-body and replay rows: each binding names one broken key and its whole refusal (`invalid`), and lists its writers with their replay answers (`writer(fn, answer)`). The rows and the pinned lists: [write-path.md](./write-path.md) invariant 1.
+
 ## Invariants that live between files
 
 **1 · `hide.ts` is the only writer of `deleted_at` the APP can reach.** That is what makes invariant 3
@@ -74,6 +76,11 @@ Production already holds correction-hidden weigh-ins, so the moment `B1-3` rende
 they appear as restorable items nobody deleted — and restoring one would answer `slot_taken` against
 the keeper the correction left in place. Showing them, hiding them, or labelling them is a product
 call; it returns if a per-item hidden region is ever built.
+
+**A hidden entry's item name follows the day page's rule** (`shownItemName`, `MOV-1`): the group's own
+item by its current name, anything else as it was logged. 🔴 The join is `movementInHousehold(scope)`: a
+log can name an item another household owns (a known data fault), and that household's current name must
+never show here (mutation 1049).
 
 **1b · `hide_reason` says which hides are a Clear this day (V1-9b B2-0), and its lifecycle is
 structural.** `'clear_day'` is written by `clearDay` alone: `hideEntries` takes no reason (a private

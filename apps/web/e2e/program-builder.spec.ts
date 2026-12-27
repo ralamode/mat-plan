@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
 
-import { TRACKING_TYPE } from '@mat-plan/shared';
 import { familyProgram } from '@mat-plan/shared/program/fixtures';
 import { expect, test } from '@playwright/test';
 
@@ -22,7 +21,7 @@ import { SHEET_COPY } from '../components/ui/sheet';
 import { NOT_FOUND_COPY } from '../lib/constants';
 import { expectNoOverflowWithin } from './a11y-checks';
 import { NARROW_VIEWPORT } from './contexts';
-import { createProgram, openPrograms } from './steps';
+import { createProgram, makeNewItem, openPrograms } from './steps';
 
 /**
  * FAM-1 7b-i and 7b-ii — the program builder's pages, end to end against the fixture world
@@ -235,14 +234,8 @@ test('one Back after making an item in the open picker and closing it leaves the
   await page.getByRole('button', { name: ITEM_PICKER_COPY.open }).click();
   const picker = page.getByRole('dialog', { name: ITEM_PICKER_COPY.title });
   await expect(picker).toBeVisible();
-  await picker.getByRole('button', { name: ITEM_PICKER_COPY.newItem }).click();
-  await picker.getByLabel(ITEM_PICKER_COPY.name, { exact: true }).fill(`E2E item ${stamp}`);
-  await picker.getByLabel(ITEM_PICKER_COPY.tracks).selectOption(TRACKING_TYPE.reps);
-  await picker.getByRole('button', { name: ITEM_PICKER_COPY.create, exact: true }).click();
   // Created and selected: the picker is still open, and the save has revalidated the page.
-  await expect(
-    picker.getByRole('checkbox', { name: new RegExp(`^E2E item ${stamp}\\s*,`) }),
-  ).toBeChecked();
+  await makeNewItem(picker, `E2E item ${stamp}`);
   // The footer's Close. The header has one too, and the footer always comes after it in the DOM
   // (`sheet.tsx`), so the last match is the footer's.
   await picker.getByRole('button', { name: SHEET_COPY.close, exact: true }).last().click();

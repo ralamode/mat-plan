@@ -1,0 +1,12 @@
+diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
+index b8ca22bf..7be22616 100644
+--- a/packages/db/scripts/corrections/admit.ts
++++ b/packages/db/scripts/corrections/admit.ts
+@@ -779,7 +779,6 @@ export async function runAdmit(deps: AdmitDeps): Promise<CorrectionLine[]> {
+     // `DATABASE_URL` when it is unset (`correctionTargetUrl()`), so without this a dry run could
+     // list a leftover database's due set, and the `--apply` copying its PURGE_AS_OF would then
+     // delete production's, never listed.
+-    if (!deps.env.targetUrl) throw new CorrectionRefusal(TARGET_UNSET);
+     if (!deps.apply) return await dryRun(deps, mode);
+ 
+     // Before any call: the address or the purge's instant, and the key against the target.

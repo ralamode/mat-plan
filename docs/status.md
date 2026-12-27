@@ -482,7 +482,7 @@ duplicate query immediately before merging it, since nothing stops a new duplica
 
 🆕 **DUALS-1 — the first parent-facing surface** (2026-09-25). `/duals/[event]/[team]` renders a
 tournament day sheet — pool, round order, mat, and the weight-by-weight matchup per round — for the
-2026 Tyrant Columbus Day Duals, in time for the Assassins squads wrestling that weekend. Static
+2026 Tyrant Columbus Day Duals, in time for the club's squads wrestling that weekend. Static
 JSON, no DB and no migration. The day-sheet routes are **public** — no access code — because they
 render only static tournament data, never household data ([plan](./plans/duals-1-public-day-sheet.md)
 D1/D3/D4); the logger itself stays gated. **Corrected 2026-09-25:** the first capture mis-paired an

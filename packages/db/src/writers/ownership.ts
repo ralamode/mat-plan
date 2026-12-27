@@ -3,9 +3,11 @@ import type { TrackingType } from '@mat-plan/shared';
 
 import { schema } from '../client';
 import {
+  type AudienceStatementVersion,
   foldName,
   HOUSEHOLD_ROLE,
   type HouseholdRole,
+  isCurrentAudienceStatement,
   newId,
   PROGRAM_BLOCK_KIND,
   type ProgramBlockKind,
@@ -334,6 +336,13 @@ export function admissionInHousehold(scope: HouseholdScope) {
 }
 
 /**
+ * Whether the adult ticked the 13+ statement themselves, or an operator's script bound them (Beta 1
+ * 13+ PR 5). One discriminant, so a caller can name one case and never both.
+ */
+export type MemberStatement =
+  { kind: 'ticked'; version: AudienceStatementVersion } | { kind: 'byHand' };
+
+/**
  * AUTH-1 1b — bind a Clerk account to a household. **Ships dark: nothing reads the row until 1c.**
  *
  * 🔴 **This lives HERE, not in the `writers/household-members.ts` the plan proposed.** A scoped
@@ -351,13 +360,33 @@ export function admissionInHousehold(scope: HouseholdScope) {
  * household. The correction reads first and refuses with a message naming the runbook; swallowing the
  * conflict would turn "already claimed by someone else" into a silent no-op, which is the exact
  * failure the read-then-branch guard was designed to prevent.
+ *
+ * ## The 13+ statement
+ *
+ * `statement` is required, so every caller says which case it is. `ticked` writes the version and the
+ * time by the database's clock, in this one insert; `byHand` leaves both NULL, a visible "nobody
+ * ticked". A version that is not the current one throws: the writer refuses it before this point, so
+ * reaching here with one is a programmer error. The values are named one by one, never spread from
+ * `row`: a wider object could carry the statement's columns past the argument. Nothing is returned.
  */
 export async function insertHouseholdMember(
   exec: Executor,
   scope: HouseholdScope,
   row: { publicId: string; clerkUserId: string; role: HouseholdRole },
+  statement: MemberStatement,
 ): Promise<void> {
-  await exec.insert(schema.householdMembers).values({ ...row, householdId: scope.householdId });
+  if (statement.kind === 'ticked' && !isCurrentAudienceStatement(statement.version)) {
+    throw new Error('insertHouseholdMember: the 13+ statement version is not the current one');
+  }
+  await exec.insert(schema.householdMembers).values({
+    publicId: row.publicId,
+    clerkUserId: row.clerkUserId,
+    role: row.role,
+    householdId: scope.householdId,
+    ...(statement.kind === 'ticked'
+      ? { audienceStatementVersion: statement.version, audienceStatementAt: sql`now()` }
+      : {}),
+  });
 }
 
 /**

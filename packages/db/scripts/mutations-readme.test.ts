@@ -134,8 +134,8 @@ describe("every patch number is unique and inside one lane's block (P67 (a))", (
     it('the legacy list alone passes', () => expect(numberFaults(legacy)).toEqual([]));
     it('a patch at 745 (lane P) passes', () =>
       expect(numberFaults([...legacy, '745-x.patch'])).toEqual([]));
-    it('a patch at 1000, past every block, fails', () =>
-      expect(numberFaults([...legacy, '1000-x.patch'])).toEqual(["1000: in 0 lanes' blocks"]));
+    it('a patch at 1010, past every block, fails', () =>
+      expect(numberFaults([...legacy, '1010-x.patch'])).toEqual(["1010: in 0 lanes' blocks"]));
     it('a new patch at 620, in a legacy gap, fails', () =>
       expect(numberFaults([...legacy, '620-x.patch'])).toHaveLength(1));
     it('two patches at 742 fail', () =>

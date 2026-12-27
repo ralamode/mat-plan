@@ -27,6 +27,40 @@ export const MOBILE_VIEWPORT = { width: 390, height: 844 };
  */
 export const NARROW_VIEWPORT = { width: 360, height: 780 };
 
+/** The narrowest width the Beta 1 spec's L16 measures. The app's contract is {@link NARROW_VIEWPORT}. */
+export const SMALLEST_VIEWPORT = { width: 320, height: 780 };
+
+/** The browser's text size at 200%, twice Chromium's default of 16px. */
+const DOUBLE_TEXT_PX = 32;
+
+/**
+ * Set the browser's own text setting to 200%, for a phone viewport. Call it before the page loads,
+ * and {@link expectDoubleText} after; on a page already open, call {@link doubleTextNow} instead.
+ *
+ * It is Chromium's font-size setting (`Page.setFontSizes` over CDP), the one a person changes: a
+ * root `font-size` override leaves media queries at 16px, so a rem query (`narrow:`) would not see
+ * it, and page zoom changes the viewport instead. Chromium only: the suite's only browser.
+ */
+export async function setDoubleText(page: Page): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: DOUBLE_TEXT_PX } });
+}
+
+/**
+ * {@link setDoubleText} took, in the page's text and in its rem media queries, so a setting that
+ * silently failed to apply cannot pass as a fit. The query is `narrow:`'s, true up to 640px wide.
+ */
+export async function expectDoubleText(page: Page): Promise<void> {
+  expect(
+    await page.evaluate(() => getComputedStyle(document.documentElement).fontSize),
+    'the browser text setting is at 200%',
+  ).toBe(`${DOUBLE_TEXT_PX}px`);
+  expect(
+    await page.evaluate(() => matchMedia('(max-width: 20rem)').matches),
+    'the narrow layout sees the browser text setting',
+  ).toBe(true);
+}
+
 /**
  * ~iPad Air portrait. **Below Tailwind's `lg` (64rem), so this is still the phone layout** — which
  * is the whole reason `UI-5` measures it: a tablet must not get a half-built desktop.
@@ -69,7 +103,96 @@ export async function expectNoHorizontalOverflow(page: Page, label: string): Pro
   });
   expect(
     overflow.scrollWidth,
-    `${label}: the page scrolls horizontally at ${NARROW_VIEWPORT.width}px ` +
+    `${label}: the page scrolls horizontally ` +
       `(scrollWidth ${overflow.scrollWidth} > clientWidth ${overflow.clientWidth})`,
   ).toBeLessThanOrEqual(overflow.clientWidth);
+}
+
+/**
+ * Every running animation settled: a cancelled one rejects `finished`, and has settled all the same.
+ *
+ * Call it after a change of text size and before measuring. The shared `Button` transitions every
+ * property, so its text and padding grow over the frames after the change: measured at once, a
+ * button that will run past the screen still fits.
+ */
+export async function settleAnimations(page: Page): Promise<void> {
+  await page.evaluate(() =>
+    Promise.all(
+      document
+        .getAnimations()
+        // An infinite animation (decoration, e.g. falling snow) never finishes; wait for the rest.
+        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
+        .map((a) =>
+          a.finished.catch(() => {
+            /* A cancelled animation rejects with AbortError, and has settled all the same. */
+          }),
+        ),
+    ),
+  );
+}
+
+/**
+ * {@link setDoubleText} on a page that is already open: waits until the page shows the setting (the
+ * check retries, as it takes a moment to apply) and its layout has settled.
+ */
+export async function doubleTextNow(page: Page): Promise<void> {
+  await setDoubleText(page);
+  await expect(() => expectDoubleText(page)).toPass({ timeout: 5_000 });
+  await settleAnimations(page);
+}
+
+/**
+ * Holds the navigation to `pathname` (its RSC request; a prefetch, `next-router-prefetch`, passes)
+ * until `release()`, so a `loading.tsx` fallback stays on screen for as long as a test asserts it. A
+ * timing race cannot prove what a fallback shows. `held` resolves once the request is caught. Call
+ * `release()` in a `finally`, or a failed assertion leaves the request hanging.
+ */
+export async function holdNavigation(page: Page, pathname: string) {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve));
+  let markHeld = () => {};
+  const held = new Promise<void>((resolve) => (markHeld = resolve));
+  let holding = false;
+  await page.route(
+    (url) => url.pathname === pathname,
+    async (route) => {
+      const headers = route.request().headers();
+      if (!holding && 'rsc' in headers && !('next-router-prefetch' in headers)) {
+        holding = true;
+        markHeld();
+        await released;
+      }
+      await route.continue();
+    },
+  );
+  return { held, release };
+}
+
+/** How long a loaded page may take to hydrate: past it `expectHydrated` fails and says so. */
+export const HYDRATION_TIMEOUT_MS = 5_000;
+
+/**
+ * React has taken over the page: `<main>` and every control and table cell in it carry React's own
+ * key. Until then a typed value or a tap can be lost, and a value written into a cell is replaced. The
+ * key is React's internal name, so an upgrade that renames it fails here.
+ */
+export async function expectHydrated(page: Page): Promise<void> {
+  await expect
+    .poll(
+      () =>
+        page.evaluate(() => {
+          const main = document.querySelector('main');
+          return (
+            main !== null &&
+            [main, ...main.querySelectorAll('button, input, td')].every((el) =>
+              Object.keys(el).some((key) => key.startsWith('__reactFiber$')),
+            )
+          );
+        }),
+      {
+        message: 'the page has hydrated (every control and cell carries React’s __reactFiber$ key)',
+        timeout: HYDRATION_TIMEOUT_MS,
+      },
+    )
+    .toBe(true);
 }

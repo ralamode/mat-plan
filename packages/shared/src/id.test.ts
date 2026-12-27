@@ -1,4 +1,4 @@
-import { globSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 
 import { hideEntriesSchema, restoreHiddenSchema } from './hide';
 import { newId, uuidSchema } from './id';
-import { code } from './test-support/source-graph';
+import { stripComments } from './test-support/comments';
 
 /** A fresh id whose two spellings differ (one with no a–f letter would make each case vacuous). */
 function lettered(): string {
@@ -82,7 +82,22 @@ const UUID_SHAPE_ALLOWED: Record<string, string> = {
     'db:verify asserts a log line carries no id; a proof, on no request path',
 };
 
-/** Every scanned source but `id.ts`, with comments out (a docblock may name `z.uuid()`). */
+/**
+ * Could this raw text hold a match once its comments are out? Only such a file is parsed: parsing all
+ * of them took this scan past vitest's 5 s limit under coverage, where parsing runs about five times
+ * slower. Each line is what a match cannot do without, in pieces a comment cannot sit inside, so a
+ * comment between two tokens (`z.uuid /* why *\/ ()`) never hides one. A regex or a string is one
+ * token, so a uuid's shape keeps both its parts.
+ */
+const UUID_WORD = /\b(uuid|uuidv\d|guid)\b/;
+const mayMatch = (raw: string) =>
+  /\b(uuid|uuidv\d|guid)\s*(\(|\/[/*])/.test(raw) || // a call
+  (/['"]zod['"]/.test(raw) && UUID_WORD.test(raw)) || // zod's builder, imported by name
+  /['"]uuid['"]/.test(raw) || // the `uuid` package
+  /UUID[A-Z_]*_RE\b|\buuidRe(gex)?\b/.test(raw) || // a regex named for a uuid
+  (/a-f/i.test(raw) && raw.includes('{8}')); // a uuid's shape
+
+/** Every scanned source but `id.ts` that could match, comments out (a docblock may name `z.uuid()`). */
 const scanned = () =>
   SOURCES.flatMap((pattern) =>
     globSync(pattern, {
@@ -91,7 +106,9 @@ const scanned = () =>
     }),
   )
     .filter((f) => f !== 'packages/shared/src/id.ts')
-    .map((f) => ({ file: relative(REPO, join(REPO, f)), source: code(join(REPO, f)) }));
+    .map((f) => ({ file: relative(REPO, join(REPO, f)), raw: readFileSync(join(REPO, f), 'utf8') }))
+    .filter(({ raw }) => mayMatch(raw))
+    .map(({ file, raw }) => ({ file, source: stripComments(raw, file) }));
 
 describe('🔴 there is one uuid validator', () => {
   it('no source outside id.ts builds its own (it would keep the caller’s spelling)', () => {
@@ -114,9 +131,10 @@ describe('🔴 there is one uuid validator', () => {
     expect(Object.keys(UUID_SHAPE_ALLOWED).filter((file) => !holding.has(file))).toEqual([]);
   });
 
+  const caught = (source: string) =>
+    SECOND_VALIDATOR.some((re) => re.test(source)) || UUID_SHAPE.test(source);
+
   it('catches each way to write one, and not an everyday word', () => {
-    const caught = (source: string) =>
-      SECOND_VALIDATOR.some((re) => re.test(source)) || UUID_SHAPE.test(source);
     for (const source of [
       'const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;',
       'z.string().regex(/^[0-9A-F]{8}-[0-9A-F]{4}/)',
@@ -128,8 +146,20 @@ describe('🔴 there is one uuid validator', () => {
       'z.uuid()',
       'z.string().uuid()',
       'const UUID_RE = SOMETHING;',
-    ])
+      "import { uuid } from 'zod';",
+      'const uuidRegex = SOMETHING;',
+    ]) {
       expect(caught(source), source).toBe(true);
+      // The raw-text filter in front of the parse never hides one, wherever a comment sits: between
+      // any two characters but inside a word, where a comment would split the name itself.
+      for (let at = 0; at <= source.length; at += 1) {
+        if (/\w/.test(source[at - 1] ?? '') && /\w/.test(source[at] ?? '')) continue;
+        for (const comment of ['/* c */', '// c\n']) {
+          const planted = source.slice(0, at) + comment + source.slice(at);
+          if (caught(stripComments(planted))) expect(mayMatch(planted), planted).toBe(true);
+        }
+      }
+    }
     for (const source of [
       'const day = /^\\d{4}-\\d{2}-\\d{2}$/;',
       'const hex = /^[0-9a-f]{6}$/i;',

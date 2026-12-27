@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { TRACKING_TYPE, TRACKING_TYPES, type TrackingType } from '../movements';
 import { MAX_SETS_PER_MOVEMENT } from '../strength-session';
 import { quantityCeiling, UNIT_CODES } from '../units';
-import { heavyADraft, newWorkoutEmpty, WORKOUT_DRAFT_FIXTURES } from './fixtures';
+import { fixtureIds, heavyADraft, newWorkoutEmpty, WORKOUT_DRAFT_FIXTURES } from './fixtures';
 import { stamped, workoutDraft } from './fixtures/build';
 import { seedWorld } from './fixtures/world';
 import {
@@ -319,5 +319,43 @@ describe('saveWorkoutSchema: the unit rule', () => {
       // Not vacuous: plenty of combinations do save.
       expect(saved).toBeGreaterThan(40);
     });
+  });
+});
+
+describe('saveWorkoutSchema: the kept weights (chunk 9 plan R19)', () => {
+  const [card] = heavyADraft.items;
+  const kept = {
+    prescriptionClientId: card!.prescriptionClientId,
+    slot: 'primary',
+    value: 200,
+    unit: 'lb',
+    athletes: [
+      { profilePublicId: fixtureIds.athlete('a1'), last: { value: 25, unit: 'lb' } },
+      { profilePublicId: fixtureIds.athlete('a2'), last: null },
+    ],
+  };
+  const savesWith = (...keptWeights: unknown[]) => saves({ ...heavyADraft, keptWeights });
+
+  it('is optional, and absent stays absent: a save without it is not checked', () => {
+    const parsed = saveWorkoutSchema.parse(heavyADraft);
+    expect('keptWeights' in parsed).toBe(false);
+    expect(saveWorkoutSchema.parse({ ...heavyADraft, keptWeights: [] }).keptWeights).toEqual([]);
+  });
+
+  it('takes a kept weight, and one for a card that is gone', () => {
+    expect(savesWith(kept)).toBe(true);
+    const gone = fixtureIds.prescriptionClient('w2', 'rope');
+    expect(savesWith({ ...kept, prescriptionClientId: gone })).toBe(true);
+  });
+
+  it('refuses a weight kept twice, an athlete named twice, and a unit that is not a weight', () => {
+    expect(savesWith(kept, { ...kept, value: 300 })).toBe(false);
+    expect(savesWith({ ...kept, athletes: [kept.athletes[0], kept.athletes[0]] })).toBe(false);
+    expect(savesWith({ ...kept, unit: 'sec' })).toBe(false);
+    expect(savesWith({ ...kept, value: null })).toBe(false);
+  });
+
+  it('is not part of a draft the editor loads', () => {
+    expect(workoutDraftSchema.parse({ ...heavyADraft, keptWeights: [] })).toEqual(heavyADraft);
   });
 });

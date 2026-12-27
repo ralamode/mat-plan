@@ -12,8 +12,8 @@ import {
   setupHousehold,
 } from '@mat-plan/db';
 import {
+  isSetupRefusal,
   SETUP_PUBLIC_REFUSAL,
-  SETUP_REFUSALS,
   type SetupHousehold,
   type SetupRefusal,
 } from '@mat-plan/shared';
@@ -50,7 +50,13 @@ import { getCurrentUser } from '../session';
 /** What the setup write answers before the action maps it to a public word (`publicSetupRefusal`). */
 export type SetupAnswer =
   | { ok: true; existed: boolean }
-  | { ok: false; reason: SetupRefusal | typeof SETUP_PUBLIC_REFUSAL.not_found }
+  | {
+      ok: false;
+      reason:
+        | SetupRefusal
+        | typeof SETUP_PUBLIC_REFUSAL.not_found
+        | typeof SETUP_PUBLIC_REFUSAL.statement_outdated;
+    }
   | { ok: false; reason: typeof SETUP_PUBLIC_REFUSAL.retry };
 
 /** What the screen resolver answers: may this signed-in adult be shown setup. */
@@ -131,9 +137,6 @@ async function projectClerkUser(
   }
 }
 
-const isSetupRefusal = (reason: string): reason is SetupRefusal =>
-  (SETUP_REFUSALS as readonly string[]).includes(reason);
-
 /**
  * **Set up the caller's household** (K13's table), in 5a item 2's order. The caller is the
  * session's principal, read here (AGENTS.md → DAL), never the request's; the action has already
@@ -144,6 +147,7 @@ const isSetupRefusal = (reason: string): reason is SetupRefusal =>
  * 2. The Clerk read, outside any transaction ({@link projectClerkUser}); unavailable → `retry`.
  * 3. `setupHousehold`: one transaction that re-checks, consumes the admission and makes the
  *    household. Its words pass through; a `SETUP_REFUSALS` word is reported by its tag.
+ *    `statement_outdated` is not one, and is not reported: it is an old page, which reloads itself.
  */
 export async function setupHouseholdForCaller(input: SetupHousehold): Promise<SetupAnswer> {
   const user = await getCurrentUser();
@@ -164,6 +168,7 @@ export async function setupHouseholdForCaller(input: SetupHousehold): Promise<Se
       verifiedPrimaryEmail: identity.verifiedPrimaryEmail,
       clientId: input.clientId,
       name: input.name,
+      audienceStatement: input.audienceStatement,
     }),
   );
   if (result.ok) return { ok: true, existed: result.existed };

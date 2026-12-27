@@ -138,6 +138,26 @@ goes false the day a scope lands. Do not read the named exceptions below as perm
 - Public/URL/API IDs are **UUIDv7** (non-enumerable → anti-IDOR).
 - **Middleware is NOT the auth boundary** (CVE-2025-29927) — the real checks live in the DAL, on
   every read and write. Keep Next.js patched.
+- **A recent sign-in is one check, `hasRecentSignIn()`** (`apps/web/lib/dal/session.ts`), for acts an
+  old session should not be enough for: inviting an adult, admitting a family, asking for a deletion.
+  No page uses it yet (`JOIN-1`, [plan](../docs/plans/beta1-join.md) J5). It asks Clerk whether a
+  sign-in finished in the last 10 minutes; a caller may ask for less, never more.
+  - **What it proves:** someone completed a sign-in in this browser that recently or, once the session
+    records a second factor, passed that factor, however old the sign-in. It stops an old or stolen
+    session only while that session cannot add a sign-in method or a second factor of its own.
+  - 🔴 **What it does not prove: who is holding the phone.** Google may sign back in with one tap, so
+    an athlete with an adult's unlocked phone can pass it. It is not an authorization either: the
+    caller still checks the session, the role and the household.
+  - **It fails closed.** No session, no keys, a throw, and a missing or malformed age are all "not
+    recent", and so is a session opened by impersonation or by a Clerk Agent Task. Clerk calls this
+    option a public beta, "not recommended for production use"; it is used because a change in how the
+    SDK reads the claim refuses people instead of letting them through. The tests run Clerk's own code
+    on token claims, so an update that changes that fails them.
+  - ⚠️ **Clerk's server writes the age, and no test sees a change there.** Only the runbook's 11-minute
+    check does.
+  - **It rests on Google being the only sign-in method, with no second factor offered.** Checking the
+    claim, and what to do before adding either: [runbooks](../docs/runbooks.md) → "Check the recent
+    sign-in claim".
 - **The test session bypass is an authentication bypass in production code, contained three ways.**
   `E2E_SESSION_BYPASS_USER_ID` makes `getCurrentUser()` (`apps/web/lib/dal/session.ts`) return a
   synthetic principal before Clerk is asked, so the Playwright smoke and `screenshot:ephemeral` can
@@ -169,7 +189,10 @@ goes false the day a scope lands. Do not read the named exceptions below as perm
   ⚠️ **What the pin does not see:** what the Playwright step around that one line does. A workflow
   change to that step is reviewed as a security change.
 
-  4. **Its one other effect: the household athlete cap.** While armed, `householdAthleteCap()`
+  4. **It also makes every sign-in count as recent** (`hasRecentSignIn()`, above), since a test login
+     has no Clerk session to age. The same test pins that `lib/dal/session.ts` reads the bypass
+     exactly three times.
+  5. **Its last effect: the household athlete cap.** While armed, `householdAthleteCap()`
      (`lib/dal/session.ts`) raises the cap `createAthlete` passes to the writer from
      `MAX_HOUSEHOLD_ATHLETES` (25) to `E2E_HOUSEHOLD_ATHLETES` (100), so the e2e household has room
      for retries (`docs/plans/td-e2e-athlete-slots.md`). It rides the containment above, adding no
@@ -317,24 +340,28 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   them. The action re-fetches that config from `main` mid-run, so the job also withholds the review if
   what the CLI loaded differs from what was guarded, including a config file that is new on `main`.
 - **The pinned hooks** (`PINNED_HOOKS`): `guard-main-checkout.mjs`, `guard-process-kill.mjs` (DX-18 1b),
-  `guard-hook-skip.mjs` (2026-11-21) and `session-context.mjs`. Each must exit under
+  `guard-hook-skip.mjs` (2026-11-21), `guard-verifiers.mjs` (2026-12-18) and `session-context.mjs`. Each must exit under
   `CI`/`GITHUB_ACTIONS` before doing anything; the kill and hook-skip guards load the lexer (from
   `guard-main-checkout.mjs`) and the shared wrapper walk (`shell-commands.mjs`) only after that exit,
   by a dynamic `import()`, so no imported code runs in the job. The guards are `PreToolUse` **Bash** hooks, and the
   model job has no shell, so they would not fire there even without the exit. The worst a broken
   kill guard could do outside CI is deny or allow a local `kill`; it reads stdin and writes one JSON
-  decision, with no network, file write or subprocess.
+  decision, with no network, file write or subprocess. `guard-verifiers.mjs` is the exception on
+  both counts: it is also registered for the edit tools, so the model job could start it: its
+  registration's shell test skips it under CI, and it also exits on its first statement, before any
+  import. Outside CI it starts `gh`, `git` and
+  `python3` (the board's `board.py`), each with an argument array and no shell.
 - **Accepted residual:** the pinned action installs the Claude CLI with `curl … | bash` inside the
   step that holds the token, verified only against a checksum from the same host. The action SHA does
   not pin that download. It is the vendor that issued the token, so it is accepted, not mitigated.
   The mitigation, if ever needed, is a secret-free prior step that fetches the binary against a
-  committed sha256 and passes `path_to_claude_code_executable`. The installer also runs in `main`'s
-  Actions cache scope, which `migrate.yml` restores its pnpm cache from in the job that holds
-  `PROD_DATABASE_URL_UNPOOLED` (the chain the `signin-drift.yml` residual below spells out). It
-  runs only while the workflow is active (the `gate` job skips it while dormant). Dropping
-  `cache: pnpm` from `migrate.yml` closes that chain; the pinned binary closes the installer half
-  only if the CLI also does not update itself at run time (unverified at the pinned SHA: check at
-  activation, runbook step 6). A `claude-code-action` bump is its own PR and
+  committed sha256 and passes `path_to_claude_code_executable`; that closes it only if the CLI also
+  does not update itself at run time (unverified at the pinned SHA: check at activation, runbook step
+  6). The installer runs only while the workflow is active (the `gate` job skips it while dormant). It
+  cannot write to the pnpm cache `migrate.yml` restores (the chain the `signin-drift.yml` residual below
+  spells out): the workflow runs only on `issue_comment`, and GitHub
+  [gives that event read-only access](https://docs.github.com/en/actions/reference/workflows-and-actions/dependency-caching)
+  to `main`'s Actions cache unless the workflow or a job sets a writing `cache-mode`. A `claude-code-action` bump is its own PR and
   is re-verified by hand ([runbooks.md](../docs/runbooks.md) → `CLAUDE_CODE_OAUTH_TOKEN`, step 6):
   before merge while the workflow is active; while it is dormant (no secret set), at activation,
   across every pin since the last one read (the runbook's carve-out).
@@ -356,10 +383,17 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   only the string it passes on; the job that consumes it re-checks the shape, that the commit is an
   ancestor of `HEAD` and no more than 36 hours older, or every patch runs. A forger can name the tip
   itself, which also stops the nightly from running every patch (it skips when the tip has already
-  passed). So the bound is the triggers, not the nightly: any change to `packages/db`,
-  `packages/shared`, the dependencies or `.github` still runs every patch on its own push. The worst
-  case: a merge that touches none of those, yet could change a patch's result, is not re-proved on
-  `main` (its pull request's own run is the proof).
+  passed). So the bound is the triggers, not the nightly: a push whose changes since the marker touch
+  `packages/db`, `packages/shared`, the dependencies or `.github` runs every patch (catalog data and
+  inert `.github` files aside). A pull request that touches the database layer also runs the proof
+  before its merge (not a required check, so the shipit is what holds it); one that changes only the rest of
+  `packages/shared`, another package's manifest or tsconfig, or a `.github` file the proof does not
+  run does not ([plan](../docs/plans/dx-18-mutations-on-database-prs.md) D2), so `main`'s run is its
+  only proof, and the migration and the deploy do not wait for it. The worst case: a burst of merges
+  coalesces, the dropped run was that change's, and a forged marker names its commit, so only the
+  nightly proves it; a second forged marker naming the tip stops that too, until the next change that
+  runs every patch.
+  `db:verify` itself still ran on the pull request.
 - Threat model and both panel rounds: [DX-1 plan](../docs/plans/dx-1-claude-review.md).
 
 ## API shape
@@ -425,13 +459,19 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   under 13. The rule since 2026-12-16 is that only adults hold accounts and every athlete is 13 or
   older. Whether that rule is enough is for a legal read, which is pending; this file does not
   claim compliance.
-- **The 13+ statement: decided 2026-12-16, not built yet** (Beta 1 gate 1; the spec's D18 and
-  Delta 10, which replaced the signed consent form). Each adult, at setup or when they join a
-  household, will tick "I'm 18 or older, and everyone I add will be 13 or older", its version and
-  time stored per adult. Until that ships, nothing in the app asks or records it. **The gap:**
-  households created before the tick ships get none, so their adults have no 13+ statement on
-  record (today only the maintainer's own household). Nor does an adult attached by the
-  `household-claim` correction before the in-app join ships; that gap closes with the join screen.
+- **The 13+ statement: decided 2026-12-16; setup writes it since 2026-12-23 (13+ PR 5), but no route
+  mounts setup yet** (Beta 1 gate 1;
+  the spec's D18 and Delta 10, which replaced the signed consent form). An adult who sets up a
+  household ticks "I'm 18 or older, and everyone I add will be 13 or older"; without the tick nothing
+  is made. The version ticked and the time are stored on the adult's membership
+  (`household_members.audience_statement_version` and `audience_statement_at`, migration `0037`), and
+  nothing in the app reads them. Joining a household is not built; it will ask for the same tick. **The
+  gap:** households created before the tick ships
+  get none, so their adults have no 13+ statement on record (today only the maintainer's own
+  household); the `create-household` correction still binds an adult without one, until 13+ PR 5b
+  makes it refuse. Nor does an adult attached by the `household-claim` correction before the in-app
+  join ships; that gap closes with the join screen for every by-hand bind but a restore's: a
+  restored household's owner is bound back by hand and has none on record, for good.
   No signed form exists, and no birthday or age
   is asked: an athlete is only "13–17" or "18 or older". An under-13 athlete the operator learns of
   is erased through the existing erasure path, and the household's admin is told. These are the
@@ -520,7 +560,113 @@ explicit check is a **P0**. The same applies to any mutation moved to `GET`, whi
   runs on its own pushes, with no new
   permission or secret. Whether the build runs is not the PR's to decide: `run_build` comes from the
   base's copy of `changed-scopes.mjs`.
+- **The Server Action check** (`check-server-actions.mjs`,
+  [plan](../docs/plans/dx-21-action-checker.md)) is the fifth checker `verifiers.yml` runs, and the only
+  one that reads the whole tree rather than the diff. It fails when an action could exist where the
+  boundary tests do not look. It reads the **PR's** list (`apps/web/test/server-actions.json`) as data,
+  since `main`'s would be red on every PR that adds a module, so the list and the tests it feeds are
+  verifier paths; the configs they load under are not _(maintainer, 2026-12-22)_. It stops an omission or a shortcut, not a deliberate disguise
+  (a module name assembled at run time), and it says nothing about actions inside a dependency. A
+  Babel config is red wherever it sits: `next build` would apply it and the tests would not.
+  ⚠️ `verifiers` has been enabled since 2026-12-18 and is **not yet a required check**: a change to one of
+  these paths is held by its waiting run, the `verifier-change` label and the maintainer's own merge,
+  and GitHub itself would let it merge.
+- **Enabled under an Actions policy since 2026-12-18; not yet a required check.** GitHub blocks
+  `pull_request_target` on public repositories by default since 2026-12-02, so every `verifiers` run
+  from its merge until then failed before its first job. The maintainer's Actions policy now allows the
+  trigger for exactly `verifiers.yml` and `verifier-label.yml`, and `verifiers` runs; on a verifier change it
+  waits on the `verifier-change` environment. It joins "Protect Main" only after its five probes have run; until
+  then the only required diff gate is `quality`, which runs the PR's own copy of each checker. The
+  next two bullets say what each does.
+- **The PR diff checkers also run from `main`'s copy** (`verifiers.yml`,
+  [plan](../docs/plans/dx-verifier-integrity.md)). The feature-guide, catalog, status and
+  hold-the-bar checks in `quality` run as the PR wrote them; `verifiers.yml` runs `main`'s copy of
+  each against the PR's tree, read as data, so a PR that edits a checker no longer grades itself. A PR
+  that touches a path in `.github/verifier-paths` (every workflow, guard and hook; not the package
+  manifests, whose commands are pinned: the "commands" bullet below), or carries a skip label, waits on the `verifier-change` environment for the
+  maintainer's approval; the run re-reads the head and labels after it, and fails on a moved head.
+  - **Why its `pull_request_target` is safe, and what it must never gain:** it runs no file from the
+    PR (no checkout of the PR, no install, no `pnpm`/`npx`, no setup-node), holds no secret and only
+    read permissions, writes no cache or artifact, puts no `${{ }}` in a `run:` line, and prints
+    every line from the PR (git's own messages about its paths included) inside a random
+    stop-commands window. Git reads the PR's tree with no system or user config, symlinks checked
+    out as text, and attributes from the base, set before the checkout (`verifier-lib.sh`).
+    `run-base-verifiers.test.sh` holds the workflow to an allowlist of keys and expression lines,
+    checks that main's five checkers (and what they import) start only `git` and load only Node
+    built-ins and their own files, and that the scripts run only main's copy. The workflow, the
+    scripts and the checkers are all verifier paths.
+  - **Accepted residuals.** It is an integrity check for an agent acting in good faith, not a
+    boundary against the account it acts as: every agent acts through the maintainer's GitHub
+    account, which can approve `verifier-change` and holds "Protect Main"'s admin bypass
+    (`bypass_mode: always`), kept until the agents move to their own GitHub identity
+    _(maintainer, 2026-12-17)_. Unverified until the probes in the plan run: whether a
+    same-named `verifiers` job from a PR's own new workflow satisfies the required check, and that a
+    cancelled run leaves `verifiers` waiting rather than skipped. `pull_request_target` can restore from
+    `main`'s Actions cache but not save to it, unless the workflow sets a writing `cache-mode`, so it
+    does not feed the `migrate.yml` cache chain above; this workflow saves and restores no cache, and
+    the lint refuses both a cache step and `cache-mode`. Also unverified: whether a
+    `verifiers` check run or commit status a PR's own workflow creates through the API
+    (`checks: write`, `statuses: write`) satisfies the required check. Concurrency group names
+    cannot be reserved, so any workflow can join `verifiers-<n>` and cancel its run: a denial of
+    service, never a pass, if probe 3 holds.
+- **A verifier change is labelled by CI, and a local hook keeps agents from merging or
+  approving it** ([plan](../docs/plans/dx-verifier-label-and-hook.md)). The hook does not need either
+  workflow: it reads the PR's changed files itself, so an unlabelled verifier PR is still refused.
+  - `verifier-label.yml` is the second `pull_request_target` workflow, and the one with a **write
+    token** (`pull-requests: write`): it adds `verifier-change` to a PR whose changed files match
+    `main`'s path list. It checks out only `main`, reads the PR only through the API (file names, as
+    data, matched by `main`'s `verifier-paths.mjs`), and runs one fixed POST whose inputs are a
+    digit-checked number and a literal; no secret, cache, artifact, install or setup step.
+    `verifier-label.test.sh` lints it as an allowlist, and both files are verifier paths. A pull request
+    whose file list reaches the API's maximum of 3000 is labelled whatever it lists; the hook
+    applies the same rule.
+  - Every job in the two workflows stops after 10 minutes (`timeout-minutes`, held by both lints), and a
+    job cut off is never a pass ([plan](../docs/plans/dx-verifier-policy-followups.md)).
+    `run-base-verifiers.test.sh` also fails when any other workflow mentions `pull_request_target`. That
+    catches an omission, not a hostile change: it runs in `quality` as the PR wrote it.
+  - `.claude/hooks/guard-verifiers.mjs` denies an agent session's merge of a verifier PR without the
+    maintainer's recorded approval (and unless it is pinned to the head the hook reads), its review approval, the `verifier-change`
+    environment's approval, and the spellings its self-test lists of the calls that would undo the gate (the ruleset, branch
+    protection, environments, the two workflows and their runs, the label, writes that move `main`).
+  - **Accepted residuals.** The hook is best-effort, not a boundary: a script run by name, `curl`
+    with `gh auth token`, `node -e`, an existing `gh` alias or a session started outside this project
+    gets past it, as do calls it does not read: a default-branch change, label or environment changes
+    through calls not on its list, a command its parser cannot follow (diff review DS4–DS6, C5, C6, C8;
+    tech-debt rows). Its integrity check against `origin/main` catches a stale copy, not tampering: an
+    agent can edit the main checkout's hook or move its local `origin/main` (plan review R1). A branch's own
+    `.claude/settings.json`, or a local or user settings file, can drop the hook (plan review R2, S6; a tech-debt
+    row). The one allow path is the board's approval record (`board.py pr <n> approved`), which any
+    agent can write (plan review S1) and which names no head, so an approval outlives a later push. The
+    boundary for all of them is the agents' own GitHub identity _(the maintainer's call, not built)_.
+- **The commands CI runs from the package manifests are pinned** (`check-gate-commands.mjs`,
+  [plan](../docs/plans/dx-narrow-verifier-list.md)). The manifests are not verifier paths, so a dependency
+  update waits for nobody _(maintainer, 2026-12-22)_. The guard compares their scripts, workspace names,
+  pnpm version and install-script list with `gate-commands.json`, which is a verifier path, and refuses
+  any manifest key or workspace-file line it does not know, the config files pnpm and npm obey, and a
+  committed `node_modules`. `quality` runs it directly after the checkout.
+  - **Accepted residuals.** A swapped dependency (an alias, an override, a lockfile edit) can replace the
+    program a pinned command starts _(maintainer, 2026-12-22)_. `dependabot.yml`, the diagram check's
+    lockfile and the test, TypeScript, Next and Vercel configs are held by review alone; a changed
+    `vitest.config.*` can pass the whole suite. `quality` runs
+    the PR's own copy, so a diff to the guard, its pin or its step waits as a verifier change. The two migration workflows, and the CI jobs other than `quality`, do not run it.
 - **Committed Claude Code settings** (`.claude/settings.json`): stricter than "only hooks that no-op
   under CI". The file is **hash-pinned**, so ANY change, even a CI-no-op hook, fails the review
   workflow until the pin is re-read and updated. See "CI / Actions secrets" above; it is the one
   statement of the rule.
+- **Mermaid's ~150 packages run in two places**: CI's `pr-mermaid` job, which holds no secret, and,
+  through `.github/scripts/gh-post.mjs` ([plan](../docs/plans/dx-outbound-text-check.md)), a person's
+  own machine, beside `gh`'s token, env files and the private-term list. There the checker is started
+  under `node --permission`, able to read its own folder only, with `PATH` as its whole environment, a
+  30-second limit and the text on stdin; writing, child processes and workers are denied, and
+  `check-mermaid.test.sh` proves it on CI's Node. Nothing installs these packages but that job and one
+  command in the main checkout, from their own lockfile, with no install scripts. That folder's scripts and
+  workspace file are pinned (`gate-commands.json`); its lockfile is not a verifier path. Run by hand instead
+  (`pnpm … check`, for a tracked diagram: `docs/lessons.md`), the checker is **not** confined.
+  - **Accepted residual:** Node's documentation offers its permission model as a limit on trusted code,
+    not as protection from malicious code, so this narrows what a bad package can reach and is not a
+    sandbox. A package there can still read the account name, the hostname and the network interfaces,
+    and signal the same user's other processes; a Node process that gets `SIGUSR1` opens its debugger
+    on a local port. Node 26 denies the network, so it stops there. Node 22 to 24 do not: on those a
+    package could send out that and the text it was given (which has passed the term scan and is about
+    to be public), reach local services, and through that debugger run code outside the limits. Post
+    from Node 26.

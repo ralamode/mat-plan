@@ -1,0 +1,11 @@
+diff --git a/packages/db/migrations/0036_beta1_g1_1c_workout_moves.sql b/packages/db/migrations/0036_beta1_g1_1c_workout_moves.sql
+--- a/packages/db/migrations/0036_beta1_g1_1c_workout_moves.sql
++++ b/packages/db/migrations/0036_beta1_g1_1c_workout_moves.sql
+@@ -53,6 +53,7 @@ CREATE TABLE "workout_moves" (
+ 	CONSTRAINT "workout_moves_days_differ_check" CHECK ("workout_moves"."from_day" <> "workout_moves"."to_day"),
+ 	CONSTRAINT "workout_moves_superseded_pair_check" CHECK (("workout_moves"."superseded_at" IS NULL) = ("workout_moves"."superseded_by_change_id" IS NULL)),
+ 	CONSTRAINT "workout_moves_cleared_pair_check" CHECK (("workout_moves"."cleared_at" IS NULL) = ("workout_moves"."cleared_by_client_id" IS NULL)),
++	CONSTRAINT "workout_moves_one_marker_check" CHECK ("workout_moves"."superseded_at" IS NULL OR "workout_moves"."cleared_at" IS NULL),
+ 	CONSTRAINT "workout_moves_cleared_is_bare_check" CHECK ("workout_moves"."cleared_at" IS NULL OR ("workout_moves"."reason" IS NULL AND "workout_moves"."moved_by" IS NULL))
+ );
+ --> statement-breakpoint

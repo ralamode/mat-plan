@@ -5,6 +5,8 @@ owns:
   - packages/db/src/queries/day/
   - packages/db/scripts/verify/day.ts
   - packages/db/scripts/verify/day-plan.ts
+  # Beta 1 G1 chunk 2w 2w5: a world's moves and weekday periods as rows, for both pages' proofs.
+  - packages/db/scripts/verify/move-facts.ts
   # Beta 1 chunk 0 PR 11: the day's DAL, its row actions and the reads test, from day-page.md (F16).
   # Chunk 2w's writers change them, and those are the contract owner's PRs, not lane L's.
   - apps/web/lib/dal/day/
@@ -67,6 +69,7 @@ writer's sequence diagram is [architecture.md §2i](../architecture.md), the day
 | `packages/db/src/queries/day/index.ts`                      | The directory's exports. **The package index re-exports only `prescriptionLiveIn` (a public-id read), and `resolveDayPlan` and `ResolvedDayPlan`, by name (E7)**, never `export *`: the other functions take internal ids the caller must already have proved owned.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `packages/db/scripts/verify/day.ts`                         | The lane's `db:verify` proofs: 11b's, then 11c-i's (`verifyAmend`), then Beta 1 G1 chunk 2a's (`verifyStoredOrigins`, invariant 35), then 14a's (`verifyExport`), then `verifyDayPlan`. Its header lists what each step owes. The end-of-proof sweep reads lane A's (f), (g), mismatched-pair, session-type and day-role detectors, and runbook pre-flight (i) (`entriesInAnotherProfilesSession`, shared with `./day-plan.ts`).                                                                                                                                                                                                                                                                                                                                                          |
 | `packages/db/scripts/verify/day-plan.ts`                    | 12a's proofs (12a-i's fixtures and rules; 12a-ii's replays, `verifyReplays`, and the rules only a replay reaches, `verifyReplayRules`: R2's two halves, the closed-day heading, R4's own-item, key and lowest-set text, one movement twice; mutations 255–259 and 340), and 12b's `prescriptionLiveIn` proof (the end of `verifyRules`): the fixture seeder (direct inserts in reverse order, entries through `logRow` in descending `n`, rising hand-written `created_at`), the exact-id comparison and round trip, and the rules no fixture reaches (ownership (f)/(g)/(h), E2, PREVIOUS, hidden rows, E6, R7, look-ahead, E4).                                                                                                                                                         |
+| `packages/db/scripts/verify/move-facts.ts`                  | `seedWeekdays`, `seedMoves`: a G1 fixture world's weekday periods and moves by direct insert (no writer makes either yet), for this lane's proofs and `verify/program.ts`'s (invariant 37).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `packages/db/scripts/verify/fixture-groups.ts`              | The fixture lists the proofs share: `FIXED_WORLD_FIXTURES`, `ARCHIVE_ONLY_FIXTURES` and 12a-ii's `REPLAY_FIXTURES`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `apps/web/lib/dal/day/day.ts`                               | `getDayPlan` (lane E's resolver, handed `CATALOG_LIBRARY` (the library in effect) for the coach label (C32), plus `athletes`, the household's live athletes) and the four row writes, each through `rowScope`'s one scope resolve with `today` as an argument, inside the shared `quietDbErrors`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `apps/web/lib/dal/day/row-scope.ts`                         | `rowScope` (PERF-3 2a): a row write's one household resolve and the athlete it names in it (`isLiveProfile`), else `null` and one `resolve_profile` report; `row-scope.test.ts` over the recording pool.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -75,7 +78,9 @@ writer's sequence diagram is [architecture.md §2i](../architecture.md), the day
 | `apps/web/app/p/[profileId]/row-actions.registry.ts`        | Each action's refusal set and scope, read by the boundary matrices: `household` for all five since PERF-3 2a: the day DAL checks the row writes' athlete, lane P's writer Program order's.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `apps/web/app/p/[profileId]/row-actions.test.ts`            | The inherited matrices under `ROW_WRITE_RATE_LIMIT` (Program order under the default; each action with a `scopeMiss`), then what they cannot say: `bad_value` before any read, today from the action, answers field by field, a success calls `refresh()` and never `revalidatePath` (PERF-3), refusals passed through unrevalidated; for Program order, `invalid` before the DAL (51 ids among them), another household's athlete id answered as no session, for Program order and (since PERF-3 2a) each row write.                                                                                                                                                                                                                                                                     |
 | `apps/web/app/p/[profileId]/row-actions.statements.test.ts` | PERF-3 2a: the four row actions run for real over `lib/dal/recording-db.ts` (lane E's writers stubbed): per write 1 membership lookup, 2 `auth()` calls and 2 statements before the writer (3 for a ✓); an athlete outside the household is `not_found` with no writer call and its miss reported.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `apps/web/app/p/[profileId]/day-page.reads.test.ts`         | PERF-3 PR 4: the real page, DAL and resolver over a gated pool, answered one round trip at a time: the 20 statements of a render (a program, a logged set, a Previous; chunk 2b's held slots the 20th), in 10 round trips (18 before), at most 4 in flight; a future day that falls back reads its records once, for today; a weigh-in logged on the day reads the one before it in the same rounds (R4). React's `cache()` is modelled per render.                                                                                                                                                                                                                                                                                                                                       |
+| `apps/web/app/p/[profileId]/day-page.reads.test.ts`         | PERF-3 PR 4: the real page, DAL and resolver over a gated pool, answered one round trip at a time: the 20 statements of a render (a program, a logged set, a Previous; chunk 2b's held slots the 20th), in 10 round trips (18 before), at most 4 in flight; a future day that falls back reads its records once, for today; a weigh-in logged on the day reads the one before it in the same rounds (R4), and what that read hands the bodyweight section (`last` only on a writable day with nothing logged; `prior` only with a weigh-in logged, `{ weighIn: null }` only when the read found none), read off the returned tree over the four logged × writable cases. React's `cache()` is modelled per render.                                                                        |
+
+Since `DX-21` PR 1 the matrices in `row-actions.test.ts` also run the bad-body and replay rows: each binding names one broken key and its whole refusal (`invalid`), and lists its writers with their replay answers (`writer(fn, answer)`). The rows and the pinned lists: [write-path.md](./write-path.md) invariant 1.
 
 ## Invariants
 
@@ -167,6 +172,14 @@ IS NULL OR scoped_prescription.id IS NOT NULL)`. A foreign pointer (runbook (f),
 18. **E6 — superset placement**: a group sits at its first member's `idx`; members by
     `(superset_order, idx)`; `superset.order` is the place in the group; a rest only for a shown group
     of two or more, off its last member. Mutations 232, 244, 249.
+
+    **A removed item is named by `shownItemName`** (`queries/shown-item-name.ts`, `MOV-1`): the
+    group's own item by its current name, so a rename reaches past days; a library movement by the name
+    it was logged with (mutation 1048). The day page's own entries read (`lib/dal/entries.ts`) follows
+    the same rule since 8.6, so an earlier log shows the current name too. A card still in its workout always showed the current name.
+    `ownName` is set only for a row this household owns; another household's movement never gets this
+    far (E2).
+
 19. **E7 — exports**: `resolveDayPlan`, its type and `prescriptionLiveIn` (which takes a public id), by name only.
     **C21 — ids only for what is live**: a logged workout under a hidden program or a hidden workout
     shows like one that left the week, but built from its entries alone (no description, every item a
@@ -230,7 +243,7 @@ IS NULL OR scoped_prescription.id IS NOT NULL)`. A foreign pointer (runbook (f),
 ```mermaid
 flowchart LR
   IN["scope · profile · day · today"] --> PRO["isLiveProfile → else null"]
-  PRO --> ASG["dayAssignments (E1 live)"] --> SLOT["weekSlotsOn"] --> RX["live prescriptions → prescriptionTerms (E5)"]
+  PRO --> ASG["dayAssignments (E1 live)"] --> SLOT["weekSlotsOn, scheduleFacts (moves)"] --> RX["live prescriptions → prescriptionTerms (E5)"]
   PRO --> LOG["programRowOf ∧ movement (E4) ∧ live (E3) ⟕ scoped workout / prescription (E1)"] --> VAL["readStoredRows (values + origins)"]
   PRO -->|"writable only"| HELD["heldEntriesOnDay (un-ticked slots)"] --> VAL
   LOG -->|"live workouts that left the week"| RX
@@ -273,10 +286,13 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
     entries' values and origins (`readStoredRows`, one statement for both) run beside them; PREVIOUS waits for all of it (it needs the
     movements' tracking types). Every statement is the one it was, with the same arguments: 11
     round trips in a row become 8 on a day with all of them; the held slots add one statement and
-    no round trip (20 statements in 10 rounds on the reads test's page). A held-only day (un-ticked
+    no round trip, and so do the schedule facts (21 statements in 10 rounds on the reads test's page; a
+    future day that falls back takes 13, one of them the facts'; a day with a workout moved in takes one
+    more, for that workout's row, `movedInSlots`). A held-only day (un-ticked
     sets, nothing logged) adds the held read and the two value reads, which would otherwise not run.
     On the app's pool each read takes its own connection, and the resolver holds at most **3** at
-    once on a writable day (assignments, logged rows, held slots), 2 on any other (the page's count
+    once: the week's slots, the schedule facts and the stored values, and before them, on a writable
+    day, the assignments, logged rows and held slots (the page's count
     and the pool ceiling: `day-page.md` invariant 8). 🔴 So in the app `exec` must be a **pool**: on one
     node-postgres client or transaction, pg 8 queues the overlapping queries with a deprecation
     warning and pg 9 drops that (the docblock on `resolveDayPlan`; no type or runtime guard, since
@@ -325,7 +341,9 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
     `entries.movement_name`. `logRow` passes `rowItem` `lockMovement: 'key share'`, so step 6's read
     takes the lock in the same statement: a ✓ already past step 6 commits first and is renamed with
     the rest, and a later one waits and reads the new name (READ COMMITTED re-reads the row after the
-    wait). So no ✓ can write the old name after a rename commits. Only the locked call's type returns
+    wait). So no ✓ can write the old name after a rename commits. The app's own rename
+    (`renameHouseholdMovement`, [write-path.md](./write-path.md)) takes the same `FOR UPDATE` and
+    rewrites no log. Only the locked call's type returns
     `movement.name` (`rowItem`'s overloads).
     - **The order:** movement, then the revive's entry lock, the rename's order. `amendRow` locks its
       entry at step 2, before `rowItem`, so it must never pass the option: against a rename it would
@@ -360,10 +378,19 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
       kept from it stays NULL (`unknown`, the truth).
     - **Stored by the set helpers** (`session-rows.ts`), whose `origins` argument is required (`null`
       stores none); `unknown` is a NULL column, and `no_copy` stays NULL (G1b). The fixtures pass `null`.
-    - **Not yet:** the copy from the set before (`rowCopy`, chunk 2c), and `entries.amended` with
-      the `applied: false` replay (2w, owed line P79). The day's read of both is invariant 36.
-    - **The proof:** `verifyStoredOrigins`, ten vectors read from the columns. Mutations 705 (the
-      insert drops the origins), 706 (every number `typed`), 707 (Change keeps every stored origin)
+    - **Empty reps copy the set before** (chunk 2c; spec L2, L4): `copySource` hands the prescription's
+      live earlier sets, in the athlete's own session of the workout, to the shared `rowCopy`, which
+      picks the nearest and gives way to the prescription's reps when equal. **Read before the fill**,
+      so a target with no number (`8-12`) is filled by the copy instead of refused, and before the
+      first write, so the session is looked up, never made. The same copy goes to **both** fills, step
+      10's and the held row's: without it the second would name a copied number `prescribed`. Reps
+      only, **never a load**. It takes no lock: two phones at once may read the earlier set as it was just before the other's write, so at worst the ✓ stores its old reps, or a farther earlier set's (`copied` from it), or the prescription's as `prescribed`, or answers `bad_value` where the prescription gives none. A
+      replay answers at step 3, so nothing is refilled (RG20). The live page passes `copiesReps`, so
+      the field shows what the ✓ will store (day-page.md invariant 32): change the two together.
+    - **Not yet:** `entries.amended` with the `applied: false` replay (2w, owed line P79). The day's
+      read of origins is invariant 36.
+    - **The proof:** `verifyStoredOrigins`, twenty vectors read from the columns. Mutations 714 (the
+      ✓ ignores the copy), 719 (a revive forgets it), 705 (the insert drops the origins), 706 (every number `typed`), 707 (Change keeps every stored origin)
       708 (a cleared row counts as held) and 709 (Change drops a quantity's origin).
 36. **The day's read hands back each number's origin, and what an un-ticked set held** (Beta 1 G1
     chunk 2b; [plan](../plans/beta1-g1-chunk-2-thin-slice.md) D7, D8; spec K5, L5).
@@ -382,6 +409,22 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
       read drops the origins), 711 (the read's slot loses its athlete conjunct), 712 (a cleared row
       is held) and 713 (the read takes the oldest hide).
       The case table's `untick-reload-retick`, RG08 and RG11 run both runners.
+
+37. **A moved workout is on its new day and off the old one** (Beta 1 G1 chunk 2w 2w5; spec P4). The
+    anchor reads the athlete's schedule facts (`scheduleFacts`, `queries/program/schedule-facts.ts`,
+    [program-writers.md](./program-writers.md) invariant 28) beside the week's slots, and the
+    contract's `scheduleKeys` answers `moved`, `movedAway`, `canMoveBack` and `occurrences` from them.
+    - **The week's slots stay the list of what is due at home**, because the ✓ still checks them
+      (`isScheduledOn`): the page never lists by one rule what the writer takes by another. A
+      workout moved away is taken off that list; a moved-in one follows its program's slots, in
+      `occurrencesOn`'s order, under its own slot's label on that weekday or none.
+    - `movedAway` is on every day (`[]` for none); `occurrences` only from yesterday to the end of
+      the look-ahead, where a card can open Move day.
+    - `canMoveBack` and `occurrences` are judged against **today**, never the open day.
+    - ⚠️ **The ✓ does not know of moves yet**: `workout_moves` has no writer, and 2w6 brings the
+      writer and the move-aware ✓ together. Until then a planted move is listed and its ✓ refused.
+    - `db:verify`: `verifyMoves` (every pending day fixture, less extras) and `verifyMoveRules`.
+      Mutations 966 to 976 and 978 to 982.
 
 ## Fake parity
 
@@ -406,9 +449,9 @@ same way, except:
   first, else the slot's prescribed unit. `DayItem.unit` calls it through `prescriptionTerms` for a
   live prescription (a removed one takes the unit its entry was stored in), so a row's placeholder
   and its ✓ agree.
-- ⚠️ **Four rules the fake keeps that the writer did not have** (chunk 0 PR 13, P78–P80; the
-  chunk 2 thin slice and 2w's writer take them, and `packages/shared/src/program/owed.test.ts` names
-  each):
+- ⚠️ **Four rules the fake had before the writer** (chunk 0 PR 13, P78–P80; the chunk 2 thin slice
+  brought the first three to the live app, and 2w's writer takes the last, which
+  `packages/shared/src/program/owed.test.ts` names):
   - **Value origins** come from one rule, `rowOrigins` / `fillRowWithOrigins`
     (`packages/shared/src/program/value-origins.ts`): a number the client sent is `typed`, one
     filled from the prescription `prescribed`, except that over an un-ticked set a number sent
@@ -417,9 +460,8 @@ same way, except:
     (invariant 35). `last` comes only from a fixture in the fake.
   - **The copy forward** (chunk 3a's R1, spec L2 and L4): an empty reps field on the fake's ✓
     takes the nearest logged earlier set's reps, `copied` with that set, unless they equal the
-    prescription's (`rowCopy`, then `fillRowWithOrigins`). The live writer stores the
-    prescription's reps, `prescribed`, so this is a gap in stored VALUES, not only origins, until
-    chunk 2c passes `rowCopy` (owed line P80, the equal case included).
+    prescription's (`rowCopy`, then `fillRowWithOrigins`). Since chunk 2c the live ✓ does the same,
+    by the same two helpers (invariant 35), so this is no longer a difference.
   - **An un-tick** leaves the day plan's row for a prescribed set with `unticked` set (the row
     DTO's field; the action itself answers `hiddenAt`). The fake drops the row of an added or
     removed-prescription set, and the item with its last row; a re-tick puts the item back at its

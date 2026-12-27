@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/erasure/preflight.ts b/packages/db/src/erasure/preflight.ts
+index bdf18e28..765e3042 100644
+--- a/packages/db/src/erasure/preflight.ts
++++ b/packages/db/src/erasure/preflight.ts
+@@ -258,7 +258,7 @@ export async function householdPreflights(
+     f: await countOf(exec, sessionsOnForeign(blocks)),
+     g: await countOf(exec, entriesOnForeign(blocks)),
+     h: await countOf(exec, assignmentsAcross(eitherSide)),
+-    j: await countOf(exec, movesRecordedAcross(householdIdsOf(schema.householdMembers, scope))),
++    j: await countOf(exec, movesRecordedAcross(() => sql`false`)),
+   };
+ }
+ 

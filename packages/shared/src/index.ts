@@ -41,6 +41,8 @@ export * from './bodyweight';
 // schemas are the `/program/writes` subpath; their types come through `./program`.
 export * from './soft-notes';
 export * from './setup-shapes';
+// Beta 1 13+ PR 3 (a13m): the adult's 13+ statement, its versions and wording.
+export * from './audience-statement';
 export * from './practice-shapes';
 export * from './clear-day-shapes';
 export * from './strength';
@@ -51,3 +53,5 @@ export * from './programming';
 // FAM-1 chunk 0a: the contract the program builder and the day page are built against (the shapes and
 // the actions interfaces). Its prescribed-text renderer and its fixtures are subpaths, not this barrel.
 export * from './program';
+// MOV-1 (Beta 1 G1b PR 8.5): the words a rename answers with. Its schemas are `/program/writes`.
+export * from './movement-rename-words';

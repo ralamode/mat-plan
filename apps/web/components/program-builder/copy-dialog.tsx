@@ -15,7 +15,7 @@ import {
   type Weekday,
 } from '@mat-plan/shared';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState, type RefObject } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 
 import { Announcer } from '@/components/ui/announcer';
 import { Sheet } from '@/components/ui/sheet';
@@ -44,7 +44,7 @@ import { FieldLabel } from '@/components/ui/field-label';
 import { NameField } from '@/components/ui/name-field';
 import { workoutPath } from '@/lib/program-routes';
 import { focusField, useAttempt } from '@/components/ui/use-attempt';
-import { DaysFieldset, SlotLabelField } from './week-editor/days-label-fields';
+import { DaysFieldset, firstOpenDay, SlotLabelField } from './week-editor/days-label-fields';
 
 const SHEET_ID = 'copy-workout';
 const FORM_ID = 'copy-workout-form';
@@ -102,6 +102,10 @@ export function CopyWorkout({
   const [nameError, setNameError] = useState<string | null>(null);
   // The other program that refused this copy's name: the Name field shows for it from then on.
   const [refusedIn, setRefusedIn] = useState<string | null>(null);
+  // The field the server's last refusal is about; the effect below focuses it after the render that
+  // adds the Name field or enables To again (a frame callback could run first, and focus nothing).
+  // A new object for each refusal, so the same one twice moves focus twice.
+  const [refusedField, setRefusedField] = useState<{ id: string } | null>(null);
   const [message, setMessage] = useState('');
   // A `limit_reached` is said on To (the program, or a day of it, is full), as well as in the footer.
   const [toRefused, setToRefused] = useState(false);
@@ -116,6 +120,12 @@ export function CopyWorkout({
   const ids = useId();
   const messageId = `${ids}-message`;
   const peopleId = `${ids}-people`;
+  const labelId = `${ids}-label`;
+  const daysRef = useRef<HTMLFieldSetElement>(null);
+
+  useEffect(() => {
+    if (refusedField) focusField(document.getElementById(refusedField.id));
+  }, [refusedField]);
 
   /** The label for a program: this program's slot label, or none (another program's slots differ). */
   const prefillFor = (programId: string) =>
@@ -198,7 +208,7 @@ export function CopyWorkout({
     }
   }
 
-  async function copy() {
+  async function copy(submitter: HTMLElement | null) {
     if (!workout || pending) return;
     if (!target) {
       setMessage(COPY_COPY.chooseFirst);
@@ -218,14 +228,19 @@ export function CopyWorkout({
     const parsed = slotLabelSchema.safeParse(days.size ? label : '');
     if (!parsed.success) {
       setLabelError(WEEK_COPY.labelInvalid);
-      return focusField(document.getElementById(`${ids}-label`));
+      return focusField(document.getElementById(labelId));
     }
     // A day of this program that filled while the dialog was open is not sent.
     const weekdays = MONDAY_FIRST.filter((d) => days.has(d) && !full.has(d));
     const skipped = MONDAY_FIRST.filter((d) => days.has(d) && full.has(d));
     const mine = begin();
+    // To is disabled while this is sent, and would drop the focus it still has where a tap does not
+    // focus a button (Safari).
+    if (document.activeElement?.id === TO_ID) submitter?.focus();
     setPending(true);
     setMessage('');
+    // Cleared, so the same refusal again is a new alert and is heard again.
+    setNameError(null);
     setToRefused(false);
     const result = await attempt({
       clientId,
@@ -249,14 +264,14 @@ export function CopyWorkout({
           }),
         );
         setToRefused(true);
-        requestAnimationFrame(() => focusField(document.getElementById(TO_ID)));
+        setRefusedField({ id: TO_ID });
         return;
       }
       if (result.reason === PROGRAM_REFUSAL.name_taken) {
         // The field shows, prefilled, with what was refused said on it; Copy is pressed again.
         if (!same) setRefusedIn(target.programPublicId);
         setNameError(same ? copyTakenText(copyAs) : copyTakenElsewhereText(target.name, copyAs));
-        requestAnimationFrame(() => focusField(document.getElementById(NAME_ID)));
+        setRefusedField({ id: NAME_ID });
         return;
       }
       said.current = { text: COPY_COPY.stale, focus: null };
@@ -271,6 +286,24 @@ export function CopyWorkout({
       focus: same ? workoutPath(program.programPublicId, result.workoutPublicId) : null,
     };
     onClose();
+  }
+
+  /**
+   * Enter copies only from the label, the last field: a copy can't be deleted in the app (maintainer,
+   * 2026-12-23). In Name it moves to the first day that can be picked, or to the first day when all
+   * are full. On To and on a day it does nothing: browsers submit a form from those too, so a second
+   * or a held Enter after Name would make the copy.
+   */
+  function onEnter(event: KeyboardEvent<HTMLFormElement>) {
+    const field = event.target as HTMLElement;
+    if (event.key !== 'Enter' || !['INPUT', 'SELECT'].includes(field.tagName)) return;
+    if (field.id === labelId) return;
+    event.preventDefault();
+    // An Enter that ends an input method's composition is not a "next" (Safari's reads as key 229).
+    const composing = event.nativeEvent.isComposing || event.keyCode === 229;
+    // Nor is there a next field while a copy is sent: the days are locked.
+    if (field.id !== NAME_ID || event.repeat || composing || pending) return;
+    focusField(firstOpenDay(daysRef.current));
   }
 
   const close = () => {
@@ -309,9 +342,10 @@ export function CopyWorkout({
       <form
         id={FORM_ID}
         className="flex flex-col gap-4"
+        onKeyDown={onEnter}
         onSubmit={(event) => {
           event.preventDefault();
-          void copy();
+          void copy((event.nativeEvent as SubmitEvent).submitter);
         }}
       >
         <div className="flex flex-col gap-1">
@@ -320,12 +354,15 @@ export function CopyWorkout({
             id={TO_ID}
             value={to}
             onChange={(event) => choose(event.target.value)}
+            // The answer is about the copy that was sent, so every field below is locked with this
+            // one. Not `aria-disabled` here: a phone would still open the list.
+            disabled={pending}
             aria-invalid={toRefused || undefined}
             aria-describedby={
               [target ? peopleId : null, toRefused ? messageId : null].filter(Boolean).join(' ') ||
               undefined
             }
-            className={`${INPUT_CLASS} w-full min-w-0`}
+            className={`${INPUT_CLASS} w-full min-w-0 disabled:opacity-60`}
           >
             <option value="" disabled>
               {COPY_COPY.chooseProgram}
@@ -352,6 +389,8 @@ export function CopyWorkout({
             label={COPY_COPY.name}
             value={name}
             max={WORKOUT_NAME_MAX}
+            enterKeyHint="next"
+            readOnly={pending}
             onChange={(next) => {
               setName(next);
               setNameError(null);
@@ -362,8 +401,10 @@ export function CopyWorkout({
         ) : null}
         <DaysFieldset
           idPrefix={ids}
+          fieldsetRef={daysRef}
           days={days}
           full={full}
+          locked={pending}
           onDays={(next) => {
             setDays(next);
             setMessage('');
@@ -389,7 +430,7 @@ export function CopyWorkout({
         />
         {days.size ? (
           <SlotLabelField
-            id={`${ids}-label`}
+            id={labelId}
             label={label}
             onLabel={(next) => {
               setLabel(next);
@@ -398,12 +439,15 @@ export function CopyWorkout({
             }}
             error={labelError}
             hint={COPY_COPY.labelHint}
+            locked={pending}
           />
         ) : null}
         <div className="text-muted-foreground flex flex-col gap-2 text-sm">
           <p>{COPY_COPY.separate}</p>
           <p>{COPY_COPY.permanent}</p>
-          {target && !same && putOnWired ? <p>{putOnInsteadText(program.name)}</p> : null}
+          {target && !same && putOnWired ? (
+            <p className={NAME_WRAP_CLASS}>{putOnInsteadText(program.name)}</p>
+          ) : null}
         </div>
       </form>
     </Sheet>

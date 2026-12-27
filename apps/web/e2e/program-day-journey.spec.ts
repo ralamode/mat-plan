@@ -1,4 +1,4 @@
-import { PROFILE_KIND, PROFILE_KIND_LABELS, TRACKING_TYPE } from '@mat-plan/shared';
+import { PROFILE_KIND, PROFILE_KIND_STANDALONE_LABELS, TRACKING_TYPE } from '@mat-plan/shared';
 import { familyProgram, todayTwoPrograms } from '@mat-plan/shared/program/fixtures';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -71,7 +71,7 @@ const programsLink = (page: Page, athlete: string) =>
 const homeTile = (page: Page, athlete: string) =>
   page
     .getByRole('list', { name: SETTINGS_COPY.athletes })
-    .getByRole('link', { name: `${athlete} ${PROFILE_KIND_LABELS.kid}`, exact: true });
+    .getByRole('link', { name: `${athlete} ${PROFILE_KIND_STANDALONE_LABELS.kid}`, exact: true });
 
 /** This run's athletes, archived after each test so the picker does not fill with them. */
 const added: string[] = [];

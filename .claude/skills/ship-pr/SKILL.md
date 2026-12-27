@@ -43,7 +43,7 @@ machine-wide; anything heavy that is not on that list's run-locally side goes to
 gate.
 
 ```bash
-pnpm verify              # optional: CI runs all of it, the mutation shards included (DX-18)
+pnpm verify              # optional: CI runs all of it; the mutation shards on a database PR, else on main (DX-18)
 pnpm guides:check        # feature guide touched with every owned file it covers (a stacked PR compares with its base branch, as CI does)
 node .github/scripts/hold-the-bar.mjs   # the diff did not quietly lower the bar (CI runs it too)
 ```
@@ -165,7 +165,7 @@ endpoints), Test configuration, Screenshots, Diagram. Rules:
 - **Mermaid** for any schema, flow or model change: an ERD or flowchart that matches
   `docs/architecture.md`. The `pr-mermaid` check parses it on every description edit; the
   traps are in `docs/lessons.md` → Mermaid. A `fill` comes with a `color` (at least 4.5:1): the
-  check does not catch a missing one, so grep the body for `fill:` before posting.
+  check fails on a missing or a low-contrast one.
 - **Mermaid progress chart** on a milestone PR, copied from the milestone file with this step marked
   (above). The two diagrams answer different questions — one is the shape of the change, the other is
   how much milestone is left — so a PR can owe both.
@@ -199,8 +199,10 @@ worktree.
 Then **sweep the other approved PRs**: this merge probably just put them in conflict. Run
 [keep-mergeable](../keep-mergeable/SKILL.md) for every open PR with a `## shipit` comment.
 
-**Then stop this session.** One session per PR: append the merge to the lane's status file and end
-here; the lane's next PR starts in a fresh session ([parallel-work](../../../docs/parallel-work.md) →
+**Then record it, and go on or stop.** Append the merge to the lane's status file. The session may
+start the lane's next PR (this one merged, or shipit'd and only waiting), in a new worktree from a
+fresh `main`, while its context lasts; past about
+220k tokens it writes its handoff and stops ([parallel-work](../../../docs/parallel-work.md) →
 "Once lanes run: sessions and messages").
 
 ## Ending a session mid-task: the handoff

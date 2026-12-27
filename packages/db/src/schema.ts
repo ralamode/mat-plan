@@ -21,6 +21,7 @@ import {
 import {
   DEFAULT_TRACKING_TYPE,
   type HideReason,
+  type MoveReason,
   PROGRAM_BLOCK_KIND,
   type RoutineConfig,
   type ValueOrigin,
@@ -177,6 +178,12 @@ export const households = pgTable('households', {
 
 /** One live membership per Clerk account; also the setup writer's race backstop (spec K13). */
 export const HOUSEHOLD_MEMBER_CLERK_USER_UNIQUE_INDEX = 'uq_household_members_clerk_user';
+/** The 13+ statement's version is one of `AUDIENCE_STATEMENT_VERSIONS` (db:verify pins the two). */
+export const HOUSEHOLD_MEMBER_AUDIENCE_STATEMENT_VERSION_CHECK =
+  'household_members_audience_statement_version_check';
+/** The 13+ statement's version and time are both set, or both NULL. */
+export const HOUSEHOLD_MEMBER_AUDIENCE_STATEMENT_PAIR_CHECK =
+  'household_members_audience_statement_pair_check';
 
 /**
  * AUTH-1 1b — which Clerk account belongs to which household. **Ships DARK: nothing reads it.**
@@ -220,6 +227,22 @@ export const householdMembers = pgTable(
     // that will be live when the resolver reads it.
     clerkUserId: text('clerk_user_id').notNull(),
     role: text('role').notNull(), // mirrors HOUSEHOLD_ROLES in @mat-plan/shared
+    // ── The adult's 13+ statement (Beta 1 13+ PR 3, `a13m`; spec § Delta 10 items 3 and 4) ──
+    // Plan: `docs/plans/beta1-audience-13-plus-statement.md`. **Ships DARK: no writer, no reader**
+    // until 13+ PR 5's setup tick (`apps/web/lib/audience-statement-is-dark.test.ts` holds that).
+    //  - D1: one statement per membership row, so a login with two memberships carries two.
+    //  - D2: the version is a short id from `AUDIENCE_STATEMENT_VERSIONS` (a CHECK, pinned in db:verify);
+    //    the time is the database's `now()` in the writer's transaction, never a client clock. Its
+    //    own column, though it equals `created_at` on every row a writer fills: `created_at` is when
+    //    the row was made (for a claimed adult, the operator's bind), this is when the adult agreed.
+    //  - D3: written only by the membership's own insert, at setup and at join. The corrections
+    //    (`household-claim`, `create-household`) write NULL; no database rule forces a statement on a
+    //    new row, because the database cannot tell setup from a claim.
+    //  - D4: kept until the household is deleted. A removed member's hidden row keeps it.
+    //  - D5: a restore carries none; the restored owner is bound back by hand.
+    // NULL/NULL is the recorded gap: a household set up before the tick, or an adult bound by hand.
+    audienceStatementVersion: text('audience_statement_version'),
+    audienceStatementAt: timestamp('audience_statement_at', { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
@@ -239,6 +262,17 @@ export const householdMembers = pgTable(
     // accepted set to HOUSEHOLD_ROLES via assertCheckCoversConst — the sessions_day_role_check
     // pattern, NOT profiles_kind_check, which is the one enum CHECK here with no such assertion.
     check('household_members_role_check', sql`${t.role} in ('owner','member')`),
+    // Inlines AUDIENCE_STATEMENT_VERSIONS (a CHECK can't import a const); db:verify pins it with
+    // assertCheckCoversConst. A new wording widens this CHECK in its own migration, before any
+    // build sends the new id (D2: two deploys).
+    check(
+      HOUSEHOLD_MEMBER_AUDIENCE_STATEMENT_VERSION_CHECK,
+      sql`${t.audienceStatementVersion} in ('v1')`,
+    ),
+    check(
+      HOUSEHOLD_MEMBER_AUDIENCE_STATEMENT_PAIR_CHECK,
+      sql`(${t.audienceStatementVersion} is null) = (${t.audienceStatementAt} is null)`,
+    ),
   ],
 );
 
@@ -439,6 +473,10 @@ export const ENTRY_CLIENT_ID_UNIQUE_INDEX = 'uq_entries_client_id';
  * `lostSlugRace`) recognise a lost slug race by const. Renaming it means a new migration too.
  */
 export const PROGRAM_BLOCK_SLUG_UNIQUE_INDEX = 'uq_program_blocks_household_slug';
+/** One live copy of each starter program per household (spec K11; chunk 1 plan D6). */
+export const PROGRAM_BLOCK_STARTER_UNIQUE_INDEX = 'uq_program_blocks_household_starter';
+/** A block's starter slug is one of `STARTER_SLUGS` (db:verify pins the two). */
+export const PROGRAM_BLOCK_STARTER_SLUG_CHECK = 'program_blocks_starter_slug_check';
 
 /**
  * FAM-1 step 5's three assignment keys, named once so lane P's put-on, take-off and reorder writers
@@ -1404,6 +1442,9 @@ export const programBlocks = pgTable(
     // FAM-1 4a-i (A2 §5): a template block's offline identity. NULL on the seeded/legacy blocks, which
     // a server-side creator (the seed) writes with no client. Scoped to the household, never global.
     clientId: uuid('client_id'),
+    // Beta 1 chunk 1 (e) (K11): which starter program this block is a copy of; NULL on every other
+    // block. No writer yet: `copyStarter` (chunk 2w) is the first.
+    starterSlug: text('starter_slug'),
     ...timestamps,
   },
   (t) => [
@@ -1427,6 +1468,15 @@ export const programBlocks = pgTable(
     // that never saw the hide is recognised instead of twinned. Household-scoped, so one household
     // cannot probe another's ids (A2 §2).
     uniqueIndex('uq_program_blocks_household_client_id').on(t.householdId, t.clientId),
+    // Inlines STARTER_SLUGS (a CHECK can't import a const); db:verify pins it with
+    // assertCheckCoversConst. A new starter widens this CHECK in its own migration, before any
+    // build writes the new slug.
+    check(PROGRAM_BLOCK_STARTER_SLUG_CHECK, sql`${t.starterSlug} in ('daily_five')`),
+    // Partial on purpose, unlike a client_id key: hiding a copy frees its slot, so a household that
+    // deletes its copy can make another. A replay is matched on client_id above, never on this.
+    uniqueIndex(PROGRAM_BLOCK_STARTER_UNIQUE_INDEX)
+      .on(t.householdId, t.starterSlug)
+      .where(sql`${t.starterSlug} is not null and ${t.deletedAt} is null`),
   ],
 );
 
@@ -1929,5 +1979,93 @@ export const programAssignmentWeekdays = pgTable(
       'program_assignment_weekdays_effective_range_check',
       sql`${t.effectiveTo} is null or ${t.effectiveFrom} is null or ${t.effectiveTo} >= ${t.effectiveFrom}`,
     ),
+  ],
+);
+
+/** One active move per workout occurrence (spec K14): every `ON CONFLICT` on it repeats its predicate. */
+export const WORKOUT_MOVES_OCCURRENCE_UNIQUE_INDEX = 'uq_workout_moves_occurrence';
+/** A move's `clientId`, stored as `change_id`: the replay's lookup (spec § Change ids, ADR 0008 3.4). */
+export const WORKOUT_MOVES_CHANGE_ID_UNIQUE_INDEX = 'uq_workout_moves_change_id';
+
+/**
+ * **A workout moved to another day** (Beta 1 G1, chunk 1 (c); spec K6, K14). A workout occurrence is
+ * `(profile, assignment, workout, first_due_day)`; its rows form a chain, at most one of them active
+ * (`superseded_at` and `cleared_at` both NULL). A second move supersedes the active row and inserts a
+ * new one; a move home clears every row of the chain that has no `cleared_at` yet, superseded rows
+ * included (RG23, so the two markers may sit on one row), and drops each one's `reason` and `moved_by`.
+ * A cleared row is hard-deleted at the athlete's next schedule write once 48 h have passed (§ The way
+ * back), so the table has no `deleted_at`.
+ *
+ * - `change_id` is the move's `clientId` (UUIDv7), unique and NOT partial, like every new client id.
+ * - `moved_by` is the member who moved it, from the session, never the body: the first record of who
+ *   did what. `ON DELETE SET NULL` fires only on a hard delete: removing a member hides the row, so
+ *   their moves keep naming them until the household's erasure deletes them first. Erasing a
+ *   household is refused first by pre-flight (j) while another household's move names one of its
+ *   members (`NON_ABORTING_EDGES`).
+ * - No `household_id` (plan D3): the household is reached through `profile_id` and the assignment.
+ * - ADR 0010 §5's last-write-wins does not apply: a move is a fact that is superseded or cleared, never
+ *   overwritten by a later sync.
+ *
+ * No writer stores a row yet (chunk 2w). Not exported (a schedule fact, not a logged value; K6).
+ */
+export const workoutMoves = pgTable(
+  'workout_moves',
+  {
+    id: bigint('id', { mode: 'number' }).primaryKey().generatedAlwaysAsIdentity(),
+    changeId: uuid('change_id').notNull(),
+    profileId: bigint('profile_id', { mode: 'number' })
+      .notNull()
+      .references(() => profiles.id),
+    assignmentId: bigint('assignment_id', { mode: 'number' })
+      .notNull()
+      .references(() => programAssignments.id),
+    workoutId: bigint('workout_id', { mode: 'number' })
+      .notNull()
+      .references(() => workouts.id),
+    firstDueDay: date('first_due_day').notNull(),
+    fromDay: date('from_day').notNull(),
+    toDay: date('to_day').notNull(),
+    reason: text('reason').$type<MoveReason>(), // mirrors MOVE_REASONS (nullable, § Delta 2)
+    movedBy: bigint('moved_by', { mode: 'number' }).references(() => householdMembers.id, {
+      onDelete: 'set null',
+    }),
+    supersededAt: timestamp('superseded_at', { withTimezone: true }),
+    supersededByChangeId: uuid('superseded_by_change_id'),
+    clearedAt: timestamp('cleared_at', { withTimezone: true }),
+    clearedByClientId: uuid('cleared_by_client_id'),
+    createdAt: timestamps.createdAt,
+    updatedAt: timestamps.updatedAt,
+  },
+  (t) => [
+    // Literals mirroring MOVE_REASONS, pinned both ways by db:verify's `assertCheckCoversConst`.
+    // NULL passes `IN`.
+    check(
+      'workout_moves_reason_check',
+      sql`${t.reason} in ('rest', 'competition', 'travel', 'family', 'other')`,
+    ),
+    // No ordering between the days: a move may go to an earlier day. The past-day rules are the writer's.
+    check('workout_moves_days_differ_check', sql`${t.fromDay} <> ${t.toDay}`),
+    check(
+      'workout_moves_superseded_pair_check',
+      sql`(${t.supersededAt} IS NULL) = (${t.supersededByChangeId} IS NULL)`,
+    ),
+    check(
+      'workout_moves_cleared_pair_check',
+      sql`(${t.clearedAt} IS NULL) = (${t.clearedByClientId} IS NULL)`,
+    ),
+    // No "one marker per row" CHECK: a move home clears superseded rows too (RG23; the plan's
+    // 2026-12-16 amendment, board lane/migrations/c-drops-marker-check).
+    check(
+      'workout_moves_cleared_is_bare_check',
+      sql`${t.clearedAt} IS NULL OR (${t.reason} IS NULL AND ${t.movedBy} IS NULL)`,
+    ),
+    uniqueIndex(WORKOUT_MOVES_CHANGE_ID_UNIQUE_INDEX).on(t.changeId),
+    uniqueIndex(WORKOUT_MOVES_OCCURRENCE_UNIQUE_INDEX)
+      .on(t.profileId, t.assignmentId, t.workoutId, t.firstDueDay)
+      .where(sql`${t.supersededAt} IS NULL AND ${t.clearedAt} IS NULL`),
+    index('idx_workout_moves_profile_to_day').on(t.profileId, t.toDay), // the day reads and the cap
+    index('idx_workout_moves_assignment').on(t.assignmentId), // covers the FK
+    index('idx_workout_moves_workout').on(t.workoutId), // covers the FK
+    index('idx_workout_moves_moved_by').on(t.movedBy), // covers the FK
   ],
 );

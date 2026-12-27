@@ -2,7 +2,7 @@
 import { cleanup, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { PROFILE_KIND_LABELS, PROGRAM_NAME_MAX } from '@mat-plan/shared';
+import { PROFILE_KIND_STANDALONE_LABELS, PROGRAM_NAME_MAX } from '@mat-plan/shared';
 
 import { PROGRAM_COPY } from '@/components/day/day-copy';
 import { NO_PROGRAM_YET_LINE, startsText } from '@/components/program-builder/builder-text';
@@ -59,14 +59,14 @@ describe('ProfileTile', () => {
   it('renders the name, and the kind as its display LABEL', () => {
     render(<ProfileTile profile={athleteOne} today={TODAY} />);
     expect(screen.getByText('Athlete One')).toBeTruthy();
-    expect(screen.getByText(PROFILE_KIND_LABELS.kid)).toBeTruthy();
+    expect(screen.getByText(PROFILE_KIND_STANDALONE_LABELS.kid)).toBeTruthy();
     // The stored value must not reach the screen at all.
     expect(screen.queryByText('kid')).toBeNull();
   });
 
   it('labels an adult as Adult', () => {
     render(<ProfileTile profile={{ ...athleteOne, kind: 'adult' }} today={TODAY} />);
-    expect(screen.getByText(PROFILE_KIND_LABELS.adult)).toBeTruthy();
+    expect(screen.getByText(PROFILE_KIND_STANDALONE_LABELS.adult)).toBeTruthy();
     expect(screen.queryByText('adult')).toBeNull();
   });
 
@@ -147,7 +147,7 @@ describe('ProfileTile: the programs line (FAM-1 15 PR 3)', () => {
     tile([program(1), program(2)]);
     expect(
       screen.getByRole('link', {
-        name: 'Athlete One Child',
+        name: `Athlete One ${PROFILE_KIND_STANDALONE_LABELS.kid}`,
         description: 'Programs: Program 1, Program 2',
       }),
     ).toBeTruthy();

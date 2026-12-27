@@ -1,4 +1,4 @@
-import type { Unit } from '../units';
+import { CONVERTED_WEIGHT_DECIMALS, LB_PER_KG, type Unit } from '../units';
 import { csvFile, csvRow } from './row';
 import { formatNumeric } from './value';
 
@@ -7,14 +7,6 @@ export const BODYWEIGHT_HEADER = ['date', 'weight_lb', 'context', 'notes'] as co
 
 /** The unit the `weight_lb` column holds — the header is legacy bytes (CSV-1). */
 export const BODYWEIGHT_CSV_UNIT = 'lb' as const satisfies Unit;
-
-/** Pounds per kilogram: 1 / 0.45359237 (1 lb = 0.45359237 kg exactly) to 11 decimal places. Every
- *  one-decimal output over the form's range is identical to using the exact reciprocal. CSV-1. */
-export const LB_PER_KG = 2.20462262185;
-
-/** Decimals a converted weight is written with — the form's own `step="0.1"`, so a converted value
- *  claims no more precision than a typed one. */
-export const CONVERTED_WEIGHT_DECIMALS = 1;
 
 export type BodyweightRow = {
   date: string;

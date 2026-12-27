@@ -157,7 +157,7 @@ tournament is a JSON dropped into `apps/web/lib/duals/events/`, not new code.
 
 | ID      | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Acceptance                                                                                        | Theme                                       |
 | ------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| DUALS-1 | **Day sheet + weight-by-weight matchups** ([plan](./plans/duals-1-public-day-sheet.md)) — _(Ray, 2026-09-25.)_ `/duals/[event]` and `/duals/[event]/[team]`: a team's pool, its round-by-round opponent order and mat, each round expanding to the weight-by-weight roster pairing. Ships the **2026 Tyrant Columbus Day Duals** (9 Assassins + Wrestling Chix squads, 55 teams, 836 wrestlers). Static JSON, no DB, no DAL, **no migration** — tournament data is public and household-less, so it must not enter the household-scoped schema (D1). Stays **behind the existing access gate** (D4 option 2): a club share for Assassins families, not a publication — the data-rights question for a public launch is deferred and recorded. Teams join on **source UUID, never display name** (the bracket truncates "All I See Is Gold Academy Stripes ES6" to a name shared with another team). | A parent opens a link, sees their squad's round order and mats, and taps a round for the matchups | Parent-facing surface / reusable event data |
+| DUALS-1 | **Day sheet + weight-by-weight matchups** ([plan](./plans/duals-1-public-day-sheet.md)) — _(Ray, 2026-09-25.)_ `/duals/[event]` and `/duals/[event]/[team]`: a team's pool, its round-by-round opponent order and mat, each round expanding to the weight-by-weight roster pairing. Ships the **2026 Tyrant Columbus Day Duals** (9 home-club + Wrestling Chix squads, 55 teams, 836 wrestlers). Static JSON, no DB, no DAL, **no migration** — tournament data is public and household-less, so it must not enter the household-scoped schema (D1). Stays **behind the existing access gate** (D4 option 2): a share for the club's own families, not a publication — the data-rights question for a public launch is deferred and recorded. Teams join on **source UUID, never display name** (the bracket truncates "All I See Is Gold Academy Stripes ES6" to a name shared with another team). | A parent opens a link, sees their squad's round order and mats, and taps a round for the matchups | Parent-facing surface / reusable event data |
 | DUALS-2 | _(Next.)_ Live results during the event; a public route (reopens D4); a second event JSON to prove the drop-in contract against a differently-shaped tournament.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |                                                                                                   |                                             |
 
 <a id="crud-1-prog-1"></a>
@@ -177,7 +177,9 @@ and panelled; the milestones order them.
 <a id="mov-1"></a>
 
 - **MOV-1 — a household renames (and later merges) its own mis-typed movement.** ([plan](./plans/mov-1-rename-movement.md),
-  [CRUD-1](./milestones/crud-1-fix-it-yourself.md) step 7.) Relabels past rows by rename and by merge _(maintainer, 2026-10-23, spec M42)_.
+  updated by [Beta 1 G1b chunk 8](./plans/beta1-g1b-chunk-8-catalog.md) § PRs 8.5 and 8.6;
+  [CRUD-1](./milestones/crud-1-fix-it-yourself.md) step 7.) _2026-12-24:_ built: the writer and the reads
+  (8.5), and the screen, `/settings/movements` (8.6). The merge is not scheduled. Relabels past rows by rename and by merge _(maintainer, 2026-10-23, spec M42)_.
 
 <a id="assign-1"></a>
 
@@ -547,7 +549,7 @@ what is actually committed**, and on the narrow question of bodyweight _values_ 
 holds. On the broader question it does not.
 
 The one real (and modest) consideration: the repo will be linked from a resume and LinkedIn under
-Ray's real name, so publishing creates a permanent, searchable association of the form _"Ray Baker's
+the maintainer's real name, so publishing creates a permanent, searchable association of the form _"<the maintainer>'s
 kids are named <these two>, and this is their training program."_ That is a mild disclosure, but
 unlike mentioning it at a meet it does not decay. Whether that matters is a judgment call, not a
 security finding.
@@ -1520,7 +1522,9 @@ parked** off P0 pending [PICK-1](#pick-1) usage data. Kept for provenance.
   - **Already on our side:** `entries` reference `profile_id`, not a household, so the log follows the
     athlete. **Not yet:** custom movements (`movements.household_id`, `schema.ts:558`) and programs
     (`program_blocks.household_id`, `schema.ts:790`) belong to the household, so "take your history"
-    must decide what happens to the movements that history names.
+    must decide what happens to the movements that history names. After a rename (`MOV-1`) a log
+    still holds the name it was logged with, while the household's screens show the current one, so it
+    must also decide which name a moved history shows.
   - ⚠️ **What AUTH-1 keeps open, from 1c on.** None of these costs work today. Each is a thing not to
     do, so that this row stays an additive change rather than a rewrite of the auth boundary:
     1. **The principal is a login, never a profile.** Add no column that ties a profile to a login, and
@@ -1972,6 +1976,9 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   **Follow-up, 2026-12-16** ([plan](./plans/dx-18-affected-mutations-on-main.md), the maintainer's
   Ops improvements row 2): a push to `main` runs only the patches it can affect since the last full
   proof, by the pull request's own triggers, and a nightly scheduled run runs every patch.
+  **Follow-up, 2026-12-22** ([plan](./plans/dx-18-mutations-on-database-prs.md), the maintainer's): a
+  pull request runs the proof only when it touches the database layer or what runs it, on 8 shards;
+  `main` proves the rest after the merge, on 4, and a full green proof there closes the red issue.
 
 - **DX-18b — per-pillar test projects.** _(Deferred by DX-18, D9.)_ `pnpm test:pillar <name>`, and CI
   running only the affected pillars' vitest files. **Trigger:** CI's Test step passes 3 minutes (53s
@@ -1983,7 +1990,8 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   orchestrator sessions at a median 429k tokens of context per request, woken mostly by other
   sessions' messages and background notifications rather than by the maintainer. ✅ The session and
   messaging rules are in [parallel-work](./parallel-work.md) → "Once lanes run: sessions and
-  messages", with pointers from AGENTS.md, `start-task` and `ship-pr`; `review-pr` records the reviewed
+  messages", with pointers from AGENTS.md, `start-task` and `ship-pr` (since 2026-12-22 a session may
+  ship more than one PR while its context lasts); `review-pr` records the reviewed
   SHA, treats an unfinished lens as incomplete, and re-reviews only the fix commits. Docs-shaped, no
   plan.
 
@@ -1995,6 +2003,16 @@ review` on a PR and gets one verified P0/P1/P2 review comment. Subscription auth
   re-runs it) runs `.github/mermaid-check/`, its own package with Mermaid pinned to GitHub's 12.3.0
   and a 7-day minimum release age. [Plan](./plans/dx-20-pr-mermaid-check.md), five lenses.
   Tracked docs are not checked yet ([tech-debt](./tech-debt.md)).
+
+- <a id="dx-21"></a>**DX-21 — every Server Action is proved to refuse a bad body and to answer a
+  replay the same way.** _(maintainer, 2026-12-17, Ops improvements row 9; split 2026-12-18.)_
+  AGENTS.md makes four boundary tests mandatory for every mutating action; `WP-1`'s matrix ran two
+  of them (unauthenticated, wrong owner) over every action, and the other two were written by hand
+  for about half. ✅ **PR 1 (test-only):** the bad-body and replay rows over every action, a replay seam
+  for setup, and the pinned lists in one file. ✅ **PR 2** ([plan](./plans/dx-21-action-checker.md)):
+  `pnpm server-actions:check` in CI's `quality` (and from `main`'s copy in `verifiers`, not yet a required check)
+  fails when an action is unlisted, exported in a form the matrix cannot read, or imports something
+  nobody pinned; `test/action-wiring.test.ts` proves each module's test really calls the matrix.
 
 - **PERF-1 — measure Web Vitals from real use, and budget the client bundle.** _(maintainer,
   2026-11-13; [principles](./principles.md) → Fast is a feature.)_ The budget (p75 mobile: LCP < 2.5 s ·
@@ -2063,6 +2081,22 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   [docs/plans/beta1-g1-p2b-move-back.md](./plans/beta1-g1-p2b-move-back.md).
   Chunk 2w's plan (the contract owner's G1a writers, in thirteen PRs):
   [docs/plans/beta1-g1-chunk-2w-writers.md](./plans/beta1-g1-chunk-2w-writers.md).
+  Chunk 7's plan (the G1b migrations, in five PRs):
+  [docs/plans/beta1-g1b-chunk-7-migrations.md](./plans/beta1-g1b-chunk-7-migrations.md).
+  Chunk 8's plan (the movement library's half of the weight work, in six PRs):
+  [docs/plans/beta1-g1b-chunk-8-catalog.md](./plans/beta1-g1b-chunk-8-catalog.md).
+  Chunk 9's plan (lanes L and P, the G1b weights screens):
+  [docs/plans/beta1-g1b-chunk-9-weights-screens.md](./plans/beta1-g1b-chunk-9-weights-screens.md).
+
+<a id="beta1-g2"></a>
+
+- **BETA1-G2 — three to five invited groups.** _(maintainer, 2026-12-23.)_ The engineering spec is
+  [docs/specs/beta-1-g2-three-to-five-groups.md](./specs/beta-1-g2-three-to-five-groups.md): streaks,
+  history, progress, programs that rotate, and roles, in nine chunks. It covers `MOT-1`, `V1-16`, `CLONE-1`,
+  `RETIRE-1`, `TGT-1` and the roles half of `INVITE-1`. Chunk F0's plan (the contract and the prototype):
+  [docs/plans/beta1-g2-f0-contract.md](./plans/beta1-g2-f0-contract.md). Chunk S1's plans, twenty pull requests:
+  [each day's plan is kept](./plans/beta1-g2-s1a-days-kept.md), then
+  [a number on Today](./plans/beta1-g2-s1b-number-on-today.md).
 
 <a id="invite-1"></a>
 
@@ -2099,6 +2133,19 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   editing any athlete's routine included. Members are adults today by who is admitted, not by a
   check, so the invite is where that is kept or changed: who an owner may invite, and what the
   invite tells them a member can change.
+
+  **Owns the way forward from "No group for this account"** _(maintainer, 2026-12-22)_. Today a
+  signed-in person whose account is in no group gets that screen. It offers Sign out and points to
+  the privacy notice's address for help, and nothing on it can add the account (`NO_HOUSEHOLD_COPY`
+  in `apps/web/components/onboarding/onboarding-copy.ts`). INVITE-1 replaces the
+  dead end with **"join with your invite"** and, only if admission opens beyond invited emails,
+  **"create a group"**. Two questions to answer in its plan:
+  1. ✅ **Should the screen show which email is signed in?** Yes, shipped ahead of INVITE-1
+     (2026-12-22): "Signed in as …" under the heading, read from Clerk's session in the browser
+     (`apps/web/components/onboarding/signed-in-as.tsx`).
+  2. **Should an invite link say which email it is for?** The link's invite knows the address. A
+     forwarded link would show a stranger that address, so it would appear masked (for example
+     `j•••@gmail.com`), if at all. Gets the `privacy-reviewer` lens.
 
 <a id="onb-2"></a>
 
@@ -2821,21 +2868,70 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     invites) keep their own plans.
   - **Decided for Beta 1** _(maintainer, 2026-12-16;
     [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md))_: after the first invite, Beta 1
-    builds an operator Admit screen (3 PRs), deletion asked in the app (`DEL-1`, 7 PRs), the
+    builds an operator Admit screen (3 PRs, [plan](./plans/beta1-admit-screen.md)), deletion asked in the app (`DEL-1`, 7 PRs), the
     household rename with the name shown (2 PRs) and the second adult's in-app join, moved earlier
     from gate 2. Consent is superseded by the 13+ direction
     ([G1 spec § Delta 10](./specs/beta-1-g1-first-invited-family.md)). Each stopgap retires with its replacement (the inventory names the pairs). The other
     rows are still the discussion after Beta 1's exit.
   - **Consent and its withdrawal are retired as a process** _(maintainer, 2026-12-16;
     [G1 spec § Delta 10](./specs/beta-1-g1-first-invited-family.md))_. Every athlete is 13 or older
-    and only adults hold accounts, so no signed form exists. Each adult will tick a 13+ statement in
-    the app instead, its version and time stored (decided, not built). Withdrawing is a deletion request (`DEL-1`).
+    and only adults hold accounts, so no signed form exists. Each adult ticks a 13+ statement in
+    the app instead, its version and time stored as two columns on the adult's membership (migration
+    `0037`, [plan](./plans/beta1-audience-13-plus-statement.md)). Setup writes them (13+ PR 5,
+    [plan](./plans/beta1-a13t-setup-tick.md)), on a screen no route mounts yet; the join's tick comes
+    with the join screen, and `create-household`'s refusal is 13+ PR 5b. Withdrawing is a deletion request (`DEL-1`).
+
+<a id="group-1"></a>
+
+- **GROUP-1 — the group's name is shown in Group settings, and an admin can change it there.**
+  _(maintainer, 2026-12-16: Beta 1, after the first invite,
+  [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md) item 3; `MANUAL-1` row E1.)_ No
+  screen shows the name typed at setup, and a mistyped one takes an operator correction that is not
+  written yet. 2 PRs: the write, then the screen with its notice change:
+  [plan](./plans/beta1-group-rename.md).
+  - **Acceptance:** everyone in the group sees the name in Group settings; an admin changes it there; a
+    request reaches only the caller's own group; a change made from an out-of-date name is refused; the
+    notice is true the day the screen ships.
+  - **Waits on:** the first invite, and its turn in Settings beside `JOIN-1` and `DEL-1`. **Gates:**
+    nothing.
+
+<a id="join-1"></a>
+
+- **JOIN-1 — a second adult joins a group from the app.** _(maintainer, 2026-12-16: Beta 1, in the
+  first free slot after the first invite, [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md)
+  item 4.)_ Today a co-parent is bound by hand with `household-claim` and ticks no 13+ statement
+  (`MANUAL-1` row A3). An admin invites an address from Settings; that adult signs in, sees the group's
+  name, ticks the statement and joins as an owner (D17). The plan and 7 PRs, the first being the recent-sign-in check: [plan](./plans/beta1-join.md).
+  - **Acceptance:** a second adult joins by invitation; the invite is for one address, works once and
+    expires after 7 days; an admin can cancel it; the invited adult sees who invited them; sending
+    needs a recent sign-in, a check shared with the Admit screen and `DEL-1`; the group can see that an admin joined, and when; the
+    joiner's statement is stored with their membership; erasing the group leaves no invite here or at
+    Clerk.
+  - **Waits on:** the first invite and the Admit screen's core (the recent-sign-in check, its first PR, waits for neither); turning inviting
+    on also waits for `MEMBER-1`.
+    **Gates:** "Widen to 3–5".
+  - **Not here:** the Member role, removing or leaving in the app and the audit record (gate 2); a
+    stranger asking to join (`INVITE-1`); a second group for one adult (`ID-1`).
+
+<a id="member-1"></a>
+
+- **MEMBER-1 — a correction that removes an adult from a group.** _(maintainer, 2026-12-23: its own
+  row, built before inviting is turned on.)_ Today no correction removes a membership (`MANUAL-1` row
+  A4). Run by hand, dry run first, when an admin asks for another adult to be removed or an adult asks
+  to leave. No plan yet; what it must do is in
+  [the join plan](./plans/beta1-join.md) § J9.
+  - **Acceptance:** the adult loses access at once; every invite they sent ends, here and at Clerk; a
+    deletion request they made is cancelled; the group's data stays; there is a written rule for two
+    admins who each ask to remove the other.
+  - **Gates:** `JOIN-1`'s last PR, and "Widen to 3–5".
+  - **Not here:** removing or leaving in the app (gate 2).
 
 <a id="del-1"></a>
 
 - **DEL-1 — the household owner deletes the household from the app, with 7 days to cancel.**
   _(maintainer, 2026-12-10; ⚠️ placed 2026-12-16: Beta 1, after the first invite and before the
-  widening, in 7 PRs, [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md).)_ Today a family asks by email:
+  widening, in 7 PRs, [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md).)_
+  **Plan:** [del-1-delete-from-the-app.md](./plans/del-1-delete-from-the-app.md). Today a family asks by email:
   the maintainer confirms on the consent-form thread, waits out a 7-day pause, then runs `PRIV-3`'s
   guarded scripts ([runbooks.md](./runbooks.md) → "Delete a household and everyone in it";
   [notice.md](./privacy/notice.md) → "Deleting your data"). ⚠️ _Changed 2026-12-16 (maintainer):_
@@ -2889,8 +2985,10 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     3. The scheduled job that runs the erase. It is the app's first automated write to production, so
        it gets its own plan and the security lens.
     4. Who is told that a deletion is pending, and by what channel, and whether another member or a
-       second owner sees it or can cancel it.
-  - **Kept as they are:** an adult athlete's own erasure, which the owner is told about and cannot
+       second owner sees it or can cancel it. ⚠️ _2026-12-18:_ by hand today, a household's deletion
+       tells every other owner and each adult athlete who is not an owner, by email, and each may
+       object (maintainer, 2026-12-17); the in-app version keeps at least that.
+  - **Kept as they are:** an adult athlete's own erasure, which each owner is told about and none can
     cancel (the notice's rule); deletion stays web-only for a native client
     ([ADR 0010](./decisions/0010-api-transports.md), household admin); the owner check goes through
     `getHouseholdScope()`, and "unlink from the household" is built so as not to foreclose `ID-1`'s
@@ -2908,8 +3006,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
 
 <a id="purge-1"></a>
 
-- **PURGE-1 — the waitlist and unused invitations are cleared on a schedule, not by hand.**
-  _(maintainer, 2026-12-11; ⚠️ changed 2026-12-16: PR 2 dropped, and PR 1 follows the first invite,
+- **PURGE-1 — a daily check reminds a person about unused invitations.**
+  _(maintainer, 2026-12-11; retitled 2026-12-23; ⚠️ changed 2026-12-16: PR 2 dropped, and PR 1 follows the first invite,
   [G1 spec § Delta 9](./specs/beta-1-g1-first-invited-family.md).)_ Two stores of email addresses, from people waiting to be
   invited and from invited adults who never set up, have retention rules that only a person carries
   out. The published notice says so ("a clean-up we run by hand"):
@@ -2991,9 +3089,9 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
     option A: the job reminds and a person deletes.
     Until PR 1 ships, unused admissions are a calendar reminder. **It owes its own plan before it is built:** where the
     job runs, its secrets and its permissions, so the security and privacy lenses apply.
-  - **Plan:** [purge-1-scheduled-purge.md](./plans/purge-1-scheduled-purge.md) (2026-12-11): a route on
-    Vercel clears the waitlist and counts admissions due, started daily by a GitHub workflow that holds
-    one trigger secret; dry until its second PR.
+  - **Plan:** [purge-1-scheduled-purge.md](./plans/purge-1-scheduled-purge.md) (2026-12-11, refreshed
+    2026-12-23): a Vercel cron job calls a route that counts the admissions due and overdue and tells
+    a person through Sentry; it deletes nothing, and its cron monitor reports a failed or missed run.
   - **Owes when it is planned:** a plan with its panel (a runner that writes production: the plan
     threshold, the security and privacy lenses, and a Codex read in round 1). The notice and the
     [data inventory](./privacy/data-inventory.md) are updated in the same PR as the behaviour. The
@@ -3830,8 +3928,8 @@ logged.`) and **duplicates** — have unit coverage (`bodyweight-section.test.ts
 
   ### ⚠️ "A household may even be a club for all we know"
 
-  Ray's aside, and it is the most consequential thing on this row. If the tenant can be **Mat
-  Assassins** rather than _the Baker family_, then several things already shipped are sized for the
+  Ray's aside, and it is the most consequential thing on this row. If the tenant can be **the
+  athletes' club** rather than _the maintainer's family_, then several things already shipped are sized for the
   wrong population:
 
   - **`households` is misnamed** for that case. Renaming a table is expand→contract, and it gets more
@@ -4067,7 +4165,7 @@ logged.`) and **duplicates** — have unit coverage (`bodyweight-section.test.ts
     **Decision (Ray): Stance in Motion is a MOVEMENT, and the worn loads get a typed child table**
     `entry_set_loads(entry_set_id, slot, value_num, unit)` — parent is the SET, because a vest comes off
     after set 1. Chosen over a cheaper single `weight_num` + `load_slot` column despite all four sample
-    sessions using at most one slot at a time, because: the population is a **club** (Mat Assassins), not
+    sessions using at most one slot at a time, because: the population is the athletes' **club**, not
     two kids, so a four-session family sample never described it; slots vary within a session; and the
     data-loss window is open only until logging starts. See
     [GAP-3 §7.2a](./plans/gap3-typed-measurements.md). Original framing:
@@ -4127,6 +4225,9 @@ logged.`) and **duplicates** — have unit coverage (`bodyweight-section.test.ts
 
   - **MOT-1 — streaks.** Consecutive days logged, per athlete, surfaced as a **badge in BOTH places**
     (Ray, 2026-09-28): beside the name on the **picker tile**, and on the athlete's **Today** screen.
+    📐 **Draft spec (2026-12-23), not signed off:**
+    [Beta 1, gate 2](./specs/beta-1-g2-three-to-five-groups.md) holds the current rules for what counts
+    and when a day is final.
 
     That is two different jobs, not one feature rendered twice. On the picker the streak is a
     **pre-commitment cue** — you see it _before_ choosing, and the kid with 12 days is looking at what
