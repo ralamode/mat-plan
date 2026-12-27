@@ -8,7 +8,7 @@ import {
   HOUSEHOLD_NAME_MAX,
   SETUP_PUBLIC_REFUSAL,
 } from '@mat-plan/shared/values';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const replace = vi.fn();
@@ -103,6 +103,13 @@ describe('SetupScreen', () => {
     ].map((s) => text.indexOf(s));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // One list of the four facts, so a screen reader hears how many there are.
+    const list = within(privacy).getByRole('list');
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([...COPY.privacy]);
     const link = screen.getByRole('link', { name: COPY.privacyLink });
     expect(link.getAttribute('href')).toBe(PRIVACY_PATH);
     // A new tab, and it says so: leaving this one would drop the typed name and the tick.
