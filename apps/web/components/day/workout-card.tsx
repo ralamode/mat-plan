@@ -37,9 +37,9 @@ import { WorkoutOccurrenceContext } from './workout-occurrence';
  * count** (plan §4 "As built": `total` 0 never reads as done). The count is the rows' as they
  * show it, so it moves at the tap (`shownProgress`, PERF-3 1b); "Done ✓" and "Collapse" wait while
  * a save that can change whether it is done is in flight (`saving`), and arrive when it settles. "1 not saved"
- * (on a chip of the page's colour) stays beside it while a row's save has failed, so a failure that scrolled out of sight is still
- * seen. On a look-ahead day, where nothing can be logged, the line says the workout's size instead
- * ("6 items", as v12).
+ * (on a chip of the page's colour) stays beside it, or under it in a `compact:` band, while a row's
+ * save has failed, so a failure that scrolled out of sight is still seen. On a look-ahead
+ * day, where nothing can be logged, the line says the workout's size instead ("6 items", as v12).
  *
  * **Supersets** (13b): neighbouring items of one group sit together under "Superset A", with each
  * item's ordinal label (A1, A2: `supersetLabels`, the contract's rule) and the group's rest after
@@ -109,8 +109,9 @@ export const WorkoutCard = memo(function WorkoutCard({
   // "Collapse" keeps its slot on any workout that can be logged and has rows, held (in place but
   // unusable) until finished and while busy: so it never comes or goes under a thumb (12c-iii review).
   const slot = !readOnly && !future && total > 0;
-  // ⚠️ `finished` needs `notSaved === 0`, so "N not saved" always holds Collapse: in a `compact:` band
-  // the chip sits in the slot a held Collapse leaves empty (`chipInSlot`), never over a usable one.
+  // ⚠️ `finished` needs `notSaved === 0`, and a row showing a message is `busy`, so "N not saved"
+  // always holds Collapse: in a `compact:` band the chip sits in the slot a held Collapse leaves
+  // empty (`chipInSlot`), never over a usable one.
   const held = busy || !finished;
   const chipInSlot = slot && held;
   const { folded, bodyId, lineRef, collapseRef, nameRef, cardRef, open, collapse } = useCollapse(

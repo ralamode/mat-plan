@@ -481,7 +481,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     `getByRole('region', { name })` read the bare name. The folded heading holds only its line.
     **Below 640px the count and Collapse sit on their own line under the heading**, at the right,
     for every workout: the heading has the full width, a name's length never decides where Collapse
-    is, and "N not saved" arriving fits the line instead of wrapping the row under a thumb. It
+    is, and "N not saved" arriving fits the line instead of wrapping the row under a thumb (in a
+    `compact:` band it sits under the count: invariant 31). It
     costs about 38px a labelled workout on a phone. From 640px they sit beside the name
     (`sm:items-baseline-last`). The ratios are pinned in `band-tokens.test.ts`, with `band` in the
     muted-text and focus-ring grounds; `e2e/day-page.spec.ts` measures the bleed, the slot's line,

@@ -1667,6 +1667,7 @@ async function expectNotSavedInPlace(
     expect(chip!.bottom, 'and ends inside it').toBeLessThanOrEqual(collapse!.bottom + 0.5);
     expect(chip!.right, 'at its right edge').toBeCloseTo(collapse!.right, 0);
   } else {
+    expect(count!.height, 'the count and the chip are one line').toBeLessThan(at.lineHeight * 1.5);
     expect(chip!.top, 'the chip is on the count’s line').toBeGreaterThanOrEqual(count!.top - 0.5);
     expect(chip!.bottom, 'the chip is on the count’s line').toBeLessThanOrEqual(
       count!.bottom + 0.5,
