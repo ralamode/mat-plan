@@ -45,6 +45,7 @@ import {
   type DayPlan,
   type DayRow,
   type DayWorkout,
+  type KeptProgramWeight,
   type ProgramActions,
   type ProgramList,
   type ProgramRefusal,
@@ -74,9 +75,11 @@ import {
 } from '@mat-plan/shared/program/schedule-rules';
 import {
   changedWeights,
+  programWeightsToCheck,
   SAVE_ASKS_ON,
   weightsToCheck,
   type LoggedWeight,
+  type PrescribedWeight,
 } from '@mat-plan/shared/program/weight-check';
 import {
   addExtraSchema,
@@ -790,8 +793,8 @@ export type FakeProgramState = {
   facts?: Record<string, ScheduleFacts>;
   /**
    * What the check on a prescribed weight reads (chunk 9 plan R19): the workouts as stored, so a save
-   * knows which weights it changes (a save updates them), and what each athlete logged. Absent: the
-   * fake checks nothing.
+   * knows which weights it changes (a save updates them) and Put on what the program prescribes
+   * (R20), and what each athlete logged. Absent: the fake checks nothing.
    */
   weights?: { stored: WorkoutDraft[]; logged: FakeLoggedWeight[] };
 };
@@ -802,6 +805,15 @@ export type FakeLoggedWeight = LoggedWeight & {
   itemPublicId: string;
   slot: QuantitySlot;
 };
+/** One athlete's sets of a weight's movement and slot, as the check asks for them. */
+const setsOf =
+  (logged: readonly FakeLoggedWeight[]) => (profilePublicId: string, weight: PrescribedWeight) =>
+    logged.filter(
+      (set) =>
+        set.profilePublicId === profilePublicId &&
+        set.itemPublicId === weight.itemPublicId &&
+        set.slot === weight.slot,
+    );
 
 export type FakePrograms = {
   /** Every member, the optional ones included. */
@@ -839,6 +851,8 @@ const sameName = (a: string, b: string) => foldName(a) === foldName(b);
  *   day is today: for them it undoes the Take off. Take off ends after today; a start that has not
  *   begun, or that began today with no set in the athlete's facts, is removed instead. It answers
  *   which (`lastDay`).
+ * - A Put on that sends `keptWeights` asks before anyone starts, about the program's weights that are
+ *   far above a new athlete's last or that they have nothing to compare with (R20).
  * - A copy never makes a second workout of one name in a program: that is `name_taken`, and a copy
  *   may carry its own name.
  */
@@ -957,16 +971,53 @@ export function createFakeProgramActions(
     return weightsToCheck({
       weights: changedWeights(saved.items, before?.items ?? []),
       athletes: view.athletes.filter((a) => a.lastDay === null || a.lastDay >= view.today),
-      logged: (profilePublicId, weight) =>
-        logged.filter(
-          (set) =>
-            set.profilePublicId === profilePublicId &&
-            set.itemPublicId === weight.itemPublicId &&
-            set.slot === weight.slot,
-        ),
+      logged: setsOf(logged),
       kept: saved.keptWeights ?? [],
       asksOn: SAVE_ASKS_ON,
     });
+  };
+  /**
+   * The weights Put on asks about (R20): every one in the program, for the athletes it would newly
+   * put on, never one already on it. Nothing to ask without the seed's `weights`.
+   */
+  const weightsToAskOnStart = (
+    view: ProgramView,
+    athletes: ProgramView['candidates'],
+    kept: readonly KeptProgramWeight[],
+  ) => {
+    if (!state.weights) return [];
+    const { stored, logged } = state.weights;
+    return programWeightsToCheck({
+      workouts: view.workouts.flatMap(({ workoutPublicId, name }) => {
+        const cards = stored.find((w) => w.workoutPublicId === workoutPublicId)?.items;
+        return cards ? [{ programName: view.name, workoutPublicId, workoutName: name, cards }] : [];
+      }),
+      athletes,
+      logged: setsOf(logged),
+      kept,
+    });
+  };
+  /**
+   * A copy's cards join the workouts as stored, as the writer copies the source's rows: the same
+   * items and weights, each card under a new id, the workout under the copy's `clientId`. Without
+   * this, the copy's first save compares every weight as new, and Put on asks about none of them. A
+   * source this fake holds no cards for (only the seed's are held) copies none.
+   */
+  const storeCopy = (
+    sourcePublicId: string,
+    copy: {
+      programPublicId: string;
+      workoutClientId: string;
+      workoutPublicId: string;
+      name: string;
+    },
+  ) => {
+    if (!state.weights) return;
+    const source = state.weights.stored.find((w) => w.workoutPublicId === sourcePublicId);
+    if (!source) return;
+    const items = source.items.map((item) => ({ ...item, prescriptionClientId: newId() }));
+    const draft = { ...source, ...copy, items };
+    state.weights.stored = [...state.weights.stored, draft];
   };
   const listed = (programPublicId: string) =>
     state.programs.find((p) => p.programPublicId === programPublicId);
@@ -1120,6 +1171,12 @@ export function createFakeProgramActions(
             return refuse(PROGRAM_REFUSAL.name_taken);
           }
           minted.set(copy.clientId, workoutPublicId);
+          storeCopy(source.workoutPublicId, {
+            programPublicId: view.programPublicId,
+            workoutClientId: copy.clientId,
+            workoutPublicId,
+            name,
+          });
           for (const k of copy.weekdays) view.week[k].push({ workoutPublicId, label: copy.label });
           view.workouts.push({
             workoutPublicId,
@@ -1144,6 +1201,14 @@ export function createFakeProgramActions(
           }
           copiedInto.set(copy.toProgramPublicId, [...there, name]);
           minted.set(copy.clientId, workoutPublicId);
+          const { toProgramPublicId: programPublicId } = copy;
+          const workoutClientId = copy.clientId;
+          storeCopy(source.workoutPublicId, {
+            programPublicId,
+            workoutClientId,
+            workoutPublicId,
+            name,
+          });
           // That program's own facts take the copy and its weekdays, for whoever is on it (P59).
           for (const id of Object.keys(state.facts ?? {})) {
             editFacts(id, (f) => ({
@@ -1228,6 +1293,10 @@ export function createFakeProgramActions(
           view.candidates.find((c) => c.profilePublicId === id),
         );
         if (picked.some((c) => !c)) return refuse(PROGRAM_REFUSAL.not_found);
+        const { keptWeights } = parsed.data;
+        const starting = picked.flatMap((c) => (c && !c.on ? [c] : []));
+        const weights = keptWeights ? weightsToAskOnStart(view, starting, keptWeights) : [];
+        if (weights.length > 0) return { ok: false, reason: CHECK_WEIGHTS, weights };
 
         // The new program takes its place in the household's order among the ones they keep.
         const rank = (name: string) => state.programs.findIndex((p) => p.name === name);

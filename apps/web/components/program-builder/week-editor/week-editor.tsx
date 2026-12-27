@@ -11,10 +11,18 @@ import {
   type Weekday,
 } from '@mat-plan/shared';
 import { useRouter } from 'next/navigation';
-import { Fragment, useEffect, useRef, useState, type RefObject } from 'react';
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type MouseEventHandler,
+  type RefObject,
+} from 'react';
 import { flushSync } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
+import { holdRepeat } from '@/components/weights-check/sure-grace';
 import { FOCUS_TARGET_CLASS, NAME_WRAP_CLASS } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 
@@ -41,7 +49,7 @@ import {
 } from '../builder-text';
 import { weekdayName } from '@/lib/date';
 import type { StatusTone } from '../status-line';
-import { focusField, holdUnderThumb, isSameTap } from '@/components/ui/use-attempt';
+import { focusField, holdUnderThumb, ignoreSameTap, isSameTap } from '@/components/ui/use-attempt';
 import { AddForm, addWorkoutId } from './add-form';
 import { SlotLabelField } from './days-label-fields';
 import {
@@ -59,6 +67,12 @@ const HEADING_ID = 'program-week';
 const weekKey = (week: Week) => JSON.stringify(MONDAY_FIRST.map((day) => week[day]));
 const labelFieldId = (day: Weekday, workout: string) => `week-label-${day}-${workout}`;
 const dayFullId = (day: Weekday) => `week-full-${day}`;
+
+/**
+ * ↑ ↓ ✕: at least 44 CSS px wide, the tap target's floor (`MIN_TAP_TARGET_PX`), not `min-w-11`'s
+ * rem: three of those at 200% text are wider than a 320px screen.
+ */
+const CONTROL_WIDTH_CLASS = 'min-w-[44px]';
 
 /** A slot's control, keyed by the day and the workout (a workout is on a day at most once). */
 type Control = MoveDirection | 'remove' | 'text' | 'undo';
@@ -93,27 +107,42 @@ export function WeekEditor({
   const week = overlay && (saving || overlay.base === program.week) ? overlay.week : program.week;
 
   const [openDay, setOpenDay] = useState<Weekday | null>(null);
+  const [openedAt, setOpenedAt] = useState<number | undefined>(undefined);
   // What Undo puts back: the slot, where it was. Not the week before it, which would undo a
   // change that arrived since.
   const [removed, setRemoved] = useState<{
     day: Weekday;
     index: number;
     slot: Slot;
-    at: number;
   } | null>(null);
   const [editing, setEditing] = useState<{
     day: Weekday;
     workout: string;
     value: string;
     error: string | null;
+    /** The field changed since it opened: a tap on its text then keeps what was typed. */
+    touched: boolean;
   } | null>(null);
   const inFlight = useRef(false);
   const queued = useRef<Week | null>(null);
   const controls = useRef(new Map<string, HTMLElement>());
   const addButtons = useRef(new Map<Weekday, HTMLButtonElement>());
-  // A tap on ✕ straight after Undo is the same tap: the restored ✕ sits where Undo was. (Two ✕ in
-  // a row need no guard: the Undo row takes the removed slot's place.)
-  const lastUndoAt = useRef<number | undefined>(undefined);
+  // The last ✕, Undo, or tap on a form or "+ Add": each moves the rows, so another slot's ✕, name or
+  // Undo can land where it was, and a double tap would act on that too.
+  const lastShiftAt = useRef<number | undefined>(undefined);
+  // The last of those that is not a ✕: ↑ ↓ and "+ Add" check this one, so they still answer a quick
+  // tap that follows a ✕.
+  const lastFormAt = useRef<number | undefined>(undefined);
+  // The last tap that opened a label: ✕, Undo, ↑ ↓ and another label check it. Not "+ Add", so a
+  // quick tap on it still answers: at large text a repeat could land there, but only opens a form.
+  const lastLabel = useRef<{ at: number; key: string } | undefined>(undefined);
+  // That tap, for the label's own form: until its field changes, a tap in it can be the same one.
+  const labelOpenedAt = useRef<number | undefined>(undefined);
+  /** An Undo, or a tap that opens, closes or (a refusal's scroll) moves a form. */
+  const formTapped = (at: number) => {
+    lastShiftAt.current = at;
+    lastFormAt.current = at;
+  };
   // The slot whose Undo had focus, if a refused save takes its row away.
   const lastRemoved = useRef<{ day: Weekday; workout: string } | null>(null);
   // The page's latest week, for re-basing the editor's own week when its saves are all back.
@@ -198,10 +227,11 @@ export function WeekEditor({
     commit(next, message);
   }
 
-  function move(day: Weekday, index: number, direction: MoveDirection) {
+  function move(day: Weekday, index: number, direction: MoveDirection, at: number) {
+    if (isSameTap(lastFormAt.current, at) || isSameTap(lastLabel.current?.at, at)) return;
     const slot = week[day][index]!;
-    const at = direction === 'up' ? index === 0 : index === week[day].length - 1;
-    if (at)
+    const atEnd = direction === 'up' ? index === 0 : index === week[day].length - 1;
+    if (atEnd)
       return onStatus(direction === 'up' ? EDITOR_COPY.alreadyFirst : EDITOR_COPY.alreadyLast);
     const next = moveSlot(week, day, index, direction);
     holdUnderThumb(
@@ -213,12 +243,13 @@ export function WeekEditor({
   }
 
   function remove(day: Weekday, index: number, at: number) {
-    if (isSameTap(lastUndoAt.current, at)) return;
+    if (isSameTap(lastShiftAt.current, at) || isSameTap(lastLabel.current?.at, at)) return;
+    lastShiftAt.current = at;
     const slot = week[day][index]!;
     const next = removeSlot(week, day, index);
     lastRemoved.current = { day, workout: slot.workoutPublicId };
     flushSync(() => {
-      setRemoved({ day, index, slot, at });
+      setRemoved({ day, index, slot });
       show(next, true);
     });
     commit(next, removedFromText(nameOf(slot.workoutPublicId), day));
@@ -227,27 +258,50 @@ export function WeekEditor({
 
   function undo(at: number) {
     if (!removed) return;
-    // The ✕ sat where Undo is: a double tap on ✕ is not an Undo.
-    if (isSameTap(removed.at, at)) return;
-    // Nor is a double tap on Undo a removal: the restored ✕ sits where Undo was.
-    lastUndoAt.current = at;
+    // On one line, the ✕ sat where Undo is: a double tap on ✕ is not an Undo. Nor is one on "+ Add",
+    // whose place Undo takes when the form opens.
+    if (isSameTap(lastShiftAt.current, at) || isSameTap(lastLabel.current?.at, at)) return;
+    // Nor is a double tap on Undo a removal or a move: the restored ✕ or ↓ sits where Undo was.
+    formTapped(at);
     const { day, index, slot } = removed;
     change(insertSlot(week, day, index, slot), restoredText(nameOf(slot.workoutPublicId), day));
     control(day, slot.workoutPublicId, 'text')?.focus();
   }
 
-  /** Opens a slot's label under it, focused in the same tap so a phone raises its keyboard. */
-  function openLabel(day: Weekday, workout: string, label: string | null) {
-    flushSync(() => setEditing({ day, workout, value: label ?? '', error: null }));
+  /**
+   * Opens a slot's label under it, focused in the same tap so a phone raises its keyboard. The text
+   * stays under the thumb when a label open above it closes. The tap is recorded even when nothing
+   * moved: the keyboard can move the page after this returns. Its own text again, once the field
+   * changed, keeps what was typed and the cursor where it was.
+   */
+  function openLabel(day: Weekday, workout: string, label: string | null, at: number) {
+    if (isSameTap(lastShiftAt.current, at)) return;
+    // The same text again is let through: it puts focus back in its field.
+    const key = controlKey(day, workout, 'text');
+    if (lastLabel.current?.key !== key && isSameTap(lastLabel.current?.at, at)) return;
+    lastLabel.current = { at, key };
+    labelOpenedAt.current = at;
+    const typed = editing?.day === day && editing.workout === workout && editing.touched;
+    if (!typed) {
+      holdUnderThumb(
+        () => control(day, workout, 'text'),
+        () => setEditing({ day, workout, value: label ?? '', error: null, touched: false }),
+      );
+    }
     const field = document.getElementById(labelFieldId(day, workout)) as HTMLInputElement | null;
     field?.focus();
-    field?.select();
+    if (!typed) field?.select();
   }
 
-  function openAdd(day: Weekday) {
+  function openAdd(day: Weekday, at: number) {
+    if (isSameTap(lastFormAt.current, at)) return;
     // A full day opens no form: the tap says why, and focus stays on "+ Add" (plan §Caps).
     if (dayIsFull(week[day].length)) return onStatus(dayFullText(day));
-    flushSync(() => setOpenDay(day));
+    formTapped(at);
+    flushSync(() => {
+      setOpenDay(day);
+      setOpenedAt(at);
+    });
     document.getElementById(addWorkoutId(day))?.focus();
   }
 
@@ -303,7 +357,8 @@ export function WeekEditor({
           const full = dayIsFull(slots.length);
           return (
             <div key={day} className="flex flex-col gap-2 py-3">
-              <div className="flex items-center justify-between gap-2">
+              {/* "+ Add" goes under the day when large text leaves no room beside it. */}
+              <div className="flex flex-wrap items-center gap-x-2">
                 <h3 className="font-semibold">
                   {weekdayName(day)}
                   {day === today ? (
@@ -318,11 +373,13 @@ export function WeekEditor({
                     }}
                     type="button"
                     variant="ghost"
-                    className={`min-w-11 ${PENDING_CLASS}`}
+                    className={`ml-auto min-w-11 ${PENDING_CLASS}`}
                     aria-label={addOnLabel(day)}
                     aria-disabled={full || undefined}
                     aria-describedby={full ? dayFullId(day) : undefined}
-                    onClick={() => openAdd(day)}
+                    // A held Enter on the form's Add lands here: its repeats don't open it again.
+                    onKeyDown={holdRepeat}
+                    onClick={(event) => openAdd(day, event.timeStamp)}
                   >
                     {WEEK_COPY.add}
                   </Button>
@@ -352,14 +409,20 @@ export function WeekEditor({
                           />
                         ) : null}
                         <li className="flex flex-col gap-2">
-                          <div className="flex items-center gap-2">
+                          {/* At large text ↑ ↓ ✕ go under the name together, touching it: any gap
+                              would put them nearer the next workout than their own. */}
+                          <div className="flex flex-wrap items-center gap-x-2">
                             <button
                               ref={ref(controlKey(day, slot.workoutPublicId, 'text'))}
                               type="button"
                               aria-expanded={isEditing}
-                              onClick={() => openLabel(day, slot.workoutPublicId, slot.label)}
+                              // A held Enter on Undo, or on the label's Save, lands here.
+                              onKeyDown={holdRepeat}
+                              onClick={(event) =>
+                                openLabel(day, slot.workoutPublicId, slot.label, event.timeStamp)
+                              }
                               className={cn(
-                                'flex min-h-11 min-w-0 flex-1 flex-col justify-center rounded-sm text-left',
+                                'flex min-h-11 min-w-0 grow basis-28 flex-col justify-center rounded-sm text-left',
                                 FOCUS_TARGET_CLASS,
                               )}
                             >
@@ -383,46 +446,54 @@ export function WeekEditor({
                               )}
                               <span className={`text-sm ${NAME_WRAP_CLASS}`}>{name}</span>
                             </button>
-                            {(['up', 'down'] as const).map((direction) => (
+                            <div className="ml-auto flex shrink-0 items-center gap-2">
+                              {(['up', 'down'] as const).map((direction) => (
+                                <Button
+                                  key={direction}
+                                  ref={ref(controlKey(day, slot.workoutPublicId, direction))}
+                                  type="button"
+                                  variant="ghost"
+                                  className={`${CONTROL_WIDTH_CLASS} ${PENDING_CLASS}`}
+                                  aria-label={moveOnLabel(direction, name, day)}
+                                  aria-disabled={
+                                    (direction === 'up'
+                                      ? index === 0
+                                      : index === slots.length - 1) || undefined
+                                  }
+                                  onClick={(event) => move(day, index, direction, event.timeStamp)}
+                                >
+                                  <span aria-hidden>{direction === 'up' ? '↑' : '↓'}</span>
+                                </Button>
+                              ))}
                               <Button
-                                key={direction}
-                                ref={ref(controlKey(day, slot.workoutPublicId, direction))}
+                                ref={ref(controlKey(day, slot.workoutPublicId, 'remove'))}
                                 type="button"
                                 variant="ghost"
-                                className={`min-w-11 ${PENDING_CLASS}`}
-                                aria-label={moveOnLabel(direction, name, day)}
-                                aria-disabled={
-                                  (direction === 'up' ? index === 0 : index === slots.length - 1) ||
-                                  undefined
-                                }
-                                onClick={() => move(day, index, direction)}
+                                // Set apart from ↓, so a missed ↓ is not a removal.
+                                className={`text-destructive ml-3 ${CONTROL_WIDTH_CLASS}`}
+                                aria-label={removeFromLabel(name, day)}
+                                onKeyDown={holdRepeat}
+                                onClick={(event) => remove(day, index, event.timeStamp)}
                               >
-                                <span aria-hidden>{direction === 'up' ? '↑' : '↓'}</span>
+                                <span aria-hidden>✕</span>
                               </Button>
-                            ))}
-                            <Button
-                              ref={ref(controlKey(day, slot.workoutPublicId, 'remove'))}
-                              type="button"
-                              variant="ghost"
-                              // Set apart from ↓, so a missed ↓ is not a removal.
-                              className="text-destructive ml-3 min-w-11"
-                              aria-label={removeFromLabel(name, day)}
-                              onKeyDown={(event) => {
-                                if (event.repeat && event.key === 'Enter') event.preventDefault();
-                              }}
-                              onClick={(event) => remove(day, index, event.timeStamp)}
-                            >
-                              <span aria-hidden>✕</span>
-                            </Button>
+                            </div>
                           </div>
                           {isEditing ? (
                             <LabelEditor
                               id={labelFieldId(day, slot.workoutPublicId)}
                               value={editing.value}
                               error={editing.error}
-                              onChange={(value) => setEditing({ ...editing, value, error: null })}
+                              onChange={(value) => {
+                                labelOpenedAt.current = undefined;
+                                setEditing({ ...editing, value, error: null, touched: true });
+                              }}
                               onSave={saveLabel}
                               onCancel={cancelLabel}
+                              onTap={formTapped}
+                              onClickCapture={(event) =>
+                                ignoreSameTap(labelOpenedAt.current, event)
+                              }
                             />
                           ) : null}
                         </li>
@@ -446,6 +517,8 @@ export function WeekEditor({
                   day={day}
                   workouts={program.workouts}
                   week={week}
+                  openedAt={openedAt}
+                  onTap={formTapped}
                   onCancel={() => closeAdd(day)}
                   onAdd={(slot, days) => {
                     const result = addToDays(week, slot, days);
@@ -487,9 +560,7 @@ function UndoRow({
         variant="outline"
         aria-label={undoLabel(name, day)}
         // A held Enter on ✕ lands here: its repeats are not an Undo.
-        onKeyDown={(event) => {
-          if (event.repeat && event.key === 'Enter') event.preventDefault();
-        }}
+        onKeyDown={holdRepeat}
         onClick={(event) => onUndo(event.timeStamp)}
       >
         {WEEK_COPY.undo}
@@ -506,6 +577,8 @@ function LabelEditor({
   onChange,
   onSave,
   onCancel,
+  onTap,
+  onClickCapture,
 }: {
   id: string;
   value: string;
@@ -513,10 +586,15 @@ function LabelEditor({
   onChange: (value: string) => void;
   onSave: () => void;
   onCancel: () => void;
+  /** Save, Cancel, or Enter (a phone's Go), with its time. Not Escape, which is no tap. */
+  onTap: (at: number) => void;
+  /** Holds back the tap that opened the label, repeated: focusing the field can scroll the page. */
+  onClickCapture: MouseEventHandler;
 }) {
   return (
     <div
       className="flex flex-col gap-2 rounded-lg border p-3"
+      onClickCapture={onClickCapture}
       onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.preventDefault();
@@ -524,16 +602,32 @@ function LabelEditor({
         }
         if (event.key === 'Enter' && (event.target as HTMLElement).tagName === 'INPUT') {
           event.preventDefault();
+          // The Enter that opened the field, still held, is not a Save.
+          if (event.repeat) return;
+          onTap(event.timeStamp);
           onSave();
         }
       }}
     >
       <SlotLabelField id={id} label={value} onLabel={onChange} error={error} />
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="ghost" onClick={onCancel}>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button
+          type="button"
+          variant="ghost"
+          onClick={(event) => {
+            onTap(event.timeStamp);
+            onCancel();
+          }}
+        >
           {BUILDER_COPY.cancel}
         </Button>
-        <Button type="button" onClick={onSave}>
+        <Button
+          type="button"
+          onClick={(event) => {
+            onTap(event.timeStamp);
+            onSave();
+          }}
+        >
           {BUILDER_COPY.save}
         </Button>
       </div>

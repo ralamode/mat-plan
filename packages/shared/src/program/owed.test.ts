@@ -33,8 +33,8 @@ describe('DayPlan: owed by its consumers', () => {
 
 // Chunk 0 PR 3 (chunk 0 plan § Amendment, 2026-12-03): what the schema chain owes the setup and
 // starter constants. `households.name` has no CHECK today; the other typed texts are pinned to theirs.
-describe('Setup and the starter: owed by the schema chain', () => {
-  it.todo('1e: the starter_slug member CHECK is pinned to STARTER_SLUGS (assertCheckCoversConst)');
+// `1e` is proved: `STARTER_SLUGS` is pinned in `db:verify` (`verify/schema.ts`, `verifyChunk1e`).
+describe('Setup: owed by the schema chain', () => {
   it.todo(
     'migration queue (chunk 1, letter not yet named): a households.name length CHECK pinned to HOUSEHOLD_NAME_MAX, or a recorded reason for none',
   );

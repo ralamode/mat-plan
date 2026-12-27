@@ -1,6 +1,7 @@
 import { addDays, isMinuteOfDay, isoDaySchema, localWeekday } from '@mat-plan/shared';
 
 import { APP_LOCALE } from './i18n/locale';
+import { localDateParts } from './local-day';
 
 /**
  * Date helpers for the "declared date" of an entry (activity_date is a plain DATE,
@@ -24,49 +25,8 @@ import { APP_LOCALE } from './i18n/locale';
  */
 export { isoDaySchema };
 
-/**
- * The LOCAL date+time parts of the instant `now`, in `timeZone` — the shared `formatToParts`
- * primitive `localDayIso` and `localMinutesSinceMidnight` both build on (engine-proof: assembled
- * by part `type`, no reliance on a locale's format string). `hourCycle: 'h23'` so midnight is hour
- * `00` (not `12` on a 12-hour locale, nor `24` on `h24`). Uses the platform tz database → DST and
- * no-DST zones (Arizona, Hawaii) are handled without any manual offset math.
- */
-function localDateParts(timeZone: string, now: Date) {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone,
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(now);
-  const get = (type: string) => parts.find((p) => p.type === type)!.value;
-  return {
-    year: get('year'),
-    month: get('month'),
-    day: get('day'),
-    hour: get('hour'),
-    minute: get('minute'),
-  };
-}
-
-/**
- * The LOCAL calendar date (`YYYY-MM-DD`) of the instant `now`, in `timeZone`. NEVER
- * `toISOString().slice` (UTC) and NEVER `new Date("YYYY-MM-DD")` (parsed as UTC midnight).
- */
-export function localDayIso(timeZone: string, now: Date = new Date()): string {
-  const { year, month, day } = localDateParts(timeZone, now);
-  return `${year}-${month}-${day}`;
-}
-
-/**
- * Today on this device, in the browser's own zone: for a client that must name a day as it is NOW,
- * not as it was when the page rendered (a page left open past midnight).
- */
-export function deviceToday(now: Date = new Date()): string {
-  return localDayIso(Intl.DateTimeFormat().resolvedOptions().timeZone, now);
-}
+// Declared in `./local-day`, which loads no zod, for a client that may not (`/settings`).
+export { deviceToday, localDayIso } from './local-day';
 
 /**
  * Whole minutes since LOCAL midnight of `now` in `timeZone` (0–1439). The wall-clock projection
@@ -155,23 +115,28 @@ export function onDayText(day: string, today: string): string {
 
 export const TODAY_SAID = 'today';
 export const TOMORROW_SAID = 'tomorrow';
+export const YESTERDAY_SAID = 'yesterday';
 
 type ShortWeekday = 'Sun' | 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat';
 /**
- * A day already said for the middle of a sentence: "today", "tomorrow", or a date in the
+ * A day already said for the middle of a sentence: "today", "tomorrow", "yesterday", or a date in the
  * shape `daySaid` writes. `onDaySaid` refuses a plain `string` and "Today" (which it would turn into
  * "on Today"); a literal in the short date's shape passes. A type only, checked by `tsc`.
  */
 export type SaidDay =
-  typeof TODAY_SAID | typeof TOMORROW_SAID | `${ShortWeekday}, ${string} ${number}`;
+  | typeof TODAY_SAID
+  | typeof TOMORROW_SAID
+  | typeof YESTERDAY_SAID
+  | `${ShortWeekday}, ${string} ${number}`;
 
 /**
- * A day inside a move's sentences: "today", "tomorrow", or the date. The day page's move line and
- * the program page's both say it with this.
+ * A day inside a move's sentences: "today", "tomorrow", "yesterday", or the date. The day page's
+ * move line and the program page's both say it with this.
  */
 export function daySaid(day: string, today: string): SaidDay {
   if (day === today) return TODAY_SAID;
   if (day === addDays(today, 1)) return TOMORROW_SAID;
+  if (day === addDays(today, -1)) return YESTERDAY_SAID;
   // `formatDayShort` is "Tue, Nov 17", which `Intl` can only type as a string.
   return formatDayShort(day) as SaidDay;
 }
@@ -181,7 +146,14 @@ export function daySaid(day: string, today: string): SaidDay {
  * (never "on today"). Takes `daySaid`'s answer, since most lines get their days already said.
  */
 export const onDaySaid = (said: SaidDay): string =>
-  said === TODAY_SAID || said === TOMORROW_SAID ? said : `on ${said}`;
+  said === TODAY_SAID || said === TOMORROW_SAID || said === YESTERDAY_SAID ? said : `on ${said}`;
+
+/**
+ * The day a workout keeps, after "stays": "set for" today or a later day, "on" a day that has passed
+ * ("stays on yesterday"), where "set for" would read as a booking.
+ */
+export const keptDaySaid = (day: string, today: string): string =>
+  `${day < today ? 'on' : 'set for'} ${daySaid(day, today)}`;
 
 /**
  * Human-readable long date from a `YYYY-MM-DD` calendar date.

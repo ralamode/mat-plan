@@ -161,6 +161,8 @@ describe('Put someone on (FAM-1 10b)', () => {
       from: addDays(familyProgram.today, 1),
       // G1 offers no choice of days: all seven, as the action takes until chunk 2w.
       weekdays: [...WEEKDAYS],
+      // Always with the list, empty from the form: a request without it is not checked (R20).
+      keptWeights: [],
     });
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
@@ -486,10 +488,25 @@ describe('Put on with chosen days (Beta 1 spec P1)', () => {
     openDialog();
     fireEvent.click(box(adult.name));
     expect(start(1).getAttribute('aria-disabled')).toBe('true');
+    // Whether the refusal is on screen when focus lands: the day is described by it, and scrolled
+    // to with it in place.
+    const saidOnFocus: boolean[] = [];
+    monday().addEventListener('focus', () =>
+      saidOnFocus.push(
+        within(daysGroup(adult.name)).queryByText(needDaysText(adult.name)) !== null,
+      ),
+    );
+    const scrolled = vi.fn();
+    monday().scrollIntoView = scrolled;
     fireEvent.click(start(1));
+    expect(saidOnFocus).toEqual([true]);
+    expect(scrolled).toHaveBeenCalledWith({ block: 'center' });
     expect(all.putOn).not.toHaveBeenCalled();
     expect(daysGroup(adult.name).getAttribute('aria-invalid')).toBe('true');
     expect(within(dialog()).getAllByText(needDaysText(adult.name))).toHaveLength(2);
+    // The footer's live region says it: an alert by the days would say it twice.
+    expect(within(daysGroup(adult.name)).getByText(needDaysText(adult.name))).toBeTruthy();
+    expect(within(daysGroup(adult.name)).queryByRole('alert')).toBeNull();
     expect(document.activeElement).toBe(monday());
     // Picking a day clears the refusal.
     fireEvent.click(monday());

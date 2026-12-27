@@ -29,6 +29,7 @@ import {
   BUILDER_COPY,
   droppedText,
   EDITOR_COPY,
+  ITEM_PICKER_COPY,
   EDITOR_ERRORS,
   fieldsToFixText,
   linkLabel,
@@ -169,11 +170,12 @@ describe('WorkoutEditorScreen (FAM-1 8)', () => {
     ]);
   });
 
-  it('Save sends the draft as loaded and opens the program page', async () => {
+  it('Save sends the draft as loaded, with an empty kept list, and opens the program page', async () => {
     const all = editor();
     save();
     await waitFor(() => expect(replace).toHaveBeenCalledWith(BACK));
-    expect(all.saveWorkout).toHaveBeenCalledWith(heavyADraft);
+    // The list is always sent, `[]` on the first Save: a save without it is not checked (P8, R19).
+    expect(vi.mocked(all.saveWorkout).mock.calls).toEqual([[{ ...heavyADraft, keptWeights: [] }]]);
   });
 
   it('🔴 a Save leaves the program page its message, once, for that program only (focus after Save)', async () => {
@@ -407,6 +409,22 @@ describe('WorkoutEditorScreen (FAM-1 8)', () => {
     });
     expect(screen.queryByText(EDITOR_COPY.discardQuestion)).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole('button', { name: BUILDER_COPY.cancel }));
+  });
+
+  it('a held Escape that closed the picker does not answer the discard question; a new one does', () => {
+    editor();
+    fireEvent.change(screen.getByLabelText(EDITOR_COPY.workoutName), {
+      target: { value: 'Heavy B' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: BUILDER_COPY.cancel }));
+    // Where the picker leaves focus when Escape closes it.
+    const add = screen.getByRole('button', { name: ITEM_PICKER_COPY.open });
+    add.focus();
+    fireEvent.keyDown(add, { key: 'Escape', repeat: true });
+    expect(screen.getByRole('group', { name: EDITOR_COPY.discardQuestion })).toBeTruthy();
+    expect(document.activeElement).toBe(add);
+    fireEvent.keyDown(add, { key: 'Escape' });
+    expect(screen.queryByText(EDITOR_COPY.discardQuestion)).toBeNull();
   });
 
   it('Discard reads in body-contrast red on an outline, not the destructive fill', () => {

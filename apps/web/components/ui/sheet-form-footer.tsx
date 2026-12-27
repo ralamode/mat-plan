@@ -1,6 +1,6 @@
 'use client';
 
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 
 import { Announcer } from '@/components/ui/announcer';
 import { Button } from '@/components/ui/button';
@@ -15,18 +15,22 @@ import { cn } from '@/lib/utils';
  *
  * - **`variant`** styles the action: `'destructive'` for an action that removes something. It stays
  *   `type="submit"` either way, so Enter in a field and the button still send the same form.
+ *   Two callers handle Enter themselves: in the Copy dialog only the label's sends, and in Clear this
+ *   day none does.
  * - **`cancel`** is Cancel's label, `AMEND_COPY.cancel` ("Cancel") unless a caller names it.
  *
  * - **The message is seen and heard**: a visible `Announcer`, mounted empty so a change is read,
  *   tied to the action with `aria-describedby`. The Sheet's own `status` is screen-reader only.
  * - **The action submits the form in the body** (`form=`): the Sheet renders its footer outside
- *   `children`, so Enter in a field and the button send the same form.
+ *   `children`, so Enter in a field and the button send the same form, with the two exceptions above.
  * - **Inactive is `aria-disabled`**, reachable, and a tap says why through `message`.
  * - **Narrow columns stack**: below 20rem (a container query) the action sits above Cancel, so
  *   neither clips at 200% zoom on a phone; at 100% on a 360px phone they stay side by side.
  * - **`lead`**, when given, is a line above the message, in view with the action (Put on's
  *   "Starting: names", step 15), and describes the action before the message does. The action
  *   wraps a long unbroken name (`NAME_WRAP_CLASS`).
+ * - **`actionRef`**, when given, is the action button: for a sheet that returns focus to it after
+ *   swapping its content (Put on's weight check).
  */
 export function SheetFormFooter({
   formId,
@@ -38,6 +42,7 @@ export function SheetFormFooter({
   lead,
   variant = 'default',
   cancel = AMEND_COPY.cancel,
+  actionRef,
 }: {
   formId: string;
   messageId: string;
@@ -48,6 +53,7 @@ export function SheetFormFooter({
   lead?: ReactNode;
   variant?: 'default' | 'destructive';
   cancel?: string;
+  actionRef?: Ref<HTMLButtonElement>;
 }) {
   const leadId = `${messageId}-lead`;
   return (
@@ -64,6 +70,7 @@ export function SheetFormFooter({
           root-relative, so 100% text at 360px (a 328px column) stays side by side. */}
       <div className="grid grid-cols-2 gap-2 @max-xs:grid-cols-1">
         <Button
+          ref={actionRef}
           type="submit"
           form={formId}
           variant={variant}

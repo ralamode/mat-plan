@@ -601,6 +601,8 @@ const DB_IMPORTERS: Record<string, Record<string, string>> = {
   // Lane P's code, from outside lane P: the entry, the test beside a lane P file, and the fixtures
   // seed. Edges inside lane P are exempt (dbImporters).
   [`${LP_Q}index.ts`]: { [DB_INDEX]: 'star' },
+  // scheduleFacts, a read: the day resolver takes the same facts as the program page (chunk 2w 2w5).
+  [`${LP_Q}schedule-facts.ts`]: { 'packages/db/src/queries/day/day-plan.ts': 'static' },
   [`${LP_W}index.ts`]: { [DB_INDEX]: 'star' },
   [`${LP_W}seed-fixtures.ts`]: { 'packages/db/src/seed.ts': 'static' }, // seedProgramFixtures
   // Chunk 2w 2w1: the setup writer through its barrel, and D8's point read, by name, to the entry.

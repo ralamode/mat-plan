@@ -8,7 +8,7 @@ import {
   WEEKDAYS,
 } from '@mat-plan/shared';
 import { heavyADraft } from '@mat-plan/shared/program/fixtures';
-import { SAVE_WORKOUT_RESULTS } from '@mat-plan/shared/program/fixtures/pending';
+import { PUT_ON_RESULTS, SAVE_WORKOUT_RESULTS } from '@mat-plan/shared/program/fixtures/pending';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
@@ -374,6 +374,15 @@ describe('the program actions (FAM-1 7a-i, 7a-ii)', () => {
     expect(await saveWorkoutAction(input)).toEqual(SAVE_WORKOUT_RESULTS.checkWeights);
     expect(vi.mocked(saveHouseholdWorkout).mock.calls[0]![0].keptWeights).toEqual([]);
     // Nothing was saved, so no page is refreshed.
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it('Put on hands on the kept weights, and the weights to check when it asks (R20)', async () => {
+    vi.mocked(putOnHouseholdProgram).mockResolvedValueOnce(PUT_ON_RESULTS.checkWeights);
+    const input = { ...putOnInput(), keptWeights: [] };
+    expect(await putOnAction(input)).toEqual(PUT_ON_RESULTS.checkWeights);
+    expect(vi.mocked(putOnHouseholdProgram).mock.calls[0]![0].keptWeights).toEqual([]);
+    // Nobody was put on, so no page is refreshed.
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 

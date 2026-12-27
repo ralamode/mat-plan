@@ -8,7 +8,7 @@ import {
   HOUSEHOLD_NAME_MAX,
   SETUP_PUBLIC_REFUSAL,
 } from '@mat-plan/shared/values';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const replace = vi.fn();
@@ -16,13 +16,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
 const fullLoad = vi.fn();
 vi.mock('./full-load', () => ({ fullLoad: (path: string) => fullLoad(path) }));
 
-import {
-  ADD_ATHLETE_PATH,
-  APP_HOME_PATH,
-  MAIN_CONTENT_ID,
-  PRIVACY_LINK_LABEL,
-  PRIVACY_PATH,
-} from '@/lib/constants';
+import { ADD_ATHLETE_PATH, APP_HOME_PATH, MAIN_CONTENT_ID, PRIVACY_PATH } from '@/lib/constants';
 
 import { hydrate, reset as resetHydrated, serverRender } from '@/test/arrived-answer';
 
@@ -73,6 +67,13 @@ const send = () => {
   if (!box().checked) fireEvent.click(box());
   fireEvent.click(submit());
 };
+/** `send`, with the answer, its render and its focus move all done on return. */
+const sendAndSettle = async () => {
+  if (!box().checked) fireEvent.click(box());
+  await act(async () => {
+    fireEvent.click(submit());
+  });
+};
 const answering = (result: SetupResult) => () => Promise.resolve(result);
 const describedBy = (el: HTMLElement) =>
   (el.getAttribute('aria-describedby') ?? '')
@@ -102,8 +103,18 @@ describe('SetupScreen', () => {
     ].map((s) => text.indexOf(s));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
-    const link = screen.getByRole('link', { name: PRIVACY_LINK_LABEL });
+    // One list of the four facts, so a screen reader hears how many there are.
+    const list = within(privacy).getByRole('list');
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([...COPY.privacy]);
+    const link = screen.getByRole('link', { name: COPY.privacyLink });
     expect(link.getAttribute('href')).toBe(PRIVACY_PATH);
+    // A new tab, and it says so: leaving this one would drop the typed name and the tick.
+    expect(link.getAttribute('target')).toBe('_blank');
+    expect(link.textContent).toMatch(/new tab/);
   });
 
   it('the privacy lines say weigh-ins and everyone on a signed-in phone, and never that only the group can see', () => {
@@ -235,9 +246,8 @@ describe('SetupScreen', () => {
     try {
       mount(() => Promise.resolve(SETUP_RESULTS.retry));
       fireEvent.change(field(), { target: { value: 'Home team' } });
-      send();
-      const shown = await findCallout();
-      await waitFor(() => expect(document.activeElement).toBe(shown));
+      await sendAndSettle();
+      expect(document.activeElement).toBe(callout());
     } finally {
       vi.unstubAllGlobals();
     }
@@ -246,20 +256,20 @@ describe('SetupScreen', () => {
   it('a second retry in a row moves focus back to the callout', async () => {
     mount(() => Promise.resolve(SETUP_RESULTS.retry));
     fireEvent.change(field(), { target: { value: 'Home team' } });
-    send();
-    await waitFor(() => expect(document.activeElement).toBe(callout()));
+    await sendAndSettle();
+    expect(document.activeElement).toBe(callout());
     field().focus();
-    send();
-    await waitFor(() => expect(document.activeElement).toBe(callout(COPY.retryAgain(2))));
+    await sendAndSettle();
+    expect(document.activeElement).toBe(callout(COPY.retryAgain(2)));
   });
 
   it('retry shows the callout, focuses it, keeps the name, and resends the same clientId', async () => {
     let answer: SetupResult = SETUP_RESULTS.retry;
     const { setupHousehold } = mount(() => Promise.resolve(answer));
     fireEvent.change(field(), { target: { value: 'Home team' } });
-    send();
-    const shown = await findCallout();
-    await waitFor(() => expect(document.activeElement).toBe(shown));
+    await sendAndSettle();
+    const shown = callout();
+    expect(document.activeElement).toBe(shown);
     expect(shown.getAttribute('tabindex')).toBe('-1');
     expect(field()).toHaveProperty('value', 'Home team');
     expect(submit().hasAttribute('aria-disabled')).toBe(false);
@@ -276,9 +286,8 @@ describe('SetupScreen', () => {
 
   it('a rejected action (a lost response) behaves as retry', async () => {
     mount(() => Promise.reject(new Error('network')));
-    send();
-    const shown = await findCallout();
-    await waitFor(() => expect(document.activeElement).toBe(shown));
+    await sendAndSettle();
+    expect(document.activeElement).toBe(callout());
     expect(replace).not.toHaveBeenCalled();
   });
 
@@ -377,37 +386,237 @@ describe('SetupScreen — a save that fails', () => {
     }
   });
 
-  it('scrolls only as far as the message needs, and not at all when focus is left alone', async () => {
-    const scrolled = vi.fn();
-    // jsdom has no `scrollIntoView`.
-    Element.prototype.scrollIntoView = scrolled;
+  /** Records each `scrollIntoView` with its element (jsdom has none), and puts Create at `top`. */
+  function watchScroll(createAt: { top: number; bottom: number }) {
+    const calls: [Element, unknown][] = [];
+    Element.prototype.scrollIntoView = function (this: Element, arg?: unknown) {
+      calls.push([this, arg]);
+    };
+    submit().getBoundingClientRect = () => createAt as DOMRect;
+    return calls;
+  }
+  const ON_SCREEN = { top: window.innerHeight - 44, bottom: window.innerHeight };
+  const NEAREST = { block: 'nearest' };
+  afterEach(() => {
+    delete (Element.prototype as Partial<Element>).scrollIntoView;
+  });
+
+  it('scrolls only as far as the message needs when focus moves to it', async () => {
+    const { answer } = held();
+    const calls = watchScroll(ON_SCREEN);
     const focused = vi.spyOn(HTMLElement.prototype, 'focus');
     try {
-      const { answer } = held();
       send();
       await answer();
       expect(focused).toHaveBeenLastCalledWith({ preventScroll: true });
-      expect(scrolled.mock.calls).toEqual([[{ block: 'nearest' }]]);
-      send();
-      fireEvent.change(field(), { target: { value: 'Home team' } });
-      await answer();
-      expect(scrolled).toHaveBeenCalledTimes(1);
+      expect(calls).toEqual([[callout(), NEAREST]]);
     } finally {
       focused.mockRestore();
-      delete (Element.prototype as Partial<Element>).scrollIntoView;
     }
   });
 
-  it('leaves someone typing in the name where they are, and speaks instead', async () => {
+  it('after a changed tick, scrolls to the message without moving focus', async () => {
+    const { answer } = held();
+    const calls = watchScroll(ON_SCREEN);
+    send();
+    fireEvent.click(box());
+    await answer();
+    expect(document.activeElement).toBe(document.body);
+    expect(calls).toEqual([[callout(), NEAREST]]);
+    expect(screen.queryByText(COPY.retryAtName)).toBeNull();
+  });
+
+  it('scrolls to what has focus last, so the message never pushes it off screen', async () => {
+    const { answer } = held();
+    const calls = watchScroll(ON_SCREEN);
+    box().getBoundingClientRect = () => ({ top: 0, bottom: window.innerHeight }) as DOMRect;
+    send();
+    box().focus();
+    fireEvent.click(box());
+    await answer();
+    expect(document.activeElement).toBe(box());
+    expect(calls).toEqual([
+      [callout(), NEAREST],
+      [box(), NEAREST],
+    ]);
+  });
+
+  it.each([
+    ['above the screen', { top: -44, bottom: -20 }],
+    ['partly above it', { top: -20, bottom: 24 }],
+    ['partly below it', { top: window.innerHeight - 20, bottom: window.innerHeight + 24 }],
+  ])('with what has focus %s, scrolls to the message and does not scroll back', async (_w, at) => {
+    const { answer } = held();
+    const calls = watchScroll(ON_SCREEN);
+    const link = screen.getByRole('link', { name: COPY.privacyLink });
+    link.getBoundingClientRect = () => at as DOMRect;
+    send();
+    link.focus();
+    await answer();
+    expect(document.activeElement).toBe(link);
+    expect(calls).toEqual([[callout(), NEAREST]]);
+  });
+
+  it.each([
+    ['above', { top: -0.4, bottom: 43.6 }],
+    ['below', { top: window.innerHeight - 43.6, bottom: window.innerHeight + 0.4 }],
+  ])('a fraction of a pixel off the screen, %s, still counts as on it', async (_w, at) => {
+    const { answer } = held();
+    const calls = watchScroll(ON_SCREEN);
+    const link = screen.getByRole('link', { name: COPY.privacyLink });
+    link.getBoundingClientRect = () => at as DOMRect;
+    send();
+    link.focus();
+    await answer();
+    expect(calls).toEqual([
+      [callout(), NEAREST],
+      [link, NEAREST],
+    ]);
+  });
+
+  it('keeps what has focus below Create in view, though the message pushes it off screen', async () => {
+    // As the page's Sign out, under this form.
+    const below = document.createElement('button');
+    document.body.append(below);
+    try {
+      const { answer } = held();
+      const calls = watchScroll(ON_SCREEN);
+      below.getBoundingClientRect = () => {
+        const pushed = screen.queryByRole('group', { name: COPY.retry }) ? 80 : 0;
+        return {
+          top: window.innerHeight - 44 + pushed,
+          bottom: window.innerHeight + pushed,
+        } as DOMRect;
+      };
+      send();
+      below.focus();
+      await answer();
+      expect(below.getBoundingClientRect().bottom).toBe(window.innerHeight + 80);
+      expect(document.activeElement).toBe(below);
+      expect(calls).toEqual([
+        [callout(), NEAREST],
+        [below, NEAREST],
+      ]);
+    } finally {
+      below.remove();
+    }
+  });
+
+  it('a repeat failure with focus still on the message scrolls to it once', async () => {
+    const { answer } = held();
+    const calls = watchScroll(ON_SCREEN);
+    send();
+    await answer();
+    calls.length = 0;
+    send();
+    await answer();
+    expect(document.activeElement).toBe(callout(COPY.retryAgain(2)));
+    expect(calls).toEqual([[callout(COPY.retryAgain(2)), NEAREST]]);
+  });
+
+  it('from the page’s main, scrolls to the message and not to the page', async () => {
+    const main = document.createElement('main');
+    main.id = MAIN_CONTENT_ID;
+    main.tabIndex = -1;
+    document.body.append(main);
+    try {
+      const { answer } = held();
+      const calls = watchScroll(ON_SCREEN);
+      send();
+      fireEvent.click(box());
+      main.focus();
+      await answer();
+      expect(calls).toEqual([[callout(), NEAREST]]);
+    } finally {
+      main.remove();
+    }
+  });
+
+  it.each([
+    ['below', { top: window.innerHeight, bottom: window.innerHeight + 44 }],
+    ['above', { top: -44, bottom: 0 }],
+  ])('with Create scrolled off %s, the page stays where the adult is reading', async (_w, at) => {
+    const { answer } = held();
+    const calls = watchScroll(at);
+    send();
+    fireEvent.click(box());
+    await answer();
+    expect(callout()).toBeTruthy();
+    expect(spoken()).toBe(COPY.retry);
+    expect(calls).toEqual([]);
+  });
+
+  it('typing in the name: focus, cursor and page stay, and a line under the field says so', async () => {
+    const { answer } = held();
+    const calls = watchScroll(ON_SCREEN);
+    fireEvent.click(box());
+    const name = field() as HTMLInputElement;
+    name.focus();
+    fireEvent.submit(name.closest('form')!);
+    fireEvent.change(name, { target: { value: 'Home team' } });
+    name.setSelectionRange(4, 4);
+    await answer();
+    // The same node: a remounted field would lose the cursor.
+    expect(field()).toBe(name);
+    expect(document.activeElement).toBe(name);
+    expect(name.selectionStart).toBe(4);
+    expect(calls).toEqual([]);
+    expect(screen.getByText(COPY.retryAtName).closest('[role]')).toBeNull();
+    expect(name.hasAttribute('aria-invalid')).toBe(false);
+    expect(describedBy(name)).not.toContain(COPY.retryAtName);
+    expect(callout()).toBeTruthy();
+    expect(spoken()).toBe(COPY.retry);
+  });
+
+  it('tapping into the name during the save counts as typing, before any key', async () => {
+    const { answer } = held();
+    const calls = watchScroll(ON_SCREEN);
+    send();
+    field().focus();
+    await answer();
+    expect(document.activeElement).toBe(field());
+    expect(calls).toEqual([]);
+    expect(screen.getByText(COPY.retryAtName)).toBeTruthy();
+    expect(spoken()).toBe(COPY.retry);
+  });
+
+  it('the line under the name outlives the next key, a blur and a retry, and counts the tries', async () => {
     const { answer } = held();
     fireEvent.click(box());
     field().focus();
     fireEvent.submit(field().closest('form')!);
-    fireEvent.change(field(), { target: { value: 'Home team' } });
+    fireEvent.change(field(), { target: { value: 'Home t' } });
     await answer();
-    expect(document.activeElement).toBe(field());
+    fireEvent.change(field(), { target: { value: 'Home te' } });
+    expect(screen.getByText(COPY.retryAtName)).toBeTruthy();
+    field().blur();
+    expect(screen.getByText(COPY.retryAtName)).toBeTruthy();
+    send();
+    expect(screen.getByText(COPY.retryAtName)).toBeTruthy();
+    // This one finds nobody typing: the message takes focus, and the line stays so nothing moves.
+    await answer();
+    expect(document.activeElement).toBe(callout(COPY.retryAgain(2)));
+    expect(screen.getByText(COPY.retryAgainAtName(2))).toBeTruthy();
+    expect(screen.queryByText(COPY.retryAtName)).toBeNull();
+    send();
+    await answer({ ok: false, reason: SETUP_PUBLIC_REFUSAL.invalid });
+    expect(screen.queryByText(COPY.retryAgainAtName(2))).toBeNull();
+    // The failure cleared, so the next one starts again, with no line unless someone is typing.
+    screen.getByRole('link', { name: COPY.privacyLink }).focus();
+    send();
+    await answer();
     expect(callout()).toBeTruthy();
-    expect(spoken()).toBe(COPY.retry);
+    expect(screen.queryByText(COPY.retryAtName)).toBeNull();
+  });
+
+  it('a failure that takes focus from an unedited name shows no line under it', async () => {
+    const { answer } = held();
+    fireEvent.click(box());
+    field().focus();
+    fireEvent.submit(field().closest('form')!);
+    await answer();
+    expect(document.activeElement).toBe(callout());
+    expect(screen.queryByText(COPY.retryAtName)).toBeNull();
   });
 
   it('counts a changed tick as moving on, though a tap may leave focus on the body', async () => {
@@ -422,7 +631,7 @@ describe('SetupScreen — a save that fails', () => {
   it('leaves focus on a link the adult moved to, and speaks instead', async () => {
     const { answer } = held();
     send();
-    const link = screen.getByRole('link', { name: PRIVACY_LINK_LABEL });
+    const link = screen.getByRole('link', { name: COPY.privacyLink });
     link.focus();
     await answer();
     expect(document.activeElement).toBe(link);
@@ -465,6 +674,21 @@ describe('SetupScreen — a save that fails', () => {
     send();
     await answer();
     expect(callout()).toBeTruthy();
+  });
+
+  it('a blank name refused here also silences a failure that was spoken', async () => {
+    const { answer } = held();
+    send();
+    // Moved on during the send, so the failure is spoken rather than focused.
+    screen.getByRole('link', { name: COPY.privacyLink }).focus();
+    await answer();
+    expect(spoken()).toBe(COPY.retry);
+    fireEvent.change(field(), { target: { value: ' ' } });
+    // Typing does not silence it: the refusal does.
+    expect(spoken()).toBe(COPY.retry);
+    fireEvent.click(submit());
+    expect(screen.getByRole('alert').textContent).toBe(COPY.nameInvalid);
+    expect(spoken()).toBe('');
   });
 
   it('any other answer clears the message', async () => {
@@ -534,6 +758,18 @@ describe('SetupScreen — the 13+ statement', () => {
     expect(scrolled).toHaveBeenCalledTimes(2);
     // Ticking answers it, and the region falls silent.
     fireEvent.click(box());
+    expect(spoken()).toBe('');
+  });
+
+  it('refused again from the name field, focus reads the error, so the spoken one goes', () => {
+    mount(answering(SETUP_RESULTS.created));
+    box().focus();
+    fireEvent.click(submit());
+    expect(spoken()).toBe(COPY.statementRequired);
+    field().focus();
+    fireEvent.submit(field().closest('form')!);
+    expect(document.activeElement).toBe(box());
+    expect(describedBy(box())).toEqual([COPY.statementRequired, COPY.statementHint]);
     expect(spoken()).toBe('');
   });
 

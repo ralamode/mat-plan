@@ -6,7 +6,7 @@ import {
   type RowRefusal,
 } from '@mat-plan/shared';
 
-import { daySaid, onDaySaid, onDayText, weekdayName } from '@/lib/date';
+import { daySaid, keptDaySaid, onDaySaid, onDayText, weekdayName } from '@/lib/date';
 import {
   ATHLETE_SWITCHER_LABEL,
   NOT_SAVED_RELOAD,
@@ -140,6 +140,13 @@ export const DAY_COPY = {
   removeSet: (n: number) => `Remove set ${n}`,
   removeSetLabel: (item: string, n: number) => `Remove set ${n} of ${item}, not logged yet`,
   setRemoved: (item: string, n: number) => `Set ${n} of ${item} removed.`,
+  /**
+   * Said when the program cuts a set while this phone's focus is in its row, as focus moves to the
+   * exercise's name. Not worded as `setRemoved` is: the person did not remove it.
+   */
+  setCut: (item: string, n: number) => `Set ${n} of ${item} is no longer in this workout.`,
+  /** Said when the program gains the set just added here, as "Remove set n" goes with focus on it. */
+  setListed: (item: string, n: number) => `Set ${n} of ${item} is now in this workout.`,
   /** L11: adds an extra to the day. */
   addExtra: '+ Add an extra',
   /**
@@ -173,28 +180,40 @@ export const DAY_COPY = {
    * P2: the line after a move from a card, and after its Move back (chunk 3a L1-3b; the
    * prototype's `change.move` and `undone.move`). Each takes the ISO days and `today`, and says
    * them itself: "on" before a date only ("is back today", "is back on Tue, Dec 15"), and "set for"
-   * where a day is kept, as the program page's move lines (#1063). Its own words, not the sheet's,
+   * where a day is kept, as the program page's move lines (#1063). A day before today has its own
+   * words ("was moved back to yesterday"): a missed workout's Move back goes to one, and a line left
+   * open past midnight comes to name one. Its own words, not the sheet's,
    * whose "use Move a day again" would contradict the Move back beside it.
    */
   moveLine: {
     moved: (workout: string, from: string, to: string, today: string) =>
       `Moved ${workout} from ${daySaid(from, today)} to ${daySaid(to, today)}.`,
     back: (workout: string, day: string, today: string) =>
-      `${workout} is back ${onDaySaid(daySaid(day, today))}.`,
+      day < today
+        ? `${workout} was moved back to ${daySaid(day, today)}.`
+        : `${workout} is back ${onDaySaid(daySaid(day, today))}.`,
+    /** Move back found it there already: another phone or tab moved it back first. */
+    backElsewhere: (workout: string, day: string, today: string) =>
+      day < today
+        ? `${workout} was already moved back to ${daySaid(day, today)}.`
+        : `${workout} is already back ${onDaySaid(daySaid(day, today))}. It was moved back somewhere else.`,
     already: (workout: string, day: string, today: string) =>
-      `${workout} is already set for ${daySaid(day, today)}. Nothing changed.`,
+      `${workout} ${day < today ? 'was' : 'is'} already set for ${daySaid(day, today)}. Nothing changed.`,
     reasonNotSaved: 'The reason wasn’t saved.',
     failed: 'Couldn’t move it back. Check the connection and try again.',
-    /** A started day is today or a past day (only those log): "set for" would read as a booking. */
     started: (workout: string, day: string, today: string) =>
-      `${workout} has been started, so it stays ${day < today ? onDaySaid(daySaid(day, today)) : `set for ${daySaid(day, today)}`}.`,
+      `${workout} has been started, so it stays ${keptDaySaid(day, today)}.`,
     notDue: (workout: string, home: string, day: string, today: string) =>
-      `${workout} isn’t due ${onDaySaid(daySaid(home, today))} any more, so it stays set for ${daySaid(day, today)}.`,
+      `${workout} ${
+        home < today
+          ? `is no longer planned for ${daySaid(home, today)}`
+          : `isn’t due ${onDaySaid(daySaid(home, today))} any more`
+      }, so it stays ${keptDaySaid(day, today)}.`,
     changed: 'The week changed somewhere else. It now shows the latest; nothing was moved.',
     /** A Move back whose answer was lost, once a re-read shows it can't be offered: it may have landed. */
     unconfirmed: 'Couldn’t confirm the move back. The page now shows where it is.',
   },
-  /** A day inside the move line's sentences: "today", "tomorrow", or the date. */
+  /** A day inside the move line's sentences: "today", "tomorrow", "yesterday", or the date. */
   daySaid,
   /** A row logged against a prescription the program has since changed (D7; v12's wording). */
   loggedAgainst: (text: string) => `Logged rows were against ${text}.`,
@@ -477,3 +496,52 @@ export function extraRefusalCopy(reason: RowRefusal, name: string): RefusalCopy 
   }
   return refusalCopy(reason, 'tick');
 }
+
+/** What a weight field or a spoken weight says beside its number: words from `WEIGHT_COPY`. */
+type WeightWords = { kind?: string; basis?: string };
+
+/**
+ * A weight column's words for a screen reader (BETA1-G1 chunk 9 W0; L1, L2, L8, L16), ahead of the
+ * screen that says them. A `value` carries its unit in words ("25 pounds"). `kindSaid` is how a kind
+ * is **heard**; the visible label ("ankle") is the shared helper's, with the choice of kinds.
+ */
+export const WEIGHT_COPY = {
+  /** By the basis's stored spelling (spec § Delta 11). `total` is said only where the header shows it. */
+  basisSaid: { total: 'total', each_hand: 'each hand', each_side: 'each side' },
+  /** By the kind's stored spelling (spec K2). */
+  kindSaid: {
+    held: 'held weight',
+    pack: 'backpack',
+    vest: 'vest',
+    ankle: 'ankle weights',
+    wrist: 'wrist weights',
+    ankle_wrist: 'ankle and wrist weights',
+  },
+  /** A column with no kind, beside one that has one. */
+  noKindSaid: 'main weight',
+  /** "Squat set 2, vest, in pounds, total": two weight fields in one row never share a name. */
+  field: (name: string, unit: string, { kind, basis }: WeightWords = {}) =>
+    [DAY_COPY.fieldLabel(kind ? `${name}, ${kind}` : name, unit), basis].filter(Boolean).join(', '),
+  header: (a: string, b: string) => `Weights, left to right: ${a}, then ${b}`,
+  /** One weight in a ✓'s announcement: "vest 20 pounds", "25 pounds each hand". */
+  value: (value: string, { kind, basis }: WeightWords = {}) =>
+    [kind, value, basis].filter(Boolean).join(' '),
+  /** Where an untouched weight came from, said with its own number: a row can hold two. */
+  prescribed: (value: string) => `${value} as prescribed`,
+  last: (value: string) => `${value} as last time`,
+  copied: (value: string, n: number) => `${value} ${DAY_COPY.copiedFrom(n)}`,
+  bodyweight: 'bodyweight',
+  /** An added column left empty, beside another weight. Alone, it is `DAY_COPY.noWeight`. */
+  noKind: (kind: string) => `no ${kind}`,
+  /**
+   * After a weight column is added while some sets are logged. It names those sets, never a range
+   * that takes in one still to do, and asks for **this** weight: the first may be logged already.
+   */
+  late: (sets: readonly number[]) => {
+    const which = formatList(sets.map(String));
+    return plural(sets.length, {
+      one: `Set ${which} is already logged and stays logged. If it had this weight too, type it in that set’s new field.`,
+      other: `Sets ${which} are already logged and stay logged. If they had this weight too, type it in each set’s new field.`,
+    });
+  },
+} as const;

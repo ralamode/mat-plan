@@ -135,8 +135,11 @@ describe('StarterScreen: each CopyStarterResult and its next step', () => {
   it('existed: "You already have a copy" shows above "Open your copy", whose name says both, and which replaces the button and takes focus', async () => {
     mount(answering(COPY_STARTER_RESULTS.existed));
     expect(screen.queryByText(ONBOARDING_COPY.alreadyHave)).toBeNull();
-    fireEvent.click(button());
-    const line = await screen.findByText(ONBOARDING_COPY.alreadyHave);
+    // Inside `act`, the answer, its render and the focus effect are all done on return.
+    await act(async () => {
+      fireEvent.click(button());
+    });
+    const line = screen.getByText(ONBOARDING_COPY.alreadyHave);
     expect(push).not.toHaveBeenCalled();
     // The copy button is gone: the one action now opens the copy.
     expect(screen.queryByRole('button')).toBeNull();
@@ -149,9 +152,7 @@ describe('StarterScreen: each CopyStarterResult and its next step', () => {
     expect(link.getAttribute('aria-describedby')).toBeNull();
     expect(line.closest('[role="status"], [role="alert"], [aria-live]')).toBeNull();
     expect(screen.queryByRole('status')).toBeNull();
-    // Focus moves in an effect that runs after the render that shows the line, and a loaded runner
-    // can yield between the two, so the claim waits for focus itself (as the setup screen's does).
-    await waitFor(() => expect(document.activeElement).toBe(link));
+    expect(document.activeElement).toBe(link);
     // The line comes first, as in the prototype, so it is seen with the action under the thumb.
     expect(line.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(takeArrival(COPY_ID)).toBeNull();

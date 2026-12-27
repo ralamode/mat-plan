@@ -3,7 +3,13 @@ import { z } from 'zod';
 import { isoDaySchema } from '../date';
 import { hiddenAtSchema } from '../hide';
 import { AUDIENCE_STATEMENT_VERSIONS } from '../audience-statement';
-import { MAX_HOUSEHOLD_ATHLETES } from '../profiles';
+import {
+  MOVEMENT_RENAME_CONFLICTS,
+  MOVEMENT_RENAME_REFUSALS,
+  MOVEMENT_SEEN_NAME_MAX,
+} from '../movement-rename-words';
+import { movementLabelSchema } from '../movements';
+import { athleteActionSchema, MAX_HOUSEHOLD_ATHLETES } from '../profiles';
 import { quantitySlotSchema } from '../quantity-slots';
 import { HOUSEHOLD_NAME_MAX, SETUP_PUBLIC_REFUSALS } from '../setup-shapes';
 import { MASS_UNITS } from '../units';
@@ -12,17 +18,26 @@ import {
   CHECK_WEIGHTS,
   MOVE_WORKOUT_REFUSALS,
   programRefusalSchema,
+  TRANSPORT_REFUSALS,
   WEIGHT_OUTCOME,
 } from './actions';
 import { dayExtraSchema, rowRefusalSchema, rowUntickSchema, SETS_WITH_AMOUNT } from './day-shapes';
-import { athleteWeekdaysSchema, STARTER_SLUGS, weekdayListSchema } from './program-shapes';
+import {
+  athleteWeekdaysSchema,
+  keptProgramWeightsSchema,
+  newItemSchema,
+  STARTER_SLUGS,
+  weekdayListSchema,
+} from './program-shapes';
 import {
   athleteLabelSchema,
   lowerCaseUuidSchema,
   moveReasonSchema,
+  programNameSchema,
   quantityValueSchema,
   setNumberSchema,
   shortTextSchema,
+  workoutNameSchema,
 } from './pieces';
 
 /**
@@ -33,8 +48,9 @@ import {
  * barrel they cost every program and day route 480–612 B of client JavaScript (the difference
  * between #876's two heads, CI runs 46667906236 and 46676049891), because a zod schema is built
  * at module scope and is not tree-shaken. Their types are in the barrel as `export type`, which costs nothing (`./index.ts`).
- * Setup's (PR 3), the move's and Change days' (PR 5), and the workout save's result (at the end) are
- * exported from here too. The save's input is FAM-1's `saveWorkoutSchema`, in the barrel.
+ * Setup's (PR 3), the move's and Change days' (PR 5), and the answers that ask about weights (the
+ * workout save's, Put on's) and Restore's input (at the end) are exported from here too. The save's and
+ * Put on's inputs are FAM-1's, in the barrel.
  *
  * What a day LISTS (`dayExtraSchema`, `DayPlan.extras`) is a read, and stays in `./day-shapes`.
  */
@@ -271,9 +287,9 @@ export const changeDaysResultSchema = z.discriminatedUnion('ok', [
 export type ChangeDaysResult = z.infer<typeof changeDaysResultSchema>;
 
 /**
- * **One prescribed weight to check before it is stored** (chunk 9 plan R19): the card, the slot, and
- * the athletes it was compared for, the `far` ones first. An athlete whose last weight is `near` is
- * never sent.
+ * **One prescribed weight to check before it is stored** (chunk 9 plan R19): the card, the slot, the
+ * number and unit, and the athletes it was compared for, the `far` ones first. An athlete whose last
+ * weight is `near` is never sent. `keptWeight` (`./kept-weights`) makes the entry that keeps it.
  *
  * - `far`: `last` is the heaviest weight they logged on their latest day with one to compare, in the
  *   unit they logged it, with that day. `inTargetUnit` is the same weight in the prescribed weight's
@@ -286,6 +302,8 @@ export type ChangeDaysResult = z.infer<typeof changeDaysResultSchema>;
 export const checkWeightSchema = z.object({
   prescriptionClientId: lowerCaseUuidSchema,
   slot: quantitySlotSchema,
+  value: quantityValueSchema,
+  unit: z.enum(MASS_UNITS),
   athletes: z
     .array(
       z.discriminatedUnion('outcome', [
@@ -328,3 +346,91 @@ export const saveWorkoutResultSchema = z.union([
   }),
 ]);
 export type SaveWorkoutResult = z.infer<typeof saveWorkoutResultSchema>;
+
+/**
+ * **A weight to check before someone starts, or starts again** (R20): the same entry, with where it
+ * sits, because the person is not in that workout's editor. Here `no_history` alone makes an entry
+ * too, so one may have no `far` athlete. It names athletes and what they lifted: no log, no error
+ * report.
+ */
+export const checkProgramWeightSchema = checkWeightSchema.extend({
+  programName: programNameSchema,
+  workoutPublicId: lowerCaseUuidSchema,
+  workoutName: workoutNameSchema,
+  itemName: movementLabelSchema,
+});
+export type CheckProgramWeight = z.infer<typeof checkProgramWeightSchema>;
+
+/**
+ * What `putOn` answers. **`check_weights` means nobody was put on**: `weights` are the program's that
+ * are far above an athlete's last, or that an athlete has nothing to compare with, for those it would
+ * newly put on. Someone already on it, or kept on from today, is not compared. Last of its refusals,
+ * and only for a request that sent `keptWeights`.
+ */
+export const putOnResultSchema = z.union([
+  z.object({ ok: z.literal(true) }),
+  z.object({ ok: z.literal(false), reason: programRefusalSchema }),
+  z.object({
+    ok: z.literal(false),
+    reason: z.literal(CHECK_WEIGHTS),
+    weights: z.array(checkProgramWeightSchema).min(1),
+  }),
+]);
+export type PutOnResult = z.infer<typeof putOnResultSchema>;
+
+/**
+ * **Restore an athlete**: the archive body (`athleteActionSchema`), and the weights kept (R20). No
+ * list means "do not check", which is what Undo sends. Its answer is the page's `ActionState`, whose
+ * `checkWeights` lists the weights of every program the athlete is on as of today or starting later,
+ * and means they are still archived. An athlete who is not archived is never checked. A form sends the
+ * list as text (`./kept-weights-form`).
+ */
+export const restoreAthleteSchema = athleteActionSchema.extend({
+  keptWeights: keptProgramWeightsSchema.optional(),
+});
+export type RestoreAthlete = z.infer<typeof restoreAthleteSchema>;
+
+/**
+ * **Renaming an item a group made** (`MOV-1`; Beta 1 G1b chunk 8, PR 8.5): the input and the answer.
+ * The writer is `renameHouseholdMovement` (`packages/db/src/writers/program/movement-rename.ts`), which
+ * says what each answer means in order. The screen and its action are PR 8.6.
+ *
+ * Checked against ADR 0010: a planning write (§1, online only); every refusal is a domain word or one
+ * of the transport's two (`TRANSPORT_REFUSALS`); a replay is recognised by state (§5), so the input needs
+ * no `clientId`. It answers the first success again while the name is unchanged since; after a change to
+ * another name it is `stale`, and after a change back it is a new rename.
+ */
+export const movementRenameSchema = z.object({
+  movementPublicId: lowerCaseUuidSchema,
+  /** The rule a new item's name is held to (`newItemSchema`), so a rename can store nothing an add cannot. */
+  name: newItemSchema.shape.name,
+  /** The name the person saw when they opened the form, sent back untouched. */
+  seenName: z.string().max(MOVEMENT_SEEN_NAME_MAX),
+});
+export type MovementRename = z.infer<typeof movementRenameSchema>;
+
+/**
+ * What a rename answers. `previousName` is the name the caller saw, which an Undo sends back as `name`.
+ * ⚠️ Two limits on that Undo: a `previousName` that today's name rule refuses ("Old, name") answers
+ * `invalid`; and when the item already had the new name (a replay, or two people choosing it), nothing
+ * was replaced by this call.
+ */
+export const movementRenameResultSchema = z.union([
+  z.object({
+    ok: z.literal(true),
+    publicId: lowerCaseUuidSchema,
+    name: z.string(),
+    previousName: z.string(),
+  }),
+  z.object({ ok: z.literal(false), reason: z.enum(MOVEMENT_RENAME_REFUSALS) }),
+  z.object({
+    ok: z.literal(false),
+    reason: z.enum(MOVEMENT_RENAME_CONFLICTS),
+    conflictName: z.string(),
+  }),
+]);
+export type MovementRenameResult = z.infer<typeof movementRenameResultSchema>;
+
+// The transport's refusals must be reasons this result can carry, or `enterMutation`'s answer would
+// not type as one. Checked at compile time.
+TRANSPORT_REFUSALS satisfies Record<string, (typeof MOVEMENT_RENAME_REFUSALS)[number]>;

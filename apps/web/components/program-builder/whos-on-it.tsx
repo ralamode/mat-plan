@@ -19,6 +19,7 @@ import {
   MOVE_SHEET_COPY,
   atTheBottomText,
   backElsewhereText,
+  keptDaySaid,
   moveADayLabel,
   moveBackFailedText,
   moveBackName,
@@ -310,7 +311,7 @@ export function WhosOnIt({
       name: athlete.name,
       workout: moved.workout,
       to: moveDaySaid(toDay, today),
-      on: moveDaySaid(moved.toDay, today),
+      kept: keptDaySaid(moved.toDay, today),
     };
     let line: string;
     let tone: 'status' | 'alert' = 'alert';

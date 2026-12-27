@@ -729,8 +729,8 @@ same-origin` (`REFERRER_POLICY`); never `serverActions.allowedOrigins: ['null']`
   load.** → `extras.test.tsx`'s "Undo lasts…" (2026-12-12, red on a PR's `quality`) waited for an
   Add's new extra to be listed, then expected Undo gone. The write re-reads in its own answer, so
   the list changes at once. Undo is withdrawn from the sheet's `onReturned`, and Radix's focus scope
-  runs that in a `setTimeout(0)` after the close (`@radix-ui/react-focus-scope` 1.3.1,
-  `dist/index.mjs:109`), so a loaded runner can poll between the two. → **Wait for something set
+  runs that in a `setTimeout(0)` after the close (`@radix-ui/react-focus-scope` 1.3.4,
+  `dist/index.mjs:135`), so a loaded runner can poll between the two. → **Wait for something set
   in the same callback as the assertion's subject** (focus on the new card, the announcement), never
   for the read. **Reproduce it:** in the one test, `vi.spyOn(globalThis, 'setTimeout')` and pass a
   0 ms timer on to the real one as 120 ms only when `new Error().stack` names `react-focus-scope`.

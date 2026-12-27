@@ -402,7 +402,7 @@ runner); `--fresh` writing the row before Clerk answers.
 5a's arrangement (`5a :429-440`), as its own PR with the security lens: a third Playwright server
 armed with a **second committed principal** that has no membership, accepted by `env.ts` as a closed
 set and still behind `sessionBypassAllowed()`; its verified email a committed reserved-domain
-constant (`…@example.invalid`), returned only from `lib/dal/session.ts`'s projection in place of the
+constant (`…@example.invalid`), returned only from `lib/dal/setup/setup.ts` in place of its
 Clerk read; `bypass-is-contained.test.ts` extended to pin both as named effects; never a header,
 cookie or query parameter that selects the principal or the email; the admission seeded through the
 correction's test seam, test-only, with the seed and the reset both behind `assertLocalDbUrl`; the
@@ -493,6 +493,12 @@ weekday check; Put on writes no `effective_from`; a logging write skips the prof
 proof). The table is empty until 2w6, so nothing changes on screen; `db:verify` proves the fills on
 seeded moves. Mutations: a superseded move still read; `canMoveBack` true past the window; a read
 returns `movedBy`.
+
+_As built, 2026-12-25._ `schedule-facts.ts` arrives here, not in 2w6 (whose table still says new), as one
+statement for all of a page's athletes. It reads active moves only; 2w6 adds the marked rows a replay
+looks up. The day still lists what is due at home from `weekSlotsOn`, less what moved away, so the page
+and the ✓ agree until 2w4 and 2w6 move both to the facts. A future day that falls back takes one round
+trip more (13); today's page takes none. `athletes[].days` stays 2w4's.
 
 ### 2w6 · Move day works (P2, P3, P4)
 

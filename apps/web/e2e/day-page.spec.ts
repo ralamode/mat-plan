@@ -35,9 +35,16 @@ import { LIFE_ACTIVITIES } from '../lib/life/life-activities';
 import { expectNoAxeViolations, expectNoOverflowWithin, expectTapTargets } from './a11y-checks';
 import {
   DESKTOP_VIEWPORT,
+  expectDoubleText,
+  expectHydrated,
   expectNoHorizontalOverflow,
+  holdNavigation,
+  HYDRATION_TIMEOUT_MS,
   MOBILE_VIEWPORT,
   NARROW_VIEWPORT,
+  setDoubleText,
+  settleAnimations,
+  SMALLEST_VIEWPORT,
   TABLET_VIEWPORT,
 } from './contexts';
 
@@ -290,22 +297,7 @@ test.describe('the athlete switcher through a switch', () => {
       if (isNavigation(request)) navigations += 1;
     });
 
-    let release = () => {};
-    const released = new Promise<void>((resolve) => (release = resolve));
-    let markHeld = () => {};
-    const held = new Promise<void>((resolve) => (markHeld = resolve));
-    let holding = false;
-    await page.route(
-      (url) => url.pathname === href,
-      async (route) => {
-        if (!holding && isNavigation(route.request())) {
-          holding = true;
-          markHeld();
-          await released;
-        }
-        await route.continue();
-      },
-    );
+    const { held, release } = await holdNavigation(page, href!);
 
     try {
       await target.click();
@@ -916,17 +908,23 @@ test.describe('Program order on real data', () => {
 const styleOf = (el: Locator, prop: string) =>
   el.evaluate((node, p) => getComputedStyle(node).getPropertyValue(p), prop);
 
+/** The page gutter on a phone (`PAGE_GUTTER_CLASS`'s `px-4`), and at or below 20rem (`narrow:px-2`). */
+const PHONE_GUTTER_PX = 16;
+const NARROW_GUTTER_PX = 8;
+
 /**
  * The workout's band (td-day-section-bands, A8 and A9), measured on an open workout at 360px and
  * back: full-bleed with the slot on its own line on a phone; inset, rounded and the slot beside the
  * heading at 820px; under forced colours (confirmed by `matchMedia`, so an emulation that did not
- * apply cannot pass) a heavier top and bottom border than without.
+ * apply cannot pass) a heavier top and bottom border than without. At 320px, where the page gutter
+ * narrows (R10), still full-bleed, with its heading on the page column's left edge.
  */
 async function expectBand(page: Page, region: Locator, heading: Locator, collapse: Locator) {
   const box = async (el: Locator) => (await el.boundingBox())!;
   const band = await box(region);
   expect(band.x, 'the band bleeds to the left edge at 360px').toBe(0);
   expect(band.width, 'and spans the viewport').toBe(NARROW_VIEWPORT.width);
+  expect((await box(heading)).x, 'the page gutter is not narrowed at 360px').toBe(PHONE_GUTTER_PX);
   await expectNoHorizontalOverflow(page, 'a workout band, 360px');
   const below = (await box(heading)).y + (await box(heading)).height;
   expect(
@@ -955,6 +953,16 @@ async function expectBand(page: Page, region: Locator, heading: Locator, collaps
   expect((await box(collapse)).y, 'Collapse beside the heading at 820px').toBeLessThan(
     headingBottom,
   );
+
+  await page.setViewportSize(SMALLEST_VIEWPORT);
+  const smallest = await box(region);
+  expect(smallest.x, 'the band bleeds to the left edge at 320px').toBe(0);
+  expect(smallest.width, 'and spans the viewport at 320px').toBe(SMALLEST_VIEWPORT.width);
+  expect((await box(workouts)).x, 'the page gutter narrows at 320px').toBe(NARROW_GUTTER_PX);
+  expect((await box(heading)).x, "the band's heading lines up with the page at 320px").toBe(
+    NARROW_GUTTER_PX,
+  );
+  await expectNoHorizontalOverflow(page, 'a workout band, 320px');
   await page.setViewportSize(NARROW_VIEWPORT);
 }
 
@@ -1164,6 +1172,14 @@ const LAYOUT_FIXTURE = 'heavy-a-supersets';
 const WIDEST_FIELDS_FIXTURE = 'yesterday-half-done';
 /** Plan §8's "A ✓ that fails": the registry's failing day state. */
 const FAILING_FIXTURE = 'today-two-programs';
+/** A folded line (`CollapsedLine`): the button inside a part's heading, closed. */
+const FOLDED_LINE = ':is(h2, h3) > button[aria-expanded="false"][aria-controls]';
+/**
+ * A folded line's name keeps at least this many characters a line (`0`s in its own font), or its
+ * longest word whole if that is shorter: a word of up to eight letters is never broken, and a name
+ * is never squeezed a letter at a time beside its count (#1010's 35px column).
+ */
+const READABLE_NAME_CH = 8;
 const EXTRAS_FIXTURE = 'extras-today';
 /** An extra with two fields (sets and reps) in the preview's picker. */
 const EXTRA_WITH_FIELDS = 'Push-ups';
@@ -1178,10 +1194,6 @@ const COPY_REPS = '12';
 /** The widest value each field takes (`set-table.tsx` sizes the compact columns for them). */
 const WIDEST_LOAD = '1012.5';
 const WIDEST_REPS = String(MAX_REPS_PER_SET);
-/** The narrowest width L16 measures (the spec's 320px; the app's contract is 360). */
-const SMALLEST_VIEWPORT = { width: 320, height: 780 };
-/** The browser's default text size, which 200% doubles. */
-const BROWSER_TEXT_PX = 16;
 /** What a test may spend on one state: a page load and its measurements. */
 const STATE_BUDGET_MS = 2_500;
 /**
@@ -1189,9 +1201,16 @@ const STATE_BUDGET_MS = 2_500;
  * action cannot use the whole test's timeout and lose the report of every other state. Well inside
  * the test's spare 30s; the longest step (the extras sheets) takes a few seconds.
  */
-const STEP_TIMEOUT_MS = 15_000;
+const STEP_TIMEOUT_MS = 17_000;
 /** One tap's wait for its control, inside `tapUntilShown`'s retry. */
 const TAP_TIMEOUT_MS = 2_000;
+/** How long `tapUntilShown` goes on trying, or until its step ends if that is sooner. */
+const TAP_RETRY_MS = STEP_TIMEOUT_MS - HYDRATION_TIMEOUT_MS - 2_000;
+/** Matches a set's own line ("Set 2") for any set, from the copy that renders it. */
+const ANY_SET = 987;
+const SET_LINE = new RegExp(
+  `^${escapeRegExp(DAY_COPY.setLine(ANY_SET)).replace(String(ANY_SET), '\\d+')}$`,
+);
 
 /**
  * Which layout a size must put a set table in (`day-page.md` invariant 31), so a check that passes
@@ -1212,11 +1231,8 @@ type SetLayout = 'full' | 'compact' | 'two-line';
  * `compact:` row with 17px to spare, the tightest; 320px is `two-line:`); every fixture at each.
  * 820px and 1280px walk the named wide states only, since no rule of L1-6's applies there.
  *
- * **200% text is Chromium's own font-size setting** (`Page.setFontSizes` over CDP, standard 32), the
- * setting a person changes: a root `font-size` override leaves media queries at 16px, and page zoom
- * changes the viewport instead. The root is asserted at 32px, so a setting that failed to apply
- * cannot pass as a fit (`bodyweight-receipt.spec.ts` has the same steps: Tech-Debt "The 320px
- * viewport and the 200% browser-text setup are typed inside specs, not shared from contexts.ts").
+ * **200% text is Chromium's own font-size setting**, set and checked by `contexts.ts`
+ * (`setDoubleText` says why that one).
  *
  * What each state is measured for, beyond the page's own sideways scroll:
  * - each set table's right edge at or inside its card's content box: the tables are `table-fixed`,
@@ -1228,7 +1244,9 @@ type SetLayout = 'full' | 'compact' | 'two-line';
  *   in the day's sets and in the Add an extra sheet (a cell check cannot see inside an input);
  * - each visible control at least 44px wide as well as tall (the ✓ and the Change ✕ in a compact
  *   card are sized to exactly that; `expectTapTargets` measures height only);
- * - with 200% text, nothing in a card past the card's right edge.
+ * - with 200% text, nothing in a card past the card's right edge;
+ * - each folded line's name at least `READABLE_NAME_CH` characters wide, or its longest word whole
+ *   (a name broken a letter per line overflows nothing, so no check above sees it).
  *
  * A failure names its size and state and the walk goes on, so one run lists every state that is
  * wrong; a step that hangs fails after `STEP_TIMEOUT_MS`, never the whole test's timeout. ⚠️ Not reachable here: the line after a move with Move back (the preview passes no Move day
@@ -1288,7 +1306,17 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
         // The assertion's own text and its received value, without the stack.
         failures.push(`${size.name} · ${label}: ${message.split('\n    at ')[0]}`);
       };
-      const step = async (label: string, body: () => Promise<void>) => {
+      type TapUntil = (
+        control: Locator,
+        shows: Locator,
+        canTap?: () => Promise<boolean>,
+      ) => Promise<void>;
+      const step = async (label: string, body: (tapUntil: TapUntil) => Promise<void>) => {
+        // Each step's own deadline, handed to its body: a body left running after its step was given
+        // up on must not tap by the next step's.
+        const endsAt = Date.now() + STEP_TIMEOUT_MS;
+        const tapUntil: TapUntil = (control, shows, canTap) =>
+          tapUntilShown(control, shows, endsAt, canTap);
         // A step that times out is recorded once: its body, left running, may fail later (when the
         // next step navigates away), and that second report is dropped.
         let over = false;
@@ -1297,7 +1325,7 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
             label,
             async () => {
               try {
-                await body();
+                await body(tapUntil);
               } catch (error) {
                 if (!over) fail(label, error);
               }
@@ -1313,17 +1341,25 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
       };
       const measure = (label: string) => expectDayFits(page, `${size.name} · ${label}`, size);
       let tables = 0;
+      let folded = 0;
+
+      // Once before the walk and outside a step: if hydration can never be seen (React renamed its
+      // key), the test stops here with that message instead of waiting it out in every state.
+      await openDayPreview(page, fixtures[0]!, size.doubleText);
 
       for (const fixture of fixtures) {
         await step(fixture, async () => {
           await openDayPreview(page, fixture, size.doubleText);
           tables += await measure(fixture);
+          folded += await page.getByRole('main').locator(FOLDED_LINE).count();
         });
       }
 
       // Not vacuous: the walk measured set tables, and the intended layout is the one on screen.
       await step('the set tables are in the layout this size gets', async () => {
         expect(tables, 'set tables measured').toBeGreaterThan(0);
+        // The wide sizes walk named states, none with a finished workout; six day fixtures have one.
+        if (size.all) expect(folded, 'folded lines measured').toBeGreaterThan(0);
         await openDayPreview(page, LAYOUT_FIXTURE, size.doubleText);
         // The seen-only lines a set table can add: rendered at every size, shown only in their layout.
         const lines = async (text: RegExp) => {
@@ -1335,7 +1371,7 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
             shown: all.filter((row) => (row as HTMLElement).offsetParent !== null).length,
           }));
         };
-        const setLines = await lines(new RegExp(`^${escapeRegExp(DAY_COPY.set)}\\s*\\d+$`));
+        const setLines = await lines(SET_LINE);
         const previousLines = await lines(new RegExp(`^${escapeRegExp(DAY_COPY.previousLine)}\\s`));
         // Not vacuous at a size that hides them: the fixture's sets have a Previous to show.
         expect(previousLines.rendered, '"Previous:" lines rendered').toBeGreaterThan(0);
@@ -1350,13 +1386,16 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
       await step('every field holds its widest value', async () => {
         await openDayPreview(page, WIDEST_FIELDS_FIXTURE, size.doubleText);
         const main = page.getByRole('main');
+        // Each field by its own name, never its position: leaving a typed-over row re-renders it.
         const fields: { field: Locator; logged: boolean }[] = [];
         for (const field of await main.locator('table input').all()) {
           if (!(await field.isVisible()) || !(await field.isEditable())) continue;
           const logged = await field.evaluate(
             (el) => el.closest('tr')?.querySelector('button[aria-pressed="true"]') != null,
           );
-          fields.push({ field, logged });
+          const name = (await field.getAttribute('aria-label')) ?? '';
+          expect(name, 'the name of a set table field').not.toBe('');
+          fields.push({ field: main.getByRole('textbox', { name, exact: true }), logged });
         }
         expect(fields.filter((f) => !f.logged).length, 'unlogged fields').toBeGreaterThan(0);
         expect(fields.filter((f) => f.logged).length, 'logged fields').toBeGreaterThan(0);
@@ -1372,7 +1411,7 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
       });
 
       // A set's ✓, not a single-value card's: the refusal line and Reload under a set row.
-      await step('a ✓ that fails', async () => {
+      await step('a ✓ that fails', async (tapUntil) => {
         await openDayPreview(page, FAILING_FIXTURE, size.doubleText, true);
         const main = page.getByRole('main');
         // Fixed by name once found, so neither locator moves when the ✓ changes state.
@@ -1391,53 +1430,69 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
             .getAttribute('aria-label')) ?? '';
         const tick = table.getByRole('button', { name: tickName, exact: true });
         const failed = table.getByText(SAVE_FAILED);
+        // The workout's heading row: its count, "1 not saved" and Collapse (held while it shows).
+        const header = main
+          .locator('section:has(> [data-workout-header])')
+          .filter({
+            has: page.locator('caption', { hasText: new RegExp(`^${escapeRegExp(caption)}$`) }),
+          })
+          .locator('> [data-workout-header]');
+        await settleAnimations(page);
+        const heightBefore = (await header.boundingBox())?.height;
         // Tapped again only while still un-ticked with no refusal: never a second tap on a save in flight.
-        await tapUntilShown(
+        await tapUntil(
           tick,
           failed,
           async () => (await tick.getAttribute('aria-pressed')) === 'false',
         );
         await measure('a ✓ that fails');
+        await expectNotSavedInPlace(header, DAY_COPY.notSaved(1), heightBefore, size.doubleText);
       });
 
       // L4: the copy line under a set table, then a copied set's "as set 2" under its logged reps
       // (invariant 31: its own small line, which breaks only after "as").
-      await step('a set that copies the set before: its line, then "as set 2"', async () => {
-        await openDayPreview(page, COPY_FIXTURE, size.doubleText);
-        const table = page
-          .getByRole('main')
-          .locator('table', { has: page.locator('caption', { hasText: COPY_ITEM }) });
-        const reps = (set: number) =>
-          table.getByRole('textbox', {
-            name: DAY_COPY.fieldLabel(
-              DAY_COPY.setLabel(COPY_ITEM, set),
-              DAY_COPY.reps.toLowerCase(),
-            ),
-            exact: true,
-          });
-        const tickOf = (set: number) =>
-          table.getByRole('button', {
-            name: DAY_COPY.logLabel(DAY_COPY.setLabel(COPY_ITEM, set)),
-            exact: true,
-          });
-        await reps(2).fill(COPY_REPS);
-        await tickOf(2).click();
-        await expect(tickOf(2)).toHaveAttribute('aria-pressed', 'true');
-        await expect(
-          page.getByRole('main').getByText(DAY_COPY.copyLine(3, 4, 2, COPY_REPS), { exact: true }),
-        ).toBeVisible();
-        await expect(reps(3)).toHaveAttribute('placeholder', COPY_REPS);
-        await measure('a copy line under a set table');
-        await tickOf(3).click();
-        await expect(tickOf(3)).toHaveAttribute('aria-pressed', 'true');
-        await expect(table.getByText(/^as\s+set\s+2$/)).toBeVisible();
-        await measure('a copied set, "as set 2"');
-      });
+      await step(
+        'a set that copies the set before: its line, then "as set 2"',
+        async (tapUntil) => {
+          await openDayPreview(page, COPY_FIXTURE, size.doubleText);
+          const table = page
+            .getByRole('main')
+            .locator('table', { has: page.locator('caption', { hasText: COPY_ITEM }) });
+          const reps = (set: number) =>
+            table.getByRole('textbox', {
+              name: DAY_COPY.fieldLabel(
+                DAY_COPY.setLabel(COPY_ITEM, set),
+                DAY_COPY.reps.toLowerCase(),
+              ),
+              exact: true,
+            });
+          const tickOf = (set: number, pressed: boolean) =>
+            table.getByRole('button', {
+              name: DAY_COPY.logLabel(DAY_COPY.setLabel(COPY_ITEM, set)),
+              exact: true,
+              pressed,
+            });
+          // Tapped again only while un-ticked: a second tap on a ticked ✓ would un-tick it.
+          const tickSet = (set: number) => tapUntil(tickOf(set, false), tickOf(set, true));
+          await reps(2).fill(COPY_REPS);
+          await tickSet(2);
+          await expect(
+            page
+              .getByRole('main')
+              .getByText(DAY_COPY.copyLine(3, 4, 2, COPY_REPS), { exact: true }),
+          ).toBeVisible();
+          await expect(reps(3)).toHaveAttribute('placeholder', COPY_REPS);
+          await measure('a copy line under a set table');
+          await tickSet(3);
+          await expect(table.getByText(/^as\s+set\s+2$/)).toBeVisible();
+          await measure('a copied set, "as set 2"');
+        },
+      );
 
-      await step('extras: Add an extra, both sheets, the widest numbers', async () => {
+      await step('extras: Add an extra, both sheets, the widest numbers', async (tapUntil) => {
         await openDayPreview(page, EXTRAS_FIXTURE, size.doubleText);
         const sheet = page.getByRole('dialog');
-        await tapUntilShown(
+        await tapUntil(
           page.getByRole('button', { name: EXTRA_COPY.add, exact: true }),
           sheet.getByRole('searchbox'),
         );
@@ -1459,7 +1514,7 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
         await expectSheetFits(page, details, `${size.name} · the extra's numbers`, size);
       });
 
-      await step('extras: Remove, then Undo', async () => {
+      await step('extras: Remove, then Undo', async (tapUntil) => {
         await openDayPreview(page, EXTRAS_FIXTURE, size.doubleText);
         const main = page.getByRole('main');
         // The item's name from the first Remove's label, so both buttons are found by their full copy.
@@ -1473,9 +1528,9 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
         expect(item, 'the extra Remove names').not.toBe('');
         const remove = main.getByRole('button', { name: label, exact: true });
         const undo = main.getByRole('button', { name: EXTRA_COPY.undoLabel(item), exact: true });
-        await tapUntilShown(remove, undo);
+        await tapUntil(remove, undo);
         await measure('an extra removed, with Undo');
-        await tapUntilShown(undo, remove);
+        await tapUntil(undo, remove);
         await measure('an extra put back');
       });
 
@@ -1552,12 +1607,6 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
   }
 });
 
-/** The browser's own text setting at 200% (the describe above says why this one). */
-async function setDoubleText(page: Page): Promise<void> {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 2 * BROWSER_TEXT_PX } });
-}
-
 /** One day fixture on the preview route, rendered, with the text setting checked when it is 200%. */
 async function openDayPreview(
   page: Page,
@@ -1571,11 +1620,58 @@ async function openDayPreview(
   await page.waitForLoadState('load');
   // The fields are sized in Geist: measure once it has loaded, never in the fallback font.
   await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  if (doubleText) {
-    expect(
-      await page.evaluate(() => getComputedStyle(document.documentElement).fontSize),
-      'the browser text setting is at 200%',
-    ).toBe(`${2 * BROWSER_TEXT_PX}px`);
+  await expectHydrated(page);
+  if (doubleText) await expectDoubleText(page);
+}
+
+/**
+ * "N not saved" came without moving the rows (invariant 24): the heading row is as tall as before.
+ * With 200% text (a `compact:` band) the chip is on one line in Collapse's slot, which a held
+ * Collapse leaves empty, at its top and right edge; on the count's line, a two-digit count wrapped
+ * it at 320px. With normal text it stays on the count's line.
+ */
+async function expectNotSavedInPlace(
+  header: Locator,
+  chipText: string,
+  heightBefore: number | undefined,
+  inSlot: boolean,
+): Promise<void> {
+  await expect(header.getByText(chipText, { exact: true })).toBeVisible();
+  const at = await header.evaluate((row, text) => {
+    const box = (el: Element | null | undefined) => {
+      const r = el?.getBoundingClientRect();
+      return r ? { top: r.top, bottom: r.bottom, right: r.right, height: r.height } : null;
+    };
+    const chip = [...row.querySelectorAll('span')].find((el) => el.textContent === text);
+    return {
+      height: row.getBoundingClientRect().height,
+      chip: box(chip),
+      count: box(chip?.closest('p')),
+      collapse: box(row.querySelector('button')),
+      lineHeight: chip ? parseFloat(getComputedStyle(chip).lineHeight) : 0,
+    };
+  }, chipText);
+  expect(at.height, 'the heading row is as tall as before "N not saved"').toBeCloseTo(
+    heightBefore ?? -1,
+    0,
+  );
+  const { chip, count, collapse } = at;
+  expect(chip, 'the chip').not.toBeNull();
+  expect(chip!.height, 'the chip is one line').toBeLessThan(at.lineHeight * 1.5);
+  if (inSlot) {
+    expect(collapse, 'Collapse keeps its slot').not.toBeNull();
+    expect(chip!.top, 'the chip starts at the top of Collapse’s slot').toBeCloseTo(
+      collapse!.top,
+      0,
+    );
+    expect(chip!.bottom, 'and ends inside it').toBeLessThanOrEqual(collapse!.bottom + 0.5);
+    expect(chip!.right, 'at its right edge').toBeCloseTo(collapse!.right, 0);
+  } else {
+    expect(count!.height, 'the count and the chip are one line').toBeLessThan(at.lineHeight * 1.5);
+    expect(chip!.top, 'the chip is on the count’s line').toBeGreaterThanOrEqual(count!.top - 0.5);
+    expect(chip!.bottom, 'the chip is on the count’s line').toBeLessThanOrEqual(
+      count!.bottom + 0.5,
+    );
   }
 }
 
@@ -1597,15 +1693,19 @@ async function expectFieldsHoldWidest(fields: readonly Locator[]): Promise<void>
 async function tapUntilShown(
   control: Locator,
   shows: Locator,
+  stepEndsAt: number,
   canTap: () => Promise<boolean> = async () => true,
 ): Promise<void> {
-  // Every wait here ends inside the step's own limit (Playwright's default for both is none), so a
-  // step that times out leaves no loop tapping on the next step's page.
+  // `toPass` stops waiting at its deadline but does not stop the pass it is in, and a step that times
+  // out does not stop its body: so no tap starts that could outlive either, and land on the next
+  // step's page. At least 1ms, since Playwright reads 0 as no limit.
+  const retryFor = Math.max(1, Math.min(TAP_RETRY_MS, stepEndsAt - Date.now()));
+  const lastTapAt = Date.now() + retryFor - TAP_TIMEOUT_MS;
   await expect(async () => {
-    if (!(await shows.isVisible()) && (await control.isVisible()) && (await canTap()))
-      await control.click({ timeout: TAP_TIMEOUT_MS });
+    const tap = !(await shows.isVisible()) && (await control.isVisible()) && (await canTap());
+    if (tap && Date.now() < lastTapAt) await control.click({ timeout: TAP_TIMEOUT_MS });
     await expect(shows).toBeVisible({ timeout: 1_000 });
-  }).toPass({ timeout: STEP_TIMEOUT_MS - 5_000 });
+  }).toPass({ timeout: retryFor });
 }
 
 /** No field in `root` clips the text it holds. */
@@ -1637,26 +1737,11 @@ async function expectSheetFits(
       doubleText: size.doubleText,
       tables: false,
       minTarget: MIN_TAP_TARGET_PX,
+      foldedLine: FOLDED_LINE,
+      readableNameCh: READABLE_NAME_CH,
     }),
     `${label}: what does not fit`,
   ).toEqual([]);
-}
-
-/** Every running animation settled: a cancelled one rejects `finished`, and has settled all the same. */
-async function settleAnimations(page: Page): Promise<void> {
-  await page.evaluate(() =>
-    Promise.all(
-      document
-        .getAnimations()
-        // An infinite animation (decoration, e.g. falling snow) never finishes; wait for the rest.
-        .filter((a) => a.effect?.getTiming().iterations !== Infinity)
-        .map((a) =>
-          a.finished.catch(() => {
-            /* A cancelled animation rejects with AbortError, and has settled all the same. */
-          }),
-        ),
-    ),
-  );
 }
 
 /**
@@ -1676,6 +1761,8 @@ async function expectDayFits(
       doubleText: size.doubleText,
       tables: true,
       minTarget: MIN_TAP_TARGET_PX,
+      foldedLine: FOLDED_LINE,
+      readableNameCh: READABLE_NAME_CH,
     }),
     `${label}: what does not fit`,
   ).toEqual([]);
@@ -1688,7 +1775,13 @@ async function expectDayFits(
  */
 function misfits(
   root: Element,
-  opts: { doubleText: boolean; tables: boolean; minTarget: number },
+  opts: {
+    doubleText: boolean;
+    tables: boolean;
+    minTarget: number;
+    foldedLine: string;
+    readableNameCh: number;
+  },
 ): string[] {
   const found: string[] = [];
   const name = (el: Element) =>
@@ -1746,6 +1839,29 @@ function misfits(
     const box = control.getBoundingClientRect();
     if (box.width < opts.minTarget - 0.5 || box.height < opts.minTarget - 0.5)
       found.push(`${name(control)} is ${Math.round(box.width)}×${Math.round(box.height)}px`);
+  }
+  for (const line of root.querySelectorAll(opts.foldedLine)) {
+    const nameOf = line.querySelector<HTMLElement>('[id]');
+    if (!nameOf || !shown(line)) continue;
+    // Text widths in the name's own font, off screen: the shorter of its longest word and the floor.
+    const style = getComputedStyle(nameOf);
+    const ruler = document.createElement('span');
+    ruler.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${style.font};letter-spacing:${style.letterSpacing}`;
+    document.body.append(ruler);
+    const widthOf = (text: string) => {
+      ruler.textContent = text;
+      return ruler.getBoundingClientRect().width;
+    };
+    const words = (nameOf.textContent ?? '').split(/\s+/).filter(Boolean);
+    const longestWord = Math.max(0, ...words.map(widthOf));
+    const floor = widthOf('0'.repeat(opts.readableNameCh));
+    ruler.remove();
+    const needs = Math.min(longestWord, floor);
+    const width = nameOf.getBoundingClientRect().width;
+    if (width < needs - 0.5)
+      found.push(
+        `${name(nameOf)}, a folded line's name, is ${Math.round(width)}px wide (needs ${Math.round(needs)}px)`,
+      );
   }
   if (opts.doubleText) {
     for (const card of root.querySelectorAll('li')) {

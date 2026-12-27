@@ -4,6 +4,8 @@ import {
   archivedAthleteToday,
   closedDayLoggedOnly,
   futurePreview,
+  heavyASupersets,
+  todayTwoPrograms,
   yesterdayHalfDone,
 } from '@mat-plan/shared/program/fixtures';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
@@ -14,7 +16,17 @@ import { createFakeDayActions } from '@/app/design/program/fakes';
 
 import { DAY_COPY } from './day-copy';
 import { DayScreen } from './day-screen';
-import { card, held, makeMount, notSavedLine, press, workout } from './day-test-utils';
+import {
+  card,
+  held,
+  lb,
+  makeMount,
+  notSavedLine,
+  press,
+  status,
+  tick,
+  workout,
+} from './day-test-utils';
 
 /**
  * FAM-1 12c-iii: a workout finished when the person arrives folds to one line (D38; plan
@@ -30,7 +42,7 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-const { mount, show } = makeMount(createFakeDayActions);
+const { mount, mountHeld, show } = makeMount(createFakeDayActions);
 
 const finished = (plan: DayPlan) =>
   plan.workouts.filter((w) => w.progress.total > 0 && w.progress.done >= w.progress.total);
@@ -325,6 +337,263 @@ describe('focus when a control goes by itself', () => {
     expect(line(other.name)).toBeNull();
     // The notice takes focus, as before 12c-iii.
     expect(document.activeElement?.textContent).toContain(DAY_COPY.closed);
+  });
+});
+
+describe('focus when an item’s card goes by itself', () => {
+  const HABITS = 'Morning habits';
+  const itemOf = (plan: DayPlan, workoutName: string, itemName: string) =>
+    plan.workouts.find((w) => w.name === workoutName)!.items.find((i) => i.name === itemName)!;
+  /** The next read after the program drops an item: its logged rows only, or nothing at all. */
+  function withoutPrescription(plan: DayPlan, workoutName: string, itemName: string): DayPlan {
+    const next: DayPlan = structuredClone(plan);
+    const gone = itemOf(next, workoutName, itemName);
+    gone.prescriptionPublicId = null;
+    gone.superset = null;
+    gone.rows = gone.rows.filter((r) => r.logged);
+    if (gone.rows.length === 0) {
+      const w = next.workouts.find((x) => x.name === workoutName)!;
+      w.items = w.items.filter((i) => i !== gone);
+    }
+    return next;
+  }
+  const setTick = (workoutName: string, itemName: string, set: number) =>
+    within(card(workoutName, itemName)).getByRole('button', {
+      name: DAY_COPY.logLabel(DAY_COPY.setLabel(itemName, set)),
+    });
+
+  it('its prescription removed while an added set is open: focus on the workout’s name, with no scroll', async () => {
+    const control = mount(todayTwoPrograms);
+    await press(setTick(HABITS, 'Push-ups', 1));
+    const before = card(HABITS, 'Push-ups');
+    await press(within(before).getByRole('button', { name: DAY_COPY.addSetTo('Push-ups') }));
+    // On the added set's own field.
+    expect(before.contains(document.activeElement)).toBe(true);
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    await act(async () => control.setPlan(withoutPrescription(control.plan, HABITS, 'Push-ups')));
+    expect(card(HABITS, 'Push-ups')).not.toBe(before);
+    expectFocusOnName(HABITS);
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+  });
+
+  it.each(['Push-ups', 'Vest weight'])(
+    'nothing of %s logged, so its card goes altogether: focus on the name',
+    async (name) => {
+      const control = mount(todayTwoPrograms);
+      act(() => within(card(HABITS, name)).getAllByRole('textbox')[0]!.focus());
+      await act(async () => control.setPlan(withoutPrescription(control.plan, HABITS, name)));
+      expect(within(workout(HABITS)).queryByRole('heading', { name, level: 4 })).toBeNull();
+      expectFocusOnName(HABITS);
+    },
+  );
+
+  it('an item removed above another card leaves that card alone: its typed number and its focus', async () => {
+    const control = mount(todayTwoPrograms);
+    const vest = card(HABITS, 'Vest weight');
+    const field = within(vest).getByRole<HTMLInputElement>('textbox');
+    act(() => field.focus());
+    fireEvent.change(field, { target: { value: '12' } });
+    await act(async () => control.setPlan(withoutPrescription(control.plan, HABITS, 'Push-ups')));
+    expect(card(HABITS, 'Vest weight')).toBe(vest);
+    expect(within(vest).getByRole<HTMLInputElement>('textbox').value).toBe('12');
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('focus nowhere stays nowhere', async () => {
+    const control = mount(todayTwoPrograms);
+    expect(document.activeElement).toBe(document.body);
+    await act(async () => control.setPlan(withoutPrescription(control.plan, HABITS, 'Push-ups')));
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it.each([0, 1])(
+    'item %i of a superset pair removed: the other leaves the superset, and its focus goes to the name',
+    async (gone) => {
+      const w = heavyASupersets.workouts.find((x) => x.items.some((i) => i.superset))!;
+      const pair = w.items.filter((i) => i.superset?.group === 'a');
+      expect(pair).toHaveLength(2);
+      const stays = pair[1 - gone]!.name;
+      const control = mount(heavyASupersets);
+      act(() => within(card(w.name, stays)).getAllByRole('textbox')[0]!.focus());
+      const next = withoutPrescription(control.plan, w.name, pair[gone]!.name);
+      // A saved workout never keeps a group of one: the item that stays is no longer in a superset.
+      itemOf(next, w.name, stays).superset = null;
+      await act(async () => control.setPlan(next));
+      expectFocusOnName(w.name);
+    },
+  );
+
+  it('the first of three in a superset removed: the others keep their typed numbers and focus', async () => {
+    const plan: DayPlan = structuredClone(heavyASupersets);
+    const w = plan.workouts.find((x) => x.items.some((i) => i.superset))!;
+    const [first, second] = w.items.filter((i) => i.superset?.group === 'a');
+    // The next item, made the group's third.
+    const third = w.items[w.items.indexOf(second!) + 1]!;
+    third.superset = structuredClone(second!.superset);
+    const control = mount(plan);
+    const before = card(w.name, second!.name);
+    const field = within(before).getAllByRole<HTMLInputElement>('textbox')[0]!;
+    act(() => field.focus());
+    fireEvent.change(field, { target: { value: '12' } });
+    await act(async () => control.setPlan(withoutPrescription(control.plan, w.name, first!.name)));
+    expect(card(w.name, second!.name)).toBe(before);
+    expect(field.value).toBe('12');
+    expect(document.activeElement).toBe(field);
+  });
+
+  it('a kept card that goes because the day closed: focus ends on the notice, not the name', async () => {
+    // Its prescription gone and its one row logged: un-ticked, the data drops it and the visit keeps it.
+    const plan: DayPlan = structuredClone(todayTwoPrograms);
+    const vest = itemOf(plan, HABITS, 'Vest weight');
+    vest.prescriptionPublicId = null;
+    vest.target = { reps: null, quantities: [] };
+    vest.rows[0]!.previous = null;
+    vest.rows[0]!.logged = {
+      entryPublicId: '00000000-0000-7000-8000-0000000000aa',
+      values: { quantities: [lb(10)] },
+      prescribedText: '10 lb',
+    };
+    mount(plan, {
+      wrap: () => ({ retickRow: async () => ({ ok: false, reason: 'closed_day' as const }) }),
+    });
+    await press(tick(card(HABITS, 'Vest weight')));
+    const kept = tick(card(HABITS, 'Vest weight'));
+    act(() => kept.focus());
+    await press(kept);
+    expect(kept.isConnected).toBe(false);
+    expect(document.activeElement?.textContent).toContain(DAY_COPY.closed);
+  });
+});
+
+describe('focus when the program cuts the set someone is on', () => {
+  const HABITS = 'Morning habits';
+  const ITEM = 'Push-ups';
+  /** The next read after the program cuts the item to its first `sets` sets. */
+  function cutTo(plan: DayPlan, sets: number): DayPlan {
+    const next: DayPlan = structuredClone(plan);
+    const item = next.workouts.find((w) => w.name === HABITS)!.items.find((i) => i.name === ITEM)!;
+    expect(item.rows.length).toBeGreaterThan(sets);
+    item.rows = item.rows.slice(0, sets);
+    return next;
+  }
+  const count = todayTwoPrograms.workouts
+    .find((w) => w.name === HABITS)!
+    .items.find((i) => i.name === ITEM)!.rows.length;
+  const setTick = (set: number) =>
+    within(card(HABITS, ITEM)).getByRole('button', {
+      name: DAY_COPY.logLabel(DAY_COPY.setLabel(ITEM, set)),
+    });
+  const lastField = () => within(card(HABITS, ITEM)).getAllByRole('textbox').at(-1)!;
+  const heading = () => within(card(HABITS, ITEM)).getByRole('heading', { name: ITEM, level: 4 });
+
+  it.each([
+    ['its field', lastField],
+    ['its ✓', () => setTick(count)],
+  ])('on %s: focus goes to the exercise’s name with no scroll, and it is said', async (_, on) => {
+    const control = mount(todayTwoPrograms);
+    const before = card(HABITS, ITEM);
+    act(() => on().focus());
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    await act(async () => control.setPlan(cutTo(control.plan, count - 1)));
+    expect(card(HABITS, ITEM)).toBe(before);
+    expect(document.activeElement).toBe(heading());
+    expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+    expect(status()).toBe(DAY_COPY.setCut(ITEM, count));
+  });
+
+  it('several sets cut at once: one move and one sentence, for the set they were on', async () => {
+    const control = mount(todayTwoPrograms);
+    act(() => setTick(count - 1).focus());
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    await act(async () => control.setPlan(cutTo(control.plan, count - 2)));
+    expect(document.activeElement).toBe(heading());
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(status()).toBe(DAY_COPY.setCut(ITEM, count - 1));
+  });
+
+  it('on the Reload of a failed ✓, on the set’s second line: focus still goes to the name', async () => {
+    const control = mount(todayTwoPrograms, {
+      wrap: () => ({ logRow: async () => ({ ok: false, reason: 'program_changed' as const }) }),
+    });
+    await press(setTick(count));
+    const reload = within(card(HABITS, ITEM)).getByRole('button', { name: DAY_COPY.reload });
+    act(() => reload.focus());
+    await act(async () => control.setPlan(cutTo(control.plan, count - 1)));
+    expect(reload.isConnected).toBe(false);
+    expect(document.activeElement).toBe(heading());
+  });
+
+  it('focus on another set, or nowhere: nothing moves and nothing is said', async () => {
+    const control = mount(todayTwoPrograms);
+    const first = setTick(1);
+    act(() => first.focus());
+    await act(async () => control.setPlan(cutTo(control.plan, count - 1)));
+    expect(document.activeElement).toBe(first);
+    act(() => first.blur());
+    await act(async () => control.setPlan(cutTo(control.plan, count - 2)));
+    expect(document.activeElement).toBe(document.body);
+    expect(status()).toBe('');
+  });
+
+  it('focus moved somewhere as the set goes: it stays there, and nothing is said', async () => {
+    let moveTo: HTMLElement | null = null;
+    const control = mount(todayTwoPrograms, { onCommit: () => moveTo?.focus() });
+    act(() => lastField().focus());
+    moveTo = setTick(1);
+    await act(async () => control.setPlan(cutTo(control.plan, count - 1)));
+    expect(document.activeElement).toBe(moveTo);
+    expect(status()).toBe('');
+  });
+
+  it('cut by the read another set’s ✓ brought: both sentences are heard', async () => {
+    const { control, hold } = mountHeld(todayTwoPrograms);
+    const gate = (hold.gate = held());
+    await press(setTick(1));
+    act(() => lastField().focus());
+    await gate.resolve();
+    const saved = status()!;
+    expect(saved).not.toBe('');
+    await act(async () => control.setPlan(cutTo(control.plan, count - 1)));
+    expect(status()).toBe(`${saved} ${DAY_COPY.setCut(ITEM, count)}`);
+  });
+
+  it('its ✓ still saving: focus moves, but the set is not said to be gone', async () => {
+    const { control, hold } = mountHeld(todayTwoPrograms);
+    hold.gate = held();
+    await press(setTick(count));
+    await act(async () => control.setPlan(cutTo(control.plan, count - 1)));
+    expect(document.activeElement).toBe(heading());
+    expect(status()).toBe('');
+  });
+
+  it('renamed in the same read: the name it has now is the one said', async () => {
+    const control = mount(todayTwoPrograms);
+    act(() => lastField().focus());
+    const next = cutTo(control.plan, count - 1);
+    const renamed = 'Push-ups on handles';
+    next.workouts.find((w) => w.name === HABITS)!.items.find((i) => i.name === ITEM)!.name =
+      renamed;
+    await act(async () => control.setPlan(next));
+    expect(document.activeElement?.textContent).toBe(renamed);
+    expect(status()).toBe(DAY_COPY.setCut(renamed, count));
+  });
+
+  it('its workout moved off this day, the day still open: said, since nothing else says it', async () => {
+    const control = mount(todayTwoPrograms);
+    act(() => lastField().focus());
+    const next = cutTo(control.plan, count - 1);
+    next.workouts.find((w) => w.name === HABITS)!.scheduled = false;
+    await act(async () => control.setPlan(next));
+    expect(document.activeElement).toBe(heading());
+    expect(status()).toBe(DAY_COPY.setCut(ITEM, count));
+  });
+
+  it('the day turning read-only in the same read: focus moves, and nothing is said', async () => {
+    const control = mount(todayTwoPrograms);
+    act(() => lastField().focus());
+    await act(async () => control.setPlan({ ...cutTo(control.plan, count - 1), writable: false }));
+    expect(document.activeElement).toBe(heading());
+    expect(status()).toBe('');
   });
 });
 

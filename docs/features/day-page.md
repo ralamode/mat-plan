@@ -63,13 +63,14 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
 | `apps/web/components/layout/nav-rail-memory.tsx`   | Client. The switcher row in `[profileId]/loading.tsx` below `lg`, drawn from the nav rail's tab memory through its one trust rule (`useRememberedAthletes()`), so a switch does not move the day nav at 390px. Only when the pathname is the athlete's day page (the fallback also serves `/edit` and `/routine`); otherwise, and on a server render, the 44px placeholder bar. Also `DayNavTodayRowSkeleton`: the Today row's bar on a URL with one `d` (invariant 28); here, not a sibling file, for the bundle reason in its header. Also `FrameForRoute`: `app/p/loading.tsx` renders `[profileId]/loading.tsx` on any path under `/p` but `/p` itself, because Next streams that outer file on some navigations into an athlete (at `lg`, Settings → Rename, in most runs; at 820px now and then).                                                                                                                                                                                                                                                                                          |
 | `apps/web/components/day/program-line.tsx`         | Renders on the server. With `programHrefFor` (15c, D49): a muted "Programs:" label, then an unlabelled `ul` of links, each "Name ›" with the "›" hidden, no commas, in one wrapping row with the label so a wrapped name comes back under it (`PROGRAM_NAME_LINK_CLASS` in `lib/constants.ts`: no underline until hover because the "›" marks the link; `min-h-11`/`min-w-11` load-bearing). Without it, the sentence "Programs: A, B". Program order's button half is mounted whenever `reorderPrograms` is supplied; its button shows only when the day has two programs, is writable, and two or more programs **stay** past today (`programsByStay`, D47).                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `apps/web/components/day/program-order-button.tsx` | `ProgramOrderButton` (client): loads the dialog with its own `import()` (15c follow-up), prefetched on idle while `canOrder` and on the button's pointerdown/focus, and **latched**: once opened it stays mounted whatever `canOrder` does, so an open dialog is never unmounted by a re-read. A failed chunk load is caught (never `error.tsx`): the button stays, with `orderOpenFailed` under it. `aria-busy` while a tap waits for the chunk, and a tap whose chunk lands after a re-read hid the button does not open. The dialog's own history entry is read once, on mount: mounting onto it while usable loads the dialog at once, so the sheet's cross-route restore still runs (a failed load there is silent); a later `canOrder` flip never reopens it. `program-order-id.ts` holds the sheet id, so nothing imports the dialog eagerly.                                                                                                                                                                                                                                             |
-| `apps/web/components/day/program-order-dialog.tsx` | The dialog (client code, loaded on demand): ↑ ↓ per program that stays; a program ending today is listed below them under a note, with no number and no arrows, and is not counted in "N of M" (D47); each tap saves the whole order, the ending ones last; taps during a save are sent together, and the page's older order cannot undo them; a failure restores the last saved order; focus stays on the arrow tapped, or goes to Done when that arrow is gone; each announcement is a new node (`Sheet`'s `statusKey`). When nothing stays (off every program, or all ending today) one sentence, `orderEmpty` or `orderAllEnding`, replaces the explainer and both lists, describes Done, wins over the error line, and is announced when it changes while open, except when that change moved focus to Done (which it describes). A save that settles keeps only programs the page still has, so a re-read that emptied the list shows the sentence. It passes `reopenFromHistory={canOrder}`, so Forward never reopens it once its button is hidden (the sheet bounces the entry instead). |
+| `apps/web/components/day/program-order-dialog.tsx` | The dialog (client code, loaded on demand): ↑ ↓ per program that stays; a program ending today is listed below them under a note, with no number and no arrows, and is not counted in "N of M" (D47); each tap saves the whole order, the ending ones last; taps during a save are sent together, and the page's older order cannot undo them; a failure restores the last saved order; focus stays on the arrow tapped, or goes to Done when that arrow is gone; each announcement is a new node (`Sheet`'s `statusKey`). When nothing stays (off every program, or all ending today) one sentence, `orderEmpty` or `orderAllEnding`, replaces the explainer and both lists, describes Done, wins over the error line, and is announced when it changes while open, even if this change moved the focus to Done (which it describes). A save that settles keeps only programs the page still has, so a re-read that emptied the list shows the sentence. It passes `reopenFromHistory={canOrder}`, so Forward never reopens it once its button is hidden (the sheet bounces the entry instead). |
 | `apps/web/components/day/not-on-a-program.tsx`     | "Not on a program." / "on this day" / "Starts on a program tomorrow." (today only, `startsTomorrow`; D46). The Programs link for a live athlete, on any day (`programsHref`, step 15; maintainer, 2026-11-19).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `apps/web/components/day/use-collapse.ts`          | `useCollapse(finished, held)`: a part's fold, read at mount; the focus counters and the after-commit hand-off when a control leaves by itself (12c-iii).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `apps/web/components/day/use-name-focus.ts`        | Focus handed to the exercise’s name when a control goes under it: `focusName`, `useGoneWithFocus` and a row’s `useFieldGone` (invariant 24).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `apps/web/components/day/collapsed-line.tsx`       | `CollapsedLine` (the line, a button in the heading, named by its parts) and `CollapseButton` (held in place while busy) (12c-iii).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `apps/web/components/day/collapsible-section.tsx`  | `CollapsibleSection`, the shell Bodyweight and Life fold in (12c-iii PR 2; lane S's sections render their rows as its children), and `useSectionBusy`, the context their amend editor and live island hold "Collapse" through.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `apps/web/components/day/day-copy.ts`              | Every sentence the screen says, and each refusal's copy. It imports nothing of the program builder's (BETA1-G1 chunk 0 PR 13): `PROGRAMS_LABEL` and `SAVE_FAILED` from `lib/constants.ts`, `weekdayName`, `onDayText` and the move line's `daySaid` and `onDaySaid` from `lib/date.ts`; `test/lane-imports.test.ts` holds it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `apps/web/components/day/weigh-in-copy.ts`         | The weigh-in's change line, far-weight note and the ✓'s announcement joiner (L12 Simple, L13, A-05), one wording for every profile; its test holds each line to L17's `CHILD_WEIGH_IN_EXCLUDED_WORDS` (`packages/shared/src/bodyweight.ts`) and to no figure but the weight, its reference and their difference.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `apps/web/components/day/day-copy.ts`              | Every sentence the screen says, and each refusal's copy. It imports nothing of the program builder's (BETA1-G1 chunk 0 PR 13): `PROGRAMS_LABEL` and `SAVE_FAILED` from `lib/constants.ts`, `weekdayName`, `onDayText` and the move line's `daySaid` and `onDaySaid` from `lib/date.ts`; `test/lane-imports.test.ts` holds it. `WEIGHT_COPY` holds a weight column's spoken words (kind, basis, where the number came from) for G1b; no caller yet.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `apps/web/components/day/weigh-in-copy.ts`         | The weigh-in's change line, far-weight note and the ✓'s announcement joiner (L12 Simple, L13, A-05), one wording for every profile; its test holds each line to L17's `CHILD_WEIGH_IN_EXCLUDED_WORDS` (`packages/shared/src/bodyweight.ts`) and to no figure but the weight, its reference and their difference. Its days come from `lib/entries/last-time.ts`: a date 300 or more days back carries its year. It also holds the named weigh-ins' words (Before practice, After practice, Before bed, and the Practice and Overnight lines) for G1b; no caller yet.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `apps/web/components/day/*.test.ts(x)`             | The screen's tests over the fixtures and the preview's fake; `row-values.test.ts` for the pure helpers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `apps/web/components/day/day-test-utils.tsx`       | The tests' shared harness (mount, queries). It holds no fake: a test file passes `createFakeDayActions` to `makeMount`, since only `*.test.ts(x)` may import the preview's fakes. `Spies` is built from whatever members the fake has, so a new `DayActions` member needs no edit here; `mount`'s `seed` reaches the fake (a Beta 1 fixture's facts, `pendingDaySeed`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `apps/web/components/day/owed.test.ts`             | The lane's `it.todo` list: the tests its steps still owe the contract. Delete a line in the PR that writes its test.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -123,16 +124,17 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
    clears together, then the weigh-in before the day: "Last time" on the ✓ row, or, since R4, the
    one a logged weigh-in is measured from, on any day). Only a day after today can fall back to today
    (`lookAheadFallsBack` needs the resolver's `future`), so a future day's records wait for its
-   plan; on a fallback, today's records read beside today's plan (12 round trips; 16 before
-   #858's review), and records read for a day that moved are read again. `getDayPlan` reads the athlete list
+   plan; on a fallback, today's records read beside today's plan (13 round trips; 17 if they
+   waited for it), and records read for a day that moved are read again. `getDayPlan` reads the athlete list
    beside the resolver (an athlete the resolver does not find still answers `null`; the list was
    read for nothing). Inside the resolver, [day-writers.md](./day-writers.md) invariant 30. Every
-   statement is the one it was, plus chunk 2b's held slots: 20 in 10 round trips instead of 19 in 18
+   statement is the one it was, plus chunk 2b's held slots and 2w5's schedule facts: 21 in 10 round trips instead of 19 in 18
    (`day-page.reads.test.ts`).
    **Pool ceiling:** `DB_POOL_MAX` in `packages/db/src/client.ts`, **10** connections per
    instance (pinned there, no longer pg-pool's default). A render's peak is **4 statements in
-   flight**, in two round trips on a writable day (the resolver's athlete, the athlete list,
-   entries, clears; then the assignments, the logged rows, the held slots and the entries' sets);
+   flight**, in three round trips on a writable day (the resolver's athlete, the athlete list,
+   entries, clears; then the assignments, the logged rows, the held slots and the entries' sets;
+   then the week's slots, the schedule facts, and the values of the logged rows and of the entries);
    every other round has 3 or fewer (before PR 4 the peak was 2). Each connection is held for one
    statement, not for the render, so what counts is the statements in flight across the instance at
    one moment, not renders × 4: renders overlapping on their widest round can reach 10 together,
@@ -357,8 +359,25 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     must never end another's (#773). Focus goes to "Collapse" after a tap on the line and to the line after "Collapse";
     when either control goes by itself while focused, to the part's name. A focused Collapse that
     turns held hands focus to the name too, whether the button keeps it (jsdom) or a browser drops
-    it to the page when it is disabled (`useCollapse` records that Collapse was focused last). Nothing is announced: the
-    focused button says it. The region keeps the bare name in both states.
+    it to the page when it is disabled (`useCollapse` records that Collapse was focused last). **An item's card that
+    goes while it holds focus** (a refresh removed its prescription, which keys the card, or a superset
+    pair lost one and the other left the superset) hands it to the workout's name too, **without scrolling**
+    (`cardRef`), only if focus is then nowhere. An item going does not remount the others, so their typed numbers stay:
+    ungrouped cards are keyed in one list (`flatMap` in `workout-card.tsx`), a superset's box by its group.
+    ⚠️ Except a pair that loses one: the other moves out of the box and is remounted. **A set the program cuts
+    while its row holds focus** hands it to the exercise's own name (`rowGone`, `set-table.tsx`): the nearest
+    named thing still there. Never to another set or "+ Add set" (typing would land in the wrong set; Enter
+    would log one, or put the set back). It says "Set 3 of Push-ups is no longer in this workout.", except
+    while that set's ✓ is saving (it may come back logged) or once the day is read-only. **A number field that
+    goes under focus while its row stays** (another phone logged the set, or un-ticked it) hands it to the name too
+    (`useFieldGone`, `use-name-focus.ts`; set rows and single rows), never to the ✓ (Enter would un-tick that
+    person's set) or the new field, and says what is stored (nothing when only the exercise's unit changed). So does **"Remove set n" going by itself**
+    (`removeGone`). ⚠️ Because the name takes focus, a single row's Change container (`changeRowProps`) starts below
+    the heading: with the heading inside it, a tap on the name would not send a typed Change. The other hand-offs
+    announce nothing: the focused button says it. The region keeps the bare name in both states.
+    **A removed item is keyed by the logged entries it has held this visit, never by its movement**
+    (`removedSoFar`): one movement can be removed twice in a day, and two items on one key kept the day from
+    opening. Un-ticking its first set must not change its key.
     **Bodyweight and Life** (PR 2) fold through `CollapsibleSection`, which keys itself on athlete
     and day (the page does not remount on a change of day): Bodyweight with exactly one weight,
     Life with every shown item logged, on a writable day. Their busy is `useSectionBusy`: the amend
@@ -446,7 +465,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     that bleed through the page's side gutter on a phone, so it costs no width at 360px (item cards
     keep 302px inside, the set table's Previous column 98px). Its `-mx-4` and `px-4` must equal
     `PAGE_GUTTER_CLASS`'s `px-4`, and its `narrow:-mx-2 narrow:px-2` the gutter's `narrow:px-2` (R10:
-    at or below 20rem); `app/band-tokens.test.ts` compares them. From `sm:` it sits
+    at or below 20rem); `app/band-tokens.test.ts` compares them, and `expectBand` in `e2e/day-page.spec.ts` measures
+    the band at 320, 360 and 820px. From `sm:` it sits
     inside the gutter, rounded and bordered all round; under forced colours its top and bottom
     borders are 2px, since the fill is gone. Item cards are `bg-background` (`CARD_CLASS`), so the
     un-ticked ✓ and the fields stay flush with them; "N not saved" sits on a `bg-background` chip,
@@ -461,7 +481,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     `getByRole('region', { name })` read the bare name. The folded heading holds only its line.
     **Below 640px the count and Collapse sit on their own line under the heading**, at the right,
     for every workout: the heading has the full width, a name's length never decides where Collapse
-    is, and "N not saved" arriving fits the line instead of wrapping the row under a thumb. It
+    is, and "N not saved" arriving fits the line instead of wrapping the row under a thumb (in a
+    `compact:` band it sits under the count: invariant 31). It
     costs about 38px a labelled workout on a phone. From 640px they sit beside the name
     (`sm:items-baseline-last`). The ratios are pinned in `band-tokens.test.ts`, with `band` in the
     muted-text and focus-ring grounds; `e2e/day-page.spec.ts` measures the bleed, the slot's line,
@@ -503,7 +524,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       (`MovedAwayNotice`), and a program with a move away is not resting: no "Rest day", "No
       workouts logged" or "Coming up" beside it (`day-notices.ts`). The reason waits for the
       shared reason labels (`owed.test.ts`); who moved it is never shown.
-    - **The new day:** "Moved here from …" is a `<p>` beside the name, outside the `<h3>` (whose
+    - **The new day:** "Moved here from …" names the workout's own day (`firstDueDay`), never a
+      chained move's middle day (`fromDay`), whose page lists nothing about it. It is a `<p>` beside the name, outside the `<h3>` (whose
       `aria-label` would silence it), and describes the region. The heading row is marked
       `data-workout-header`; tests find it with `headingRow`, not the `h3`'s parent.
     - **The Move day line** renders the page's one `moveControl` in each card with a live id, in
@@ -521,7 +543,12 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       focus left on the button; every other answer takes the button away and focuses the line.
       No timer; it goes when the day changes or the next move replaces it; no button on a read-only day.
       `DAY_COPY.moveLine` takes ISO days and `today` and says them itself, as the program page's
-      lines do: "on" before a date only ("is back today"), "set for" a day a workout keeps.
+      lines do: "on" before a date only ("is back today"), "set for" a day a workout keeps. A day
+      before today has its own words ("was moved back to yesterday", "stays on yesterday"): a missed
+      workout's Move back goes to one. An `ok` whose two days are one says another phone moved it
+      back (`backElsewhere`). Move back's answers are
+      worded again each render, so one left open past midnight never calls yesterday "today"; the
+      sheet's own line (a stale answer) comes finished and keeps its words.
     - **Not here:** the missed-workout link sits under the day nav, which is the page's.
 
 30. 🔴 **Extras: each control waits on its member, and focus is handed, never pulled** (Beta 1 L11,
@@ -587,6 +614,10 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     - **The workout header** (`workout-card.tsx`): in a `compact:` band Collapse always sits on its
       own line under the count, right-aligned, so "N not saved" arriving never wraps Collapse and
       moves the rows (invariant 24). This costs one reserved line per workout at large text.
+      "N not saved" is not on the count's line there: it sits, on one line, at the top of
+      Collapse's slot, which is empty while it shows (`chipInSlot`: `finished` needs `notSaved ===
+0`, so Collapse is held). Beside a two-digit count at 320px with 200% text it wrapped the
+      count's line, and the header grew 264 → 304px (#1049's row; measured 2026-12-27).
     - **A single-value card** (`item-card.tsx`): "Last time" takes its own line, and the field, unit
       and ✓ go under it at the right. With nothing to say, the spacer is hidden, so it costs the line no gap.
     - **A folded line** (`collapsed-line.tsx`): in a `compact:` line the parts stack in a grid: the
@@ -601,19 +632,23 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       320px with 200% text (L1-7).
     - **The browser check** (`e2e/day-page.spec.ts`, "the day page at every width…", L1-7): every
       day fixture on the preview route at 390px and 320px, with the browser's text at 100% and at
-      200% (Chromium's own setting over CDP, the root asserted at 32px); a named wide set at 820px
+      200% (Chromium's own setting over CDP: `setDoubleText`, checked by `expectDoubleText`, in `e2e/contexts.ts`); a named wide set at 820px
       and 1280px. Per state: no sideways scroll, each set table inside its card's content box, each
       cell holding its content (a zero-width cell only with screen-reader-only text), each control
-      44px wide and tall, and at 200% nothing past a card's edge. It asserts the layout each size
+      44px wide and tall, at 200% nothing past a card's edge, and each folded line's name at least
+      8 characters wide or its longest word whole (a name broken a letter per line overflows
+      nothing). It asserts the layout each size
       gets ("Previous:" lines at both 200% sizes, "Set N" lines only at 320px with 200% text, and
       neither at 100%), types the widest values into every field (a typed-over Change field
       included) and into Add an extra's sheet, asserting each still holds its value before it
-      measures, and runs a failed ✓, Remove then Undo, and a closed day with `1012.5` written into
+      measures, and runs a failed ✓ (the heading row as tall as before, and at 200% "1 not saved"
+      in Collapse's slot), Remove then Undo, and a closed day with `1012.5` written into
       its logged cells, one with the other weight unit's code (`1012.5 kg` under a lb column) (a CSS probe: no reachable
-      closed day holds one; board day-page-11), re-counted after the measurement. The failed ✓, Add
-      an extra, Remove and Undo tap again until their effect shows (a tap before hydration does
-      nothing), and a step that hangs fails
-      after 15s, so the other states are still reported. ⚠️ Not reached: the line after a move (no
+      closed day holds one; board day-page-11), re-counted after the measurement. Each state is measured only
+      once React has hydrated it (its internal `__reactFiber$` key on every control and cell;
+      `expectHydrated` in `e2e/contexts.ts`, shared with the setup screens' spec). The
+      failed ✓, the copied sets' ✓, Add an extra, Remove and Undo tap again until their effect
+      shows, and a step that hangs fails after 17s, so the other states are still reported. ⚠️ Not reached: the line after a move (no
       Move day control on the preview until the move integration).
     - **A copied set's "as set n"** (invariant 32) is its own `text-xs` line under the logged reps,
       breaking only after "as": the reps column's content is 52px (`w-14` less `px-0.5`), or
@@ -782,6 +817,8 @@ or its ✓'s name changes them there, once. The builder's steps a day-page journ
 `createProgram`, `copyOntoEveryWeekday`, `putOnFromToday`) are there too since FAM-1 15c: the
 Program order journey in `e2e/day-page.spec.ts` builds its own two programs and athlete, never the
 fixture world's, so a reorder never changes what another spec reads.
+A test that keeps a loading page on screen while it looks at it holds the request with
+`holdNavigation(page, path)` in `e2e/contexts.ts`, never its own `page.route`.
 A test that acts on a workout finished in its fixture opens it first: `openFolded()` in
 `day-test-utils.tsx` for component tests, `openCollapsed(region, name)` in `e2e/steps.ts` for e2e
 (12c-iii), since such a workout arrives as one line. A refused write's message also counts as busy
@@ -794,7 +831,7 @@ conditional twin of `openCollapsed`, for state that depends on an earlier spec o
 component test opens one with the same `openFolded()`.
 The device's today (`pinDayBeforeWrite`'s check) is `deviceToday()` from `lib/date.ts`, shared
 with the builder's Put-on dialog since FAM-1 15.
-An e2e wait for the page's animations to settle (`settleAnimations` here, and its copies in
+An e2e wait for the page's animations to settle (`settleAnimations`, in `e2e/contexts.ts`, and its copies in
 `bodyweight-receipt.spec.ts`, `a11y.spec.ts`, `log-bodyweight.spec.ts`) waits only for animations
 that can finish: it skips any with infinite iterations, because `finished` never resolves for one,
 and the 2026 Christmas snow (a decoration over every shell page) timed every such test out.

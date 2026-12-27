@@ -3,6 +3,9 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { NOTICE_CONTACT_ID } from '@/app/privacy/notice-article';
+import { APP_HOME_PATH, PRIVACY_PATH } from '@/lib/constants';
+
 import { NO_HOUSEHOLD_COPY } from './onboarding-copy';
 import { code, WEB_DIR } from '@/test/source-scan';
 
@@ -22,6 +25,10 @@ import { NoHouseholdState } from './no-household-state';
  */
 afterEach(cleanup);
 
+/** The last paragraph, as it read before the notice link went in. */
+const NEXT_LINE =
+  'Otherwise, ask for help at the address in the privacy notice. Adding an account is done by hand, and nothing on this screen can do it.';
+
 describe('NoHouseholdState', () => {
   it('renders NO heading — the page’s own h1 already branches to this state’s heading', () => {
     // The distinction from `PickerEmptyState`, which DOES carry an `<h2>`: there the page keeps
@@ -34,14 +41,41 @@ describe('NoHouseholdState', () => {
 
   it('states what a household is, the wrong-account fix, and that the screen is a dead end', () => {
     const { container } = render(<NoHouseholdState />);
-    expect(container.querySelectorAll('p')).toHaveLength(3);
-    for (const copy of [
+    expect(container.querySelectorAll('p')).toHaveLength(5);
+    // In this order: "Otherwise" in `next` answers `wrongAccount`, so nothing goes between those two.
+    expect([...container.querySelectorAll('p')].map((p) => p.textContent)).toEqual([
       NO_HOUSEHOLD_COPY.what,
+      NO_HOUSEHOLD_COPY.checkAgainHint,
+      NO_HOUSEHOLD_COPY.checkAgain,
       NO_HOUSEHOLD_COPY.wrongAccount,
-      NO_HOUSEHOLD_COPY.next,
-    ]) {
-      expect(container.textContent).toContain(copy);
-    }
+      NEXT_LINE,
+    ]);
+  });
+
+  it('links "privacy notice" to the notice’s contact section, in the same sentence as before', () => {
+    // The sentence is pinned whole (a contract test): splitting it round the link changed no word.
+    expect(
+      NO_HOUSEHOLD_COPY.nextBefore + NO_HOUSEHOLD_COPY.nextLink + NO_HOUSEHOLD_COPY.nextAfter,
+    ).toBe(NEXT_LINE);
+    const { container } = render(<NoHouseholdState />);
+    const link = screen.getByRole('link', { name: NO_HOUSEHOLD_COPY.nextLink });
+    expect(link.getAttribute('href')).toBe(`${PRIVACY_PATH}#${NOTICE_CONTACT_ID}`);
+    // Same tab: nothing on this screen is lost by leaving it.
+    expect(link.getAttribute('target')).toBeNull();
+    // The full stop sits with the link, so no line can start with it.
+    const kept = link.parentElement;
+    expect(kept?.className).toContain('whitespace-nowrap');
+    expect(kept?.textContent).toBe(`${NO_HOUSEHOLD_COPY.nextLink}.`);
+    expect(container.querySelectorAll('a')).toHaveLength(2);
+  });
+
+  it('offers Check again as a native link home, so it is a full load even from /p itself', () => {
+    render(<NoHouseholdState />);
+    const link = screen.getByRole('link', { name: NO_HOUSEHOLD_COPY.checkAgain });
+    expect(link.getAttribute('href')).toBe(APP_HOME_PATH);
+    // A `<Link>` renders the same `<a>`, so what tells them apart is the source.
+    const src = code(join(WEB_DIR, 'components/onboarding/no-household-state.tsx'));
+    expect(src).not.toMatch(/next\/link/);
   });
 
   it('🔴 stays PROVIDER-FREE — it renders where there is no ClerkProvider', () => {

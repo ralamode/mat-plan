@@ -6,11 +6,18 @@ import { keyBySelf } from '../enums';
 import { movementNameKey } from '../movement-search';
 import { movementLabelSchema, movementNameSchema, trackingTypeSchema } from '../movements';
 import { MAX_HOUSEHOLD_ATHLETES } from '../profiles';
-import { MAX_WORKOUT_ITEMS } from '../programming';
 import { quantitySlotSchema } from '../quantity-slots';
 import { MAX_SETS_PER_MOVEMENT } from '../strength-session';
 import { hasControlChar } from '../text';
 import { MASS_UNITS } from '../units';
+import {
+  MAX_DAY_SLOTS,
+  MAX_HOUSEHOLD_ITEMS,
+  MAX_KEPT_PROGRAM_PAIRS,
+  MAX_KEPT_PROGRAM_WEIGHTS,
+  MAX_PROGRAM_WORKOUTS,
+  MAX_WORKOUT_ITEMS,
+} from './limits';
 import {
   athleteLabelSchema,
   fillRowValues,
@@ -128,8 +135,8 @@ export type WorkoutDraft = z.infer<typeof workoutDraftSchema>;
  * asked showed it: the card and slot, the number and unit they kept, and every athlete the note
  * named, each with the last weight it showed, or `null` for "nothing to compare with". The write
  * checks again and asks again when the number or unit is not the one kept, or when an athlete it asks about
- * is not named here with the last weight they have now (`weightsToCheck`, `./weight-check`). A card's
- * id is unique within one workout only, so Put on's and Restore's lists (R20) add the workout.
+ * is not named here with the last weight they have now (`weightsToCheck`, `./weight-check`). Put on's
+ * and Restore's entry is `keptProgramWeightSchema`.
  */
 export const keptWeightSchema = z.object({
   prescriptionClientId: lowerCaseUuidSchema,
@@ -147,6 +154,15 @@ export const keptWeightSchema = z.object({
     .refine((athletes) => distinct(athletes.map((a) => a.profilePublicId))),
 });
 export type KeptWeight = z.infer<typeof keptWeightSchema>;
+
+/**
+ * **A weight kept on Put on or Restore** (R20): the save's entry, and the workout its card is in,
+ * because a card's id is unique within one workout only.
+ */
+export const keptProgramWeightSchema = keptWeightSchema.extend({
+  workoutPublicId: lowerCaseUuidSchema,
+});
+export type KeptProgramWeight = z.infer<typeof keptProgramWeightSchema>;
 
 /**
  * `saveWorkout`'s input: the same draft, held to three rules a loaded draft is not.
@@ -252,33 +268,9 @@ export const saveWorkoutSchema = workoutDraftSchema
 /** What `saveWorkout` takes: a `WorkoutDraft` is one, with no list and so with no check. */
 export type SaveWorkout = z.infer<typeof saveWorkoutSchema>;
 
-/**
- * **How much one household may make** (contract change C35; maintainer, 2026-11-18: "Approve 500 /
- * 50 / 30"). Generous for any family; they stop a runaway script or a bug from filling the
- * database. A write that would pass one answers `limit_reached` and writes nothing.
- *
- * - `MAX_HOUSEHOLD_ITEMS`: the household's own items (movements it made with "+ New item"). The
- *   library's movements do not count. `householdItemsFull` is the count.
- * - `MAX_PROGRAM_WORKOUTS`: the workouts of one program, a saved new one and a copy alike.
- * - `MAX_DAY_SLOTS`: the workouts on one weekday of one program's week. `weekDaysSchema` holds it,
- *   so a week past it fails the parse: `weekExceedsDaySlots` tells that from any other failure.
- *   ⚠️ `ProgramView.week` is the same schema, so a READ is held to it too. That is safe because
- *   every writer that adds a slot holds the cap and the week's table is new with FAM-1, so no
- *   stored week is longer: `saveWeek` parses the draft, and **`copyWorkout`, which writes slots
- *   with no week draft, refuses the whole copy when a weekday it names is already full**. No
- *   other read shape has a `.max` for these caps.
- *
- * **The workouts cap is the program's the write lands in**: for a copy into another program, that
- * program's, never the source's.
- *
- * **What a cap never refuses:** an edit of a workout that exists, a replay of a create (the same
- * client id answers as the first call did), and `newItem` for a name that already names an item
- * (it selects that item, C8). **For a create the cap is judged before the name**, so a full
- * program says so and nobody renames a workout only to be told the program is full.
- */
-export const MAX_HOUSEHOLD_ITEMS = 500;
-export const MAX_PROGRAM_WORKOUTS = 50;
-export const MAX_DAY_SLOTS = 30;
+// How much one household may make: defined zod-free in `./limits`, with why; re-exported here, where
+// its importers find it.
+export { MAX_DAY_SLOTS, MAX_HOUSEHOLD_ITEMS, MAX_PROGRAM_WORKOUTS };
 
 /**
  * **The longest list a reorder may send** (maintainer, 2026-11-19: "cap at 50"). A structural
@@ -655,6 +647,22 @@ export const newItemSchema = z.object({
 });
 export type NewItem = z.infer<typeof newItemSchema>;
 
+// How long a kept list may be: defined zod-free in `./limits`, with why; re-exported here.
+export { MAX_KEPT_PROGRAM_PAIRS, MAX_KEPT_PROGRAM_WEIGHTS };
+
+/** The weights kept on Put on or Restore, each once. Empty on the first tap; absent, not checked. */
+export const keptProgramWeightsSchema = z
+  .array(keptProgramWeightSchema)
+  .max(MAX_KEPT_PROGRAM_WEIGHTS)
+  .refine(
+    (kept) => distinct(kept.map((k) => `${k.workoutPublicId} ${k.prescriptionClientId} ${k.slot}`)),
+    { message: 'a weight is kept once' },
+  )
+  .refine(
+    (kept) => kept.reduce((pairs, k) => pairs + k.athletes.length, 0) <= MAX_KEPT_PROGRAM_PAIRS,
+    { message: 'too many weights and athletes at once' },
+  );
+
 /**
  * Put someone on a program. `from` is today or tomorrow; the action checks it against its own clock.
  *
@@ -677,6 +685,11 @@ export const assignDraftSchema = z.object({
     .refine(distinct),
   from: isoDaySchema,
   weekdays: athleteWeekdaysSchema,
+  /**
+   * **With this list, Put on asks before anyone starts** (chunk 9 plan R20; `putOnResultSchema`,
+   * `./writes`). Absent means "do not check", as on `saveWorkoutSchema`, so an old page still works.
+   */
+  keptWeights: keptProgramWeightsSchema.optional(),
 });
 export type AssignDraft = z.infer<typeof assignDraftSchema>;
 

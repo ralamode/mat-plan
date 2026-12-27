@@ -5,6 +5,7 @@ import {
   type HouseholdScope,
   membershipHousehold,
   ownerScope,
+  movementInHousehold,
   programBlockInHousehold,
   schema,
   type Membership,
@@ -490,6 +491,7 @@ export const SCOPE_MISS_KIND = {
   program: 'program',
   workout: 'workout',
   prescription: 'prescription',
+  movement: 'movement',
 } as const;
 
 export type ScopeMissKind = (typeof SCOPE_MISS_KIND)[keyof typeof SCOPE_MISS_KIND];
@@ -500,6 +502,7 @@ export const SCOPE_MISS_ACTION = {
   resolveProgram: 'resolve_program',
   resolveWorkout: 'resolve_workout',
   resolvePrescription: 'resolve_prescription',
+  resolveMovement: 'resolve_movement',
 } as const;
 
 export type ScopeMissAction = (typeof SCOPE_MISS_ACTION)[keyof typeof SCOPE_MISS_ACTION];
@@ -514,6 +517,7 @@ export const SCOPE_MISS_KIND_OF = {
   resolve_program: SCOPE_MISS_KIND.program,
   resolve_workout: SCOPE_MISS_KIND.workout,
   resolve_prescription: SCOPE_MISS_KIND.prescription,
+  resolve_movement: SCOPE_MISS_KIND.movement,
 } as const satisfies Record<ScopeMissAction, ScopeMissKind>;
 
 /**
@@ -567,7 +571,7 @@ type ScopeMissEvent = Required<{
   kind: ScopeMissKind;
   /**
    * The PUBLIC id the request asked for: already in the URL or the action arguments the caller
-   * sent. Never an internal id. A profile, program, workout or prescription id, by `kind`.
+   * sent. Never an internal id. A profile, program, workout, prescription or movement id, by `kind`.
    */
   resource: string;
   outcome: ScopeMissOutcome;
@@ -630,6 +634,8 @@ type ScopeMissEvent = Required<{
  *   on EVERY outcome, as it always has for a profile, so the household's own program, workout or
  *   prescription id reaches Sentry at `info` when a page refuses it (a stale link to a program
  *   since removed, for one). `docs/privacy/data-inventory.md` says so.
+ * - **A movement** (`MOV-1`, the rename screen) is the same question over `movementInHousehold`; it
+ *   belongs to no program. Reported from `lib/dal/program/own-items.ts`.
  * - With no scope there is nothing to compare with: the household half is left out and the outcome
  *   is `no_scope`, bounded per principal exactly as before.
  *
@@ -703,6 +709,20 @@ export async function reportScopeMiss(args: ScopeMissArgs): Promise<void> {
               eq(schema.prescriptions.publicId, resource.publicId),
               isNull(schema.prescriptions.deletedAt),
               elsewhere,
+            ),
+          )
+          .limit(1),
+      // A library movement has no household, so the negated conjunct is NULL and it is not found:
+      // renaming one is `unknown_resource`, never another household's.
+      [SCOPE_MISS_KIND.movement]: () =>
+        db
+          .select({ exists: schema.movements.publicId })
+          .from(schema.movements)
+          .where(
+            and(
+              eq(schema.movements.publicId, resource.publicId),
+              isNull(schema.movements.deletedAt),
+              scope ? not(movementInHousehold(scope)) : undefined,
             ),
           )
           .limit(1),
