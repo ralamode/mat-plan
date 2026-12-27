@@ -1319,6 +1319,28 @@ describe('the fake ProgramActions: workouts and the week', () => {
       );
     });
 
+    it('a copy into another program is stored under that program, with the source’s name', async () => {
+      const { actions, state } = builder({ weights: EDITOR_WEIGHTS });
+      const clientId = newId();
+      const toProgramPublicId = familyProgram.otherPrograms[0]!.programPublicId;
+      const copied = await actions.copyWorkout({
+        clientId,
+        workoutPublicId: heavyA.workoutPublicId,
+        toProgramPublicId,
+        weekdays: [],
+        label: null,
+      });
+      if (!copied.ok) throw new Error('the copy was refused');
+      const stored = state().weights!.stored.find(
+        (w) => w.workoutPublicId === copied.workoutPublicId,
+      );
+      expect(stored).toMatchObject({
+        programPublicId: toProgramPublicId,
+        workoutClientId: clientId,
+        name: heavyA.name,
+      });
+    });
+
     it('is the last refusal: a taken name is said first', async () => {
       const { actions } = builder({ weights: EDITOR_WEIGHTS });
       expect(
