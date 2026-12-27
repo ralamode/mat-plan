@@ -3,6 +3,8 @@ import { cleanup, render, screen } from '@testing-library/react';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 
+import { APP_HOME_PATH } from '@/lib/constants';
+
 import { NO_HOUSEHOLD_COPY } from './onboarding-copy';
 import { code, WEB_DIR } from '@/test/source-scan';
 
@@ -34,14 +36,24 @@ describe('NoHouseholdState', () => {
 
   it('states what a household is, the wrong-account fix, and that the screen is a dead end', () => {
     const { container } = render(<NoHouseholdState />);
-    expect(container.querySelectorAll('p')).toHaveLength(3);
-    for (const copy of [
+    expect(container.querySelectorAll('p')).toHaveLength(5);
+    // In this order: "Otherwise" in `next` answers `wrongAccount`, so nothing goes between those two.
+    expect([...container.querySelectorAll('p')].map((p) => p.textContent)).toEqual([
       NO_HOUSEHOLD_COPY.what,
+      NO_HOUSEHOLD_COPY.checkAgainHint,
+      NO_HOUSEHOLD_COPY.checkAgain,
       NO_HOUSEHOLD_COPY.wrongAccount,
       NO_HOUSEHOLD_COPY.next,
-    ]) {
-      expect(container.textContent).toContain(copy);
-    }
+    ]);
+  });
+
+  it('offers Check again as a native link home, so it is a full load even from /p itself', () => {
+    render(<NoHouseholdState />);
+    const link = screen.getByRole('link', { name: NO_HOUSEHOLD_COPY.checkAgain });
+    expect(link.getAttribute('href')).toBe(APP_HOME_PATH);
+    // A `<Link>` renders the same `<a>`, so what tells them apart is the source.
+    const src = code(join(WEB_DIR, 'components/onboarding/no-household-state.tsx'));
+    expect(src).not.toMatch(/next\/link/);
   });
 
   it('🔴 stays PROVIDER-FREE — it renders where there is no ClerkProvider', () => {
