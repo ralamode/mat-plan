@@ -129,6 +129,35 @@ export function useArrivalFocus(
 }
 
 /**
+ * A refusal that arrived with nothing left to show: the parent corrected every field it names (or
+ * edited the name past the duplicate) while it was on its way. The caller then says it was not saved.
+ *
+ * Decided once per answer, during render, so the line lands in the same commit as the answer. Never
+ * for the answer the page arrived with, which was on screen before it loaded. An error the parent
+ * saw and then corrected is not this case.
+ *
+ * ⚠️ **Dropped for good once a reason shows** (the name typed back to the duplicate): the line names
+ * the submit button, which a warning hides. Off while `pending`, so a second one in a row is a
+ * change to the live region and is read again.
+ */
+export function useNothingShown(
+  state: ActionState,
+  pending: boolean,
+  /** True while anything on the form says why it was not saved. */
+  reasonShown: boolean,
+): boolean {
+  const [answered, setAnswered] = useState(state);
+  const [nothingShown, setNothingShown] = useState(false);
+  if (state !== answered) {
+    setAnswered(state);
+    setNothingShown(!state.ok && !reasonShown);
+  } else if (nothingShown && reasonShown) {
+    setNothingShown(false);
+  }
+  return nothingShown && !pending;
+}
+
+/**
  * A duplicate warning the parent edited away BEFORE hydration: they changed the name so it no longer
  * folds to the match, so the D7 sync is about to unmount the warning. Call the returned check from
  * the `[state]` effect's first run with the warning's `folded`; it answers `true` when the warning is

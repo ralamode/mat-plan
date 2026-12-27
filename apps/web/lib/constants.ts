@@ -1078,6 +1078,7 @@ export const CLOSED_DAY_NOTICE = 'Past days are locked. Today and yesterday stay
 
 /** The pending label on every Save button (amend islands and the routine editor). */
 export const SAVING_LABEL = 'Saving…';
+export const RESTORING_LABEL = 'Restoring…';
 
 /**
  * A day-page ✓ tapped again this soon after the tap accepted before it is a double tap and is
@@ -1128,7 +1129,8 @@ export const SIGN_OUT_COPY = {
  *
  * Says what to do, because unlike the others there is something to do.
  */
-export const RATE_LIMITED = 'Too many saves just now. Wait a moment and try again.';
+const TOO_MANY_SAVES = 'Too many saves just now.';
+export const RATE_LIMITED = `${TOO_MANY_SAVES} Wait a moment and try again.`;
 
 /**
  * The refusal every profile-addressed Server Action returns when it has no profile to act on —
@@ -1236,6 +1238,10 @@ export const SETTINGS_HEADING = 'Group settings';
  * `saved` is a **statement of fact**, not praise — the `NOTHING_LOGGED` / `PICKER_EMPTY_COPY`
  * family ("the app's voice is a receipt, not a coach", ONB-1 R20).
  */
+/** The two forms' submit labels, named in their "tap it again" lines, so line and button agree. */
+const ADD_ATHLETE_LABEL = 'Add athlete';
+const SAVE_NAME_LABEL = 'Save name';
+
 export const ATHLETE_FORM_COPY = {
   nameLabel: 'Name',
   /**
@@ -1298,7 +1304,7 @@ export const ATHLETE_FORM_COPY = {
   startsWithNoProgram: (programs: string) =>
     `New athletes start with no program. Put them on one or more from ${programs}.`,
   /** The submit. Named for what it does, not "Save" — this screen CREATES. */
-  add: 'Add athlete',
+  add: ADD_ATHLETE_LABEL,
   /**
    * The duplicate warning (PROF-1 a-1d). ⚠️ **Hedged on purpose — "looks like", never "already
    * exists".** `foldName` is lossy by design: it strips every combining mark, so voiced kana (が/か),
@@ -1389,6 +1395,8 @@ export const ATHLETE_FORM_COPY = {
   addNewInstead: (name: string, kind: string) => `Add a new ${name} (${kind}) instead`,
   /** `restoreAthleteAction`'s own failure copy is "No athlete found to save.", nonsense here. */
   restoreFailed: (name: string) => `Couldn’t restore ${name}. Try again.`,
+  /** The same, when the rate limit refused it: another tap now would be refused too. */
+  restoreLimited: (name: string) => `Couldn’t restore ${name}. ${RATE_LIMITED}`,
   /**
    * The submit's pending label. ⚠️ **Not `SAVING_LABEL`** ("Saving…"): this screen adds, and the two
    * labels on one button ("Add athlete" → "Saving…") describe different acts. `SAVING_LABEL` stays
@@ -1396,7 +1404,7 @@ export const ATHLETE_FORM_COPY = {
    */
   adding: 'Adding…',
   /** The one submit. Named for what it saves, so it still reads correctly beside a 40-char name. */
-  save: 'Save name',
+  save: SAVE_NAME_LABEL,
   /** Shown in a `role="status"` region after a successful rename, before the page navigates back. */
   saved: 'Name saved.',
   /**
@@ -1406,6 +1414,13 @@ export const ATHLETE_FORM_COPY = {
    */
   notSavedCheckMessage: 'Not saved. Check the message on this form.',
   /**
+   * Everything wrong was corrected while the answer was on its way, so no error shows. Without a line
+   * the button only goes back to its label (`useNothingShown`). Not "yet": straight after "Adding…"
+   * that reads as "still working".
+   */
+  notAddedTapAgain: `Not added. Tap ${ADD_ATHLETE_LABEL} again.`,
+  notSavedTapAgain: `Not saved. Tap ${SAVE_NAME_LABEL} again.`,
+  /**
    * A Restore tapped before the page loaded (D6). Nameless, because the envelope carries only the
    * restored athlete's id; that is why it is not `SETTINGS_COPY.restoredResult(name)`.
    */
@@ -1413,6 +1428,10 @@ export const ATHLETE_FORM_COPY = {
   openRestored: 'Open the restored athlete',
   /** The same Restore, refused; the link below it is `SETTINGS_COPY.heading`, the screen it names. */
   restoreFailedBeforeLoad: `Couldn’t restore that athlete. You can restore them from ${SETTINGS_HEADING}.`,
+  /** The rate limit is per person, so Group settings refuses them too until it passes. */
+  restoreLimitedBeforeLoad: `Couldn’t restore that athlete. ${TOO_MANY_SAVES} Wait a moment, then restore them from ${SETTINGS_HEADING}.`,
+  /** The polite line for either: a pointer, because focus may already have read the block itself. */
+  notRestoredCheckMessage: 'Not restored. Check the message above the form.',
   /** The day page's link to this screen, and the spec that locates it. One definition. */
   renameLink: (name: string) => `→ Rename ${name}`,
   /** The rename screen's way back to the athlete. */
@@ -1632,7 +1651,7 @@ export const CLEAR_DAY_COPY = {
   restoreAll: 'Restore all',
   /** When "all" would be untrue: an earlier clear, or a day logged again since. */
   restoreN: (n: number) => `Restore ${entriesText(n)}`,
-  restoring: 'Restoring…',
+  restoring: RESTORING_LABEL,
   restored: 'Day restored.',
   restoredSome: (r: number, k: number) =>
     `Restored ${r}. ${plural(k, {
