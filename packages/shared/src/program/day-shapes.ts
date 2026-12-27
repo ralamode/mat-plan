@@ -382,7 +382,7 @@ const dayWorkoutSchema = z.object({
    * brought it, whose `toDay` is this day. Absent on a workout that is here by the week. **When the
    * workout is due here by the week and a moved occurrence of it lands here too, the day lists it
    * once,** and that one entry is the moved occurrence, with `moved` set. Only a live workout of a
-   * live program carries it. Produced since chunk 2w 2w8; still optional (chunk 0 plan P2).
+   * live program carries it. Produced since chunk 2w 2w5; still optional (chunk 0 plan P2).
    *
    * **An occurrence's `firstDueDay`** (K14, what `moveWorkoutSchema` names it by) is `moved.firstDueDay`
    * here, and **the day itself for a workout with no `moved`**: an unmoved workout is on its first due day.
@@ -467,9 +467,9 @@ export const dayPlanSchema = z.object({
   programs: z.array(programRefSchema.extend({ order: z.number().int().min(0).nullable() })),
   workouts: z.array(dayWorkoutSchema),
   /**
-   * The extras logged on this day (K9), in the order they were logged. **Optional until chunk 2w
-   * produces it** (chunk 0 plan P2): absent reads as none, so the resolver and the FAM-1 fixtures
-   * keep parsing. A removed extra is not listed.
+   * The extras logged on this day (K9), in the order they were logged. Produced since chunk 2w
+   * 2w8; still optional (chunk 0 plan P2): absent reads as none, so the FAM-1 fixtures keep
+   * parsing. A removed extra is not listed.
    */
   extras: z.array(dayExtraSchema).optional(),
   /**

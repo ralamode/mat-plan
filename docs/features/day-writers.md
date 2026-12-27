@@ -489,8 +489,8 @@ same way, except:
     - **The refusal order is the fake's:** athlete, day (today only for Add; today or yesterday for
       Remove and Undo), replay, item, amount, on a program that day.
     - **What a type takes is `extraAmountFits`** (`packages/shared`), which holds a quantity to its
-      unit's ceiling as a ✓ is. A distance or a count is in the item's own unit, and **an item with
-      no unit takes a plain ✓ only**. No library item measured by distance has a unit today, so 2w8's
+      unit's ceiling as a ✓ is. A distance or a count is in the item's own unit, and **such an
+      item with no unit takes a plain ✓ only**. No library item measured by distance has a unit today, so 2w8's
       second PR needs an answer to where the unit comes from before its form asks for a distance.
     - **Two sends of one `clientId` at once** store one extra and both answer it: proved on two
       connections in `scripts/concurrency/extras.ts` (mutation 1079). The rest is in
