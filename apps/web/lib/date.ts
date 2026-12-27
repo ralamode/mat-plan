@@ -108,10 +108,10 @@ export function localWeekStartIso(day: string): string {
 
 /**
  * A day in a sentence, as the day page's date line names it: `today`, or `on Tue, Nov 10`
- * (`formatDayShort`). Shared by every "… today / on <day>" line, so they cannot drift.
+ * (`pastDayShort`, so with its year from 300 days back). Shared by every "… today / on <day>" line, so they cannot drift.
  */
 export function onDayText(day: string, today: string): string {
-  return day === today ? 'today' : `on ${formatDayShort(day)}`;
+  return day === today ? 'today' : `on ${pastDayShort(day, today)}`;
 }
 
 export const TODAY_SAID = 'today';

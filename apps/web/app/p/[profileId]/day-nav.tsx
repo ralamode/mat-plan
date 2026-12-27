@@ -82,7 +82,8 @@ export function dayLine(day: string, today: string): string {
 
 /**
  * The page's title: the date line, short on every day ("Today · Fri, Nov 20"), so a phone's tab
- * and the route announcer's arrival alert are not the long form with its year.
+ * and the route announcer's arrival alert are not the long form. A day about a year back adds its
+ * year (`pastDayShort`).
  */
 export function dayTitle(day: string, today: string): string {
   return relativeDay(day, today, formatDayShort);

@@ -159,9 +159,13 @@ describe('ProgramScreen (FAM-1 8a)', () => {
   });
 
   it('renders adult-program-with-copy: a copy names where it came from, frozen', () => {
-    render(<ProgramScreen program={adultProgramWithCopy} actions={actions()} />);
     const copy = adultProgramWithCopy.workouts.find((w) => w.copiedFrom)!;
-    expect(screen.getByText(copiedFromText(copy.copiedFrom!, familyProgram.today))).toBeTruthy();
+    // Long enough after the copy that its date carries a year, which only the program's today tells.
+    const today = addDays(copy.copiedFrom!.on, 300);
+    render(<ProgramScreen program={{ ...adultProgramWithCopy, today }} actions={actions()} />);
+    const said = copiedFromText(copy.copiedFrom!, today);
+    expect(said).toMatch(/, \d{4}$/);
+    expect(screen.getByText(said)).toBeTruthy();
     expect(screen.getAllByText(/^Copied from/)).toHaveLength(1);
   });
 

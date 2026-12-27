@@ -198,6 +198,7 @@ describe('onDayText', () => {
     expect(onDayText('2026-11-14', '2026-11-14')).toBe('today');
     // 2026-11-10 is a Tuesday; the runtime's zone never enters (UTC-anchored).
     expect(onDayText('2026-11-10', '2026-11-14')).toBe('on Tue, Nov 10');
+    expect(onDayText('2025-11-09', '2026-11-14')).toBe('on Sun, Nov 9, 2025');
   });
 });
 
@@ -231,7 +232,6 @@ describe('daySaid and onDaySaid', () => {
   });
 });
 
-// Moved from the program builder's words in chunk 0 PR 13 (BETA1-G1): a day as words, shared.
 describe('pastDayShort and unbrokenPastDay', () => {
   it('say the year from 300 days back, counted in days', () => {
     const day = '2026-01-02';
@@ -244,6 +244,7 @@ describe('pastDayShort and unbrokenPastDay', () => {
   });
 });
 
+// Moved from the program builder's words in chunk 0 PR 13 (BETA1-G1): a day as words, shared.
 describe('lastDayText and weekdayName', () => {
   it('an athlete’s last day: today, or its date unbroken', () => {
     // The one rule: a last day that is not today (no writer makes one) is its date.
