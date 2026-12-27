@@ -34,6 +34,15 @@ export const SMALLEST_VIEWPORT = { width: 320, height: 780 };
 const DOUBLE_TEXT_PX = 32;
 
 /**
+ * Set the browser's own text setting to `px` (16 is 100%), on a page before or after it loads.
+ * {@link setDoubleText} says why this setting and not a root `font-size`.
+ */
+export async function setTextSize(page: Page, px: number): Promise<void> {
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send('Page.setFontSizes', { fontSizes: { standard: px } });
+}
+
+/**
  * Set the browser's own text setting to 200%, for a phone viewport. Call it before the page loads,
  * and {@link expectDoubleText} after; on a page already open, call {@link doubleTextNow} instead.
  *
@@ -42,8 +51,7 @@ const DOUBLE_TEXT_PX = 32;
  * it, and page zoom changes the viewport instead. Chromium only: the suite's only browser.
  */
 export async function setDoubleText(page: Page): Promise<void> {
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Page.setFontSizes', { fontSizes: { standard: DOUBLE_TEXT_PX } });
+  await setTextSize(page, DOUBLE_TEXT_PX);
 }
 
 /**
