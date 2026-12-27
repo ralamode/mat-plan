@@ -63,8 +63,9 @@ const ABOVE_BAR_PX = 8;
  * there (a first move's re-read adds the row's "Moved" line above its Move a day before the bar
  * grows); one off screen below the bar is left alone, since the parent scrolled away from it (a
  * late line never pulls the page back to it). After a `reflow` (a new bar width: a zoom, a turned
- * phone) nothing says where they left it, so it is lifted wherever it fell. One taller than the space
- * above the bar (an athlete's row at 200% text) is lifted only until its top is 8px down the screen;
+ * phone) nothing says where they left it, so it is lifted wherever it fell. One too tall to fit above
+ * the bar with 8px either side (an athlete's row at 200% text) is lifted only until its top is 8px
+ * down the screen;
  * one whose top is already there or higher is not moved. Measured on the bar's
  * own box (`innerHeight` counts a scrollbar, and the bar is not stuck at the page's end). Not for
  * `<body>` (its bottom is the document's), a control in the bar (Move back itself), or one in a
