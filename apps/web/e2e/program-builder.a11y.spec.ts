@@ -887,6 +887,8 @@ test('🔴 one point, tapped slowly again and again, never starts the program (c
   ] as const) {
     const at = `${width}x${height}${doubled ? ', 200% text' : ''}`;
     await page.setViewportSize({ width, height });
+    // The sheet's layout changes below 480px of height; `resizeTo` waits for the width alone.
+    await page.waitForFunction((h) => window.visualViewport?.height === h, height);
     if (doubled) await doubleTextNow(page);
     const places = async () => [await box.boundingBox(), await startWith.boundingBox()];
     /** The places once the last resize has stopped moving them. */
@@ -930,8 +932,8 @@ test('🔴 one point, tapped slowly again and again, never starts the program (c
     await startWith.scrollIntoViewIfNeeded();
     const settled = await settledPlaces();
     const start = settled[1]!;
-    // Start marks its own click: an untick brings "tick the box" back, so from the second size on the
-    // message is there before the tap, and says nothing about whether the tap landed.
+    // Start marks its own click: the slow taps above already brought up "tick the box", and an untick
+    // brings it back, so the message says nothing about whether this tap landed.
     await startWith.evaluate((el, mark) => {
       el.addEventListener('click', () => el.setAttribute('data-tapped', mark), { once: true });
     }, at);
