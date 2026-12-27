@@ -580,6 +580,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     - **Midnight** (`pinDay`, the device's day against the day it opened on): checked at the tap on
       Add, when the items load, and on a `closed_day`. Only Add goes, with a line in its place; yesterday's extras
       keep Remove and Undo. A day closed any other way closes whole (`closeDay`).
+    - **A write that succeeds asks for no second read:** the action's own `refresh()` brings the day
+      back, as after a ✓, and a client refresh that fails becomes a full page load. `reload` is for
+      the Reload buttons and an Add that met midnight.
     - **What is typed:** a duration in minutes, stored in seconds; a distance whose item has no unit
       has no field and logs a plain ✓ (its unit is an open question, board `feat-extras-1`); a count
       with no unit is stored in `count` (`extraUnit`); a lift says its weight is not logged.

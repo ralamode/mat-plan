@@ -31,7 +31,8 @@ import { ITEMS_WAIT_MS } from './extras-section';
  * focus goes after each (the plan's focus table).
  */
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 
 // A sheet returns focus a task after it closes (Radix's FocusScope): let it land before the next
 // test mounts, or its fallback focuses that test's `main`.
@@ -389,6 +390,18 @@ describe('Add an extra', () => {
       }),
     );
     expect(addExtra).toHaveBeenCalledTimes(2);
+  });
+
+  it('Add, Remove and Undo each leave the re-read to the action’s own answer', async () => {
+    refresh.mockClear();
+    mount('extras-after-remove');
+    await pick(PUSH_UPS);
+    await submit();
+    await waitFor(() => expect(names()).toEqual([CLIP, PUSH_UPS]));
+    await click(removeOf(PUSH_UPS));
+    await click(within(extras()).getByRole('button', { name: EXTRA_COPY.undoLabel(PUSH_UPS) }));
+    expect(names()).toEqual([CLIP, PUSH_UPS]);
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it('Cancel sends nothing and puts focus back on the opener', async () => {

@@ -46,7 +46,8 @@ export const UNDO_AT = 'undo';
 
 /**
  * What the section lists is the plan's `extras`, as it is: each write's action re-reads the day in
- * its own answer, as the row writes do, and `reload` asks again. Nothing is hidden or added here
+ * its own answer, as the row writes do. A success never also calls `reload`: that would read the day
+ * twice, and a refresh that fails becomes a full page load. Nothing is hidden or added here
  * ahead of a read, so the list never says what the database does not.
  */
 export function useExtras(section: RefObject<HTMLElement | null>) {
@@ -100,7 +101,6 @@ export function useExtras(section: RefObject<HTMLElement | null>) {
           announce(EXTRA_COPY.removed(extra.name));
           focus.current = { to: 'heading' };
         }
-        reload();
         return;
       }
       if (result.reason === ROW_REFUSAL.closed_day) return closeDay();
@@ -109,7 +109,7 @@ export function useExtras(section: RefObject<HTMLElement | null>) {
       // Focus stays on Remove, so its new description is not read: the sentence is said.
       announce(copy.message);
     },
-    [actions, removing, undoing, profilePublicId, day, announce, reload, closeDay],
+    [actions, removing, undoing, profilePublicId, day, announce, closeDay],
   );
 
   /** Undo of the last Remove: restores it, and focus goes to it once it is listed again. */
@@ -135,7 +135,6 @@ export function useExtras(section: RefObject<HTMLElement | null>) {
         id: now.extra.entryPublicId,
         say: EXTRA_COPY.restored(now.extra.name),
       };
-      reload();
       return;
     }
     if (result.reason === ROW_REFUSAL.closed_day) {
@@ -153,7 +152,7 @@ export function useExtras(section: RefObject<HTMLElement | null>) {
     }
     setFailure({ at: UNDO_AT, copy });
     announce(copy.message);
-  }, [actions, gone, undoing, profilePublicId, day, announce, reload, closeDay]);
+  }, [actions, gone, undoing, profilePublicId, day, announce, closeDay]);
 
   /**
    * An Add landed (the sheet's `onReturned`, focus back on its opener): it is the next extras write,

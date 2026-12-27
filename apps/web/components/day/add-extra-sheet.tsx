@@ -207,7 +207,6 @@ export function AddExtraSheets({
     if (result.ok) {
       sent.current = null;
       leave(() => onAdded({ name, result, trackingType, away: wasAway }));
-      reload();
       return;
     }
     if (result.reason === ROW_REFUSAL.closed_day) return leave(() => onClosedDay(name));
