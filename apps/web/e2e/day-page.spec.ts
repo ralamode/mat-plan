@@ -1172,6 +1172,14 @@ const LAYOUT_FIXTURE = 'heavy-a-supersets';
 const WIDEST_FIELDS_FIXTURE = 'yesterday-half-done';
 /** Plan §8's "A ✓ that fails": the registry's failing day state. */
 const FAILING_FIXTURE = 'today-two-programs';
+/** A folded line (`CollapsedLine`): the button inside a part's heading, closed. */
+const FOLDED_LINE = ':is(h2, h3) > button[aria-expanded="false"][aria-controls]';
+/**
+ * A folded line's name keeps at least this many characters a line (`0`s in its own font), or its
+ * longest word whole if that is shorter: a word of up to eight letters is never broken, and a name
+ * is never squeezed a letter at a time beside its count (#1010's 35px column).
+ */
+const READABLE_NAME_CH = 8;
 const EXTRAS_FIXTURE = 'extras-today';
 /** An extra with two fields (sets and reps) in the preview's picker. */
 const EXTRA_WITH_FIELDS = 'Push-ups';
@@ -1236,7 +1244,9 @@ type SetLayout = 'full' | 'compact' | 'two-line';
  *   in the day's sets and in the Add an extra sheet (a cell check cannot see inside an input);
  * - each visible control at least 44px wide as well as tall (the ✓ and the Change ✕ in a compact
  *   card are sized to exactly that; `expectTapTargets` measures height only);
- * - with 200% text, nothing in a card past the card's right edge.
+ * - with 200% text, nothing in a card past the card's right edge;
+ * - each folded line's name at least `READABLE_NAME_CH` characters wide, or its longest word whole
+ *   (a name broken a letter per line overflows nothing, so no check above sees it).
  *
  * A failure names its size and state and the walk goes on, so one run lists every state that is
  * wrong; a step that hangs fails after `STEP_TIMEOUT_MS`, never the whole test's timeout. ⚠️ Not reachable here: the line after a move with Move back (the preview passes no Move day
@@ -1331,6 +1341,7 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
       };
       const measure = (label: string) => expectDayFits(page, `${size.name} · ${label}`, size);
       let tables = 0;
+      let folded = 0;
 
       // Once before the walk and outside a step: if hydration can never be seen (React renamed its
       // key), the test stops here with that message instead of waiting it out in every state.
@@ -1340,12 +1351,15 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
         await step(fixture, async () => {
           await openDayPreview(page, fixture, size.doubleText);
           tables += await measure(fixture);
+          folded += await page.getByRole('main').locator(FOLDED_LINE).count();
         });
       }
 
       // Not vacuous: the walk measured set tables, and the intended layout is the one on screen.
       await step('the set tables are in the layout this size gets', async () => {
         expect(tables, 'set tables measured').toBeGreaterThan(0);
+        // The wide sizes walk named states, none with a finished workout; six day fixtures have one.
+        if (size.all) expect(folded, 'folded lines measured').toBeGreaterThan(0);
         await openDayPreview(page, LAYOUT_FIXTURE, size.doubleText);
         // The seen-only lines a set table can add: rendered at every size, shown only in their layout.
         const lines = async (text: RegExp) => {
@@ -1416,6 +1430,15 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
             .getAttribute('aria-label')) ?? '';
         const tick = table.getByRole('button', { name: tickName, exact: true });
         const failed = table.getByText(SAVE_FAILED);
+        // The workout's heading row: its count, "1 not saved" and Collapse (held while it shows).
+        const header = main
+          .locator('section:has(> [data-workout-header])')
+          .filter({
+            has: page.locator('caption', { hasText: new RegExp(`^${escapeRegExp(caption)}$`) }),
+          })
+          .locator('> [data-workout-header]');
+        await settleAnimations(page);
+        const heightBefore = (await header.boundingBox())?.height;
         // Tapped again only while still un-ticked with no refusal: never a second tap on a save in flight.
         await tapUntil(
           tick,
@@ -1423,6 +1446,7 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
           async () => (await tick.getAttribute('aria-pressed')) === 'false',
         );
         await measure('a ✓ that fails');
+        await expectNotSavedInPlace(header, DAY_COPY.notSaved(1), heightBefore, size.doubleText);
       });
 
       // L4: the copy line under a set table, then a copied set's "as set 2" under its logged reps
@@ -1600,6 +1624,56 @@ async function openDayPreview(
   if (doubleText) await expectDoubleText(page);
 }
 
+/**
+ * "N not saved" came without moving the rows (invariant 24): the heading row is as tall as before.
+ * With 200% text (a `compact:` band) the chip is on one line in Collapse's slot, which a held
+ * Collapse leaves empty, at its top and right edge; on the count's line, a two-digit count wrapped
+ * it at 320px. With normal text it stays on the count's line.
+ */
+async function expectNotSavedInPlace(
+  header: Locator,
+  chipText: string,
+  heightBefore: number | undefined,
+  inSlot: boolean,
+): Promise<void> {
+  await expect(header.getByText(chipText, { exact: true })).toBeVisible();
+  const at = await header.evaluate((row, text) => {
+    const box = (el: Element | null | undefined) => {
+      const r = el?.getBoundingClientRect();
+      return r ? { top: r.top, bottom: r.bottom, right: r.right, height: r.height } : null;
+    };
+    const chip = [...row.querySelectorAll('span')].find((el) => el.textContent === text);
+    return {
+      height: row.getBoundingClientRect().height,
+      chip: box(chip),
+      count: box(chip?.closest('p')),
+      collapse: box(row.querySelector('button')),
+      lineHeight: chip ? parseFloat(getComputedStyle(chip).lineHeight) : 0,
+    };
+  }, chipText);
+  expect(at.height, 'the heading row is as tall as before "N not saved"').toBeCloseTo(
+    heightBefore ?? -1,
+    0,
+  );
+  const { chip, count, collapse } = at;
+  expect(chip, 'the chip').not.toBeNull();
+  expect(chip!.height, 'the chip is one line').toBeLessThan(at.lineHeight * 1.5);
+  if (inSlot) {
+    expect(collapse, 'Collapse keeps its slot').not.toBeNull();
+    expect(chip!.top, 'the chip starts at the top of Collapse’s slot').toBeCloseTo(
+      collapse!.top,
+      0,
+    );
+    expect(chip!.bottom, 'and ends inside it').toBeLessThanOrEqual(collapse!.bottom + 0.5);
+    expect(chip!.right, 'at its right edge').toBeCloseTo(collapse!.right, 0);
+  } else {
+    expect(chip!.top, 'the chip is on the count’s line').toBeGreaterThanOrEqual(count!.top - 0.5);
+    expect(chip!.bottom, 'the chip is on the count’s line').toBeLessThanOrEqual(
+      count!.bottom + 0.5,
+    );
+  }
+}
+
 /** The widest value a field takes: a whole-number field's, or a decimal one's. */
 async function widestFor(field: Locator): Promise<string> {
   return (await field.getAttribute('inputmode')) === 'numeric' ? WIDEST_REPS : WIDEST_LOAD;
@@ -1662,6 +1736,8 @@ async function expectSheetFits(
       doubleText: size.doubleText,
       tables: false,
       minTarget: MIN_TAP_TARGET_PX,
+      foldedLine: FOLDED_LINE,
+      readableNameCh: READABLE_NAME_CH,
     }),
     `${label}: what does not fit`,
   ).toEqual([]);
@@ -1684,6 +1760,8 @@ async function expectDayFits(
       doubleText: size.doubleText,
       tables: true,
       minTarget: MIN_TAP_TARGET_PX,
+      foldedLine: FOLDED_LINE,
+      readableNameCh: READABLE_NAME_CH,
     }),
     `${label}: what does not fit`,
   ).toEqual([]);
@@ -1696,7 +1774,13 @@ async function expectDayFits(
  */
 function misfits(
   root: Element,
-  opts: { doubleText: boolean; tables: boolean; minTarget: number },
+  opts: {
+    doubleText: boolean;
+    tables: boolean;
+    minTarget: number;
+    foldedLine: string;
+    readableNameCh: number;
+  },
 ): string[] {
   const found: string[] = [];
   const name = (el: Element) =>
@@ -1754,6 +1838,29 @@ function misfits(
     const box = control.getBoundingClientRect();
     if (box.width < opts.minTarget - 0.5 || box.height < opts.minTarget - 0.5)
       found.push(`${name(control)} is ${Math.round(box.width)}×${Math.round(box.height)}px`);
+  }
+  for (const line of root.querySelectorAll(opts.foldedLine)) {
+    const nameOf = line.querySelector<HTMLElement>('[id]');
+    if (!nameOf || !shown(line)) continue;
+    // Text widths in the name's own font, off screen: the shorter of its longest word and the floor.
+    const style = getComputedStyle(nameOf);
+    const ruler = document.createElement('span');
+    ruler.style.cssText = `position:absolute;visibility:hidden;white-space:nowrap;font:${style.font};letter-spacing:${style.letterSpacing}`;
+    document.body.append(ruler);
+    const widthOf = (text: string) => {
+      ruler.textContent = text;
+      return ruler.getBoundingClientRect().width;
+    };
+    const words = (nameOf.textContent ?? '').split(/\s+/).filter(Boolean);
+    const longestWord = Math.max(0, ...words.map(widthOf));
+    const floor = widthOf('0'.repeat(opts.readableNameCh));
+    ruler.remove();
+    const needs = Math.min(longestWord, floor);
+    const width = nameOf.getBoundingClientRect().width;
+    if (width < needs - 0.5)
+      found.push(
+        `${name(nameOf)}, a folded line's name, is ${Math.round(width)}px wide (needs ${Math.round(needs)}px)`,
+      );
   }
   if (opts.doubleText) {
     for (const card of root.querySelectorAll('li')) {
