@@ -272,6 +272,14 @@ export function SlotLabelField({
 }
 
 /**
+ * The suggestion that is the label now: a 2px edge and a fill, and under forced colours, which drop
+ * both, an underline. None changes the button's width. Not the filled button's look: Save is below.
+ * Applied by a condition, not `aria-pressed:`, which the outline button's `dark:` classes would beat.
+ */
+const CHOSEN_CLASS =
+  'border-foreground bg-muted inset-ring-1 inset-ring-foreground dark:border-foreground dark:bg-muted dark:hover:bg-muted forced-colors:underline';
+
+/**
  * The label's suggestions, as buttons that fill the field (a `<datalist>` barely shows on iOS); a
  * pressed one clears it. The add form and the label editor both offer them (plan D8).
  */
@@ -291,7 +299,7 @@ export function LabelSuggestions({
           key={suggestion}
           type="button"
           variant="outline"
-          className={`min-w-11 ${PENDING_CLASS}`}
+          className={cn('min-w-11', PENDING_CLASS, label === suggestion && CHOSEN_CLASS)}
           aria-pressed={label === suggestion}
           aria-disabled={locked || undefined}
           onClick={() => {

@@ -44,6 +44,7 @@ import {
   whichLabel,
 } from '../components/program-builder/move-copy';
 import { PREVIEW_PROGRAM_VIEWS, previewHref } from '../app/design/program/preview-registry';
+import { DOUBLE_TAP_MS } from '../components/ui/use-attempt';
 import { MIN_TAP_TARGET_PX } from '../lib/constants';
 import { PROGRAMS_PATH } from '../lib/program-routes';
 import {
@@ -998,4 +999,33 @@ test('when two start together, the shared-targets line is in view with Start at 
     await dialog.getByRole('checkbox', { name: athlete, exact: true }).check();
   }
   await expect(dialog.getByText(sameTargetsText(name))).toBeInViewport();
+});
+
+test('opening a label in the week keeps its workout under the thumb when the one above closes', async ({
+  page,
+}) => {
+  const fixture = 'athlete-weekdays';
+  await page.setViewportSize(NARROW_VIEWPORT);
+  await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
+  // An iPhone's Safari has no scroll anchoring to hide the jump, so neither does this.
+  await page.addStyleTag({ content: '* { overflow-anchor: none !important; }' });
+  const week = page.getByRole('region', { name: BUILDER_COPY.week, exact: true });
+  const texts = week.getByRole('button', { name: new RegExp(`^${WEEK_COPY.editLabel}`) });
+  const above = texts.first();
+  const tapped = texts.nth(5);
+  await expect(async () => {
+    await above.click();
+    await expect(above).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
+
+  // Past the double-tap guard: this is a separate tap.
+  await page.waitForTimeout(DOUBLE_TAP_MS);
+  // High on the screen, so focusing the field under it needs no scroll of the browser's own.
+  await tapped.evaluate((node) => window.scrollBy(0, node.getBoundingClientRect().top - 150));
+  const before = (await tapped.boundingBox())!;
+  const point = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
+  await page.mouse.click(point.x, point.y);
+  await expect(above).toHaveAttribute('aria-expanded', 'false');
+  await expect(tapped).toHaveAttribute('aria-expanded', 'true');
+  expect((await tapped.boundingBox())!.y, 'the tapped text stays put').toBeCloseTo(before.y, 0);
 });
