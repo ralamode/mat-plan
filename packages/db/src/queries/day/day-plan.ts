@@ -421,7 +421,7 @@ function programsOnDay(
  * follows its program's slots, in `occurrencesOn`'s order (P42). A third read, for the moved-in
  * workouts' rows, runs only on a day that has one.
  *
- * **Weekdays (Beta 1 P1, chunk 2w 2w4).** A program's week slots are read only where one of its rows is
+ * **Weekdays (Beta 1 P1, chunk 2w 2w4).** A program's week slots are listed only where one of its rows is
  * due on the day (`DayAssignment.dueOnDay`: a weekday row in effect that day), so a weekday the athlete
  * doesn't train it lists none of its workouts, and a past day keeps the weekdays in effect on it. The
  * program is still on the day (`programs`, `onProgram`): on it, with nothing due from it.

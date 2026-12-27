@@ -432,7 +432,7 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
       reads `coalesce(effective_from, active_from) <= day` and `effective_to` NULL or `>= day`, both
       ends inclusive. A row with no `effective_from` applies from its assignment's first day until
       migration (f). So a past day keeps the weekdays in effect on it (P1's last line).
-    - **The page and the ✓ read it alike.** The anchor reads a program's week slots only where one of
+    - **The page and the ✓ read it alike.** The anchor lists a program's week slots only where one of
       its rows is `dueOnDay`; the program stays in `programs` (on it, with nothing due from it). The
       ✓'s step 8b (`isDueThatDay`) refuses `not_scheduled` there, after step 8's `program_changed`
       for an athlete not on the program at all (K12: one predicate, one code). Un-tick and Change
