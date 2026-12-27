@@ -604,8 +604,8 @@ export function MoveDaySheet({
             <div className={`text-sm ${NAME_WRAP_CLASS}`}>
               <p>
                 {isMoved(picked)
-                  ? alreadyMovedText(picked.firstDueDay, picked.onDay, today)
-                  : onlyThisText(picked.onDay, today, athlete.name)}
+                  ? alreadyMovedText(picked.name, picked.firstDueDay, picked.onDay, today)
+                  : onlyThisText(picked.onDay, today, athlete.name, picked.name)}
               </p>
               {isMoved(picked) && picked.reason ? <p>{earlierReasonText(picked.reason)}</p> : null}
             </div>
