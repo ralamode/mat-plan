@@ -61,7 +61,7 @@ export type AmendAsk = {
  * number being corrected would land in a narrow box in the gutter, and neither CI gate can see that.
  * So the form is `w-full` and drops beneath the value deterministically. Its first line is the field,
  * the unit and the icon-only ✓ / ✕ (`InlineEditActions`, maintainer 2026-11-16): ~139px fixed, so the
- * field keeps ~155px. What keeps the pair on that line is the field's `flex-1 min-w-0` (a zero
+ * field keeps ~155px. What keeps the ✓ ✕ on that line is the `flex-1 min-w-0` on the field and on its wrapper (a zero
  * basis that shrinks), not the absence of `flex-wrap`: a fixed field width over ~155px would push the
  * ✕ onto its own line, which passes every gate, so the a11y spec measures that the pair shares the
  * field's row. The
@@ -77,13 +77,13 @@ export type AmendAsk = {
  * - **The minimum, `5.875rem + 26px`, is the widest weight beside its unit**: `200.000` with `kg`, the
  *   wider unit (`lb`'s `500.000` needs less), and the gap between them, in rem since they grow with
  *   the text; then the field's own padding and border in px, since those don't. Practice's `300 min`
- *   needs less. It is on the pair, never on the field alone, which would push `min` off the number's
+ *   needs less. It is on the wrapper of the two, never on the field alone, which would push `min` off the number's
  *   line at 320px. `min(100%, …)` keeps it inside a row narrower than that.
  * - **The field's side padding stays 12px** (`narrow:px-[12px]`): `px-3` would be 24px a side at 200%,
  *   and at 320px that hid the last digit of a three-decimal weight.
- * - Measured (Chromium, 200%): 144px of text room for kg at 320px, where it needs ~131; the ✓ ✕ beneath
+ * - Measured (Chromium, 200%): 144px of text room for kg at 320px, where `200.000` needs ~133; the ✓ ✕ beneath
  *   up to ~515px, on the field's line from 520. `bodyweight-receipt.spec.ts` holds it from 320 to
- *   520px, and at 150% text and at 260px (a phone zoomed to 150%), where the minimum is tightest;
+ *   540px, and at 150% text and at 260px (a phone zoomed to 150%), where the minimum is tightest;
  *   `bodyweight-section.test.tsx` ties the 26px to the field's padding and border.
  *
  * ## The unit is text, never a picker
@@ -390,10 +390,10 @@ export function SingleValueAmend({
       ))}
       <input type="hidden" name="seenValue" value={logged.value} readOnly />
 
-      {/* The `flex-1 min-w-0` on the field and on its pair keeps the ✓ and ✕ on this line (the
+      {/* The `flex-1 min-w-0` on the field and on its wrapper keeps the ✓ and ✕ on this line (the
           docblock's width math), except at `narrow:` (20rem, the browser's text size included;
           BETA1-G1 3a R7c): there the ✓ ✕ wrap beneath, at the right, when sharing the line would
-          leave the pair less than the widest weight and its unit need. */}
+          leave the wrapper less than the widest weight and its unit need. */}
       <div className="flex items-center gap-2 narrow:flex-wrap narrow:justify-end">
         <div className="flex min-w-0 flex-1 items-center gap-2 narrow:min-w-[min(100%,calc(5.875rem+26px))]">
           <label htmlFor={ids.value} className="sr-only">

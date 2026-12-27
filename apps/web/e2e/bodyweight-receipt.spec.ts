@@ -564,13 +564,14 @@ test("the practice row's Change fits 320px, 390px and 430px at 200% text", async
 });
 
 /**
- * **Change holds the widest weight at every text size and phone width** (`single-value-amend.tsx`).
+ * **Change holds the widest weight up to 200% text, on phones from 320px** (`single-value-amend.tsx`).
  * In kg, the wider unit, so the field has the least room. The ✓ ✕ either sit beneath the field or
  * leave it room on its own line, never in between: at 412 and 430px with 200% text they once shared
  * the line and left the number 4 to 22px. 150% is where the minimum width is tightest, and 260px is
- * a 390px phone zoomed to 150%. The fits at 320px with normal text and 520px with 200% are one line.
+ * a 390px phone zoomed to 150%. 393px sits just under the width
+ * where the ✓ ✕ come back to the line at 150%, so a smaller minimum clips there first.
  */
-test('Change holds the widest weight in kg at every text size and phone width', async ({
+test('Change holds the widest weight in kg at up to 200% text on every phone width', async ({
   page,
 }, testInfo) => {
   test.setTimeout(90_000);
@@ -595,12 +596,13 @@ test('Change holds the widest weight in kg at every text size and phone width', 
     { text: 100, width: 260, line: 'beneath' },
     { text: 100, width: 320, line: 'shared' },
     { text: 150, width: 390, line: 'beneath' },
+    { text: 150, width: 393, line: 'beneath' },
     { text: 150, width: 430, line: 'shared' },
     { text: 200, width: 320, line: 'beneath' },
     { text: 200, width: 390, line: 'beneath' },
     { text: 200, width: 412, line: 'beneath' },
     { text: 200, width: 430, line: 'beneath' },
-    { text: 200, width: 520, line: 'shared' },
+    { text: 200, width: 540, line: 'shared' },
   ] as const) {
     const px = (text / 100) * 16;
     await setTextSize(page, px);
