@@ -60,7 +60,7 @@ import { cn } from '@/lib/utils';
  *
  * `privacyInNewTab`: the notice opens in a new tab and says so, for a page where leaving loses what
  * was typed (household setup). By the same arithmetic the longer label is ~233px, so the row is ~311px
- * of the 328: still one line at 360px, only just, and `flex-wrap` stacks it on anything narrower.
+ * of the 328: still one line at 360px, and `flex-wrap` stacks it where it doesn't fit.
  */
 export function SiteFooter({
   inShell = false,
@@ -109,14 +109,16 @@ export function SiteFooter({
           centred card. On a phone the box IS the viewport, so left is simply left, and it keeps the
           links on the thumb side with the rest of the app's text. */}
       <ul className="flex flex-wrap justify-start gap-x-4 gap-y-1 sm:justify-center">
-        {items.map(({ label, ...link }) => (
-          <li key={link.href}>
+        {items.map(({ label, ...item }) => (
+          <li key={item.href}>
             <Link
-              {...link}
+              {...item}
+              // Spelled out after the spread: `pages-need-a-session.test.ts` reads links by their `href=`.
+              href={item.href}
               className={QUIET_LINK_CLASS}
               // `usePathname()`, so this is correct after a client-side navigation too — which the
               // forwarded header was not. See the docblock.
-              aria-current={pathname === link.href ? 'page' : undefined}
+              aria-current={pathname === item.href ? 'page' : undefined}
             >
               {label}
             </Link>
