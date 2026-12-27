@@ -158,7 +158,8 @@ export function useExtras(section: RefObject<HTMLElement | null>) {
   /**
    * An Add landed (the sheet's `onReturned`, focus back on its opener): it is the next extras write,
    * so Undo is withdrawn; the result is said, and focus goes to the new extra once it is listed.
-   * `away`: the sheet was closed before the answer, so focus stays where the person has gone.
+   * `away`: the sheet was closed before the answer, so focus stays where the person has gone, and an
+   * Undo stays: its Remove may have come after this Add was sent.
    */
   const added = useCallback(
     (
@@ -167,10 +168,11 @@ export function useExtras(section: RefObject<HTMLElement | null>) {
       trackingType: DayExtra['trackingType'],
       away: boolean,
     ) => {
+      announce(EXTRA_COPY.added(name, extraText({ ...result, trackingType })));
+      if (away) return;
       setGone(null);
       setFailure(null);
-      announce(EXTRA_COPY.added(name, extraText({ ...result, trackingType })));
-      if (!away) focus.current = { to: 'extra', id: result.entryPublicId };
+      focus.current = { to: 'extra', id: result.entryPublicId };
     },
     [announce],
   );

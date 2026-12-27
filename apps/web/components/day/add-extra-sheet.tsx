@@ -77,8 +77,8 @@ export type Added = {
  *
  * The opener, `step` and `next` live in the section's `AddExtra` (`extras-section.tsx`), which loads
  * this module apart from the day page's code: the picker is most of its size, and a day that does
- * not offer Add never fetches it. Mounted once the items are loaded and kept, so a pick and its
- * numbers outlive a close. Only where the section offers Add: `addExtra` and `loadItems` are handed
+ * not offer Add never fetches it. Mounted once the items are loaded and kept, so an Add still
+ * sending, and the `clientId` a retry resends, outlive a close (the next pick starts empty). Only where the section offers Add: `addExtra` and `loadItems` are handed
  * in, the day is today and the athlete is on a program.
  */
 export function AddExtraSheets({
@@ -178,15 +178,19 @@ export function AddExtraSheets({
     setOfferReload(false);
     const values = read.sets === undefined ? {} : { sets: read.sets, amount: read.amount };
     const key = JSON.stringify([picked.publicId, read.sets ?? null, read.amount ?? null]);
-    const clientId = sent.current?.key === key ? sent.current.clientId : newId();
-    sent.current = { key, clientId };
+    const send = (clientId: string) => {
+      sent.current = { key, clientId };
+      return settle(
+        write({ clientId, profilePublicId, day, itemPublicId: picked.publicId, ...values }),
+      );
+    };
     const n = begin();
     away.current = false;
     setPending(true);
     onSending(picked.name);
-    const result = await settle(
-      write({ clientId, profilePublicId, day, itemPublicId: picked.publicId, ...values }),
-    );
+    let result = await send(sent.current?.key === key ? sent.current.clientId : newId());
+    // The kept id's first answer was lost, and its extra has been removed since: this Add is a new one.
+    if (isCurrent(n) && result.ok && result.hiddenAt !== undefined) result = await send(newId());
     // Only leaving the screen ends the attempt; a closed sheet does not.
     if (!isCurrent(n)) return;
     setPending(false);

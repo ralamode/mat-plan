@@ -79,7 +79,8 @@ export function ExtrasSection({
 
   const headingId = `${base}-heading`;
   const whyId = `${base}-why`;
-  const describedByWhy = why === EXTRA_COPY.whyYesterday ? whyId : undefined;
+  const describedByWhy =
+    why !== null && (why === EXTRA_COPY.whyYesterday || why === extras.late) ? whyId : undefined;
   const intro = canAdd
     ? EXTRA_COPY.intro
     : !listed.length && !undoShown
@@ -226,7 +227,8 @@ function watchForMoveOn(opener: HTMLElement | null): () => boolean {
  *   items are ready. A failure of either is one line under the button, never the page's error
  *   screen, and the next tap tries both again. Loaded once, kept for the visit; read again after an
  *   Add was refused for an item that is gone.
- * - **The tap checks midnight first**, before anyone picks and types for a day that has ended.
+ * - **The tap checks midnight first**, and again once the items load, before anyone picks and types
+ *   for a day that has ended.
  * - **An Add still sending when its sheet is closed** is answered here: the button names the item
  *   until the answer, and a failure shows under it.
  */
@@ -292,6 +294,7 @@ function AddExtra({
     const moved = movedOn();
     if (!isCurrent(n)) return;
     setLoading(false);
+    if (pinDay()) return onClosedDay(null);
     if (loaded === undefined) return fail({ message: EXTRA_COPY.loadFailed, reload: false });
     if (loaded === null) return fail({ message: EXTRA_COPY.loadGone, reload: true });
     stale.current = false;

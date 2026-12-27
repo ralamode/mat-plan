@@ -63,14 +63,15 @@ type Fixture = ProgramRowFixture & {
 /** 11b's fixture, its movements given the units an extra of them stores, and the three writes. */
 async function extrasFixture(tx: VerifyTx): Promise<Fixture> {
   const f = await programRowFixture(tx);
-  // A distance and a count are stored in their item's own unit (`movements.unit_default`).
+  // A distance is stored in its item's own unit (`movements.unit_default`). A count's item has none
+  // here, as in the library: it is stored in `count` (`extraUnit`).
   await tx
     .update(schema.movements)
     .set({ unitDefault: 'm' })
     .where(eq(schema.movements.id, f.moves.distance));
   await tx
     .update(schema.movements)
-    .set({ unitDefault: 'count' })
+    .set({ unitDefault: null })
     .where(eq(schema.movements.id, f.moves.count));
   const rows = await tx
     .select({ id: schema.movements.id, publicId: schema.movements.publicId })

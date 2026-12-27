@@ -11,7 +11,8 @@ const answers = (response: Response) =>
     'fetch',
     vi.fn(async () => response),
   );
-const load = () => loadListedItems(new AbortController().signal);
+const { signal } = new AbortController();
+const load = () => loadListedItems(signal);
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -21,7 +22,7 @@ describe('loadListedItems', () => {
     expect(await load()).toEqual({ options: [] });
     expect(fetch).toHaveBeenCalledWith(
       LISTED_ITEMS_PATH,
-      expect.objectContaining({ cache: 'no-store' }),
+      expect.objectContaining({ cache: 'no-store', signal }),
     );
   });
 
@@ -30,12 +31,17 @@ describe('loadListedItems', () => {
     expect(await load()).toBeNull();
   });
 
-  it('a 500, a page of HTML or a list with an unknown key rejects', async () => {
+  it('a field a newer deploy added is ignored', async () => {
+    answers(Response.json({ options: [], slug: 'x' }));
+    expect(await load()).toEqual({ options: [] });
+  });
+
+  it('a 500, a page of HTML or an answer with no list rejects', async () => {
     answers(new Response('no', { status: 500 }));
     await expect(load()).rejects.toThrow('500');
     answers(new Response('<html>'));
     await expect(load()).rejects.toThrow();
-    answers(Response.json({ options: [], slug: 'x' }));
+    answers(Response.json({ items: [] }));
     await expect(load()).rejects.toThrow();
   });
 });

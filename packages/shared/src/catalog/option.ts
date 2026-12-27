@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { uuidSchema } from '../id';
 import {
   movementNameSchema,
   movementPatternSchema,
@@ -127,7 +128,7 @@ export function catalogOptionOf(entry: CatalogMovement, publicId: string): Catal
 
 /** What every listed item carries, a library row or the household's own. */
 const listedItemFields = {
-  publicId: z.uuid(),
+  publicId: uuidSchema,
   // As stored: a name typed before today's rules still lists.
   name: z.string().min(1),
   trackingType: trackingTypeSchema,
@@ -138,13 +139,14 @@ const listedItemFields = {
 /**
  * **The items a day's "Add an extra" lists**, as `GET /programs/items` answers them (BETA1-G1 2w8):
  * the item picker's options, each a library row with its whole taxonomy (`CatalogOption`) or the
- * household's own item. Strict, so no slug or internal id can ride along; the route builds its
- * answer with it and the client's loader parses with it.
+ * household's own item. The route builds its answer with it, so a key it does not name (a slug, an
+ * internal id) is dropped there; the client's loader parses with it, so a page left open across a
+ * deploy ignores a field it does not know (ADR 0010 §§ 2, 4).
  */
-export const listedItemsSchema = z.strictObject({
+export const listedItemsSchema = z.object({
   options: z.array(
     z.discriminatedUnion('owner', [
-      z.strictObject({
+      z.object({
         ...listedItemFields,
         owner: z.literal('catalog'),
         aliases: z.array(z.string()),
@@ -156,7 +158,7 @@ export const listedItemsSchema = z.strictObject({
         supervision: supervisionSchema.nullable(),
         hasInstructions: z.boolean(),
       }),
-      z.strictObject({ ...listedItemFields, owner: z.literal('household') }),
+      z.object({ ...listedItemFields, owner: z.literal('household') }),
     ]),
   ),
 });

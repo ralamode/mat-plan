@@ -212,6 +212,10 @@ describe('the preview harness', () => {
         Object.entries(props).filter(([key]) => !WRITES.includes(key)),
       );
       expect(data).toEqual(expectedData(entry));
+      if (entry.screen === 'day') {
+        const load = props.loadItems as (signal: AbortSignal) => Promise<unknown>;
+        expect(await load(new AbortController().signal)).toEqual({ options: pickerOptions });
+      }
 
       expect(Object.keys(actions).sort()).toEqual([...membersOf(entry.screen)].sort());
       expect(Object.values(actions).every((member) => typeof member === 'function')).toBe(true);

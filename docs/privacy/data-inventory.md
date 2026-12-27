@@ -1014,10 +1014,11 @@ row with its `entry_sets` and `entry_set_quantities`, holding no program item an
 column, reader or recipient: it is read on the athlete's own day, erased with the athlete or the
 household, and exported in the month's strength log with no workout name. Each of its numbers stores
 the origin `typed`, so extras are a third writer of origins beside the ✓ and Change. **A removed
-extra is hidden, not erased:** it can be put back only while its day is today or yesterday, is left
-out of the export, and is kept until the athlete or the household is erased. Unlike an un-ticked
+extra is hidden, not erased:** the page offers Undo for the last one removed, until
+the next Add or Remove or until the page is left, and no screen lists a hidden one (the server would
+take it back only while its day is today or yesterday). It is left out of the export, and is kept until the athlete or the household is erased. Unlike an un-ticked
 row, it is never reused, so each Remove leaves one more hidden row. The day page's
-"Add an extra" and Remove write them, for any member of the household. The items to pick from come
+"Add an extra", Remove and Undo write them, for any member of the household. The items to pick from come
 from a read of their own, `GET /programs/items`: the household's own items and the library, the list
 the builder's picker already shows the same members, never cached and nothing logged. **The notice
 owes extras a sentence:** its two on how a number was entered speak only of a program's sets, and its

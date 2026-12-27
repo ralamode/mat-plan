@@ -32,7 +32,8 @@ const MINUTES = '22.5';
 const SHOWN = `${MINUTES} min`;
 
 const section = (page: Page) => page.getByRole('region', { name: EXTRA_COPY.heading });
-const cards = (page: Page) => section(page).getByRole('heading', { level: 4, name: ITEM });
+const cards = (page: Page) =>
+  section(page).getByRole('heading', { level: 4, name: ITEM, exact: true });
 const remove = (page: Page) =>
   section(page).getByRole('button', { name: EXTRA_COPY.removeLabel(ITEM), exact: true });
 const undo = (page: Page) =>
@@ -49,8 +50,12 @@ test('an extra is added, kept across a reload, removed, put back and removed', a
   await expect(add).toBeVisible();
   while ((await cards(page).count()) > 0) {
     const left = await cards(page).count();
-    await remove(page).first().click();
-    await expect(cards(page)).toHaveCount(left - 1);
+    // `toPass`: a tap before the page's script runs is lost.
+    await expect(async () => {
+      if ((await cards(page).count()) === left)
+        await remove(page).first().click({ timeout: 2_000 });
+      await expect(cards(page)).toHaveCount(left - 1, { timeout: 5_000 });
+    }).toPass({ timeout: 30_000 });
   }
 
   // The items load on the tap, never with the page.
@@ -68,7 +73,7 @@ test('an extra is added, kept across a reload, removed, put back and removed', a
     .first()
     .click();
   const details = page.getByRole('dialog');
-  await expect(details.getByRole('heading', { level: 3, name: ITEM })).toBeVisible();
+  await expect(details.getByRole('heading', { level: 3, name: ITEM, exact: true })).toBeVisible();
   await details.getByLabel(EXTRA_COPY.minutes).fill(MINUTES);
   await details.getByRole('button', { name: EXTRA_COPY.submit, exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -78,13 +83,12 @@ test('an extra is added, kept across a reload, removed, put back and removed', a
   await page.reload();
   await expect(cards(page)).toHaveCount(1);
   await expect(section(page).getByText(SHOWN, { exact: true })).toBeVisible();
-  await expect(section(page).getByText(DAY_COPY.logged).first()).toBeVisible();
+  await expect(section(page).getByText(DAY_COPY.logged, { exact: true })).toBeVisible();
   const box = await remove(page).boundingBox();
   expect(box?.height ?? 0).toBeGreaterThanOrEqual(MIN_TAP_TARGET_PX);
   await expectNoHorizontalOverflow(page, 'a day with an extra');
   await expectNoAxeViolations(page, 'a day with an extra');
 
-  // `toPass`: a tap before the page's script runs is lost.
   await expect(async () => {
     if (!(await undo(page).isVisible())) await remove(page).click({ timeout: 2_000 });
     await expect(undo(page)).toBeFocused({ timeout: 5_000 });

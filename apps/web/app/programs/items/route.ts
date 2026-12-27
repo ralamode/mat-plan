@@ -14,7 +14,7 @@ import { NO_STORE, notFound } from '@/lib/route-miss';
  *
  * Built as `how-to/[optionId]/route.ts` is: the session in-process, never inherited from the proxy;
  * one 404 for signed out and for no household (ADR 0006); never cached; the answer built with the
- * strict `listedItemsSchema`. It takes no input, so there is no id for a caller to try.
+ * `listedItemsSchema`, which drops any key it does not name. It takes no input, so there is no id for a caller to try.
  */
 export const dynamic = 'force-dynamic';
 

@@ -7,7 +7,6 @@ import { cache } from 'react';
 import { AthleteSwitcher } from '@/components/day/athlete-switcher';
 import { PROGRAM_COPY } from '@/components/day/day-copy';
 import { dayPageView, lookAheadFallsBack, offersProgramsLink } from '@/components/day/day-notices';
-import { LiveDayScreen } from '@/components/day/live-day-screen';
 import { NotOnAProgram } from '@/components/day/not-on-a-program';
 import { ProgramLine } from '@/components/day/program-line';
 import { programPath, PROGRAMS_PATH } from '@/lib/program-routes';
@@ -48,6 +47,7 @@ import { ClosedDayNotice } from './closed-day-notice';
 import { clearedNoticeLine } from './clear-day-notice';
 import { LifeSection } from './life-section';
 import { DayNav, dayTitle } from './day-nav';
+import { LiveDayScreen } from './live-day-screen';
 import {
   addExtraAction,
   amendRowAction,

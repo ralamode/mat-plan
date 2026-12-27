@@ -23,7 +23,6 @@ import { athleteNameOf, DAY_COPY, EXTRA_COPY } from './day-copy';
 import { DayScreen, type DayScreenProps } from './day-screen';
 import { describedTexts, held } from './day-test-utils';
 import { ITEMS_WAIT_MS } from './extras-section';
-import { LiveDayScreen } from './live-day-screen';
 
 /**
  * **Extras on the day page** (Beta 1 L11; chunk 3a L1-4): each control on both sides of its gate,
@@ -330,6 +329,45 @@ describe('Add an extra', () => {
     await waitFor(() => expect(names()).toEqual([CLIP, PUSH_UPS]));
   });
 
+  it('the same Add twice is two extras: an answered one never lends its id', async () => {
+    const { spies } = mount('extras-after-remove');
+    for (const _ of [1, 2]) {
+      await pick(PUSH_UPS);
+      await submit();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    }
+    await waitFor(() => expect(names()).toEqual([CLIP, PUSH_UPS, PUSH_UPS]));
+    const [a, b] = spies.addExtra.mock.calls.map(([input]) => input.clientId);
+    expect(a).not.toBe(b);
+  });
+
+  it('🔴 an Add whose answer was lost, then removed, is added when it is asked for again', async () => {
+    let lose = true;
+    const { spies } = mount('extras-after-remove', {
+      wrap: (w) => ({
+        addExtra: async (input) => {
+          const result = await w.addExtra(input);
+          if (!lose) return result;
+          lose = false;
+          throw new Error('offline');
+        },
+      }),
+    });
+    await pick(PUSH_UPS);
+    await submit();
+    await click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await click(removeOf(PUSH_UPS));
+    expect(names()).toEqual([CLIP]);
+    await pick(PUSH_UPS);
+    await submit();
+    await waitFor(() => expect(names()).toEqual([CLIP, PUSH_UPS]));
+    const ids = spies.addExtra.mock.calls.map(([input]) => input.clientId);
+    expect(ids).toHaveLength(3);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[0]);
+  });
+
   it('Cancel sends nothing and puts focus back on the opener', async () => {
     const { spies } = mount('extras-after-remove');
     await pick(PUSH_UPS);
@@ -483,6 +521,22 @@ describe('Add an extra: an answer after the sheet is closed, and midnight (BETA1
     expect(opener().getAttribute('aria-disabled')).toBeNull();
   });
 
+  it('landing after a later Remove, it leaves that Undo and moves no focus from nowhere', async () => {
+    const gate = held();
+    mount('extras-today', {
+      wrap: (w) => ({ addExtra: (input) => gate.after(() => w.addExtra(input)) }),
+    });
+    await sendAndClose();
+    await click(removeOf(CLIP));
+    const undo = within(extras()).getByRole('button', { name: EXTRA_COPY.undoLabel(CLIP) });
+    // As a tap leaves it on iOS.
+    act(() => undo.blur());
+    await gate.resolve();
+    await waitFor(() => expect(names()).toEqual([PUSH_UPS, PUSH_UPS]));
+    expect(within(extras()).getByRole('button', { name: EXTRA_COPY.undoLabel(CLIP) })).toBe(undo);
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('one that fails after the close says so under the button', async () => {
     const gate = held();
     mount('extras-after-remove', {
@@ -526,6 +580,20 @@ describe('Add an extra: an answer after the sheet is closed, and midnight (BETA1
     }
   });
 
+  it('midnight passed while the items loaded: no sheet, and yesterday’s line', async () => {
+    const gate = held();
+    mount('extras-today', { loadItems: () => gate.after(async () => PICKER) });
+    await click(opener());
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 86_400_000 });
+    try {
+      await gate.resolve();
+      await waitFor(() => expect(within(extras()).getByText(EXTRA_COPY.whyYesterday)).toBeTruthy());
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('midnight passed while typing: the sheet closes and the line names what was not added', async () => {
     const closed: ExtraResult = { ok: false, reason: ROW_REFUSAL.closed_day };
     mount('extras-after-remove', { wrap: () => ({ addExtra: async () => closed }) });
@@ -542,7 +610,8 @@ describe('Add an extra: an answer after the sheet is closed, and midnight (BETA1
           within(extras()).getByRole('heading', { level: 3, name: EXTRA_COPY.heading }),
         ),
       );
-      expect(removeOf(CLIP)).toBeTruthy();
+      // Removed from yesterday, it can't be added again: each Remove says so.
+      expect(describedTexts(removeOf(CLIP))).toEqual([EXTRA_COPY.addedLate(PUSH_UPS)]);
     } finally {
       vi.useRealTimers();
     }
@@ -648,6 +717,20 @@ describe('Remove and Undo', () => {
     expect(within(extras()).queryByRole('button', { name: /^Undo/ })).toBeNull();
   });
 
+  it('an Undo that did not get through keeps its button, and the next tap resends it', async () => {
+    const { control, spies } = mount('extras-today');
+    await click(removeOf(PUSH_UPS));
+    const undo = () =>
+      within(extras()).getByRole('button', { name: EXTRA_COPY.undoLabel(PUSH_UPS) });
+    control.failNext();
+    await click(undo());
+    await click(undo());
+    expect(names()).toEqual([PUSH_UPS, CLIP]);
+    const ids = spies.restoreExtra.mock.calls.map(([input]) => input.clientId);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toBe(ids[1]);
+  });
+
   it('an Undo refused for good leaves its line, drops the button and focuses the heading', async () => {
     const refused: ExtraResult = { ok: false, reason: ROW_REFUSAL.not_found };
     mount('extras-today', { wrap: () => ({ restoreExtra: async () => refused }) });
@@ -681,40 +764,5 @@ describe('Remove and Undo', () => {
     expect(within(extras()).queryByRole('button', { name: /^Undo/ })).toBeNull();
     expect(within(extras()).queryAllByRole('button', { name: /^Remove/ })).toHaveLength(0);
     expect(within(extras()).getByText(EXTRA_COPY.removed(PUSH_UPS))).toBeTruthy();
-  });
-});
-
-describe('LiveDayScreen: the screen as the live page mounts it (BETA1-G1 2w8)', () => {
-  it('🔴 off a program, Remove on the only extra keeps the screen, so its Undo stays', async () => {
-    const start = fixture('extras-today');
-    start.onProgram = ON_PROGRAM.never;
-    start.workouts = [];
-    start.extras = start.extras!.slice(0, 1);
-    function Page() {
-      const [plan, setPlan] = useState(start);
-      const [actions] = useState(
-        () => createFakeDayActions(start, setPlan, pendingDaySeed('extras-today')).actions,
-      );
-      // `dayPageView`'s `screen` for an athlete on no program with no workouts.
-      return (
-        <main>
-          <LiveDayScreen shown={Boolean(plan.extras?.length)} plan={plan} actions={actions} />
-        </main>
-      );
-    }
-    render(<Page />);
-    await click(removeOf(PUSH_UPS));
-    const undo = within(extras()).getByRole('button', { name: EXTRA_COPY.undoLabel(PUSH_UPS) });
-    expect(document.activeElement).toBe(undo);
-    await click(undo);
-    expect(names()).toEqual([PUSH_UPS]);
-  });
-
-  it('never shown, it renders nothing', () => {
-    const plan = fixture('extras-after-remove');
-    const { container } = render(
-      <LiveDayScreen shown={false} plan={plan} actions={{} as DayActions} />,
-    );
-    expect(container.textContent).toBe('');
   });
 });

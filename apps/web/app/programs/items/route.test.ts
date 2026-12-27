@@ -51,10 +51,11 @@ describe('GET /programs/items (BETA1-G1 2w8)', () => {
     expect(signedOut.headers).toContainEqual(['cache-control', 'no-store, private']);
   });
 
-  it('a row the strict schema refuses never leaves (no slug or internal id rides along)', async () => {
+  it('a key the schema does not name never leaves (a slug, an internal id)', async () => {
     vi.mocked(getItemPickerData).mockResolvedValueOnce({
-      options: [{ ...OWN, slug: 'sandbag-carry' }],
+      options: [{ ...OWN, id: 41, slug: 'sandbag-carry' }],
+      recentIds: [OWN.publicId],
     } as never);
-    await expect(GET()).rejects.toThrow();
+    expect(await (await GET()).json()).toEqual({ options: [OWN] });
   });
 });

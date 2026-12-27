@@ -133,7 +133,7 @@ export type ExtraSetRow = {
  * | `time_sets`   | seconds                                 | a `sec` quantity on each set      |
  * | `distance`    | a distance in the item's own unit       | that quantity on each set         |
  * | `duration`    | seconds, `sets: 1`                      | one `sec` quantity                |
- * | `count`       | a whole count in its own unit, `sets: 1`| one quantity in the item's unit   |
+ * | `count`       | a whole count, `sets: 1`                | one quantity, in the item's unit or `count` |
  *
  * A quantity is in its type's slot (`TRACKING_TYPE_FIELDS`), so the export and every set reader
  * find it where a ✓ puts it. A `duration` extra is in `sec`, not the `min` a program row logs in
@@ -141,8 +141,8 @@ export type ExtraSetRow = {
  * count whose item has no unit is stored in `count`; a distance with none takes no number.
  *
  * Which numbers a type takes is `extraAmountFits` (`packages/shared`), the rule the day fake and the
- * form read too. Nothing sent is a plain ✓ on any type: one set with no number. A quantity in the item's own unit needs the item to have
- * one (`movements.unit_default`), or there is no unit to store it in.
+ * form read too. Nothing sent is a plain ✓ on any type: one set with no number. A distance needs its item to
+ * have a unit (`movements.unit_default`), or there is none to store it in.
  */
 export function extraSetRows(
   item: { trackingType: TrackingType; unit: Unit | null },

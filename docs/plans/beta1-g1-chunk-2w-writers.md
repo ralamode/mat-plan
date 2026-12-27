@@ -112,7 +112,10 @@ reach it.
 _Changed for 2w8 (board `lane/feat-extras/split`, 2026-12-27): the extras picker's data is not a prop.
 A prop would put several hundred options in the day page and send them again with every ✓. It is a
 GET Route Handler, `app/programs/items/route.ts`, authorised and scoped as the How to read is, loaded
-on the first tap of Add; a client module (`live-day-screen.tsx`) hands `DayScreen` the loader._
+on the first tap of Add; a client module (`live-day-screen.tsx`) hands `DayScreen` the loader.
+ADR 0010: the read is the web app's own, outside `/api/v1`; a native client would get its own route
+over the same `getItemPickerData`. It is not paginated, because the picker searches and filters in the
+client. The answer drops unknown keys, as § 4 asks._
 
 **D3. Change days goes last in slice 3, after extras, because its key does.** Change days writes a
 closed and an open row for one weekday, which the old unique key `(assignment, weekday)` refuses.
