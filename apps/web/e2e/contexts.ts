@@ -1,6 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 
-// Relative imports only: the tsx-run screenshot scripts reach this through `capture.ts`.
+// Relative imports only: the tsx-run screenshot script imports this (`holdNavigation`).
 import { NAV_RAIL_COPY, PICKER_COPY } from '../lib/constants';
 
 /**
