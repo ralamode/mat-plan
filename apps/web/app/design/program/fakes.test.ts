@@ -1,7 +1,6 @@
 import {
   CHECK_WEIGHTS,
   keptProgramWeight,
-  keptWeight,
   CURRENT_AUDIENCE_STATEMENT_VERSION,
   addDays,
   dayPlanSchema,
@@ -24,6 +23,7 @@ import {
   type RowResult,
   type RowWrite,
   type SaveWorkoutResult,
+  type WorkoutDraft,
   type Weekday,
   WEEKDAYS,
   type AssignDraft,
@@ -76,6 +76,8 @@ import {
 } from '@mat-plan/shared/program/fixtures/pending';
 import { describe, expect, it } from 'vitest';
 
+import { toCards } from '@/components/program-builder/editor-draft';
+import { keptFrom, notesFromAnswer } from '@/components/program-builder/far-weight-note';
 import type { MovementOptionDTO } from '@/lib/movements/movement-option';
 import { appSources, code, WEB_DIR } from '@/test/source-scan';
 
@@ -1211,10 +1213,13 @@ describe('the fake ProgramActions: workouts and the week', () => {
       ),
     });
     const far = heavyAWith({ 'DB bench press': 200, 'Goblet squat': 80 });
-    /** What a person who keeps every weight asked about sends back. */
-    const keepAll = (result: SaveWorkoutResult): KeptWeight[] => {
+    /**
+     * What a person who keeps every weight asked about sends back: the editor's own notes and Keep
+     * (`notesFromAnswer`, `keptFrom`), so the fake's rule is run over what the screen sends.
+     */
+    const keepAll = (result: SaveWorkoutResult, sent: WorkoutDraft = far): KeptWeight[] => {
       if (result.ok || result.reason !== CHECK_WEIGHTS) throw new Error('the save did not ask');
-      return result.weights.map(keptWeight);
+      return notesFromAnswer(result.weights, sent, toCards(sent)).map(keptFrom);
     };
 
     it('answers the weights and saves nothing, then saves once they are kept', async () => {
@@ -1253,7 +1258,7 @@ describe('the fake ProgramActions: workouts and the week', () => {
       // Nothing was stored or minted by asking: the same save asks the same.
       expect(await actions.saveWorkout({ ...fresh, keptWeights: [] })).toEqual(asked);
 
-      const saved = await actions.saveWorkout({ ...fresh, keptWeights: keepAll(asked) });
+      const saved = await actions.saveWorkout({ ...fresh, keptWeights: keepAll(asked, fresh) });
       expect(saved.ok).toBe(true);
       // The replay changes no weight, so it answers the same workout and asks nothing.
       expect(await actions.saveWorkout({ ...fresh, keptWeights: [] })).toEqual(saved);

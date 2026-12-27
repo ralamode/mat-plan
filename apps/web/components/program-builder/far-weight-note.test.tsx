@@ -338,6 +338,20 @@ describe('🔴 a far prescribed weight asks before it is saved (chunk 9 plan P8)
     expect(noteOn(BENCH)).not.toBeNull();
   });
 
+  it('an answer for a card whose unit changed while Save was in flight is dropped for that card', async () => {
+    // The number is still what was sent: only the unit half of the stale-answer check drops it.
+    let answer!: (result: SaveWorkoutResult) => void;
+    open([new Promise<SaveWorkoutResult>((resolve) => (answer = resolve))]);
+    save();
+    fireEvent.change(within(cardOf(BENCH)).getByLabelText(EDITOR_COPY.unit), {
+      target: { value: 'kg' },
+    });
+    answer(CHECK);
+    await waitFor(() => expect(line()).toBe(weightsToCheckText(1)));
+    expect(noteOn(BENCH)).toBeNull();
+    expect(noteOn(GOBLET)).not.toBeNull();
+  });
+
   it('every named card dropped in flight: no note, and the bar says Save finishes it', async () => {
     let answer!: (result: SaveWorkoutResult) => void;
     open([new Promise<SaveWorkoutResult>((resolve) => (answer = resolve))]);
@@ -409,6 +423,20 @@ describe('🔴 a far prescribed weight asks before it is saved (chunk 9 plan P8)
     fireEvent.click(screen.getByRole('button', { name: EDITOR_COPY.keepEditing }));
     expect(document.activeElement).toBe(screen.getByRole('button', { name: BUILDER_COPY.cancel }));
     expect(line()).toBe(weightsToCheckText(2));
+  });
+
+  it.each([
+    ['Keep', () => keepOn(BENCH)],
+    ['Fix', () => fixOn(BENCH)],
+  ])('answering a note while "Discard?" is open closes the question: %s', async (_, button) => {
+    open();
+    await asked();
+    fireEvent.change(screen.getByLabelText(/^Description/), { target: { value: 'Heavier' } });
+    fireEvent.click(screen.getByRole('button', { name: BUILDER_COPY.cancel }));
+    expect(screen.getByText(EDITOR_COPY.discardQuestion)).toBeTruthy();
+    pass();
+    fireEvent.click(button());
+    expect(screen.queryByText(EDITOR_COPY.discardQuestion)).toBeNull();
   });
 
   it.each([
@@ -520,6 +548,26 @@ describe('where the page rests after a Keep', () => {
     // Heading, note and bar are one box (280 to 324): the note's foot is past the bar's top less
     // 8 (272), so down by 324 − 272.
     expect(await keepAt({ detail: 0, clientY: 300 })).toEqual([[0, 52]]);
+  });
+
+  it('a key with the next heading above the screen scrolls up to show it with the note', async () => {
+    // Each element its own box: the next note's heading above the screen (−180), its note in the
+    // middle (280 to 324), the bar at 627. Up to the heading less 8 (−180 − 8).
+    open();
+    await asked();
+    pass();
+    const heading = cardOf(GOBLET).querySelector('h3')!;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this === heading) return { top: -180, bottom: -156 } as DOMRect;
+      if (this.classList.contains('sticky')) return { top: 627, bottom: 727 } as DOMRect;
+      return { top: 280, bottom: 324 } as DOMRect;
+    });
+    const scrollBy = vi.mocked(window.scrollBy);
+    scrollBy.mockClear();
+    fireEvent.click(keepOn(BENCH), { detail: 0, clientY: 300 });
+    expect(scrollBy.mock.calls).toEqual([[0, -188]]);
   });
 
   it('a tap starts from the next note’s top even where its heading would fit', async () => {
