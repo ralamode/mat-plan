@@ -582,7 +582,9 @@ flowchart LR
       pushed there (a first move's re-read adds the row's "Moved" line above its Move a day before
       the bar grows). One off screen below is left alone: the parent scrolled away from it, and a
       late line must not pull the page back. After a new bar width (zoom, rotation) it is lifted
-      wherever it fell. Measured on the bar's own box; never `<body>`, the bar's own button or
+      wherever it fell. One taller than the space above the bar (an athlete's row at 200% text) is
+      lifted only until its top is 8px down the screen; one whose top is already there or higher is
+      not moved. Measured on the bar's own box; never `<body>`, the bar's own button or
       anything in a dialog.
 
 22. **A save that asks about a far weight** (chunk 9 plan P8, [plan](../plans/beta1-g1b-chunk-9-weights-screens.md)):
