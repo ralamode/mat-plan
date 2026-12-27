@@ -35,6 +35,7 @@ import { formatDayShort, lastDayText, onDayText, unbrokenDay, weekdayName } from
 import { formatValueUnit } from '@/lib/entries/format-value-unit';
 import { APP_LOCALE } from '@/lib/i18n/locale';
 import { formatList, plural, quote } from '@/lib/i18n/plural';
+import { unbrokenQuantity } from '@/components/weights-check/weights-check-text';
 
 /**
  * The program builder's words, and the small rules that pick between them (FAM-1 lane B). Pure, so
@@ -326,8 +327,8 @@ export function fieldsToFixText(count: number): string {
 
 /**
  * What a refused Save says in the save bar. `name_taken` is said under the name as well.
- * `check_weights` reads as a failed save until the editor shows its notes (chunk 9 plan, P8), which
- * is when it first sends the list that lets the save answer it.
+ * `check_weights` never reaches here from the editor, which shows its notes instead (chunk 9 plan,
+ * P8); any other caller reads it as a failed save.
  */
 export function saveRefusal(reason: ProgramRefusal | typeof CHECK_WEIGHTS): string {
   switch (reason) {
@@ -426,7 +427,8 @@ export const ITEM_PICKER_COPY = {
   /** `noMatch` at the household cap: the cap line beside it says why no new item can be made. */
   noMatchAtCap: 'No item matches.',
   searchLabel: 'Search items',
-  searchPlaceholder: 'Search items',
+  /** Not the label's words, which the box cuts at 320px with 200 % text. */
+  searchPlaceholder: 'Search',
   /** An empty name. A name with nothing to tell it apart is the contract's own refusal (C8). */
   giveAName: 'Give the item a name.',
   pickToAdd: 'Pick items to add',
@@ -508,10 +510,11 @@ export const TRACKING_TYPE_EXAMPLES: Record<TrackingType, string> = {
 
 /**
  * The permanence warning (the single picker's, `asTypedHint`, made true for the builder): an item
- * is the household's, it cannot be deleted or renamed, and its type is set once (plan D25).
+ * is the household's, it cannot be deleted, its type is set once (plan D25), and it can be renamed in Group settings
+ * (`MOV-1`).
  */
 export const newItemWarning = (name: string) =>
-  `Adds ${name ? quote(name) : 'this item'} for everyone in your group. It can’t be deleted or renamed, and what it tracks can’t be changed. Check both.`;
+  `Adds ${name ? quote(name) : 'this item'} for everyone in your group. Check the spelling and what it tracks. It can’t be deleted, and what it tracks can’t be changed. You can rename it in Group settings.`;
 
 /** The form's Create, when the name is already an item: it selects that one instead. */
 export const selectExistingText = (name: string) => `Select ${name}`;
@@ -835,3 +838,58 @@ export function droppedText(was: { value: number; unit: Unit }, fixedUnit: Unit 
     ? `${saved}, which this item can’t hold. Enter it in ${unit(fixedUnit)}.`
     : `${saved}. Choose a unit and enter it again.`;
 }
+
+// ── A prescribed weight far above an athlete's last (chunk 9 plan P8) ─────────────────────────────
+
+// The words Restore's check says too are declared where Settings may import them, zod-free.
+export {
+  farLastText,
+  itemInWorkoutText,
+  itemWeightText,
+  noneForAllText,
+  unbrokenQuantity,
+  WEIGHTS_CHECK_COPY,
+  weightsSummaryText,
+} from '@/components/weights-check/weights-check-text';
+
+/** The far-weight note's fixed words and the save bar's line after a save that asked (P8). */
+export const FAR_WEIGHT_COPY = {
+  /**
+   * The same words as the day page's far weigh-in note (`WEIGH_IN_COPY.fixNumber`), written here
+   * because no lane imports another lane's file (`test/lane-imports.test.ts`).
+   */
+  fixNumber: 'Fix the number',
+  everyone: 'Everyone on this program gets this number.',
+  pressSaveToFinish: 'Not saved yet. Press Save to finish.',
+} as const;
+
+/** The note's first line: "Check the number: 200 lb is far above:". */
+export const checkWeightText = (value: number, unit: Unit) =>
+  `Check the number: ${unbrokenQuantity(value, unit)} is far above:`;
+
+/** Who had nothing to compare with: "Nothing to compare with yet: Athlete Two." */
+export const noHistoryText = (names: readonly string[]) =>
+  `Nothing to compare with yet: ${formatList(names)}.`;
+
+/** "Keep 200 lb": the note's second button. */
+export const keepWeightText = (value: number, unit: Unit) =>
+  `Keep ${unbrokenQuantity(value, unit)}`;
+
+/** A note's button with its item, the visible words first (WCAG 2.5.3): "Fix the number for DB bench press". */
+export const forItemLabel = (visible: string, item: string) => `${visible} for ${item}`;
+
+/** The save bar while notes are open: "Not saved yet. 2 weights to check." */
+export const weightsToCheckText = (open: number) =>
+  plural(open, {
+    one: 'Not saved yet. 1 weight to check.',
+    other: `Not saved yet. ${open} weights to check.`,
+  });
+
+/** "Athlete One and Athlete Two haven’t started yet." Someone kept on from today is not named. */
+export const notStartedText = (names: readonly string[]) =>
+  names.length
+    ? plural(names.length, {
+        one: `${formatList(names)} hasn’t started yet.`,
+        other: `${formatList(names)} haven’t started yet.`,
+      })
+    : 'Nobody has started yet.';

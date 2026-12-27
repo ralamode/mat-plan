@@ -7,10 +7,16 @@ import {
   type RowValues,
   type Unit,
 } from '@mat-plan/shared';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState, type Ref } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { INPUT_CLASS, NAME_WRAP_CLASS, SAVING_LABEL, TICK_FOCUS_CLASS } from '@/lib/constants';
+import {
+  FOCUS_TARGET_CLASS,
+  INPUT_CLASS,
+  NAME_WRAP_CLASS,
+  SAVING_LABEL,
+  TICK_FOCUS_CLASS,
+} from '@/lib/constants';
 import { cn } from '@/lib/utils';
 
 import { useDay } from './day-context';
@@ -25,6 +31,7 @@ import {
   type RowField,
 } from './row-values';
 import type { RowChange } from './use-change';
+import { useGoneWithFocus, type GoneField } from './use-name-focus';
 import { useRow } from './use-row';
 
 /**
@@ -99,10 +106,13 @@ export function ItemHeading({
   item,
   label,
   onTint,
+  nameRef,
 }: {
   item: DayItem;
   label: string | null;
   onTint: boolean;
+  /** Makes the name a focus target, for a card that hands focus to it. */
+  nameRef?: Ref<HTMLHeadingElement>;
 }) {
   const { readOnly } = useDay();
   const muted = secondaryText(onTint);
@@ -117,7 +127,11 @@ export function ItemHeading({
     <>
       {/* Wraps, as v12's card heading does: a long prescription goes under the name. */}
       <div className="flex flex-wrap items-baseline gap-x-3">
-        <h4 className={cn('font-semibold', NAME_WRAP_CLASS)}>
+        <h4
+          ref={nameRef}
+          tabIndex={nameRef ? -1 : undefined}
+          className={cn('font-semibold', NAME_WRAP_CLASS, nameRef ? FOCUS_TARGET_CLASS : null)}
+        >
           {label ? (
             <>
               <span className="bg-muted text-foreground mr-1 rounded px-1.5 py-0.5 text-xs font-medium">
@@ -332,6 +346,7 @@ export function RowInput({
   unitNote,
   tickRef,
   inputRef,
+  onGone,
   className,
   last = true,
 }: {
@@ -344,6 +359,8 @@ export function RowInput({
   unitNote?: UnitNote;
   tickRef: React.RefObject<HTMLButtonElement | null>;
   inputRef: (el: HTMLInputElement | null) => void;
+  /** This field went while it held focus (`useFieldGone`). */
+  onGone: (field: GoneField) => void;
   className: string;
   /** The row's last field: the phone's key says "done" (Enter is the ✓); before it, "next". */
   last?: boolean;
@@ -351,13 +368,18 @@ export function RowInput({
   const invalid = r.error?.invalid === true && (r.error.field ?? field) === field;
   const spoken = fieldSpoken(item, field);
   const hintId = useId();
+  const own = useRef<HTMLInputElement | null>(null);
+  useGoneWithFocus(own, () => onGone('new'));
   // L4 (chunk 3a § L1-2): an empty reps field shows the copy an empty ✓ stores, muted, and says so to
   // a screen reader ("12 reps, as set 2", then the item's copy line). Gone once a number is typed.
   const copy = field === 'reps' && r.copy && r.text.reps.trim() === '' ? r.copy : null;
   return (
     <>
       <input
-        ref={inputRef}
+        ref={(el) => {
+          own.current = el;
+          inputRef(el);
+        }}
         {...numberFieldProps(field, last)}
         value={r.text[field]}
         onChange={(e) => r.setText(field, e.target.value)}

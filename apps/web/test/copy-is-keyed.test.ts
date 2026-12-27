@@ -62,6 +62,8 @@ export const COPY_KEYED_PATHS = [
   'app/sign-in/',
   'components/onboarding/',
   'app/settings/',
+  // In no lane: the weight check that Put on and Settings share.
+  'components/weights-check/',
 ] as const;
 
 /**

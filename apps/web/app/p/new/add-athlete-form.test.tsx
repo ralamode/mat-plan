@@ -8,6 +8,7 @@ import {
   type ProfileKind,
 } from '@mat-plan/shared';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { StrictMode, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // The form imports a `'use server'` module, which cannot be evaluated under jsdom. Mocked here —
@@ -931,6 +932,126 @@ describe('AddAthleteForm — an answer that arrives before hydration (td-unhydra
       expect(container.querySelector('[role="alert"]')).toBeNull();
       expect(c.region().textContent).toBe('');
     });
+
+    describe('a kind chosen before load, after a kind error', () => {
+      const NAME_MESSAGE = 'Enter a name.';
+      const bothWrong = answer({
+        fieldErrors: { kind: [CHOOSE_KIND_MESSAGE], name: [NAME_MESSAGE] },
+        typed: { name: '   ' },
+      });
+
+      /** Adult chosen, then `focusOn` focused (`null`: nothing is, as after a tap on iOS). */
+      const chooseAdultThenHydrate = async (
+        first: ActionState,
+        focusOn: 'kid' | null,
+        { retyped, element = ui() }: { retyped?: string; element?: ReactElement } = {},
+      ) => {
+        const { container } = arriveWith(first);
+        const c = inContainer(container);
+        c.radios()[1]!.checked = true;
+        if (retyped !== undefined) c.nameField().value = retyped;
+        if (focusOn === 'kid') c.radios()[0]!.focus();
+        const focused: EventTarget[] = [];
+        container.addEventListener('focusin', (e) => focused.push(e.target!));
+        expect(await arrived.hydrate(container, element)).toEqual([]);
+        // The choice reached state, which drives `defaultChecked` (`checked` was set above, by hand).
+        expect(c.radios().map((r) => r.defaultChecked)).toEqual([false, true]);
+        return { ...c, container, focused };
+      };
+      const alerts = (container: HTMLElement) =>
+        Array.from(container.querySelectorAll('[role="alert"]')).map((a) => a.textContent);
+
+      it.each([
+        ['', () => ui()],
+        [' (StrictMode)', () => <StrictMode>{ui()}</StrictMode>],
+      ])('nothing focused: focus is not moved, and nothing is said%s', async (_mode, element) => {
+        const c = await chooseAdultThenHydrate(kindError, null, { element: element() });
+        // Before: the first radio, "Kid, not checked", for an error the choice had cleared.
+        expect(c.focused).toEqual([]);
+        expect(document.activeElement).toBe(document.body);
+        expect(alerts(c.container)).toEqual([]);
+        expect(c.region().textContent).toBe('');
+      });
+
+      it('focus left on the other radio: it stays, and nothing is said', async () => {
+        const c = await chooseAdultThenHydrate(kindError, 'kid');
+        expect(c.focused).toEqual([]);
+        expect(document.activeElement).toBe(c.radios()[0]);
+        expect(c.region().textContent).toBe('');
+      });
+
+      it('the name is wrong too, nothing focused: the name field takes focus', async () => {
+        const c = await chooseAdultThenHydrate(bothWrong, null);
+        expect(c.focused).toEqual([c.nameField()]);
+        expect(alerts(c.container)).toEqual([NAME_MESSAGE]);
+        expect(c.region().textContent).toBe('');
+      });
+
+      it('the name is wrong too, focus on a radio: it stays, and the line points at the name error', async () => {
+        const c = await chooseAdultThenHydrate(bothWrong, 'kid');
+        expect(c.focused).toEqual([]);
+        expect(alerts(c.container)).toEqual([NAME_MESSAGE]);
+        expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.notSavedCheckMessage);
+      });
+
+      it.each([null, 'kid'] as const)(
+        'the name was wrong too but is retyped (focus: %s): focus is not moved, and nothing is said',
+        async (focusOn) => {
+          const c = await chooseAdultThenHydrate(bothWrong, focusOn, { retyped: 'Ada' });
+          expect(c.focused).toEqual([]);
+          expect(c.nameField().value).toBe('Ada');
+          expect(c.region().textContent).toBe('');
+        },
+      );
+    });
+
+    it('a DUPLICATE with focus in the name field: the line shows, and goes with the warning', async () => {
+      const { container } = arriveWith(duplicateAnswer);
+      const c = inContainer(container);
+      c.nameField().focus();
+      arrived.expectOnlyJsdomAutofocusMismatch(await arrived.hydrate(container, ui()));
+      expect(document.activeElement).toBe(c.nameField());
+      expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.notSavedCheckMessage);
+
+      fireEvent.change(c.nameField(), { target: { value: 'Ada B' } });
+      expect(container.querySelector('[role="group"]')).toBeNull();
+      expect(c.region().textContent).toBe('');
+    });
+
+    // Each reason keeps the line up by itself (`reasonShown`). Without its term the line would go,
+    // while the message it points at is still on the form.
+    const expectNoErrors = (errors: string[]) => expect(errors).toEqual([]);
+    it.each([
+      [
+        'a NAME error',
+        answer({
+          fieldErrors: { name: ['Enter a name.'] },
+          typed: { name: '   ', kind: PROFILE_KIND.kid },
+        }),
+        expectNoErrors,
+        'Enter a name.',
+      ],
+      [
+        'a FULL household',
+        answer({ error: HOUSEHOLD_FULL, typed: { name: TYPED, kind: PROFILE_KIND.kid } }),
+        arrived.expectOnlyJsdomAutofocusMismatch,
+        HOUSEHOLD_FULL,
+      ],
+    ])(
+      '%s with focus on a radio: the line shows, and stays through an edit, as its reason does',
+      async (_what, first, expectErrors, reason) => {
+        const { container } = arriveWith(first);
+        const c = inContainer(container);
+        c.radios()[0]!.focus();
+        expectErrors(await arrived.hydrate(container, ui()));
+        expect(document.activeElement).toBe(c.radios()[0]);
+        expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.notSavedCheckMessage);
+
+        fireEvent.change(c.nameField(), { target: { value: 'Ada B' } });
+        expect(container.querySelector('[role="alert"]')?.textContent).toBe(reason);
+        expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.notSavedCheckMessage);
+      },
+    );
 
     it('D6 failure with focus elsewhere: the failure sentence is the polite line', async () => {
       const { container } = arriveWith(null, { ok: false, error: NOPE });

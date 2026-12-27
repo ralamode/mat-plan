@@ -7,6 +7,21 @@ plan. **Backlog id:** `API-1`. **Relates:** [ADR 0006](./0006-household-addressi
 403), [plan.md → SCALE-1](../plan.md#scale-1), [plan.md → v1.5](../plan.md) (the sync route),
 [SECURITY.md](../../.github/SECURITY.md) → "API shape" and "Tokens / secrets" (amended with this ADR).
 
+## Delta 2026-12-24 (weight writes)
+
+**Source.** [BETA1-G1](../plan.md#beta1-g1)'s spec § Delta 11, G1b's weight rules.
+
+- **`entries.amended` has two more setters.** § Delta 2026-12-10's "nothing else does" now reads: the
+  row amend, `removeWeight` and `changeWeightKind`. A late retry of a ✓ whose weight was removed
+  answers `applied: false` with the row as it is.
+- **§1:** `removeWeight`, `restoreWeight` and `changeWeightKind` are logging writes.
+- **§5's replay table gains three rows,** in the spec's § Replay contract: Remove by its stored id,
+  Restore by the rows live again under that id, the kind change by state.
+- **§5's first rule is adopted for weights now.** An untouched weight is stored as the number the page
+  showed. The source is compared by its number, not by a revision, which stays the outbox's. For weights this
+  replaces "the server filling an untouched value when a ✓ arrives is G1's rule" and §5's "G1 keeps the
+  fill at arrival"; reps keep both.
+
 ## Delta 2026-12-10
 
 **Source.** [BETA1-G1](../plan.md#beta1-g1)'s spec § Delta 7, decision 1: the line the freeze was to

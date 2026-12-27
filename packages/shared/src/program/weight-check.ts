@@ -8,8 +8,8 @@ import {
   type Unit,
 } from '../units';
 import { WEIGHT_OUTCOME, type WeightOutcome } from './actions';
-import type { KeptWeight } from './program-shapes';
-import type { CheckWeight } from './writes';
+import type { KeptProgramWeight, KeptWeight } from './program-shapes';
+import type { CheckProgramWeight, CheckWeight } from './writes';
 
 /**
  * **The check on a prescribed weight** (chunk 9 plan R19, R20): is it far above what an athlete last
@@ -109,6 +109,11 @@ export function changedWeights(cards: readonly Card[], stored: readonly Card[]) 
 
 /** The outcomes that make the workout save ask: a new group has no history, and must still save. */
 export const SAVE_ASKS_ON: readonly WeightOutcome[] = [WEIGHT_OUTCOME.far];
+/** Put on and Restore ask on no history too: a weight nobody can compare is named, never passed. */
+export const START_ASKS_ON: readonly WeightOutcome[] = [
+  WEIGHT_OUTCOME.far,
+  WEIGHT_OUTCOME.no_history,
+];
 
 type ComparedAthlete = { profilePublicId: string; name: string };
 type SentAthlete = CheckWeight['athletes'][number];
@@ -177,6 +182,57 @@ export function weightsToCheck({
       }
       if (asksOn.includes(outcome) && !covered(profilePublicId, last)) asks = true;
     }
-    return asks ? [{ prescriptionClientId, slot, athletes: [...far, ...noHistory] }] : [];
+    return asks
+      ? [{ prescriptionClientId, slot, value, unit, athletes: [...far, ...noHistory] }]
+      : [];
   });
+}
+
+/** One workout of a program someone is starting, as the check reads it. */
+export type StartedWorkout = {
+  programName: string;
+  workoutPublicId: string;
+  workoutName: string;
+  cards: readonly (Card & { itemName: string })[];
+};
+
+/**
+ * **The weights to ask about before someone starts, or starts again** (R20): every prescribed weight
+ * of `workouts`, in their order, each with where it sits. For Put on, the program's workouts and the
+ * athletes it would newly put on; for Restore, the workouts of every program the one athlete is on as
+ * of today or starting later. **Matched one workout at a time**, because a card's id is unique within
+ * its workout only: the same card id kept in another workout covers nothing here.
+ *
+ * 🔴 **When any weight asks, the answer is every one that would, the kept ones included.** The person
+ * keeps the whole list with one button, so what is shown is always the whole next `keptWeights`. An
+ * answer of only the new ones would drop the rest from the next request and never finish; Restore's
+ * form without JavaScript has nowhere else to hold them.
+ */
+export function programWeightsToCheck({
+  workouts,
+  kept,
+  ...compared
+}: {
+  workouts: readonly StartedWorkout[];
+  kept: readonly KeptProgramWeight[];
+  athletes: readonly ComparedAthlete[];
+  logged: (profilePublicId: string, weight: PrescribedWeight) => readonly LoggedWeight[];
+}): CheckProgramWeight[] {
+  const ask = (covers: readonly KeptProgramWeight[]) =>
+    workouts.flatMap(({ programName, workoutPublicId, workoutName, cards }) => {
+      const names = new Map(cards.map((card) => [card.prescriptionClientId, card.itemName]));
+      return weightsToCheck({
+        ...compared,
+        weights: prescribedWeights(cards),
+        kept: covers.filter((k) => k.workoutPublicId === workoutPublicId),
+        asksOn: START_ASKS_ON,
+      }).map((weight) => ({
+        ...weight,
+        programName,
+        workoutPublicId,
+        workoutName,
+        itemName: names.get(weight.prescriptionClientId)!,
+      }));
+    });
+  return ask(kept).length > 0 ? ask([]) : [];
 }

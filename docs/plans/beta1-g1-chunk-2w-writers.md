@@ -494,6 +494,12 @@ proof). The table is empty until 2w6, so nothing changes on screen; `db:verify` 
 seeded moves. Mutations: a superseded move still read; `canMoveBack` true past the window; a read
 returns `movedBy`.
 
+_As built, 2026-12-25._ `schedule-facts.ts` arrives here, not in 2w6 (whose table still says new), as one
+statement for all of a page's athletes. It reads active moves only; 2w6 adds the marked rows a replay
+looks up. The day still lists what is due at home from `weekSlotsOn`, less what moved away, so the page
+and the ✓ agree until 2w4 and 2w6 move both to the facts. A future day that falls back takes one round
+trip more (13); today's page takes none. `athletes[].days` stays 2w4's.
+
 ### 2w6 · Move day works (P2, P3, P4)
 
 | File                                                                                               | Change                                                                                                                                                                                                   |

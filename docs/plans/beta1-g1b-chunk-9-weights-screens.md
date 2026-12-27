@@ -429,7 +429,8 @@ shows a note. It sits full width below the card's fields, where refusals render
 
 - **What it says:** "Check the number: 200 lb is far above:" once, then a list with a line per
   athlete, "Athlete One's last, 60 lb on Nov 3". The day is always shown, with its
-  year when it isn't this year's, so an old weight reads as old. When the units differ, the line gives the last weight in both. The basis shows when the server
+  year from 300 days back (one rule with the day page's "Last time", `lib/entries/last-time.ts`),
+  so an old weight reads as old _(maintainer, 2026-12-23, B-20261223-2157)_. When the units differ, the line gives the last weight in both. The basis shows when the server
   gives one ("20 lb each"). Names wrap. When more than one athlete is on the program: "Everyone on
   this program gets this number."
   An athlete with nothing to compare is named in the same note, after the far ones: "Nothing to compare with
@@ -442,7 +443,10 @@ shows a note. It sits full width below the card's fields, where refusals render
 - **The save bar speaks**, politely: "Not saved yet. 2 weights to check." It is the only thing that
   tells a screen-reader user nothing was saved. It recounts after each Keep, Fix, edit or Remove, and
   with none left reads "Not saved yet. Press Save to finish."
-- **Fix** closes that note and puts the caret at the end of its weight field.
+- **Fix** leaves the note's text up, still describing the field, and drops its two buttons and its
+  count in the bar; it puts the caret at the end of the weight field. A number left unedited after
+  Fix is not a Keep: the next Save asks about it again. The note goes on the first edit of the number
+  or unit _(maintainer, 2026-12-23, B-20261223-2157)_.
 - **Keep** closes that note and moves focus to the next one, or to Save after the last. Keep never
   saves. The `SURE_GRACE_MS` grace restarts each time a note takes focus and covers Save after the
   last Keep; a held Enter (`event.repeat`) is ignored on both. So a double tap never answers a note
@@ -500,6 +504,12 @@ place of the form: one step for everyone ticked, never a second dialog.
 - **The footer** says what is above it: "1 weight is far above Athlete Two's last." or, with none far,
   "Nothing to compare these weights with yet." Then **two stacked full-width buttons**: "Go back", then
   "Start with these weights". The lists scroll in the sheet's body.
+- **A tick box, last in the body: "I've checked these weights".** Start does nothing until it is ticked,
+  and every new list starts unticked. Measured 2026-12-24: a second tap on the same point, 1.3 to 4
+  seconds later, started the program with the list unread. So no one point on the screen, however often
+  it is tapped, may start anyone, and a tick or a tap on the inactive Start moves nothing. The footer
+  always says "To start, tick the box under the list." The box stops an accidental start; it doesn't
+  prove that anyone read the list. P10 has the same box and the same rule.
 - **Focus** goes to the title, with the body scrolled to its top. `SURE_GRACE_MS` starts there and
   covers **both** buttons; a held Enter is ignored, so a double tap on Start answers neither.
 - **Go back** returns to the form with every pick kept, focus on Start, and so does Escape. Changing
@@ -509,7 +519,7 @@ place of the form: one step for everyone ticked, never a second dialog.
   are inert while it is on its way. If a weight or a last weight changed meanwhile, the step comes back
   with the new lists and "The weights changed. Check them again." A failed send speaks in the footer.
 - **A group with no history gets this step on every first Put on** of a program with weights. That is
-  the ruling's cost: one step, and nothing to fill in. A program with no weights never shows it.
+  the ruling's cost: one step and one tick, with nothing to type. A program with no weights never shows it.
 
 ### P10 · Restore asks the same about the programs an athlete is still on (item 4, W1)
 
@@ -532,7 +542,10 @@ line naming its program: "Not restored yet. Check these weights."
   callout takes focus for that answer as it does for an error; answered before hydration, the block that
   says a restore failed shows this sentence and link instead, with the name from R20's answer.
 - Restoring stays open to any member, as today, and an athlete on no program is restored in one tap.
-- P9's lists are one component both screens use, in `components/program-builder/`.
+- P9's lists are one component both screens use, in `components/weights-check/`, which no lane owns: a
+  lane's file may not import another lane's. **Settings' client code loads no zod and imports nothing
+  dynamically** (`apps/web/test/client-routes-are-zod-free.test.ts`), so the lists, their words and
+  their grace reach neither. They move there first, in a PR that changes nothing on screen.
 
 **What P10 does not catch:** an Undo tapped long after the archive, when someone raised a weight in
 between. A weight changed while an athlete is archived is otherwise caught by Restore.

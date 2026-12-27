@@ -13,9 +13,10 @@ import {
 } from '@mat-plan/shared';
 
 import { Link2, Unlink2 } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { FOCUS_TARGET_CLASS, NAME_WRAP_CLASS } from '@/lib/constants';
+import { FOCUS_TARGET_CLASS, NAME_WRAP_CLASS, WRAP_BUTTON_CLASS } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 
 import {
@@ -79,7 +80,8 @@ const unitOptions = (units: readonly Unit[]) =>
  *
  * - **The fields sit two to a row on a phone.** At 360px a card's content box is about 300px: four
  *   fields in one row leave 43px of text, so a weight and its unit select don't fit (guide
- *   invariant 14). From `sm` they sit in one row, as the prototype's.
+ *   invariant 14). From `sm` they sit in one row, as the prototype's. Below a 16rem grid, which only
+ *   enlarged text or page zoom reaches, they sit one to a row, so a weight and its unit show whole.
  * - The item's fields are one group named by its heading, so five "Instructions" fields are told
  *   apart.
  * - The ends are `aria-disabled`, never `disabled`, so focus stays on the button (the routine
@@ -102,6 +104,8 @@ export function ItemCard({
   onLink,
   restLetter,
   onRest,
+  weightNotes = null,
+  weightNoteTextIds = [],
 }: {
   card: EditorCard;
   /** The superset letter (A1), or `null`. */
@@ -126,6 +130,12 @@ export function ItemCard({
   /** The superset's letter when this card is its last, where the group's rest is edited. */
   restLetter: string | null;
   onRest: (value: string) => void;
+  /**
+   * The notes about a weight the save asked about (chunk 9 plan P8, `far-weight-note.tsx`), shown
+   * where the card's refusals are, and their text's ids, which describe the weight field.
+   */
+  weightNotes?: ReactNode;
+  weightNoteTextIds?: readonly string[];
 }) {
   const { item } = card;
   const id = item.prescriptionClientId;
@@ -140,6 +150,7 @@ export function ItemCard({
     [
       errorOf(field) ? errorId(field) : null,
       card.dropped && (field === 'value' || field === 'unit') ? droppedId : null,
+      ...(field === 'value' ? weightNoteTextIds : []),
     ]
       .filter(Boolean)
       .join(' ') || undefined;
@@ -182,7 +193,7 @@ export function ItemCard({
         'flex flex-col gap-3 rounded-lg border p-3',
         // The 4px rule takes 3px more than a plain border: the padding gives them back, so the
         // fields do not shift sideways on a link.
-        label && 'border-l-primary border-l-4 pl-[9px]',
+        label && 'border-l-primary border-l-4 pl-[calc(0.75rem-3px)]',
       )}
     >
       <div className="flex flex-wrap items-baseline gap-x-2">
@@ -207,8 +218,8 @@ export function ItemCard({
 
       <div role="group" aria-labelledby={headingId} className="flex flex-col gap-3">
         {fields.sets || fields.reps || quantity ? (
-          <div className="flex flex-col gap-2">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="@container flex flex-col gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 @max-3xs:grid-cols-1">
               {fields.sets ? numberField('sets', card.sets, EDITOR_COPY.sets, false) : null}
               {fields.reps ? numberField('reps', card.reps, EDITOR_COPY.reps, true) : null}
               {quantity ? numberField('value', card.value, quantity, true) : null}
@@ -252,6 +263,7 @@ export function ItemCard({
                 {message}
               </p>
             ))}
+            {weightNotes}
           </div>
         ) : (
           <p className="text-muted-foreground text-sm">{EDITOR_COPY.checkHint}</p>
@@ -314,7 +326,7 @@ export function ItemCard({
                 ref={(node) => controlRef('link', node)}
                 type="button"
                 variant="ghost"
-                className="min-w-11"
+                className={`max-w-full min-w-11 text-left ${WRAP_BUTTON_CLASS}`}
                 aria-label={linkLabel(linkText(link), item.itemName, link.next)}
                 onKeyDown={(event) => {
                   if (event.repeat && event.key === 'Enter') event.preventDefault();

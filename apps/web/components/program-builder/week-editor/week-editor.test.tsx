@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { PROGRAM_REFUSAL, type ProgramActions, type ProgramView } from '@mat-plan/shared';
+import {
+  emptyWeek,
+  PROGRAM_REFUSAL,
+  SLOT_LABEL_MAX,
+  type ProgramActions,
+  type ProgramView,
+} from '@mat-plan/shared';
 import { familyProgram, newProgramEmpty } from '@mat-plan/shared/program/fixtures';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -116,16 +122,67 @@ describe('the week editor (FAM-1 10)', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: addOnLabel(1) }));
   });
 
-  it('only days that have it: the form says to pick another, and sends nothing', () => {
+  it('only days that have it: the form says to pick another, focuses one, and sends nothing', () => {
     const { all } = page();
     fireEvent.click(screen.getByRole('button', { name: addOnLabel(1) }));
     const form = screen.getByRole('form', { name: addOnLabel(1) });
     fireEvent.change(within(form).getByLabelText(WEEK_COPY.workout), {
       target: { value: HEAVY_A },
     });
-    fireEvent.click(within(form).getByRole('button', { name: WEEK_COPY.addButton }));
-    expect(within(form).getByText(WEEK_COPY.pickADay)).toBeTruthy();
+    const label = within(form).getByLabelText(/^Label/);
+    label.focus();
+    // Whether the refusal is on screen each time focus lands: the day it lands on is described by it.
+    const saidOnFocus: boolean[] = [];
+    form.addEventListener('focusin', () =>
+      saidOnFocus.push(within(form).queryByRole('alert') !== null),
+    );
+    fireEvent.submit(form);
+    expect(saidOnFocus).toEqual([true]);
+    const said = within(form).getByRole('alert');
+    expect(said.textContent).toBe(WEEK_COPY.pickADay);
+    // Monday has it, so Tuesday is the first day that can be ticked.
+    expect(document.activeElement).toBe(within(form).getByRole('checkbox', { name: 'Tuesday' }));
+
+    // Refused again, from the label again: a new alert, so it is heard, and focus moves again.
+    label.focus();
+    fireEvent.submit(form);
+    expect(within(form).getByRole('alert')).not.toBe(said);
+    expect(document.activeElement).toBe(within(form).getByRole('checkbox', { name: 'Tuesday' }));
     expect(all.saveWeek).not.toHaveBeenCalled();
+
+    // A day ticked takes the refusal away; the hint in its place is not an alert.
+    fireEvent.click(within(form).getByRole('checkbox', { name: 'Tuesday' }));
+    expect(within(form).queryByRole('alert')).toBeNull();
+    expect(within(form).getByText(WEEK_COPY.oncePerDay)).toBeTruthy();
+  });
+
+  it('a workout on every day: the refusal focuses the first day', () => {
+    const everyDay = { workoutPublicId: HEAVY_A, name: 'Heavy A', label: null };
+    const week = Object.fromEntries(
+      Object.keys(familyProgram.week).map((day) => [day, [everyDay]]),
+    ) as unknown as ProgramView['week'];
+    page({}, { ...familyProgram, week });
+    fireEvent.click(screen.getByRole('button', { name: addOnLabel(1) }));
+    const form = screen.getByRole('form', { name: addOnLabel(1) });
+    fireEvent.change(within(form).getByLabelText(WEEK_COPY.workout), {
+      target: { value: HEAVY_A },
+    });
+    fireEvent.submit(form);
+    expect(within(form).getByRole('alert').textContent).toBe(WEEK_COPY.pickADay);
+    expect(document.activeElement).toBe(
+      within(form).getByRole('checkbox', { name: hasItLabel(1) }),
+    );
+  });
+
+  it('a held Enter in the add form submits once', () => {
+    page();
+    fireEvent.click(screen.getByRole('button', { name: addOnLabel(1) }));
+    const form = screen.getByRole('form', { name: addOnLabel(1) });
+    const tuesday = within(form).getByRole('checkbox', { name: 'Tuesday' });
+    // `fireEvent` answers false when the browser's own action (here, the submit) was prevented.
+    expect(fireEvent.keyDown(tuesday, { key: 'Enter' })).toBe(true);
+    expect(fireEvent.keyDown(tuesday, { key: 'Enter', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(tuesday, { key: 'a', repeat: true })).toBe(true);
   });
 
   it('↑ moves a slot up within its day, saves the whole week, and keeps focus on the button', async () => {
@@ -190,6 +247,315 @@ describe('the week editor (FAM-1 10)', () => {
     expect(sent(all)[6][1]).toEqual({ workoutPublicId: HEAVY_B, label: 'Dawn' });
     expect(document.activeElement?.tagName).toBe('BUTTON');
     expect(document.activeElement?.textContent).toContain('Heavy B');
+  });
+
+  it('a held Enter never opens the add form again after a successful add', () => {
+    page();
+    fireEvent.click(screen.getByRole('button', { name: addOnLabel(1) }));
+    const form = screen.getByRole('form', { name: addOnLabel(1) });
+    fireEvent.change(within(form).getByLabelText(WEEK_COPY.workout), {
+      target: { value: HEAVY_B },
+    });
+    fireEvent.submit(form);
+    const add = screen.getByRole('button', { name: addOnLabel(1) });
+    expect(document.activeElement).toBe(add);
+    // A prevented keydown is a click the browser never makes. A fresh Enter still opens the form.
+    expect(fireEvent.keyDown(add, { key: 'Enter', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(add, { key: 'Enter' })).toBe(true);
+  });
+
+  it('a held Enter opens a label and leaves it open; held from Save, it does not open it again', () => {
+    const { all } = page();
+    const text = within(day(6)).getAllByRole('button', {
+      name: new RegExp(`^${WEEK_COPY.editLabel}`),
+    })[1]!;
+    expect(fireEvent.keyDown(text, { key: 'Enter' })).toBe(true);
+    fireEvent.click(text);
+    const field = within(day(6)).getByLabelText(/^Label/);
+    // Still held in the field: neither a Save nor a form's own submit.
+    expect(fireEvent.keyDown(field, { key: 'Enter', repeat: true })).toBe(false);
+    expect(field.isConnected).toBe(true);
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(field.isConnected).toBe(false);
+    expect(document.activeElement).toBe(text);
+    expect(fireEvent.keyDown(text, { key: 'Enter', repeat: true })).toBe(false);
+    expect(all.saveWeek).not.toHaveBeenCalled();
+  });
+
+  it('a double tap on + Add or ✕ never removes the workout that lands under it', async () => {
+    const { all } = page();
+    const clock = tapClock();
+    const cross = (name: string) => screen.getByRole('button', { name: removeFromLabel(name, 6) });
+
+    clock.tap(screen.getByRole('button', { name: addOnLabel(6) }));
+    clock.again(cross('Morning habits'));
+    expect(slotNames(6)).toEqual(SATURDAY);
+    expect(all.saveWeek).not.toHaveBeenCalled();
+    // Removing the second workout takes the first's Undo row away, and the third moves up.
+    clock.tap(cross('Morning habits'));
+    clock.tap(cross('Heavy B'));
+    clock.again(cross('Conditioning'));
+    expect(slotNames(6)).toEqual([WEEK_COPY.undo, 'EveningConditioning']);
+    // A new tap still removes.
+    clock.tap(cross('Conditioning'));
+    expect(slotNames(6)).toEqual([WEEK_COPY.undo]);
+    await waitFor(() => expect(all.saveWeek).toHaveBeenCalledTimes(2));
+  });
+
+  it('a double tap on ✕, Undo or + Add never opens the label that lands under it', () => {
+    page();
+    const clock = tapClock();
+    const text = (index: number) =>
+      within(day(6)).getAllByRole('button', { name: new RegExp(`^${WEEK_COPY.editLabel}`) })[
+        index
+      ]!;
+    const field = () => within(day(6)).queryByLabelText(/^Label/);
+
+    clock.tap(screen.getByRole('button', { name: removeFromLabel('Heavy B', 6) }));
+    clock.again(text(1));
+    expect(field()).toBeNull();
+    clock.tap(screen.getByRole('button', { name: undoLabel('Heavy B', 6) }));
+    clock.again(text(1));
+    expect(field()).toBeNull();
+    clock.tap(screen.getByRole('button', { name: addOnLabel(6) }));
+    clock.again(text(0));
+    // The add form is open and has a label of its own: the slot's is what must not be.
+    expect(text(0).getAttribute('aria-expanded')).toBe('false');
+    clock.tap(text(0));
+    expect(text(0).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  describe('a double tap on a form’s button does nothing to what lands under it', () => {
+    const cross = () => screen.getByRole('button', { name: removeFromLabel('Heavy B', 6) });
+    const up = () => screen.getByRole('button', { name: moveOnLabel('up', 'Heavy B', 6) });
+    const down = () => screen.getByRole('button', { name: moveOnLabel('down', 'Heavy B', 6) });
+    const label = (index: number) =>
+      within(day(6)).getAllByRole('button', { name: new RegExp(`^${WEEK_COPY.editLabel}`) })[
+        index
+      ]!;
+    const button = (name: string) => within(day(6)).getByRole('button', { name });
+    /** What the second tap can land on, tried one by one: none of it may act. */
+    const nothingActs = (all: ProgramActions, clock: ReturnType<typeof tapClock>) => {
+      const before = { rows: slotNames(6), saves: vi.mocked(all.saveWeek).mock.calls.length };
+      for (const target of [cross(), up(), down(), label(0)]) clock.again(target);
+      clock.again(screen.getByRole('button', { name: addOnLabel(1) }));
+      expect(slotNames(6)).toEqual(before.rows);
+      expect(vi.mocked(all.saveWeek).mock.calls.length).toBe(before.saves);
+      expect(label(0).getAttribute('aria-expanded')).toBe('false');
+      expect(screen.queryByRole('form', { name: addOnLabel(1) })).toBeNull();
+      // A new tap still acts.
+      clock.tap(up());
+      expect(slotNames(6)[0]).toContain('Heavy B');
+    };
+
+    it.each([BUILDER_COPY.save, BUILDER_COPY.cancel])('the label editor’s %s', (name) => {
+      const { all } = page();
+      const clock = tapClock();
+      clock.tap(label(0));
+      clock.tap(button(name));
+      nothingActs(all, clock);
+    });
+
+    it('Enter in the label, a phone’s Go', () => {
+      const { all } = page();
+      const clock = tapClock();
+      clock.tap(label(0));
+      clock.enter(within(day(6)).getByLabelText(/^Label/));
+      nothingActs(all, clock);
+    });
+
+    it('a refused Save, whose field may scroll the page', () => {
+      const { all } = page();
+      const clock = tapClock();
+      clock.tap(label(0));
+      fireEvent.change(within(day(6)).getByLabelText(/^Label/), {
+        target: { value: 'x'.repeat(SLOT_LABEL_MAX + 1) },
+      });
+      clock.tap(button(BUILDER_COPY.save));
+      clock.again(cross());
+      expect(slotNames(6)).toEqual(SATURDAY);
+      expect(all.saveWeek).not.toHaveBeenCalled();
+    });
+
+    it('the add form’s Cancel', () => {
+      const { all } = page();
+      const clock = tapClock();
+      clock.tap(screen.getByRole('button', { name: addOnLabel(6) }));
+      clock.tap(button(BUILDER_COPY.cancel));
+      nothingActs(all, clock);
+    });
+
+    it('the add form’s Add', () => {
+      const { all } = page();
+      const clock = tapClock();
+      clock.tap(screen.getByRole('button', { name: addOnLabel(2) }));
+      const form = screen.getByRole('form', { name: addOnLabel(2) });
+      fireEvent.change(within(form).getByLabelText(WEEK_COPY.workout), {
+        target: { value: HEAVY_B },
+      });
+      clock.submit(form);
+      expect(screen.queryByRole('form', { name: addOnLabel(2) })).toBeNull();
+      nothingActs(all, clock);
+    });
+
+    it('+ Add, when Undo takes its place', () => {
+      const { all } = page();
+      const clock = tapClock();
+      clock.tap(cross());
+      clock.tap(screen.getByRole('button', { name: addOnLabel(6) }));
+      const undo = () => screen.getByRole('button', { name: undoLabel('Heavy B', 6) });
+      clock.again(undo());
+      expect(all.saveWeek).toHaveBeenCalledTimes(1);
+      clock.tap(undo());
+      expect(slotNames(6)).toEqual(SATURDAY);
+    });
+
+    it('+ Add, when the new form’s own Add or Cancel takes its place', () => {
+      // One workout, so the form opens with it chosen and Add would send it.
+      const only = familyProgram.workouts.filter((w) => w.workoutPublicId === HEAVY_A);
+      const { all } = page({}, { ...familyProgram, workouts: only, week: emptyWeek() });
+      const clock = tapClock();
+      const form = () => screen.queryByRole('form', { name: addOnLabel(2) });
+      clock.tap(screen.getByRole('button', { name: addOnLabel(2) }));
+      clock.submitAgain(form()!);
+      clock.again(within(form()!).getByRole('button', { name: BUILDER_COPY.cancel }));
+      expect(form()).toBeTruthy();
+      expect(all.saveWeek).not.toHaveBeenCalled();
+      clock.submit(form()!);
+      expect(all.saveWeek).toHaveBeenCalledTimes(1);
+    });
+
+    it('+ Add, when a day or a suggestion of the new form takes its place', () => {
+      page();
+      const clock = tapClock();
+      clock.tap(screen.getByRole('button', { name: addOnLabel(2) }));
+      const form = within(screen.getByRole('form', { name: addOnLabel(2) }));
+      const box = form.getByRole<HTMLInputElement>('checkbox', { name: weekdayName(4) });
+      const field = form.getByLabelText<HTMLInputElement>(/^Label/);
+      clock.again(box);
+      expect(box.checked).toBe(false);
+      clock.again(box.closest('label')!);
+      clock.again(form.getByRole('button', { name: 'Morning' }));
+      expect(box.checked).toBe(false);
+      expect(field.value).toBe('');
+      clock.tap(box);
+      expect(box.checked).toBe(true);
+    });
+
+    it('+ Add, when the rows of another day take its place', () => {
+      const { all } = page();
+      const clock = tapClock();
+      clock.tap(screen.getByRole('button', { name: addOnLabel(1) }));
+      clock.again(up());
+      clock.again(screen.getByRole('button', { name: addOnLabel(2) }));
+      expect(all.saveWeek).not.toHaveBeenCalled();
+      expect(screen.queryByRole('form', { name: addOnLabel(2) })).toBeNull();
+    });
+
+    it('a refused Add, whose field may scroll the page', () => {
+      const { all } = page();
+      const clock = tapClock();
+      clock.tap(screen.getByRole('button', { name: addOnLabel(2) }));
+      clock.submit(screen.getByRole('form', { name: addOnLabel(2) }));
+      expect(screen.getByLabelText(WEEK_COPY.workout).getAttribute('aria-invalid')).toBe('true');
+      clock.again(cross());
+      clock.again(up());
+      expect(all.saveWeek).not.toHaveBeenCalled();
+    });
+
+    it('Undo, when the restored workout’s ↓ takes its place', () => {
+      page();
+      const clock = tapClock();
+      clock.tap(cross());
+      clock.tap(screen.getByRole('button', { name: undoLabel('Heavy B', 6) }));
+      clock.again(down());
+      expect(slotNames(6)).toEqual(SATURDAY);
+      clock.tap(down());
+      expect(slotNames(6)[2]).toContain('Heavy B');
+    });
+
+    describe('a tap that opens a label, when another row takes its place', () => {
+      it.each([
+        ['✕', () => cross()],
+        ['↑', () => up()],
+        ['↓', () => down()],
+        ['another label', () => label(2)],
+      ])('%s does nothing', (_, target) => {
+        const { all } = page();
+        const clock = tapClock();
+        clock.tap(label(0));
+        clock.again(target());
+        expect(slotNames(6)).toEqual(SATURDAY);
+        expect(all.saveWeek).not.toHaveBeenCalled();
+        expect(label(0).getAttribute('aria-expanded')).toBe('true');
+        // A new tap still acts.
+        clock.tap(cross());
+        expect(all.saveWeek).toHaveBeenCalledTimes(1);
+      });
+
+      it('Undo does nothing', () => {
+        page();
+        const clock = tapClock();
+        const undo = () => screen.getByRole('button', { name: undoLabel('Heavy B', 6) });
+        clock.tap(cross());
+        clock.tap(label(0));
+        clock.again(undo());
+        expect(screen.queryByRole('button', { name: removeFromLabel('Heavy B', 6) })).toBeNull();
+        clock.tap(undo());
+        expect(slotNames(6)).toEqual(SATURDAY);
+      });
+
+      it('the label’s own suggestions, Save and Cancel do nothing', () => {
+        const { all } = page();
+        const clock = tapClock();
+        clock.tap(label(0));
+        const field = within(day(6)).getByLabelText<HTMLInputElement>(/^Label/);
+        for (const name of ['Evening', BUILDER_COPY.save, BUILDER_COPY.cancel])
+          clock.again(button(name));
+        expect(field.value).toBe('Morning');
+        expect(field.isConnected).toBe(true);
+        clock.tap(button('Evening'));
+        expect(field.value).toBe('Evening');
+        expect(all.saveWeek).not.toHaveBeenCalled();
+      });
+
+      it('the same text keeps its field focused, and + Add still answers', () => {
+        page();
+        const clock = tapClock();
+        clock.tap(label(0));
+        label(0).focus();
+        clock.again(label(0));
+        expect(document.activeElement).toBe(within(day(6)).getByLabelText(/^Label/));
+        clock.again(screen.getByRole('button', { name: addOnLabel(1) }));
+        expect(screen.getByRole('form', { name: addOnLabel(1) })).toBeTruthy();
+      });
+    });
+
+    it('but ↑ and + Add still answer a quick tap after ✕, and ↑ after ↑', () => {
+      page();
+      const clock = tapClock();
+      clock.tap(screen.getByRole('button', { name: removeFromLabel('Morning habits', 6) }));
+      clock.again(down());
+      expect(slotNames(6)).toEqual(['EveningConditioning', 'After lunchHeavy B']);
+      clock.again(up());
+      expect(slotNames(6)).toEqual(['After lunchHeavy B', 'EveningConditioning']);
+      clock.tap(cross());
+      clock.again(screen.getByRole('button', { name: addOnLabel(1) }));
+      expect(screen.getByRole('form', { name: addOnLabel(1) })).toBeTruthy();
+    });
+  });
+
+  it('a held Enter on ✕ or Undo acts once', () => {
+    page();
+    const repeat = { key: 'Enter', repeat: true };
+    const cross = screen.getByRole('button', { name: removeFromLabel('Heavy B', 6) });
+    // `fireEvent` answers false when the browser's own click was prevented.
+    expect(fireEvent.keyDown(cross, repeat)).toBe(false);
+    expect(fireEvent.keyDown(cross, { key: 'Enter' })).toBe(true);
+    fireEvent.click(cross);
+    const undo = screen.getByRole('button', { name: undoLabel('Heavy B', 6) });
+    expect(fireEvent.keyDown(undo, repeat)).toBe(false);
+    expect(fireEvent.keyDown(undo, { key: 'Enter' })).toBe(true);
   });
 
   it('Enter in the label editor saves the label, and a phone’s key says so', async () => {
@@ -348,9 +714,10 @@ describe('the week editor (FAM-1 10)', () => {
 
   it('Add with no workout chosen says so on the select, and sends nothing', () => {
     const { all } = page();
-    fireEvent.click(screen.getByRole('button', { name: addOnLabel(1) }));
+    const clock = tapClock();
+    clock.tap(screen.getByRole('button', { name: addOnLabel(1) }));
     const form = screen.getByRole('form', { name: addOnLabel(1) });
-    fireEvent.click(within(form).getByRole('button', { name: WEEK_COPY.addButton }));
+    clock.submit(form);
     const select = within(form).getByLabelText(WEEK_COPY.workout);
     expect(select.getAttribute('aria-invalid')).toBe('true');
     expect(document.getElementById(select.getAttribute('aria-describedby')!)!.textContent).toBe(
@@ -370,6 +737,22 @@ describe('the week editor (FAM-1 10)', () => {
     expect(field.getAttribute('aria-invalid')).toBe('true');
     expect(within(day(6)).getByText(WEEK_COPY.labelInvalid)).toBeTruthy();
     expect(all.saveWeek).not.toHaveBeenCalled();
+  });
+
+  it('the suggestion that is the label now looks chosen, and only it', () => {
+    page();
+    const edit = within(day(6)).getAllByRole('button', {
+      name: new RegExp(WEEK_COPY.editLabel),
+    })[0]!;
+    const clock = tapClock();
+    clock.tap(edit);
+    const suggestion = (name: string) => within(day(6)).getByRole('button', { name });
+    expect(suggestion('Morning').getAttribute('aria-pressed')).toBe('true');
+    expect(suggestion('Morning').classList).toContain('inset-ring-1');
+    expect(suggestion('Evening').classList).not.toContain('inset-ring-1');
+    clock.tap(suggestion('Evening'));
+    expect(suggestion('Evening').classList).toContain('inset-ring-1');
+    expect(suggestion('Morning').classList).not.toContain('inset-ring-1');
   });
 
   it('Escape closes the label editor; an unchanged label sends nothing', () => {
@@ -439,15 +822,16 @@ describe('the week editor (FAM-1 10)', () => {
 
   it('Cancel and Escape close the add form and return focus to its + Add', () => {
     page();
+    const clock = tapClock();
     const add = () => screen.getByRole('button', { name: addOnLabel(1) });
-    fireEvent.click(add());
-    fireEvent.click(
+    clock.tap(add());
+    clock.tap(
       within(screen.getByRole('form', { name: addOnLabel(1) })).getByRole('button', {
         name: BUILDER_COPY.cancel,
       }),
     );
     expect(document.activeElement).toBe(add());
-    fireEvent.click(add());
+    clock.tap(add());
     fireEvent.keyDown(screen.getByRole('form', { name: addOnLabel(1) }), { key: 'Escape' });
     expect(screen.queryByRole('form', { name: addOnLabel(1) })).toBeNull();
     expect(document.activeElement).toBe(add());

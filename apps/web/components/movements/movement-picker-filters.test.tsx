@@ -28,9 +28,10 @@ import {
   catalogOption,
   householdOption,
   LIBRARY_OPTIONS,
-  pickerTrigger,
+  openFromShut,
   stubSheetHistory,
   TEST_TAXONOMY,
+  unmountSheet,
   unreadRow,
 } from '@/test/movement-picker-fixtures';
 
@@ -123,7 +124,7 @@ function Harness({
   );
 }
 
-const open = () => act(() => void pickerTrigger().click());
+const open = openFromShut;
 const input = () => document.querySelector<HTMLInputElement>('input[type="search"]')!;
 const type = (value: string) => act(() => void fireEvent.change(input(), { target: { value } }));
 const enter = () => act(() => void fireEvent.keyDown(input(), { key: 'Enter' }));
@@ -140,8 +141,8 @@ const choice = (groupName: string, label: string) =>
 const muscle = (label: string) => choice(COPY.musclesLegend, label);
 const radio = (label: string) => choice(COPY.equipmentLegend, label);
 const tick = (box: HTMLElement) => act(() => void fireEvent.click(box));
-const press = (key: string) =>
-  act(() => void fireEvent.keyDown(screen.getByRole('dialog'), { key }));
+const press = (key: string, init: { repeat?: boolean } = {}) =>
+  act(() => void fireEvent.keyDown(screen.getByRole('dialog'), { key, ...init }));
 const h3s = () => screen.queryAllByRole('heading', { level: 3 }).map((h) => h.textContent);
 /** A browse group's disclosure, by its accessible name: its label, then its count (CAT-3 B3). */
 const groupButton = (label: string, n: number) =>
@@ -211,6 +212,24 @@ describe('the panel (P7; panel rows 11 to 13, 17)', () => {
     press('Escape');
     expect(screen.getByRole('dialog')).toBeTruthy();
     expect(screen.queryByRole('heading', { name: COPY.filtersHeading })).toBeNull();
+    expect(document.activeElement).toBe(filtersButton());
+    press('Escape');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('a held Escape closes the panel and stops there; a new press closes the sheet', () => {
+    render(<Harness />);
+    open();
+    openPanel();
+    const held = () => press('Escape', { repeat: true });
+    // Held since before the panel opened: not a press for it.
+    held();
+    expect(screen.getByRole('heading', { name: COPY.filtersHeading })).toBeTruthy();
+    press('Escape');
+    held();
+    held();
+    expect(screen.queryByRole('heading', { name: COPY.filtersHeading })).toBeNull();
+    expect(screen.getByRole('dialog')).toBeTruthy();
     expect(document.activeElement).toBe(filtersButton());
     press('Escape');
     expect(screen.queryByRole('dialog')).toBeNull();
@@ -318,7 +337,7 @@ describe('the panel (P7; panel rows 11 to 13, 17)', () => {
     type('qxqx zzvv');
     expect(shown()).toHaveLength(1);
     // Control: the default single mode leaves it to the status (and "Use as typed").
-    cleanup();
+    unmountSheet();
     render(<Harness />);
     open();
     withLats();

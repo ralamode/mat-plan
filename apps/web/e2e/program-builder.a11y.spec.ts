@@ -4,6 +4,7 @@ import {
   PROGRAM_NAME_MAX,
   SEED_PROFILE_2_NAME,
   SEED_PROFILE_NAME,
+  SURE_GRACE_MS,
 } from '@mat-plan/shared';
 import { familyProgram } from '@mat-plan/shared/program/fixtures';
 import { expect, test, type Locator, type Page } from '@playwright/test';
@@ -14,12 +15,16 @@ import {
   copyTitle,
   copyToLabel,
   EDITOR_COPY,
+  FAR_WEIGHT_COPY,
   PUT_ON_COPY,
   putOnTitle,
   sameTargetsText,
   startingNamesText,
+  startLabel,
   addOnLabel,
   WEEK_COPY,
+  WEIGHTS_CHECK_COPY,
+  weightsToCheckText,
 } from '../components/program-builder/builder-text';
 import {
   atTheBottomText,
@@ -39,6 +44,8 @@ import {
   whichLabel,
 } from '../components/program-builder/move-copy';
 import { PREVIEW_PROGRAM_VIEWS, previewHref } from '../app/design/program/preview-registry';
+import { DOUBLE_TAP_MS } from '../components/ui/use-attempt';
+import { MIN_TAP_TARGET_PX } from '../lib/constants';
 import { PROGRAMS_PATH } from '../lib/program-routes';
 import {
   expectLinkTargets,
@@ -46,7 +53,16 @@ import {
   expectNoOverflowWithin,
   expectTapTargets,
 } from './a11y-checks';
-import { DESKTOP_VIEWPORT, expectNoHorizontalOverflow, NARROW_VIEWPORT } from './contexts';
+import {
+  DESKTOP_VIEWPORT,
+  doubleTextNow,
+  expectNoHorizontalOverflow,
+  NARROW_VIEWPORT,
+  settleAnimations,
+  SMALLEST_VIEWPORT,
+  TABLET_VIEWPORT,
+} from './contexts';
+import { expectFixKeepsCursor, expectKeepsStayApart } from './far-weight-taps';
 import { openPrograms } from './steps';
 
 /**
@@ -117,6 +133,18 @@ async function expectDayNamesFit(days: Locator, columns: number, context: string
     cells.filter((cell) => cell.top === cells[0]!.top),
     `${context}: ${columns} columns`,
   ).toHaveLength(columns);
+}
+
+/** The save bar's two buttons end inside it: a little past it, the page still doesn't scroll. */
+async function expectInsideBar(bar: Locator, context: string): Promise<void> {
+  const edges = await bar.evaluate((el) => ({
+    bar: el.getBoundingClientRect().right,
+    buttons: [...el.querySelectorAll('button')].map((b) => b.getBoundingClientRect().right),
+  }));
+  expect(edges.buttons, `${context}: two buttons`).toHaveLength(2);
+  expect(Math.max(...edges.buttons), `${context} end inside the bar`).toBeLessThanOrEqual(
+    edges.bar + 0.5,
+  );
 }
 
 /** Home → Programs → the fixture program, by taps; answers the program page's URL. */
@@ -213,8 +241,17 @@ test('the Copy dialog meets the a11y bar at 360px', async ({ page }) => {
     true,
   );
   await resizeTo(page, { width: 195, height: 422 });
-  const [a2, c2] = [await action.boundingBox(), await cancel.boundingBox()];
-  expect(a2 && c2 && c2.y >= a2.y + a2.height, 'Cancel sits under the action at 195px').toBe(true);
+  // Polled: on the visual viewport's resize event the sheet shortens and, below 480px of height, its
+  // footer stops being pinned. That can land between the two reads.
+  await expect
+    .poll(
+      async () => {
+        const [a2, c2] = [await action.boundingBox(), await cancel.boundingBox()];
+        return !!a2 && !!c2 && c2.y >= a2.y + a2.height;
+      },
+      { message: 'Cancel sits under the action at 195px' },
+    )
+    .toBe(true);
   await expectNoOverflowWithin(dialog, 'Copy dialog at 195px');
   // The days: three columns at 195px (a 163px grid) and at 180px (200% text on a 360px phone: a
   // 148px grid, exactly 9.25rem, so three 44px boxes, the tightest), two at 176px (144px); four
@@ -319,7 +356,7 @@ test('Move a day meets the a11y bar at 360px: its rows and its sheet (Beta 1 spe
   expect(n && t && t.y >= n.y + n.height, 'Move a day sits under the name at 360px').toBe(true);
   await expectNoHorizontalOverflow(page, 'Who’s on it with Move a day');
   // At 200% zoom on a 390px phone (195 CSS px) the two buttons wrap rather than overflow.
-  await page.setViewportSize({ width: 195, height: 422 });
+  await resizeTo(page, { width: 195, height: 422 });
   await expectNoHorizontalOverflow(page, 'Who’s on it with Move a day at 195px');
   await page.setViewportSize(NARROW_VIEWPORT);
 
@@ -404,7 +441,7 @@ test('the bar with Move back meets the a11y bar at 360px and 195px (Beta 1 spec 
   await expectNoAxeViolations(page, 'the bar with Move back');
   await expectTapTargets(page, 'the bar with Move back');
   await expectNoHorizontalOverflow(page, 'the bar with Move back');
-  let [l, b] = [await line.boundingBox(), await back.boundingBox()];
+  const [l, b] = [await line.boundingBox(), await back.boundingBox()];
   expect(l && b && b.x >= l.x + l.width && b.y < l.y + l.height, 'Move back beside the line').toBe(
     true,
   );
@@ -414,10 +451,18 @@ test('the bar with Move back meets the a11y bar at 360px and 195px (Beta 1 spec 
   );
 
   // 200% zoom on a 390px phone: the button stacks under the line, and the bar grows over nothing.
-  await page.setViewportSize({ width: 195, height: 422 });
+  await resizeTo(page, { width: 195, height: 422 });
   await expectNoHorizontalOverflow(page, 'the bar with Move back at 195px');
-  [l, b] = [await line.boundingBox(), await back.boundingBox()];
-  expect(l && b && b.y >= l.y + l.height - 1, 'Move back under the line at 195px').toBe(true);
+  // Polled: the bar moves up with the page's bottom edge, and it can move between the two reads.
+  await expect
+    .poll(
+      async () => {
+        const [l2, b2] = [await line.boundingBox(), await back.boundingBox()];
+        return !!l2 && !!b2 && b2.y >= l2.y + l2.height - 1;
+      },
+      { message: 'Move back under the line at 195px' },
+    )
+    .toBe(true);
   await expect(trigger).toBeFocused();
   await expect
     .poll(
@@ -567,6 +612,340 @@ test('a first move’s late line lifts the focused control clear; a move home of
   expect(await scrollY(), 'focusing the bar’s button keeps the page where it was').toBe(200);
 });
 
+for (const doubled of [false, true]) {
+  test(`🔴 one point, tapped slowly again and again, never keeps the next far weight: ${doubled ? 200 : 100}% text (chunk 9 plan P8)`, async ({
+    page,
+  }) => {
+    test.slow();
+    for (const viewport of [SMALLEST_VIEWPORT, TABLET_VIEWPORT]) {
+      await expectKeepsStayApart(page, { ...viewport, doubled, orders: ['second', 'last'] });
+    }
+  });
+}
+
+for (const { viewport, doubled, places } of [
+  // Not Fix at the very top at normal text, nor a first card with the page at its top: the page
+  // can't scroll enough there, and another field can still be under the finger.
+  { viewport: NARROW_VIEWPORT, doubled: false, places: [1, 0.5] },
+  { viewport: TABLET_VIEWPORT, doubled: false, places: [1, 0.5] },
+  { viewport: SMALLEST_VIEWPORT, doubled: true, places: [1, 0.5, 0] },
+]) {
+  test(`a second tap where Fix was keeps the cursor in the weight: ${viewport.width}px, ${doubled ? 200 : 100}% text (chunk 9 plan P8)`, async ({
+    page,
+  }) => {
+    test.slow();
+    await expectFixKeepsCursor(page, { ...viewport, doubled, places });
+  });
+}
+
+test('a save that asks about two far weights fits at 320px and at 200% text (chunk 9 plan P8)', async ({
+  page,
+}) => {
+  // The preview route: the real save does not ask yet (R19 b), the preview's fake does. Athlete Two
+  // lifts in kilograms and has no Goblet squat, so the two notes show every line a note has.
+  await page.goto(
+    previewHref({ screen: 'workout-editor', fixture: 'heavy-a-draft', failNext: false }),
+  );
+  for (const item of ['DB bench press', 'Goblet squat']) {
+    await page
+      .getByRole('group', { name: new RegExp(`${item}$`) })
+      .getByLabel(/^Weight/)
+      .fill('200');
+  }
+  await resizeTo(page, { width: 320, height: 640 });
+  const save = page.getByRole('button', { name: EDITOR_COPY.save, exact: true });
+  await save.click();
+  const notes = page.getByRole('group', { name: /Check the number/ });
+  await expect(notes).toHaveCount(2);
+  await expect(page.getByText(weightsToCheckText(2), { exact: true })).toBeVisible();
+  await expect(notes.first()).toBeFocused();
+  await expect(notes.first()).toContainText(FAR_WEIGHT_COPY.everyone);
+  const bar = page.locator('div.sticky', { has: save });
+  // The focused note's top is on screen and clear of the save bar.
+  await expect
+    .poll(async () => {
+      const [n, b] = [await notes.first().boundingBox(), await bar.boundingBox()];
+      return !!n && !!b && n.y >= 0 && n.y < b.y;
+    })
+    .toBe(true);
+  await expectNoAxeViolations(page, 'far-weight notes');
+  await expectTapTargets(page, 'far-weight notes at 320px');
+  await expectNoHorizontalOverflow(page, 'far-weight notes at 320px');
+
+  // 320px, then 320px with the browser's own text at 200% (Chromium's font-size setting over CDP,
+  // as the day page's L16 walk does: a root font-size override would leave media queries at 16px).
+  // Every line wraps inside its note, and the two buttons stay stacked, full width and 44px tall.
+  for (const doubled of [false, true]) {
+    const state = doubled ? '320px at 200% text' : '320px';
+    if (doubled) {
+      await doubleTextNow(page);
+      await expectNoHorizontalOverflow(page, 'far-weight notes at 320px with 200% text');
+    }
+    for (const note of await notes.all()) {
+      await expectNoOverflowWithin(note, `a far-weight note at ${state}`);
+      const box = (await note.boundingBox())!;
+      const buttons = await note.getByRole('button').all();
+      expect(buttons, `two buttons at ${state}`).toHaveLength(2);
+      const [fix, keep] = [(await buttons[0]!.boundingBox())!, (await buttons[1]!.boundingBox())!];
+      expect(keep.y, `Keep under Fix at ${state}`).toBeGreaterThanOrEqual(fix.y + fix.height - 1);
+      for (const b of [fix, keep]) {
+        expect(b.height, `a note's button is 44px tall at ${state}`).toBeGreaterThanOrEqual(44);
+        expect(b.x + b.width, `a note's button inside its note at ${state}`).toBeLessThanOrEqual(
+          box.x + box.width + 0.5,
+        );
+      }
+    }
+  }
+
+  // Still at 200% text: the bar's two pairs of buttons, and the width the app promises.
+  await expectInsideBar(bar, 'Cancel and Save');
+  await page.getByRole('button', { name: BUILDER_COPY.cancel, exact: true }).click();
+  await expect(page.getByText(EDITOR_COPY.discardQuestion, { exact: true })).toBeVisible();
+  await settleAnimations(page);
+  await expectNoHorizontalOverflow(page, 'the discard question at 320px with 200% text');
+  await expectInsideBar(page.locator('form div.sticky'), 'the discard question');
+  await page.getByRole('button', { name: EDITOR_COPY.keepEditing, exact: true }).click();
+  await expect(save).toBeVisible();
+  await resizeTo(page, NARROW_VIEWPORT);
+  await settleAnimations(page);
+  await expectNoHorizontalOverflow(page, 'far-weight notes at 360px with 200% text');
+});
+
+test("the week's controls fit at 320px and at 200% text, with a form open too", async ({
+  page,
+}) => {
+  const fixture = 'athlete-weekdays';
+  await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
+  const week = page.getByRole('region', { name: BUILDER_COPY.week, exact: true });
+  const slot = week.getByRole('listitem').first();
+  const name = slot.getByRole('button', { name: new RegExp(`^${WEEK_COPY.editLabel}`) });
+  // By position: ↑ ↓ ✕ are the slot's other three buttons while its label is closed.
+  const controls = [1, 2, 3].map((n) => slot.getByRole('button').nth(n));
+
+  await resizeTo(page, { width: 320, height: 640 });
+  for (const doubled of [false, true]) {
+    const state = `the week at 320px${doubled ? ' with 200% text' : ''}`;
+    if (doubled) await doubleTextNow(page);
+    await expectNoHorizontalOverflow(page, state);
+    const column = (await week.boundingBox())!;
+    const text = (await name.boundingBox())!;
+    for (const control of controls) {
+      const box = (await control.boundingBox())!;
+      expect(box.width, `${state}: 44px wide`).toBeGreaterThanOrEqual(MIN_TAP_TARGET_PX);
+      expect(box.x + box.width, `${state}: inside the column`).toBeLessThanOrEqual(
+        column.x + column.width + 0.5,
+      );
+      // Beside the name at normal text; under it, and touching it, at 200%.
+      if (doubled) expect(box.y, `${state}: under the name`).toBeCloseTo(text.y + text.height, 0);
+      else expect(box.x, `${state}: beside the name`).toBeGreaterThanOrEqual(text.x + text.width);
+    }
+  }
+
+  // Both small forms, still at 200%. Their buttons are held to the right, so a pair too wide spills
+  // out on the left, where the page's own overflow check cannot see it.
+  await name.click();
+  await week.getByRole('button', { name: addOnLabel(1), exact: true }).click();
+  await settleAnimations(page);
+  await expectNoHorizontalOverflow(page, 'the week at 320px with 200% text and both forms open');
+  const cancels = await week.getByRole('button', { name: BUILDER_COPY.cancel, exact: true }).all();
+  expect(cancels, 'the label editor and the add form are open').toHaveLength(2);
+  for (const cancel of cancels) {
+    const spill = await cancel.evaluate((button) => {
+      const form = button.parentElement!.parentElement!;
+      const { borderLeftWidth, paddingLeft } = getComputedStyle(form);
+      const inner =
+        form.getBoundingClientRect().left + parseFloat(borderLeftWidth) + parseFloat(paddingLeft);
+      return inner - button.getBoundingClientRect().left;
+    });
+    expect(spill, 'Cancel starts inside its form’s padding').toBeLessThanOrEqual(0.5);
+  }
+});
+
+test('the weights Put on asks about fit at 320px and at 200% text (chunk 9 plan P9)', async ({
+  page,
+}) => {
+  // The preview route: the real action does not ask yet (R20 b), the preview's fake does.
+  const fixture = 'athlete-weekdays';
+  const view = PREVIEW_PROGRAM_VIEWS[fixture];
+  await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
+  await page.getByRole('button', { name: PUT_ON_COPY.open }).click();
+  const form = page.getByRole('dialog', { name: putOnTitle(view.name) });
+  const adult = view.candidates.find((c) => !c.on)!;
+  await form.getByRole('checkbox', { name: adult.name, exact: true }).check();
+  const monday = view.week[1].map(
+    (slot) => view.workouts.find((w) => w.workoutPublicId === slot.workoutPublicId)!.name,
+  );
+  await form.getByRole('checkbox', { name: dayWorkoutsLabel(1, monday), exact: true }).check();
+  await resizeTo(page, { width: 320, height: 640 });
+  await form.getByRole('button', { name: startLabel(1, view.name), exact: true }).click();
+
+  const dialog = page.getByRole('dialog', { name: WEIGHTS_CHECK_COPY.title });
+  await expect(dialog.getByRole('heading', { level: 2 })).toBeFocused();
+  const farRow = dialog
+    .getByRole('heading', { level: 3, name: WEIGHTS_CHECK_COPY.farHeading })
+    .locator('xpath=..')
+    .getByRole('listitem')
+    .first();
+  const back = dialog.getByRole('button', { name: WEIGHTS_CHECK_COPY.goBack });
+  const startWith = dialog.getByRole('button', { name: WEIGHTS_CHECK_COPY.startWith });
+  await expect(farRow).toBeInViewport({ ratio: 1 });
+  await expect(startWith).toBeInViewport({ ratio: 1 });
+  await expectNoAxeViolations(page, 'the weight check');
+  await expectTapTargets(page, 'the weight check at 320px');
+
+  // The longest the data allows, which no fixture holds, written into the page: a 40-character name
+  // with nowhere to break, a second athlete, a 60-character workout and fifteen weights.
+  await farRow.evaluate((row) => {
+    const lines = row.querySelectorAll('li');
+    const line = lines[lines.length - 1]!;
+    const long = line.cloneNode(true) as HTMLElement;
+    long.textContent = `${'W'.repeat(40)}’s last, 100 kg (220.5 lb) on Dec 22`;
+    line.after(long);
+    row.querySelector('p')!.textContent =
+      `${'Lower '.repeat(10).trim()} · ${'M'.repeat(40)}, 200 lb`;
+    for (let n = 0; n < 14; n++) row.after(row.cloneNode(true));
+  });
+  for (const doubled of [false, true]) {
+    const state = `the weight check at 320px${doubled ? ' with 200% text' : ''}`;
+    if (doubled) await doubleTextNow(page);
+    await expectNoOverflowWithin(dialog, state);
+    // At the top, some of the first far weight shows, whatever the footer's height: at 200% text a
+    // pinned footer covered every one of them while Start stayed in view.
+    await dialog.getByRole('heading', { level: 2 }).focus();
+    await farRow.evaluate((row) => {
+      let scroller = row.parentElement!;
+      while (getComputedStyle(scroller).overflowY !== 'auto') scroller = scroller.parentElement!;
+      scroller.scrollTop = 0;
+    });
+    const seen = await farRow.evaluate((row) => {
+      const box = row.getBoundingClientRect();
+      const at = document.elementFromPoint(box.left + 4, box.top + 12);
+      return !!at && row.contains(at);
+    });
+    expect(seen, `${state}: the first far weight is in view`).toBe(true);
+    // Both buttons can be reached, stacked, each the footer's full width and 44px tall.
+    await startWith.scrollIntoViewIfNeeded();
+    const [b, s] = [(await back.boundingBox())!, (await startWith.boundingBox())!];
+    expect(s.y, `${state}: Start under Go back`).toBeGreaterThanOrEqual(b.y + b.height);
+    for (const box of [b, s]) {
+      expect(box.height, `${state}: 44px`).toBeGreaterThanOrEqual(44);
+      expect(box.x + box.width, `${state}: the footer's padding`).toBe(320 - box.x);
+    }
+    // Last, once the layout has settled, that the sheet is the screen: everything above would also
+    // hold inside a sheet wider than it.
+    const sheet = (await dialog.boundingBox())!;
+    expect([sheet.x, sheet.width], `${state}: the sheet is the screen`).toEqual([0, 320]);
+  }
+});
+
+test('🔴 one point, tapped slowly again and again, never starts the program (chunk 9 plan P9)', async ({
+  page,
+}) => {
+  // Past the double-tap grace, a second tap on Start landed on "Start with these weights".
+  const fixture = 'athlete-weekdays';
+  const view = PREVIEW_PROGRAM_VIEWS[fixture];
+  await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
+  await page.getByRole('button', { name: PUT_ON_COPY.open }).click();
+  const form = page.getByRole('dialog', { name: putOnTitle(view.name) });
+  const adult = view.candidates.find((c) => !c.on)!;
+  await form.getByRole('checkbox', { name: adult.name, exact: true }).check();
+  const monday = view.week[1].map(
+    (slot) => view.workouts.find((w) => w.workoutPublicId === slot.workoutPublicId)!.name,
+  );
+  await form.getByRole('checkbox', { name: dayWorkoutsLabel(1, monday), exact: true }).check();
+  const dialog = page.getByRole('dialog', { name: WEIGHTS_CHECK_COPY.title });
+  const startWith = dialog.getByRole('button', { name: WEIGHTS_CHECK_COPY.startWith });
+  const box = dialog.getByRole('checkbox', { name: WEIGHTS_CHECK_COPY.confirm });
+
+  const opener = (await form
+    .getByRole('button', { name: startLabel(1, view.name), exact: true })
+    .boundingBox())!;
+  const [x, y] = [opener.x + opener.width / 2, opener.y + opener.height / 2];
+  await page.touchscreen.tap(x, y);
+  await expect(dialog).toBeVisible();
+  // The hazard is still there at this size: without the tick, this tap would start the program.
+  const under = await startWith.evaluate(
+    (el, at) => el.contains(document.elementFromPoint(...at)),
+    [x, y] as [number, number],
+  );
+  expect(under, 'Start with these weights is under the tap that opened the list').toBe(true);
+  for (let tap = 0; tap < 3; tap++) {
+    await page.waitForTimeout(SURE_GRACE_MS + 100);
+    await page.touchscreen.tap(x, y);
+  }
+  await expect(dialog).toBeVisible();
+  await expect(startWith).toHaveAttribute('aria-disabled', 'true');
+
+  // Nothing moves on a tick, an untick or a tap on the inactive Start: if it did, one point could
+  // meet the box and then an active Start. Real taps, on the box's words, with the box itself still
+  // below the fold: there the browser's own label tap scrolls it into view. A short screen's footer
+  // scrolls with the list, so Start could arrive under the finger.
+  const words = dialog.getByText(WEIGHTS_CHECK_COPY.confirm, { exact: true });
+  for (const [width, height, doubled] of [
+    [360, 430, false],
+    [360, 780, true],
+  ] as const) {
+    const at = `${width}x${height}${doubled ? ', 200% text' : ''}`;
+    await page.setViewportSize({ width, height });
+    // The sheet's layout changes below 480px of height; `resizeTo` waits for the width alone.
+    await page.waitForFunction((h) => window.visualViewport?.height === h, height);
+    if (doubled) await doubleTextNow(page);
+    const places = async () => [await box.boundingBox(), await startWith.boundingBox()];
+    /** The places once the last resize has stopped moving them. */
+    const settledPlaces = async () => {
+      let last = await places();
+      await expect
+        .poll(async () => {
+          const [was, now] = [JSON.stringify(last), await places()];
+          last = now;
+          return JSON.stringify(now) === was;
+        })
+        .toBe(true);
+      return last;
+    };
+    await settledPlaces();
+    // Scrolls the list until only the top 8px of the box's row show, and answers a point on it.
+    const point = await box.evaluate((el) => {
+      const row = el.closest('label')!;
+      let scroller = row.parentElement!;
+      while (!/auto|scroll/.test(getComputedStyle(scroller).overflowY))
+        scroller = scroller.parentElement!;
+      const { offsetLeft, offsetTop, height: seen } = window.visualViewport!;
+      const bottom = Math.min(scroller.getBoundingClientRect().bottom, offsetTop + seen);
+      scroller.scrollTop += row.getBoundingClientRect().top - (bottom - 8);
+      const { left, top } = row.getBoundingClientRect();
+      // A tap is placed in what is seen; the page under the sheet can be wider than that at 200%.
+      return {
+        x: left + 60 - offsetLeft,
+        y: top + 5 - offsetTop,
+        hidden: el.getBoundingClientRect().top >= bottom,
+      };
+    });
+    expect(point.hidden, `${at}: the box is below the fold, its words are not`).toBe(true);
+    const before = await settledPlaces();
+    for (const checked of [true, false]) {
+      await page.touchscreen.tap(point.x, point.y);
+      await expect(box, at).toBeChecked({ checked });
+      expect(await places(), `${at}, ticked: ${checked}`).toEqual(before);
+    }
+    await words.scrollIntoViewIfNeeded();
+    await startWith.scrollIntoViewIfNeeded();
+    const settled = await settledPlaces();
+    const start = settled[1]!;
+    // Start marks its own click: the slow taps above already brought up "tick the box", and an untick
+    // brings it back, so the message says nothing about whether this tap landed.
+    await startWith.evaluate((el, mark) => {
+      el.addEventListener('click', () => el.setAttribute('data-tapped', mark), { once: true });
+    }, at);
+    await page.touchscreen.tap(start.x + start.width / 2, start.y + start.height / 2);
+    await expect(startWith, `${at}: the tap landed on Start`).toHaveAttribute('data-tapped', at);
+    await expect(
+      dialog.getByRole('status').filter({ hasText: WEIGHTS_CHECK_COPY.tickFirst }),
+    ).toHaveCount(1);
+    expect(await places(), `${at}, a tap on the inactive Start`).toEqual(settled);
+  }
+});
+
 test('all four pages pass axe at desktop width, with the rail', async ({ page }) => {
   const { workout, newWorkout } = await reachWorkouts(page);
   const program = await reachProgram(page);
@@ -605,4 +984,33 @@ test('when two start together, the shared-targets line is in view with Start at 
     await dialog.getByRole('checkbox', { name: athlete, exact: true }).check();
   }
   await expect(dialog.getByText(sameTargetsText(name))).toBeInViewport();
+});
+
+test('opening a label in the week keeps its workout under the thumb when the one above closes', async ({
+  page,
+}) => {
+  const fixture = 'athlete-weekdays';
+  await page.setViewportSize(NARROW_VIEWPORT);
+  await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
+  // An iPhone's Safari has no scroll anchoring to hide the jump, so neither does this.
+  await page.addStyleTag({ content: '* { overflow-anchor: none !important; }' });
+  const week = page.getByRole('region', { name: BUILDER_COPY.week, exact: true });
+  const texts = week.getByRole('button', { name: new RegExp(`^${WEEK_COPY.editLabel}`) });
+  const above = texts.first();
+  const tapped = texts.nth(5);
+  await expect(async () => {
+    await above.click();
+    await expect(above).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
+
+  // Past the double-tap guard: this is a separate tap.
+  await page.waitForTimeout(DOUBLE_TAP_MS);
+  // High on the screen, so focusing the field under it needs no scroll of the browser's own.
+  await tapped.evaluate((node) => window.scrollBy(0, node.getBoundingClientRect().top - 150));
+  const before = (await tapped.boundingBox())!;
+  const point = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
+  await page.mouse.click(point.x, point.y);
+  await expect(above).toHaveAttribute('aria-expanded', 'false');
+  await expect(tapped).toHaveAttribute('aria-expanded', 'true');
+  expect((await tapped.boundingBox())!.y, 'the tapped text stays put').toBeCloseTo(before.y, 0);
 });

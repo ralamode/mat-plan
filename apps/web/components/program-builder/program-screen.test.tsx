@@ -66,6 +66,7 @@ import {
   whichLabel,
 } from './move-copy';
 import { keepAboveBar, ProgramScreen } from './program-screen';
+import { manualFrames } from './test-frames';
 import { MOVE_BACK_WAIT_MS } from './whos-on-it';
 import { newWorkoutPath, PROGRAMS_PATH, workoutPath } from '@/lib/program-routes';
 
@@ -429,11 +430,20 @@ describe('ProgramScreen (FAM-1 8a)', () => {
     const takeOff = vi.fn().mockResolvedValue({ ok: false, reason: PROGRAM_REFUSAL.retry });
     render(<ProgramScreen program={familyProgram} actions={actions({ takeOff })} />);
     const button = screen.getByRole('button', { name: takeOffLabel('Athlete One') });
-    fireEvent.click(button);
-    await waitFor(() => expect(alerts()).toHaveLength(1));
-    fireEvent.click(button);
-    await waitFor(() => expect(alerts()).toEqual([]));
-    await waitFor(() => expect(alerts()).toEqual([takeOffFailedText('Athlete One')]));
+    // By hand: on a busy machine a real frame can land before React renders the clear, and the
+    // cleared line is then never on the page to be seen.
+    const flush = manualFrames();
+    try {
+      for (let time = 1; time <= 2; time++) {
+        await act(async () => void fireEvent.click(button));
+        expect(takeOff).toHaveBeenCalledTimes(time);
+        expect(alerts()).toEqual([]);
+        flush();
+        expect(alerts()).toEqual([takeOffFailedText('Athlete One')]);
+      }
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 
   it('a rename answer that arrives after Cancel is dropped', async () => {

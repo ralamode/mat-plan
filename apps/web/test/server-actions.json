@@ -95,6 +95,18 @@
         ]
       }
     },
+    "apps/web/app/settings/movements/actions.ts": {
+      "imports": [
+        "@/app/p/mutation-entry",
+        "@mat-plan/shared",
+        "@mat-plan/shared/program/writes",
+        "@sentry/nextjs"
+      ],
+      "data": {
+        "@/lib/dal/program/own-items": ["renameOwnItem"],
+        "@/lib/dal/program/revalidate": ["refreshItemNames"]
+      }
+    },
     "apps/web/app/setup-actions.ts": {
       "imports": [
         "@/app/p/mutation-entry",

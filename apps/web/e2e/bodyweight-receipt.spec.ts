@@ -23,6 +23,7 @@ import { noteWhen, sinceWhen } from '../lib/entries/last-time';
 import { LIFE_ACTIVITIES } from '../lib/life/life-activities';
 
 import { expectNoAxeViolations, expectNoOverflowWithin, expectTapTargets } from './a11y-checks';
+import { expectDoubleText, setDoubleText, SMALLEST_VIEWPORT } from './contexts';
 import {
   addAthlete,
   bodyweightSection,
@@ -180,11 +181,9 @@ async function clearFrom(page: Page, value: string): Promise<void> {
  * this is the live page's proof: the action is never called for a held ✓, focus and the live region
  * do what L16 says, and the open note fits the narrowest width at the largest text.
  *
- * **200% text is the browser's own font-size setting**, Chromium's `Page.setFontSizes` over CDP
- * (standard 32), as the 3a plan says: a root `font-size` override leaves media queries at 16px, so
- * the form's `max-width: 20rem` wrap would never be reached the way a person's setting reaches it.
- * The test asserts the root is 32px before measuring, so a setting that silently failed to apply
- * cannot pass as a fit. Chromium only: the suite's only browser.
+ * **200% text is the browser's own font-size setting**, as the 3a plan says, so the form's
+ * `max-width: 20rem` wrap is reached the way a person's setting reaches it (`contexts.ts`,
+ * `setDoubleText`).
  *
  * On an athlete it creates, as the test above: the reference must be the one weigh-in it logged.
  * Once saved, L12's change line (L2-1) is measured at the same width and text size. Then L2-3: the
@@ -671,23 +670,13 @@ async function expectChangeLineFits(page: Page, size: string, change: ChangeEdit
 }
 
 /**
- * Load `route` at 320px with the browser's own text setting at 200% (the file's far-note test says
- * why it is the CDP setting and not a root `font-size`), and assert both took, so a setting that
- * silently failed to apply cannot pass as a fit.
+ * Load `route` at 320px with the browser's own text setting at 200%, and assert the setting took.
  */
 async function openAtDoubleText(page: Page, route: string): Promise<void> {
   await page.setViewportSize(SMALLEST_VIEWPORT);
-  const cdp = await page.context().newCDPSession(page);
-  await cdp.send('Page.setFontSizes', { fontSizes: { standard: 2 * BROWSER_TEXT_PX } });
+  await setDoubleText(page);
   await page.goto(route, { waitUntil: 'networkidle' });
-  expect(
-    await page.evaluate(() => getComputedStyle(document.documentElement).fontSize),
-    'the browser text setting is at 200%',
-  ).toBe(`${2 * BROWSER_TEXT_PX}px`);
-  expect(
-    await page.evaluate(() => matchMedia('(max-width: 20rem)').matches),
-    "the form's narrow layout sees the setting",
-  ).toBe(true);
+  await expectDoubleText(page);
 }
 
 /** L16: nothing in `section` spills past its box or the screen's right edge. */
@@ -720,10 +709,6 @@ async function expectSectionFits(page: Page, section: Locator, label: string): P
   expect(spills, `${label}: past the right edge`).toEqual([]);
 }
 
-/** The narrowest width L16 measures (the spec's 320px; the app's contract is 360). */
-const SMALLEST_VIEWPORT = { width: 320, height: 780 };
-/** The browser's default text size, which 200% doubles. */
-const BROWSER_TEXT_PX = 16;
 /**
  * Where the unlogged weigh-in row's controls land once it wraps at large text: the ✓ always on a
  * line below the field, and the unit select either beside the field or beneath it with the ✓. A

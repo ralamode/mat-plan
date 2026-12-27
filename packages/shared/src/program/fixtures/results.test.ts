@@ -4,9 +4,11 @@ import type { z } from 'zod';
 import { rowResultSchema } from '../day-shapes';
 import {
   changeDaysResultSchema,
+  checkProgramWeightSchema,
   copyStarterResultSchema,
   extraResultSchema,
   moveWorkoutResultSchema,
+  putOnResultSchema,
   saveWorkoutResultSchema,
   setupResultSchema,
 } from '../writes';
@@ -15,6 +17,8 @@ import {
   COPY_STARTER_RESULTS,
   EXTRA_RESULTS,
   MOVE_WORKOUT_RESULTS,
+  PUT_ON_RESULTS,
+  RESTORE_CHECK_WEIGHTS,
   ROW_RESULTS,
   SAVE_WORKOUT_RESULTS,
   SETUP_RESULTS,
@@ -32,6 +36,8 @@ const RESULTS: ReadonlyArray<[string, Record<string, unknown>, z.ZodType]> = [
   ['CHANGE_DAYS_RESULTS', CHANGE_DAYS_RESULTS, changeDaysResultSchema],
   ['ROW_RESULTS', ROW_RESULTS, rowResultSchema],
   ['SAVE_WORKOUT_RESULTS', SAVE_WORKOUT_RESULTS, saveWorkoutResultSchema],
+  ['PUT_ON_RESULTS', PUT_ON_RESULTS, putOnResultSchema],
+  ['RESTORE_CHECK_WEIGHTS', { ...RESTORE_CHECK_WEIGHTS }, checkProgramWeightSchema],
 ];
 
 describe('every named result parses by its schema', () => {
@@ -41,6 +47,10 @@ describe('every named result parses by its schema', () => {
     ),
   )('%s', (_name, value, schema) => {
     expect(schema.parse(value)).toEqual(value);
+  });
+
+  it('names at least one value in every group', () => {
+    expect(RESULTS.filter(([, values]) => Object.keys(values).length === 0)).toEqual([]);
   });
 
   it('is frozen all the way down', () => {
