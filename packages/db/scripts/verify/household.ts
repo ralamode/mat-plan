@@ -43,7 +43,8 @@ async function group(tx: VerifyTx, name: string) {
     .insert(schema.households)
     .values({ publicId: newId(), name, createdAt: LONG_AGO, updatedAt: LONG_AGO })
     .returning({ id: schema.households.id });
-  return { id: row!.id, owner: asOwner(householdScopeForScript(row!.id), 'GROUP-1') };
+  const GROUP_SCOPE = householdScopeForScript(row!.id);
+  return { id: row!.id, owner: asOwner(GROUP_SCOPE, 'GROUP-1') };
 }
 
 /** Everything a rename may change, with `ctid`, which moves on any write. */
