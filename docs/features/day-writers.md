@@ -358,7 +358,8 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
       household erasure's `LOCK_ORDER`: one more route to the `40P01` that erasure already accepts
       (one side aborts; an aborted erasure re-runs from its dry run). The row writers set no
       `lock_timeout`, so a ✓ waits as long as the rename holds the row. A replay waits the same way
-      behind whatever holds its entry: a Change, an un-tick, a new ✓, a Clear day, a rename, an erasure.
+      behind whatever holds its entry: a Change, an un-tick or re-tick, a new ✓, a Clear day or its
+      Restore, a rename, an erasure.
     - **A new writer of `movement_name`** (the planned extras writer, if an extra's entry carries the
       name) takes the same lock before its entry lock, and joins the proof:
       `verifyLogLocksTheMovement` fails when any file under `writers/` but `log-row.ts` names
