@@ -517,7 +517,8 @@ describe('where the page rests after a Keep', () => {
   });
 
   it('a key has no height on screen: the next note with its heading, and no more', async () => {
-    // Heading and note are one box here (280 to 324), clear of the bar's 272: down by 324 − 272.
+    // Heading, note and bar are one box (280 to 324): the note's foot is past the bar's top less
+    // 8 (272), so down by 324 − 272.
     expect(await keepAt({ detail: 0, clientY: 300 })).toEqual([[0, 52]]);
   });
 

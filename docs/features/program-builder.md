@@ -196,7 +196,8 @@ flowchart LR
     grid is under 16rem, which only enlarged text or page zoom reaches (two to a row cut "22.5" at
     320px with 200% text; `workout-editor-fields.a11y.spec.ts` holds it, and that a link moves no
     field sideways). One to a row, each refusal sits under its own field; two or four to a row,
-    the refusals come after every field, as before. They are grid children placed by CSS `order`,
+    the refusals come after every field, as before. The dropped line comes before the refusals
+    there, and after Unit's refusal one to a row. They are grid children placed by CSS `order`,
     never focusable, so the Tab order is the same at every width. The far-weight notes stay after
     the grid at every width: under Weight they would split the weight from its unit at 200% text,
     and they take focus, so moving them by `order` would put the Tab order out of step with what
