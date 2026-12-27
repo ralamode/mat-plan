@@ -744,7 +744,7 @@ export function AddAthleteForm({
             {restoreState.error &&
             !restoring &&
             restoreAttemptedFor === duplicate.match.publicId ? (
-              <p role="alert" className="text-destructive text-sm">
+              <p role="alert" className={`${NAME_WRAP_CLASS} text-destructive text-sm`}>
                 {restoreLimited
                   ? ATHLETE_FORM_COPY.restoreLimited(duplicate.match.name)
                   : ATHLETE_FORM_COPY.restoreFailed(duplicate.match.name)}
