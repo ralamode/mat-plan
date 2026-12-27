@@ -1160,7 +1160,9 @@ describe('AddAthleteForm — an answer that arrives before hydration (td-unhydra
       const c = inContainer(container);
       c.nameField().focus();
       arrived.expectOnlyJsdomAutofocusMismatch(await arrived.hydrate(container, ui()));
-      expect(c.region().textContent).toBe('Still archived. Check the message above the form.');
+      expect(c.region().textContent).toBe(
+        `${first.name} is still archived. Check the message above the form.`,
+      );
       expect(within(container).getByRole('group', { name: said })).toBeTruthy();
     });
 
@@ -1182,6 +1184,50 @@ describe('AddAthleteForm — an answer that arrives before hydration (td-unhydra
       await act(async () => add.resolve(kindError));
       expect(link().getAttribute('href')).toBe(href);
       expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.notAddedTapAgain);
+    });
+
+    /** Add answered with an archived match while the block is up. */
+    const thenMatched = async (publicId: string, name: string) => {
+      const { container } = arriveWith(null, asked);
+      const c = inContainer(container);
+      arrived.expectOnlyJsdomAutofocusMismatch(await arrived.hydrate(container, ui()));
+      fireEvent.change(c.nameField(), { target: { value: name } });
+      vi.mocked(addAthleteAction).mockResolvedValueOnce(
+        answer({
+          duplicate: {
+            match: { publicId, name, kind: PROFILE_KIND.kid, archived: true },
+            atCap: false,
+            folded: foldName(name),
+          },
+        }),
+      );
+      await act(async () => {
+        fireEvent.submit(c.nameField().form!);
+      });
+      return within(container);
+    };
+
+    it('the same athlete added: the warning says who matched, not the block’s words again', async () => {
+      const page = await thenMatched(first.profilePublicId, first.name);
+      expect(page.getAllByRole('group', { name: said })).toHaveLength(1);
+      const warning = page.getByRole('group', {
+        name: ATHLETE_FORM_COPY.duplicateArchived(first.name, PROFILE_KIND_LABELS.kid),
+      });
+      expect(warning.querySelector('a')!.getAttribute('href')).toBe(href);
+      expect(page.queryByRole('button', { name: /^Restore/ })).toBeNull();
+    });
+
+    it('another athlete’s Restore: the block goes at that tap, not when it is answered', async () => {
+      const page = await thenMatched('p-other', 'Bea');
+      expect(page.getByRole('group', { name: said })).toBeTruthy();
+      const restore = deferred<ActionState>();
+      vi.mocked(restoreAthleteAction).mockReturnValueOnce(restore.promise);
+      await act(async () => {
+        fireEvent.click(page.getByRole('button', { name: ATHLETE_FORM_COPY.restoreMatch('Bea') }));
+      });
+      expect(page.queryByRole('group', { name: said })).toBeNull();
+      await act(async () => restore.resolve(answer({ error: NOPE })));
+      expect(page.queryByRole('group', { name: said })).toBeNull();
     });
   });
 

@@ -911,4 +911,17 @@ Neither found a restore sent without the check, Undo apart, which never asks.
 | correctness · 3 | Three focus and grace branches could go with every test green                   | folded (P2)  | a test for each                         |
 | NITs            | A one-tap restore took focus after a long wait; a test's name promised a retry  | folded (NIT) | said instead; the test retries          |
 
-Tech-debt: filed 5 (item 3's ruling; a workout copied into a program in use; the three above) · folded 81 · repeated 0.
+### P10 meets #1306 on "Add an athlete" (2026-12-27)
+
+#1306 locks the form while a Restore is sent, and drops a failed Restore's message at the next tap on
+Add. An answer with weights to check unlocks the form; its message stays, for the link. `ux-reviewer`
+and `correctness-reviewer` (opus) read the merge: `P0 0 · P1 0 · P2 3 · NIT 3`.
+
+| Lens · # | Finding (short)                                                                 | Verdict      | Where                                         |
+| -------- | ------------------------------------------------------------------------------- | ------------ | --------------------------------------------- |
+| ux · 1   | Adding the same name again showed the same sentence twice, not who matched      | folded (P2)  | the warning keeps its words under the message |
+| ux · 2   | The status line didn't say who is still archived                                | folded (P2)  | it names them                                 |
+| ux · 3   | The message went when another Restore was answered, moving the form under a tap | folded (P2)  | it goes at the tap on that Restore            |
+| NITs     | Two comments overstated; a test's failure spreads to two others                 | folded (NIT) | the comments; the test kept, as #1306's do    |
+
+Tech-debt: filed 5 (item 3's ruling; a workout copied into a program in use; the three above) · folded 87 · repeated 0.

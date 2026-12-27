@@ -197,7 +197,8 @@ export function AddAthleteForm({
     </a>
   ) : null;
   /**
-   * The name is locked and every submit disabled from the tap on Restore until the page changes.
+   * The name is locked and every submit disabled from the tap on Restore until it answers, and after
+   * a success until the page changes.
    * 🔴 **Editing the name would unmount the callout and lose the answer**, and bring Add back: an Add
    * tapped then waits behind the Restore and still adds a second athlete when it succeeds. `ok` too:
    * the athlete's page is still loading when `restorePending` ends.
@@ -208,13 +209,15 @@ export function AddAthleteForm({
    * the block's height, and that must follow the parent's own tap, not land under a later one. A page
    * a Restore answered has the add form at its initial state.
    *
-   * ⚠️ With weights to check, only the LINE goes. The block stays: its link is the only way from here to
-   * the check, and the line would otherwise hide "Not added." in the region they share.
+   * ⚠️ With weights to check, only the LINE goes at that tap: it would hide "Not added." in the region
+   * they share. The block stays, for its link to the check, until another athlete's Restore is tapped.
    */
   const addUntried = state === INITIAL_ACTION_STATE && !pending;
   const restoreArrival = useArrivalFocus(
     restoreState,
-    toCheck ? RESTORE_CHECK_COPY.checkMessage : ATHLETE_FORM_COPY.notRestoredCheckMessage,
+    toCheck
+      ? RESTORE_CHECK_COPY.checkMessage(toCheck.name)
+      : ATHLETE_FORM_COPY.notRestoredCheckMessage,
     addUntried,
   );
   const { firstState: firstRestoreAnswer, settle: settleRestoreArrival } = restoreArrival;
@@ -230,7 +233,9 @@ export function AddAthleteForm({
       ? restoreState.savedId
       : null;
   const restoreFailedOnArrival =
-    restoreArrival.autoFocus && !restoreState.ok && (addUntried || toCheck !== null);
+    restoreArrival.autoFocus &&
+    !restoreState.ok &&
+    (addUntried || (toCheck !== null && !restorePending));
   /** Only this reason is shown: the action's other refusal, "No athlete found to save.", is not about a Restore. */
   const restoreLimited = restoreState.error === RATE_LIMITED;
 
@@ -471,7 +476,7 @@ export function AddAthleteForm({
         restoreArrival.line ||
         (nothingShown ? ATHLETE_FORM_COPY.notAddedTapAgain : '')
       }
-      className="min-h-5 text-sm"
+      className={`${NAME_WRAP_CLASS} min-h-5 text-sm`}
     />
   );
 
@@ -688,9 +693,10 @@ export function AddAthleteForm({
             messageId={duplicateMessageId}
             message={
               <>
-                {/* The news replaces the warning's first sentence; why a choice is wrong or missing stays. */}
+                {/* The news replaces the warning's first sentence, unless the block above already
+                  says it; why a choice is wrong or missing stays. */}
                 <span className={NAME_WRAP_CLASS}>
-                  {matchNeedsCheck
+                  {matchNeedsCheck && !restoreFailedOnArrival
                     ? stillArchived
                     : duplicate.match.archived
                       ? ATHLETE_FORM_COPY.duplicateArchived(duplicate.match.name, matchKindLabel)
