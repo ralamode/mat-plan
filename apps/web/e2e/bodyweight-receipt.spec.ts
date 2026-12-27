@@ -13,6 +13,7 @@ import {
   AMEND_COPY,
   athleteRoutinePath,
   BODYWEIGHT_COPY,
+  changeLabel,
   LAST_TIME_PREFIX,
   MIN_TAP_TARGET_PX,
   PRACTICE_COPY,
@@ -23,7 +24,7 @@ import { noteWhen, sinceWhen } from '../lib/entries/last-time';
 import { LIFE_ACTIVITIES } from '../lib/life/life-activities';
 
 import { expectNoAxeViolations, expectNoOverflowWithin, expectTapTargets } from './a11y-checks';
-import { expectDoubleText, setDoubleText, SMALLEST_VIEWPORT } from './contexts';
+import { expectDoubleText, setDoubleText, setTextSize, SMALLEST_VIEWPORT } from './contexts';
 import {
   addAthlete,
   bodyweightSection,
@@ -191,8 +192,7 @@ async function clearFrom(page: Page, value: string): Promise<void> {
  * Once saved, L12's change line (L2-1) is measured at the same width and text size. Then L2-3: the
  * same note on Change, fitting inside the logged row's editor, and a fix back to a near weight stored
  * at once (the reference is the weigh-in before the day, never the row being changed). Each field's
- * width is checked with `WIDEST_WEIGHT` typed in it, not with the shorter weights the flow saves;
- * Change's editor at 320px with `WIDEST_WEIGHT_TWO_PLACES`, which says why.
+ * width is checked with `WIDEST_WEIGHT` typed in it, not with the shorter weights the flow saves.
  */
 test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   page,
@@ -335,14 +335,9 @@ test('a far weigh-in asks first, and its note fits 320px at 200% text', async ({
   const amendTick = section.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel, exact: true });
   const FARTHER = '90';
   await changeWeight(page, FAR).click();
-  // The editor's field is narrower than the first log's. At 320px it holds every weight to two
-  // places, not WIDEST_WEIGHT (`WIDEST_WEIGHT_TWO_PLACES` says why); 390px below types the widest.
-  await editor.fill(WIDEST_WEIGHT_TWO_PLACES);
-  await expectChangeLineFits(
-    page,
-    `320px, 200% text, ${WIDEST_WEIGHT_TWO_PLACES} typed`,
-    weighInChange(page),
-  );
+  // The editor's field is narrower than the first log's, and holds the widest weight all the same.
+  await editor.fill(WIDEST_WEIGHT);
+  await expectChangeLineFits(page, `320px, 200% text, ${WIDEST_WEIGHT} typed`, weighInChange(page));
   await editor.fill(FARTHER);
   await amendTick.click();
   const changeNote = section.getByRole('group', {
@@ -519,7 +514,7 @@ test('a second ✓ inside the grace saves nothing, and a ✓ after it saves, on 
 });
 
 /**
- * **The practice row's Change at 320px and 390px with 200% text** (BETA1-G1 3a L16, R7c). Change is
+ * **The practice row's Change at 320px, 390px and 430px with 200% text** (BETA1-G1 3a L16, R7c). Change is
  * the weigh-in's shared editor (`single-value-amend.tsx`), so its `narrow:` line is the same one the
  * test above holds; but practice's unit (`min`) is wider than `lb` and its row sits in the Life
  * section, so that measurement does not cover it. Change is opened, then given the largest legal
@@ -529,7 +524,9 @@ test('a second ✓ inside the grace saves nothing, and a ✓ after it saves, on 
  * On an athlete it creates, as the tests above. A new athlete's routine is strength only
  * (`NEUTRAL_DEFAULT_KEYS`), so it adds Wrestling practice first, or the page has no Life section.
  */
-test("the practice row's Change fits 320px and 390px at 200% text", async ({ page }, testInfo) => {
+test("the practice row's Change fits 320px, 390px and 430px at 200% text", async ({
+  page,
+}, testInfo) => {
   test.setTimeout(90_000);
   const route = await addKid(page, 'PRACTICE-320', testInfo);
   const athleteId = route.split('/')[2]!;
@@ -556,11 +553,66 @@ test("the practice row's Change fits 320px and 390px at 200% text", async ({ pag
   await expectNoAxeViolations(page, "practice's Change at 320px, 200% text");
   await page.setViewportSize({ width: 390, height: SMALLEST_VIEWPORT.height });
   await expectChangeLineFits(page, '390px, 200% text', change);
+  // A large phone: the ✓ ✕ once came back to the field's line here and left it ~3px for the number.
+  await page.setViewportSize({ width: 430, height: SMALLEST_VIEWPORT.height });
+  await expectChangeLineFits(page, '430px, 200% text', change);
 
   // The ✕ the layout keeps outermost works at this size: nothing saved, focus back on Change.
   await change.cancel.click();
   await expect(change.field).toHaveCount(0);
   await expect(practiceChange(page)).toBeFocused();
+});
+
+/**
+ * **Change holds the widest weight up to 200% text, on phones from 320px** (`single-value-amend.tsx`).
+ * In kg, the wider unit, so the field has the least room. The ✓ ✕ either sit beneath the field or
+ * leave it room on its own line, never in between: at 412 and 430px with 200% text they once shared
+ * the line and left the number 4 to 22px. 150% is where the minimum width is tightest, and 260px is
+ * a 390px phone zoomed to 150%. 393px sits just under the width
+ * where the ✓ ✕ come back to the line at 150%, so a smaller minimum clips there first.
+ */
+test('Change holds the widest weight in kg at up to 200% text on every phone width', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90_000);
+  await addKid(page, 'KG-WIDTHS', testInfo);
+  const section = bodyweightSection(page);
+  await section.getByLabel(BODYWEIGHT_COPY.unitLabel, { exact: true }).selectOption(OTHER_UNIT);
+  await section.getByLabel(BODYWEIGHT_COPY.weightLabel, { exact: true }).fill('70');
+  await section.getByRole('button', { name: BODYWEIGHT_COPY.logLabel, exact: true }).click();
+  await section
+    .getByRole('button', {
+      name: changeLabel(BODYWEIGHT_COPY.changeSubject, formatValueUnit(70, OTHER_UNIT)),
+      exact: true,
+    })
+    .click({ timeout: 15_000 });
+  const change: ChangeEditor = {
+    ...weighInChange(page),
+    name: 'Change in kg',
+    field: section.getByLabel(AMEND_COPY.valueLabel(OTHER_UNIT), { exact: true }),
+  };
+  await change.field.fill(WIDEST_WEIGHT_KG);
+  for (const { text, width, line } of [
+    { text: 100, width: 260, line: 'beneath' },
+    { text: 100, width: 320, line: 'shared' },
+    { text: 150, width: 390, line: 'beneath' },
+    { text: 150, width: 393, line: 'beneath' },
+    { text: 150, width: 430, line: 'shared' },
+    { text: 200, width: 320, line: 'beneath' },
+    { text: 200, width: 390, line: 'beneath' },
+    { text: 200, width: 412, line: 'beneath' },
+    { text: 200, width: 430, line: 'beneath' },
+    { text: 200, width: 540, line: 'shared' },
+  ] as const) {
+    const px = (text / 100) * 16;
+    await setTextSize(page, px);
+    await page.setViewportSize({ width, height: SMALLEST_VIEWPORT.height });
+    await expect(page.locator('html'), `the text setting is at ${text}%`).toHaveCSS(
+      'font-size',
+      `${px}px`,
+    );
+    await expectChangeLineFits(page, `${width}px, ${text}% text`, change, line);
+  }
 });
 
 /**
@@ -620,10 +672,16 @@ function weighInChange(page: Page): ChangeEditor {
 
 /**
  * Change's field line at `narrow:` (BETA1-G1 3a R7c, `single-value-amend.tsx`): nothing spills, the
- * typed number fits its field, the unit stays beside the number, and the ✓ ✕ wrap beneath it with
- * the ✕ at the outer edge, so a thumb that misses the edge cancels rather than saves.
+ * typed number fits its field, the unit stays beside the number, and the ✓ ✕ wrap beneath it (or,
+ * with `shared`, sit on its line) with the ✕ at the outer edge, so a thumb that misses the edge
+ * cancels rather than saves.
  */
-async function expectChangeLineFits(page: Page, size: string, change: ChangeEditor): Promise<void> {
+async function expectChangeLineFits(
+  page: Page,
+  size: string,
+  change: ChangeEditor,
+  line: 'beneath' | 'shared' = 'beneath',
+): Promise<void> {
   await expectSectionFits(page, change.section, `${change.name} at ${size}`);
   expect(
     await change.field.evaluate((el: HTMLInputElement) => el.scrollWidth <= el.clientWidth),
@@ -642,9 +700,16 @@ async function expectChangeLineFits(page: Page, size: string, change: ChangeEdit
     Math.abs(middle(field) - middle(unit)),
     `${size}: the unit sits beside the number`,
   ).toBeLessThanOrEqual(2);
-  expect(tick.y, `${size}: the ✓ wraps beneath the field`).toBeGreaterThanOrEqual(
-    field.y + field.height,
-  );
+  if (line === 'shared') {
+    expect(
+      Math.abs(middle(field) - middle(tick)),
+      `${size}: the ✓ is on the field's line`,
+    ).toBeLessThanOrEqual(2);
+  } else {
+    expect(tick.y, `${size}: the ✓ wraps beneath the field`).toBeGreaterThanOrEqual(
+      field.y + field.height,
+    );
+  }
   expect(cancel.x, `${size}: the ✕ is outermost`).toBeGreaterThan(tick.x);
   expect(
     cancel.x + cancel.width,
@@ -734,16 +799,10 @@ async function expectWeighInWrap(
  * allows and nobody types, no weight is wider.
  */
 const WIDEST_WEIGHT = `${BODYWEIGHT_BOUNDS[DEFAULT_BODYWEIGHT_UNIT].max}.${'0'.repeat(QUANTITY_DECIMALS)}`;
-/**
- * The widest weight to two places, `500.00`: what Change's editor is held to at 320px with 200% text.
- * There its field has 129px of text room and `500.000` needs 133. The fix is a per-caller minimum
- * width on the shared editor (`single-value-amend.tsx`, whose line wraps the ✓ ✕ at 390px by ~9px),
- * which the contract owner holds as a sheet row: "Change's editor hides the last digit of a
- * three-decimal weight at 320px with 200% text" (board `lane/day-page-2/widest-weight-narrow`).
- */
-const WIDEST_WEIGHT_TWO_PLACES = `${BODYWEIGHT_BOUNDS[DEFAULT_BODYWEIGHT_UNIT].max}.00`;
-/** The unit a weigh-in is not logged in by default, which "Did you mean kg?" names. */
+/** The unit a weigh-in is not logged in by default (kg), which "Did you mean kg?" names. */
 const OTHER_UNIT = BODYWEIGHT_UNITS.find((u) => u !== DEFAULT_BODYWEIGHT_UNIT)!;
+/** The same in kg: the most hundreds its bound allows, then `0`, the widest digit, so `200.000`. */
+const WIDEST_WEIGHT_KG = `${Math.floor(BODYWEIGHT_BOUNDS[OTHER_UNIT].max / 100) * 100}.${'0'.repeat(QUANTITY_DECIMALS)}`;
 
 /**
  * Add a kid athlete named for the test and the attempt, and return its day page's path. A retry

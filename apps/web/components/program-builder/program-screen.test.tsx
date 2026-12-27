@@ -786,7 +786,7 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     name: ONE.name,
     workout: 'Conditioning',
     to: 'today',
-    on: 'tomorrow',
+    kept: 'set for tomorrow',
   } as const;
   it.each([
     ['limit_reached', MOVE_BACK_REFUSAL_COPY.limit_reached(refusalContext), false],
@@ -851,7 +851,7 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
           name: TWO.name,
           workout: 'Heavy B',
           to: 'tomorrow',
-          on: 'today',
+          kept: 'set for today',
           home: false,
         }).line,
       ),
