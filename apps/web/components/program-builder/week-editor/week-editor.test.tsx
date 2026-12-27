@@ -755,6 +755,55 @@ describe('the week editor (FAM-1 10)', () => {
     expect(suggestion('Morning').classList).not.toContain('inset-ring-1');
   });
 
+  describe('tapping the workout’s text again while its label is open', () => {
+    const text = () =>
+      within(day(6)).getAllByRole('button', { name: new RegExp(`^${WEEK_COPY.editLabel}`) })[1]!;
+    const field = () => within(day(6)).getByLabelText<HTMLInputElement>(/^Label/);
+    const selection = () => [field().selectionStart, field().selectionEnd];
+
+    it('keeps what was typed, and the cursor where it was, on every later tap', () => {
+      const { all } = page();
+      const clock = tapClock();
+      clock.tap(text());
+      fireEvent.change(field(), { target: { value: 'Dawn' } });
+      // Two taps, each a new one: the third must not select the text, or the next key replaces it.
+      for (let i = 0; i < 2; i++) {
+        text().focus();
+        clock.tap(text());
+        expect(field().value).toBe('Dawn');
+        expect(document.activeElement).toBe(field());
+        expect(selection()).toEqual([4, 4]);
+      }
+      expect(all.saveWeek).not.toHaveBeenCalled();
+    });
+
+    it('keeps a refusal on the field, as it is about the text still there', () => {
+      const { all } = page();
+      const clock = tapClock();
+      const long = 'x'.repeat(SLOT_LABEL_MAX + 1);
+      clock.tap(text());
+      fireEvent.change(field(), { target: { value: long } });
+      clock.tap(within(day(6)).getByRole('button', { name: BUILDER_COPY.save }));
+      expect(alerts()).toContain(WEEK_COPY.labelInvalid);
+      clock.tap(text());
+      expect(field().value).toBe(long);
+      expect(alerts()).toContain(WEEK_COPY.labelInvalid);
+      expect(all.saveWeek).not.toHaveBeenCalled();
+    });
+
+    it('still selects the label when nothing was typed, as it did when it opened', () => {
+      page();
+      const clock = tapClock();
+      clock.tap(text());
+      expect(selection()).toEqual([0, 'After lunch'.length]);
+      field().setSelectionRange(2, 2);
+      text().focus();
+      clock.tap(text());
+      expect(field().value).toBe('After lunch');
+      expect(selection()).toEqual([0, 'After lunch'.length]);
+    });
+  });
+
   it('Escape closes the label editor; an unchanged label sends nothing', () => {
     const { all } = page();
     const text = () =>
