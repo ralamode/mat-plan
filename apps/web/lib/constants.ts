@@ -227,6 +227,14 @@ export const NAME_WRAP_CLASS = 'min-w-0 wrap-anywhere';
 export const CHOICE_BUTTON_CLASS =
   'h-auto w-full min-w-0 py-2.5 text-left text-base whitespace-normal';
 
+/**
+ * A native checkbox or radio at 24px, in the text's colour: group setup's 13+ statement
+ * (`setup-screen.tsx`) and the exercise filters (`movement-filter-panel.tsx`). ⚠️ Each hint under
+ * one of these boxes is indented `ml-9`, which is this `size-6` (24px) plus its label's `gap-3`
+ * (12px): a change to the size here is a change to those hints' `ml-9` too.
+ */
+export const CHOICE_INPUT_CLASS = 'size-6 shrink-0 accent-current';
+
 /** The public source repository: `owner/name`, as the GitHub API wants it (screenshot publishing). */
 export const GITHUB_REPO = 'ralamode/mat-plan';
 /** …and as a page, linked from the landing. */

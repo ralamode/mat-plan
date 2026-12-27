@@ -15,6 +15,7 @@ import {
 import { useId, useState, type ReactNode, type RefObject } from 'react';
 
 import { Button } from '@/components/ui/button';
+import { CHOICE_INPUT_CLASS } from '@/lib/constants';
 import { MOVEMENT_PICKER_COPY as COPY } from '@/lib/movements/movement-picker-copy';
 import { cn } from '@/lib/utils';
 
@@ -286,7 +287,7 @@ function Choice({
           onChange={(e) => {
             if (!inert) onChange(e.target.checked);
           }}
-          className="size-6 shrink-0 accent-current"
+          className={CHOICE_INPUT_CLASS}
         />
         <span className="min-w-0 flex-1 wrap-anywhere">{label}</span>
         <span aria-hidden className="text-muted-foreground tabular-nums">

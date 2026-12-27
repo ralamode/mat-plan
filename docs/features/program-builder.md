@@ -338,7 +338,9 @@ flowchart LR
     - **Opening a label closes the one that was open**, so the tapped text is held under the thumb
       (`holdUnderThumb`). The tap is also recorded, on its own time, because a phone's keyboard can
       move the page later: ✕, Undo, ↑ ↓ and another label ignore its second tap. "+ Add" answers it,
-      and the same text keeps its field focused. Focusing the field can scroll
+      and the same text keeps its field focused. Once the field has changed (`touched`), a tap on its
+      own text keeps what was typed, its refusal and the cursor; untouched, it selects the label, as
+      on opening. Focusing the field can scroll
       the page, so the label's own suggestions, Save and Cancel ignore it too, until the field changes.
     - **The suggested label that is chosen has a 2px edge and a fill** (`CHOSEN_CLASS`), an underline
       under forced colours; never the filled button's look, which is Save's.
@@ -383,7 +385,8 @@ flowchart LR
       to the first day that can be picked (the first day when all are full), and on To or a day it
       does nothing, because browsers submit a form from those too. One
       `clientId` per opening, reused on a retry. "Put them on it
-      instead" shows only when `putOn` is wired and the copy goes elsewhere.
+      instead" shows only when `putOn` is wired and the copy goes elsewhere, and wraps a long
+      program name (`NAME_WRAP_CLASS`; `copy-dialog.test.tsx` holds both).
     - **Put on lists every candidate**: someone on it is ticked and inactive ("on it"); someone taken
       off shows their last day and can be ticked, which undoes the Take off (C15); the rest say what
       they keep, stacked under the name. **Starting** is two
