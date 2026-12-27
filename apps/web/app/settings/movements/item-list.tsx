@@ -75,6 +75,8 @@ type Undo = {
   to: string;
   /** An Undo's answer was lost, so the name on the card may already be the old one. */
   unknown?: boolean;
+  /** This Undo was sent and not done (`retry`, or no answer), so its line says to try it again. */
+  tried?: boolean;
 };
 /** The line above the list: with Undo, or a refusal that takes the focus itself. */
 type Line = { text: string; undo: Undo | null; takesFocus: boolean };
@@ -281,8 +283,8 @@ export function ItemList({
           },
       );
     if (!result) {
-      // The alert by Save says what to do now; an older "Try Undo again" would point at a dead Undo.
-      setLine((l) => (l?.undo?.unknown ? null : l));
+      // The alert by Save says what to do now; an older "try again" would point at a dead Undo.
+      setLine((l) => (l?.undo?.tried ? null : l));
       return fail(RENAME_COPY.lost, true);
     }
     if (result.ok) {
@@ -346,7 +348,11 @@ export function ItemList({
       const text = result ? RENAME_COPY.undoRetry : RENAME_COPY.undoLost;
       return closeTo(
         { target: UNDO_FOCUS, say: text },
-        { text, undo: { id, from, to, unknown: unknown || !result }, takesFocus: false },
+        {
+          text,
+          undo: { id, from, to, unknown: unknown || !result, tried: true },
+          takesFocus: false,
+        },
       );
     }
     if (result.reason === MOVEMENT_RENAME_REFUSAL.stale) {
