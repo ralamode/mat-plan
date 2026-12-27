@@ -568,12 +568,19 @@ const LP_Q = 'packages/db/src/queries/program/';
  */
 const DB_IMPORTERS: Record<string, Record<string, string>> = {
   // The operator Admit screen, PR 1: the admit core, published for PR 3 and imported by no app file.
-  'packages/db/src/admit/clerk-port.ts': { [DB_INDEX]: 're-export' },
-  'packages/db/src/admit/core.ts': {
-    'packages/db/src/admit/core.test.ts': 'static',
+  'packages/db/src/admit/clerk-port.ts': {
+    'packages/db/src/admit/lock.test.ts': 'static',
     [DB_INDEX]: 're-export',
   },
-  'packages/db/src/admit/lock.ts': { [DB_INDEX]: 're-export' },
+  'packages/db/src/admit/core.ts': {
+    'packages/db/src/admit/core.test.ts': 'static',
+    'packages/db/src/admit/lock.test.ts': 'static',
+    [DB_INDEX]: 're-export',
+  },
+  'packages/db/src/admit/lock.ts': {
+    'packages/db/src/admit/lock.test.ts': 'static',
+    [DB_INDEX]: 're-export',
+  },
   // resolveDayPlan, through the day queries' barrel.
   'packages/db/src/queries/day/day-plan.ts': {
     'packages/db/src/queries/day/index.ts': 're-export',

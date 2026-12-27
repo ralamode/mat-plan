@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 
 import { FakeClerk } from '../../scripts/corrections/fake-clerk';
 import type { Database } from '../client';
-import { clerkInvitationsPortOver, type ClerkBackendClient } from './clerk-port';
+import { clerkInvitationsPortOver, guardedPort, type ClerkBackendClient } from './clerk-port';
 import { admitAddress } from './core';
 import { ADMIT_DEADLINE_MS, boundedPort, withAdmitLockTx } from './lock';
 
@@ -109,7 +109,7 @@ describe('a listing asks before each of its requests', () => {
         },
       },
     } as unknown as ClerkBackendClient);
-    const port = boundedPort(real, {
+    const port = boundedPort(guardedPort(real), {
       takenAt: 0,
       now: () => at,
       limits: ADMIT_DEADLINE_MS,
