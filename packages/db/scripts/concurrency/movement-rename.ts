@@ -46,7 +46,7 @@ import { inFlight, type RaceCase, type Session, waitUntilBlocked } from './harne
 
 type Write<T> = (exec: Executor, scope: HouseholdScope) => Promise<T>;
 
-async function householdWith(on: Session, names: readonly string[]) {
+export async function householdWith(on: Session, names: readonly string[]) {
   const [row] = await on.db
     .insert(schema.households)
     .values({ publicId: newId(), name: 'The Rename Race' })
@@ -67,7 +67,7 @@ async function householdWith(on: Session, names: readonly string[]) {
   return { id: row!.id, scope, ids };
 }
 
-async function race<W, L>(
+export async function race<W, L>(
   ctx: Parameters<RaceCase['run']>[0],
   observer: Session,
   scope: HouseholdScope,
@@ -136,7 +136,7 @@ const DAY = '2026-11-16';
 const MONDAY = 1;
 
 /** A program with one workout holding `movementPublicId`, an athlete on it, and a ✓ on its set 1. */
-async function loggableItem(on: Session, householdId: number, movementPublicId: string) {
+export async function loggableItem(on: Session, householdId: number, movementPublicId: string) {
   const scope = householdScopeForScript(householdId);
   const blockClientId = newId();
   const athlete = newId();
@@ -187,6 +187,8 @@ async function loggableItem(on: Session, householdId: number, movementPublicId: 
     .select({ id: schema.activityTypes.id })
     .from(schema.activityTypes)
     .where(eq(schema.activityTypes.key, ACTIVITY_TYPE_KEYS.workout_item));
+  const clientId = newId();
+  /** The ✓, always under one `clientId`: a second call is a retry of the first. */
   const ticks: Write<Awaited<ReturnType<typeof logRow>>> = (exec, inScope) =>
     // The writer opens its own transaction; inside the race's it is a savepoint.
     logRow(exec as Session['db'], {
@@ -194,7 +196,7 @@ async function loggableItem(on: Session, householdId: number, movementPublicId: 
       today: DAY,
       activityTypeId: activity!.id,
       write: {
-        clientId: newId(),
+        clientId,
         profilePublicId: athlete,
         day: DAY,
         workoutPublicId: workout.publicId,
@@ -203,7 +205,7 @@ async function loggableItem(on: Session, householdId: number, movementPublicId: 
         values: { quantities: [] },
       },
     });
-  return { ticks, profileId: profile!.id };
+  return { ticks, profileId: profile!.id, profilePublicId: athlete, day: DAY };
 }
 
 export const MOVEMENT_RENAME_RACE_CASES: readonly RaceCase[] = [

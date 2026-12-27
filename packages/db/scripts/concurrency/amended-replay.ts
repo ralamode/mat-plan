@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict';
+
+import type { RowValues } from '@mat-plan/shared';
+
+import { amendRow } from '../../src/writers/day';
+
+import type { RaceCase, Session } from './harness';
+import { householdWith, loggableItem, race } from './movement-rename';
+
+/**
+ * **A ✓ retried while a Change of its row is being saved** (Beta 1 G1 chunk 2w, 2w7; P79). The replay
+ * reads the row's flag and its numbers in separate statements, so it takes the entry `FOR SHARE`
+ * first and waits for the Change (`answerHolder`, `writers/day/log-row.ts`). Without the lock, a
+ * Change committed between the two reads would answer its numbers with no `applied: false`.
+ */
+
+const CHANGED: RowValues = { reps: 7, quantities: [] };
+
+export const AMENDED_REPLAY_RACE_CASES: readonly RaceCase[] = [
+  {
+    name: 'amended replay: a ✓ retried while its row is being changed: the retry waits, then says it was not applied',
+    async run(ctx) {
+      const setup = await ctx.open('the setup');
+      const { id, scope, ids } = await householdWith(setup, ['Yard One']);
+      const { ticks, profilePublicId, day } = await loggableItem(setup, id, ids[0]!);
+      const first = await ticks(setup.db, scope);
+      assert.ok(first.ok, '2w7 race: the set is logged');
+      const { entryPublicId } = first;
+      const { won, lost } = await race(
+        ctx,
+        setup,
+        scope,
+        (exec, inScope) =>
+          // The writer opens its own transaction; inside the race's it is a savepoint.
+          amendRow(exec as Session['db'], {
+            scope: inScope,
+            today: day,
+            input: { profilePublicId, entryPublicId, values: CHANGED },
+          }),
+        ticks,
+        '2w7 race: the retried ✓ waits for the Change',
+      );
+      assert.deepEqual(
+        won,
+        { ok: true, entryPublicId, values: CHANGED },
+        '2w7 race: the Change is made',
+      );
+      assert.deepEqual(
+        lost,
+        { ok: true, entryPublicId, values: CHANGED, applied: false },
+        '2w7 race: the retry answers the changed row, `applied: false`',
+      );
+    },
+  },
+];

@@ -88,6 +88,8 @@ export const LANE_BLOCKS = {
   'tech-debt': { mutations: [[670, 679]] },
   'tech-debt-2': { mutations: [[680, 689]] },
   'tech-debt-3': { mutations: [[690, 699]] },
+  // 1130–1139: board, 2026-12-27
+  'feat-2w7-amended': { mutations: [[1130, 1139]] },
 } as const satisfies Record<string, LaneBlock>;
 
 export type Lane = keyof typeof LANE_BLOCKS;
