@@ -1,0 +1,14 @@
+diff --git a/packages/db/src/writers/day/log-row.ts b/packages/db/src/writers/day/log-row.ts
+index 981730fd..74516195 100644
+--- a/packages/db/src/writers/day/log-row.ts
++++ b/packages/db/src/writers/day/log-row.ts
+@@ -166,8 +166,7 @@ async function answerHolder(
+   const [row] = await exec
+     .select({ deletedAt: schema.entries.deletedAt, amended: schema.entries.amended })
+     .from(schema.entries)
+-    .where(eq(schema.entries.id, holder.entryId))
+-    .for('share');
++    .where(eq(schema.entries.id, holder.entryId));
+   if (!row) refuse(ROW_REFUSAL.not_found);
+   if (row.deletedAt !== null) refuse(ROW_REFUSAL.own_hidden);
+   return {

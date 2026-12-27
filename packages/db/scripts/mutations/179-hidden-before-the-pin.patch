@@ -1,13 +1,19 @@
 diff --git a/packages/db/src/writers/day/log-row.ts b/packages/db/src/writers/day/log-row.ts
-index 4f96cfb1..72185cfc 100644
+index 981730fd..5681d655 100644
 --- a/packages/db/src/writers/day/log-row.ts
 +++ b/packages/db/src/writers/day/log-row.ts
-@@ -224,8 +224,8 @@ async function answerHolder(
+@@ -162,7 +162,6 @@ async function answerHolder(
    exec: Executor,
    holder: Extract<RowHolder, { held: true }>,
  ): Promise<RowResult> {
 -  if (!holder.pinned) refuse(ROW_REFUSAL.not_found);
-   if (!holder.live) refuse(ROW_REFUSAL.own_hidden);
+   const [row] = await exec
+     .select({ deletedAt: schema.entries.deletedAt, amended: schema.entries.amended })
+     .from(schema.entries)
+@@ -170,6 +169,7 @@ async function answerHolder(
+     .for('share');
+   if (!row) refuse(ROW_REFUSAL.not_found);
+   if (row.deletedAt !== null) refuse(ROW_REFUSAL.own_hidden);
 +  if (!holder.pinned) refuse(ROW_REFUSAL.not_found);
    return {
      ok: true,
