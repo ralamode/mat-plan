@@ -55,6 +55,8 @@ export const WITHOUT_A_CASE: Readonly<Record<string, string>> = {
   newItemAction: earlier,
   putOnAction: step,
   takeOffAction: earlier,
+  // Not in `PROGRAM_ACTIONS` until the starter screen goes live (chunk 2w 2w11).
+  copyStarterAction: apart,
   // `app/settings/movements/actions.ts`
   renameMovementAction: apart,
   // `app/setup-actions.ts`: `setupHouseholdAction` has cases (RG10, RG48).

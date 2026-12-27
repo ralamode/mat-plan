@@ -167,7 +167,7 @@ function moveOn(facts: ScheduleFacts | undefined, input: MoveWorkout, today: str
 
 /**
  * What the starter's copy finds (P77): a copy made before, or `atCap`, the contract's
- * `limit_reached`. Which cap `copyStarter` checks is 2w's to name (`owed.test.ts`).
+ * `limit_reached`, which the real writer has no cap to answer today (`copyStarterResultSchema`).
  */
 export type FakeStarterState = { copiedBefore?: boolean; atCap?: boolean };
 

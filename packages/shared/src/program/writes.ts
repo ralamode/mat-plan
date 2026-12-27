@@ -118,8 +118,8 @@ export type ExtraResult = z.infer<typeof extraResultSchema>;
  * **Copy the starter program into the household** (Beta 1 spec K11). `clientId` is the new
  * program's `client_id`: a retry answers with the copy it made. G1 has one starter, so the input
  * names none. The slug list and its schema ship here (`STARTER_SLUGS`, `starterSlugSchema`; migration
- * (e)'s CHECK reads the list); the starter's definition arrives in chunk 2w, and an optional slug
- * key on this input only if a second starter is ever offered.
+ * (e)'s CHECK reads the list); the starter's definition is `DAILY_FIVE` (`./starters`), and an
+ * optional slug key comes on this input only if a second starter is ever offered.
  */
 export const copyStarterSchema = z.object({ clientId: lowerCaseUuidSchema });
 export type CopyStarter = z.infer<typeof copyStarterSchema>;
@@ -132,6 +132,11 @@ export const starterSlugSchema = z.enum(STARTER_SLUGS);
  * by another attempt** (a second tap, another device), and `programPublicId` is that copy: no
  * second copy is made and it is not a refusal (chunk 0 plan P12, the `newItem` precedent). One
  * live starter copy per household is a G1 rule of this action, not of the model.
+ *
+ * **`limit_reached` has no cap behind it today, so the writer never answers it.** The copy uses the
+ * library's movements and makes no item, so `MAX_HOUSEHOLD_ITEMS` is never met, and no cap counts a
+ * household's programs. The reason stays for a starter that would pass one. `name_taken` means the
+ * household already named another program as the starter is named.
  */
 export const copyStarterResultSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(true), programPublicId: lowerCaseUuidSchema, existed: z.boolean() }),
