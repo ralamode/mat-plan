@@ -570,10 +570,12 @@ flowchart LR
       **No Move back after a Move back**: its line names the day it left instead.
     - **The lines say the same day the same way** (`move-copy.ts`; the rule is
       `lib/date.ts`'s `daySaid`, shared with the day page's move line): `moveDaySaid` gives "today",
-      "tomorrow" or the date, and `onDaySaid` puts "on" before a date only, never "on today" (its
+      "tomorrow", "yesterday" or the date, and `onDaySaid` puts "on" before a date only, never "on today" (its
       `SaidDay` type refuses a plain string, so a line's `to` is said with `daySaid` first); a
-      line that keeps a workout where it is says "stays set for {day}". After a move home the
-      button reads `moveToLabel`: the line's own "today"/"tomorrow", else the date's weekday,
+      line that keeps a workout where it is says `keptDaySaid`: "stays set for {day}", or "stays on
+      {day}" once the day has passed. Where the day is yesterday (a missed workout moved back), the
+      lines say "was moved back to yesterday" and "is no longer planned for yesterday". After a move home the
+      button reads `moveToLabel`: the line's own "today"/"tomorrow"/"yesterday", else the date's weekday,
       always the start of its accessible name (WCAG 2.5.3). Its day is a receipt's `fromDay`, at
       most `MOVE_AHEAD_DAYS` ahead, so the weekday is never today's (a guard takes the date if that
       window reaches a week). After a move home, the lines that answer its "Move to" drop "back":
