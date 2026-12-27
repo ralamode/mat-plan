@@ -282,7 +282,7 @@ describe('🔴 a far prescribed weight asks before it is saved (chunk 9 plan P8)
     fireEvent.click(keepOn(BENCH));
     pass();
     fireEvent.click(fixOn(GOBLET));
-    expect(line()).toBe(FAR_WEIGHT_COPY.pressSaveToFinish);
+    expect(line()).toBe(weightsToCheckText(1));
     pass();
     save();
     await waitFor(() => expect(sent()).toHaveLength(2));

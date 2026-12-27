@@ -878,7 +878,7 @@ export const keepWeightText = (value: number, unit: Unit) =>
 /** A note's button with its item, the visible words first (WCAG 2.5.3): "Fix the number for DB bench press". */
 export const forItemLabel = (visible: string, item: string) => `${visible} for ${item}`;
 
-/** The save bar while notes are open: "Not saved yet. 2 weights to check." */
+/** The save bar while notes are open, or Fixed with the number untouched: "Not saved yet. 2 weights to check." */
 export const weightsToCheckText = (open: number) =>
   plural(open, {
     one: 'Not saved yet. 1 weight to check.',
