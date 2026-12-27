@@ -161,7 +161,7 @@ describe('ProgramScreen (FAM-1 8a)', () => {
   it('renders adult-program-with-copy: a copy names where it came from, frozen', () => {
     render(<ProgramScreen program={adultProgramWithCopy} actions={actions()} />);
     const copy = adultProgramWithCopy.workouts.find((w) => w.copiedFrom)!;
-    expect(screen.getByText(copiedFromText(copy.copiedFrom!))).toBeTruthy();
+    expect(screen.getByText(copiedFromText(copy.copiedFrom!, familyProgram.today))).toBeTruthy();
     expect(screen.getAllByText(/^Copied from/)).toHaveLength(1);
   });
 

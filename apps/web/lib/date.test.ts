@@ -12,7 +12,9 @@ import {
   minutesToClock,
   onDaySaid,
   onDayText,
+  pastDayShort,
   type SaidDay,
+  unbrokenPastDay,
   weekdayName,
 } from './date';
 
@@ -230,6 +232,18 @@ describe('daySaid and onDaySaid', () => {
 });
 
 // Moved from the program builder's words in chunk 0 PR 13 (BETA1-G1): a day as words, shared.
+describe('pastDayShort and unbrokenPastDay', () => {
+  it('say the year from 300 days back, counted in days', () => {
+    const day = '2026-01-02';
+    expect(pastDayShort(day, addDays(day, 299))).toBe('Fri, Jan 2');
+    expect(pastDayShort(day, addDays(day, 300))).toBe('Fri, Jan 2, 2026');
+    // Another calendar year, but days ago: no year. A day to come never carries one.
+    expect(pastDayShort('2025-12-28', '2026-01-04')).toBe('Sun, Dec 28');
+    expect(pastDayShort('2027-01-02', day)).toBe('Sat, Jan 2');
+    expect(unbrokenPastDay(day, addDays(day, 300))).toBe('Fri,\u00a0Jan\u00a02, 2026');
+  });
+});
+
 describe('lastDayText and weekdayName', () => {
   it('an athlete’s last day: today, or its date unbroken', () => {
     // The one rule: a last day that is not today (no writer makes one) is its date.

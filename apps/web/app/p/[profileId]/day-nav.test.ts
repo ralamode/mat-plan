@@ -70,6 +70,8 @@ describe('dayLine', () => {
     expect(dayLine('2026-11-17', TODAY)).toBe('Yesterday · Tue, Nov 17');
     expect(dayLine('2026-11-19', TODAY)).toBe('Tomorrow · Thu, Nov 19');
     expect(dayLine('2026-11-10', TODAY)).toBe('Tue, Nov 10');
+    // About a year back: without its year, "Sun, Nov 9" would read as this month's.
+    expect(dayLine('2025-11-09', TODAY)).toBe('Sun, Nov 9, 2025');
   });
 });
 
@@ -79,5 +81,6 @@ describe('dayTitle', () => {
     expect(dayTitle('2026-11-17', TODAY)).toBe(dayLine('2026-11-17', TODAY));
     expect(dayTitle('2026-11-19', TODAY)).toBe(dayLine('2026-11-19', TODAY));
     expect(dayTitle('2026-11-10', TODAY)).toBe('Tue, Nov 10');
+    expect(dayTitle('2025-11-09', TODAY)).toBe('Sun, Nov 9, 2025');
   });
 });

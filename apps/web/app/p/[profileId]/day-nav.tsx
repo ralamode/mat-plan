@@ -3,7 +3,7 @@ import { DAY_NAV_LABEL, LOOK_AHEAD_DAYS, TICK_FOCUS_CLASS } from '@/lib/constant
 import Link from 'next/link';
 
 import { dayHref } from '@/components/day/day-href';
-import { formatDayLong, formatDayShort, localWeekStartIso } from '@/lib/date';
+import { formatDayLong, formatDayShort, localWeekStartIso, pastDayShort } from '@/lib/date';
 
 import {
   DAY_ARROW_ATTR,
@@ -19,7 +19,8 @@ import { DayNavLive } from './day-nav-live';
  *
  * **This REPLACES the header's `<p>Today · {date}</p>`** — it does not sit beside it. The date has
  * exactly one home, and `formatDayLong` vs `formatDayShort` is chosen by `dayLine`. Off today the
- * short form ("Yesterday · Mon, Nov 16", ~160px) fits the 224px between the arrows at 360px. Today
+ * short form ("Yesterday · Mon, Nov 16", ~160px) fits the 224px between the arrows at 360px, as it
+ * does with the year a day about a year back carries ("Sun, Nov 9, 2025", `pastDayShort`). Today
  * keeps the long form (~250px), which wraps to two 20px lines there: inside the 44px row, so
  * nothing moves, and the full date is worth the second line on the day it is logged.
  *
@@ -71,7 +72,7 @@ function relativeDay(day: string, today: string, todayDate: (day: string) => str
   if (offset === 0) return DAY_NAV_COPY.today(todayDate(day));
   if (offset === -1) return DAY_NAV_COPY.yesterday(formatDayShort(day));
   if (offset === 1) return DAY_NAV_COPY.tomorrow(formatDayShort(day));
-  return formatDayShort(day);
+  return pastDayShort(day, today);
 }
 
 /** The date line: v12's `dayLabel`, short off-today so it fits between the arrows at 360px. */
