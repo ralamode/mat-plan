@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/admit/lock.ts b/packages/db/src/admit/lock.ts
-index 30e6b6f05..c8e36f020 100644
+index 460cecc63..709e427d9 100644
 --- a/packages/db/src/admit/lock.ts
 +++ b/packages/db/src/admit/lock.ts
-@@ -133,7 +133,7 @@ export async function withAdmitLockTx<T>(
+@@ -145,7 +145,7 @@ export async function withAdmitLockTx<T>(
          sql`SELECT set_config('idle_in_transaction_session_timeout', ${HOLDER_IDLE_TIMEOUT}, true)`,
        );
        const [got] = rowsOf<{ got: boolean }>(

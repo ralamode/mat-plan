@@ -21,10 +21,17 @@ const EMAIL = 'parent@example.test';
 class StandInClient extends EventEmitter {
   released: unknown[] = [];
   failInsert = false;
+  inserts = 0;
   async query(q: string | { text: string }) {
     const text = typeof q === 'string' ? q : q.text;
     if (text.includes('pg_try_advisory_xact_lock')) return { rows: [{ got: true }], rowCount: 1 };
-    if (this.failInsert && text.startsWith('insert')) throw new Error('the insert failed');
+    // `setLocalTimeouts` reads its settings back.
+    if (text.includes("current_setting('lock_timeout')"))
+      return { rows: [{ ok: true }], rowCount: 1 };
+    if (text.startsWith('insert')) {
+      this.inserts += 1;
+      if (this.failInsert) throw new Error('the insert failed');
+    }
     return { rows: [], rowCount: 0 };
   }
   release(err?: unknown) {
@@ -131,6 +138,7 @@ describe('what goes back to the pool', () => {
     });
     expect(answer).toEqual({ kind: 'unsure' });
     expect(clerk.ops()).toContain('createInvitation');
+    expect(client.inserts).toBe(1);
     const [err] = client.released as [Error];
     expect(err).toBeInstanceOf(Error);
     expect(JSON.stringify([err.message, err.stack, err.cause])).not.toContain(EMAIL);

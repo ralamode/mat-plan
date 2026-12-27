@@ -1,13 +1,13 @@
 diff --git a/packages/db/src/admit/clerk-port.ts b/packages/db/src/admit/clerk-port.ts
-index 532d3de1d..2c2fd709f 100644
+index ee6bc702d..903b8a9cc 100644
 --- a/packages/db/src/admit/clerk-port.ts
 +++ b/packages/db/src/admit/clerk-port.ts
-@@ -187,7 +187,7 @@ export function clerkInvitationsPortOver(clerk: ClerkBackendClient): ClerkInvita
-     listInvitations: (email) =>
+@@ -195,7 +195,7 @@ export function clerkInvitationsPortOver(clerk: ClerkBackendClient): ClerkInvita
+     listInvitations: (email, mayCall) =>
        clerkCall(async () => {
          const out: InvitationFact[] = [];
 -        for (const status of INVITATION_STATUSES) {
 +        for (const status of INVITATION_STATUSES.filter((s) => s !== 'revoked')) {
-           const rows = await allPages((offset) =>
+           const rows = await allPages(mayCall, (offset) =>
              clerk.invitations.getInvitationList({ query: email, status, limit: PAGE, offset }),
            );

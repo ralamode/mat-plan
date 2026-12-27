@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/admit/clerk-port.ts b/packages/db/src/admit/clerk-port.ts
-index 532d3de1d..ecb5b06ec 100644
+index ee6bc702d..6a9014435 100644
 --- a/packages/db/src/admit/clerk-port.ts
 +++ b/packages/db/src/admit/clerk-port.ts
-@@ -216,7 +216,7 @@ export function clerkInvitationsPortOver(clerk: ClerkBackendClient): ClerkInvita
+@@ -224,7 +224,7 @@ export function clerkInvitationsPortOver(clerk: ClerkBackendClient): ClerkInvita
        ),
      deleteInvitation: (id) =>
        clerkCall(async () => {

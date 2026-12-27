@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/admit/lock.ts b/packages/db/src/admit/lock.ts
+index 460cecc63..e70759f35 100644
+--- a/packages/db/src/admit/lock.ts
++++ b/packages/db/src/admit/lock.ts
+@@ -157,7 +157,7 @@ export async function withAdmitLockTx<T>(
+         write: async (write) => {
+           if (!isOpen()) throw new AdmitHoldEnded();
+           // A savepoint: a lost unique index rolls back the write and keeps the holder, and the lock.
+-          return tx.transaction(async (sp) => {
++          return db.transaction(async (sp) => {
+             await setLocalTimeouts(sp, '30s');
+             return write(sp);
+           });
