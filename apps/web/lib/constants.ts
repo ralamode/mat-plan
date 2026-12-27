@@ -1079,7 +1079,7 @@ export const CLOSED_DAY_NOTICE = 'Past days are locked. Today and yesterday stay
 /** The pending label on every Save button (amend islands and the routine editor). */
 export const SAVING_LABEL = 'Saving…';
 
-/** The pending label on every Restore button. */
+/** A Restore button's label while it is sent: the add form's, and the cleared day's (`CLEAR_DAY_COPY`). */
 export const RESTORING_LABEL = 'Restoring…';
 
 /**

@@ -117,7 +117,7 @@ function checkedKind(form: HTMLFormElement | null | undefined): ProfileKind | nu
  * gain. `defaultChecked` is the whole fix. What found the bug in the first place was
  * `e2e/athletes.spec.ts`, which stayed red through *controlling* the radio.
  *
- * ## An `<Announcer>` for one case only, and no `useOnActionSuccess`
+ * ## What the `<Announcer>` is for, and why no `useOnActionSuccess`
  *
  * Success is a server `redirect`, so there is no success state to announce — this component is gone
  * before one could render. The runtime refusals are `role="alert"` because they must be acted on

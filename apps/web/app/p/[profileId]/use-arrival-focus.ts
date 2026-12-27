@@ -66,7 +66,7 @@ export function useNameErrors(state: ActionState, name: string): string[] | null
  *   re-focusing the focused element fires nothing, so the line is the announcement.
  * - **The live region:** `line`, which is `''` again once a later answer replaces the first, or
  *   once no reason it points at is on screen (`reasonShown`), and then stays `''`. "Check the message
- *   on this form" with no message on the form is false, and on rename the line is visible. Latched,
+ *   on this form" with no message on the form is false, and the line is visible. Latched,
  *   not following the reason: a name typed back and forth across a duplicate match would otherwise
  *   re-announce it on every crossing, which a hydrated form never does.
  *
