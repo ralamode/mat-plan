@@ -242,9 +242,10 @@ another slot, or a second one in the same slot, is the writer's to refuse.
   load is G1b's `weight`, never `amount`); seconds for `time_sets`; a distance for `distance`; and
   one value with `sets: 1` for `duration` (seconds) and `count` (a whole count). The table is
   `dayExtraSchema`'s docblock (`day-shapes.ts`); "Add an extra" asks for what it says.
-  **`extraAmountFits(type, sets, amount)`, beside it, is the table as code** (chunk 2w 2w8): the
+  **`extraAmountFits(item, sets, amount)`, beside it, is the table as code** (chunk 2w 2w8): the
   writer, the details sheet's `readExtra` and the fake all call it, so none can take a value another
-  refuses. It also holds the bounds the schema cannot (at most `MAX_REPS_PER_SET` reps in a set).
+  refuses. It also holds the bounds the schema cannot (at most `MAX_REPS_PER_SET` reps in a set,
+  the unit's own ceiling, three decimals).
 
 ### Where a lane imports a shape from
 

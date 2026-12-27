@@ -4,7 +4,7 @@ import { SUPERVISION_KIND } from '../catalog/vocabulary';
 import { TRACKING_TYPE, TRACKING_TYPES } from '../movements';
 import { QUANTITY_SLOT } from '../quantity-slots';
 import { EXAMPLE } from '../test-support/contract-schemas';
-import { MAX_REPS_PER_SET, MAX_STORABLE_QUANTITY } from '../units';
+import { MAX_REPS_PER_SET, quantityCeiling, type Unit } from '../units';
 import { PROGRAM_REFUSAL, TRANSPORT_REFUSALS, type TransportRefusal } from './actions';
 import {
   dayExtraSchema,
@@ -45,32 +45,40 @@ const anUntick = { profilePublicId: A_PROFILE, day: A_DAY, entryPublicId: AN_ENT
 const anExtraSuccess = { ok: true, entryPublicId: AN_ENTRY, sets: 3, amount: 10, unit: null };
 
 describe('extraAmountFits: which numbers an extra of each type takes (dayExtraSchema’s table)', () => {
-  /** Per type, what it does with a whole number, a decimal, two sets, and one past the rep cap. */
+  /** Per type: the item's unit, a decimal, two sets, and the most one set takes. */
   const TABLE = {
-    check: { whole: false, decimal: false, twoSets: false, pastRepCap: false },
-    reps: { whole: true, decimal: false, twoSets: true, pastRepCap: false },
-    weight_reps: { whole: true, decimal: false, twoSets: true, pastRepCap: false },
-    time_sets: { whole: true, decimal: true, twoSets: true, pastRepCap: true },
-    distance: { whole: true, decimal: true, twoSets: true, pastRepCap: true },
-    duration: { whole: true, decimal: true, twoSets: false, pastRepCap: true },
-    count: { whole: true, decimal: false, twoSets: false, pastRepCap: true },
-  } satisfies Record<(typeof TRACKING_TYPES)[number], Record<string, boolean>>;
+    check: { unit: null, decimal: false, twoSets: false, most: null },
+    reps: { unit: null, decimal: false, twoSets: true, most: MAX_REPS_PER_SET },
+    weight_reps: { unit: 'lb', decimal: false, twoSets: true, most: MAX_REPS_PER_SET },
+    time_sets: { unit: 'sec', decimal: true, twoSets: true, most: quantityCeiling('sec')! },
+    distance: { unit: 'mi', decimal: true, twoSets: true, most: quantityCeiling('mi')! },
+    // An extra's duration is in seconds, whatever unit the item logs in.
+    duration: { unit: 'min', decimal: true, twoSets: false, most: quantityCeiling('sec')! },
+    count: { unit: 'count', decimal: false, twoSets: false, most: quantityCeiling('count')! },
+  } satisfies Record<
+    (typeof TRACKING_TYPES)[number],
+    { unit: Unit | null; decimal: boolean; twoSets: boolean; most: number | null }
+  >;
 
   it.each(TRACKING_TYPES)('%s', (type) => {
-    expect({
-      whole: extraAmountFits(type, 1, 12),
-      decimal: extraAmountFits(type, 1, 12.5),
-      twoSets: extraAmountFits(type, 2, 12),
-      pastRepCap: extraAmountFits(type, 1, MAX_REPS_PER_SET + 1),
-    }).toEqual(TABLE[type]);
-    // No type takes zero, a negative, or more than the column holds.
-    for (const amount of [0, -1, MAX_STORABLE_QUANTITY + 1]) {
-      expect(extraAmountFits(type, 1, amount), String(amount)).toBe(false);
+    const { unit, decimal, twoSets, most } = TABLE[type];
+    const fits = (sets: number, amount: number) =>
+      extraAmountFits({ trackingType: type, unit }, sets, amount);
+    expect(fits(1, 12)).toBe(most !== null);
+    expect(fits(1, 12.5)).toBe(decimal);
+    expect(fits(1, 12.125)).toBe(decimal);
+    expect(fits(2, 12)).toBe(twoSets);
+    if (most !== null) {
+      expect(fits(1, most), 'the most').toBe(true);
+      expect(fits(1, most + 1), 'past the most').toBe(false);
     }
+    // No type takes zero, a negative, or more decimals than the column keeps (0.0004 is stored as 0).
+    for (const amount of [0, -1, 0.0004, 1.0005])
+      expect(fits(1, amount), String(amount)).toBe(false);
   });
 
-  it('the rep cap itself is taken', () => {
-    expect(extraAmountFits(TRACKING_TYPE.reps, 1, MAX_REPS_PER_SET)).toBe(true);
+  it.each(['distance', 'count'] as const)('a %s whose item has no unit takes no amount', (type) => {
+    expect(extraAmountFits({ trackingType: type, unit: null }, 1, 12)).toBe(false);
   });
 });
 

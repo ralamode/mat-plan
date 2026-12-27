@@ -56,6 +56,7 @@ import {
   type SaveWorkout,
   type SetupActions,
   type TrackingType,
+  type Unit,
   type SetupRefusal,
   type WorkoutDraft,
   isCurrentAudienceStatement,
@@ -691,7 +692,7 @@ export function createFakeDayActions(
         }
         const item = seed?.items.find((i) => i.itemPublicId === add.itemPublicId);
         if (!item) return refuseExtra(ROW_REFUSAL.not_found);
-        if (add.amount !== undefined && !amountFits(item.trackingType, add.sets, add.amount)) {
+        if (add.amount !== undefined && !amountFits(item, add.sets, add.amount)) {
           return refuseExtra(ROW_REFUSAL.bad_value);
         }
         if (plan.onProgram !== ON_PROGRAM.yes) return refuseExtra(ROW_REFUSAL.not_scheduled);
@@ -763,8 +764,12 @@ const extraDone = (extra: DayExtra, hiddenAt?: string): ExtraResult => {
  * Whether an extra's amount is one its item's type takes: the shared rule, so the fake refuses what
  * the writer refuses. `addExtraSchema` sends `sets` with every `amount`.
  */
-function amountFits(type: TrackingType, sets: number | undefined, amount: number) {
-  return sets !== undefined && extraAmountFits(type, sets, amount);
+function amountFits(
+  item: { trackingType: TrackingType; unit: Unit | null },
+  sets: number | undefined,
+  amount: number,
+) {
+  return sets !== undefined && extraAmountFits(item, sets, amount);
 }
 
 /** What the program builder's screens read, held by the fake between calls. */

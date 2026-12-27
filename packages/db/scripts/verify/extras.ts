@@ -341,6 +341,12 @@ async function verifyAddRefusals(): Promise<void> {
       [TRACKING_TYPE.duration, { sets: 2, amount: 30 }, 'a duration in two sets'],
       [TRACKING_TYPE.count, { sets: 1, amount: 12.5 }, 'part of a count'],
       [TRACKING_TYPE.count, { sets: 2, amount: 12 }, 'a count in two sets'],
+      // Past the unit's ceiling, as a program row refuses it; and one the column would round to 0.
+      [TRACKING_TYPE.count, { sets: 1, amount: 1001 }, 'a count past its ceiling'],
+      [TRACKING_TYPE.time_sets, { sets: 2, amount: 86_401 }, 'more seconds than a day'],
+      [TRACKING_TYPE.duration, { sets: 1, amount: 86_401 }, 'a duration past a day'],
+      [TRACKING_TYPE.distance, { sets: 2, amount: 10_001 }, 'a distance past its unit’s ceiling'],
+      [TRACKING_TYPE.time_sets, { sets: 1, amount: 0.0004 }, 'an amount that would be stored as 0'],
     ];
     for (const [type, sent, what] of bad) {
       refused(

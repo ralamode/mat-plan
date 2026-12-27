@@ -92,7 +92,7 @@ export function readExtra(type: TrackingType, unit: Unit | null, text: ExtraText
   if (amountText === '') errors.amount = EXTRA_COPY.err.both;
   else if (
     !(fields.whole ? isWholeNumber(amountText) : isPlainDecimal(amountText)) ||
-    !extraAmountFits(type, sets, amount)
+    !extraAmountFits({ trackingType: type, unit }, sets, amount)
   ) {
     errors.amount = amountError(type);
   }

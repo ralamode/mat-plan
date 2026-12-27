@@ -1,5 +1,6 @@
 import {
   extraAmountFits,
+  extraUnit,
   type QuantitySlot,
   TRACKING_TYPE,
   TRACKING_TYPE_FIELDS,
@@ -148,12 +149,11 @@ export function extraSetRows(
 ): ExtraSetRow[] | null {
   if (sent.sets === undefined || sent.amount === undefined) return [{ quantities: [] }];
   const { sets, amount } = sent;
-  if (!extraAmountFits(item.trackingType, sets, amount)) return null;
+  if (!extraAmountFits(item, sets, amount)) return null;
   const each = (row: ExtraSetRow) => Array.from({ length: sets }, () => row);
   // In the type's own slot (`TRACKING_TYPE_FIELDS`: a distance's is `distance`), as a ✓ stores it.
   const slot = TRACKING_TYPE_FIELDS[item.trackingType].slot;
-  const quantity = (unit: Unit | null) =>
-    unit === null || slot === null ? null : each({ quantities: [{ slot, unit, value: amount }] });
+  const unit = extraUnit(item);
   switch (item.trackingType) {
     case TRACKING_TYPE.check:
       return null;
@@ -162,9 +162,10 @@ export function extraSetRows(
       return each({ reps: amount, quantities: [] });
     case TRACKING_TYPE.time_sets:
     case TRACKING_TYPE.duration:
-      return quantity('sec');
     case TRACKING_TYPE.distance:
     case TRACKING_TYPE.count:
-      return quantity(item.unit);
+      return unit === null || slot === null
+        ? null
+        : each({ quantities: [{ slot, unit, value: amount }] });
   }
 }

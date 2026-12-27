@@ -124,7 +124,8 @@ export async function verifyDay(_ctx: VerifyContext): Promise<void> {
   // 12a-i's proofs run after 11b's, so an 11b patch still fails on its own assertion first.
   await verifyDayPlan();
   // Beta 1 G1 2w8's extras, after the row writers and the read they share (`hide.ts`, `day-plan.ts`),
-  // and before the lock proof, which reads `extras.ts`' source: mutations 1070–1079 fail here first.
+  // and before the lock proof, which reads `extras.ts`' source: mutations 1071–1078 fail from
+  // here on. 1070, which lists program rows as extras, fails in `verifyDayPlan` on its first fixture.
   await verifyExtras();
   // Last, so a patch to the steps it shares (`rowItem`) fails on its own proof first.
   await verifyLogLocksTheMovement();

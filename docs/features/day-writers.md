@@ -7,6 +7,7 @@ owns:
   - packages/db/scripts/verify/day-plan.ts
   # Beta 1 G1 chunk 2w 2w8: the extras' writes and read.
   - packages/db/scripts/verify/extras.ts
+  - packages/db/scripts/concurrency/extras.ts
   # Beta 1 G1 chunk 2w 2w5: a world's moves and weekday periods as rows, for both pages' proofs.
   - packages/db/scripts/verify/move-facts.ts
   # Beta 1 chunk 0 PR 11: the day's DAL, its row actions and the reads test, from day-page.md (F16).
@@ -80,7 +81,7 @@ writer's sequence diagram is [architecture.md §2i](../architecture.md), the day
 | `apps/web/app/p/[profileId]/row-actions.registry.ts`        | Each action's refusal set and scope, read by the boundary matrices: `household` for all five since PERF-3 2a: the day DAL checks the row writes' athlete, lane P's writer Program order's.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `apps/web/app/p/[profileId]/row-actions.test.ts`            | The inherited matrices under `ROW_WRITE_RATE_LIMIT` (Program order under the default; each action with a `scopeMiss`), then what they cannot say: `bad_value` before any read, today from the action, answers field by field, a success calls `refresh()` and never `revalidatePath` (PERF-3), refusals passed through unrevalidated; for Program order, `invalid` before the DAL (51 ids among them), another household's athlete id answered as no session, for Program order and (since PERF-3 2a) each row write.                                                                                                                                                                                                                                                                     |
 | `apps/web/app/p/[profileId]/row-actions.statements.test.ts` | PERF-3 2a: the four row actions run for real over `lib/dal/recording-db.ts` (lane E's writers stubbed): per write 1 membership lookup, 2 `auth()` calls and 2 statements before the writer (3 for a ✓); an athlete outside the household is `not_found` with no writer call and its miss reported.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| `apps/web/app/p/[profileId]/day-page.reads.test.ts`         | PERF-3 PR 4: the real page, DAL and resolver over a gated pool, answered one round trip at a time: the 20 statements of a render (a program, a logged set, a Previous; chunk 2b's held slots the 20th), in 10 round trips (18 before), at most 4 in flight; a future day that falls back reads its records once, for today; a weigh-in logged on the day reads the one before it in the same rounds (R4), and what that read hands the bodyweight section (`last` only on a writable day with nothing logged; `prior` only with a weigh-in logged, `{ weighIn: null }` only when the read found none), read off the returned tree over the four logged × writable cases. React's `cache()` is modelled per render.                                                                        |
+| `apps/web/app/p/[profileId]/day-page.reads.test.ts`         | PERF-3 PR 4: the real page, DAL and resolver over a gated pool, answered one round trip at a time: the 22 statements of a render (a program, a logged set, a Previous; with chunk 2b's held slots, 2w5's schedule facts and 2w8's extras), in 10 round trips (18 before), at most 5 in flight; a future day that falls back reads its records once, for today; a weigh-in logged on the day reads the one before it in the same rounds (R4), and what that read hands the bodyweight section (`last` only on a writable day with nothing logged; `prior` only with a weigh-in logged, `{ weighIn: null }` only when the read found none), read off the returned tree over the four logged × writable cases. React's `cache()` is modelled per render.                                     |
 
 Since `DX-21` PR 1 the matrices in `row-actions.test.ts` also run the bad-body and replay rows: each binding names one broken key and its whole refusal (`invalid`), and lists its writers with their replay answers (`writer(fn, answer)`). The rows and the pinned lists: [write-path.md](./write-path.md) invariant 1.
 
@@ -288,13 +289,14 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
     entries' values and origins (`readStoredRows`, one statement for both) run beside them; PREVIOUS waits for all of it (it needs the
     movements' tracking types). Every statement is the one it was, with the same arguments: 11
     round trips in a row become 8 on a day with all of them; the held slots add one statement and
-    no round trip, and so do the schedule facts (21 statements in 10 rounds on the reads test's page; a
+    no round trip, and so do the schedule facts and the day's extras (22 statements in 10 rounds on the
+    reads test's page, 24 with an extra logged; a
     future day that falls back takes 13, one of them the facts'; a day with a workout moved in takes one
     more, for that workout's row, `movedInSlots`). A held-only day (un-ticked
     sets, nothing logged) adds the held read and the two value reads, which would otherwise not run.
-    On the app's pool each read takes its own connection, and the resolver holds at most **3** at
-    once: the week's slots, the schedule facts and the stored values, and before them, on a writable
-    day, the assignments, logged rows and held slots (the page's count
+    On the app's pool each read takes its own connection, and the resolver holds at most **4** at
+    once: on a writable day the assignments, logged rows, held slots and extras; then, with an extra
+    logged, the week's slots, the schedule facts, the stored values and the extras' sets (the page's count
     and the pool ceiling: `day-page.md` invariant 8). 🔴 So in the app `exec` must be a **pool**: on one
     node-postgres client or transaction, pg 8 queues the overlapping queries with a deprecation
     warning and pg 9 drops that (the docblock on `resolveDayPlan`; no type or runtime guard, since
@@ -477,6 +479,21 @@ same way, except:
   entry is on the write's own workout, prescription and set, and answers `not_found` when it is not
   (`classifyRowHolder`'s pin); the fake answers the held entry's result whatever the coordinates.
   The day screen never re-sends a `clientId` for another set.
+
+38. **An extra is an entry outside any program, and one conjunct says so** (Beta 1 G1 chunk 2w 2w8;
+    spec K9, L11). `extraOf(profileId, day)` (`queries/day/extras.ts`): this athlete's movement entry
+    on this day with no session, no prescription and no `kind`. The day's read, the replay, Remove
+    and Undo all go through it, so none can reach a program row or a sibling's entry.
+    - **The refusal order is the fake's:** athlete, day (today only for Add; today or yesterday for
+      Remove and Undo), replay, item, amount, on a program that day.
+    - **What a type takes is `extraAmountFits`** (`packages/shared`), which holds a quantity to its
+      unit's ceiling as a ✓ is. A distance or a count is in the item's own unit, and **an item with
+      no unit takes a plain ✓ only**. No library item measured by distance has a unit today, so 2w8's
+      second PR needs an answer to where the unit comes from before its form asks for a distance.
+    - **Two sends of one `clientId` at once** store one extra and both answer it: proved on two
+      connections in `scripts/concurrency/extras.ts` (mutation 1079). The rest is in
+      `verify/extras.ts` (mutations 1070–1078).
+    - **A removed extra stays hidden** and is not reused by a later Add.
 
 ## Changing it
 
