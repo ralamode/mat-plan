@@ -6,9 +6,9 @@ owns:
   - packages/db/scripts/verify/day.ts
   - packages/db/scripts/verify/day-plan.ts
   # Beta 1 G1 chunk 2w 2w5: a world's moves and weekday periods as rows, for both pages' proofs.
+  - packages/db/scripts/verify/move-facts.ts
   # 2w7: a ✓ retried while its set is being changed, on two connections.
   - packages/db/scripts/concurrency/amended-replay.ts
-  - packages/db/scripts/verify/move-facts.ts
   # Beta 1 chunk 0 PR 11: the day's DAL, its row actions and the reads test, from day-page.md (F16).
   # Chunk 2w's writers change them, and those are the contract owner's PRs, not lane L's.
   - apps/web/lib/dal/day/
