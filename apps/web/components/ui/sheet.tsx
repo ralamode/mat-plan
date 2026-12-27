@@ -126,7 +126,15 @@ export type SheetProps = {
    * Escape, before the sheet acts on it. **Call `event.preventDefault()` to keep the sheet open**:
    * the movement picker's filter panel closes itself on Escape and leaves the list open (CAT-3
    * B2-ii, panel row 11), as a nested dialog would, without a second modal sheet (one open sheet
-   * at a time, below). Not called for the back gesture or the ✕, which always close the sheet.
+   * at a time, below). Not called for the back gesture or the ✕, which always close the sheet,
+   * nor for a repeated Escape.
+   *
+   * **A held Escape is one press.** While the sheet is open it ignores every repeat, before this
+   * handler and whether or not one is passed: after a step back (the picker's panel, Put on's
+   * weight check) or a nested layer's close, a repeat would close the whole sheet. The guard ends
+   * when the sheet does: a repeat after the first press closed it belongs to whatever has focus
+   * then, and a page that acts on Escape ignores it itself (the workout editor's discard question,
+   * `workout-editor-screen.tsx`'s `!event.repeat`).
    */
   onEscapeKeyDown?: (event: KeyboardEvent) => void;
   /**
@@ -564,8 +572,12 @@ export function Sheet({
           onPointerDownOutside={(e) => {
             if (!isDialog) e.preventDefault();
           }}
-          // A consumer's own Escape first: `preventDefault` keeps the sheet open (see the prop).
-          onEscapeKeyDown={onEscapeKeyDown}
+          // A held Escape's repeats do nothing; then a consumer's own Escape: `preventDefault`
+          // keeps the sheet open (see the prop).
+          onEscapeKeyDown={(event) => {
+            if (event.repeat) return event.preventDefault();
+            onEscapeKeyDown?.(event);
+          }}
           onOpenAutoFocus={(e) => {
             // See `initialFocus`. Radix would otherwise pick the first tabbable candidate, which is
             // never the `tabIndex={-1}` title this file has always claimed is the target.

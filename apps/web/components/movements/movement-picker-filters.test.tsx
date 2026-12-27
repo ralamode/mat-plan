@@ -235,6 +235,19 @@ describe('the panel (P7; panel rows 11 to 13, 17)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it("Filters holds back a held Enter: Back, Show and the list's Clear filters focus it", () => {
+    // jsdom makes no click from a keydown, so the guard shows as the keydown's default prevented;
+    // the reopen itself was seen in Chromium (a repeat on Filters after Back or Show).
+    render(<Harness />);
+    open();
+    openPanel();
+    act(() => void fireEvent.click(screen.getByRole('button', { name: COPY.filtersBack })));
+    expect(document.activeElement).toBe(filtersButton());
+    expect(fireEvent.keyDown(filtersButton(), { key: 'Enter', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(filtersButton(), { key: 'Enter' })).toBe(true);
+    expect(fireEvent.keyDown(filtersButton(), { key: 'Tab', repeat: true })).toBe(true);
+  });
+
   it('says each change once in the sheet\'s ONE region: "Lats on. 2 movements."', () => {
     render(<Harness />);
     open();
