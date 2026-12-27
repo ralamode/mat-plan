@@ -997,6 +997,23 @@ export function createFakeProgramActions(
       kept,
     });
   };
+  /**
+   * A copy's cards join the workouts as stored, as the writer copies the source's rows: the same
+   * items and weights, each card under a new id. Without this, the copy's first save compares every
+   * weight as new, and Put on asks about none of them. A source this fake holds no cards for (only
+   * the seed's are held) copies none.
+   */
+  const storeCopy = (
+    sourcePublicId: string,
+    copy: { programPublicId: string; workoutPublicId: string; name: string },
+  ) => {
+    if (!state.weights) return;
+    const source = state.weights.stored.find((w) => w.workoutPublicId === sourcePublicId);
+    if (!source) return;
+    const items = source.items.map((item) => ({ ...item, prescriptionClientId: newId() }));
+    const draft = { ...source, ...copy, workoutClientId: newId(), items };
+    state.weights.stored = [...state.weights.stored, draft];
+  };
   const listed = (programPublicId: string) =>
     state.programs.find((p) => p.programPublicId === programPublicId);
   /** The program on screen, when it is the one this write names. */
@@ -1149,6 +1166,11 @@ export function createFakeProgramActions(
             return refuse(PROGRAM_REFUSAL.name_taken);
           }
           minted.set(copy.clientId, workoutPublicId);
+          storeCopy(source.workoutPublicId, {
+            programPublicId: view.programPublicId,
+            workoutPublicId,
+            name,
+          });
           for (const k of copy.weekdays) view.week[k].push({ workoutPublicId, label: copy.label });
           view.workouts.push({
             workoutPublicId,
@@ -1173,6 +1195,8 @@ export function createFakeProgramActions(
           }
           copiedInto.set(copy.toProgramPublicId, [...there, name]);
           minted.set(copy.clientId, workoutPublicId);
+          const { toProgramPublicId: programPublicId } = copy;
+          storeCopy(source.workoutPublicId, { programPublicId, workoutPublicId, name });
           // That program's own facts take the copy and its weekdays, for whoever is on it (P59).
           for (const id of Object.keys(state.facts ?? {})) {
             editFacts(id, (f) => ({
