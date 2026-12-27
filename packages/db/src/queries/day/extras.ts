@@ -1,6 +1,7 @@
 import {
   extraAmountFits,
   extraUnit,
+  HIDE_REASON,
   type QuantitySlot,
   TRACKING_TYPE,
   TRACKING_TYPE_FIELDS,
@@ -74,6 +75,8 @@ export type ExtraRow = {
   movementId: number;
   /** The hide token (`hiddenAtText`) of a hidden extra; `null` while it is live. */
   hiddenAt: string | null;
+  /** Hidden with its whole day by Clear this day, not by its own Remove. */
+  clearedWithDay: boolean;
 } & ExtraValues;
 
 /**
@@ -87,7 +90,13 @@ export async function readExtras(
 ): Promise<ExtraRow[]> {
   const e = schema.entries;
   const rows = await exec
-    .select({ id: e.id, publicId: e.publicId, movementId: e.movementId, hiddenAt: hiddenAtText })
+    .select({
+      id: e.id,
+      publicId: e.publicId,
+      movementId: e.movementId,
+      hiddenAt: hiddenAtText,
+      hideReason: e.hideReason,
+    })
     .from(e)
     .where(
       and(
@@ -106,6 +115,7 @@ export async function readExtras(
     // `extraOf` requires it.
     movementId: r.movementId!,
     hiddenAt: r.hiddenAt,
+    clearedWithDay: r.hideReason === HIDE_REASON.clear_day,
     ...extraValuesOf(sets.filter((s) => s.entryId === r.id)),
   }));
 }

@@ -190,7 +190,8 @@ export function AddExtraSheets({
     onSending(picked.name);
     let result = await send(sent.current?.key === key ? sent.current.clientId : newId());
     // The kept id's first answer was lost, and its extra has been removed since: this Add is a new one.
-    if (isCurrent(n) && result.ok && result.hiddenAt !== undefined) result = await send(newId());
+    // Sent whether or not the screen is still up, as any write already on its way lands.
+    if (result.ok && result.hiddenAt !== undefined) result = await send(newId());
     // Only leaving the screen ends the attempt; a closed sheet does not.
     if (!isCurrent(n)) return;
     setPending(false);

@@ -270,6 +270,10 @@ const RESTORE_REFUSAL: Record<RestoreReason, RowRefusal | null> = {
  * **Undo a Remove** (K9): bring a hidden extra back through `restoreHidden`, under the token it is
  * hidden under now (the input names none). Recognised by state, as a re-tick is: a live extra
  * answers as it is. It keeps its place in the day's list (the list is in logged order).
+ *
+ * **An extra cleared with its day is not this Undo's** (`not_found`): one phone removes it, another
+ * puts it back and clears the day, and the first phone's old Undo must not undo part of the clear.
+ * Clear this day has its own Undo, which brings all of it back.
  */
 export async function restoreExtra(
   db: NodePgDatabase<Schema>,
@@ -279,6 +283,7 @@ export async function restoreExtra(
   return extraTransaction(db, async (tx) => {
     const extra = await openExtra(tx, args);
     if (extra.hiddenAt === null) return answer(extra);
+    if (extra.clearedWithDay) refuse(ROW_REFUSAL.not_found);
     const [restored] = await restoreHidden(tx, {
       profilePublicId: input.profilePublicId,
       scope,

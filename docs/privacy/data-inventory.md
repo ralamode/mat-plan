@@ -1015,7 +1015,7 @@ column, reader or recipient: it is read on the athlete's own day, erased with th
 household, and exported in the month's strength log with no workout name. Each of its numbers stores
 the origin `typed`, so extras are a third writer of origins beside the ✓ and Change. **A removed
 extra is hidden, not erased:** the page offers Undo for the last one removed, until
-the next Add or Remove or until the page is left, and no screen lists a hidden one (the server would
+the next Remove, an Add answered with its sheet open, or the page is left, and no screen lists a hidden one (the server would
 take it back only while its day is today or yesterday). It is left out of the export, and is kept until the athlete or the household is erased. Unlike an un-ticked
 row, it is never reused, so each Remove leaves one more hidden row. The day page's
 "Add an extra", Remove and Undo write them, for any member of the household. The items to pick from come

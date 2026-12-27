@@ -818,3 +818,18 @@ P0 0 · P1 8 · P2 9, each checked against the code.
 distance field without a unit; Clear this day counts extras; "{item} is back." after focus lands; the
 failure words name the item and the next step; reps and counts state their range; long names wrap;
 "not on a program" names the athlete, not the item.
+
+### 2w8's second PR (2026-12-27): the diff
+
+Read at `bf5433736`. The verdict on each P0 and P1; every P2 left unfixed is a row on the tracker.
+
+| Read                        | P0 / P1 / P2 | P1s, and what was done                                                                                                                                                                                                                                                                  |
+| --------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Security                    | 0 / 0 / 3    | —                                                                                                                                                                                                                                                                                       |
+| Privacy                     | 0 / 0 / 6    | —                                                                                                                                                                                                                                                                                       |
+| Correctness                 | 0 / 2 / 6    | An Add sent again after its extra was removed said "added" and stored nothing: **holds**, sent once more with a new id. A count with no unit was not proved: **held at P2**, proved in `db:verify`; the preview fixture's copy of the rule is a tracker row (the contract owner's file) |
+| External                    | 0 / 4 / 2    | The same Add: **holds**, one fix. A dropped answer worded as a sure failure: **held at P2**, since trying again stores one extra. A stale list behind "Change item": **held at P2**. Midnight while the items load: **held at P2**, fixed                                               |
+| Second opinion on the route | 0 / 1 / 2    | The items' schema had its own UUID check: **holds**, uses `uuidSchema`. Taken too: unknown keys are dropped, not refused                                                                                                                                                                |
+
+**Taken from the first PR's rows:** an old Undo no longer restores an extra cleared with its whole day
+(`clearedWithDay`), and `db:verify` proves that, Restore all, and a retry whose item is gone.

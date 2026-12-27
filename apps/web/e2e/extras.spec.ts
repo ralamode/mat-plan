@@ -50,10 +50,11 @@ test('an extra is added, kept across a reload, removed, put back and removed', a
   await expect(add).toBeVisible();
   while ((await cards(page).count()) > 0) {
     const left = await cards(page).count();
+    // The element, not a locator: a second tap can only meet the same card, never the next one.
+    const removeFirst = await remove(page).first().elementHandle();
     // `toPass`: a tap before the page's script runs is lost.
     await expect(async () => {
-      if ((await cards(page).count()) === left)
-        await remove(page).first().click({ timeout: 2_000 });
+      if ((await cards(page).count()) === left) await removeFirst?.click({ timeout: 2_000 });
       await expect(cards(page)).toHaveCount(left - 1, { timeout: 5_000 });
     }).toPass({ timeout: 30_000 });
   }

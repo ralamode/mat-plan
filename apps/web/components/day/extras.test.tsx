@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {
   addDays,
+  newId,
   ON_PROGRAM,
   ROW_REFUSAL,
   type DayActions,
@@ -366,6 +367,28 @@ describe('Add an extra', () => {
     expect(ids).toHaveLength(3);
     expect(ids[1]).toBe(ids[0]);
     expect(ids[2]).not.toBe(ids[0]);
+  });
+
+  it('that second send goes out though the page was left before the first was answered', async () => {
+    let answer: (result: ExtraResult) => void = () => {};
+    const addExtra = vi.fn<NonNullable<DayActions['addExtra']>>(
+      () => new Promise<ExtraResult>((resolve) => (answer = resolve)),
+    );
+    mount('extras-after-remove', { wrap: () => ({ addExtra }) });
+    await pick(PUSH_UPS);
+    await submit();
+    cleanup();
+    await act(async () =>
+      answer({
+        ok: true,
+        entryPublicId: newId(),
+        sets: null,
+        amount: null,
+        unit: null,
+        hiddenAt: '2026-12-27 12:00:00+00',
+      }),
+    );
+    expect(addExtra).toHaveBeenCalledTimes(2);
   });
 
   it('Cancel sends nothing and puts focus back on the opener', async () => {
