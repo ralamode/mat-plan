@@ -76,7 +76,7 @@ describe('dayLine', () => {
 });
 
 describe('dayTitle', () => {
-  it('is the date line, short on every day: a phone tab and the arrival alert carry no year', () => {
+  it('is the date line, short on every day: a phone tab and the arrival alert never get the long form', () => {
     expect(dayTitle(TODAY, TODAY)).toBe('Today · Wed, Nov 18');
     expect(dayTitle('2026-11-17', TODAY)).toBe(dayLine('2026-11-17', TODAY));
     expect(dayTitle('2026-11-19', TODAY)).toBe(dayLine('2026-11-19', TODAY));
