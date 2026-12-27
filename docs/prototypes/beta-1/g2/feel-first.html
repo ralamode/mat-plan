@@ -547,6 +547,73 @@
         opacity: 0.45;
       }
 
+      /* The week under the arrows, as Beta 1 drew it. At 320 px or 200% text it scrolls inside itself, never the page. */
+      .week {
+        display: flex;
+        gap: 2px;
+        overflow-x: auto;
+        scrollbar-width: thin;
+      }
+      .week li {
+        flex: 1 0 44px;
+        min-width: 44px;
+      }
+      .wkday {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        min-height: 3.25rem;
+        padding-top: 0.25rem;
+        border: 1px solid var(--edge);
+        border-radius: 8px;
+        font-size: 0.875rem;
+        line-height: 1.15;
+        text-decoration: none;
+      }
+      .wkday small {
+        font-size: 0.75rem;
+        color: var(--muted-foreground);
+      }
+      .wkday.off {
+        border-color: transparent;
+        color: var(--muted-foreground);
+      }
+      .wkday[aria-current] {
+        background: var(--primary);
+        color: var(--primary-foreground);
+        border-color: var(--primary);
+        font-weight: 500;
+      }
+      .wkday[aria-current] small,
+      .wkday.is-today small {
+        color: inherit;
+      }
+      .wkday.is-today small {
+        text-decoration: underline;
+        text-decoration-thickness: 2px;
+        text-underline-offset: 2px;
+        font-weight: 600;
+      }
+      .wkday.has-w::after {
+        content: '';
+        width: 6px;
+        height: 6px;
+        margin-top: 3px;
+        border-radius: 50%;
+        background: currentColor;
+      }
+      .wkday.has-d::after {
+        content: '✓' / '';
+        font-size: 0.75rem;
+        line-height: 1;
+        font-weight: 700;
+      }
+      @media (forced-colors: active) {
+        .wkday[aria-current] {
+          border-width: 3px;
+        }
+      }
+
       /* ── the streak (new in S1) ── */
       .streak {
         display: flex;
@@ -957,20 +1024,159 @@
         margin-top: 0.5rem;
         padding-inline: 0.5rem;
       }
-      .live {
+      /* One line a set, as Beta 1 drew it: Set, Previous, the numbers, ✓. */
+      .settable {
+        width: 100%;
+        table-layout: fixed;
+        border-collapse: collapse;
+        font-size: 0.875rem;
+      }
+      .settable th,
+      .settable td {
+        padding: 0.25rem 0;
+        text-align: left;
+        font-weight: 400;
+        vertical-align: middle;
+        overflow-wrap: anywhere;
+      }
+      .settable thead th {
+        color: var(--muted-foreground);
+        vertical-align: bottom;
+      }
+      .settable .n {
+        width: 1.75rem;
+        font-variant-numeric: tabular-nums;
+      }
+      .settable .c {
+        width: 3.5rem;
+        padding-inline: 2px;
+        text-align: center;
+      }
+      .settable .c.w {
+        width: 4.25rem;
+      }
+      .settable .c.tk {
+        width: 3.25rem;
+        padding-inline: 2px 0;
+      }
+      .settable .c.tk .tick {
+        display: block;
+        width: 100%;
+      }
+      .settable .prev {
+        padding-right: 0.25rem;
+        color: var(--muted-foreground);
+        font-variant-numeric: tabular-nums;
+      }
+      .settable .field {
+        padding: 0 2px;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+      }
+      .settable .err,
+      .settable .tag,
+      .settable .msg {
+        font-size: 0.875rem;
+      }
+      /* With enlarged text Previous takes a line of its own under each set. */
+      .settable .prevline {
+        display: none;
+      }
+      @container app (max-width: 20rem) {
+        .settable {
+          table-layout: auto;
+        }
+        .settable .pv,
+        .settable td.prev {
+          display: none;
+        }
+        .settable .prevline {
+          display: table-row;
+        }
+        .settable .n {
+          width: 1%;
+          padding-right: 4px;
+        }
+        .settable thead th {
+          font-size: 0.75rem;
+        }
+        .settable thead .n {
+          white-space: nowrap;
+        }
+        .settable .c.tk {
+          width: 56px;
+        }
+        .settable .c,
+        .settable .c.w {
+          width: auto;
+        }
+      }
+      .itemacts .ghost[id^='sets-'] {
+        padding-inline: 0.25rem;
+      }
+      /* Bodyweight, on the day itself. */
+      .slot {
         display: flex;
         flex-wrap: wrap;
-        align-items: end;
-        gap: 0.5rem;
+        align-items: center;
+        gap: 0.125rem 0.5rem;
+        min-height: 54px;
+        padding: 0.25rem 0.75rem;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
       }
-      .live label {
-        flex: 1 1 4.5rem;
+      .slot > * {
+        flex: 1 1 100%;
+        min-width: 0;
+      }
+      .slot .slot-n {
+        flex: 1 1 4rem;
         min-width: 0;
         font-size: 0.875rem;
-        color: var(--muted-foreground);
+        font-weight: 500;
       }
-      .live .field {
-        color: var(--foreground);
+      .slot .slot-v {
+        flex: 0 1 auto;
+        font-weight: 500;
+        font-variant-numeric: tabular-nums;
+      }
+      .slot .slot-v .muted {
+        font-size: 0.875rem;
+        font-weight: 400;
+      }
+      .slot > .btn {
+        flex: none;
+      }
+      .slotform {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.5rem;
+      }
+      .slot.editing .slot-n {
+        flex-basis: 100%;
+      }
+      .slotform .field {
+        flex: 0 1 5rem;
+        width: 5rem;
+        text-align: right;
+      }
+      .slotform select {
+        flex: none;
+        width: 4.75rem;
+        min-height: 44px;
+        padding: 0 0.5rem;
+        border: 1px solid var(--edge);
+        border-radius: var(--radius);
+        background: var(--background);
+      }
+      .slot p {
+        padding-bottom: 0.25rem;
+      }
+      @container app (max-width: 20rem) {
+        .slot .slot-n {
+          flex-basis: 100%;
+        }
       }
       .field::placeholder {
         color: var(--muted-foreground);
@@ -1952,6 +2158,7 @@
         from: null,
         typed: {},
         rows: {},
+        w: null,
         note: null,
         zone: null,
         range: '3m',
@@ -1963,10 +2170,12 @@
 
       /* ── who is due what ── */
       const sess = (who, iso) => D.db[who]?.[iso] || [];
-      const setsOf = (s) => s.items.flatMap((x) => x.sets);
+      /* A set added with "+ Add set" counts once it is logged, never before. */
+      const setsOf = (s) => s.items.flatMap((x) => x.sets.filter((v, k) => v || k < x.n));
+      const pendingSet = (x) => x.sets.length > x.n && !x.sets.at(-1);
       const live = (s) => s.kind === 'act' || setsOf(s).some(Boolean);
       const finished = (s) =>
-        s.items.filter((x) => !x.opt).every((x) => x.sets.every(Boolean)) && live(s);
+        setsOf({ items: s.items.filter((x) => !x.opt) }).every(Boolean) && live(s);
       const logged = (who, iso) => sess(who, iso).filter(live);
       const idx = (order, id) => order.findIndex((x) => x.id === id);
       const workdays = (o, from, n) => {
@@ -2402,7 +2611,7 @@
       const fieldsOf = (x) =>
         x.tick ? [] : x.sec ? ['sec'] : weighs(x) ? ['load', 'reps'] : ['reps'];
       const FIELD = { load: 'Weight (lb)', reps: 'Reps', sec: 'Seconds' };
-      const SHORT = { load: 'lb', reps: 'Reps', sec: 'Seconds' };
+      const SHORT = { load: 'lb', reps: 'Reps', sec: 'Sec' };
       const unitOf = (x, f, words) =>
         f === 'load' && x.each ? words[f].replace('lb', 'lb each') : words[f];
       /* Previous is one day: the latest earlier day this exercise was done in a program. */
@@ -2468,16 +2677,68 @@
         const prev = day_?.sets[k];
         const far = P.far?.row === id ? P.far : null;
         const old = unsaid(x);
-        return `<li class="stack-1"><p class="sm"><strong>Set ${k + 1}</strong> <span class="muted">${prev ? `Previous: ${esc(show(prev, x.name))}` : day_ ? `Not done ${esc(fmt(day_.on))}` : 'No previous'}</span></p><div class="live">
-    ${fieldsOf(x)
-      .map(
-        (f) =>
-          `<label>${unitOf(x, f, SHORT)}<span class="sr">, ${esc(x.name)} set ${k + 1}</span><input class="field" id="in-${id}-${f}" data-row inputmode="${f === 'load' ? 'decimal' : 'numeric'}" autocomplete="off" value="${esc(P.rows[`in-${id}-${f}`] ?? (was ? was[f] : ''))}"${attrs({ placeholder: offer(x, k, f), 'aria-invalid': bad?.f === f ? 'true' : undefined, 'aria-describedby': bad?.f === f ? `e-${id}` : f === 'load' && old ? `old-${s.id}-${x.id}` : undefined })} /></label>`,
-      )
-      .join('')}
-    <button type="button" class="tick" id="tick-${id}" aria-pressed="${Boolean(v)}" aria-label="Log ${esc(x.name)} set ${k + 1}" data-act="tick|${s.id}|${i}|${k}">✓</button></div>
-    ${v?.late ? '<p class="tag">Added late</p>' : ''}${bad ? `<p class="err" id="e-${id}">${esc(bad.text)}</p>` : ''}
-    ${far ? `<div class="ask" id="far" tabindex="-1" role="group" aria-labelledby="far-t"><p id="far-t">Not logged yet. ${esc(far.text)}</p><div class="actions">${btn(`Save ${far.n} lb`, `far-save|${s.id}|${i}|${k}`)}${btn('Fix the number', `far-fix|${id}`)}</div></div>` : ''}${under(id)}</li>`;
+        const cols = columns(x);
+        const wide = (inner) => (inner ? `<tr><td colspan="${cols}">${inner}</td></tr>` : '');
+        const last = prev
+          ? esc(show(prev, x.name))
+          : `<span aria-hidden="true">—</span><span class="sr">${day_ ? `Not done ${esc(fmt(day_.on))}` : 'No previous'}</span>`;
+        return `<tr><th scope="row" class="n">${k + 1}</th><td class="prev">${last}</td>${fieldsOf(
+          x,
+        )
+          .map(
+            (f) =>
+              `<td class="c${f === 'load' ? ' w' : ''}"><input class="field" id="in-${id}-${f}" data-row inputmode="${f === 'load' ? 'decimal' : 'numeric'}" autocomplete="off" value="${esc(P.rows[`in-${id}-${f}`] ?? (was ? was[f] : ''))}"${attrs({ 'aria-label': `${x.name} set ${k + 1}, ${unitOf(x, f, FIELD).toLowerCase()}`, placeholder: offer(x, k, f), 'aria-invalid': bad?.f === f ? 'true' : undefined, 'aria-describedby': bad?.f === f ? `e-${id}` : f === 'load' && old ? `old-${s.id}-${x.id}` : undefined })} /></td>`,
+          )
+          .join(
+            '',
+          )}<td class="c tk"><button type="button" class="tick" id="tick-${id}" aria-pressed="${Boolean(v)}" aria-label="Log ${esc(x.name)} set ${k + 1}" data-act="tick|${s.id}|${i}|${k}">✓</button></td></tr>
+    <tr class="prevline"><td colspan="${cols}"><span class="muted">Previous: ${last}</span></td></tr>
+    ${wide(v?.late ? '<p class="tag">Added late</p>' : '')}${wide(bad ? `<p class="err" id="e-${id}">${esc(bad.text)}</p>` : '')}${wide(far ? `<div class="ask" id="far" tabindex="-1" role="group" aria-labelledby="far-t"><p id="far-t">Not logged yet. ${esc(far.text)}</p><div class="actions">${btn(`Save ${far.n} lb`, `far-save|${s.id}|${i}|${k}`)}${btn('Fix the number', `far-fix|${id}`)}</div></div>` : '')}${wide(under(id))}`;
+      }
+      const columns = (x) => 3 + fieldsOf(x).length;
+      /* The sets that can be ticked now. A set already kept (when adding to an earlier day) keeps its own row. */
+      function setTable(s, x, i) {
+        const past = !isLive(P.iso);
+        const asRows = (html) =>
+          html
+            .replaceAll('<li>', `<tr><td colspan="${columns(x)}">`)
+            .replaceAll('</li>', '</td></tr>');
+        return `<table class="settable"><caption class="sr">${esc(x.name)}, sets</caption><thead><tr><th scope="col" class="n">Set</th><th scope="col" class="pv">Previous</th>${fieldsOf(
+          x,
+        )
+          .map(
+            (f) =>
+              `<th scope="col" class="c${f === 'load' ? ' w' : ''}">${unitOf(x, f, SHORT)}</th>`,
+          )
+          .join(
+            '',
+          )}<th scope="col" class="c tk"><span aria-hidden="true">✓</span><span class="sr">Logged</span></th></tr></thead><tbody>${x.sets
+          .map((v, k) =>
+            !P.adding || !v || v.fresh
+              ? (past ? asRows(marks(s, i, k)) : '') + liveRow(s, x, i, k)
+              : asRows(pastRow(s, x, i, k)),
+          )
+          .join('')}</tbody></table>`;
+      }
+      /* One more set than planned. Until it is ticked, the same button takes it away. */
+      const MOST_SETS = 20;
+      function setButton(s, x, i) {
+        if (x.tick || !(P.adding || isLive(P.iso))) return '';
+        const n = x.sets.length;
+        const id = `sets-${s.id}-${x.id}`;
+        if (pendingSet(x))
+          return btn(`Remove set ${n}`, `drop-set|${s.id}|${i}`, {
+            cls: 'ghost',
+            id,
+            aria: `Remove set ${n} of ${x.name}, not logged yet`,
+          });
+        return n < MOST_SETS
+          ? btn('+ Add set', `add-set|${s.id}|${i}`, {
+              cls: 'ghost',
+              id,
+              aria: `Add set to ${x.name}`,
+            })
+          : '';
       }
       /* A deleted record keeps its place until it is erased: what it was, never its numbers or who deleted it. */
       const sameSession = (r, s) =>
@@ -2520,6 +2781,7 @@
             return gone
               .map((r) => goneRow(r, `Set ${k + 1}`, r === gone.at(-1) ? id : ''))
               .join('');
+          if (k >= x.n) return '';
           if (s.program && canAddLate(P.iso))
             return `<li><button type="button" class="setrow none" id="row-${id}" data-act="add-late|${id}"><span class="sr">${esc(x.name)},</span><span class="n">Set ${k + 1}</span> <span class="v">Not logged</span> <span class="c">Add</span></button></li>`;
           return `<li><div class="setrow empty"><span class="n">Set ${k + 1}</span><span class="v">Not logged</span></div></li>`;
@@ -2565,13 +2827,14 @@
     <p class="hint" id="note-hint">${NOTE_HINT}</p><textarea class="field" id="note" maxlength="500" aria-describedby="note-hint${gone ? ' note-err' : ''}"${gone ? ' aria-invalid="true"' : ''}>${esc(noteDraft())}</textarea>
     ${gone ? `<p class="err" id="note-err">${esc(gone)}</p>` : ''}${foot}</form>`;
       }
-      function itemFoot(s, x) {
-        if (P.adding) return '';
+      function itemFoot(s, x, i) {
+        const more = setButton(s, x, i);
+        if (P.adding) return more ? `<div class="itemacts">${more}</div>` : '';
         const last = lastTime(P.who, x.name, P.iso);
         const noted = last?.parts.some((p) => p.note);
         const open = P.note && P.note.sid === s.id && P.note.item === x.id;
         const words = `Last time${noted ? ', with a note' : ''}`;
-        return `<div class="itemacts">${last ? btn(words, `last|${x.name}`, { id: `lt-${s.id}-${x.id}`, aria: `${words}${noted ? ',' : ''} for ${x.name}`, pop: true }) : x.sets.some(Boolean) && !isLive(P.iso) ? '' : '<p class="sm muted">Not logged before.</p>'}<button type="button" class="btn outline" id="more-${s.id}-${x.id}" aria-label="More for ${esc(x.name)}" aria-expanded="${Boolean(open)}" data-act="more|${s.id}|${x.id}">More</button></div>${noteBlock(s, x)}`;
+        return `<div class="itemacts">${more}${last ? btn(words, `last|${x.name}`, { id: `lt-${s.id}-${x.id}`, aria: `${words}${noted ? ',' : ''} for ${x.name}`, pop: true }) : x.sets.some(Boolean) && !isLive(P.iso) ? '' : '<p class="sm muted">Not logged before.</p>'}<button type="button" class="btn outline" id="more-${s.id}-${x.id}" aria-label="More for ${esc(x.name)}" aria-expanded="${Boolean(open)}" data-act="more|${s.id}|${x.id}">More</button></div>${noteBlock(s, x)}`;
       }
       function band(s, level = 3) {
         const all = setsOf(s);
@@ -2601,7 +2864,7 @@
           x,
           i,
         ) => `<li class="item"><h${level + 1}>${esc(x.name)}</h${level + 1}>${s.program ? `<p class="hint">Planned ${esc(target(x))}${x.opt ? ' · optional' : ''}${(P.adding || !past) && !x.tick && previousDay(P.who, x.name, P.iso) ? `. Previous: ${esc(fmt(previousDay(P.who, x.name, P.iso).on))}` : ''}</p>` : ''}${(P.adding || !past) && unsaid(x) ? `<p class="hint" id="old-${s.id}-${x.id}">Last time’s ${unsaid(x).load} lb may be both hands together. Type what one hand holds.</p>` : ''}
-      <ul class="sets" role="list">${x.sets.map((v, k) => ((P.adding ? !v || v.fresh : !past) ? (past ? marks(s, i, k) : '') + liveRow(s, x, i, k) : pastRow(s, x, i, k))).join('')}</ul>${itemFoot(s, x)}</li>`,
+      ${P.adding || !past ? setTable(s, x, i) : `<ul class="sets" role="list">${x.sets.map((v, k) => pastRow(s, x, i, k)).join('')}</ul>`}${itemFoot(s, x, i)}</li>`,
       )
       .join('')}</ul>
     ${P.adding && s.program ? btn('Done adding', 'done-adding', { cls: 'primary' }) : ''}</section>`;
@@ -2630,7 +2893,14 @@
         );
         const now = D.db[who][iso];
         for (const s of now)
-          if (s.key && !live(s) && !used(s) && work(s.key)) s.items = session(who, s.key).items;
+          if (s.key && !live(s) && !used(s) && work(s.key)) {
+            const was = s.items;
+            s.items = session(who, s.key).items;
+            for (const x of s.items) {
+              const y = was.find((z) => z.id === x.id);
+              if (y) x.sets.push(...Array(y.sets.length - y.n).fill(null));
+            }
+          }
         for (const key of keys)
           if (work(key) && !now.some((s) => s.key === key && !s.instead))
             now.push(session(who, key));
@@ -2723,7 +2993,36 @@
       function dayHead(extra) {
         const next = add(P.iso, 1);
         return `<header class="stack"><div class="topnav">${link('← All athletes', 'go|home')}${extra}</div>${h1(name())}${chips('day')}
-    <nav class="daynav" aria-label="Day">${link('‹', `day|${add(P.iso, -1)}`, { cls: 'arrow', aria: named(add(P.iso, -1)) })}<p class="day">${esc(named(P.iso).replace(/\u00a0/g, ' '))}</p>${P.iso < AHEAD ? link('›', `day|${next}`, { cls: 'arrow', aria: named(next) }) : '<span class="arrow" style="visibility:hidden"></span>'}</nav></header>`;
+    <nav class="daynav" aria-label="Day">${link('‹', `day|${add(P.iso, -1)}`, { cls: 'arrow', aria: named(add(P.iso, -1)) })}<p class="day">${esc(named(P.iso).replace(/\u00a0/g, ' '))}</p>${P.iso < AHEAD ? link('›', `day|${next}`, { cls: 'arrow', aria: named(next) }) : '<span class="arrow" style="visibility:hidden"></span>'}</nav>${week()}</header>`;
+      }
+      /* Monday to Sunday of the day shown: a dot for a workout, a ✓ once it is all logged. */
+      function week() {
+        const start = add(P.iso, -((weekday(P.iso) + 6) % 7));
+        const cells = Array.from({ length: 7 }, (_, i) => add(start, i)).map((d) => {
+          const keys = dues(P.who, d);
+          const has = keys.length > 0 || logged(P.who, d).some((s) => s.kind === 'workout');
+          return { d, has, done: has && keys.every((k) => doneFor(P.who, d, k)) };
+        });
+        const cell = ({ d, has, done }) => {
+          const cls = `wkday${d === TODAY ? ' is-today' : ''}${done ? ' has-d' : has ? ' has-w' : ''}`;
+          const inner = `<span>${DAYS[weekday(d)].slice(0, 2)}</span><small>${at(d).getUTCDate()}</small>`;
+          const words = `${named(d)}${done ? ', all logged' : has ? ', a workout' : ''}`;
+          return d > AHEAD
+            ? `<span class="${cls} off"><span class="sr">${esc(words)}, not open yet</span><span aria-hidden="true">${DAYS[weekday(d)].slice(0, 2)}</span><small aria-hidden="true">${at(d).getUTCDate()}</small></span>`
+            : `<a class="${cls}" href="#" id="wk-${d}"${attrs({ 'aria-label': words, 'aria-current': d === P.iso ? 'true' : undefined, 'data-act': `day|${d}` })}>${inner}</a>`;
+        };
+        const legend = cells.some((c) => c.has)
+          ? `<p class="sm muted" aria-hidden="true">Dot: a workout.${cells.some((c) => c.done) ? ' ✓: all logged.' : ''}</p>`
+          : '';
+        return `<nav class="stack-1" aria-label="Week"><ul class="week" role="list">${cells.map((c) => `<li>${cell(c)}</li>`).join('')}</ul>${legend}</nav>`;
+      }
+      /* A group's first day has gate 1's two ways to start. They are drawn here, and open nothing. */
+      function firstRun() {
+        if (Object.keys(D.progs).length || Object.keys(D.people).some((who) => cards(who).length))
+          return '';
+        const way = (title, text) =>
+          `<li class="openrow"><span class="t">${title}</span><span class="sm muted">${text}</span><span class="sm">A gate 1 feature; not in this prototype.</span></li>`;
+        return `<section class="stack" aria-labelledby="fr-h"><h3 id="fr-h">Two ways to start</h3><ul class="rowlist" role="list">${way('Try the starter', 'The Daily Five: a short daily routine. Written by mat-plan, not by AI. A starting point; adjust it to your athlete. You look it over, then make your own copy to edit.')}${way('Build your own', 'Start a blank program and add your workouts.')}</ul><p class="sm muted">A program is optional. Start with the starter or build your own; you can do the other later. Nothing you log is lost either way.</p></section>`;
       }
       /* On a program day one more exercise is an extra; on any other, strength is its own workout (LG1). */
       const beside = () => P.iso === TODAY && dues(P.who, P.iso).length > 0;
@@ -2766,13 +3065,39 @@
       }
       /* The change since the last weigh-in, in plain words (L12). */
       const weighBefore = () => D.weigh[P.who].filter((x) => x.on < P.iso).at(-1);
+      const unitOfWeigh = (w) => w.u || 'lb';
+      const weighText = (w) => `${w.n} ${unitOfWeigh(w)}`;
+      const inUnit = (w, u) =>
+        unitOfWeigh(w) === u ? w.n : u === 'lb' ? w.n * 2.2046226 : w.n / 2.2046226;
+      const weighOn = (who = P.who, iso = P.iso) => D.weigh[who]?.find((x) => x.on === iso);
       function sinceLast(w) {
         const was = weighBefore();
         if (!was) return 'First weigh-in';
+        const u = unitOfWeigh(w);
+        if (u !== unitOfWeigh(was)) return `${fmt(was.on)}: ${weighText(was)} (another unit)`;
         const d = Math.round((w.n - was.n) * 10) / 10;
         const by = Math.abs(d);
-        return `Since ${fmt(was.on)}: ${d ? `${d > 0 ? '+' : '−'}${by} lb (${by} lb ${d > 0 ? 'more' : 'less'})` : '0 lb (the same)'}`;
+        return `Since ${fmt(was.on)}: ${d ? `${d > 0 ? '+' : '−'}${by} ${u} (${by} ${u} ${d > 0 ? 'more' : 'less'})` : `0 ${u} (the same)`}`;
       }
+      /* The field, its unit and its ✓, in place: for a new weigh-in, and for changing one. */
+      function weighForm(w) {
+        const last = weighBefore();
+        const bad = P.err?.field === 'in-weigh' ? P.err.text : '';
+        const ask = P.w?.ask;
+        const u = P.rows['weigh-unit'] ?? unitOfWeigh(w || last || {});
+        const by = [
+          bad ? 'weigh-e' : '',
+          ask ? 'far-t' : '',
+          w ? 'weigh-hint' : last ? 'weigh-last' : '',
+        ]
+          .filter(Boolean)
+          .join(' ');
+        return `<li class="slot${w ? ' editing' : ''}"><form class="slotform" data-submit="weigh" novalidate><label class="slot-n" for="in-weigh">Weigh-in</label><input class="field" id="in-weigh" data-row inputmode="decimal" autocomplete="off" value="${esc(P.rows['in-weigh'] ?? (w ? w.n : ''))}"${attrs({ 'aria-invalid': bad ? 'true' : undefined, 'aria-describedby': by })} /><select id="weigh-unit" data-row aria-label="${w ? 'Unit for the weigh-in' : 'Unit for new weigh-ins'}">${['lb', 'kg'].map((x) => `<option${x === u ? ' selected' : ''}>${x}</option>`).join('')}</select><button type="submit" class="tick" id="weigh-tick" aria-label="${w ? 'Save' : 'Log'} the weigh-in">✓</button>${w ? '<button type="button" class="btn ghost" id="weigh-x" aria-label="Cancel changing the weigh-in" data-act="weigh-cancel"><span aria-hidden="true">✕</span></button>' : ''}</form>
+    ${bad ? `<p class="err" id="weigh-e">${esc(bad)}</p>` : ''}${ask ? `<div class="ask" id="far" tabindex="-1" role="group" aria-labelledby="far-t"><p id="far-t">Not saved yet. ${esc(ask.text)}</p><div class="actions">${btn('Fix the number', 'weigh-fix')}${btn(`Save ${weighText(ask)}`, 'weigh-save')}</div></div>` : ''}
+    ${w ? `<p class="hint" id="weigh-hint">To clear this weigh-in, leave the field empty.</p><div>${btn('Delete this weigh-in…', 'sheet|del-weigh', { cls: 'ghost danger', id: 'weigh-del', pop: true })}</div>` : last ? `<p class="hint" id="weigh-last">Last time ${esc(weighText(last))} · ${esc(fmt(last.on))}</p>` : ''}${under('weigh')}</li>`;
+      }
+      const weighRow = (w) =>
+        `<li class="slot" id="weigh-row"><span class="slot-n">Weigh-in</span><span class="slot-v" id="weigh-val"><span aria-hidden="true">✓ </span><span class="sr">Logged </span>${esc(weighText(w))}${w.at ? ` <span class="muted">· ${esc(w.at)}</span>` : ''}</span>${btn('Change', 'weigh-change', { cls: 'ghost', id: 'weigh-change', aria: 'Change the weigh-in', by: 'weigh-val weigh-since' })}<p class="hint" id="weigh-since">${esc(sinceLast(w))}</p>${under('weigh')}</li>`;
       function day() {
         if (P.iso > TODAY) return comingDay();
         const past = !isLive(P.iso);
@@ -2790,7 +3115,7 @@
         const owns = sessions.filter((s) => !s.program);
         const acts = all.filter((s) => s.kind === 'act');
         const gone = D.bin.filter((r) => r.session && r.who === P.who && r.iso === P.iso);
-        const w = D.weigh[P.who].find((x) => x.on === P.iso);
+        const w = weighOn();
         const wGone = D.bin.filter((r) => r.weigh && r.who === P.who && r.iso === P.iso);
         const extra =
           P.from === 'program'
@@ -2819,8 +3144,8 @@
         const weighIn =
           w || wGone.length || !past
             ? w && folded('weigh')
-              ? `<section class="stack" aria-label="Bodyweight"><h3 id="wi-h">${foldLine('weigh', 'Bodyweight', `${w.n} lb`, `${w.n} lb`)}</h3></section>`
-              : `<section class="stack" aria-labelledby="wi-h"><div class="foldhead"><h3 id="wi-h">Bodyweight</h3>${w && !past ? foldBtn('weigh', 'Bodyweight') : ''}</div>${w || wGone.length ? `<ul class="sets" role="list">${w ? `<li><button type="button" class="setrow" id="weigh-row" data-act="sheet|weigh"><span class="v">${w.n} lb</span> <span class="c">Change</span></button><p class="hint">${esc(sinceLast(w))}</p>${under('weigh')}</li>` : ''}${wGone.map((r) => goneRow(r, 'Weigh-in', 'weigh')).join('')}</ul>` : ''}${w || past ? '' : btn('+ Log a weigh-in', 'sheet|weigh', { id: 'log-weigh', pop: true })}</section>`
+              ? `<section class="stack" aria-label="Bodyweight"><h3 id="wi-h">${foldLine('weigh', 'Bodyweight', weighText(w), weighText(w))}</h3></section>`
+              : `<section class="stack" aria-labelledby="wi-h"><div class="foldhead"><h3 id="wi-h">Bodyweight</h3>${w && !past ? foldBtn('weigh', 'Bodyweight') : ''}</div><ul class="sets" role="list">${w ? (P.w?.edit ? weighForm(w) : weighRow(w)) : ''}${wGone.map((r) => goneRow(r, 'Weigh-in', w || !past ? '' : 'weigh')).join('')}${w || past ? '' : weighForm()}</ul>${past ? '' : '<p class="sm muted">More than one weigh-in a day (before practice, after practice, before bed): a Beta 1 feature; not in this prototype.</p>'}</section>`
             : '';
         const extras = beside()
           ? `<section class="stack" aria-labelledby="extras-h"><h3 id="extras-h">Extras</h3><p class="hint">One more exercise beside today’s program.</p>${btn('+ Add an extra', 'soon', { id: 'add-extra' })}</section>`
@@ -2831,7 +3156,7 @@
         return shell(`${dayHead(extra)}<div class="stack"><h2 class="sr">${esc(named(P.iso))}</h2>${top}${cleared}
     ${past ? pastNotice(sessions) : ago(P.iso) ? yesterdayBlock() : streakBlock()}
     ${past ? '' : programLine()}
-    ${!plan.length && !past ? `<p class="notice">${onAny(P.who, P.iso) ? 'Rest day. Nothing is scheduled.' : 'Not on a program. Anything done can be added below.'}</p>` : ''}
+    ${!plan.length && !past ? `<p class="notice">${onAny(P.who, P.iso) ? 'Rest day. Nothing is scheduled.' : `Not on a program. Anything done can be added below. ${link('Programs', 'go|programs', { id: 'to-programs' })}`}</p>${onAny(P.who, P.iso) ? '' : firstRun()}` : ''}
     ${other}${past && !P.adding ? '<p class="hint">Other training can be added to today and yesterday only.</p>' : ''}
     ${P.adding ? `<section class="notice stack" aria-labelledby="adding-h"><h3 id="adding-h" tabindex="-1">Adding to ${esc(fmt(P.iso))}</h3><p>Tick only what was done that day. ✓ with the boxes empty saves the numbers shown in them, so type over them if it was different. Each set keeps that date and is marked added late.</p></section>` : ''}
     ${bands}${extras}${weighIn}
@@ -2970,29 +3295,35 @@
         const inside = rows
           .map((r, i) => ({ ...r, prev: rows[i - 1] }))
           .filter((r) => r.on >= from && r.on <= to);
+        /* One unit to a chart: the last weigh-in's. The table has them all. */
+        const u = rows.length ? unitOfWeigh(rows.at(-1)) : 'lb';
+        const drawn = inside.filter((r) => unitOfWeigh(r) === u);
         const head = `<header class="stack">${link(`← ${name()}’s progress`, 'go|progress')}${h1(`${name()}’s weigh-ins`)}</header>`;
         if (!rows.length)
           return shell(`${head}<p class="notice">No weigh-ins are logged for ${esc(name())}.</p>`);
         let chart = '';
-        if (inside.length > 1) {
-          const v = inside.map((r) => r.n);
+        if (drawn.length > 1) {
+          const v = drawn.map((r) => r.n);
           const half = Math.max(5, Math.ceil((Math.max(...v) - Math.min(...v)) / 2) + 1);
           const mid = Math.round((Math.min(...v) + Math.max(...v)) / 2);
-          const pts = inside.map((r) => [
+          const pts = drawn.map((r) => [
             (gap(r.on, from) / gap(to, from)) * 100,
             ((mid + half - r.n) / (2 * half)) * 100,
           ]);
-          chart = `<div class="stack-1"><div class="chart" role="img" aria-label="${esc(`Weight, ${fmt(from)} to ${fmt(to)}, ${inside.length} weigh-ins. The numbers are in the table below.`)}"><div class="ys"><span>${mid + half} lb</span><span>${mid}</span><span>${mid - half}</span></div><div class="plot"><span class="mid"></span><svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false"><polyline points="${pts.map((p) => p.map((n) => n.toFixed(2)).join()).join(' ')}" /></svg>${pts.map(([x, y]) => `<span class="dot" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%"></span>`).join('')}</div><div class="xs"><span>${esc(fmt(from))}</span><span>${esc(fmt(to))}</span></div></div><p class="sm muted">Each dot is a weigh-in. The scale runs from ${mid - half} to ${mid + half} lb, not from zero.</p></div>`;
+          chart = `<div class="stack-1"><div class="chart" role="img" aria-label="${esc(`Weight, ${fmt(from)} to ${fmt(to)}, ${drawn.length} weigh-ins. The numbers are in the table below.`)}"><div class="ys"><span>${mid + half} ${u}</span><span>${mid}</span><span>${mid - half}</span></div><div class="plot"><span class="mid"></span><svg viewBox="0 0 100 100" preserveAspectRatio="none" focusable="false"><polyline points="${pts.map((p) => p.map((n) => n.toFixed(2)).join()).join(' ')}" /></svg>${pts.map(([x, y]) => `<span class="dot" style="left:${x.toFixed(2)}%;top:${y.toFixed(2)}%"></span>`).join('')}</div><div class="xs"><span>${esc(fmt(from))}</span><span>${esc(fmt(to))}</span></div></div><p class="sm muted">Each dot is a weigh-in. The scale runs from ${mid - half} to ${mid + half} ${u}, not from zero.${drawn.length < inside.length ? ` ${count(inside.length - drawn.length, 'weigh-in')} in another unit ${inside.length - drawn.length === 1 ? 'is' : 'are'} only in the table.` : ''}</p></div>`;
         }
         const diff = (r) => {
           if (!r.prev) return 'first weigh-in';
+          if (unitOfWeigh(r) !== unitOfWeigh(r.prev)) return 'another unit';
           const d = Math.round((r.n - r.prev.n) * 10) / 10;
-          return d ? `${Math.abs(d).toFixed(1)} lb ${d > 0 ? 'more' : 'less'}` : 'the same';
+          return d
+            ? `${Math.abs(d).toFixed(1)} ${unitOfWeigh(r)} ${d > 0 ? 'more' : 'less'}`
+            : 'the same';
         };
         const list_ = inside.slice().reverse();
         const shown = P.all.weigh ? list_ : list_.slice(0, 5);
         return shell(`${head}<nav class="stack-1" aria-label="Dates shown"><ul class="switcher" role="list">${RANGES.map(([id, t]) => `<li><a class="chip" href="#" id="r-${id}" data-act="range|${id}"${id === P.range ? ' aria-current="true"' : ''}>${t}</a></li>`).join('')}</ul><p id="range-now" tabindex="-1">${esc(fmt(from))} to ${esc(fmt(to))}</p><ul class="switcher" role="list">${rows.some((r) => r.on < from) ? `<li>${link('‹ Earlier', 'shift|1', { cls: 'chip' })}</li>` : ''}${P.back ? `<li>${link('Later ›', 'shift|-1', { cls: 'chip' })}</li>` : ''}</ul></nav>
-    ${chart}${inside.length ? `<table class="tbl" role="table"><caption class="sr">Weigh-ins, newest first</caption><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Day</th><th role="columnheader" scope="col">Weight</th><th role="columnheader" scope="col">From the one before</th></tr></thead><tbody role="rowgroup">${shown.map((r) => `<tr role="row"><th role="rowheader" scope="row">${dayLink(r.on, fmt(r.on))}</th><td role="cell">${r.n.toFixed(1)} lb</td><td role="cell" class="sm muted">${diff(r)}</td></tr>`).join('')}</tbody></table>${list_.length > shown.length ? btn(`Show all ${list_.length}`, 'all|weigh') : ''}` : '<p class="notice">No weigh-ins in these dates.</p>'}`);
+    ${chart}${inside.length ? `<table class="tbl" role="table"><caption class="sr">Weigh-ins, newest first</caption><thead role="rowgroup"><tr role="row"><th role="columnheader" scope="col">Day</th><th role="columnheader" scope="col">Weight</th><th role="columnheader" scope="col">From the one before</th></tr></thead><tbody role="rowgroup">${shown.map((r) => `<tr role="row"><th role="rowheader" scope="row">${dayLink(r.on, fmt(r.on))}</th><td role="cell">${r.n.toFixed(1)} ${unitOfWeigh(r)}</td><td role="cell" class="sm muted">${diff(r)}</td></tr>`).join('')}</tbody></table>${list_.length > shown.length ? btn(`Show all ${list_.length}`, 'all|weigh') : ''}` : '<p class="notice">No weigh-ins in these dates.</p>'}`);
       }
 
       /* ── programs ── */
@@ -3273,16 +3604,6 @@
           body: `<p class="sm muted">${esc(name())} · ${esc(named(P.iso))}</p><ul class="sets" role="list">${TYPES.map((t) => `<li><button type="button" class="pickrow" data-act="act|${t}">${t}</button></li>`).join('')}${beside() ? '' : '<li><button type="button" class="pickrow" data-act="why|Next, the app’s exercise list opens. It isn’t part of this prototype.">Strength</button></li>'}</ul>`,
           foot: cancel(),
         }),
-        weigh(q) {
-          const w = D.weigh[P.who].find((x) => x.on === P.iso);
-          return {
-            title: w ? 'Change weigh-in' : 'Log a weigh-in',
-            body: `<p class="sm muted">${esc(name())} · ${esc(named(P.iso))}</p>${field('f-weigh', 'Weight (lb)', w?.n ?? '', { mode: 'decimal' })}${q.ask ? `<div class="ask" id="far" tabindex="-1" role="group" aria-labelledby="far-t"><p id="far-t">Not saved yet. ${esc(q.ask.text)}</p></div>` : ''}`,
-            foot: q.ask
-              ? `${btn('Fix the number', 'change-fix')}${submit(`Save ${q.ask.n} lb`, 'outline')}${cancel()}`
-              : `${submit('Save')}${cancel()}${w ? btn('Delete this weigh-in…', 'sheet|del-weigh', { cls: 'danger' }) : ''}`,
-          };
-        },
         del(q) {
           const s = find(q.sid);
           const x = q.k === undefined ? null : s.items[q.i];
@@ -3303,7 +3624,7 @@
         },
         'del-weigh': () => ({
           title: 'Delete this weigh-in?',
-          body: `<p>${D.weigh[P.who].find((x) => x.on === P.iso).n} lb. ${esc(keepWords())}</p>`,
+          body: `<p>${esc(weighText(weighOn()))}. ${esc(keepWords())}</p>`,
           foot: `${submit('Delete', 'danger')}${cancel('Keep it')}`,
         }),
         clear() {
@@ -3748,6 +4069,7 @@
           const text = typed_ && farText(x, k, v.load);
           if (text && asked?.n !== v.load) {
             P.far = { row: id, n: v.load, text };
+            if (P.w) P.w.ask = null;
             return render('far');
           }
           v.far = text ? true : v.load === was?.load ? was.far : false;
@@ -3787,7 +4109,7 @@
               show(r.slot.v) === show(v),
           );
         if (same) D.bin = D.bin.filter((r) => r !== same);
-        if (P.adding && finished(s)) {
+        if (P.adding && finished(s) && !s.items.some(pendingSet)) {
           leaveAdding();
           return report(`All of ${s.name} is logged. ${effect(P.who, P.iso, before)}`);
         }
@@ -3801,6 +4123,8 @@
           .flatMap((s) => (s.items ? setsOf(s) : []))
           .filter((v) => v?.fresh);
         added.forEach((v) => delete v.fresh);
+        for (const s of sess(P.who, P.iso))
+          for (const x of s.items || []) while (pendingSet(x)) x.sets.pop();
         Object.assign(P, { adding: false, rows: {}, err: null });
         return added.length;
       }
@@ -3818,7 +4142,7 @@
               `Not restored. A newer weigh-in is logged for ${name(r.who)} on ${fmt(r.iso)}, and a day holds one. Delete that one first if this is the right one.`,
               where,
             );
-          D.weigh[r.who].push({ on: r.iso, n: r.weigh });
+          D.weigh[r.who].push({ on: r.iso, n: r.weigh, u: r.u, at: r.at });
           D.weigh[r.who].sort((a, b) => (a.on < b.on ? -1 : 1));
           done();
           return report(
@@ -3884,7 +4208,9 @@
               'Not restored. Another set is logged in its place. Delete that one first if this is the right one. Both then wait here, and either can be put back.',
               where,
             );
-          s.items[r.slot.i].sets[r.slot.k] = r.slot.v;
+          const to = s.items[r.slot.i].sets;
+          while (to.length < r.slot.k) to.push(null);
+          to[r.slot.k] = r.slot.v;
           key = rowId(s, r.slot.i, r.slot.k);
         }
         done();
@@ -3979,6 +4305,7 @@
           fold: null,
           typed: {},
           rows: {},
+          w: null,
           note: null,
           ask: null,
           far: null,
@@ -4052,6 +4379,7 @@
           fold: null,
           typed: {},
           rows: {},
+          w: null,
           note: null,
           ask: null,
           far: null,
@@ -4264,6 +4592,25 @@
           P.fold = folded(id) ? P.fold.filter((x) => x !== id) : [...P.fold, id];
           render(`fold-${id}`);
         },
+        'add-set': (sid, i) => {
+          const x = find(sid).items[i];
+          x.sets.push(null);
+          const k = x.sets.length - 1;
+          const f = fieldsOf(x)[0];
+          render(`in-${rowId({ id: sid }, i, k)}-${f}`);
+          say(`${x.name}: set ${k + 1} added.`);
+        },
+        'drop-set': (sid, i) => {
+          const x = find(sid).items[i];
+          const n = x.sets.length;
+          x.sets.pop();
+          const id = rowId({ id: sid }, i, n - 1);
+          for (const f of fieldsOf(x)) delete P.rows[`in-${id}-${f}`];
+          if (P.err?.row === id) P.err = null;
+          if (P.far?.row === id) P.far = null;
+          render(`sets-${sid}-${x.id}`);
+          say(`${x.name}: set ${n} removed.`);
+        },
         'far-fix': (id) => {
           P.far = null;
           render(`in-${id}-load`);
@@ -4272,7 +4619,25 @@
         'change-fix': () => {
           P.sheet.ask = null;
           spotText = 'Change the weight';
-          render(P.sheet.kind === 'weigh' ? 'f-weigh' : 'f-load');
+          render('f-load');
+        },
+        'weigh-change': () => {
+          const w = weighOn();
+          Object.assign(P, { w: { edit: true }, err: null, far: null });
+          Object.assign(P.rows, { 'in-weigh': String(w.n), 'weigh-unit': unitOfWeigh(w) });
+          render('in-weigh');
+        },
+        'weigh-cancel': () => {
+          closeWeigh();
+          render('weigh-change');
+        },
+        'weigh-fix': () => {
+          P.w.ask = null;
+          render('in-weigh');
+        },
+        'weigh-save': () => {
+          SUBMIT.weigh(true);
+          spotText = 'Saved';
         },
         change: (sid, i, k) => openSheet({ kind: 'change', sid, i: Number(i), k: Number(k) }),
         'change-act': (sid) => openSheet({ kind: 'act', sid }),
@@ -4548,7 +4913,93 @@
         );
       }
 
+      function closeWeigh() {
+        P.w = null;
+        if (P.err?.field === 'in-weigh') P.err = null;
+        delete P.rows['in-weigh'];
+        delete P.rows['weigh-unit'];
+      }
+      /* Its place on the day keeps "Put back" until it is erased, as for any other record. */
+      function dropWeigh(how) {
+        const w = weighOn();
+        D.weigh[P.who] = D.weigh[P.who].filter((x) => x !== w);
+        const r = toBin({ what: 'Weigh-in', weigh: w.n, u: w.u, at: w.at });
+        closeWeigh();
+        return report(`Weigh-in ${how}. It was ${weighText(w)}.`, {
+          at: 'weigh',
+          back: r.id,
+          what: r.what,
+        });
+      }
+      const BODYWEIGHT = { lb: [20, 500], kg: [10, 230] };
+      const clock = () =>
+        new Intl.DateTimeFormat('en-US', {
+          timeZone: D.zone || GROUP_ZONE,
+          hour: 'numeric',
+          minute: '2-digit',
+        })
+          .format(NOW)
+          .replace(/\u202f/g, ' ')
+          .toLowerCase();
+      /* More than 8% from the last weigh-in asks once, then saves (L13). */
+      function weighAsk(n, u) {
+        const last = weighBefore();
+        if (!last) return '';
+        const was = inUnit(last, u);
+        const off = Math.abs(n - was) / was;
+        if (off <= 0.08) return '';
+        const other = u === 'lb' ? 'kg' : 'lb';
+        const then = inUnit(last, other);
+        const day_ = gap(P.iso, last.on) <= 6 ? DAYNAME[weekday(last.on)] : fmt(last.on);
+        return `Check the number: ${n} ${u} is ${Math.round(Math.abs(n - was) * 10) / 10} ${u} (${(Math.floor(off * 1000) / 10).toFixed(1)}%) from ${day_}’s weigh-in, ${weighText(last)}.${Math.abs(n - then) / then <= 0.08 ? ` Did you mean ${other}? If so, tap Fix the number, switch the unit, then ✓.` : ''}`;
+      }
       const SUBMIT = {
+        weigh(sure) {
+          const w = weighOn();
+          const ask = P.w?.ask;
+          /* Only "Save" answers the question, as for a set. */
+          if (ask && !sure) {
+            render('far');
+            return say(`Not saved yet. ${ask.text}`);
+          }
+          const text = String(value('in-weigh') ?? '').trim();
+          const u = value('weigh-unit') || 'lb';
+          if (!text && !w) return refuse('in-weigh', 'Enter the weigh-in, then ✓.');
+          if (!text) {
+            spotText = 'Cleared';
+            return dropWeigh('cleared');
+          }
+          const n = num(text, false);
+          if (n === null || n < BODYWEIGHT[u][0] || n > BODYWEIGHT[u][1])
+            return refuse(
+              'in-weigh',
+              'That doesn’t look like a bodyweight — check the decimal point.',
+            );
+          if (w && n === w.n && u === unitOfWeigh(w)) {
+            closeWeigh();
+            return render('weigh-change');
+          }
+          const words = weighAsk(n, u);
+          if (words && !sure) {
+            Object.assign(P, { err: null, far: null, w: { ...P.w, ask: { n, u, text: words } } });
+            return render('far');
+          }
+          const was = w && { n: w.n, u: w.u };
+          const { who } = P;
+          const undo = () => {
+            const ok = w.n === n && unitOfWeigh(w) === u && D.weigh[who].includes(w);
+            if (ok) Object.assign(w, was);
+            return ok;
+          };
+          if (w) Object.assign(w, { n, u });
+          else {
+            D.weigh[P.who].push({ on: P.iso, n, u, at: P.iso === TODAY ? clock() : undefined });
+            D.weigh[P.who].sort((a, b) => (a.on < b.on ? -1 : 1));
+          }
+          closeWeigh();
+          spotText = 'Saved';
+          return report(`Weigh-in saved: ${n} ${u}.`, { at: 'weigh', undo: w && undo });
+        },
         setup() {
           const n = value('g-name').trim();
           if (!n) return refuse('g-name', 'Type a name for the group.');
@@ -4742,42 +5193,7 @@
             (D.db[P.who][P.iso] ||= []).push(made);
             return report(`${type} saved, ${words(min)}. ${owed() || eff()}`, { at: made.id });
           }
-          if (q.kind === 'weigh') {
-            const n = num(value('f-weigh'), false);
-            if (n === null) return refuse('f-weigh', 'Type the weight in numbers.');
-            const w = D.weigh[P.who].find((x) => x.on === P.iso);
-            const last = weighBefore();
-            /* More than 8% from the last weigh-in asks once, then saves (L13). */
-            if (last && n !== w?.n && Math.abs(n - last.n) / last.n > 0.08 && q.ask?.n !== n) {
-              const d = Math.round((n - last.n) * 10) / 10;
-              P.err = null;
-              P.typed['f-weigh'] = value('f-weigh');
-              q.ask = {
-                n,
-                text: `Check the number: ${n} lb is ${Math.abs(d)} lb ${d > 0 ? 'more' : 'less'} than the ${fmt(last.on)} weigh-in, ${last.n} lb.`,
-              };
-              return render('far');
-            }
-            const old = w?.n;
-            const who = P.who;
-            const undo = () => {
-              const ok = w.n === n && D.weigh[who].includes(w);
-              if (ok) w.n = old;
-              return ok;
-            };
-            if (w) w.n = n;
-            else {
-              D.weigh[P.who].push({ on: P.iso, n });
-              D.weigh[P.who].sort((a, b) => (a.on < b.on ? -1 : 1));
-            }
-            return report(`Weigh-in saved: ${n} lb.`, { at: 'weigh', undo: w && undo });
-          }
-          if (q.kind === 'del-weigh') {
-            const w = D.weigh[P.who].find((x) => x.on === P.iso);
-            D.weigh[P.who] = D.weigh[P.who].filter((x) => x !== w);
-            const r = toBin({ what: 'Weigh-in', weigh: w.n });
-            return report('Weigh-in: deleted.', { at: 'weigh', back: r.id, what: r.what });
-          }
+          if (q.kind === 'del-weigh') return dropWeigh('deleted');
           if (q.kind === 'del') {
             const s = find(q.sid);
             let r;
@@ -5090,10 +5506,28 @@
           D.weigh.leo.push({ on: TODAY, n: 121.8 });
         }),
         'weigh-far': at$('free', { view: 'day', who: 'leo' }, () => {
-          P.sheet = { kind: 'weigh' };
+          P.rows['in-weigh'] = '150';
           render();
-          $('#f-weigh').value = '150';
-          SUBMIT.sheet();
+          SUBMIT.weigh();
+        }),
+        'weigh-change': at$('free', { view: 'day', who: 'leo' }, () => {
+          D.weigh.leo.push({ on: TODAY, n: 121.8, at: clock() });
+          P.fold = [];
+          ACT['weigh-change']();
+        }),
+        'day-new': at$('new-group', { view: 'day', who: 'a1' }, () =>
+          Object.assign(D, {
+            group: 'Home',
+            zone: GROUP_ZONE,
+            start: TOMORROW,
+            people: { a1: { name: 'Nia', kind: 'Age 13–17' } },
+            db: { a1: {} },
+            past: { a1: {} },
+            weigh: { a1: [] },
+          }),
+        ),
+        'day-set-added': at$('free', { view: 'day', who: 'leo' }, () => {
+          wA().items[0].sets.push(null);
         }),
         'day-ava': at$('free', { view: 'day', who: 'ava' }),
         'day-no-zone': at$('zone', { view: 'day' }),
@@ -5251,7 +5685,7 @@
       Object.keys(STATES).map((k) => [k, k.replace(/-/g, ' ')]),
       'menu',
     )}</div>
-    <h2>Not in here</h2><ul class="dots"><li>Creating a program, picking a new exercise, renaming, moving a workout to another day, and members and roles: they work as they do today, or have their own prototype.</li><li>Putting several people on a program at once, a later start date and the preview of the first week; the starter programs; editing a program’s week, and an athlete’s own days.</li><li>In the workout editor: supersets, instructions and kinds of weight.</li><li>What happens with no signal, and two people saving a program at once.</li><li>The streak calendar, excused days and hiding streaks: they come in a later slice.</li><li>The full list of time zones: only a few are listed here.</li></ul>`;
+    <h2>Not in here</h2><ul class="dots"><li>Creating a program, picking a new exercise, renaming, moving a workout to another day, and members and roles: they work as they do today, or have their own prototype.</li><li>Putting several people on a program at once, a later start date and the preview of the first week; the starter programs and building one (a new athlete’s day shows both, as gate 1 has them, but they open nothing); editing a program’s week, and an athlete’s own days.</li><li>More than one weigh-in a day: before practice, after practice and before bed, with the practice and overnight differences.</li><li>In the workout editor: supersets, instructions and kinds of weight.</li><li>What happens with no signal, and two people saving a program at once.</li><li>The streak calendar, excused days and hiding streaks: they come in a later slice.</li><li>The full list of time zones: only a few are listed here.</li></ul>`;
       }
       function render(focus) {
         placed = false;
@@ -5272,6 +5706,13 @@
         $('#over').hidden = !P.sheet;
         for (const id of ['#stage', '#sbar', '#steps']) $(id).inert = Boolean(P.sheet);
         document.body.style.overflow = P.sheet ? 'hidden' : '';
+        const strip = $('.week');
+        const shown = $('.week [aria-current]');
+        if (shown)
+          strip.scrollLeft =
+            shown.getBoundingClientRect().left -
+            strip.getBoundingClientRect().left -
+            (strip.clientWidth - shown.offsetWidth) / 2;
         const el = focus && document.getElementById(focus);
         if (el) el.focus();
         else if (focus)
@@ -5329,6 +5770,8 @@
               P.note && [P.note.item, P.note.mode],
               P.ask?.id,
               P.fold,
+              P.w && [P.w.edit, Boolean(P.w.ask)],
+              P.view === 'day' && Boolean(weighOn()),
               (P.order || prog()?.order)?.length,
               P.edit?.items.length,
             ])
@@ -5353,7 +5796,9 @@
    moves just far enough, up or down, whichever keeps more of the question on the screen. */
       const NEAR = 24;
       function clearSave(e) {
-        const save = $('.ask [data-act^="far-save"], .ask [data-act^="ask-keep"]');
+        const save = $(
+          '.ask [data-act^="far-save"], .ask [data-act^="ask-keep"], .ask [data-act="weigh-save"]',
+        );
         if (!save || !e?.detail) return;
         const at = save.getBoundingClientRect();
         const near = (n, from, to) => n > from - NEAR && n < to + NEAR;
@@ -5388,7 +5833,6 @@
       const SHEET_DONE = {
         change: 'Saved',
         act: 'Saved',
-        weigh: 'Saved',
         del: 'Deleted',
         'del-weigh': 'Deleted',
         clear: 'Cleared',
@@ -5519,7 +5963,11 @@
           P.far = null;
           $('#far')?.remove();
         }
-        if (P.sheet?.ask && ['f-load', 'f-weigh'].includes(t.id)) {
+        if (P.w?.ask && ['in-weigh', 'weigh-unit'].includes(t.id)) {
+          P.w.ask = null;
+          $('#far')?.remove();
+        }
+        if (P.sheet?.ask && t.id === 'f-load') {
           const at = t.selectionStart;
           P.sheet.ask = null;
           render(t.id);
