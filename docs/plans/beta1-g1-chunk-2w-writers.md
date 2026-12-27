@@ -494,7 +494,7 @@ athlete doesn't train shows the program with nothing due, not "not on a program"
 once, in `openProfile` (step 1 of all four row writers), not per writer. Un-tick and Change keep
 checking the week slot only: the plan's weekday check is the ✓'s, and no day can tell them apart until
 2w9. `athletes[].days` is `scheduleKeys().days`, which 2w5's facts already compute. Mutations are from
-the lane's block, 1060 to 1069 (numbers/push-1227/db-mutations), not `930`–`999`.
+the lane's block, 1110 to 1119 (numbers/push-1227/db-mutations), not `930`–`999`.
 
 ### 2w5 · The reads fill a move's fields (P4's read half)
 

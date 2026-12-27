@@ -445,7 +445,7 @@ UPDATE`) and a row write for one athlete never interleave; two row writes don't 
       other. ⚠️ The bound covers every later wait in the transaction: a ✓ behind another phone's
       un-tick of the same row now throws 55P03 past `LOCK_TIMEOUT` (5 s) instead of waiting.
     - `db:verify` proves the read, the ✓'s refusal, Put on's dates and the lock (mode, order and
-      timeout, from source). Mutations 1060 to 1067.
+      timeout, from source). Mutations 1110 to 1117.
 
 ## Fake parity
 
