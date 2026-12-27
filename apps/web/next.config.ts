@@ -16,7 +16,10 @@ import type { NextConfig } from 'next';
  * `next dev` the server child loads it before its own `new Telemetry`
  * (`server/lib/router-server.js:165`) and sends the value to the CLI parent with its ready message
  * (`server/lib/start-server.js:585`); the parent creates its collector only after that message
- * (`cli/next-dev.js:155-160`). Any non-empty value disables it (`telemetry/storage.js:315`).
+ * (`cli/next-dev.js:155-160`). Next's upgrade menu (`experimental.agentUpgrade`, on by default) builds
+ * one in the parent too, from the value the child sends with it (`server/lib/router-server.js:199`,
+ * `build/index.js:576`, `lib/upgrade/prompt-output.js:185-191`). Any non-empty value disables it
+ * (`telemetry/storage.js:315`).
  *
  * ⚠️ Two commands do not load this file, so this line does not reach them.
  * `pnpm exec next telemetry status` reports only the shell's own setting, and sends nothing.
@@ -26,8 +29,9 @@ import type { NextConfig } from 'next';
  * nothing here runs one.
  *
  * ⚠️ Under `next dev`, editing a `.env*` file reloads the environment without this line
- * (`server/lib/router-utils/setup-dev-bundler.js:705-708`). Harmless in 16.5.2, whose collectors
- * keep the value they were built with, but not if a later Next builds a new one after a reload.
+ * (`server/lib/router-utils/setup-dev-bundler.js:705-708`). Harmless in 16.5.2 for the
+ * collectors already built, which keep their value. Not for the upgrade menu's, whose value is read
+ * only once Next's security lookup answers: an edit before then can leave that one collector on.
  * Re-read the line numbers above on a Next bump.
  */
 process.env.NEXT_TELEMETRY_DISABLED = '1';
