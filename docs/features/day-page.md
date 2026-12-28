@@ -661,6 +661,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       failed ✓, the copied sets' ✓, Add an extra, Remove and Undo tap again until their effect
       shows, and a step that hangs fails after 17s, so the other states are still reported. ⚠️ Not reached: the line after a move (no
       Move day control on the preview until the move integration).
+      In that walk Undo waits for Remove's refresh to answer: two refreshes at once on a day pinned
+      with `?d=` sometimes make Next reload the page, which cancels the walk's next load. That is a
+      bug in the page, not in the test; the wait goes when Remove stops asking for a refresh.
     - **A copied set's "as set n"** (invariant 32) is its own `text-xs` line under the logged reps,
       breaking only after "as": the reps column's content is 52px (`w-14` less `px-0.5`), or
       2.9rem at `compact:`, and "as set 12" at 12px Geist is about 56px, wider than either. The

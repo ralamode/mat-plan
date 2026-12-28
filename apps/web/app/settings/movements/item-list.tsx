@@ -155,8 +155,6 @@ export function ItemList({
   }
   const busy = sending || stale !== null;
   const othersInert = busy || (form !== null && form.doubt !== null);
-  // An Undo whose own answer was lost can be tried again while that item's form is open.
-  const undoInert = busy || form?.doubt === 'save';
 
   if (form && !busy && !items.some((i) => i.publicId === form.id)) {
     setForm(null);
@@ -283,8 +281,11 @@ export function ItemList({
           },
       );
     if (!result) {
-      // The alert by Save says what to do now; an older "try again" would point at a dead Undo.
-      setLine((l) => (l?.undo?.tried ? null : l));
+      // The earlier rename's Undo can't be sent again: this Save has to get an answer, or the page be
+      // loaded, first. So its button goes. What was renamed is still true; "try again" is not.
+      if (document.activeElement?.hasAttribute(UNDO_BUTTON_ATTR)) focusField(fieldRef.current);
+      setLine((l) => (l?.undo?.tried ? null : l && { ...l, undo: null }));
+      setRegion(({ n }) => ({ n, text: '' }));
       return fail(RENAME_COPY.lost, true);
     }
     if (result.ok) {
@@ -331,7 +332,7 @@ export function ItemList({
   };
 
   const undo = async ({ id, from, to, unknown }: Undo) => {
-    if (undoInert || inFlight.current || !canLeaveForm()) return;
+    if (busy || inFlight.current || !canLeaveForm()) return;
     setForm(null);
     const result = await send({ movementPublicId: id, name: to, seenName: from });
     const refused = (text: string): Line => ({ text, undo: null, takesFocus: true });
@@ -397,7 +398,7 @@ export function ItemList({
           message={line?.text ?? ''}
           messageId={LINE_ID}
           undoLabel={lineUndo ? RENAME_COPY.undoFor(lineUndo.to) : UNDO_LABEL}
-          pending={undoInert}
+          pending={busy}
           onUndo={lineUndo ? () => void undo(lineUndo) : undefined}
         />
       )}
