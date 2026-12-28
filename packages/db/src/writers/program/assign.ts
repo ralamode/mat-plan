@@ -16,6 +16,7 @@ import type { Executor } from '../executor';
 import { inHousehold, liveTemplateBlockIn } from '../ownership';
 import { refuse } from './refuse';
 import { programListOrder } from '../../queries/program/program-list';
+import { purgeScheduleHistory } from './purge-schedule';
 import { PARK_IDX, shiftIntoBand } from './shift-band';
 
 /**
@@ -39,12 +40,14 @@ export async function lockProgram(
  * The athletes an assignment writer works on, locked after the program (if the writer takes one),
  * in id order so two writers naming the same athletes never wait on each other in turn: live,
  * **not archived** (invariant 31), of this household, `FOR NO KEY UPDATE`. `null` unless every id
- * named is one.
+ * named is one. `archivedToo` is Move day's alone: a retry on an athlete archived since still answers
+ * its receipt, and a new move of theirs is refused by `decideMove` (`PROGRAM_REFUSALS`, steps 3, 6).
  */
 export async function lockAthletes(
   tx: Executor,
   scope: HouseholdScope,
   profilePublicIds: readonly string[],
+  { archivedToo = false }: { archivedToo?: boolean } = {},
 ): Promise<Array<{ id: number }> | null> {
   const athletes = await tx
     .select({ id: schema.profiles.id })
@@ -53,7 +56,7 @@ export async function lockAthletes(
       and(
         inArray(schema.profiles.publicId, [...profilePublicIds]),
         isNull(schema.profiles.deletedAt),
-        isNull(schema.profiles.archivedAt),
+        archivedToo ? undefined : isNull(schema.profiles.archivedAt),
         inHousehold(scope),
       ),
     )
@@ -150,8 +153,8 @@ export async function placeAssignments(
  * tomorrow), `not_found` (the program is not the household's live program, or an athlete is not one
  * of its live, not archived athletes; a miss looks the same whatever its cause).
  *
- * One transaction. The program's block is locked first, as every program writer does (lane guide
- * invariant 12), then the athletes' profile rows in id order, so two put-ons of one athlete onto two
+ * One transaction, which ends with the athletes' purge (`purgeScheduleHistory`). The program's block is
+ * locked first, as every program writer does (lane guide invariant 12), then the athletes' profile rows in id order, so two put-ons of one athlete onto two
  * programs number the order one after the other instead of meeting on its unique index.
  */
 export async function putOn(
@@ -250,7 +253,10 @@ export async function putOn(
       );
       await placeAssignments(tx, athlete.id, [...order.slice(0, at), block.id, ...order.slice(at)]);
     }
-
+    await purgeScheduleHistory(
+      tx,
+      athletes.map((athlete) => athlete.id),
+    );
     return { ok: true as const };
   });
 }

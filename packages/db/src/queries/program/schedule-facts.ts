@@ -3,10 +3,11 @@ import {
   emptyWeek,
   MISSED_MOVE_WINDOW_DAYS,
   type MoveReason,
+  type MoveWorkout,
   type Weekday,
 } from '@mat-plan/shared';
 import type { ScheduleFacts } from '@mat-plan/shared/program/dueness';
-import { and, asc, eq, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm';
 
 import { schema } from '../../client';
 import type { HouseholdScope } from '../../scope';
@@ -14,11 +15,16 @@ import type { Executor } from '../../writers/executor';
 import { inHousehold, templateBlockIn } from '../../writers/ownership';
 import { programRow } from '../day/program-rows';
 
+/** A move row that is its occurrence's active one: neither superseded nor cleared (`isActiveMove`). */
+export function isActiveMoveRow() {
+  return and(isNull(schema.workoutMoves.supersededAt), isNull(schema.workoutMoves.clearedAt));
+}
+
 /**
  * **What the database holds about where an athlete's workouts are due** (Beta 1 G1 chunk 2w, D4), as
  * the `ScheduleFacts` the pure rules read (`@mat-plan/shared/program/dueness`, `schedule-rules`). The
- * day page and the program page hand it to `scheduleKeys`; the move writer (2w6) will decide from it.
- * So a page and the write judge one set of facts by one set of rules.
+ * day page and the program page hand it to `scheduleKeys`, the move writer to `decideMove`, and the ✓
+ * to `workoutDueOn`. So a page and a write judge one set of facts by one set of rules.
  *
  * **One statement for every athlete asked about**: one row per athlete, each list built by a
  * subquery on that row. So an athlete's facts are one snapshot, and a page with many athletes sends
@@ -30,11 +36,15 @@ import { programRow } from '../day/program-rows';
  *   (`live: false`): the rules put a hidden program on no day, but a move of one still counts toward
  *   the cap (`schedule-rules.ts`).
  * - **Weekdays:** live rows. A row with no `effective_from` applies from its assignment's first day.
- * - **Moves:** the ACTIVE rows only (neither superseded nor cleared), whatever their assignment. ⚠️ So
- *   it is not yet enough for a writer's replay, which looks up marked rows too (owed to 2w6).
+ * - **Moves:** the ACTIVE rows (neither superseded nor cleared), whatever their assignment. For a
+ *   move being made (`moving`), **the marked rows too**: a retry is recognised by its own row, whatever
+ *   happened to it since (`replayOf`).
  * - **Sets:** the days each workout has a program row on, live or un-ticked (`hide_reason` NULL in a
  *   live session), never a cleared day's. From the start of the move window, or from the earliest day a
- *   move lands on when that is before it: the rules ask about no earlier day.
+ *   move **still inside the window** lands on when that is before it: a page asks about no earlier day,
+ *   and an older move is refused whether or not it was started. So one old move never makes a page read
+ *   every day logged since. For a move being made, the named occurrence's own day is read however old
+ *   it is, because `started` is answered before `out_of_window`.
  *
  * 🔴 **`moved_by` is never selected** (which member moved it): no read returns it, and nothing here
  * needs it.
@@ -48,6 +58,8 @@ export async function scheduleFacts(
   scope: HouseholdScope,
   athletes: ReadonlyArray<{ id: number; current: ReadonlyArray<{ blockId: number }> }>,
   today: string,
+  /** The occurrence a move is being made of: the writer's facts, never a page's. */
+  moving?: Pick<MoveWorkout, 'workoutPublicId' | 'firstDueDay'>,
 ): Promise<Map<number, ScheduleFacts>> {
   if (athletes.length === 0) return new Map();
   const profile = schema.profiles;
@@ -124,7 +136,7 @@ export async function scheduleFacts(
     .where(and(blockOfAthlete, inArray(b.id, blockIds), isNull(slot.deletedAt)))
     .orderBy(asc(slot.blockId), asc(slot.weekday), asc(slot.idx));
 
-  const activeMove = and(eq(m.profileId, profile.id), isNull(m.supersededAt), isNull(m.clearedAt));
+  const activeMove = and(eq(m.profileId, profile.id), isActiveMoveRow());
   const moves = exec
     .select({
       assignmentId: sql`${m.assignmentId}`.as('assignmentId'),
@@ -134,17 +146,37 @@ export async function scheduleFacts(
       toDay: sql`${m.toDay}`.as('toDay'),
       reason: sql`${m.reason}`.as('reason'),
       clientId: sql`${m.changeId}`.as('clientId'),
+      supersededByChangeId: sql`${m.supersededByChangeId}`.as('supersededByChangeId'),
+      clearedByClientId: sql`${m.clearedByClientId}`.as('clearedByClientId'),
     })
     .from(m)
     .innerJoin(w, eq(w.id, m.workoutId))
     .innerJoin(b, eq(b.id, w.blockId))
-    .where(and(activeMove, blockOfAthlete))
+    .where(and(moving ? eq(m.profileId, profile.id) : activeMove, blockOfAthlete))
     .orderBy(asc(m.id));
+  const windowStart = addDays(today, -MISSED_MOVE_WINDOW_DAYS);
   const firstLanding = exec
     .select({ day: sql`min(${m.toDay})`.as('day') })
     .from(m)
-    .where(activeMove);
-  const windowStart = addDays(today, -MISSED_MOVE_WINDOW_DAYS);
+    .where(and(activeMove, gte(m.firstDueDay, windowStart)));
+  // `least` skips a NULL: an athlete with no such move reads from the window's start.
+  const inReach = sql`${e.activityDate} >= least(${windowStart}::date, (${firstLanding}))`;
+  // Where the named occurrence sits: its first due day, or where its active move lands.
+  const ofTheMoved =
+    moving &&
+    and(
+      eq(w.publicId, moving.workoutPublicId),
+      or(
+        eq(e.activityDate, moving.firstDueDay),
+        inArray(
+          e.activityDate,
+          exec
+            .select({ day: m.toDay })
+            .from(m)
+            .where(and(activeMove, eq(m.workoutId, w.id), eq(m.firstDueDay, moving.firstDueDay))),
+        ),
+      ),
+    );
   const sets = exec
     .selectDistinct({
       programPublicId: sql`${b.publicId}`.as('programPublicId'),
@@ -162,8 +194,7 @@ export async function scheduleFacts(
         programRow(),
         isNotNull(e.movementId),
         or(isNull(e.deletedAt), and(isNull(e.hideReason), isNull(s.deletedAt))),
-        // `least` skips a NULL: an athlete with no active move reads from the window's start.
-        sql`${e.activityDate} >= least(${windowStart}::date, (${firstLanding}))`,
+        or(inReach, ofTheMoved),
       ),
     );
 
@@ -212,6 +243,8 @@ type MoveRow = {
   toDay: string;
   reason: MoveReason | null;
   clientId: string;
+  supersededByChangeId: string | null;
+  clearedByClientId: string | null;
 };
 
 /**
@@ -262,11 +295,15 @@ function factsOfRow(
       lastDay: a.lastDay,
     })),
     weekdays: row.weekdays.map((d) => ({ ...d, assignmentId: String(d.assignmentId) })),
-    moves: row.moves.map(({ reason, assignmentId, ...move }) => ({
-      ...move,
-      assignmentId: String(assignmentId),
-      ...(reason ? { reason } : {}),
-    })),
+    moves: row.moves.map(
+      ({ reason, assignmentId, supersededByChangeId, clearedByClientId, ...move }) => ({
+        ...move,
+        assignmentId: String(assignmentId),
+        ...(reason ? { reason } : {}),
+        ...(supersededByChangeId ? { supersededByChangeId } : {}),
+        ...(clearedByClientId ? { clearedByClientId } : {}),
+      }),
+    ),
     sets: row.sets,
   };
 }

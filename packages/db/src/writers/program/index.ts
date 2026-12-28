@@ -12,4 +12,5 @@ export { saveWorkout } from './save-workout';
 export { saveWeek } from './save-week';
 export { putOn } from './assign';
 export { takeOff } from './take-off';
+export { moveWorkout } from './move-workout';
 export { reorderPrograms } from './reorder-programs';

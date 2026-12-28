@@ -318,11 +318,24 @@ export function householdRowIs(scope: HouseholdScope) {
 /**
  * `household_members.household_id = <scope>` — every membership of this household, hidden ones
  * included (`PRIV-3`). Prefixed per the convention above: the table carries its own
- * `household_id`. Its one consumer is the erasure graph; `membershipHousehold` resolves a principal
- * by Clerk id and never needs it.
+ * `household_id`. Read by the erasure graph and by `liveMemberOf`; `membershipHousehold` resolves a
+ * principal by Clerk id and never needs it.
  */
 export function householdMemberInHousehold(scope: HouseholdScope) {
   return eq(schema.householdMembers.householdId, scope.householdId);
+}
+
+/**
+ * **The signed-in member of this household**: their live membership row, by the login the caller took
+ * from the session (never a request's body). `moveWorkout` stores its id as `workout_moves.moved_by`,
+ * inside the insert, so a login that is no longer a member stores none.
+ */
+export function liveMemberOf(scope: HouseholdScope, clerkUserId: string) {
+  return and(
+    householdMemberInHousehold(scope),
+    eq(schema.householdMembers.clerkUserId, clerkUserId),
+    isNull(schema.householdMembers.deletedAt),
+  );
 }
 
 /**

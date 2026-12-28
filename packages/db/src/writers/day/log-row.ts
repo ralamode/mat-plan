@@ -66,7 +66,8 @@ import {
  *   (the session) commits nothing that write began.
  * - **The check order is the contract**, and `db:verify` proves each step with its own mutation
  *   (`verify/day.ts`): profile → window → replay (pinned) → workout → prescription → movement →
- *   scheduled → on the program that day → due on that weekday (Beta 1 P1) → set → values → writes.
+ *   due that day (Beta 1 P1, P2), or why not: scheduled, on the program, a weekday of theirs → set →
+ *   values → writes.
  * - 🔴 **Every one of them joins the athlete's lock domain** (spec § Workout occurrences → Locks; chunk
  *   2w 2w4): step 1 takes the profile row `FOR SHARE`, under `lock_timeout`, before any entry lock
  *   (`openProfile`). So a ✓, an un-tick, a re-tick and a Change never interleave with a schedule
@@ -324,21 +325,27 @@ export async function logRow(
       lockMovement: 'key share',
     });
 
-    // 7 — on the workout's week on this day.
-    if (!(await isScheduledOn(tx, workout.blockId, workout.id, write.day))) {
-      refuse(ROW_REFUSAL.not_scheduled);
-    }
-
-    // 8 — the athlete is on this program on this day (step 5's assignment) → else `program_changed`,
-    //     which is how the fake answers a workout missing from the athlete's day.
-    if (!(await isOnProgramThatDay(tx, profileId, workout.blockId, write.day))) {
-      refuse(ROW_REFUSAL.program_changed);
-    }
-
-    // 8b — due on this day: one of the athlete's weekdays of the program in effect that day (Beta 1
-    //      P1) → else `not_scheduled` (spec K12: one predicate, one code). The day resolver lists the
-    //      program's week slots by the same predicate (`DayAssignment.dueOnDay`).
-    if (!(await isDueThatDay(tx, profileId, workout.blockId, write.day))) {
+    // 7 · 8 — due on this day: on its own weekday and not moved away, or moved here (Beta 1 P1 and
+    //     P2; `isDueThatDay`, the day resolver's own rule). When it is not, the word, in this order:
+    if (
+      !(await isDueThatDay(tx, scope, {
+        profileId,
+        workoutPublicId: write.workoutPublicId,
+        day: write.day,
+        today: args.today,
+      }))
+    ) {
+      // 7 — neither the workout's week nor a move puts it on this day.
+      if (!(await isScheduledOn(tx, profileId, workout.blockId, workout.id, write.day))) {
+        refuse(ROW_REFUSAL.not_scheduled);
+      }
+      // 8 — the athlete is not on this program on this day (step 5's assignment): the fake's answer
+      //     for a workout missing from the athlete's day.
+      if (!(await isOnProgramThatDay(tx, profileId, workout.blockId, write.day))) {
+        refuse(ROW_REFUSAL.program_changed);
+      }
+      // 8b — on it, but not one of the athlete's weekdays that day, or moved to another day (spec
+      //      K12: one predicate, one code).
       refuse(ROW_REFUSAL.not_scheduled);
     }
 
@@ -661,12 +668,13 @@ export async function untickRow(
       .limit(1);
     if (!entry) refuse(ROW_REFUSAL.not_found);
 
-    // 4 — a live row whose workout left the week that day (or was purged) is not un-ticked.
+    // 4 — a live row whose workout left the week that day (or was purged) is not un-ticked, unless
+    //     a move put it there (`isScheduledOn`).
     if (entry.deletedAt === null) {
       const scheduled =
         entry.workoutId !== null &&
         entry.blockId !== null &&
-        (await isScheduledOn(tx, entry.blockId, entry.workoutId, input.day));
+        (await isScheduledOn(tx, profileId, entry.blockId, entry.workoutId, input.day));
       if (!scheduled) refuse(ROW_REFUSAL.not_scheduled);
     }
 

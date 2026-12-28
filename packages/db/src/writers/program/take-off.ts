@@ -8,6 +8,7 @@ import { assignmentCurrentAsOf } from '../../queries/program-assignments';
 import type { HouseholdScope } from '../../scope';
 import type { Executor } from '../executor';
 import { lockAthletes, lockProgram } from './assign';
+import { purgeScheduleHistory } from './purge-schedule';
 import { refuse } from './refuse';
 
 /**
@@ -37,6 +38,8 @@ import { refuse } from './refuse';
  * **Never hides the weekday rows** (lane guide invariant 19: a reopen trusts them live), and never
  * moves the athlete's other programs: a closed row leaves the order index, and the next put on
  * closes the gap through the band.
+ *
+ * A Take off that writes ends with the athlete's purge (`purgeScheduleHistory`).
  *
  * Locks: the program's block, then the athlete's profile (`lockProgram`, `lockAthletes`), as `putOn`.
  *
@@ -98,6 +101,7 @@ export async function takeOff(
         .update(a)
         .set({ deletedAt: sql`now()`, updatedAt: sql`now()` })
         .where(eq(a.id, row.id));
+      await purgeScheduleHistory(tx, [athlete.id]);
       return { ok: true as const, lastDay: null };
     };
     if (row.activeFrom > today) return remove();
@@ -131,6 +135,7 @@ export async function takeOff(
       .update(a)
       .set({ activeTo: today, updatedAt: sql`now()` })
       .where(eq(a.id, row.id));
+    await purgeScheduleHistory(tx, [athlete.id]);
     return { ok: true as const, lastDay: today };
   });
 }
