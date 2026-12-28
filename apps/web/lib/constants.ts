@@ -1449,6 +1449,16 @@ export const ATHLETE_FORM_COPY = {
 } as const;
 
 /**
+ * The way to the screen where a group renames an exercise it added (`SETTINGS_MOVEMENTS_PATH`): its
+ * name and the line under it. Here because Group settings and Programs both link there, and neither
+ * lane may import the other's file (`test/lane-imports.test.ts`).
+ */
+export const CUSTOM_ITEMS_LINK = {
+  title: 'Your custom items',
+  hint: 'Rename an exercise your group added',
+} as const;
+
+/**
  * Household settings' copy (PROF-1 b).
  *
  * 🔴 **`archiveHelp` is PERMANENT and sits under the Athletes heading**, not in the Archived

@@ -7,8 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
-import { RENAME_COPY } from '@/app/settings/movements/rename-copy';
-import { SETTINGS_MOVEMENTS_PATH } from '@/lib/constants';
+import { CUSTOM_ITEMS_LINK, SETTINGS_MOVEMENTS_PATH } from '@/lib/constants';
 
 import { BUILDER_COPY, nameRefusal } from './builder-text';
 import { ProgramsListScreen } from './programs-list-screen';
@@ -65,7 +64,7 @@ describe('ProgramsListScreen (FAM-1 8a)', () => {
   it('leads to where a group fixes the name of an exercise it added, outside the list', () => {
     render(<ProgramsListScreen programs={programsList} actions={actionsWith(vi.fn())} />);
     const link = screen.getByRole('link', {
-      name: new RegExp(`^${RENAME_COPY.heading}.*${RENAME_COPY.settingsLinkHint}$`),
+      name: new RegExp(`^${CUSTOM_ITEMS_LINK.title}.*${CUSTOM_ITEMS_LINK.hint}$`),
     });
     expect(link.getAttribute('href')).toBe(SETTINGS_MOVEMENTS_PATH);
     expect(screen.getByRole('list').contains(link)).toBe(false);

@@ -1,8 +1,8 @@
 import type { ProgramActions, ProgramList } from '@mat-plan/shared';
 
-import { RENAME_COPY } from '@/app/settings/movements/rename-copy';
 import {
   APP_HOME_PATH,
+  CUSTOM_ITEMS_LINK,
   NAME_WRAP_CLASS,
   NAV_LINK_CLASS,
   SETTINGS_MOVEMENTS_PATH,
@@ -63,10 +63,10 @@ export function ProgramsListScreen({ programs, actions }: ProgramsListScreenProp
       {programs.length ? (
         <GroupRowLink
           href={SETTINGS_MOVEMENTS_PATH}
-          title={RENAME_COPY.heading}
+          title={CUSTOM_ITEMS_LINK.title}
           className="rounded-lg border"
         >
-          <span className="text-muted-foreground text-sm">{RENAME_COPY.settingsLinkHint}</span>
+          <span className="text-muted-foreground text-sm">{CUSTOM_ITEMS_LINK.hint}</span>
         </GroupRowLink>
       ) : null}
     </div>
