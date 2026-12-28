@@ -59,6 +59,10 @@ const RENDERED: Record<keyof typeof WEIGH_IN_COPY, string[]> = {
     WEIGH_IN_COPY.since(day, `−${w(KID.loss)}`, WEIGH_IN_COPY.less(w(KID.loss))),
   ),
   sinceOther: [WEIGH_IN_COPY.sinceOther(REF_DAY, formatValueUnit(32.2, 'kg'))],
+  saidSince: ['Tuesday', 'November 17'].map((day) =>
+    WEIGH_IN_COPY.saidSince(day, WEIGH_IN_COPY.less(w(KID.loss))),
+  ),
+  saidOther: [WEIGH_IN_COPY.saidOther('Tuesday', formatValueUnit(32.2, 'kg'))],
   more: [WEIGH_IN_COPY.more(w(KID.loss))],
   less: [WEIGH_IN_COPY.less(w(KID.loss))],
   same: [WEIGH_IN_COPY.same],
@@ -66,10 +70,10 @@ const RENDERED: Record<keyof typeof WEIGH_IN_COPY, string[]> = {
   logged: [WEIGH_IN_COPY.logged(w(KID.weight))],
   announce: [
     WEIGH_IN_COPY.announce(WEIGH_IN_COPY.logged(w(KID.weight)), [
-      WEIGH_IN_COPY.since(REF_WEEKDAY, `−${w(KID.loss)}`, WEIGH_IN_COPY.less(w(KID.loss))),
+      WEIGH_IN_COPY.saidSince('Tuesday', WEIGH_IN_COPY.less(w(KID.loss))),
     ]),
     WEIGH_IN_COPY.announce(BODYWEIGHT_COPY.announcedChanged(w(KID.weight)), [
-      WEIGH_IN_COPY.sinceOther(REF_DAY, formatValueUnit(32.2, 'kg')),
+      WEIGH_IN_COPY.saidOther('Tuesday', formatValueUnit(32.2, 'kg')),
     ]),
     WEIGH_IN_COPY.announce(BODYWEIGHT_COPY.announcedLogged, [WEIGH_IN_COPY.first]),
   ],
