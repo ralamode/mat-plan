@@ -3,7 +3,7 @@ import { and, inArray, isNotNull, sql } from 'drizzle-orm';
 import { schema } from '../../client';
 import type { Executor } from '../executor';
 
-/** How long a cleared move or a removed weekday row is kept, for a retry to be recognised by. */
+/** The least time a cleared move or a removed weekday row is kept, for a retry to be recognised by. */
 export const SCHEDULE_HISTORY_HOURS = 48;
 
 /**

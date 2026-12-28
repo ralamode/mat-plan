@@ -608,7 +608,7 @@ stateDiagram-v2
     MovedActive --> Cleared: a move home
     Superseded --> Cleared: the same move home (the row had no marker yet)
     Cleared --> Home: the occurrence is due at home again
-    Cleared --> [*]: purged after 48 hours
+    Cleared --> [*]: purged at a later schedule write, 48 hours on
 ```
 
 **`Home` is the occurrence's state; the other three are a row's.**
