@@ -568,7 +568,7 @@ Live at once, and shown to nobody until an invite exists.
 
 ### PR 6 — `feat(web)`: an admin can invite an adult
 
-Turns inviting on. **Gates:** the member-removal correction on `main` (J9), the probe's five answers
+Turns inviting on. **Gates:** `MEMBER-1`'s PRs 1 to 3 on `main` (J9; [its plan](./member-1-remove-an-adult.md)), the probe's five answers
 (J5), the notice's edits in this PR, and the line in Clerk's email, ticked off in the runbook's
 Clerk checklist.
 
