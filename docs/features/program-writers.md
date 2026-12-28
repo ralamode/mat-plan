@@ -529,9 +529,10 @@ flowchart TD
     says to write. One action serves both pages (`moveWorkoutAction`).
     - **A move** marks the active row superseded, **then** inserts the new one: the unique index holds
       one active row an occurrence. **A move home** clears the whole chain and drops every row's
-      `reason` and `moved_by` (a CHECK holds it).
-    - 🔴 **`moved_by` comes from the session**, resolved to a live membership of this household inside
-      the insert (`liveMemberOf`); a login that is no longer a member stores NULL.
+      `reason` (a CHECK holds it).
+    - 🔴 **Who moved it is never stored**: `moved_by` stays NULL on every path, and no login reaches the
+      writer (the maintainer, 2026-12-28: nothing shows or reads it). A writer that fills it owes the
+      data inventory and the notice first. Mutation 1161 stores a member and must go red.
     - **Only the athlete's profile row is locked** (`lockAthletes`, `FOR NO KEY UPDATE`), before any
       schedule is read. So two moves take turns and the cap holds, and a ✓ (`FOR SHARE`) never lands
       on a day a move is taking away.
@@ -542,7 +543,7 @@ flowchart TD
       its call): that athlete's cleared moves and removed weekday rows older than 48 hours are
       hard-deleted. A retry after that is a new write. Put on calls it even when it added nobody.
     - `db:verify`: `scripts/verify/move-workout.ts`; two connections: `scripts/concurrency/moves.ts`.
-      Mutations 1160, 1161, and 1167 to 1169.
+      Mutations 1160, 1161, 1167 and 1168.
 
 ## Changing it
 

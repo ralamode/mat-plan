@@ -240,7 +240,7 @@ export async function takeOffAction(input: unknown): Promise<ProgramAnswer<'take
 
 /**
  * Move day, and Move back (Beta 1 G1 chunk 2w, 2w6; spec P2, P3), for the program page and the day
- * card. The body says nothing of who moved it or of today: the DAL reads the login, and today is
+ * card. The body says nothing of who moved it or of today: who moved it is never stored, and today is
  * read here. `fromDay` and `toDay` are the writer's, so the line after a move says where the workout
  * was and is, not what the screen believed. Both of its pages, the days included, are revalidated.
  */

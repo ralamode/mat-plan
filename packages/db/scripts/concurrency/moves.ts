@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 
 import {
   addDays,
-  HOUSEHOLD_ROLE,
   MAX_MOVED_ONTO_DAY,
   type MoveWorkoutResult,
   newId,
@@ -34,7 +33,7 @@ const TUESDAY = addDays(TODAY, 1);
 const THURSDAY = addDays(TODAY, 3);
 const FRIDAY = addDays(TODAY, 4);
 
-/** A workout due on each of Tuesday, Wednesday and Thursday, and a member's login to move them. */
+/** A workout due on each of Tuesday, Wednesday and Thursday. */
 const WORKOUTS = [
   { name: 'Tuesday work', weekday: 2, due: TUESDAY },
   { name: 'Wednesday work', weekday: 3, due: addDays(TODAY, 2) },
@@ -46,10 +45,6 @@ async function mover(ctx: RaceContext) {
   const setup = await ctx.open('the setup');
   const { id, scope, ids } = await householdWith(setup, ['Yard One']);
   const athlete = await athleteOnProgram(setup, id, ids[0]!, WORKOUTS);
-  const clerkUserId = `user_move${newId().slice(-12)}`;
-  await setup.db
-    .insert(schema.householdMembers)
-    .values({ publicId: newId(), householdId: id, clerkUserId, role: HOUSEHOLD_ROLE.owner });
   const moves =
     (name: WorkoutName, toDay: string, clientId = newId()): Write<MoveWorkoutResult> =>
     (exec, inScope) =>
@@ -63,7 +58,7 @@ async function mover(ctx: RaceContext) {
           firstDueDay: WORKOUTS.find((w) => w.name === name)!.due,
           toDay,
         },
-        { today: TODAY, movedBy: { clerkUserId } },
+        { today: TODAY },
       );
   return { setup, scope, ...athlete, moves };
 }

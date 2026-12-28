@@ -19,7 +19,6 @@ vi.mock('../catalog-library', async () => {
   };
 });
 vi.mock('../household', () => ({ getHouseholdScope: vi.fn() }));
-vi.mock('../session', () => ({ getCurrentUser: vi.fn() }));
 vi.mock('@mat-plan/db', () => ({
   createProgram: vi.fn(async () => ({ ok: true, programPublicId: PROGRAM_ID })),
   renameProgram: vi.fn(async () => ({ ok: true })),
@@ -77,7 +76,6 @@ import { emptyWeek, TRACKING_TYPE, WEEKDAYS } from '@mat-plan/shared';
 import { db } from '../db';
 import { getHouseholdScope } from '../household';
 import { DbWriteError } from '../quiet-db-errors';
-import { getCurrentUser } from '../session';
 import {
   getProgramEntry,
   getProgramList,
@@ -113,12 +111,10 @@ const PROGRAM_ID = '019826b4-0000-7000-8000-0000000000a1';
 const WORKOUT_ID = '019826b4-0000-7000-8000-0000000000b1';
 const CLIENT_ID = '019826b4-0000-7000-8000-0000000000c1';
 const SCOPE = { householdId: 7 } as never;
-const LOGIN = 'user_signedIn';
 
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getHouseholdScope).mockResolvedValue(SCOPE);
-  vi.mocked(getCurrentUser).mockResolvedValue({ userId: LOGIN });
 });
 
 describe('the program DAL (FAM-1 7a-i)', () => {
@@ -401,15 +397,13 @@ describe('the program DAL (Beta 1 chunk 2w, 2w6): Move day', () => {
     toDay: '2026-11-24',
   });
 
-  it('🔴 goes through the caller’s scope, with today and the session’s own login as who moved it', async () => {
+  it('🔴 goes through the caller’s scope with today, and passes no one as who moved it', async () => {
     expect(await moveHouseholdWorkout(move(), TODAY)).toEqual({
       ok: true,
       fromDay: TODAY,
       toDay: '2026-11-24',
     });
-    expect(vi.mocked(moveWorkout).mock.calls).toEqual([
-      [db, SCOPE, move(), { today: TODAY, movedBy: { clerkUserId: LOGIN } }],
-    ]);
+    expect(vi.mocked(moveWorkout).mock.calls).toEqual([[db, SCOPE, move(), { today: TODAY }]]);
     expect(reportMoveMiss).not.toHaveBeenCalled();
   });
 
@@ -419,16 +413,11 @@ describe('the program DAL (Beta 1 chunk 2w, 2w6): Move day', () => {
     expect(vi.mocked(reportMoveMiss).mock.calls).toEqual([[SCOPE, move()]]);
   });
 
-  it('no scope, or no login: not_found, and the writer is never called', async () => {
+  it('no scope: not_found, and the writer is never called', async () => {
     vi.mocked(getHouseholdScope).mockResolvedValueOnce(null);
     expect(await moveHouseholdWorkout(move(), TODAY)).toEqual(NOT_FOUND);
-    vi.mocked(getCurrentUser).mockResolvedValueOnce(null);
-    expect(await moveHouseholdWorkout(move(), TODAY)).toEqual(NOT_FOUND);
     expect(moveWorkout).not.toHaveBeenCalled();
-    expect(vi.mocked(reportMoveMiss).mock.calls).toEqual([
-      [null, move()],
-      [SCOPE, move()],
-    ]);
+    expect(vi.mocked(reportMoveMiss).mock.calls).toEqual([[null, move()]]);
   });
 
   it('another refusal passes through, and nothing is reported', async () => {

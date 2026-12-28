@@ -541,16 +541,19 @@ _As built, 2026-12-28._
   re-tick still checks no schedule: Change days (2w9) is the first write that needs it to.
 - **An old move no longer widens a page's read** of logged days; the writer reads the named occurrence's
   own day, however old, because `started` is answered before `out_of_window`.
-- **The proofs are in `verify/move-workout.ts`** (new), not `verify/program.ts`. Mutations 1160 to 1169;
+- **The proofs are in `verify/move-workout.ts`** (new), not `verify/program.ts`. Mutations 1160 to 1168;
   27 older patches were cut again for the moved code, with the same break.
+- **Who moved it is never stored** _(maintainer, 2026-12-28)_. The table above has the writer store
+  `moved_by`; nothing shows or reads it, so the writer leaves it NULL on every path and no login reaches
+  it. No migration: the column stays, empty. Patch 1161 fills it and must go red; the patch for a member
+  of another household (1169) has nothing left to break and is retired.
 - **The writer's own check that the workout is the athlete's has no patch of its own.** The facts are read
   under the same scope, so without the check a foreign workout is still absent from them and is still
   refused. Patches 404 (the athlete), 1164 and 1165 (the facts) prove what decides.
 - **The missed-workout link is not here.** A day before yesterday shows no card for a workout nobody
   started, and the program page's sheet lists today onward, so one missed two to seven days ago cannot be
   moved from any screen yet. The write accepts it. P3's missed-workout sheet owes it, before Gate B.
-- **Moves are not restored by `OPS-3` yet.** They are to be, with `moved_by` NULL; the copy needs to learn
-  to store one column as NULL first, which is its own PR.
+- **Moves are not restored by `OPS-3` yet.** They are to be, with `moved_by` NULL, in a PR of its own.
 - **The notice's words land first**, in a PR of their own, so this one changes no file of the notice.
 
 ### 2w7 · An edited set says so, and its replay is honest (P79, RG37)

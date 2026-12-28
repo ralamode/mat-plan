@@ -32,7 +32,6 @@ import { CATALOG_LIBRARY } from '../catalog-library';
 import { db } from '../db';
 import { getHouseholdScope } from '../household';
 import { quietDbErrors } from '../quiet-db-errors';
-import { getCurrentUser } from '../session';
 import {
   reportAssignMiss,
   reportAthleteMiss,
@@ -161,21 +160,17 @@ export async function takeOffHouseholdProgram(
 
 /**
  * Move day (Beta 1 G1 chunk 2w, 2w6; spec P2, P3), for the program page and the day card alike. `today`
- * comes from the action, as Put on's does. **Who moved it is the session's login, read here and never
- * taken from the body**; the writer stores that login's membership of this household. A `not_found`
- * reports the athlete, then the workout, in the writer's order.
+ * comes from the action, as Put on's does. **Who moved it is never stored** (the maintainer,
+ * 2026-12-28), so no login is passed down. A `not_found` reports the athlete, then the workout, in the
+ * writer's order.
  */
 export async function moveHouseholdWorkout(
   input: MoveWorkout,
   today: string,
 ): Promise<ProgramAnswer<'moveWorkout'>> {
   const scope = await getHouseholdScope();
-  const user = await getCurrentUser();
-  if (!scope || !user) return missed(() => reportMoveMiss(scope, input));
-  const movedBy = { clerkUserId: user.userId };
-  const result = await quietDbErrors('moveWorkout', () =>
-    moveWorkout(db, scope, input, { today, movedBy }),
-  );
+  if (!scope) return missed(() => reportMoveMiss(scope, input));
+  const result = await quietDbErrors('moveWorkout', () => moveWorkout(db, scope, input, { today }));
   return isNotFound(result) ? missed(() => reportMoveMiss(scope, input)) : result;
 }
 

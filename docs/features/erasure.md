@@ -149,16 +149,18 @@ erasure graph".
     workout, its kept copies and the program's open assignments, or to the item and its hidden
     workout items (`ItemErasureReport.prescriptions`, digest input only, never printed).
 
-14. **A move names who recorded it, and erasing that member's household never erases it silently**
-    (`BETA1-G1` chunk 1 (c)). `workout_moves.moved_by` is `ON DELETE SET NULL`: inside one household
+14. **A move could name who recorded it, and erasing that member's household never erases it silently**
+    (`BETA1-G1` chunk 1 (c)). ⚠️ **No writer stores it:** `moveWorkout` leaves `moved_by` NULL on every
+    path (chunk 2w 2w6; the maintainer, 2026-12-28), so today the guards below find nothing. They stay
+    for the column. `workout_moves.moved_by` is `ON DELETE SET NULL`: inside one household
     removing a member only hides their row, so their moves keep naming them until H's erasure, which
     deletes H's moves before H's members. Pre-flight (j) refuses H's erasure while
     another household's move names a member of H (`NON_ABORTING_EDGES`), so the walk never nulls
     another family's row; H's own move recorded by another household's member is H's row and goes
-    with H. No writer makes either cross-household case today (a move's athlete and recorder share a
-    household); one can arise once a profile changes household (`ID-1` item 4). `OPS-3`'s restore
+    with H. No writer makes either cross-household case today (no move names a recorder); one can
+    arise only if a later writer stores it and a profile changes household (`ID-1` item 4). `OPS-3`'s restore
     still skips the table (`RESTORE_PLAN.workout_moves`): moves are to be restored with `moved_by` NULL,
-    since members never are, and the copy cannot store a column as NULL yet (decided at 2w6; its own PR).
+    since members never are; the copy that does it is its own PR.
 
 ## Traps
 
