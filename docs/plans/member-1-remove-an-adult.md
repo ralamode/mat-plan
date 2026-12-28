@@ -83,14 +83,15 @@ Inputs come from hidden prompts, passed inline, and are never printed back:
 | `REMOVE_MEMBER_HOUSEHOLD` | The group's `public_id`                                                                                            |
 | `REMOVE_MEMBER_ACCOUNT`   | The Clerk id of the adult to remove                                                                                |
 | `REMOVE_MEMBER_ASKED_BY`  | The Clerk id of the adult who asked (the same id when they are leaving), or `maintainer` for a case D3 sends there |
-| `REMOVE_MEMBER_ADDRESS`   | From PR 3: the address that account signs in with, or `none` if Clerk no longer has the account (D4)               |
 | `REMOVE_MEMBER_EXPECT`    | `--apply` only: the membership `public_id` the dry run printed                                                     |
 | `REMOVE_MEMBER_REQUESTS`  | `--apply` only, from PR 4: how many open deletion requests the dry run counted (D5)                                |
 
 - **Its own names, not `household-claim`'s.** The two do opposite things to the same pair of ids, and
   a leftover shell variable must not feed one from the other.
 - **`REMOVE_MEMBER_EXPECT` is the guard on what is being changed.** An adult removed and added again
-  has a new membership, so an old dry run cannot remove it.
+- **`REMOVE_MEMBER_EXPECT` is the guard on what is being changed.** An adult removed and added again
+  has a new membership, and `--undo` gives the row a new `public_id`, so an old dry run cannot remove
+  either.
 - **The erasure's two target checks, reused.** Both modes refuse under `migrationIssue`: the checkout
   and the database must hold the same migrations, or this checkout may not know a table that points
   at a membership. Both print `productionPinLine`, and `--apply` against anything but pinned production
@@ -136,9 +137,11 @@ then what is left, and exits non-zero, as `admit` does.
 
 **Two more modes, both the maintainer's:**
 
-- **`--undo`** takes the household and `REMOVE_MEMBER_EXPECT`, and un-hides that row. It refuses if the
-  row is live or the account has a live membership anywhere. The adult keeps their join date, which D3
-  depends on, and their 13+ statement. Ended invites and cancelled requests are made again by hand.
+- **`--undo`** takes the household and `REMOVE_MEMBER_EXPECT`, and un-hides that row with a new
+  `public_id`. It refuses if the row is live, if the account has a live membership anywhere, or if the
+  group has an open deletion request: `DEL-1` finds admins who were never told by comparing ids, and
+  would miss this one. The adult keeps their join date, which D3 depends on, and their 13+ statement.
+  Ended invites and cancelled requests are made again by hand.
 - **`--replay`** is for a restored database (D6).
 
 ### D3. Who may ask, and two admins who each ask
@@ -175,17 +178,21 @@ bind. Two joins seconds apart may order either way.
 Built when `JOIN-1`'s PR 3 is on `main`, because it calls that PR's code for Cancel.
 
 **In the transaction,** Cancel's step 1 (`expires_at = clock_timestamp()` and a new `public_id`) for
-every unused, unexpired invite of **this group** that is either:
+**every** unused, unexpired invite of this group, whoever sent it.
 
-- **sent by the removed adult.** An invite already needs a sender who is still a live owner (J2), so
-  hiding the membership ends it as well. This step makes the row say so, and lets step 2 clear it;
-- **addressed to the removed adult,** whoever sent it. ⚠️ **Without this they could walk back in.** An
-  admin may invite an address that already belongs to a member (J3 answers `ok`), and nothing
-  uses that invite up. After the removal it would still open the group. The database holds no address for a member, so the operator supplies it as
-  `REMOVE_MEMBER_ADDRESS`. The dry run asks Clerk whether that address belongs to that account, and
-  says yes, no or could not ask. `none` prints that this check was skipped.
+- **Theirs** end because they sent them. An invite already needs a sender who is still a live owner
+  (J2), so hiding the membership ends those as well; this makes the row say so.
+- ⚠️ **The others end because one of them may be addressed to the removed adult.** An admin may invite
+  an address that already belongs to a member (J3 answers `ok`), and nothing uses that invite up.
+  After the removal it would open the group again.
+- **The cost:** an admin who has another invite open sends it again. The dry run says how many will
+  end, and the message to the admins says so.
 
-**After the commit,** Cancel's step 2 for every unused, ended invite of either kind, under the admit
+**Rejected:** ending only the invites to the removed adult's address. The database holds no address
+for a member, so the operator would type it, and a typing mistake, a second address on the account or
+an account Clerk no longer has would each leave the way back open with nothing to show for it.
+
+**After the commit,** Cancel's step 2 for every unused, ended invite of the group, under the admit
 lock, holding no household. The lock is only tried. If a send holds it, wait 5 seconds and try again,
 for up to 2 minutes: longer than that lock's own 60-second idle limit.
 
@@ -196,10 +203,11 @@ for up to 2 minutes: longer than that lock's own 60-second idle limit.
 - **`clerkKeyIssue` must pass on every `--apply` from PR 3,** invites or none: one can be sent between
   the dry run and the lock. It matches the key's kind to the target; it cannot tell one production
   Clerk instance from another.
-- **Not `admit --remove`** for that address: it deletes every unused admission for it, in any group,
-  the removed adult's own way to set up a group included.
+- **`admit --remove` is not the tool for this.** It works by address and deletes every unused admission
+  for it, in any group, the removed adult's own way to set up a group included.
 - An invite of another group whose sender is this membership should not exist, but the schema allows
-  it (J8). It is counted and reported, and not touched.
+  it (J8). It is reported on a line of its own, outside "left", and not touched. The same goes for a
+  deletion request (D5). The maintainer clears it by hand.
 
 Adults who already joined through the removed adult's invites stay; the asking admin is told to look
 at the list in Settings. An admin may invite the removed adult again. That is their decision.
@@ -209,7 +217,7 @@ at the list in Settings. An admin may invite the removed adult again. That is th
 **In the app.** Built when `DEL-1`'s PR 2 is on `main`. In the transaction, delete every
 `household_deletion_requests` row for this group, and every `profile_deletion_requests` row for an
 athlete in it, whose `requested_by` is this membership. That is how `DEL-1` cancels, and nothing is
-kept. One naming an athlete of another group is counted and reported, and not touched.
+kept. One naming an athlete of another group is reported and not touched (D4).
 
 - **While the target has an open request, only the target themselves or `maintainer` can start the
   removal.** `DEL-1` lets another admin object to a deletion, not cancel it, and an objection goes to
@@ -226,8 +234,8 @@ kept. One naming an athlete of another group is counted and reported, and not to
 
 **By email.** Today every request comes this way, and an adult's own will after `DEL-1` too. The
 database cannot see them. **So from PR 2 the runbook reads the deletion ledger first** for a `pending`
-entry in this group that this adult asked for. One for the group or for an athlete who is not them
-goes to the maintainer, as above, and if the removal goes ahead it is cancelled by its own procedure:
+entry in this group that this adult asked for, and the mail behind it, because an entry does not say
+which of two admins asked. One for the group or for an athlete who is not them goes to the maintainer, as above, and if the removal goes ahead it is cancelled by its own procedure:
 entry, address and mail. One for their own record carries on.
 
 ### D6. A restored database must not bring them back
@@ -236,7 +244,9 @@ entry, address and mail. One for their own record carries on.
 not in that ledger, so today's procedure would quietly give the removed adult access again.
 
 **A removal gets a ledger entry:** the date, the household's `public_id`, `Requester: owner`, `self`
-or `maintainer`, and `target: member <public_id> <state>`. No address, no account id and no name.
+or `maintainer`, and `target: member <public_id> <state>`. No address, no account id and no name. If
+requests were cancelled, it also holds D5's list, struck out once everyone is told, and written so that no
+line reads as a second target.
 
 - **It is written as `pending` before `--apply`,** and becomes `removed` as soon as a dry run shows the
   adult is out, whether or not Clerk is finished. A sitting that breaks off still leaves a record.
@@ -245,12 +255,12 @@ or `maintainer`, and `target: member <public_id> <state>`. No address, no accoun
 - **Replaying needs only the entry.** `remove-member --replay` takes the household and
   `REMOVE_MEMBER_EXPECT`, and acts as the maintainer. It runs before the app is re-enabled:
 
-| What the restored database holds                  | What `--replay` does                                                                                                                                           |
-| ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The membership, live, and another live owner      | Hides it and runs D4 and D5. With no address, D4 ends **every** unused invite of the group                                                                     |
-| The membership, live, and no other owner          | Hides it anyway and says the group has no admin. The maintainer then binds the admin who had remained, with `household-claim`, which stays for restored groups |
-| The membership, hidden                            | Nothing to hide; finishes D4 and D5                                                                                                                            |
-| No such membership: the cut is before they joined | Not an error. It ends **every** unused invite of the group, since the one they used is unused again. The admins invite again                                   |
+| What the restored database holds  | What `--replay` does                                                                                                                                                                                                         |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The membership, live              | Hides it and runs D4 and D5. **The last-admin check still applies.** If the admin who remained joined after the cut, the maintainer binds them first, with `household-claim`, which stays for restored groups                |
+| The membership, hidden            | Nothing to hide; finishes D4 and D5                                                                                                                                                                                          |
+| No such membership in any group   | They joined after the cut, so the invite they used is unused again. It ends **every** unused invite of the group and says no membership with this id exists. The operator checks that against the cut's date before going on |
+| That membership, in another group | Refuses: the two ids are from different entries                                                                                                                                                                              |
 
 `member` becomes a grain a ledger line may name. **It is not one the restore of one household reads:**
 that restore copies no membership, and `LEDGER_GRAINS` drives which ids it extracts and compares. So
@@ -262,7 +272,7 @@ that restore copies no membership, and `LEDGER_GRAINS` drives which ids it extra
 | ----------------------- | ---------------------------------------------------------------------- |
 | Neither (today)         | Hides the membership. Emailed deletion requests are the runbook's (D5) |
 | `JOIN-1` PR 1, not PR 3 | The same. No code can write a sender yet                               |
-| `JOIN-1` PR 3           | Also ends their invites and any to them, here and at Clerk             |
+| `JOIN-1` PR 3           | Also ends the group's unused invites, here and at Clerk                |
 | `DEL-1` PR 2            | Also cancels their requests                                            |
 
 **A test stops either from being forgotten.** `MEMBER_EDGES` lists every foreign key to
@@ -290,7 +300,7 @@ sequenceDiagram
   alt last admin, not the earlier admin, or an open request
     C-->>O: refused, nothing written
   else
-    C->>D: hide membership, end invites from and to them, delete requests
+    C->>D: hide membership, end the group's unused invites, delete their requests
     D-->>C: committed, access is gone
     loop each ended invite, under the admit lock
       C->>K: delete the invitation, unless another admission needs it
@@ -372,25 +382,30 @@ there; in one, the id order is the opposite of the date order.
   asker already removed; a hidden household; a malformed id; a stale or missing `REMOVE_MEMBER_EXPECT`; a changed request
   count; a checkout on other migrations; a target that is not pinned production.
 - Re-runs: after a self-leave; after the asker has left; with an ended invite left over, whose dates
-  do not move; over a membership hidden while an edge was `pending`; after an undo, refused.
+  do not move; over a membership hidden while an edge was `pending`; the same `--apply` after an undo, refused.
 - The dry run's three answers, each with its own fixture. It writes nothing.
 - A retry of the removed adult's setup or join does not add them back.
-- Undo restores the row exactly, and refuses when the account has joined elsewhere.
+- Undo restores the row except its `public_id`, and refuses when the account has joined elsewhere or the
+  group has an open deletion request.
 - Replay: all four rows of D6's table, from the entry's fields alone.
-- PR 3: an invite to the removed adult from another admin no longer opens the group; another admin's
-  other invites survive; the adult's own create admission survives; a shared address keeps its Clerk
+- PR 3: an invite to the removed adult from another admin no longer opens the group; another group's
+  invites survive; the adult's own create admission survives; a shared address keeps its Clerk
   invitation; Clerk failing leaves the adult removed and a re-run finishes; a bad key writes nothing.
 - PR 4: another admin's request survives; a request or invite that crosses two groups is reported and
   kept.
 
 **Mutations, each of which must turn a proof red:** the household conjunct dropped; the last-owner
 check dropped; the order check dropped, or ordering by id; the expected id ignored; the open-request
-check dropped; the migration check or the pin dropped; invites or requests matched by household and
-not by member; invites to the adult skipped; replay skipping invites. **On `db:concurrency`:** the household lock dropped.
+check dropped; the migration check or the pin dropped; requests matched by household and not by
+member; only the removed adult's own invites ended; replay skipping invites or the last-admin
+check. **On `db:concurrency`:** in PR 2, both locks dropped, because locking the members in order
+already keeps two removals apart; in PR 3, the household lock alone, which the send-against-removal case
+must catch.
 
 **Race cases** (two connections). PR 2: two admins removing each other at once, and two leaving at
 once, each leave exactly one. PR 3: a send against a removal, and a join against the removal of its
-sender, in both orders; the removed adult accepting an invite to them as the removal commits. PR 4: a deletion ask against a removal, in both orders.
+sender, in both orders; the removed adult accepting an invite as the removal commits. PR 4: a deletion
+ask against a removal, in both orders.
 
 Unit tests: no input value appears in any output or error; a failure after the commit never says it
 rolled back; the ledger reads a `member` line and still refuses a misspelt one.
@@ -402,7 +417,7 @@ rolled back; the ledger reads a `member` line and still refuses a misspelt one.
 | The wrong adult is removed               | The restated id, the account looked up from a verified address, the dry run; `--undo`                                                                               |
 | A stranger asks, posing as an admin      | The verified channel. Whoever reads that mailbox passes. A deletion has 7 days behind it and a removal has none, because it must be at once; `--undo` is the answer |
 | Removal used to stop a deletion request  | D5: it goes to the maintainer                                                                                                                                       |
-| A group left with nobody                 | Refused, under the lock, whoever asks. Only a replay may, before the app is back                                                                                    |
+| A group left with nobody                 | Refused, under the lock, whoever asks, a replay included                                                                                                            |
 | The outcome is unknown (connection lost) | The dry run answers it                                                                                                                                              |
 
 **Undo** is `--undo` (D2), on the maintainer's word. It is not `household-claim`, which the 13+ spec
@@ -434,7 +449,8 @@ identifier and statement (Q4); a list of people who may not be invited again.
    until the group is deleted, which may be never and is not that adult's to decide.
    [tech-debt.md](../tech-debt.md) asks whether that fits "another adult can delete their own data".
    _Recommended:_ erase it when that adult asks (PR 5), before widening. By then nothing else points
-   at it and `moved_by` clears itself, so it needs no migration; it does need notice wording. The
+   at it, bar a row that crosses two groups (D4), which PR 5 checks for first, and `moved_by` clears itself, so it needs no migration; it does need notice wording, an
+   inventory line, and a ledger record of its own. The
    alternative is to erase it for everyone when the ledger entry goes, which ends undo then too.
 5. **The ledger entry.** D6 keeps a short record of a removal for 7 days and 6 hours, and the notice
    has to say so. _Recommended:_ yes. Without it a restored database gives the adult access again.
@@ -443,19 +459,18 @@ identifier and statement (Q4); a list of people who may not be invited again.
 
 **Lenses** ([Review by risk](../../AGENTS.md#review-by-risk), "Schema, migration, seed or
 correction"): `db-safety-reviewer`, `privacy-reviewer`, `correctness-reviewer`. Three is the cap.
-The implementation also touches `writers/ownership.ts`, whose row names `security-reviewer`; this PR
-changes no code, and PR 2 settles its own lenses. One external read runs in the same round.
+One external read runs in the same round.
 
 **`ID-1`'s six keep-open items:**
 
-| #   | Item                                    | Answer                                                                                                                                                                |
-| --- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | The principal is a login, not a profile | Held. It removes a membership and never guesses whose profile is whose (Q3)                                                                                           |
-| 2   | Access goes through the scope           | Held. Access ends because the resolver finds no live row; nothing else checks                                                                                         |
-| 3   | Not "one household per person"          | Held. It names a group and an account, and D4 touches only this group's invites, so the same adult's place in another group, or their way to set one up, is untouched |
-| 4   | Nothing pins an athlete to a household  | Held. No key, index or profile write                                                                                                                                  |
-| 5   | No age-based permission                 | Held. The count of athletes 18 or older (D5) is a warning to the operator, not a permission                                                                           |
-| 6   | Roles stay a shared const and a CHECK   | Held. `HOUSEHOLD_ROLE.owner`, no new role                                                                                                                             |
+| #   | Item                                    | Answer                                                                                                                                                             |
+| --- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | The principal is a login, not a profile | Held. It removes a membership and never guesses whose profile is whose (Q3)                                                                                        |
+| 2   | Access goes through the scope           | Held. Access ends because the resolver finds no live row; nothing else checks                                                                                      |
+| 3   | Not "one household per person"          | Held. It names a group and an account, and D4 ends only this group's invites, so the same adult's place in another group, or their way to set one up, is untouched |
+| 4   | Nothing pins an athlete to a household  | Held. No key, index or profile write                                                                                                                               |
+| 5   | No age-based permission                 | Held. The count of athletes 18 or older (D5) is a warning to the operator, not a permission                                                                        |
+| 6   | Roles stay a shared const and a CHECK   | Held. `HOUSEHOLD_ROLE.owner`, no new role                                                                                                                          |
 
 ### Round 1: three lenses and one external read, on `6bdb026dc`
 
@@ -467,7 +482,7 @@ transaction's lock order, that no migration is needed, and that access ends on t
 
 | #   | Lens                                 | Critique (short)                                                                     | Verdict                 | Resolution                                                                                             |
 | --- | ------------------------------------ | ------------------------------------------------------------------------------------ | ----------------------- | ------------------------------------------------------------------------------------------------------ |
-| 1   | External (P0)                        | An unused invite to the removed adult from another admin lets them back in           | **accepted**            | D4 ends invites to them in the same transaction                                                        |
+| 1   | External (P0)                        | An unused invite to the removed adult from another admin lets them back in           | **accepted**            | Not closed by the first fix, which matched a typed address; see R1                                     |
 | 2   | External                             | After a restore to before they joined, their own invite is unused again              | **accepted**            | D6, `--replay`'s last row                                                                              |
 | 3   | External                             | A replay can meet a group whose only owner is the removed adult                      | **accepted**            | D6, `--replay`'s second row                                                                            |
 | 4   | All four                             | The ledger entry is written after the apply                                          | **accepted**            | D6: `pending` before it                                                                                |
@@ -493,7 +508,28 @@ transaction's lock order, that no migration is needed, and that access ends on t
 | 24  | Correctness (P2)                     | The sibling plans' gates do not name this one's PRs                                  | **accepted in part**    | The backlog row names them. The two plans belong to other lanes; the board question asks for the edits |
 | 25  | Correctness (P2)                     | The writer sits in `src/` for a caller that does not exist                           | **accepted**            | It lives with the corrections                                                                          |
 
-The remaining notes (lock mode, malformed inputs, a coarse before-and-after proof, a hidden household,
+### Re-checks of the fixes, on `380d2ed3f`
+
+> Panel cost: db-safety 21k · 1m48s, privacy 26k · 1m54s, correctness 31k · 2m46s
+> Models: fix-only re-checks · db-safety: fable, privacy: fable, correctness: fable · external: Codex, on its own P0 only
+
+Every first-round P0 and P1 is closed, bar R1. The rest were introduced by the fixes.
+
+| #   | Lens                                          | Critique (short)                                                          | Verdict              | Resolution                                                                                          |
+| --- | --------------------------------------------- | ------------------------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------- |
+| R1  | External (P0), privacy (P1), correctness (P1) | A wrong or missing address leaves the invite to the removed adult usable  | **accepted**         | D4: every unused invite of the group ends, and the address input is gone                            |
+| R2  | Db-safety, correctness (P2)                   | Undo keeps the id, so an old `--apply` line removes them again            | **accepted**         | D2: a new `public_id` on undo                                                                       |
+| R3  | Correctness (P2)                              | Undo can bring back an admin whom `DEL-1`'s gate believes was told        | **accepted**         | D2: refused while the group has an open request                                                     |
+| R4  | Db-safety (P2)                                | A replay may leave a group with no admin, in production by mistake        | **accepted**         | D6: bind first; no exception to the last-admin check                                                |
+| R5  | Db-safety, correctness (P2)                   | A replay with a mistaken id reads as "joined after the cut"               | **accepted in part** | D6: refused when the id is in another group; otherwise it says so, and the operator checks the date |
+| R6  | Db-safety (P2)                                | Dropping the household lock alone cannot fail PR 2's race cases           | **accepted**         | Test plan                                                                                           |
+| R7  | Correctness (P2)                              | Rows that cross two groups would keep the closing check from ever passing | **accepted**         | D4: outside "left"; Q4                                                                              |
+| R8  | Privacy (P2)                                  | The ledger entry holds the request list, which D6 did not say             | **accepted**         | D6                                                                                                  |
+| R9  | Privacy (P2)                                  | An emailed request's ledger entry does not say which admin asked          | **accepted**         | D5: read the mail too                                                                               |
+| R10 | Privacy (P2)                                  | PR 5 has no file list                                                     | **deferred**         | Q4 names what it owes; it is planned if Q4 is approved                                              |
+| R11 | Privacy (P2)                                  | The dry run's Clerk lookup does not say what it keeps                     | **moot**             | There is no lookup since R1                                                                         |
+
+The remaining notes of round 1 (lock mode, malformed inputs, a coarse before-and-after proof, a hidden household,
 what to do about `admit --remove`, a lost Google account) are in D1, D2, D4, the runbook section and the test
 plan. `writers/ownership.ts`'s comment that `householdMemberInHousehold` has one consumer is already
 wrong on `main`; it is filed as tech debt.

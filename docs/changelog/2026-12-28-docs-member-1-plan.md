@@ -2,7 +2,7 @@
 
 - **Who it affects:** nobody yet. This is a plan; no code ships with it.
 - **What it plans:** a script the operator runs when an admin asks for another adult to be removed,
-  or an adult asks to leave. That adult loses access from their next request, the invites they sent
+  or an adult asks to leave. That adult loses access from their next request, any invites the group has open
   end, and a deletion they asked for is cancelled. The group's data stays. No database migration.
 - **What it proposes for a disagreement:** when two admins each ask to remove the other, the one who
   joined earlier is believed unless the maintainer finds otherwise, and nobody is removed until the
