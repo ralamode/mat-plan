@@ -188,7 +188,8 @@ flowchart LR
     that unit with no target, never no quantity. A loaded quantity in its type's slot (`slotQuantity`; one outside it is not read) is kept only in
     a unit the type can hold; otherwise the number is not shown and never converted, and the card
     says what it was (`EditorCard.dropped`): a fixed-unit type keeps its own unit, any other starts unset. The machine never picks the unit a kid logs in. **One exception, decided** _(maintainer, 2026-11-16)_: a card added from the item picker takes the item's own declared unit (`newCard`), so left alone it saves "log in that unit, no target"; the unit is the item's, not the machine's choice. What
-    `readDraft` returns is parsed by `saveWorkoutSchema` before Save calls. Enter never saves. The
+    `readDraft` returns is parsed by `saveWorkoutSchema` before Save calls. Enter never saves. A held
+    Enter acts once (`holdRepeat`) on Save, Cancel, Keep editing, the back link, "+ Add items" and the new-item form. The
     editor reads its `draft` once, when it opens, so a page re-rendered (`router.refresh`) never moves the ids a retry
     sends.
 14. **The editor differs from the prototype on purpose** (each a decision, 2026-11-16): fields two
@@ -609,8 +610,11 @@ flowchart LR
     - **The bar's line is its own polite region** (`WEIGHTS_LINE_ID`), not the status line, which
       `quiet()` and every move, link and remove message overwrite. Derived from the open notes'
       count, or, with none open, from the notes Fixed with their number untouched: Save would ask
-      about those again, so the line never says "Press Save to finish" over one. It changes only
-      when the count does; empty (and no height) before an answer. Save's
+      about those again, so the line never says "Press Save to finish" over one. The count's text
+      changes only when it does; empty (and no height) before an answer. **"Press Save to finish"
+      ends with the first refused save** (`asked.refused`) until a save asks again, and is not
+      brought back when the refusal is fixed: a returning polite line is read over the typing. It
+      also waits while saving and while "Discard?" is up. Hidden by emptying it, never by a class. Save's
       and each note's `aria-describedby` name it. Not an `Announcer`: a second `role="status"` would
       break every `getByRole('status')` in the editor's and the picker's tests.
     - **Keep** records every athlete the note named (`keptFrom`: `last` for far, `null` for no

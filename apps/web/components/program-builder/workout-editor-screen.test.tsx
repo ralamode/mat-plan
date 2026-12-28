@@ -561,6 +561,36 @@ describe('WorkoutEditorScreen (FAM-1 8)', () => {
     expect(all.saveWorkout).not.toHaveBeenCalled();
   });
 
+  // jsdom clicks nothing from a key press: what is checked is that a repeat's default is stopped.
+  // The loops themselves were seen, and seen gone, in Chromium (the PR's table).
+  it('a held Enter acts once on every button that opens, closes or asks', () => {
+    editor();
+    const heldBack = (control: HTMLElement) => {
+      expect(fireEvent.keyDown(control, { key: 'Enter', repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(control, { key: 'Enter' })).toBe(true);
+      expect(fireEvent.keyDown(control, { key: 'Tab', repeat: true })).toBe(true);
+    };
+    heldBack(screen.getByRole('button', { name: ITEM_PICKER_COPY.open }));
+    fireEvent.change(screen.getByLabelText(EDITOR_COPY.workoutName), { target: { value: 'New' } });
+    heldBack(screen.getAllByRole('link')[0]!);
+    const cancel = screen.getByRole('button', { name: BUILDER_COPY.cancel });
+    heldBack(cancel);
+    fireEvent.click(cancel);
+    heldBack(screen.getByRole('button', { name: EDITOR_COPY.keepEditing }));
+  });
+
+  it('a held Enter on Save leaves the caret in the field it was sent to; a new Enter closes the keyboard', () => {
+    editor();
+    const name = screen.getByLabelText(EDITOR_COPY.workoutName);
+    fireEvent.change(name, { target: { value: '' } });
+    save();
+    expect(document.activeElement).toBe(name);
+    expect(fireEvent.keyDown(name, { key: 'Enter', repeat: true })).toBe(false);
+    expect(document.activeElement).toBe(name);
+    expect(fireEvent.keyDown(name, { key: 'Enter' })).toBe(false);
+    expect(document.activeElement).not.toBe(name);
+  });
+
   describe('supersets: link, unlink and the rest (8b)', () => {
     /** The link control whose next item is `next`. */
     const linkButton = (next: string) =>

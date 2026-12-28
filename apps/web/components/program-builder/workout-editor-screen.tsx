@@ -87,7 +87,7 @@ import { programPath } from '@/lib/program-routes';
 import { StatusLine, useStatusLine } from './status-line';
 import { clearingScroll, restingScroll, TAP_SLACK, type TapPoint } from './tap-rest';
 import { linkWithNext, normalizeSupersets, unlinkFromNext } from './supersets';
-import { useSureGrace } from '@/components/weights-check/sure-grace';
+import { holdRepeat, useSureGrace } from '@/components/weights-check/sure-grace';
 import { focusField, holdUnderThumb, isSameTap, useAttempt } from '@/components/ui/use-attempt';
 import { BuilderLink } from './route-link';
 
@@ -194,8 +194,11 @@ export function WorkoutEditorScreen({
   const [notes, setNotes] = useState<WeightNote[]>([]);
   /** The weights kept: every Save sends them, `[]` before any. */
   const [kept, setKept] = useState<KeptWeight[]>([]);
-  /** A save asked, and none has saved since: the bar's line shows. `named`: athletes the answer named. */
-  const [asked, setAsked] = useState<{ named: number } | null>(null);
+  /**
+   * A save asked, and none has saved since: the bar's line shows. `named`: athletes the answer named.
+   * `refused`: a later Save was refused, which ends "Press Save to finish" until a save asks again.
+   */
+  const [asked, setAsked] = useState<{ named: number; refused: boolean } | null>(null);
   /** One for all the notes and Save: a tap within it is the last answer's double tap. */
   const grace = useSureGrace();
   const saveRef = useRef<HTMLButtonElement>(null);
@@ -249,15 +252,22 @@ export function WorkoutEditorScreen({
     cards,
   );
   /**
-   * Said once per count: the line's text changes only when the count does. With no note open, the
-   * ones left are Fixed with their number untouched: Save would ask about them again, so they are
-   * still to check.
+   * Said once per count: the count's text changes only when it does. With no note open, the ones
+   * left are Fixed with their number untouched: Save would ask about them again, so they are still
+   * to check.
+   *
+   * "Press Save to finish" shows only while it is the next step: not while saving, not over the
+   * "Discard?" question (which has no Save), and never again once a save is refused, whose own words
+   * say what to do. ⚠️ Not hidden and brought back with the refusal: a polite line returning is
+   * read out over the first letter typed to fix it.
    */
-  const weightsLine = asked
-    ? notes.length
+  const pressSave = asked && !asked.refused && !pending && !leaving;
+  const weightsLine =
+    asked && notes.length
       ? weightsToCheckText(openNotes.length || notes.length)
-      : FAR_WEIGHT_COPY.pressSaveToFinish
-    : '';
+      : pressSave
+        ? FAR_WEIGHT_COPY.pressSaveToFinish
+        : '';
   // Everyone on the program gets the number; with no program, the answer's own names tell.
   const everyoneGetsIt = program ? program.athletes.length > 1 : (asked?.named ?? 0) > 1;
 
@@ -429,7 +439,7 @@ export function WorkoutEditorScreen({
     const named = new Set(weights.flatMap((w) => w.athletes.map((a) => a.profilePublicId))).size;
     flushSync(() => {
       setNotes(next);
-      setAsked({ named });
+      setAsked({ named, refused: false });
     });
     if (next[0]) focusNote(next[0], true);
   }
@@ -682,7 +692,10 @@ export function WorkoutEditorScreen({
 
   /** Shows the refusals, says `message` in the bar, and focuses the first refused field. */
   function refuse(found: EditorError[], message: string) {
-    flushSync(() => setErrors(found));
+    flushSync(() => {
+      setErrors(found);
+      setAsked((now) => now && { ...now, refused: true });
+    });
     report(message, 'alert');
     const first = found[0];
     if (first) focusField(document.getElementById(fieldId(first.card, first.field)));
@@ -742,13 +755,14 @@ export function WorkoutEditorScreen({
 
   /**
    * Enter in a field never submits: a half-built workout must not save from the keyboard. It
-   * closes the keyboard instead, which is what the phone's "Done" key promises.
+   * closes the keyboard instead, which is what the phone's "Done" key promises. A held Enter's
+   * repeats leave a field that Save or Fix has just focused as it is.
    */
   const holdEnter = (event: KeyboardEvent) => {
     const target = event.target as HTMLElement;
     if (event.key === 'Enter' && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) {
       event.preventDefault();
-      target.blur();
+      if (!event.repeat) target.blur();
     }
     // A held Escape that just closed the picker repeats here: it is not an answer.
     if (event.key === 'Escape' && leaving && !event.repeat) keepEditing();
@@ -775,6 +789,9 @@ export function WorkoutEditorScreen({
             // The label names where the link goes ("Back to Family program"), which the program's
             // name alone does not; the visible words are inside it (WCAG 2.5.3).
             aria-label={program ? backToLabel(program.name) : undefined}
+            // A held Enter asks "Discard?" once: here, on Cancel and on Keep editing, which pass
+            // focus to each other.
+            onKeyDown={holdRepeat}
             onClick={(event) => {
               // A new tab (cmd, ctrl or shift) leaves this one as it is.
               if (!dirty || event.metaKey || event.ctrlKey || event.shiftKey) return;
@@ -909,6 +926,8 @@ export function WorkoutEditorScreen({
             className={`${CTA_CLASS} ${PENDING_CLASS}`}
             aria-disabled={workoutFull || undefined}
             aria-describedby={workoutFull ? ITEMS_FULL_ID : undefined}
+            // A held Enter on the picker's Close repeats here once focus is back: it would reopen it.
+            onKeyDown={holdRepeat}
             onClick={() => {
               // A full workout says so here, rather than opening a picker where every row refuses.
               if (workoutFull) return report(workoutFullText);
@@ -951,6 +970,7 @@ export function WorkoutEditorScreen({
                   type="button"
                   variant="outline"
                   className={`flex-1 ${BAR_BUTTON_CLASS}`}
+                  onKeyDown={holdRepeat}
                   onClick={keepEditing}
                 >
                   {EDITOR_COPY.keepEditing}
@@ -972,6 +992,7 @@ export function WorkoutEditorScreen({
                 type="button"
                 variant="ghost"
                 className={BAR_BUTTON_CLASS}
+                onKeyDown={holdRepeat}
                 onClick={(event) => leave(event.currentTarget)}
               >
                 {BUILDER_COPY.cancel}
@@ -983,9 +1004,7 @@ export function WorkoutEditorScreen({
                 aria-disabled={pending || undefined}
                 aria-describedby={`${SAVE_ALERT_ID} ${WEIGHTS_LINE_ID}`}
                 // A held Enter on the last Keep repeats here once focus lands: held back.
-                onKeyDown={(event) => {
-                  if (event.repeat && event.key === 'Enter') event.preventDefault();
-                }}
+                onKeyDown={holdRepeat}
               >
                 {pending ? SAVING_LABEL : EDITOR_COPY.save}
               </Button>

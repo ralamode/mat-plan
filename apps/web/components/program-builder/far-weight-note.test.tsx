@@ -2,6 +2,7 @@
 import {
   CHECK_WEIGHTS,
   type KeptWeight,
+  PROGRAM_REFUSAL,
   type ProgramActions,
   QUANTITY_SLOT,
   type SaveWorkoutResult,
@@ -28,6 +29,7 @@ import {
   moveLabel,
   noHistoryText,
   removeLabel,
+  saveRefusal,
   weightsToCheckText,
   checkWeightText,
 } from './builder-text';
@@ -731,6 +733,113 @@ describe('the focus table: control → where focus lands → what is said', () =
       screen.getByRole('button', { name: removeLabel('Pull-up') }),
     );
     expect(line()).toBe(weightsToCheckText(1));
+  });
+});
+
+describe('“Press Save to finish” ends with the first refused save', () => {
+  const SAVE_REFUSED = { ok: false, reason: PROGRAM_REFUSAL.name_taken } as const;
+  const FAILED = { ok: false, reason: PROGRAM_REFUSAL.retry } as const;
+  const alertText = () =>
+    screen
+      .getAllByRole('alert')
+      .map((a) => a.textContent)
+      .join('');
+
+  /** Asked, both kept, and the grace over: the line says to press Save. */
+  async function answered(then: Answer[]) {
+    const all = open([CHECK, ...then]);
+    await asked();
+    for (const item of [BENCH, GOBLET]) {
+      pass();
+      fireEvent.click(keepOn(item));
+    }
+    pass();
+    expect(line()).toBe(FAR_WEIGHT_COPY.pressSaveToFinish);
+    return all;
+  }
+
+  /** Every text the line holds from now on: a flash between two states counts. */
+  function watchLine() {
+    const said: string[] = [];
+    const watch = new MutationObserver(() => said.push(line() ?? ''));
+    watch.observe(document.getElementById(WEIGHTS_LINE_ID)!, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    return said;
+  }
+
+  it.each([
+    ['the name is taken', SAVE_REFUSED],
+    ['the save could not be made', FAILED],
+  ])('%s: the line empties at the Save and never comes back beside the refusal', async (_, no) => {
+    await answered([no]);
+    const said = watchLine();
+    save();
+    expect(line()).toBe('');
+    await waitFor(() => expect(alertText()).toBe(saveRefusal(no.reason)));
+    expect(line()).toBe('');
+    expect(new Set(said)).toEqual(new Set(['']));
+  });
+
+  it('fixing the refused name, moving a card and saving again bring nothing back', async () => {
+    const { sent } = await answered([SAVE_REFUSED, FAILED]);
+    save();
+    await waitFor(() => expect(alertText()).toBe(saveRefusal(PROGRAM_REFUSAL.name_taken)));
+    const said = watchLine();
+    fireEvent.change(screen.getByLabelText(EDITOR_COPY.workoutName), { target: { value: 'New' } });
+    expect(alertText()).toBe('');
+    expect(line()).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: moveLabel('down', BENCH) }));
+    save();
+    await waitFor(() => expect(alertText()).toBe(saveRefusal(PROGRAM_REFUSAL.retry)));
+    expect(sent()).toHaveLength(3);
+    // Both answers still go with it.
+    expect(sent()[2]!.keptWeights).toEqual([benchKept, gobletKept]);
+    expect(said).toEqual([]);
+  });
+
+  it('a field to fix, refused before anything is sent, ends it too', async () => {
+    const { sent } = await answered([]);
+    fireEvent.change(screen.getByLabelText(EDITOR_COPY.workoutName), { target: { value: '' } });
+    save();
+    await waitFor(() => expect(alertText()).not.toBe(''));
+    expect(sent()).toHaveLength(1);
+    expect(line()).toBe('');
+  });
+
+  it('a later save that asks again counts its weights, then says it again', async () => {
+    await answered([SAVE_REFUSED, { ...CHECK, weights: [benchAsked!] }]);
+    save();
+    await waitFor(() => expect(alertText()).not.toBe(''));
+    pass();
+    save();
+    await waitFor(() => expect(line()).toBe(weightsToCheckText(1)));
+    pass();
+    fireEvent.click(keepOn(BENCH));
+    expect(line()).toBe(FAR_WEIGHT_COPY.pressSaveToFinish);
+  });
+
+  it('a weight Fixed and left as it was is still counted beside a refusal', async () => {
+    open([{ ...CHECK, weights: [benchAsked!] }, SAVE_REFUSED]);
+    await asked(1);
+    pass();
+    fireEvent.click(fixOn(BENCH));
+    pass();
+    save();
+    await waitFor(() => expect(alertText()).toBe(saveRefusal(PROGRAM_REFUSAL.name_taken)));
+    expect(line()).toBe(weightsToCheckText(1));
+  });
+
+  it('“Discard?” has no Save, so the line waits until Keep editing', async () => {
+    await answered([]);
+    fireEvent.change(screen.getByLabelText(EDITOR_COPY.workoutName), { target: { value: 'New' } });
+    fireEvent.click(screen.getByRole('button', { name: BUILDER_COPY.cancel }));
+    expect(screen.getByText(EDITOR_COPY.discardQuestion)).toBeTruthy();
+    expect(line()).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: EDITOR_COPY.keepEditing }));
+    expect(line()).toBe(FAR_WEIGHT_COPY.pressSaveToFinish);
   });
 });
 

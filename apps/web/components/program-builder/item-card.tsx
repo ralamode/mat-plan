@@ -44,6 +44,7 @@ import {
 } from './editor-draft';
 import { FieldLabel } from '@/components/ui/field-label';
 import { FIELD_CLASS, NameField } from '@/components/ui/name-field';
+import { holdRepeat } from '@/components/weights-check/sure-grace';
 
 /** A card's controls the screen refocuses after a move or a remove. */
 export type CardControl = MoveDirection | 'remove' | 'link';
@@ -326,9 +327,7 @@ export function ItemCard({
           aria-label={removeLabel(item.itemName)}
           // A held Enter repeats the click on the next card's Remove, which takes focus. Other
           // held keys (Tab, arrows) pass.
-          onKeyDown={(event) => {
-            if (event.repeat && event.key === 'Enter') event.preventDefault();
-          }}
+          onKeyDown={holdRepeat}
           onClick={(event) => onRemove(event.timeStamp)}
         >
           {EDITOR_COPY.remove}
@@ -347,9 +346,7 @@ export function ItemCard({
                 variant="ghost"
                 className={`max-w-full min-w-11 text-left ${WRAP_BUTTON_CLASS}`}
                 aria-label={linkLabel(linkText(link), item.itemName, link.next)}
-                onKeyDown={(event) => {
-                  if (event.repeat && event.key === 'Enter') event.preventDefault();
-                }}
+                onKeyDown={holdRepeat}
                 onClick={(event) => onLink(event.timeStamp)}
               >
                 {link.linked ? <Unlink2 aria-hidden /> : <Link2 aria-hidden />}
