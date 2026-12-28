@@ -407,19 +407,34 @@ describe('focus when an item’s card goes by itself', () => {
   });
 
   it.each([0, 1])(
-    'item %i of a superset pair removed: the other leaves the superset, and its focus goes to the name',
+    'item %i of a superset pair removed: the other leaves the superset, and keeps its typed number and focus',
     async (gone) => {
       const w = heavyASupersets.workouts.find((x) => x.items.some((i) => i.superset))!;
       const pair = w.items.filter((i) => i.superset?.group === 'a');
       expect(pair).toHaveLength(2);
       const stays = pair[1 - gone]!.name;
       const control = mount(heavyASupersets);
-      act(() => within(card(w.name, stays)).getAllByRole('textbox')[0]!.focus());
+      const field = within(card(w.name, stays)).getAllByRole<HTMLInputElement>('textbox')[0]!;
+      act(() => field.focus());
+      fireEvent.change(field, { target: { value: '12' } });
+      const list = field.closest('ul')!;
+      expect(list.getAttribute('aria-label')).toBe(DAY_COPY.superset('A'));
+      const rest = DAY_COPY.rest(w.restAfter.a!);
+      expect(within(workout(w.name)).getByText(rest)).toBeTruthy();
       const next = withoutPrescription(control.plan, w.name, pair[gone]!.name);
       // A saved workout never keeps a group of one: the item that stays is no longer in a superset.
       itemOf(next, w.name, stays).superset = null;
+      delete next.workouts.find((x) => x.name === w.name)!.restAfter.a;
       await act(async () => control.setPlan(next));
-      expectFocusOnName(w.name);
+      expect(document.activeElement).toBe(field);
+      expect(field.value).toBe('12');
+      // Nothing is left to say it is in a superset: no name, title, inset, rest or "A1".
+      expect(field.closest('ul')).toBe(list);
+      expect(list.hasAttribute('aria-label')).toBe(false);
+      expect([...list.parentElement!.children]).toEqual([list]);
+      expect(list.parentElement!.className).toBe('');
+      expect(within(workout(w.name)).queryByText(rest)).toBeNull();
+      expect(within(list).getByRole('heading', { level: 4 }).textContent).toBe(stays);
     },
   );
 
