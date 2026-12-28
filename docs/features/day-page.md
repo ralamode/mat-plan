@@ -529,7 +529,7 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       with it. The control shows for an athlete who is not archived, on a day whose read lists
       `occurrences`, and only for a workout some day in reach does not already have (`offersMove`).
       ⚠️ A day before yesterday shows no card for a workout nobody started, so a workout missed two
-      to seven days ago is moved from the program page.
+      to seven days ago cannot be moved from any screen yet (P3's missed-workout sheet owes it).
     - **The old day** lists `DayPlan.movedAway` above the rest line and the cards, in ONE notice box
       (`MovedAwayNotice`), and a program with a move away is not resting: no "Rest day", "No
       workouts logged" or "Coming up" beside it (`day-notices.ts`). The line ends with the
