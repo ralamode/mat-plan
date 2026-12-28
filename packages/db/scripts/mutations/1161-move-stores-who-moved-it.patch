@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/writers/program/move-workout.ts b/packages/db/src/writers/program/move-workout.ts
-index ddac4c29d..2ee9eb04d 100644
+index a14bd764e..780a98189 100644
 --- a/packages/db/src/writers/program/move-workout.ts
 +++ b/packages/db/src/writers/program/move-workout.ts
-@@ -161,6 +161,6 @@ async function store(
+@@ -163,6 +163,6 @@ async function store(
      fromDay: insert.fromDay,
      toDay: insert.toDay,
      reason: insert.reason ?? null,

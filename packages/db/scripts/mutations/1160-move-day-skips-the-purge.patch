@@ -1,5 +1,5 @@
 diff --git a/packages/db/src/writers/program/move-workout.ts b/packages/db/src/writers/program/move-workout.ts
-index ddac4c29d..3d5b4d871 100644
+index a14bd764e..156229fb6 100644
 --- a/packages/db/src/writers/program/move-workout.ts
 +++ b/packages/db/src/writers/program/move-workout.ts
 @@ -81,7 +81,6 @@ export async function moveWorkout(
