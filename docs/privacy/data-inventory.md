@@ -11,8 +11,8 @@ only way a notice about minors' health data is worth anything.
 > `program_blocks.starter_slug`. It writes one fixed program, The Daily Five, into a household as its
 > own, with nobody on it; the only value from a person's device is the program's `client_id`. **No page
 > passes the action until 2w11.** Nothing reads the slug back to a person (§4) and no export has it
-> (§6). ⏳ **Owed by 2w11, when a screen offers it:** the notice says that a ready-made program can be
-> copied in, and that the app keeps which program is that copy.
+> (§6). ✅ **The notice says so since 2026-12-28**: a ready-made program can be copied in, and the app keeps
+> which program is that copy.
 > 🔴 **§8 re-read 2026-12-23: a restore reads the deletion ledger in place** (`PRIV-3`). The runbook
 > had the operator export the whole ledger to a file for the restore; no export is made any more.
 > This replaces what the notes below say of the export. No restore has run yet (the runbook's Drill
@@ -1036,8 +1036,8 @@ row, it is never reused, so each Remove leaves one more hidden row. The day page
 "Add an extra", Remove and Undo write them, for any member of the household. The items to pick from come
 from a read of their own, `GET /programs/items`: the household's own items and the library, the list
 the builder's picker already shows the same members, never cached and nothing logged. **The notice
-owes extras a sentence:** its two on how a number was entered speak only of a program's sets, and its
-account of what hiding does names no Remove (board `feat-extras-3`).
+says so since 2026-12-28:** what an extra stores, that the app records its reps, time or count was
+typed, and that Remove hides one, with a short Undo.
 
 ### 1b. Reference data (no personal content)
 
@@ -1191,7 +1191,7 @@ through `getHouseholdScope()` (`lib/dal/program/reads.ts`).
 
 🔴 **Added at chunk 2w 2w10 (2026-12-27): a starter's copy.** It is an ordinary program, so the same
 members read it as any other. `program_blocks.starter_slug` is read only by the program writers, to
-recognise the household's own copy; no page, read or answer carries it.
+recognise the household's own copy. No page or read carries it; a second copy's answer says only that the household has one, and which program it is.
 
 **Added at `BETA1-G1` chunk 2w 2w5 (2026-12-25): the workouts Move day lists.** A program's page data now
 holds, for each athlete on it, the workouts due from seven days ago to six days ahead, as Move day
