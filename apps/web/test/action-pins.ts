@@ -84,6 +84,7 @@ export const REPLAYED_ACTIONS: readonly string[] = [
   'logBodyweightAction', // `app/p/[profileId]/actions.ts`
   'logLifeActivitiesAction', // `app/p/[profileId]/actions.ts`
   'logRowAction', // FAM-1 12b, `row-actions.ts`
+  'moveWorkoutAction', // Beta 1 chunk 2w 2w6, `app/programs/actions.ts`
   'setupHouseholdAction', // chunk 2w 2w1, `app/setup-actions.ts`
 ];
 
