@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/program/weight-history.ts b/packages/db/src/queries/program/weight-history.ts
+index 3d9447ebb..10060cfaa 100644
+--- a/packages/db/src/queries/program/weight-history.ts
++++ b/packages/db/src/queries/program/weight-history.ts
+@@ -94,7 +94,6 @@ export async function weightHistory(
+           athletes.map((athlete) => athlete.id),
+         ),
+         inArray(schema.movements.publicId, [...itemPublicIds]),
+-        inArray(q.unit, [...MASS_UNITS]),
+         isNull(e.deletedAt),
+         isNull(schema.entrySets.deletedAt),
+         isNull(q.deletedAt),

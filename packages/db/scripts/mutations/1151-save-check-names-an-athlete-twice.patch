@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/program/weight-history.ts b/packages/db/src/queries/program/weight-history.ts
+index 3d9447ebb..82d9fc34e 100644
+--- a/packages/db/src/queries/program/weight-history.ts
++++ b/packages/db/src/queries/program/weight-history.ts
+@@ -24,7 +24,7 @@ export async function athletesOnBlock(
+ ): Promise<WeighedAthlete[]> {
+   const a = schema.programAssignments;
+   return exec
+-    .selectDistinct({
++    .select({
+       id: schema.profiles.id,
+       profilePublicId: schema.profiles.publicId,
+       name: schema.profiles.name,

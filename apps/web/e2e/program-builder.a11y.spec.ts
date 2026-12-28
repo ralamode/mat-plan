@@ -679,7 +679,7 @@ for (const viewport of [NARROW_VIEWPORT, TABLET_VIEWPORT]) {
 test('a save that asks about two far weights fits at 320px and at 200% text (chunk 9 plan P8)', async ({
   page,
 }) => {
-  // The preview route: the real save does not ask yet (R19 b), the preview's fake does. Athlete Two
+  // The preview route: its athletes have the history the question needs. Athlete Two
   // lifts in kilograms and has no Goblet squat, so the two notes show every line a note has.
   await page.goto(
     previewHref({ screen: 'workout-editor', fixture: 'heavy-a-draft', failNext: false }),

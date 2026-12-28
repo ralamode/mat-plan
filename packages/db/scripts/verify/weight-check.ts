@@ -129,10 +129,12 @@ export async function verifySaveAsksAboutFarWeights({
         unit?: MassUnit;
         noCopy?: true;
         hidden?: 'entry' | 'set' | 'quantity';
+        /** Logged as minutes in the same slot, not as a weight. */
+        minutes?: true;
       } = {},
     ) => {
       const gone = (what: string) => (over.hidden === what ? new Date() : null);
-      const unit = over.unit ?? 'lb';
+      const unit = over.minutes ? 'min' : (over.unit ?? 'lb');
       const [entry] = await tx
         .insert(schema.entries)
         .values({
@@ -162,7 +164,7 @@ export async function verifySaveAsksAboutFarWeights({
         clientId: newId(),
         entrySetId: set!.id,
         slot: QUANTITY_SLOT.primary,
-        dimension: UNIT_DIMENSION.mass,
+        dimension: over.minutes ? UNIT_DIMENSION.time : UNIT_DIMENSION.mass,
         unit,
         valueNum: String(value),
         noCopy: over.noCopy ?? null,
@@ -242,6 +244,7 @@ export async function verifySaveAsksAboutFarWeights({
     const theirs = await addAthlete(tx, B_SCOPE, 'Another household');
     await putOn(now.id, EARLIER, null);
     await putOn(lastDay.id, EARLIER, TODAY);
+    await putOn(lastDay.id, addDays(TODAY, 1), null); // and back on tomorrow: two rows, one athlete
     await putOn(later.id, addDays(TODAY, 5), null);
     await putOn(takenOff.id, EARLIER, YESTERDAY);
     await putOn(archived.id, EARLIER, null);
@@ -290,6 +293,20 @@ export async function verifySaveAsksAboutFarWeights({
     const keptWeights = [keptWeight(asked!)];
     const heavyId = await saves('the weight was kept', { ...heavy, keptWeights });
     await saves('a repeat of a saved workout', { ...heavy, keptWeights: [] });
+
+    // ── The latest of the other refusals comes first too: a card's id known under another item ──
+    const light = workoutOf('Known card', [card(row, 5)]);
+    await saves('a card for the row', { ...light, keptWeights: [] });
+    const { prescriptionClientId } = light.items[0]!;
+    assert.deepEqual(
+      await save({
+        ...light,
+        items: [{ ...card(press, 200), prescriptionClientId }],
+        keptWeights: [],
+      }),
+      { ok: false, reason: PROGRAM_REFUSAL.invalid },
+      'R19 (b): a card known under another item is refused, never asked about',
+    );
     const stored = await readWorkoutDraft(exec, A_SCOPE, {
       programPublicId,
       workoutPublicId: heavyId,
@@ -347,6 +364,12 @@ export async function verifySaveAsksAboutFarWeights({
       { value: 5, unit: 'lb', day: EARLIER },
       'R19 (b): a marked set is skipped for an earlier day’s',
     );
+    await logged(now, row, YESTERDAY, 40, { minutes: true });
+    assert.deepEqual(
+      await lastRowed('a later set logged as minutes', 25),
+      { value: 5, unit: 'lb', day: EARLIER },
+      'R19 (b): a time in the same slot is not a last weight',
+    );
     for (const hidden of ['entry', 'set', 'quantity'] as const) {
       await logged(now, row, YESTERDAY, 40, { hidden });
       assert.deepEqual(
@@ -379,6 +402,17 @@ export async function verifySaveAsksAboutFarWeights({
       readBack!.items[0]!.quantities[0]!.value,
       60,
       'R19 (b): the number stored is the number checked',
+    );
+
+    // ── A weight logged in kilograms is compared in pounds, and shown as it was logged ──
+    await logged(now, row, TODAY, 20, { unit: 'kg' });
+    const [fromKilograms] = await asks('100 lb after 20 kg', { ...rowing(100), name: 'Kilograms' });
+    const inKilograms = fromKilograms!.athletes[0]!;
+    assert.ok(inKilograms.outcome === WEIGHT_OUTCOME.far);
+    assert.deepEqual(
+      [inKilograms.last.value, inKilograms.last.unit, inKilograms.last.day],
+      [20, 'kg', TODAY],
+      'R19 (b): the last weight keeps its unit',
     );
 
     // ── The list without a day is the caller's bug: it throws, and nothing is saved unchecked ──
