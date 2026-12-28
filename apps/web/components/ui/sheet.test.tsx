@@ -924,6 +924,21 @@ describe('Sheet — a footer taller than half the sheet', () => {
     expect(document.activeElement).toBe(button);
   });
 
+  it('unpinned, it keeps its top border and drops the scroll padding; pinned, it has both', () => {
+    footerHeight = 301;
+    const footer = sheet(true).parentElement!;
+    const scroller = footer.parentElement!;
+    const padded = () => scroller.className.includes('scroll-pb-');
+    // The border counts in the height that decides. Dropped here, a footer just over the limit
+    // would fit again, pin, get its border back and be too tall: on and off while the sheet is open.
+    expect(footer.classList.contains('border-t')).toBe(true);
+    expect(padded()).toBe(false);
+    footerHeight = 300;
+    act(() => resized.forEach((run) => run()));
+    expect(footer.classList.contains('border-t')).toBe(true);
+    expect(padded()).toBe(true);
+  });
+
   it('off by default: however tall, the footer stays pinned', () => {
     footerHeight = 500;
     expect(scrollsWithBody(sheet())).toBe(false);

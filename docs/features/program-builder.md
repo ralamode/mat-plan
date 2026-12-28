@@ -688,6 +688,9 @@ flowchart LR
 - **The sheet pops its history entry on close, and in jsdom that `popstate` lands in the next
   test**, closing its sheet. A test file that opens a sheet stubs `history.back` (as
   `sheet.test.tsx` does).
+- **Put on's picks outlive a test too.** Once a weight check has shown, `put-on-picks.ts` keeps them
+  in module state, so the next test's sheet opens with them ticked. A test that reaches the check
+  calls `dropPicks` in its `afterEach`.
 
 - **A name form assumes leaving the screen unmounts it.** `useNameForm` ends the attempt in an
   effect cleanup and leaves `pending` set. With `cacheComponents` on, Next hides a route in
