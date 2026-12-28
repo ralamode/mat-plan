@@ -69,11 +69,11 @@ type MoveInput = {
   reason?: string;
 };
 
-/** A move in H's scope with defaults: the athlete's W2, due on the proof day, by a login of nobody. */
+/** A move in H's scope with defaults: the athlete's W2, due on the proof day. */
 function mover(tx: VerifyTx, f: ProgramRowFixture) {
   return (
     input: MoveInput,
-    { today = DAY, scope = f.H_SCOPE, clerkUserId = LOGIN } = {},
+    { today = DAY, scope = f.H_SCOPE } = {},
   ): Promise<MoveWorkoutResult | { threw: string }> =>
     moveWorkout(
       asTx(tx),
@@ -85,7 +85,7 @@ function mover(tx: VerifyTx, f: ProgramRowFixture) {
         firstDueDay: DAY,
         ...input,
       },
-      { today, movedBy: { clerkUserId } },
+      { today },
     ).catch((error: unknown) => ({ threw: String(error) }));
 }
 
@@ -113,7 +113,7 @@ async function rows(tx: VerifyTx) {
   }));
 }
 
-async function member(tx: VerifyTx, householdId: number, clerkUserId: string, deleted = false) {
+async function member(tx: VerifyTx, householdId: number, clerkUserId: string) {
   const [row] = await tx
     .insert(schema.householdMembers)
     .values({
@@ -121,7 +121,6 @@ async function member(tx: VerifyTx, householdId: number, clerkUserId: string, de
       householdId,
       clerkUserId,
       role: HOUSEHOLD_ROLE.owner,
-      deletedAt: deleted ? new Date() : null,
     })
     .returning({ id: schema.householdMembers.id });
   return row!.id;
@@ -157,7 +156,8 @@ async function verifyMoveStores(): Promise<void> {
   await rolledBack(async (tx) => {
     const f = await programRowFixture(tx);
     const move = mover(tx, f);
-    const by = await member(tx, await householdOf(tx, f.athlete.id), LOGIN);
+    // A live member of the athlete's household is there to be named, and never is.
+    await member(tx, await householdOf(tx, f.athlete.id), LOGIN);
     const first = newId();
     const { set, result } = await lockTimeoutSetBy(tx, () =>
       move({ clientId: first.toUpperCase(), toDay: WEDNESDAY, reason: 'rest' }),
@@ -173,7 +173,7 @@ async function verifyMoveStores(): Promise<void> {
       fromDay: DAY,
       toDay: WEDNESDAY,
       reason: 'rest',
-      movedBy: by,
+      movedBy: null,
       superseded: false,
       supersededByChangeId: null,
       cleared: false,
@@ -182,7 +182,7 @@ async function verifyMoveStores(): Promise<void> {
     assert.deepEqual(
       await rows(tx),
       [firstRow],
-      `${T}: a move stores one row, with the login's membership`,
+      `${T}: a move stores one row, and nobody as who moved it`,
     );
     assert.deepEqual(
       await move({ clientId: first, toDay: WEDNESDAY, reason: 'rest' }),
@@ -230,37 +230,9 @@ async function verifyMoveStores(): Promise<void> {
     );
   });
 
-  // Who moved it is this household's live member of that login, or nobody.
-  for (const [what, plant] of [
-    ['no member', async () => {}],
-    [
-      'a member of another household',
-      async (tx: VerifyTx, f: ProgramRowFixture) =>
-        void (await member(tx, await householdOf(tx, f.foreigner.id), LOGIN)),
-    ],
-    [
-      'a member who was removed',
-      async (tx: VerifyTx, f: ProgramRowFixture) =>
-        void (await member(tx, await householdOf(tx, f.athlete.id), LOGIN, true)),
-    ],
-    [
-      'a login other than the member’s',
-      async (tx: VerifyTx, f: ProgramRowFixture) =>
-        void (await member(tx, await householdOf(tx, f.athlete.id), `${LOGIN}_other`)),
-    ],
-  ] as const) {
-    await rolledBack(async (tx) => {
-      const f = await programRowFixture(tx);
-      await plant(tx, f);
-      assert.deepEqual(await mover(tx, f)({ toDay: WEDNESDAY }), moved(DAY, WEDNESDAY));
-      assert.deepEqual(
-        (await rows(tx)).map((r) => r.movedBy),
-        [null],
-        `${T}: a move by ${what} stores nobody as who moved it`,
-      );
-    });
-  }
-  console.log(`✓ ${T}: a move stores one active row and who moved it; a retry writes nothing`);
+  console.log(
+    `✓ ${T}: a move stores one active row and never who moved it; a retry writes nothing`,
+  );
 }
 
 async function verifyMoveHome(): Promise<void> {
@@ -272,12 +244,12 @@ async function verifyMoveHome(): Promise<void> {
     await move({ clientId: first, toDay: WEDNESDAY, reason: 'rest' });
     await move({ clientId: second, toDay: THURSDAY, reason: 'travel' });
     assert.deepEqual(
-      (await rows(tx)).map((r) => [r.reason, r.movedBy !== null]),
+      (await rows(tx)).map((r) => [r.reason, r.movedBy]),
       [
-        ['rest', true],
-        ['travel', true],
+        ['rest', null],
+        ['travel', null],
       ],
-      `${T} calibration: both moves hold a reason and who moved it`,
+      `${T}: both moves hold a reason, and nobody as who moved them`,
     );
     assert.deepEqual(
       await move({ clientId: home, toDay: DAY }),
@@ -319,7 +291,9 @@ async function verifyMoveHome(): Promise<void> {
       `${T}: a second move home leaves the first one's marks`,
     );
   });
-  console.log(`✓ ${T}: a move home clears its chain, drops the reason and who moved it`);
+  console.log(
+    `✓ ${T}: a move home clears its chain and drops the reason; no move names who made it`,
+  );
 }
 
 /** D9: an id that is not theirs is `not_found`, and nothing is written. */

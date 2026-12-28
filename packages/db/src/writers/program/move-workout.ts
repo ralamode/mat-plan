@@ -1,4 +1,4 @@
-import { and, eq, inArray, isNull, type SQL, sql } from 'drizzle-orm';
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm';
 import type { PgUpdateSetSource } from 'drizzle-orm/pg-core';
 
 import { isoDaySchema, PROGRAM_REFUSAL, type MoveWorkoutResult } from '@mat-plan/shared';
@@ -10,7 +10,7 @@ import { scheduleFacts } from '../../queries/program/schedule-facts';
 import { WORKOUT_MOVES_CHANGE_ID_UNIQUE_INDEX } from '../../schema';
 import type { HouseholdScope } from '../../scope';
 import { type Executor, setLocalLockTimeout } from '../executor';
-import { athleteTemplateBlockIn, liveMemberOf } from '../ownership';
+import { athleteTemplateBlockIn } from '../ownership';
 import { isUniqueViolationOn } from '../unique-violation';
 import { lockAthletes } from './assign';
 import { purgeScheduleHistory } from './purge-schedule';
@@ -23,8 +23,9 @@ const refuse = (reason: Extract<MoveWorkoutResult, { ok: false }>['reason']) => 
 /**
  * `ProgramActions.moveWorkout`'s and `DayActions.moveWorkout`'s writer (Beta 1 G1 chunk 2w, 2w6; spec
  * P2, P3, K6, K14): move one occurrence of a workout to another day, or back to its own. `today` is
- * the athlete's today and `movedBy` the signed-in login, both the caller's: neither is ever the body's.
- * What is stored is that login's membership of this household (`liveMemberOf`).
+ * the athlete's today, the caller's, never the body's. **Who moved it is never stored**: `moved_by` is
+ * left NULL on every path (the maintainer, 2026-12-28: nothing shows or reads it, so holding it is not
+ * justified). The column stays; a later writer that fills it owes the inventory and the notice first.
  *
  * **It decides nothing itself.** The order it answers in is `PROGRAM_REFUSALS`' docblock; steps 4 to 8
  * are `decideMove`'s, over `scheduleFacts` read under the lock, and this maps its `write` to SQL:
@@ -32,7 +33,7 @@ const refuse = (reason: Extract<MoveWorkoutResult, { ok: false }>['reason']) => 
  * - **a move** marks the occurrence's active row superseded, then inserts the new active one. In that
  *   order: `uq_workout_moves_occurrence` holds one active row an occurrence;
  * - **a move home** marks every row of the chain that has no `cleared_at` yet, superseded ones
- *   included, and drops each one's `reason` and `moved_by` (`workout_moves_cleared_is_bare_check`). An
+ *   included, and drops each one's `reason` (`workout_moves_cleared_is_bare_check`). An
  *   earlier move home's marker is never overwritten, so its own retry is still recognised (RG43).
  *
  * **Locks: the athlete's profile row** (`lockAthletes`), before anything about the schedule is read. A
@@ -49,7 +50,7 @@ export async function moveWorkout(
   exec: Executor,
   scope: HouseholdScope,
   input: unknown,
-  { today, movedBy }: { today: string; movedBy: { clerkUserId: string } },
+  { today }: { today: string },
 ): Promise<MoveWorkoutResult> {
   if (!isoDaySchema.safeParse(today).success) {
     throw new Error('moveWorkout needs today as an ISO day');
@@ -79,16 +80,7 @@ export async function moveWorkout(
         today,
       );
       if (!write) return result;
-      await store(tx, write, {
-        profileId: athleteId,
-        workoutId: workout.id,
-        // Read in the insert itself; `null` once the login is no longer a member.
-        movedBy: sql`(${tx
-          .select({ id: schema.householdMembers.id })
-          .from(schema.householdMembers)
-          .where(liveMemberOf(scope, movedBy.clerkUserId))
-          .limit(1)})`,
-      });
+      await store(tx, write, { profileId: athleteId, workoutId: workout.id });
       await purgeScheduleHistory(tx, [athleteId]);
       return result;
     });
@@ -126,7 +118,7 @@ async function movableWorkout(
 async function store(
   tx: Executor,
   write: MoveWrite,
-  by: { profileId: number; workoutId: number; movedBy: SQL },
+  by: { profileId: number; workoutId: number },
 ): Promise<void> {
   const m = schema.workoutMoves;
   const mark = async (changeIds: readonly string[], set: PgUpdateSetSource<typeof m>) => {
@@ -151,7 +143,6 @@ async function store(
       clearedAt: sql`now()`,
       clearedByClientId: write.clientId,
       reason: null,
-      movedBy: null,
     });
   }
   const { insert, supersedes } = write;
@@ -170,6 +161,6 @@ async function store(
     fromDay: insert.fromDay,
     toDay: insert.toDay,
     reason: insert.reason ?? null,
-    movedBy: by.movedBy,
+    // No `movedBy`: who moved it is never stored (the docblock).
   });
 }
