@@ -1007,6 +1007,71 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     expect(moveBack()).toBeNull();
   });
 
+  /**
+   * The sheet offers today and later only. One way this page's Move back still goes to a day before
+   * today: midnight falls between the move and the re-read that offers it (`today` is the read's).
+   */
+  describe('past midnight: the day it goes back to is yesterday', () => {
+    /** The re-read the day after `view`, simplified: a real one keeps the last 7 days' missed workouts. */
+    const nextDay = (view: ProgramView): ProgramView => ({
+      ...view,
+      today: TOMORROW,
+      athletes: view.athletes.map((a) => ({
+        ...a,
+        occurrences: a.occurrences!.filter((o) => o.onDay >= TOMORROW),
+      })),
+    });
+    /** Heavy B moved today → tomorrow, then the next day's re-read, and its Move back tapped. */
+    async function moveBackToYesterday(answer: MoveWorkoutResult) {
+      const { calls, reread } = page([{ ok: true, fromDay: TODAY, toDay: TOMORROW }, answer]);
+      await moveVia(ONE.name, TODAY, 'Heavy B', TOMORROW);
+      reread(nextDay(reRead(true)));
+      await waitFor(() =>
+        expect(moveBack()?.getAttribute('aria-label')).toBe(
+          moveBackName('yesterday', { name: ONE.name, workout: 'Heavy B' }),
+        ),
+      );
+      fireEvent.click(moveBack()!);
+      await waitFor(() => expect(calls.at(-1)).toMatchObject({ toDay: TODAY }));
+    }
+    const past = { name: ONE.name, workout: 'Heavy B', to: 'yesterday', past: true } as const;
+
+    it('Move back’s success', async () => {
+      await moveBackToYesterday({ ok: true, fromDay: TOMORROW, toDay: TODAY });
+      await waitFor(() => expect(status()).toBe(backOnText({ ...past, from: 'today' })));
+    });
+
+    it('Move back found it already there', async () => {
+      await moveBackToYesterday({ ok: true, fromDay: TODAY, toDay: TODAY });
+      await waitFor(() => expect(status()).toBe(backElsewhereText(past, false)));
+    });
+
+    it('Move back refused: it is not due there any more', async () => {
+      await moveBackToYesterday({ ok: false, reason: PROGRAM_REFUSAL.not_scheduled });
+      await waitFor(() =>
+        expect(alerts()).toEqual([
+          MOVE_BACK_REFUSAL_COPY.not_scheduled({ ...past, kept: 'set for today' }),
+        ]),
+      );
+    });
+
+    it('a move home still sending at midnight', async () => {
+      let answer: (r: MoveWorkoutResult) => void = () => {};
+      const late = new Promise<MoveWorkoutResult>((resolve) => (answer = resolve));
+      const { calls, reread } = page([late], reRead(true));
+      const moved = moveVia(ONE.name, TOMORROW, 'Heavy B', TODAY);
+      await waitFor(() => expect(calls.length).toBe(1));
+      reread(nextDay(reRead(true)));
+      await act(async () => answer({ ok: true, fromDay: TOMORROW, toDay: TODAY }));
+      await moved;
+      await waitFor(() =>
+        expect(status()).toBe(
+          withPointer(backOnText({ ...past, from: 'today' }), moveToLabel(TOMORROW, TOMORROW)),
+        ),
+      );
+    });
+  });
+
   describe('never behind a dialog: held until it closes and focus is back', () => {
     const putOnTrigger = () => screen.getByRole('button', { name: PUT_ON_COPY.open });
     const putOnSheet = () => screen.getByRole('dialog', { name: putOnTitle(VIEW.name) });

@@ -12,10 +12,17 @@ const WEEKDAY_RANGE = 6;
  */
 const YEAR_FROM = 300;
 
-/** `Nov 3`, or `Nov 3, 2025` from `YEAR_FROM` days before the viewed day. */
-export function shortDate(viewedDay: string, day: string): string {
+/**
+ * `Nov 3`, or `Nov 3, 2025` from `YEAR_FROM` days before the viewed day. `month: 'long'` spells the
+ * month out, for a line that is heard and never seen (`saidWhen`).
+ */
+export function shortDate(
+  viewedDay: string,
+  day: string,
+  month: 'short' | 'long' = 'short',
+): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString(APP_LOCALE, {
-    month: 'short',
+    month,
     day: 'numeric',
     ...(needsYear(viewedDay, day) && { year: 'numeric' }),
     timeZone: 'UTC',
@@ -84,4 +91,18 @@ export function sinceWhen(viewedDay: string, refDay: string): string {
         timeZone: 'UTC',
       })
     : lastTimeWhen(viewedDay, refDay)!;
+}
+
+/**
+ * `sinceWhen`'s day as the weigh-in's announcement says it: "Wednesday", "November 3", "November 3,
+ * 2025". Spelled out because it is heard and never seen, and a speech engine may read "Wed" or "Mar"
+ * as a word. The same range and UTC anchoring, so the message and the line on screen name one day.
+ */
+export function saidWhen(viewedDay: string, refDay: string): string {
+  return isoDayDiff(viewedDay, refDay) <= WEEKDAY_RANGE
+    ? new Date(`${refDay}T00:00:00Z`).toLocaleDateString(APP_LOCALE, {
+        weekday: 'long',
+        timeZone: 'UTC',
+      })
+    : shortDate(viewedDay, refDay, 'long');
 }

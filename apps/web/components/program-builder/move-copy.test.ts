@@ -155,9 +155,6 @@ describe('a move’s lines when a day is two or more days back', () => {
     expect(MOVE_BACK_REFUSAL_COPY.not_scheduled(refused)).toBe(
       'Heavy B is no longer planned for Thu, Nov 12, so Athlete One’s Heavy B stays set for today. Use Move a day to pick another day.',
     );
-    expect(MOVE_BACK_REFUSAL_COPY.already_on_day(refused)).toBe(
-      'Heavy B was already set for Thu, Nov 12, so Athlete One’s Heavy B stays set for today.',
-    );
     expect(
       movedText(
         {
@@ -178,7 +175,14 @@ describe('a move’s lines when a day is two or more days back', () => {
       'Athlete One’s Heavy B is back on Tue, Nov 17, not today.',
     );
     expect(MOVE_BACK_REFUSAL_COPY.already_on_day({ ...ahead, kept: 'set for today' })).toBe(
-      'Heavy B is already set for Tue, Nov 17, so Athlete One’s Heavy B stays set for today.',
+      'Tue, Nov 17 already has another Heavy B, so Athlete One’s Heavy B stays set for today.',
+    );
+  });
+
+  it('a day that already has the workout: "another", so it never reads as the move having worked', () => {
+    const refused = { ...who, to: 'today', past: false, kept: 'set for tomorrow' } as const;
+    expect(MOVE_BACK_REFUSAL_COPY.already_on_day(refused)).toBe(
+      'Today already has another Heavy B, so Athlete One’s Heavy B stays set for tomorrow.',
     );
   });
 });
