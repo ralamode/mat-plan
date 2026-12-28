@@ -827,6 +827,8 @@ or its ✓'s name changes them there, once. The builder's steps a day-page journ
 `createProgram`, `copyOntoEveryWeekday`, `putOnFromToday`) are there too since FAM-1 15c: the
 Program order journey in `e2e/day-page.spec.ts` builds its own two programs and athlete, never the
 fixture world's, so a reorder never changes what another spec reads.
+Program order's end arrows take the shared `Button`'s inactive look and add none of their own; axe
+skips `aria-disabled` elements, so `program-parts.test.tsx` checks their class.
 A test that keeps a loading page on screen while it looks at it holds the request with
 `holdNavigation(page, path)` in `e2e/contexts.ts`, never its own `page.route`.
 A test that acts on a workout finished in its fixture opens it first: `openFolded()` in
