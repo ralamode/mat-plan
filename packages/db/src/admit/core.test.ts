@@ -21,8 +21,13 @@ const db = asNodePg(pg);
 const EMAIL = 'parent@example.test';
 const DAY = 86_400_000;
 const NOW = new Date();
-/** Short limits, so a held call can pass them in a test: no call starts after 150 ms, sends wait 600. */
+/**
+ * Short limits, so a held call can pass them in a test: no call starts after 150 ms, sends wait 600.
+ * Only the deadline cases use them: a slow first read on a busy machine can outlast 150 ms.
+ */
 const SHORT: AdmitDeadline = { start: 150, send: 600 };
+/** Limits no other case can reach: vitest's own timeout comes first. */
+const AMPLE: AdmitDeadline = { start: 60_000, send: 60_000 };
 
 let clerk: FakeClerk;
 
@@ -40,7 +45,7 @@ function pgliteLock(
         port: boundedPort(port, {
           takenAt: Date.now(),
           now: Date.now,
-          limits: options.limits ?? SHORT,
+          limits: options.limits ?? AMPLE,
           isOpen,
         }),
         write: async (write) => {
@@ -392,7 +397,7 @@ describe('the deadline lives in the port (D1)', () => {
   it('a read held past the start limit is abandoned: unsure, then no further call and no row', async () => {
     const g = gate();
     clerk = new HeldClerk('listInvitations', g.opened);
-    expect((await admit()).kind).toBe('unsure');
+    expect((await admit({ lock: pgliteLock({ limits: SHORT }) })).kind).toBe('unsure');
     g.open();
     await settle();
     // The abandoned read was the last call: nothing was sent after it.
@@ -404,7 +409,10 @@ describe('the deadline lives in the port (D1)', () => {
     const g = gate();
     clerk = new HeldClerk('createInvitation', g.opened);
     setTimeout(g.open, (SHORT.start + SHORT.send) / 2);
-    expect(await admit()).toMatchObject({ kind: 'written', via: 'sent' });
+    expect(await admit({ lock: pgliteLock({ limits: SHORT }) })).toMatchObject({
+      kind: 'written',
+      via: 'sent',
+    });
     expect(await rows()).toHaveLength(1);
   });
 
@@ -412,7 +420,7 @@ describe('the deadline lives in the port (D1)', () => {
     const g = gate();
     const held = new HeldClerk('createInvitation', g.opened);
     clerk = held;
-    expect((await admit()).kind).toBe('unsure');
+    expect((await admit({ lock: pgliteLock({ limits: SHORT }) })).kind).toBe('unsure');
     g.open();
     await settle();
     // The invitation landed at Clerk after the answer: no admission was written for it.
