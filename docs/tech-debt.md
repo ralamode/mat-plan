@@ -477,8 +477,8 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
 > `e2e/a11y.spec.ts`'s held switch at 390px, which also asserts the ring shows (`:focus-visible`).
 > **Not closed:** a switch made with a touch screen reader, or with iOS Switch Control or Android
 > Switch Access in tap mode (next entry). "Switch access" in the original record below means a
-> keyboard-driven switch only. A Tab to another pill while the page loads is restored to the opened pill, not the one
-> tabbed to, as the rail does too (the Tech-Debt sheet). The text below is the original record.
+> keyboard-driven switch only. A Tab to another pill while the page
+> loads was restored to the opened pill until 2026-12-27; it now stays on the pill tabbed to. The text below is the original record.
 
 - **What & why it's debt:** Enter on an athlete in the day page's switcher row (below `lg`) removes
   the focused link with the page, and Next (16.5.0) leaves focus on `<body>`. #851 restores focus

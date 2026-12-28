@@ -17,6 +17,7 @@ import {
   MAIN_CONTENT_ID,
   MIN_TAP_TARGET_PX,
   NAV_RAIL_COPY,
+  PROGRAMS_LABEL,
   PRIVACY_PATH,
   SETTINGS_COPY,
   SETTINGS_MOVEMENTS_PATH,
@@ -947,6 +948,74 @@ test.describe('UI-5 · the app shell at 1280px', () => {
       rail(page).locator(`a[href="${href}"]`),
       'focus followed into the landed rail',
     ).toBeFocused();
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+
+  /**
+   * **Where focus goes when the person, or the screen, moves during the load.** Both start as the
+   * switch above does: by keyboard, with the navigation held so the fallback stays on screen.
+   */
+  async function keyboardSwitch(page: Page) {
+    await page.goto(SEED_PROFILE_ROUTE, { waitUntil: 'networkidle' });
+    const target = rail(page)
+      .getByRole('list', { name: NAV_RAIL_COPY.athletes })
+      .getByRole('link')
+      .and(page.locator(':not([aria-current])'))
+      .first();
+    const href = await target.getAttribute('href');
+    expect(href).not.toBeNull();
+    const { held, release } = await holdNavigation(page, href!);
+    await target.focus();
+    await page.keyboard.press('Enter');
+    await held;
+    const opened = rail(page).locator(`a[href="${href}"][aria-current="page"]`);
+    return { href: href!, opened, release };
+  }
+
+  test('a Tab to another rail link while the page loads stays there when it lands', async ({
+    page,
+  }) => {
+    const { opened, release } = await keyboardSwitch(page);
+    const programs = rail(page).getByRole('link', { name: PROGRAMS_LABEL, exact: true });
+    try {
+      await expect(opened, "the fallback's rail took focus").toBeFocused();
+      for (let i = 0; i < 40; i++) {
+        if (await programs.evaluate((el) => el === document.activeElement)) break;
+        await page.keyboard.press('Tab');
+      }
+      await expect(programs).toBeFocused();
+      await expect(page.locator('main[aria-busy="true"]'), 'still loading').toHaveCount(1);
+    } finally {
+      release();
+    }
+
+    await expect(page.locator('main[aria-busy="true"]')).toHaveCount(0);
+    await expect(opened).toHaveCount(1);
+    await expect(programs, 'not pulled back to the athlete opened').toBeFocused();
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+
+  test('a window narrowed below lg while the page loads: the switcher row takes focus', async ({
+    page,
+  }) => {
+    const { href, opened, release } = await keyboardSwitch(page);
+    try {
+      await expect(opened, "the fallback's rail took focus").toBeFocused();
+      await page.setViewportSize({ width: 820, height: 1180 });
+      await expect(rail(page), 'the rail is hidden').toHaveCount(0);
+      // The browser drops focus from the hidden link: the state the landed page must recover from.
+      await expect(page.locator('body')).toBeFocused();
+      await expect(page.locator('main[aria-busy="true"]'), 'still loading').toHaveCount(1);
+    } finally {
+      release();
+    }
+
+    await expect(page.locator('main[aria-busy="true"]')).toHaveCount(0);
+    const pill = page
+      .getByRole('navigation', { name: ATHLETE_SWITCHER_LABEL })
+      .locator(`a[href="${href}"]`);
+    await expect(pill).toHaveAttribute('aria-current', 'page');
+    await expect(pill, 'focus is on the opened pill, not <body>').toBeFocused();
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
 
