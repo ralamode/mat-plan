@@ -369,8 +369,9 @@ export function AddAthleteForm({
     // corrected refusal: the first radio as "Kid, not checked" to a parent who chose Adult. After
     // load the kind is locked until the answer, so only a keyboard's late composition can still
     // correct the name.
-    if (which === 'kind' && arrivedNow && checkedKind(nameField?.form) !== null) {
+    if (which === 'kind' && checkedKind(nameField?.form) !== null) {
       // The page loaded with the choice made: only a name error still standing is worth the move.
+      // `settle` does nothing on a form that did not arrive with an answer.
       if (nameWrong) settleArrival(nameField);
       return;
     }

@@ -340,7 +340,7 @@ describe('AddAthleteForm (PROF-1 a-1u)', () => {
   });
 
   /**
-   * The parent answers the refusal while it is on its way. A browser drops focus to `<body>` when the
+   * What a tap, or a keyboard's late composition, does before the refusal lands. A browser drops focus to `<body>` when the
    * pending submit is disabled and jsdom does not, so each case puts focus where it means it to be.
    */
   describe('a refusal answered while the submit is pending', () => {

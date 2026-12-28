@@ -778,7 +778,7 @@ describe('RenameForm — the name is locked while a save is on its way', () => {
     expect(screen.getByRole('status').textContent).toBe(ATHLETE_FORM_COPY.saved);
   });
 
-  it('a save the page ARRIVED with leaves the form usable: without JavaScript nothing navigates', () => {
+  it('a save the page ARRIVED with is not locked: without scripts nothing navigates, and it would be stuck', () => {
     arrived.firstAnswers.set(renameAthleteAction, { ok: true, error: null });
     renderForm();
     expect(nameField().readOnly).toBe(false);
