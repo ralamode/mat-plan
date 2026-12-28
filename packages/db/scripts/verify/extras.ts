@@ -34,7 +34,7 @@ import { asDb, asTx, rolledBack, type VerifyTx } from './harness';
  * [plan](../../../../docs/plans/beta1-g1-chunk-2w-writers.md) § 2w8). `addExtra`, `removeExtra` and
  * `restoreExtra` against FAM-1 11b's fixture, the day resolver listing what they wrote, and the
  * export carrying an extra. Each refusal is proved in the fake's order, so mutations
- * 1070–1079, 1120 and 1121 each fail on a named assertion.
+ * 1070–1079 each fail on a named assertion; 1120 and 1121 do in `verifyExtrasOnAClearedDay`.
  */
 export async function verifyExtras(): Promise<void> {
   await verifyAddEachType();
