@@ -501,6 +501,10 @@ const STATES = {
   'move-day': null,
   // Beta 1 P2b — the program page's bar after a move: the line, and Move back (see INTERACTIONS).
   'move-back': null,
+  // Beta 1 chunk 2w 2w6 — a day card's Move day on the real page, from a look-ahead day (`?d=`): the
+  // sheet with a day picked, then the day's line with Move back (see INTERACTIONS).
+  'sheet-day-move': null,
+  'day-move-line': null,
   // Beta 1 O-8 — the starter screen after a tap when the household already has a copy, on the
   // preview route (`fixture=starter-existed`): "Open your copy" in the button's place (see INTERACTIONS).
   'starter-have-copy': null,
@@ -562,6 +566,18 @@ type StateName = keyof typeof STATES;
  * them, so the capture performs the taps.
  * Runs per viewport against a fresh page → must be idempotent from a clean load.
  */
+/** Beta 1 chunk 2w 2w6 — the first card's Move day sheet, with the first day it offers picked. */
+const pickCardMove = async (page: Page): Promise<Locator> => {
+  await page
+    .getByRole('button', { name: /^Move day: / })
+    .first()
+    .click();
+  const dialog = page.getByRole('dialog');
+  await dialog.waitFor();
+  await dialog.getByRole('group', { name: MOVE_SHEET_COPY.to }).getByRole('radio').first().check();
+  return dialog;
+};
+
 /**
  * PROF-1 a-1d — type a name the household already holds and submit, leaving the duplicate callout on
  * screen. One helper for all three duplicate states: they differ only in the name and the kind, and
@@ -967,6 +983,16 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await page
       .getByRole('button', { name: new RegExp(`^${MOVE_BACK_COPY.moveBack} to`) })
       .waitFor();
+  },
+  /** Beta 1 chunk 2w 2w6 — from `/p/<seed-id>?d=<a look-ahead day>`: the first card's sheet, a day picked. */
+  'sheet-day-move': async (page) => {
+    await pickCardMove(page);
+  },
+  /** The same, sent: the day's line, with Move back. Each width moves the next card left on the day. */
+  'day-move-line': async (page) => {
+    const dialog = await pickCardMove(page);
+    await dialog.getByRole('button', { name: /^Move to/ }).click();
+    await page.getByRole('button', { name: /^Move back to / }).waitFor();
   },
   /** Beta 1 O-8 — from `/design/program?screen=starter&fixture=starter-existed`: tap the copy button. */
   'starter-have-copy': async (page) => {
