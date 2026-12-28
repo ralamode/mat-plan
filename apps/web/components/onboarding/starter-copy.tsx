@@ -69,6 +69,11 @@ export function starterOutcome(result: CopyStarterResult): StarterOutcome {
  * - Both ways to the copy note the arrival (`lib/arrival.ts`) in their own words, so the program
  *   page says what happened and moves focus; the athlete joins that note in crossing 2 (board
  *   ruling `starter-athlete`).
+ * - ⚠️ **A first copy's note is written as this screen leaves**, not before the push: the note lasts
+ *   `ARRIVAL_MS`, and a slow connection can spend all of it before the page changes. An unmount's
+ *   effect cleanups run before the next page's effects, so the program page still finds it. It is
+ *   written however the screen is left, another page included, and only the copy's page takes it.
+ *   Time spent on the route's loading frame, after this screen has gone, still counts.
  */
 export function StarterCopy({ clientId, copyStarter, copyHref, programName }: StarterCopyProps) {
   const router = useRouter();
@@ -80,6 +85,8 @@ export function StarterCopy({ clientId, copyStarter, copyHref, programName }: St
   const sentId = useRef(clientId);
   const sending = useRef(false);
   const openRef = useRef<HTMLAnchorElement>(null);
+  /** The first copy's arrival, held until this screen leaves. */
+  const arrival = useRef<Parameters<typeof noteArrival> | null>(null);
   const { begin, isCurrent } = useAttempt();
   const [pending, setPending] = useState(false);
   const [have, setHave] = useState<string | null>(null);
@@ -90,6 +97,13 @@ export function StarterCopy({ clientId, copyStarter, copyHref, programName }: St
   useEffect(() => {
     if (have) openRef.current?.focus();
   }, [have]);
+
+  useEffect(
+    () => () => {
+      if (arrival.current) noteArrival(...arrival.current);
+    },
+    [],
+  );
 
   const onCopy = async () => {
     if (sending.current) return;
@@ -108,7 +122,7 @@ export function StarterCopy({ clientId, copyStarter, copyHref, programName }: St
     const outcome = starterOutcome(result);
     if (outcome.kind === 'open') {
       // Still sending: the button reads pending until the page changes.
-      noteArrival(outcome.programPublicId, COPY.copied(programName));
+      arrival.current = [outcome.programPublicId, COPY.copied(programName)];
       return router.push(hrefOf(outcome.programPublicId));
     }
     sending.current = false;
