@@ -366,7 +366,7 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     ungrouped cards are keyed in one list (`flatMap` in `workout-card.tsx`), a superset's box by a name of its own
     (`superset-boxes.ts`), never by its group, whose key a later pair can be given. **The box is the visit's:** a pair
     that loses one, or is unlinked, stays in it, drawn plain, so no card is remounted. ⚠️ The data still decides order
-    and grouping: a card linked, moved or split away from its box's other cards is remounted, and so are two single
+    and grouping: a card linked, moved or split away from most of its box's cards is remounted, and so are two single
     cards newly linked. **A set the program cuts
     while its row holds focus** hands it to the exercise's own name (`rowGone`, `set-table.tsx`): the nearest
     named thing still there. Never to another set or "+ Add set" (typing would land in the wrong set; Enter

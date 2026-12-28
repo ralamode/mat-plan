@@ -39,6 +39,14 @@ describe('the box a card sits in', () => {
     ['one of a pair goes', 'A:g1 B:g1 C', 'B C', '[B] C'],
     ['a pair is unlinked', 'A:g1 B:g1 C', 'A B C', '[A B] C'],
     ['a pair is unlinked and linked again under a new group', 'A:g1 B:g1', 'A:g2 B:g2', '[A B]'],
+    ['the first of three moves above another card', 'Z A:a B:a C:a', 'A Z B:a C:a', 'A Z [B C]'],
+    ['the first of a pair leaves and the next card joins', 'A:g1 B:g1 C', 'A B:g1 C:g1', 'A [B C]'],
+    [
+      'a card of another superset joins',
+      'A:a B:a C:b D:b E:b',
+      'C:a A:a B:a D:b E:b',
+      '[C A B] [D E]',
+    ],
     ['a card joins from above', 'A:g1 B:g1', 'C:g1 A:g1 B:g1', '[C A B]'],
   ])('%s: the cards that stay keep their box', (_, before, after, shown) => {
     expect(drawn(before, after)).toBe(shown);
@@ -47,8 +55,13 @@ describe('the box a card sits in', () => {
     expect(is).toBe(was);
   });
 
+  it('a card joining from another superset leaves that one its box too', () => {
+    const [was, is] = boxOf('D', 'A:a B:a C:b D:b E:b', 'C:a A:a B:a D:b E:b');
+    expect(is).toBe(was);
+  });
+
   it('never holds a superset together with a card that is in none', () => {
-    expect(drawn('A:g1 B:g1 C', 'A B:g2 C:g2')).toBe('[A] [B C]');
+    expect(drawn('A:g1 B:g1 C', 'A B:g2 C:g2')).toBe('A [B C]');
     expect(drawn('A:g1 B:g1 C', 'A:g2 C:g2 B')).toBe('[A C] B');
   });
 

@@ -456,6 +456,32 @@ describe('focus when an item’s card goes by itself', () => {
     expect(document.activeElement).toBe(field);
   });
 
+  it('the first of three in a superset moved above another card: the others keep theirs', async () => {
+    const plan: DayPlan = structuredClone(heavyASupersets);
+    const w = plan.workouts.find((x) => x.items.some((i) => i.superset))!;
+    const trio = w.items.slice(0, 3);
+    const [first, second] = trio;
+    const alone = structuredClone(w.items.at(-1)!);
+    for (const [i, one] of trio.entries()) one.superset = { group: 'a', order: i + 1 };
+    alone.superset = null;
+    w.items = [alone, ...trio];
+    const control = mount(plan);
+    const field = within(card(w.name, second!.name)).getAllByRole<HTMLInputElement>('textbox')[0]!;
+    act(() => field.focus());
+    fireEvent.change(field, { target: { value: '12' } });
+    const next: DayPlan = structuredClone(control.plan);
+    const after = next.workouts.find((x) => x.name === w.name)!;
+    const [z, a, ...rest] = after.items;
+    a!.superset = null;
+    after.items = [a!, z!, ...rest];
+    await act(async () => control.setPlan(next));
+    expect(within(card(w.name, first!.name)).getByRole('heading', { level: 4 }).textContent).toBe(
+      first!.name,
+    );
+    expect(document.activeElement).toBe(field);
+    expect(field.value).toBe('12');
+  });
+
   it('a kept card that goes because the day closed: focus ends on the notice, not the name', async () => {
     // Its prescription gone and its one row logged: un-ticked, the data drops it and the visit keeps it.
     const plan: DayPlan = structuredClone(todayTwoPrograms);

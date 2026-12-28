@@ -109,6 +109,18 @@ describe('one movement removed from a workout twice in a day', () => {
     expect(pressed(one!)[0]).toBe('true');
   });
 
+  it('the page lists the two the other way round (the first’s earliest set un-ticked): neither moves', async () => {
+    const control = mount(plan);
+    const [one, two] = cards();
+    const next = removedTwice();
+    const [a, b] = removedIn(next) as [DayItem, DayItem];
+    a.rows.shift();
+    const heavyA = next.workouts.find((w) => w.name === WORKOUT)!;
+    heavyA.items = [...heavyA.items.filter((i) => i !== a && i !== b), b, a];
+    await act(async () => control.setPlan(next));
+    expect(cards()).toEqual([one, two]);
+  });
+
   it('both items’ rows listed as one (their prescriptions purged): one card, no leftover', async () => {
     const control = mount(plan);
     const [one] = cards();
