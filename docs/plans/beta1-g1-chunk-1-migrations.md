@@ -696,9 +696,10 @@ effective_to < active_from`. The backfill would give such a row a reversed range
     rolled-back transaction (`DROP CONSTRAINT IF EXISTS`, so `773` still reaches (f)'s proof), which
     is the state those proofs describe. The read's `coalesce` fallback stays until a later change
     removes it.
-  - **A restore from a source older than (f)** can hold undated rows, and copying one back is then
-    refused with `23514`, rolling the restore back. Only a household deleted before (f) applied and
-    restored after it, from rows put on before the dated Put on, meets it.
+  - **A restore from a source older than (f)** is refused on its `source:` journal before any row is
+    read (`scripts/restore/run.ts`). The runbook's remedy migrates a child of the held branch, which
+    runs (f) there too, so the copied rows carry the backfilled date and no `23514` is expected
+    (privacy lens, PV-2).
 
 ### (g) `beta1_g1_1g_validate_effective_from` — its VALIDATE
 
