@@ -21,6 +21,8 @@ import type { RowWriteKind, TypedProblem } from './row-values';
 
 /** P2's Move back, which its accessible name starts with. */
 const MOVE_BACK = 'Move back';
+/** A move or Move back that found the workout already there (spelled again in `move-copy.ts`). */
+const NOTHING_CHANGED = 'Nothing changed.';
 /** Change's line while a typed number is not saved (`DAY_COPY.change.notSaved`). */
 const NOT_SAVED_LEAD = 'Not saved yet. Was';
 
@@ -151,7 +153,8 @@ export const DAY_COPY = {
   addExtra: '+ Add an extra',
   /**
    * P4 (and P35): the old day's line names the workout that left it, and the new day's line says
-   * where it came from; each adds the reason only when one was given. `day` is `formatDayShort`'s;
+   * where it came from; each adds the reason only when one was given. `day` is `dayOnPage`'s (the
+   * year when the page's heading has one; its unbroken form for `goTo`);
    * `reason` is the reason as shown. `program` is given on a day the athlete is on two or more
    * programs, as the card's heading names it then (chunk 3a L1-3; the prototype's `day.movedAway`).
    */
@@ -192,13 +195,18 @@ export const DAY_COPY = {
       day < today
         ? `${workout} was moved back to ${daySaid(day, today)}.`
         : `${workout} is back ${onDaySaid(daySaid(day, today))}.`,
-    /** Move back found it there already: another phone or tab moved it back first. */
+    /**
+     * Move back found it there already: another device, or this one's own move that landed after
+     * Cancel. Who moved it is not said: the page cannot tell.
+     */
     backElsewhere: (workout: string, day: string, today: string) =>
-      day < today
-        ? `${workout} was already moved back to ${daySaid(day, today)}.`
-        : `${workout} is already back ${onDaySaid(daySaid(day, today))}. It was moved back somewhere else.`,
+      `${
+        day < today
+          ? `${workout} was already moved back to ${daySaid(day, today)}.`
+          : `${workout} is already back ${onDaySaid(daySaid(day, today))}.`
+      } ${NOTHING_CHANGED}`,
     already: (workout: string, day: string, today: string) =>
-      `${workout} ${day < today ? 'was' : 'is'} already set for ${daySaid(day, today)}. Nothing changed.`,
+      `${workout} ${day < today ? 'was' : 'is'} already set for ${daySaid(day, today)}. ${NOTHING_CHANGED}`,
     reasonNotSaved: 'The reason wasn’t saved.',
     failed: 'Couldn’t move it back. Check the connection and try again.',
     started: (workout: string, day: string, today: string) =>
