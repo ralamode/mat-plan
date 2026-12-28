@@ -683,6 +683,22 @@ effective_to < active_from`. The backfill would give such a row a reversed range
     (f)'s block, read from its file by slug. Each row gets its assignment's start;
   - the closing assertion raises when a NULL remains.
 - **Mutations:** `773` drops the CHECK; `784` adds `AND w.deleted_at IS NULL` to (f)'s block.
+- **As built (`0039`, 2026-12-28):**
+  - The file starts with the two `SET`s, as every letter does. The closing block raises with
+    `ERRCODE = 'assert_failure'` (`P0004`), so the migrate log tells it from the guard's `P0001`
+    without a message; the header lists each SQLSTATE and whether it is retryable.
+  - The marked backfill is a breakpoint chunk of its own: a bare `--> statement-breakpoint` line
+    follows the end marker, so the chunk holds the `UPDATE` alone, and the proof asserts that.
+  - The constraint's name is `WEEKDAY_EFFECTIVE_FROM_NOT_NULL_CHECK` in `schema.ts`. The proof also
+    asserts it is NOT VALID (`convalidated` false), which (g) turns true.
+  - **Two earlier proofs meet NULL rows on purpose:** (b)'s backfill and guard proofs, and chunk 2w
+    2w4's undated-row read in `verify/schema.ts` § (c2). Each now drops (f)'s CHECK inside its own
+    rolled-back transaction (`DROP CONSTRAINT IF EXISTS`, so `773` still reaches (f)'s proof), which
+    is the state those proofs describe. The read's `coalesce` fallback stays until a later change
+    removes it.
+  - **A restore from a source older than (f)** can hold undated rows, and copying one back is then
+    refused with `23514`, rolling the restore back. Only a household deleted before (f) applied and
+    restored after it, from rows put on before the dated Put on, meets it.
 
 ### (g) `beta1_g1_1g_validate_effective_from` — its VALIDATE
 
