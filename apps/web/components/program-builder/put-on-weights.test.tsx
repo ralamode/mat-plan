@@ -421,6 +421,19 @@ describe('someone who started meanwhile is done with', () => {
     expect(sent(1).profilePublicIds).toEqual([other.profilePublicId]);
   });
 
+  it('the only new one started, someone back on is left: it never says nobody started', async () => {
+    const back = familyProgramAfterTakeOff.athletes.find((a) => a.lastDay)!;
+    const { refreshed } = page([CHECK], familyProgramAfterTakeOff);
+    openDialog();
+    tick(back.name);
+    tick(adult.name);
+    fireEvent.click(start());
+    await waitFor(() => expect(onCheck()).toBe(true));
+    refreshed(withOn(familyProgramAfterTakeOff, adult.profilePublicId));
+    expect(onCheck()).toBe(true);
+    expect(dialog().textContent).not.toContain(notStartedText([]));
+  });
+
   it('everyone being checked: it never says nobody started, and Start goes back to the form', async () => {
     const { putOn, refreshed } = page([CHECK], two);
     await askedFor(adult.name);

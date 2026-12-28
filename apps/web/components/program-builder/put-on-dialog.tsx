@@ -266,10 +266,10 @@ export function PutOn({
     !!dayFilter && !effectWorkouts.length && !!workoutsOn(program, from, null).length;
 
   // The check's first line: who hasn't started, after "The weights changed." on a second answer.
-  // Nothing about who when everyone in it has started meanwhile: "Nobody has started" would be false.
+  // Nothing about who when everyone new in it has started meanwhile: "Nobody has started" would be false.
   const checkLead = [
     check?.changed ? WEIGHTS_CHECK_COPY.changedSince : '',
-    ticked.length ? notStartedText(fresh) : '',
+    fresh.length ? notStartedText(fresh) : '',
   ]
     .filter(Boolean)
     .join(' ');

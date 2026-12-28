@@ -902,10 +902,10 @@ describe('Sheet — a footer taller than half its scroller', () => {
   });
   const sheet = (footerScrolls?: boolean) => {
     const trigger = createRef<HTMLButtonElement>();
-    render(
+    const at = (open: boolean) => (
       <Sheet
         id="tall"
-        open
+        open={open}
         onOpenChange={() => {}}
         title="Tall"
         returnFocusTo={trigger}
@@ -913,10 +913,14 @@ describe('Sheet — a footer taller than half its scroller', () => {
         footer={<button type="button">Start</button>}
       >
         <p>Body</p>
-      </Sheet>,
+      </Sheet>
     );
+    const { rerender } = render(at(true));
+    setOpen = (open) => rerender(at(open));
     return screen.getByRole('button', { name: 'Start' });
   };
+  /** Closes and opens the same mounted sheet, as a page that keeps one does. */
+  let setOpen: (open: boolean) => void;
 
   const resizeTo = (height: number) => {
     footerHeight = height;
@@ -938,8 +942,9 @@ describe('Sheet — a footer taller than half its scroller', () => {
     const button = sheet(true);
     resizeTo(100);
     expect(scrollsWithBody(button)).toBe(true);
-    cleanup();
-    expect(scrollsWithBody(sheet(true))).toBe(false);
+    setOpen(false);
+    setOpen(true);
+    expect(scrollsWithBody(screen.getByRole('button', { name: 'Start' }))).toBe(false);
   });
 
   it('pinned, it has its top border and the scroll padding; unpinned, only the border', () => {
