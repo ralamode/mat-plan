@@ -64,17 +64,6 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
 - **Proposed fix:** PR 5b names the trigger in its plan and tests the refusal on it.
 - **Severity:** low.
 
-### The temporary Christmas lights are still in the tree after the season (added 2026-12-17)
-
-- **What & why it's debt:** the 2026 Christmas lights (`components/seasonal/`,
-  `public/seasonal/christmas-2026.css`, and the `<ChristmasLights>` line in `app-shell.tsx`) switch
-  themselves off at 2026-12-28 00:00 America/New_York (the end of December 27), but the code stays until a PR deletes it.
-- **Impact:** none for anyone using the app after that time: the server renders nothing and no page
-  links the stylesheet. Dead code, a dead static file and a test that pins a past date until then.
-- **Proposed fix:** on or after 2026-12-28, delete both folders and the shell's import and line,
-  re-run the shell tests, and check a cold signed-in page loads no `/seasonal/` file.
-- **Severity:** P0 on 2026-12-28 _(maintainer, 2026-12-17)_; low until then (no runtime effect after the end).
-
 ### Which sign-in account is an adult athlete's rests on one owner's word (added 2026-12-17, #1123's review)
 
 - **What & why it's debt:** `docs/runbooks.md` → "Erase one athlete", Precondition 1: nothing in the
