@@ -21,7 +21,7 @@ const groupOf = (shown: ShownItem | undefined) => shown?.item.superset?.group ??
 /**
  * The boxes for the page's latest items. **The data decides order and grouping; a box only follows
  * it:** one box holds neighbours that are all of one superset or all of none. Where a box's cards are
- * now in several such runs, the run with most of them keeps it (a superset, on a tie), so a card that
+ * now in several such runs, the run with most of them keeps it (a superset, on a tie) unless it has kept another, so a card that
  * leaves never takes the box from the ones still linked. The others move out, and are remounted. A
  * superset left without a box gets a new one.
  */
