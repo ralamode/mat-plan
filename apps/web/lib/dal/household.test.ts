@@ -623,6 +623,7 @@ describe('householdState — "does this request resolve a household", without ha
       state: HOUSEHOLD_STATE.resolved,
       canArchiveAthletes: true,
       canExportAthletes: true,
+      canRenameHousehold: true,
     });
   });
 
@@ -634,13 +635,15 @@ describe('householdState — "does this request resolve a household", without ha
    * behind it. Owner-true alone cannot distinguish "reads the role" from "returns true"; this is the
    * row that can.
    */
-  it('a MEMBER resolves a household but may NOT archive, and may NOT export', async () => {
+  it('a MEMBER resolves a household but may NOT archive, export or rename it', async () => {
     state.memberships = [[11, HOUSEHOLD_ROLE.member]];
     await expect(householdState()).resolves.toStrictEqual({
       state: HOUSEHOLD_STATE.resolved,
       canArchiveAthletes: false,
       // FAM-1 export follow-up (the maintainer's Q1, 2026-11-19): only the owner downloads an export.
       canExportAthletes: false,
+      // GROUP-1 (the maintainer, 2026-12-23): only the group's admin renames it.
+      canRenameHousehold: false,
     });
   });
 
@@ -649,6 +652,7 @@ describe('householdState — "does this request resolve a household", without ha
       state: HOUSEHOLD_STATE.none,
       canArchiveAthletes: false,
       canExportAthletes: false,
+      canRenameHousehold: false,
     });
   });
 

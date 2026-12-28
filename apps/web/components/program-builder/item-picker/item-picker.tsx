@@ -47,6 +47,7 @@ import {
 import { FieldLabel } from '@/components/ui/field-label';
 import { NameField } from '@/components/ui/name-field';
 import { isSameTap, useAttempt } from '@/components/ui/use-attempt';
+import { holdRepeat } from '@/components/weights-check/sure-grace';
 
 const FORM_ID = 'new-item-form';
 const NAME_ID = 'new-item-name';
@@ -358,6 +359,9 @@ export function ItemPicker({
             id={FORM_ID}
             className="flex flex-col gap-4"
             aria-labelledby={`${FORM_ID}-title`}
+            // A held Enter is one press, in every field and on the button below: the one that opened
+            // the form leaves the caret in the name, and the one that left the name creates nothing.
+            onKeyDown={holdRepeat}
             onSubmit={(event) => {
               event.preventDefault();
               void create(event.timeStamp);
@@ -369,6 +373,7 @@ export function ItemPicker({
             <div
               onKeyDown={(event) => {
                 // Enter in the name moves on (to the type, or to "Select …"); it never creates.
+                if (event.repeat) return;
                 if (event.key === 'Enter' && (event.target as HTMLElement).tagName === 'INPUT') {
                   event.preventDefault();
                   (typeRef.current ?? createRef.current)?.focus();
@@ -454,6 +459,7 @@ export function ItemPicker({
               ref={createRef}
               type="submit"
               form={FORM_ID}
+              onKeyDown={holdRepeat}
               size="lg"
               className={`h-auto w-full text-base whitespace-normal ${NAME_WRAP_CLASS} ${PENDING_CLASS}`}
               aria-disabled={!canCreate || undefined}

@@ -35,7 +35,7 @@ import {
   workoutSupersetSlot,
 } from '../../queries/day/program-rows';
 import { rowDayOpen } from '../../queries/day/day-window';
-import { isOnProgramThatDay, isScheduledOn } from '../../queries/day/scheduled';
+import { isDueThatDay, isOnProgramThatDay, isScheduledOn } from '../../queries/day/scheduled';
 import type { HouseholdScope } from '../../scope';
 import type { Executor } from '../executor';
 import { hideEntries, restoreHidden, UNHIDE } from '../hide';
@@ -66,7 +66,12 @@ import {
  *   (the session) commits nothing that write began.
  * - **The check order is the contract**, and `db:verify` proves each step with its own mutation
  *   (`verify/day.ts`): profile → window → replay (pinned) → workout → prescription → movement →
- *   scheduled → on the program that day → set → values → writes.
+ *   scheduled → on the program that day → due on that weekday (Beta 1 P1) → set → values → writes.
+ * - 🔴 **Every one of them joins the athlete's lock domain** (spec § Workout occurrences → Locks; chunk
+ *   2w 2w4): step 1 takes the profile row `FOR SHARE`, under `lock_timeout`, before any entry lock
+ *   (`openProfile`). So a ✓, an un-tick, a re-tick and a Change never interleave with a schedule
+ *   write for the same athlete (`lockAthletes`, `FOR NO KEY UPDATE`, which waits on it), and two of
+ *   them don't wait on each other's profile lock (on the same entry they still can).
  * - The caller supplies `today` (the athlete's active-timezone day) and the `workout_item` activity
  *   type id (resolved app-side, before the transaction), as SCALE-1 requires; nothing here reads a
  *   clock.
@@ -348,6 +353,13 @@ export async function logRow(
     //     which is how the fake answers a workout missing from the athlete's day.
     if (!(await isOnProgramThatDay(tx, profileId, workout.blockId, write.day))) {
       refuse(ROW_REFUSAL.program_changed);
+    }
+
+    // 8b — due on this day: one of the athlete's weekdays of the program in effect that day (Beta 1
+    //      P1) → else `not_scheduled` (spec K12: one predicate, one code). The day resolver lists the
+    //      program's week slots by the same predicate (`DayAssignment.dueOnDay`).
+    if (!(await isDueThatDay(tx, profileId, workout.blockId, write.day))) {
+      refuse(ROW_REFUSAL.not_scheduled);
     }
 
     // 9 — a set past 1 only on a type with set rows.

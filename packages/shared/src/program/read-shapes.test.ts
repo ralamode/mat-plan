@@ -18,6 +18,7 @@ import * as dueness from './dueness';
 import * as contract from './index';
 import * as prescribedText from './prescribed-text';
 import * as scheduleRules from './schedule-rules';
+import * as starters from './starters';
 import { laterBuildDayAsRead, todayTwoPrograms } from './fixtures';
 import { READ_FIXTURE_MAPS } from './fixtures/pending';
 import * as tolerant from './tolerant';
@@ -56,14 +57,15 @@ const namesOf = (schema: z.ZodType) => schemaPropertyNames(jsonOf(schema));
  * (`setup-shapes`, PR 3: zod-free today, listed so a schema added there is held). `program/dueness`
  * (chunk 0 PR 7a) and `program/schedule-rules` (PR 8a) hold no schema either: the G1 due rule and
  * the schedule write rules, nor `program/weight-check` and
- * `program/kept-weights-form` (chunk 9 plan R19, R20), listed because each is a `./program/*` subpath and so a schema added
- * there is held. A module added to the contract is added here once.
+ * `program/kept-weights-form` (chunk 9 plan R19, R20), nor `program/starters` (chunk 2w 2w10), listed
+ * because each is a `./program/*` subpath and so a schema added there is held. A module added to the contract is added here once.
  */
 const CONTRACT_MODULES: Record<string, Record<string, unknown>> = {
   'program/dueness': dueness,
   'program/index': contract,
   'program/prescribed-text': prescribedText,
   'program/schedule-rules': scheduleRules,
+  'program/starters': starters,
   'program/tolerant': tolerant,
   'program/weight-check': weightCheck,
   'program/kept-weights-form': keptWeightsForm,

@@ -109,6 +109,14 @@ screen with a `// pending-screen:` marker (setup, starter) goes live in a separa
 (2w3, 2w11), which drops the marker, so the writer can merge and be proved before any person can
 reach it.
 
+_Changed for 2w8 (board `lane/feat-extras/split`, 2026-12-27): the extras picker's data is not a prop.
+A prop would put several hundred options in the day page and send them again with every ✓. It is a
+GET Route Handler, `app/programs/items/route.ts`, authorised and scoped as the How to read is, loaded
+on the first tap of Add; a client module (`live-day-screen.tsx`) hands `DayScreen` the loader.
+ADR 0010: the read is the web app's own, outside `/api/v1`; a native client would get its own route
+over the same `getItemPickerData`. It is not paginated, because the picker searches and filters in the
+client. The answer drops unknown keys, as § 4 asks._
+
 **D3. Change days goes last in slice 3, after extras, because its key does.** Change days writes a
 closed and an open row for one weekday, which the old unique key `(assignment, weekday)` refuses.
 The new key arrives in (h)–(i), which waits for (g), which waits for (f). (f) opens only on chunk 1's
@@ -486,6 +494,16 @@ weekday check; Put on writes no `effective_from`; a logging write skips the prof
 | The dated `putOn` deployed, (f) not yet | Fix forward only, keeping the dated periods it wrote; a revert, or a Vercel rollback past the dated deploy, would re-open NULL writes for M4 |
 | (f) applied                             | Fix forward only: a reverted `putOn` would be refused with `23514`                                                                           |
 
+_As built, 2026-12-27._ The weekday check is its own step, 8b (`isDueThatDay`), after step 8's
+`program_changed`, so an athlete on the program on a weekday not in effect answers `not_scheduled`
+(K12) and one off it still answers `program_changed`. The day keeps `programs` and `onProgram` on
+`onProgramOn` and lists a program's week slots only where a row is `dueOnDay`, so a weekday the
+athlete doesn't train shows the program with nothing due, not "not on a program". The lock is taken
+once, in `openProfile` (step 1 of all four row writers), not per writer. Un-tick and Change keep
+checking the week slot only: the plan's weekday check is the ✓'s, and no day can tell them apart until
+2w9. `athletes[].days` is `scheduleKeys().days`, which 2w5's facts already compute. Mutations are from
+the lane's block, 1110 to 1119 (numbers/push-1227/db-mutations), not `930`–`999`.
+
 ### 2w5 · The reads fill a move's fields (P4's read half)
 
 `day-plan.ts` and the program view fill `moved`, `movedAway`, `canMoveBack` and `occurrences` from
@@ -546,6 +564,15 @@ L's extras (#1023) go live. D9's check on `itemPublicId`. The per-type table (ow
 export includes an extra (L11), proved by a test on the export path. Inventory: extras (O4). (j) opens
 once it has merged and (h)–(i) is applied (c1 `:185`).
 
+_Split into two PRs (board, 2026-12-27)._ The first holds the writer, the read, the proofs, the DAL
+and the three actions, unwired: no page passes them, so no control shows. The second wires
+`dayActions`, adds the picker's read and the browser tests, and records its change to D2. The rule
+for what each type takes (`extraAmountFits`) is one function in `packages/shared`, used by the
+writer, the details sheet and the preview fake.
+
+_Not in either, waiting for the maintainer:_ where a distance's unit comes from (the sheet logs a plain
+✓ and says so), and a limit on extras per day.
+
 ### 2w9 · Each athlete trains on their own days (P1, Change days)
 
 | File                                                                       | Change                                                                                                                                                                                                       |
@@ -575,6 +602,26 @@ once per household by `starter_slug` (`existed: true` on a second tap, and on tw
 `:130`); `writes.ts:86-88` made true. The DAL and the action, **not wired**: the starter screen is
 still pending. The constant is model-drafted; the maintainer's confirmation is its gate (K11), and it
 is never changed by a lens.
+
+_2026-12-27, as built (the open choices settled on the board):_
+
+- **The constant is plain data**, checked row by row against the record; `starterWorld` turns it into a
+  `World`. The world's item keys are pinned to the prototype and lack three of the movements.
+- **Each movement is resolved by its library slug, not through `newItem`.** A household's own item of
+  the same name is left alone, and a movement missing from the library throws with nothing written.
+- **So `limit_reached` names no cap today**, and the docblock says so.
+- **The notes are the record's "How to do it" text**, less what was not written for a person: an
+  attribution, a code name and a row number. A per-side dose starts its note with "Each side."
+- **A program already named "Daily Five" answers `name_taken`.**
+- **Two taps at once are one at a time**, under a per-household lock; (e)'s key is the backstop.
+- **For 2w11:** the test library holds one of the eight movements, so an e2e or preview database can't
+  copy the starter until it holds them all.
+- **`docs/privacy/data-inventory.md`:** the dated note, who reads `starter_slug` (§4), that no export
+  carries it (§6), and that the server mints a copy's workout and item ids (§2).
+- **Also for 2w11, when the copy becomes reachable:** a notice sentence that a ready-made program can be
+  copied in and that the app keeps which program is that copy (the notice lane's file).
+- **A plain `createProgram` takes no starter lock**, so it can win the copy's `clientId` or its name in
+  between. The copy then writes nothing into that program and answers `invalid` or `retry`.
 
 ### 2w11 · "Try the starter" is live (slice 5 closes)
 
@@ -789,3 +836,38 @@ account fails closed, and `--fresh` wins over an old pending invitation (correct
 **P2s, taken:** one probe per test, the wiring assertion, the stale order in the table (correctness);
 "your device made", the second Sentry report, the tester guide (privacy, UX); the live walk's three
 cases (security). **Asked:** the dead button. **Filed:** the rest.
+
+### 2w8's second PR (2026-12-27): UX, before building
+
+P0 0 · P1 8 · P2 9, each checked against the code.
+
+| #   | Finding                                                                                     | Verdict  | Fix                                                                                                                        |
+| --- | ------------------------------------------------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| 1   | Off a program, Remove on the only extra takes the screen, and its Undo, away                | P1 holds | `LiveDayScreen` stays once shown; an extra alone shows the screen                                                          |
+| 2   | The first tap waits on the network with nothing said, then a sheet can open over other work | P1 holds | "Loading items…"; opens only if the person has not moved on; gives up after 10 s                                           |
+| 3   | A sheet whose code fails to load ends in the page's error screen                            | P1 holds | Loaded with the items; one line under the button, and the next tap tries again                                             |
+| 4   | An Add that meets midnight closes the whole day and never names what was lost               | P1 holds | Only Add goes, the line names the item, and the tap on Add checks first                                                    |
+| 5   | Cancel while sending drops the answer, so an extra can appear, or be lost, unsaid           | P1 holds | Closing is allowed and the answer is always said; no automatic re-read after a dropped connection, which could lose typing |
+| 6   | An old Undo stays under a second Remove, so a tap can restore the wrong extra               | P1 holds | One write at a time; the old Undo is off the screen while it saves                                                         |
+| 7   | A duration is asked for in seconds: "30" for a run stores 30 seconds                        | P1 holds | Typed and shown in minutes, stored in seconds                                                                              |
+| 8   | A lift's sheet does not say its weight is not logged                                        | P1 holds | Said under the fields                                                                                                      |
+
+**P2s, taken:** the list read again after an item is refused as gone; How to on the live sheet; no
+distance field without a unit; Clear this day counts extras; "{item} is back." after focus lands; the
+failure words name the item and the next step; reps and counts state their range; long names wrap;
+"not on a program" names the athlete, not the item.
+
+### 2w8's second PR (2026-12-27): the diff
+
+Read at `bf5433736`. The verdict on each P0 and P1; every P2 left unfixed is a row on the tracker.
+
+| Read                        | P0 / P1 / P2 | P1s, and what was done                                                                                                                                                                                                                                                                  |
+| --------------------------- | ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Security                    | 0 / 0 / 3    | —                                                                                                                                                                                                                                                                                       |
+| Privacy                     | 0 / 0 / 6    | —                                                                                                                                                                                                                                                                                       |
+| Correctness                 | 0 / 2 / 6    | An Add sent again after its extra was removed said "added" and stored nothing: **holds**, sent once more with a new id. A count with no unit was not proved: **held at P2**, proved in `db:verify`; the preview fixture's copy of the rule is a tracker row (the contract owner's file) |
+| External                    | 0 / 4 / 2    | The same Add: **holds**, one fix. A dropped answer worded as a sure failure: **held at P2**, since trying again stores one extra. A stale list behind "Change item": **held at P2**. Midnight while the items load: **held at P2**, fixed                                               |
+| Second opinion on the route | 0 / 1 / 2    | The items' schema had its own UUID check: **holds**, uses `uuidSchema`. Taken too: unknown keys are dropped, not refused                                                                                                                                                                |
+
+**Taken from the first PR's rows:** an old Undo no longer restores an extra cleared with its whole day
+(`clearedWithDay`), and `db:verify` proves that, Restore all, and a retry whose item is gone.

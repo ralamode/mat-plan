@@ -78,6 +78,9 @@ describe('an id has one spelling after the parse (C25)', () => {
     const TAKES_NO_ID = new Set([
       'householdNameSchema',
       'setupResultSchema',
+      // GROUP-1: a group's rename names no group (plan decision 2), and its answer carries no id.
+      'renameHouseholdSchema',
+      'renameHouseholdResultSchema',
       'starterSlugSchema',
       // PR 5's receipts: days and weekdays only.
       'moveWorkoutResultSchema',

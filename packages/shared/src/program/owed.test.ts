@@ -101,9 +101,9 @@ describe('The pending fixtures and the named results: owed by the contract owner
   // P80, the one origin and copy rule, is a proof since chunk 2c: `db:verify`'s
   // `verifyStoredOrigins` (vectors 11–20), RG07 and RG20; the shared half is
   // `value-origins.test.ts`, "rowCopy and the copied fill".
-  it.todo(
-    '2w: `copyStarter` names the cap behind its `limit_reached` in `copyStarterResultSchema`’s docblock; the preview’s starter fake answers it from an `atCap` seed with no cap named (PR 13, K3)',
-  );
+  // `copyStarter`'s `limit_reached` has no cap behind it today: `copyStarterResultSchema`'s docblock
+  // says so (chunk 2w 2w10), and `db:verify`'s `verifyStarter` proves a household at its item cap
+  // still copies.
   // P78, the day read's `unticked` by the fake's rule: a proof since chunk 2b, `db:verify`'s
   // `verifyUntickedRead` (`scripts/verify/day.ts`) and the pending `unticked-*` fixtures.
   it.todo(
@@ -149,9 +149,7 @@ describe('The register’s concurrency and page halves: owed by 2w, the admit co
 // Chunk 0's own later PRs (the plan's PR numbers), deferred from PR 1's review.
 describe('The day shape and the tolerant read: owed by the contract owner', () => {
   it.todo('valueOriginsSchema refuses a slot repeated in `quantities`, as the writers refuse one');
-  it.todo(
-    'addExtra’s writer: dayExtraSchema’s table per type, `duration` and `count` as one value with sets 1 (sequencing thread, 2026-12-01; the fake’s is in `fakes.test.ts`)',
-  );
+  // addExtra's per-type table is proved: `packages/db/scripts/verify/extras.ts` (2w8) and `extras.test.ts`.
   it.todo(
     'tolerantDayPlanSchema answers a payload nested deeper than a DayPlan without a RangeError',
   );

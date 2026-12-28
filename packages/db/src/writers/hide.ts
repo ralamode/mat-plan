@@ -598,7 +598,10 @@ export type ClearDayResult = ClearEvent | { notFound: true } | { closed: true };
  * The lock also queues the clear with every other writer of the profile row: restore, rename, the
  * routine, a soft delete, Put on / Take off / Program order (`lockAthletes`, `FOR NO KEY UPDATE`) and
  * the erasure (`FOR UPDATE`). It does NOT block an entry insert, whose FK check takes only `KEY SHARE`
- * on `profiles` (which `FOR SHARE` allows), nor a hide or amend, which takes no profile lock. The order stays cycle-free only while no writer locks
+ * on `profiles` (which `FOR SHARE` allows), nor the day's row writers (✓, un-tick, re-tick, Change),
+ * which take the same `FOR SHARE` first since Beta 1 chunk 2w 2w4 (`writers/day/row-steps.ts`
+ * `openProfile`), and two `FOR SHARE`s don't wait on each other. `hideEntries` itself takes no profile
+ * lock: a single value's clear (`writers/single-value.ts`) hides through it without one. The order stays cycle-free only while no writer locks
  * entries and then takes a profile lock stronger than `KEY SHARE`; `db:verify` pins the mode and
  * the order from this source (PGlite cannot show a wait), and the wait is bounded
  * (`setLocalLockTimeout`).

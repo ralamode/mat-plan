@@ -45,6 +45,9 @@ export const WITHOUT_A_CASE: Readonly<Record<string, string>> = {
   // `app/p/[profileId]/row-actions.ts`: `logRowAction` and `untickRowAction` have cases.
   amendRowAction: earlier,
   retickRowAction: earlier,
+  addExtraAction: apart,
+  removeExtraAction: apart,
+  restoreExtraAction: apart,
   reorderProgramsAction: earlier,
   // `app/programs/actions.ts`
   createProgramAction: earlier,
@@ -55,7 +58,10 @@ export const WITHOUT_A_CASE: Readonly<Record<string, string>> = {
   newItemAction: earlier,
   putOnAction: step,
   takeOffAction: earlier,
+  // Not in `PROGRAM_ACTIONS` until the starter screen goes live (chunk 2w 2w11).
+  copyStarterAction: apart,
   // `app/settings/movements/actions.ts`
   renameMovementAction: apart,
   // `app/setup-actions.ts`: `setupHouseholdAction` has cases (RG10, RG48).
+  // `app/settings/actions.ts`: `renameHouseholdAction` has cases (rename-group, rename-group-stale).
 };

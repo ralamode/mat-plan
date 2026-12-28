@@ -139,7 +139,8 @@ export function ClearDayBanner({
             ref={(node) => take(key, node)}
             type="button"
             variant="outline"
-            className="h-auto min-h-11 shrink-0 whitespace-normal"
+            // The notice's muted text, dimmed while restoring, would be about 2.4:1.
+            className="text-foreground h-auto min-h-11 shrink-0 whitespace-normal"
             aria-describedby={`${CLEAR_DAY_OUTCOME_ID}-banner`}
             aria-disabled={pending || undefined}
             onClick={() => void restore(newest)}

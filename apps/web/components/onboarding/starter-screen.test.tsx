@@ -115,15 +115,26 @@ describe('StarterScreen: the starter, read-only', () => {
 });
 
 describe('StarterScreen: each CopyStarterResult and its next step', () => {
-  it('a first copy notes the arrival and opens the copy where the caller says', async () => {
-    const { copyStarter } = mount(answering(COPY_STARTER_RESULTS.created), PREVIEW_HREF);
+  it('a first copy opens the copy where the caller says, and notes the arrival as the screen leaves', async () => {
+    const { copyStarter, view } = mount(answering(COPY_STARTER_RESULTS.created), PREVIEW_HREF);
     fireEvent.click(button());
     await waitFor(() => expect(push).toHaveBeenCalledWith(PREVIEW_HREF));
     expect(copyStarter).toHaveBeenCalledWith({ clientId: CLIENT_ID });
-    expect(takeArrival(COPY_ID)).toBe(COPY.copied(starterStandIn.name));
     // Pending until the page changes: no second-tap window.
     expect(button().getAttribute('aria-disabled')).toBe('true');
     expect(button().textContent).toBe(COPY.copying);
+    expect(takeArrival(COPY_ID)).toBeNull();
+    view.unmount();
+    expect(takeArrival(COPY_ID)).toBe(COPY.copied(starterStandIn.name));
+  });
+
+  it('leaving after “you already have a copy”, not opened, notes no arrival', async () => {
+    const { view } = mount(answering(COPY_STARTER_RESULTS.existed));
+    await act(async () => {
+      fireEvent.click(button());
+    });
+    view.unmount();
+    expect(takeArrival(COPY_ID)).toBeNull();
   });
 
   it('with no href from the caller, a first copy opens the program page the result names', async () => {
