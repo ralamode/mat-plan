@@ -59,6 +59,9 @@ const page = (extra: Partial<ProgramActions> = {}, program: ProgramView = family
 const day = (weekday: number) =>
   screen.getByRole('heading', { level: 3, name: new RegExp(`^${weekdayName(weekday)}`) })
     .parentElement!.parentElement!;
+/** The label field open under a slot's text, not the add form's: that one is in no row. */
+const labelField = (text: HTMLElement) =>
+  within(text.closest('li')!).queryByLabelText<HTMLInputElement>(/^Label/);
 const slotNames = (weekday: number) =>
   within(day(weekday))
     .queryAllByRole('listitem')
@@ -320,9 +323,9 @@ describe('the week editor (FAM-1 10)', () => {
     clock.tap(screen.getByRole('button', { name: addOnLabel(6) }));
     clock.again(text(0));
     // The add form is open and has a label of its own: the slot's is what must not be.
-    expect(text(0).getAttribute('aria-expanded')).toBe('false');
+    expect(labelField(text(0))).toBeNull();
     clock.tap(text(0));
-    expect(text(0).getAttribute('aria-expanded')).toBe('true');
+    expect(labelField(text(0))).toBeTruthy();
   });
 
   describe('a double tap on a form’s button does nothing to what lands under it', () => {
@@ -341,7 +344,7 @@ describe('the week editor (FAM-1 10)', () => {
       clock.again(screen.getByRole('button', { name: addOnLabel(1) }));
       expect(slotNames(6)).toEqual(before.rows);
       expect(vi.mocked(all.saveWeek).mock.calls.length).toBe(before.saves);
-      expect(label(0).getAttribute('aria-expanded')).toBe('false');
+      expect(labelField(label(0))).toBeNull();
       expect(screen.queryByRole('form', { name: addOnLabel(1) })).toBeNull();
       // A new tap still acts.
       clock.tap(up());
@@ -487,7 +490,7 @@ describe('the week editor (FAM-1 10)', () => {
         clock.again(target());
         expect(slotNames(6)).toEqual(SATURDAY);
         expect(all.saveWeek).not.toHaveBeenCalled();
-        expect(label(0).getAttribute('aria-expanded')).toBe('true');
+        expect([0, 1, 2].map((n) => !!labelField(label(n)))).toEqual([true, false, false]);
         // A new tap still acts.
         clock.tap(cross());
         expect(all.saveWeek).toHaveBeenCalledTimes(1);
@@ -523,6 +526,8 @@ describe('the week editor (FAM-1 10)', () => {
         page();
         const clock = tapClock();
         clock.tap(label(0));
+        // Pressing it again closes nothing, so it doesn't say it is expanded.
+        expect(label(0).hasAttribute('aria-expanded')).toBe(false);
         label(0).focus();
         clock.again(label(0));
         expect(document.activeElement).toBe(within(day(6)).getByLabelText(/^Label/));
