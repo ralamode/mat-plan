@@ -362,8 +362,9 @@ trackingType)` gives the prescribed sets for a set-row type and `null` for a one
       revive (an `UPDATE` that keeps `movement_id`) took none. Held from step 6, a ✓ on a
       household-owned item now holds the movement before it needs the profile, the reverse of the
       household erasure's `LOCK_ORDER`: one more route to the `40P01` that erasure already accepts
-      (one side aborts; an aborted erasure re-runs from its dry run). The row writers set no
-      `lock_timeout`, so a ✓ waits as long as the rename holds the row. A replay waits the same way behind whatever holds its entry: a Change, an
+      (one side aborts; an aborted erasure re-runs from its dry run). The row writers
+      wait at most `LOCK_TIMEOUT` (5 s, invariant 38), so a ✓ behind a rename that holds the row
+      longer throws 55P03. A replay waits the same way behind whatever holds its entry: a Change, an
       un-tick or re-tick, a new ✓, a Clear day or its Restore, a rename, an erasure.
     - **`addExtra`** reads the item, its name included, in the one statement that takes the lock, and
       takes no entry lock (mutation 1076). **A new writer of `movement_name`** takes the same lock
