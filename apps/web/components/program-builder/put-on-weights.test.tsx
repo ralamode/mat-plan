@@ -444,6 +444,19 @@ describe('🔴 a slow second tap: Start does nothing until this list is ticked',
     fireEvent.click(box());
     expect(box().checked).toBe(true);
   });
+
+  it('a tap on the words made inside the grace does not tick, even when a busy phone handles it late', async () => {
+    page([CHECK]);
+    await askedFor(adult.name);
+    const words = within(dialog()).getByText(WEIGHTS_CHECK_COPY.confirm);
+    const made = new MouseEvent('click', { bubbles: true, cancelable: true });
+    pass();
+    fireEvent(words, made);
+    expect(box().checked).toBe(false);
+    // The same tap made after the grace ticks.
+    fireEvent.click(words);
+    expect(box().checked).toBe(true);
+  });
 });
 
 describe('the focus table: control → where focus lands', () => {

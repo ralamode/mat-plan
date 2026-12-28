@@ -70,7 +70,7 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
 | `apps/web/components/day/collapsed-line.tsx`       | `CollapsedLine` (the line, a button in the heading, named by its parts) and `CollapseButton` (held in place while busy) (12c-iii).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `apps/web/components/day/collapsible-section.tsx`  | `CollapsibleSection`, the shell Bodyweight and Life fold in (12c-iii PR 2; lane S's sections render their rows as its children), and `useSectionBusy`, the context their amend editor and live island hold "Collapse" through.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `apps/web/components/day/day-copy.ts`              | Every sentence the screen says, and each refusal's copy. It imports nothing of the program builder's (BETA1-G1 chunk 0 PR 13): `PROGRAMS_LABEL` and `SAVE_FAILED` from `lib/constants.ts`, `weekdayName`, `onDayText` and the move line's `daySaid` and `onDaySaid` from `lib/date.ts`; `test/lane-imports.test.ts` holds it. `WEIGHT_COPY` holds a weight column's spoken words (kind, basis, where the number came from) for G1b; no caller yet.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| `apps/web/components/day/weigh-in-copy.ts`         | The weigh-in's change line, far-weight note and the ✓'s announcement joiner (L12 Simple, L13, A-05), one wording for every profile; its test holds each line to L17's `CHILD_WEIGH_IN_EXCLUDED_WORDS` (`packages/shared/src/bodyweight.ts`) and to no figure but the weight, its reference and their difference. Its days come from `lib/entries/last-time.ts`: a date 300 or more days back carries its year. It also holds the named weigh-ins' words (Before practice, After practice, Before bed, and the Practice and Overnight lines) for G1b; no caller yet.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `apps/web/components/day/weigh-in-copy.ts`         | The weigh-in's change line, far-weight note and the announcement of a ✓ or a Change, which spells the day out and says the difference once (L12 Simple, L13, A-05), one wording for every profile; its test holds each line to L17's `CHILD_WEIGH_IN_EXCLUDED_WORDS` (`packages/shared/src/bodyweight.ts`) and to no figure but the weight, its reference and their difference. Its days come from `lib/entries/last-time.ts`: a date 300 or more days back carries its year. It also holds the named weigh-ins' words (Before practice, After practice, Before bed, and the Practice and Overnight lines) for G1b; no caller yet.                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 | `apps/web/components/day/*.test.ts(x)`             | The screen's tests over the fixtures and the preview's fake; `row-values.test.ts` for the pure helpers.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `apps/web/components/day/day-test-utils.tsx`       | The tests' shared harness (mount, queries). It holds no fake: a test file passes `createFakeDayActions` to `makeMount`, since only `*.test.ts(x)` may import the preview's fakes. `Spies` is built from whatever members the fake has, so a new `DayActions` member needs no edit here; `mount`'s `seed` reaches the fake (a Beta 1 fixture's facts, `pendingDaySeed`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `apps/web/components/day/owed.test.ts`             | The lane's `it.todo` list: the tests its steps still owe the contract. Delete a line in the PR that writes its test.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -392,7 +392,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
 
 25. 🔴 **The page's title is its day, never its athlete** (`dayTitle` in `day-nav.tsx`, from
     `generateMetadata`; D8). Next's route announcer reads a title that CHANGES, so paging days and
-    arriving are USUALLY announced ("Tomorrow · Sat, Nov 21"). ⚠️ **Best-effort, not guaranteed:**
+    arriving are USUALLY announced ("Tomorrow · Sat, Nov 21"). From 300 days back the title and the
+    date line carry the year ("Sun, Nov 9, 2025", `pastDayShort`), as "Last time" does. ⚠️ **Best-effort, not guaranteed:**
     the title streams in after the tree commits, and when it is late the announcer reads the
     `<h1>`, the athlete's name, or (title still stale) says nothing (tech-debt "The route announcer
     sometimes says the athlete"). **So the day nav says the day itself:** `day-nav-live.tsx` writes
@@ -481,7 +482,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     `getByRole('region', { name })` read the bare name. The folded heading holds only its line.
     **Below 640px the count and Collapse sit on their own line under the heading**, at the right,
     for every workout: the heading has the full width, a name's length never decides where Collapse
-    is, and "N not saved" arriving fits the line instead of wrapping the row under a thumb. It
+    is, and "N not saved" arriving fits the line instead of wrapping the row under a thumb (in a
+    `compact:` band it sits under the count: invariant 31). It
     costs about 38px a labelled workout on a phone. From 640px they sit beside the name
     (`sm:items-baseline-last`). The ratios are pinned in `band-tokens.test.ts`, with `band` in the
     muted-text and focus-ring grounds; `e2e/day-page.spec.ts` measures the bleed, the slot's line,
@@ -523,7 +525,12 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       (`MovedAwayNotice`), and a program with a move away is not resting: no "Rest day", "No
       workouts logged" or "Coming up" beside it (`day-notices.ts`). The reason waits for the
       shared reason labels (`owed.test.ts`); who moved it is never shown.
-    - **The new day:** "Moved here from …" is a `<p>` beside the name, outside the `<h3>` (whose
+    - **The new day:** "Moved here from …" names the workout's own day (`firstDueDay`), never a
+      chained move's middle day (`fromDay`), whose page lists nothing about it. The page says it
+      (`movedHere`), and the old day's "moved to" line and its Go to link, with `dayOnPage`
+      (`lib/date.ts`): the year when the heading has one, decided once from the page's day so its
+      lines never mix forms; the link's date has no ordinary space, so it breaks before the date,
+      never before the year. It is a `<p>` beside the name, outside the `<h3>` (whose
       `aria-label` would silence it), and describes the region. The heading row is marked
       `data-workout-header`; tests find it with `headingRow`, not the `h3`'s parent.
     - **The Move day line** renders the page's one `moveControl` in each card with a live id, in
@@ -541,7 +548,13 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       focus left on the button; every other answer takes the button away and focuses the line.
       No timer; it goes when the day changes or the next move replaces it; no button on a read-only day.
       `DAY_COPY.moveLine` takes ISO days and `today` and says them itself, as the program page's
-      lines do: "on" before a date only ("is back today"), "set for" a day a workout keeps.
+      lines do: "on" before a date only ("is back today"), "set for" a day a workout keeps. A day
+      before today has its own words ("was moved back to yesterday", "stays on yesterday"): a missed
+      workout's Move back goes to one. An `ok` whose two days are one says it is already back and
+      that nothing changed (`backElsewhere`), never who moved it: this phone's own move, landing
+      after Cancel, answers the same way. Move back's answers are
+      worded again each render, so one left open past midnight never calls yesterday "today"; the
+      sheet's own line (a stale answer) comes finished and keeps its words.
     - **Not here:** the missed-workout link sits under the day nav, which is the page's.
 
 30. 🔴 **Extras: each control waits on its member, and focus is handed, never pulled** (Beta 1 L11,
@@ -607,6 +620,10 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     - **The workout header** (`workout-card.tsx`): in a `compact:` band Collapse always sits on its
       own line under the count, right-aligned, so "N not saved" arriving never wraps Collapse and
       moves the rows (invariant 24). This costs one reserved line per workout at large text.
+      "N not saved" is not on the count's line there: it sits, on one line, at the top of
+      Collapse's slot, which is empty while it shows (`chipInSlot`: `finished` needs `notSaved ===
+0`, so Collapse is held). Beside a two-digit count at 320px with 200% text it wrapped the
+      count's line, and the header grew 264 → 304px (#1049's row; measured 2026-12-27).
     - **A single-value card** (`item-card.tsx`): "Last time" takes its own line, and the field, unit
       and ✓ go under it at the right. With nothing to say, the spacer is hidden, so it costs the line no gap.
     - **A folded line** (`collapsed-line.tsx`): in a `compact:` line the parts stack in a grid: the
@@ -624,11 +641,14 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       200% (Chromium's own setting over CDP: `setDoubleText`, checked by `expectDoubleText`, in `e2e/contexts.ts`); a named wide set at 820px
       and 1280px. Per state: no sideways scroll, each set table inside its card's content box, each
       cell holding its content (a zero-width cell only with screen-reader-only text), each control
-      44px wide and tall, and at 200% nothing past a card's edge. It asserts the layout each size
+      44px wide and tall, at 200% nothing past a card's edge, and each folded line's name at least
+      8 characters wide or its longest word whole (a name broken a letter per line overflows
+      nothing). It asserts the layout each size
       gets ("Previous:" lines at both 200% sizes, "Set N" lines only at 320px with 200% text, and
       neither at 100%), types the widest values into every field (a typed-over Change field
       included) and into Add an extra's sheet, asserting each still holds its value before it
-      measures, and runs a failed ✓, Remove then Undo, and a closed day with `1012.5` written into
+      measures, and runs a failed ✓ (the heading row as tall as before, and at 200% "1 not saved"
+      in Collapse's slot), Remove then Undo, and a closed day with `1012.5` written into
       its logged cells, one with the other weight unit's code (`1012.5 kg` under a lb column) (a CSS probe: no reachable
       closed day holds one; board day-page-11), re-counted after the measurement. Each state is measured only
       once React has hydrated it (its internal `__reactFiber$` key on every control and cell;

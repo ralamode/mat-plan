@@ -1,4 +1,10 @@
-import { ADD_ATHLETE_COPY, APP_NAME, PRIVACY_LINK_LABEL, SIGN_OUT_COPY } from '@/lib/constants';
+import {
+  ADD_ATHLETE_COPY,
+  APP_NAME,
+  opensInNewTab,
+  PRIVACY_LINK_LABEL,
+  SIGN_OUT_COPY,
+} from '@/lib/constants';
 
 /**
  * **The onboarding screens' words** (BETA1-G1 chunk 0 PR 9, P36): lane O's module. The setup and
@@ -101,7 +107,7 @@ export const ONBOARDING_COPY = {
      * string, the hint inside the link: the link is `inline-flex`, which drops the space before a
      * separate element, and text outside it is missed by someone moving from link to link.
      */
-    privacyLink: `${PRIVACY_LINK_LABEL} (opens in a new tab)`,
+    privacyLink: opensInNewTab(PRIVACY_LINK_LABEL),
     nameLabel: 'Group name',
     /** No screen shows the name yet, so the hint promises nothing about who sees it. */
     nameHint: 'A label for your group, such as Home.',
@@ -126,6 +132,29 @@ export const ONBOARDING_COPY = {
      */
     retryAtName: 'Couldn’t create the group. Try again.',
     retryAgainAtName: (tries: number) => `Couldn’t create the group after ${tries} tries.`,
+    /**
+     * After an answer that never came, while the name in the box is not one that was sent: a retry
+     * answers with the group an earlier send made, name and all. `names` are those sent, unanswered
+     * and not in the box; it claims no order. `tries` 0: the note alone, with no failed save on screen.
+     */
+    mayExist: (names: readonly string[], tries: number) => {
+      const quoted = names.map((name) => `“${name}”`);
+      const last = quoted.pop();
+      const listed = quoted.length > 0 ? `${quoted.join(', ')} or ${last}` : last;
+      const note = `The group may already exist as ${listed} and keep that name.`;
+      if (tries === 0) return note;
+      const lead =
+        tries === 1 ? 'Couldn’t confirm this saved.' : `Not confirmed after ${tries} tries.`;
+      return `${lead} ${note} Try again.`;
+    },
+    /**
+     * A tab left open across a deploy: no retry from it can work. It makes no claim about the group,
+     * which an earlier send whose answer was lost may have created.
+     */
+    outOfDate: 'This page is out of date. Reload it. The name and tick won’t be kept.',
+    reload: 'Reload',
+    /** Under the name field, when the message below the button says more than one line there can. */
+    seeMessage: 'See the message below Create.',
   },
   /**
    * Add an athlete, while the group has none (archived ones count): the page setup leads to.

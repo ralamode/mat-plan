@@ -159,9 +159,13 @@ describe('ProgramScreen (FAM-1 8a)', () => {
   });
 
   it('renders adult-program-with-copy: a copy names where it came from, frozen', () => {
-    render(<ProgramScreen program={adultProgramWithCopy} actions={actions()} />);
     const copy = adultProgramWithCopy.workouts.find((w) => w.copiedFrom)!;
-    expect(screen.getByText(copiedFromText(copy.copiedFrom!))).toBeTruthy();
+    // Long enough after the copy that its date carries a year, which only the program's today tells.
+    const today = addDays(copy.copiedFrom!.on, 300);
+    render(<ProgramScreen program={{ ...adultProgramWithCopy, today }} actions={actions()} />);
+    const said = copiedFromText(copy.copiedFrom!, today);
+    expect(said).toMatch(/, \d{4}$/);
+    expect(screen.getByText(said)).toBeTruthy();
     expect(screen.getAllByText(/^Copied from/)).toHaveLength(1);
   });
 
@@ -635,6 +639,7 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     workout,
     from,
     to,
+    past: false,
   });
   const withPointer = (line: string, label: string = MOVE_BACK_COPY.moveBack) =>
     `${line} ${atTheBottomText(label)}`;
@@ -774,7 +779,10 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     fireEvent.click(node);
     await waitFor(() =>
       expect(status()).toBe(
-        backElsewhereText({ name: ONE.name, workout: 'Conditioning', to: 'today' }, false),
+        backElsewhereText(
+          { name: ONE.name, workout: 'Conditioning', to: 'today', past: false },
+          false,
+        ),
       ),
     );
     expect(moveBack()).toBeNull();
@@ -786,7 +794,8 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     name: ONE.name,
     workout: 'Conditioning',
     to: 'today',
-    on: 'tomorrow',
+    past: false,
+    kept: 'set for tomorrow',
   } as const;
   it.each([
     ['limit_reached', MOVE_BACK_REFUSAL_COPY.limit_reached(refusalContext), false],
@@ -851,7 +860,7 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
           name: TWO.name,
           workout: 'Heavy B',
           to: 'tomorrow',
-          on: 'today',
+          kept: 'set for today',
           home: false,
         }).line,
       ),
@@ -988,7 +997,10 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     fireEvent.click(moveBack()!);
     await waitFor(() =>
       expect(status()).toBe(
-        backElsewhereText({ name: ONE.name, workout: 'Heavy B', to: 'tomorrow' }, true),
+        backElsewhereText(
+          { name: ONE.name, workout: 'Heavy B', to: 'tomorrow', past: false },
+          true,
+        ),
       ),
     );
     expect(status()).not.toContain('back');
@@ -1233,6 +1245,17 @@ describe('keepAboveBar: the focused control clears a bar that grew (P2b)', () =>
   });
   it('after a reflow (a new width), a control below the screen is lifted: the zoom moved it there', () => {
     expect(setup('page', [700, 744], true)).toHaveBeenCalledWith(0, 252);
+  });
+  it('one taller than the space above the bar keeps its top 8px on screen', () => {
+    // Clear of the bar would be 208 up, its top at -108.
+    expect(setup('page', [100, 700])).toHaveBeenCalledWith(0, 92);
+    expect(setup('page', [100, 700], true)).toHaveBeenCalledWith(0, 92);
+    // The tallest that fits (484 in 500, 8 either side) is lifted clear of the bar.
+    expect(setup('page', [100, 584])).toHaveBeenCalledWith(0, 92);
+  });
+  it('not for one whose top is already at or above the top of the screen', () => {
+    expect(setup('page', [8, 700])).not.toHaveBeenCalled();
+    expect(setup('page', [-40, 700])).not.toHaveBeenCalled();
   });
   it('not for a control above the bar', () => {
     expect(setup('page', [400, 500])).not.toHaveBeenCalled();

@@ -93,6 +93,7 @@ path and **creating** the deliberate one.
 5. **Emptiness is tested on the RAW query, never on the fold.** `🙂` and `---` fold to `''`; a
    fold-based check drops them into browse mode and never renders the disabled footer that tells
    someone why they cannot create them. Probed: a fold-based check reddens the `aria-disabled` cases.
+   `Button` itself dims an `aria-disabled` button (60%, over 4.5:1); don't add an opacity here.
 
 6. ✅ **A dead movement id is a typed `not_found`.** The legacy session resolver threw on one
    (ruled 2026-11-12 to stay a throw until `C4m`); it is deleted with the legacy writer (LEGACY-1
@@ -217,6 +218,12 @@ path and **creating** the deliberate one.
       "How to" beside it, and a thumb aimed at the box never lands on it; no `aria-current`;
     - a tap toggles and the sheet stays open; Enter selects the one unambiguous match (never
       deselects, never creates) and clears the search;
+    - **a held Enter is one press** (`ignoreHeldEnter`, `movement-filter-panel.tsx`; in both modes
+      where the control exists): a browser clicks a focused button again at every repeat, so a multi
+      row would tick and untick, and a button that has just been given focus would undo the press
+      that moved it there. It is on the multi row, "How to" (Hide and Try again focus it), the create
+      button (the caller's Cancel focuses it), the group headings, Filters and the panel's "Show all
+      equipment". A new button here that toggles, or that receives focus, takes it too;
     - "create" is the caller's: the button sits at the TOP of the body (with the keyboard up, the
       footer is about 110 rows down), is withheld when the text already names a movement (invariants 4 and 13),
       and hands the typed text to `onCreate`. The component still never writes (invariant 2). `createDescribedBy` ties the button to a line of the caller's as well (FAM-1 7b-ii: the builder's household-full line, whose words also replace the no-match hint at the cap);
@@ -330,9 +337,11 @@ path and **creating** the deliberate one.
     - **The panel (`movement-filter-panel.tsx`) replaces the body and footer**, as the new-item
       form does; the search and the Filters button are hidden, not unmounted. **Escape closes the
       panel only**, through the sheet's `onEscapeKeyDown` (the consumer calls `preventDefault`); the
-      back gesture and ✕ still close the sheet. A repeated Escape does nothing in the panel, the
-      list or the new-item form: a held one would close the panel and then the sheet. Focus goes to the panel's heading on open and to
-      Filters on close, through a ref the next render reads, since neither exists until it draws.
+      back gesture and ✕ still close the sheet. A repeated Escape never reaches the picker's
+      handler: the `Sheet` ignores every repeat while it is open, so a held one closes the panel and
+      stops there. Focus goes to the panel's heading on open and to Filters on close, through a ref
+      the next render reads, since neither exists until it draws. Filters ignores a held Enter (invariant 12): Back, Show and
+      the list's Clear filters all move focus to it.
     - **One region**: while the panel is open the sheet's status is the panel's last change
       ("Lats on. 2 movements."), and the panel's visible count is plain text.
     - **Counts are `movementFilterCounts`'**, computed only while the panel is open. A choice whose

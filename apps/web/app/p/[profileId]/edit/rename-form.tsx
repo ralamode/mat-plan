@@ -30,10 +30,12 @@ import {
   nameStillRefused,
   useArrivalFocus,
   useNameErrors,
+  useNothingShown,
   useWarningEditedAway,
 } from '../use-arrival-focus';
 
 const NAME_INPUT_ID = 'athlete-name';
+const STATUS_ID = `${NAME_INPUT_ID}-status`;
 
 /**
  * Where a refusal puts focus, in order (`td-unhydrated-refusal.md` D4). ONE list for both moves:
@@ -191,11 +193,9 @@ export function RenameForm({
 
   // Below `duplicate`, `stale` and `invalid`: the spoken line lasts only while one of them, or the
   // page-level refusal, is on screen (`useArrivalFocus`'s `reasonShown`).
-  const arrival = useArrivalFocus(
-    state,
-    ATHLETE_FORM_COPY.notSavedCheckMessage,
-    Boolean(duplicate || stale || invalid || state.error),
-  );
+  const reasonShown = Boolean(duplicate || stale || invalid || state.error);
+  const arrival = useArrivalFocus(state, ATHLETE_FORM_COPY.notSavedCheckMessage, reasonShown);
+  const nothingShown = useNothingShown(state, pending, reasonShown);
   const { firstState: firstAnswer, settle: settleArrival, arrived: arrivedByPost } = arrival;
   /** The arrived refusal's target, for the native `autofocus` (D4); `null` on every later render. */
   const autoFocusOn = arrival.autoFocus ? refusalFocusTarget(state) : null;
@@ -451,7 +451,13 @@ export function RenameForm({
             together — two near-identical submits is the state a parent misreads, and leaving this
             one mounted would also put it in the Enter-key path beside the sentinel. */}
         {duplicate || stale ? null : (
-          <Button type="submit" size="lg" disabled={pending} className="w-fit text-base">
+          <Button
+            type="submit"
+            size="lg"
+            disabled={pending}
+            aria-describedby={STATUS_ID}
+            className="w-fit text-base"
+          >
             {pending ? SAVING_LABEL : ATHLETE_FORM_COPY.save}
           </Button>
         )}
@@ -465,11 +471,17 @@ export function RenameForm({
             is precisely the never-announced case the comment above describes. `announcer.tsx` rule 3
             now states it. Reserving the line also removes the layout shift the hidden version caused
             when the message appeared. */}
-        {/* One region, two writers: "Name saved." on a success, or the arrival line (D5) while the
-            answer the page arrived with is still the current one. */}
+        {/* One region, three writers: "Name saved." on a success, the arrival line (D5) while the
+            answer the page arrived with is still the current one, or a refusal with nothing left to
+            show. Not muted: that last one is the only sign that nothing was saved. */}
         <Announcer
-          message={saved ? ATHLETE_FORM_COPY.saved : arrival.line}
-          className="text-muted-foreground min-h-5 text-sm"
+          id={STATUS_ID}
+          message={
+            saved
+              ? ATHLETE_FORM_COPY.saved
+              : arrival.line || (nothingShown ? ATHLETE_FORM_COPY.notSavedTapAgain : '')
+          }
+          className="min-h-5 text-sm"
         />
 
         {/* The page-level refusal — no session, rate-limited, or no such athlete. Separate from the

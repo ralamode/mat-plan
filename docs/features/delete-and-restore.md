@@ -110,6 +110,9 @@ writer locks entries and then takes a stronger profile lock, and `db:verify` pin
 mutation 425 prove the check runs in the writer; PGlite has one connection, so the blocking itself is
 Postgres's documented row-lock conflict, not a proof here.
 
+**The banner's Restore all sets `text-foreground`.** Without it the button takes the notice's muted
+text, which `Button` fades to about 2.4:1 while it says "Restoring…".
+
 **2 · The event token is TEXT, end to end, and never passes through a `Date`.** A hide event is
 `(profile, day, deleted_at)`. Postgres stores `timestamptz` to **microseconds**; a JavaScript `Date`
 holds **milliseconds**. A token that round-trips through drizzle's date mapping comes back rounded and

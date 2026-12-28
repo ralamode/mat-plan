@@ -10,10 +10,12 @@ import {
 import {
   daySaid as moveDaySaid,
   formatDayShort,
+  keptDaySaid,
   onDaySaid,
   type SaidDay,
   TODAY_SAID,
   TOMORROW_SAID,
+  YESTERDAY_SAID,
   weekdayName,
 } from '@/lib/date';
 import { formatList } from '@/lib/i18n/plural';
@@ -91,7 +93,10 @@ export function moveDayLabel(day: string, today: string): string {
 }
 
 /** How a move's lines say a day: `lib/date.ts`'s one rule, shared with the day page's move line. */
-export { moveDaySaid, onDaySaid };
+export { keptDaySaid, moveDaySaid, onDaySaid };
+
+/** A move that found the workout already there (spelled again in the day page's `day-copy.ts`). */
+const NOTHING_CHANGED = 'Nothing changed.';
 
 /** The sheet's fixed words (the accepted prototype's `move.*`, adapted to a two-week window). */
 export const MOVE_SHEET_COPY = {
@@ -110,7 +115,7 @@ export const MOVE_SHEET_COPY = {
   noDayLeft: 'No day this week or next can take it now.',
   failed: 'Couldn’t save the move. Check the connection and try again.',
   pastDay: 'The day has changed since this page opened. It now shows today; nothing was moved.',
-  movedHome: 'It’s already back on its own day. Nothing changed.',
+  movedHome: `It’s already back on its own day. ${NOTHING_CHANGED}`,
   reasonNotSaved: 'The reason wasn’t saved.',
   target: {
     home: 'Its own day. Choosing it puts the workout back.',
@@ -141,18 +146,25 @@ export const whichLabel = (day: string, today: string, workout: string) =>
  */
 export const movedFromText = (day: string, today: string) =>
   `moved from ${moveDaySaid(day, today)}`;
-/** Today's started entry, as text. */
-export const startedStaysText = (workout: string) => `${workout} · started today, so it stays`;
+/** A started entry, as text: today's, or yesterday's from its own card. */
+export const startedStaysText = (workout: string) => `${workout} · already started, so it stays`;
 /** An entry first due too long ago to move, as text. */
 export const tooOldText = (workout: string, firstDueDay: string, today: string) =>
   `${workout} · first due ${moveDaySaid(firstDueDay, today)}, too long ago to move`;
 
-/** Whose day moves, once one is picked: only this one, not the weekday for good. */
-export const onlyThisText = (day: string, today: string, name: string) =>
-  `Only ${moveDaySaid(day, today)} moves. ${name}’s other ${weekdayName(localWeekday(day))}s stay as they are.`;
-/** A picked entry already moved: where it came from. */
-export const alreadyMovedText = (home: string, on: string, today: string) =>
-  `This is the workout from ${moveDaySaid(home, today)}, already moved to ${moveDaySaid(on, today)}.`;
+/**
+ * Whose day moves, once one is picked: only this workout, not the weekday for good. Named, since a
+ * day can hold two of the program's workouts. "today’s Heavy B", but "Heavy B on Tue, Nov 17": a
+ * possessive on a date reads (and is spoken) badly.
+ */
+export function onlyThisText(day: string, today: string, name: string, workout: string): string {
+  const said = moveDaySaid(day, today);
+  const which = said === onDaySaid(said) ? `${said}’s ${workout}` : `${workout} ${onDaySaid(said)}`;
+  return `Only ${which} moves. ${name}’s other ${weekdayName(localWeekday(day))}s stay as they are.`;
+}
+/** A picked entry already moved: which workout, and where it came from. */
+export const alreadyMovedText = (workout: string, home: string, on: string, today: string) =>
+  `This is ${workout} from ${moveDaySaid(home, today)}, already moved to ${moveDaySaid(on, today)}.`;
 export const earlierReasonText = (reason: MoveReason) =>
   `Its earlier move gave a reason: ${MOVE_REASON_LABELS[reason]}.`;
 
@@ -198,7 +210,7 @@ export const lostWorkoutText = (
 
 /** Another program's workouts stay on the day this one leaves. */
 export const staysOnText = (programs: readonly string[], day: string, today: string) =>
-  `${formatList(programs)} stays set for ${moveDaySaid(day, today)}.`;
+  `${formatList(programs)} stays ${keptDaySaid(day, today)}.`;
 
 /** The footer's lead, once a day is picked. */
 export const moveLeadText = (name: string, workout: string, to: SaidDay, from: string) =>
@@ -206,6 +218,14 @@ export const moveLeadText = (name: string, workout: string, to: SaidDay, from: s
 export const reasonLeadText = (reason: MoveReason) => `Reason: ${MOVE_REASON_LABELS[reason]}.`;
 /** The action: "Move to Tue, Nov 17", or "Move" before a day is picked. */
 export const moveActionText = (to: string | null) => (to ? `Move to ${to}` : MOVE_SHEET_COPY.move);
+
+/**
+ * "is back today", but "was moved back to yesterday" or "… to Wed, Nov 11" for any day before today,
+ * as the day page's `DAY_COPY.moveLine.back` says it. `past` comes from comparing the ISO days: a
+ * said date cannot tell a past day from a coming one.
+ */
+const isBack = (to: SaidDay, past: boolean) =>
+  past ? `was moved back to ${to}` : `is back ${onDaySaid(to)}`;
 
 /** A success, from the receipt's days. */
 export function movedText(
@@ -215,10 +235,12 @@ export function movedText(
   const to = moveDaySaid(ctx.toDay, ctx.today);
   if (ctx.fromDay === ctx.toDay)
     // Step 7 wrote nothing: a lost answer's retry with a new reason stores no reason either.
-    return [`${ctx.workout} is already set for ${to}. Nothing changed.`]
+    return [
+      `${ctx.workout} ${ctx.toDay < ctx.today ? 'was' : 'is'} already set for ${to}. ${NOTHING_CHANGED}`,
+    ]
       .concat(reasonPicked ? [MOVE_SHEET_COPY.reasonNotSaved] : [])
       .join(' ');
-  if (ctx.toDay === ctx.firstDueDay) return `${ctx.workout} is back ${onDaySaid(to)}.`;
+  if (ctx.toDay === ctx.firstDueDay) return `${ctx.workout} ${isBack(to, ctx.toDay < ctx.today)}.`;
   return `Moved ${ctx.workout} to ${to}. To put it back, use ${MOVE_COPY.moveADay} again.`;
 }
 
@@ -231,8 +253,8 @@ export type MoveRefusalContext = {
   workout: string;
   /** The day asked for, as said in a sentence. */
   to: string;
-  /** The day it is on now, as said in a sentence. */
-  on: string;
+  /** The day it is on now, as `keptDaySaid` says it: "set for today", "on yesterday". */
+  kept: string;
   home: boolean;
 };
 
@@ -261,8 +283,7 @@ export const MOVE_REFUSAL_COPY: Record<
     c.home
       ? { line: `${c.workout} isn’t due on its own day any more. Pick another day.`, then: 'mark' }
       : stale(changedElsewhere(c)),
-  started: (c) =>
-    stale(`${c.workout} has been started, so it stays set for ${c.on}. Nothing was moved.`),
+  started: (c) => stale(`${c.workout} has been started, so it stays ${c.kept}. Nothing was moved.`),
   past_day: () => stale(MOVE_SHEET_COPY.pastDay),
   not_found: (c) => stale(changedElsewhere(c)),
   invalid: (c) => stale(changedElsewhere(c)),
@@ -288,8 +309,17 @@ export const MOVE_BACK_COPY = {
  */
 export const atTheBottomText = (label: string) => `${label} is at the bottom of the screen.`;
 
-/** The context of one move the bar talks about: who, which workout, and its days as said. */
-export type MoveBackContext = { name: string; workout: string; from: string; to: SaidDay };
+/**
+ * The context of one move the bar talks about: who, which workout, and its days as said. `past`: the
+ * day `to` names is before today (the ISO days compared), which a said date cannot show.
+ */
+export type MoveBackContext = {
+  name: string;
+  workout: string;
+  from: string;
+  to: SaidDay;
+  past: boolean;
+};
 
 /**
  * Move back's retry alert: whose workout, and the day it was going to, since the button lingers
@@ -311,26 +341,32 @@ export function moveBackFailedText(
 }
 
 /** "Moved Ana’s Heavy B from today to tomorrow." */
-export const movedLineText = (c: MoveBackContext) =>
+export const movedLineText = (c: Omit<MoveBackContext, 'past'>) =>
   `Moved ${c.name}’s ${c.workout} from ${c.from} to ${c.to}.`;
 /** A move with no Move back offered: P2a's way back stays, visible. */
-export const movedNoBackText = (c: MoveBackContext) =>
+export const movedNoBackText = (c: Omit<MoveBackContext, 'past'>) =>
   `${movedLineText(c)} To put it back, use ${MOVE_COPY.moveADay} again.`;
 /** A move home from the sheet, and Move back's success: it was on that day before, either way. */
 export const backOnText = (c: MoveBackContext) =>
-  `${c.name}’s ${c.workout} is back ${onDaySaid(c.to)}, not ${c.from}.`;
+  `${c.name}’s ${c.workout} ${isBack(c.to, c.past)}${c.past ? '' : `, not ${c.from}`}.`;
 /**
- * Move back answered `ok` with nothing to do (`fromDay === toDay`): another device or tab moved it
- * there first. The refresh drops the row's "Moved" line, so the line says where it changed. After a
- * move home the button said "Move to …", so, as `moveBackFailedText`, the line drops "back".
+ * Move back answered `ok` with nothing to do (`fromDay === toDay`): it was already there, moved by
+ * another device or by this phone's own move that landed after Cancel. Who moved it is not said: the
+ * page cannot tell. After a move home the button said "Move to …", so, as `moveBackFailedText`, the
+ * line drops "back" (and says "set for" a day, as `movedText`'s "already set for").
  */
 export const backElsewhereText = (
-  c: Pick<MoveBackContext, 'name' | 'workout' | 'to'>,
+  c: Pick<MoveBackContext, 'name' | 'workout' | 'to' | 'past'>,
   home: boolean,
-) =>
-  home
-    ? `${c.name}’s ${c.workout} is already ${onDaySaid(c.to)}. It was moved somewhere else.`
-    : `${c.name}’s ${c.workout} is already back ${onDaySaid(c.to)}. It was moved back somewhere else.`;
+) => {
+  const whose = `${c.name}’s ${c.workout}`;
+  const where = c.past
+    ? `was already moved ${home ? '' : 'back '}to ${c.to}`
+    : home
+      ? `is already set for ${c.to}`
+      : `is already back ${onDaySaid(c.to)}`;
+  return `${whose} ${where}. ${NOTHING_CHANGED}`;
+};
 
 /** The button's accessible name: the visible words first (WCAG 2.5.3), then whose workout. */
 export const moveBackName = (back: string, c: Pick<MoveBackContext, 'name' | 'workout'>) =>
@@ -348,7 +384,8 @@ export const movingBackName = (back: string, c: Pick<MoveBackContext, 'name' | '
  */
 export function moveToLabel(day: string, today: string): string {
   const said = moveDaySaid(day, today);
-  if (said === TODAY_SAID || said === TOMORROW_SAID) return `Move to ${said}`;
+  if (said === TODAY_SAID || said === TOMORROW_SAID || said === YESTERDAY_SAID)
+    return `Move to ${said}`;
   return localWeekday(day) === localWeekday(today)
     ? `Move to ${said}`
     : `Move to ${weekdayName(localWeekday(day), 'short')}`;
@@ -358,18 +395,27 @@ export const moveToName = (back: string, c: Pick<MoveBackContext, 'name' | 'work
 export const movingToName = (back: string, c: Pick<MoveBackContext, 'name' | 'workout'>) =>
   `Moving to ${back}, ${c.name}’s ${c.workout}…`;
 
-/** A Move back refusal's context: the day it was sent back to (`to`), and where it sits (`on`). */
-export type MoveBackRefusalContext = { name: string; workout: string; to: SaidDay; on: string };
+/**
+ * A Move back refusal's context: the day it was sent back to (`to`, and whether it is before today,
+ * `past`), and where it sits (`kept`).
+ */
+export type MoveBackRefusalContext = {
+  name: string;
+  workout: string;
+  to: SaidDay;
+  past: boolean;
+  kept: string;
+};
 
 /** Move back's own refusal lines, as alerts; any other refusal is `MOVE_REFUSAL_COPY`'s (stale). */
 export const MOVE_BACK_REFUSAL_COPY = {
   limit_reached: (c: MoveBackRefusalContext) =>
-    `${sentenceStart(c.to)} already takes ${MAX_MOVED_ONTO_DAY} moved workouts, the most one day takes, so ${c.name}’s ${c.workout} stays set for ${c.on}. Use ${MOVE_COPY.moveADay} to pick another day.`,
+    `${sentenceStart(c.to)} already takes ${MAX_MOVED_ONTO_DAY} moved workouts, the most one day takes, so ${c.name}’s ${c.workout} stays ${c.kept}. Use ${MOVE_COPY.moveADay} to pick another day.`,
   /** Only for a Move back to the workout's own day; elsewhere `not_scheduled` is a stale page. */
   not_scheduled: (c: MoveBackRefusalContext) =>
-    `${c.workout} isn’t due ${onDaySaid(c.to)} any more, so ${c.name}’s ${c.workout} stays set for ${c.on}. Use ${MOVE_COPY.moveADay} to pick another day.`,
+    `${c.workout} ${c.past ? `is no longer planned for ${c.to}` : `isn’t due ${onDaySaid(c.to)} any more`}, so ${c.name}’s ${c.workout} stays ${c.kept}. Use ${MOVE_COPY.moveADay} to pick another day.`,
   already_on_day: (c: MoveBackRefusalContext) =>
-    `${c.workout} is already set for ${c.to}, so ${c.name}’s ${c.workout} stays set for ${c.on}.`,
+    `${c.workout} ${c.past ? 'was' : 'is'} already set for ${c.to}, so ${c.name}’s ${c.workout} stays ${c.kept}.`,
 } as const;
 
 /**

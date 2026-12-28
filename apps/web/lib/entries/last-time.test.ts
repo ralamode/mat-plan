@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { WEIGH_IN_COPY } from '@/components/day/weigh-in-copy';
 
-import { lastTimeWhen, noteWhen, sinceWhen } from './last-time';
+import { lastTimeWhen, noteWhen, saidWhen, sinceWhen } from './last-time';
 
 describe('lastTimeWhen — the day on "Last time" (V1-24 3b-bw, plan W1)', () => {
   it('names no day when the weigh-in was the day before', () => {
@@ -62,5 +62,18 @@ describe("sinceWhen — the day in a logged weigh-in's change line (BETA1-G1 3a,
     expect(sinceWhen('2026-11-15', '2026-11-08')).toBe('Nov 8');
     expect(sinceWhen('2026-11-15', '2026-01-20')).toBe('Jan 20');
     expect(sinceWhen('2026-12-10', '2025-11-03')).toBe('Nov 3, 2025');
+  });
+});
+
+describe("saidWhen — the day in the weigh-in's announcement, spelled out", () => {
+  it('names the whole weekday from one to six days back', () => {
+    expect(saidWhen('2026-11-15', '2026-11-14')).toBe('Saturday');
+    expect(saidWhen('2026-11-15', '2026-11-09')).toBe('Monday');
+  });
+
+  it('names the whole month from a week back, with the year when the line on screen has it', () => {
+    expect(saidWhen('2026-11-15', '2026-11-08')).toBe('November 8');
+    expect(saidWhen('2026-11-15', '2026-01-20')).toBe('January 20');
+    expect(saidWhen('2026-12-10', '2025-11-03')).toBe('November 3, 2025');
   });
 });

@@ -12,7 +12,7 @@ import {
   type MovementFilters,
   type Muscle,
 } from '@mat-plan/shared';
-import { useId, useState, type ReactNode, type RefObject } from 'react';
+import { useId, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { CHOICE_INPUT_CLASS } from '@/lib/constants';
@@ -28,6 +28,17 @@ import { cn } from '@/lib/utils';
  * 🔴 **A choice that would leave nothing is greyed and cannot be ticked, unless it is already
  * ticked** (P7, `movementFilterCounts`), so a person can always undo what they did.
  */
+
+/**
+ * A held Enter is one press: a browser clicks a focused button again at every repeat, so a row would
+ * tick and untick, and a button that just received focus would undo the press that moved it there.
+ * Space needs nothing (it clicks on release). `holdRepeat`'s check, written out: the query-privacy
+ * test allows the picker no import from `components/weights-check/`. It sits here
+ * because the picker imports this file, not the reverse.
+ */
+export function ignoreHeldEnter(event: KeyboardEvent<HTMLButtonElement>) {
+  if (event.repeat && event.key === 'Enter') event.preventDefault();
+}
 
 /** One change, as the picker announces it: the choice's words, and whether it went on or off. */
 export type FilterChange = {
@@ -149,6 +160,7 @@ export function FilterPanelBody({
                 aria-expanded={showAll}
                 aria-controls={itemsId}
                 onClick={() => setShowAll((all) => !all)}
+                onKeyDown={ignoreHeldEnter}
                 className="self-start text-base underline"
               >
                 {showAll ? COPY.showFewerEquipment : COPY.showAllEquipment(order.length)}
@@ -220,7 +232,7 @@ export function FilterPanelFooter({
           onClick={() => {
             if (!none) onClear();
           }}
-          className="h-auto min-h-11 w-full whitespace-normal text-base aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          className="h-auto min-h-11 w-full whitespace-normal text-base aria-disabled:cursor-not-allowed"
         >
           {COPY.clearFilters}
         </Button>
