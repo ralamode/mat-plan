@@ -478,7 +478,7 @@ flowchart TD
       else sees what they saw before. The resolver is `cache()`d, so the title and the page share
       one Clerk read, and a member's page makes none. Clerk failing, no keys, or no answer within
       5 seconds (`CLERK_READ_LIMIT_MS`; Clerk's SDK has no limit of its own) reads as not
-      eligible, never as setup; from Create, all three answer `retry`. `app/p/home-account-line.test.tsx` holds the branch; two pins
+      eligible, never as setup; from Create, a failure or a timeout answers `retry`. `app/p/home-account-line.test.tsx` holds the branch; two pins
       (`app/setup-actions.test.ts`, `test/program-imports.test.ts`) hold the importer.
     - **The transaction's order: the household is inserted BEFORE the one conditional `UPDATE` that
       consumes the admission.** `admissions_used_cleared_check` forces `used_at`, `household_id`

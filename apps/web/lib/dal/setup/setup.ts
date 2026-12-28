@@ -101,8 +101,9 @@ function reportClerkUnavailable(): void {
 }
 
 /**
- * How long setup waits for Clerk. Clerk's SDK sets no limit and takes no abort signal, and `/p`
- * stays on its loading state, Sign out included, until the read answers.
+ * How long setup waits for Clerk. Clerk's SDK sets no limit and takes no abort signal, so a stalled
+ * read lasts until Node's own `fetch` gives up, in minutes, and `/p` stays on its loading state,
+ * Sign out included, until then.
  */
 const CLERK_READ_LIMIT_MS = 5_000;
 
