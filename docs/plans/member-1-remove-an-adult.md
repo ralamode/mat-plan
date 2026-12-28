@@ -29,7 +29,7 @@ admins who each ask to remove the other."
 | The row asks                              | Done when                                                                                                                            | Section |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------- |
 | The adult loses access at once            | From the commit, their next request finds no group. A request already past the check can still finish                                | D1      |
-| Every invite they sent ends, here         | In the same transaction, every unused invite of the group, theirs included, is expired and its public id changed                     |
+| Every invite they sent ends, here         | In the same transaction, every unused invite of the group, theirs included, is expired and its public id changed                     | D4      |
 | … and at Clerk                            | Each invitation is deleted unless another unused admission holds that address. If Clerk fails, the run says so and a re-run finishes | D4      |
 | A deletion request they made is cancelled | In the same transaction, every open request with their membership as `requested_by` is deleted                                       | D5      |
 | The group's data stays                    | No athlete, log, program, movement or other membership changes, and a proof compares every other table before and after              | D1      |
@@ -91,7 +91,8 @@ Inputs come from hidden prompts, passed inline, and are never printed back:
 - **`REMOVE_MEMBER_EXPECT` is the guard on what is being changed.** An adult removed and added again
   has a new membership; one brought back by `--undo` has the same `public_id` and a later change time.
   An old dry run can remove neither. The time is compared only when the membership is live, so a
-  re-run still works. `--undo` and `--replay` take the `public_id` alone.
+  re-run still works. It is printed and compared in SQL as UTC text, to the microsecond: a JavaScript
+  date would drop digits and refuse every apply. `--undo` and `--replay` take the `public_id` alone.
 - **The erasure's two target checks, reused.** Both modes refuse under `migrationIssue`: the checkout
   and the database must hold the same migrations, or this checkout may not know a table that points
   at a membership. Both print `productionPinLine`, and `--apply` against anything but pinned production
@@ -130,8 +131,8 @@ it.** A send **by another admin** is ended if it commits first and stands if it 
 admin has decided, after the removal, to invite someone. A race case pins each.
 
 **The dry run says which of three things is true:** this account was never in this group; it is in it,
-and what `--apply` would do; it was removed, with nothing left, or with so many ended invites still at Clerk, or requests,
-left. So the dry run after an apply is a real check, and it answers an unknown outcome.
+and what `--apply` would do; it was removed, with nothing left, or with so many ended
+invites still at Clerk, or requests, left. So the dry run after an apply is a real check, and it answers an unknown outcome.
 
 **A failure after the commit never reads as "nothing happened".** The runner prints that a failed
 transaction rolled back. From PR 2, a run that has committed says first that the adult is removed,
@@ -372,7 +373,7 @@ sequenceDiagram
 ## Test plan
 
 `db:verify`, on PGlite. Fixture memberships set `created_at` by hand, because `now()` does not move
-there; in one, the id order is the opposite of the date order.
+there; in one, the id order is the opposite of the date order, and in one `updated_at` has microseconds.
 
 - After a removal, the account resolves to no household, and the group's other adult still does.
 - Every table is compared row by row before and after, and only the named changes appear. The hidden
@@ -536,7 +537,8 @@ Every first-round P0 and P1 is closed, bar R1. The rest were introduced by the f
 **R1's fix, read again on `3befa5e9e`** by a fresh correctness lens (fable): closed on every path. It
 raised three more, all accepted: undo's new `public_id`, R2's first answer, would have hidden the
 membership from a later replay (P1; the id now stays, D2); a re-run ended invites sent after the
-removal (P2; D2, step 6); and another admin's send has its own outcome (P2; D2, "Requests in flight").
+removal (P2; D2, step 6); and another admin's send has its own outcome (P2; D2, "Requests in flight"). Its
+last read, on `93c495398`, closed all three and added how the change time is compared (P2; D2).
 
 The remaining notes of round 1 (lock mode, malformed inputs, a coarse before-and-after proof, a hidden household,
 what to do about `admit --remove`, a lost Google account) are in D1, D2, D4, the runbook section and the test
