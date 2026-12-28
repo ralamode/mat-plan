@@ -27,6 +27,8 @@ import {
   NAME_WRAP_CLASS,
   FOCUS_TARGET_CLASS,
   NAV_LINK_CLASS,
+  RATE_LIMITED,
+  RESTORING_LABEL,
   SETTINGS_COPY,
   SETTINGS_PATH,
 } from '@/lib/constants';
@@ -37,6 +39,7 @@ import {
   nameStillRefused,
   useArrivalFocus,
   useNameErrors,
+  useNothingShown,
   useWarningEditedAway,
 } from '../[profileId]/use-arrival-focus';
 
@@ -114,12 +117,13 @@ function checkedKind(form: HTMLFormElement | null | undefined): ProfileKind | nu
  * gain. `defaultChecked` is the whole fix. What found the bug in the first place was
  * `e2e/athletes.spec.ts`, which stayed red through *controlling* the radio.
  *
- * ## An `<Announcer>` for one case only, and no `useOnActionSuccess`
+ * ## What the `<Announcer>` is for, and why no `useOnActionSuccess`
  *
  * Success is a server `redirect`, so there is no success state to announce — this component is gone
  * before one could render. The runtime refusals are `role="alert"` because they must be acted on
  * before the form will save. The polite region holds one line: a refusal that ARRIVED before the
- * page hydrated, when the parent's focus is already elsewhere (`use-arrival-focus.ts`).
+ * page hydrated, when the parent's focus is already elsewhere, or one whose every error was corrected
+ * before it came (both in `use-arrival-focus.ts`).
  *
  * ## A refusal that arrives before hydration (`td-unhydrated-refusal.md`)
  *
@@ -167,11 +171,23 @@ export function AddAthleteForm({
     restoreAthleteAction,
     INITIAL_ACTION_STATE,
   );
-  // `true`: the failure block it points at stays up for as long as its answer is the current one.
+  /**
+   * The name is locked and every submit disabled from the tap on Restore until the page changes.
+   * 🔴 **Editing the name would unmount the callout and lose the answer**, and bring Add back: an Add
+   * tapped then waits behind the Restore and still adds a second athlete when it succeeds. `ok` too:
+   * the athlete's page is still loading when `restorePending` ends.
+   */
+  const restoring = restorePending || restoreState.ok;
+  /**
+   * The failure block and its line go at the first tap on Add, not at its answer: the form moves up by
+   * the block's height, and that must follow the parent's own tap, not land under a later one. A page
+   * a Restore answered has the add form at its initial state.
+   */
+  const addUntried = state === INITIAL_ACTION_STATE && !pending;
   const restoreArrival = useArrivalFocus(
     restoreState,
-    ATHLETE_FORM_COPY.restoreFailedBeforeLoad,
-    true,
+    ATHLETE_FORM_COPY.notRestoredCheckMessage,
+    addUntried,
   );
   const { firstState: firstRestoreAnswer, settle: settleRestoreArrival } = restoreArrival;
   /**
@@ -185,7 +201,9 @@ export function AddAthleteForm({
     restoreArrival.autoFocus && restoreState.ok && restoreState.savedId
       ? restoreState.savedId
       : null;
-  const restoreFailedOnArrival = restoreArrival.autoFocus && !restoreState.ok;
+  const restoreFailedOnArrival = restoreArrival.autoFocus && !restoreState.ok && addUntried;
+  /** Only this reason is shown: the action's other refusal, "No athlete found to save.", is not about a Restore. */
+  const restoreLimited = restoreState.error === RATE_LIMITED;
 
   const uid = useId();
   const nameId = `${uid}-name`;
@@ -198,6 +216,7 @@ export function AddAthleteForm({
   const restoreFormId = `${uid}-restore`;
   const restoreFailedMessageId = `${uid}-restore-failed`;
   const errorMessageId = `${uid}-error`;
+  const statusId = `${uid}-status`;
 
   /**
    * 🔴 **The callout is shown only while the typed name still FOLDS to what it was issued for.**
@@ -256,11 +275,9 @@ export function AddAthleteForm({
   // Below `duplicate` and the two field flags: the spoken line lasts only while one of them, or the
   // page-level refusal, is on screen (`useArrivalFocus`'s `reasonShown`). A kind chosen before load
   // clears the kind error at the D7 sync, as an edited name clears a duplicate.
-  const arrival = useArrivalFocus(
-    state,
-    ATHLETE_FORM_COPY.notSavedCheckMessage,
-    Boolean(duplicate || kindInvalid || nameInvalid || state.error),
-  );
+  const reasonShown = Boolean(duplicate || kindInvalid || nameInvalid || state.error);
+  const arrival = useArrivalFocus(state, ATHLETE_FORM_COPY.notSavedCheckMessage, reasonShown);
+  const nothingShown = useNothingShown(state, pending, reasonShown);
   const { firstState: firstAnswer, settle: settleArrival } = arrival;
   /** The arrived refusal's target, for the native `autofocus` (D4); `null` on every later render. */
   const autoFocusOn = arrival.autoFocus ? refusalFocusTarget(state) : null;
@@ -401,7 +418,7 @@ export function AddAthleteForm({
         variant="outline"
         name="acknowledgedDuplicate"
         value={duplicate?.folded ?? ''}
-        disabled={pending || restorePending}
+        disabled={pending || restoring}
         className={CHOICE_BUTTON_CLASS}
       >
         <span className={NAME_WRAP_CLASS}>{label}</span>
@@ -409,10 +426,21 @@ export function AddAthleteForm({
     );
 
   /**
-   * One polite region for both arrivals (D5, D6), always mounted and empty until it speaks.
-   * `sr-only`: the sighted parent already sees the reason it points at.
+   * One polite region for both arrivals (D5, D6) and for a refusal with nothing left to show, always
+   * mounted and empty until it speaks. VISIBLE, as the rename form's is: the last of the three is the
+   * only sign that nothing was added. `min-h-5` keeps its line, so nothing moves when it speaks.
    */
-  const announcer = <Announcer message={arrival.line || restoreArrival.line} />;
+  const announcer = (
+    <Announcer
+      id={statusId}
+      message={
+        arrival.line ||
+        restoreArrival.line ||
+        (nothingShown ? ATHLETE_FORM_COPY.notAddedTapAgain : '')
+      }
+      className="min-h-5 text-sm"
+    />
+  );
 
   // D6, success: the athlete is back, so the form is replaced, not shown under the line. The late
   // `replace` at hydration then loses nothing the parent was looking at.
@@ -446,7 +474,9 @@ export function AddAthleteForm({
           className={`${FOCUS_TARGET_CLASS} mb-6 flex flex-col gap-1`}
         >
           <p id={restoreFailedMessageId} className="text-destructive text-sm">
-            {ATHLETE_FORM_COPY.restoreFailedBeforeLoad}
+            {restoreLimited
+              ? ATHLETE_FORM_COPY.restoreLimitedBeforeLoad
+              : ATHLETE_FORM_COPY.restoreFailedBeforeLoad}
           </p>
           <Link href={SETTINGS_PATH} className={NAV_LINK_CLASS}>
             {SETTINGS_COPY.heading}
@@ -491,7 +521,7 @@ export function AddAthleteForm({
             // ⚠️ Disabled while either action is in flight, which the visible primary it replaces did
             // too. A disabled default button blocks implicit submission outright, so Enter during the
             // pending window cannot queue a second action behind the first.
-            disabled={pending || restorePending}
+            disabled={pending || restoring}
           >
             {ATHLETE_FORM_COPY.add}
           </button>
@@ -581,6 +611,7 @@ export function AddAthleteForm({
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
+            readOnly={restoring}
             maxLength={PROFILE_NAME_MAX}
             autoCapitalize="words"
             autoComplete="off"
@@ -666,13 +697,15 @@ export function AddAthleteForm({
                   type="submit"
                   size="lg"
                   variant={kindsDiffer ? 'outline' : 'default'}
-                  disabled={pending || restorePending}
+                  disabled={pending || restoring}
                   form={restoreFormId}
                   onClick={() => setRestoreAttemptedFor(duplicate.match.publicId)}
                   className={CHOICE_BUTTON_CLASS}
                 >
                   <span className={NAME_WRAP_CLASS}>
-                    {ATHLETE_FORM_COPY.restoreMatch(duplicate.match.name)}
+                    {restoring
+                      ? RESTORING_LABEL
+                      : ATHLETE_FORM_COPY.restoreMatch(duplicate.match.name)}
                   </span>
                 </Button>
                 {/* The acknowledgement rides on the SUBMITTER, so it exists only on the request this
@@ -707,9 +740,14 @@ export function AddAthleteForm({
                 )}
               </>
             )}
-            {restoreState.error && restoreAttemptedFor === duplicate.match.publicId ? (
-              <p role="alert" className="text-destructive text-sm">
-                {ATHLETE_FORM_COPY.restoreFailed(duplicate.match.name)}
+            {/* Gone while a retry is on its way, so a second identical failure is read again. */}
+            {restoreState.error &&
+            !restoring &&
+            restoreAttemptedFor === duplicate.match.publicId ? (
+              <p role="alert" className={`${NAME_WRAP_CLASS} text-destructive text-sm`}>
+                {restoreLimited
+                  ? ATHLETE_FORM_COPY.restoreLimited(duplicate.match.name)
+                  : ATHLETE_FORM_COPY.restoreFailed(duplicate.match.name)}
               </p>
             ) : null}
           </Callout>
@@ -721,7 +759,13 @@ export function AddAthleteForm({
             add buttons are never visible together — the DEFAULT-submit role is held by the sentinel
             at the top of the form, not by this one. */}
           {duplicate ? null : (
-            <Button type="submit" size="lg" disabled={pending} className="w-fit text-base">
+            <Button
+              type="submit"
+              size="lg"
+              disabled={pending || restoring}
+              aria-describedby={statusId}
+              className="w-fit text-base"
+            >
               {pending ? ATHLETE_FORM_COPY.adding : ATHLETE_FORM_COPY.add}
             </Button>
           )}
