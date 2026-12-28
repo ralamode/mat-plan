@@ -334,7 +334,10 @@ flowchart LR
       removal puts focus on the slot it puts back.
     - **At large text ↑ ↓ ✕ go under the slot's name, together**, and "+ Add" under the day's, when
       they don't fit beside it, so a 320px page never scrolls sideways at 200% text. The three are
-      at least 44 CSS px wide, not `min-w-11`'s rem.
+      at least 44 CSS px wide, not `min-w-11`'s rem. "… removed · Undo" has the slot's shape: Undo
+      goes under the text, where the ✕ was, so no word is broken to make room for it.
+    - **A slot's text has no `aria-expanded`**: pressing it opens its label and moves focus into the
+      field; pressing it again returns to the field and closes nothing. Save, Cancel and Escape close.
     - **✕, Undo, "+ Add" and a form's own buttons move the rows**, so another control can land where
       one was: a second tap within `DOUBLE_TAP_MS` removes, restores, moves and opens nothing. Two
       times are kept: ✕, Undo and a label check the last of all of these; ↑ ↓ and "+ Add" check all
