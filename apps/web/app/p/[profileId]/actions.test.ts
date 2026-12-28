@@ -622,9 +622,30 @@ describe('editRoutineAction — boundary (bad body → reject, no write)', () =>
     expect(getProfileByPublicId).not.toHaveBeenCalled();
     expect(updateProfileRoutine).not.toHaveBeenCalled();
   });
+
+  it('rejects a profileId that is not a UUID with the no-such-athlete answer, before any read', async () => {
+    const res = await editRoutineAction(
+      initial,
+      routineForm({ profileId: 'not-a-uuid', order: [{ key: ROUTINE_K1 }] }),
+    );
+    expect(res).toEqual({ ok: false, error: ACTION_REGISTRY.editRoutineAction.refusal });
+    expect(getProfileByPublicId).not.toHaveBeenCalled();
+    expect(updateProfileRoutine).not.toHaveBeenCalled();
+  });
 });
 
 describe('editRoutineAction — happy path + ownership', () => {
+  it('looks the athlete up by the parsed id, so an upper-case id is folded', async () => {
+    const upper = PROFILE_ID.toUpperCase();
+    expect(upper).not.toBe(PROFILE_ID); // the id has a letter in it, or this proves nothing
+    const res = await editRoutineAction(
+      initial,
+      routineForm({ profileId: upper, order: [{ key: ROUTINE_K1 }] }),
+    );
+    expect(res.ok).toBe(true);
+    expect(getProfileByPublicId).toHaveBeenCalledWith(PROFILE_ID);
+  });
+
   it('persists a valid routine and revalidates BOTH Today and the editor', async () => {
     const res = await editRoutineAction(
       initial,
