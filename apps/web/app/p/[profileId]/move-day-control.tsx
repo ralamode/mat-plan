@@ -35,10 +35,15 @@ export function DayWithMoves({
   const [open, setOpen] = useState(false);
   // Read by a move's answer, which can land after the sheet was cancelled.
   const isOpen = useRef(false);
+  const opening = useRef(0);
+  const lastCall = useRef(0);
+  // A cancelled move that was stored while another card's sheet was open: said once that one closes.
+  const late = useRef<(() => void) | null>(null);
   const tapped = useRef<HTMLElement | null>(null);
 
   const show = useCallback((next: boolean) => {
     isOpen.current = next;
+    if (next) opening.current += 1;
     setOpen(next);
   }, []);
   // One element for the life of the day: the cards are memoised.
@@ -75,12 +80,25 @@ export function DayWithMoves({
           occurrences={occurrences}
           from={moving.card}
           moveWorkout={async (input) => {
+            const call = ++lastCall.current;
+            const from = opening.current;
+            late.current = null;
             const result = await moving.move.moveWorkout(input);
-            // Cancelled while it was on its way, and it was stored anyway: say so, with Move back.
-            if (result.ok && !isOpen.current) moving.move.onDone({ line: '', stale: false });
+            if (result.ok && call === lastCall.current) {
+              // Cancelled while it was on its way, and it was stored anyway: say so, with Move back.
+              const say = () => moving.move.onDone({ line: '', stale: false });
+              if (!isOpen.current) say();
+              else if (opening.current !== from) late.current = say;
+            }
             return result;
           }}
           onDone={moving.move.onDone}
+          onCancelled={() => {
+            // The first sheet's close can finish after the next one opened: wait for that one.
+            if (isOpen.current) return;
+            late.current?.();
+            late.current = null;
+          }}
         />
       ) : null}
     </>

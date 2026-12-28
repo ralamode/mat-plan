@@ -88,6 +88,8 @@ export type MoveDaySheetProps = {
    * Move back (`moveBackOffer`) and to word its own line (P2b).
    */
   onDone(done: SheetDone): void;
+  /** The sheet closed with nothing to say (Cancel, Escape), once focus is back. */
+  onCancelled?(): void;
 };
 
 /** A success that moved the workout: the request's occurrence, its name and the receipt's days. */
@@ -152,6 +154,7 @@ export function MoveDaySheet({
   from,
   moveWorkout,
   onDone,
+  onCancelled,
 }: MoveDaySheetProps) {
   const router = useRouter();
   const ids = useId();
@@ -482,6 +485,7 @@ export function MoveDaySheet({
         const done = said.current;
         said.current = null;
         if (done) onDone(done);
+        else onCancelled?.();
       }}
       footer={
         showFooter ? (

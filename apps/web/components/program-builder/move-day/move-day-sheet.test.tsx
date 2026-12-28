@@ -51,6 +51,7 @@ import {
   movedLineText,
   moveSheetTitle,
   moveToLabel,
+  notHereToMoveText,
   notListedYetText,
   nothingToMoveText,
   startedStaysText,
@@ -902,6 +903,32 @@ describe('Move day: a fixed `from` (the day card, crossing 1)', () => {
         },
       ],
     ]);
+  });
+
+  it('🔴 a card whose workout left the list still names it, and offers Close alone', () => {
+    const heavyB = athleteOne.occurrences!.find((o) => o.name === 'Heavy B' && o.onDay === TODAY)!;
+    const gone = athleteOne.occurrences!.filter(
+      (o) => o.workoutPublicId !== heavyB.workoutPublicId || o.firstDueDay !== TODAY,
+    );
+    const back = { current: null };
+    render(
+      <MoveDaySheet
+        open
+        onOpenChange={vi.fn()}
+        returnFocusTo={back}
+        staleFocusTo={back}
+        athlete={{ profilePublicId: ONE, name: NAME }}
+        today={TODAY}
+        occurrences={gone}
+        from={{ workoutPublicId: heavyB.workoutPublicId, firstDueDay: TODAY, name: 'Heavy B' }}
+        moveWorkout={vi.fn()}
+        onDone={vi.fn()}
+      />,
+    );
+    const sheet = screen.getByRole('dialog', { name: moveSheetTitle({ workout: 'Heavy B' }) });
+    expect(within(sheet).getByText(notHereToMoveText('Heavy B'))).toBeTruthy();
+    expect(within(sheet).queryByRole('radio')).toBeNull();
+    expect(within(sheet).queryByRole('button', { name: /^Move to/ })).toBeNull();
   });
 });
 

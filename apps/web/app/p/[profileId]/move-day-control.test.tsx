@@ -120,6 +120,25 @@ describe('the card’s Move day', () => {
     expect(screen.getByText(DAY_COPY.moveLine.moved(card.name, p.day, day, p.today))).toBeTruthy();
   });
 
+  it('🔴 cancelled but stored while another card’s sheet is open: said once that sheet closes', async () => {
+    const p = plan();
+    let answer!: (result: MoveWorkoutResult) => void;
+    show(p, () => new Promise((resolve) => (answer = resolve)));
+    const { card } = movable(p);
+    const other = p.workouts.find((w) => w.name !== card.name && button(w.name))!;
+    const sheet = openSheet(card.name);
+    const day = moveToFirst(sheet, p.today);
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const second = openSheet(other.name);
+    await act(async () => answer({ ok: true, fromDay: p.day, toDay: day }));
+    const said = DAY_COPY.moveLine.moved(card.name, p.day, day, p.today);
+    expect(screen.queryByText(said)).toBeNull();
+    fireEvent.click(within(second).getByRole('button', { name: 'Cancel' }));
+    const line = await screen.findByText(said);
+    await waitFor(() => expect(document.activeElement!.contains(line)).toBe(true));
+  });
+
   it('Cancel says nothing and gives focus back to the card’s button', async () => {
     const p = plan();
     const move = vi.fn();

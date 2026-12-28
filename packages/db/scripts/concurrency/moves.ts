@@ -86,6 +86,35 @@ const activeMoves = (on: Session, profileId: number) =>
     .orderBy(asc(schema.workoutMoves.id));
 
 export const MOVE_RACE_CASES: readonly RaceCase[] = [
+  // First, because only the athlete's lock makes these two wait: two moves of ONE workout would also
+  // wait on its unique index, so a lost lock would not show there as a missing wait (patch 1167).
+  {
+    name: 'move: two workouts moved at once onto a day with room for one: the second is refused (P3)',
+    async run(ctx) {
+      const { setup, scope, profileId, moves } = await mover(ctx);
+      assert.equal(MAX_MOVED_ONTO_DAY, 2, `${T}: one move leaves room for one more`);
+      await done(setup, scope, moves('Tuesday work', FRIDAY));
+      const { won, lost } = await race(
+        ctx,
+        setup,
+        scope,
+        moves('Wednesday work', FRIDAY),
+        moves('Thursday work', FRIDAY),
+        `${T}: the third move waits for the second`,
+      );
+      assert.equal(won.ok, true, `${T}: the second move onto the day is made`);
+      assert.deepEqual(
+        lost,
+        { ok: false, reason: PROGRAM_REFUSAL.limit_reached },
+        `${T}: the cap holds under two moves at once`,
+      );
+      assert.equal(
+        (await activeMoves(setup, profileId)).length,
+        MAX_MOVED_ONTO_DAY,
+        `${T}: the refused move is not stored`,
+      );
+    },
+  },
   {
     name: 'move: one workout moved to two days at once: the later move is where it is (RG02)',
     async run(ctx) {
@@ -119,33 +148,6 @@ export const MOVE_RACE_CASES: readonly RaceCase[] = [
         .from(schema.workoutMoves)
         .where(eq(schema.workoutMoves.changeId, first));
       assert.equal(superseded?.by, second, `${T}: the first move is superseded by the second`);
-    },
-  },
-  {
-    name: 'move: two workouts moved at once onto a day with room for one: the second is refused (P3)',
-    async run(ctx) {
-      const { setup, scope, profileId, moves } = await mover(ctx);
-      assert.equal(MAX_MOVED_ONTO_DAY, 2, `${T}: one move leaves room for one more`);
-      await done(setup, scope, moves('Tuesday work', FRIDAY));
-      const { won, lost } = await race(
-        ctx,
-        setup,
-        scope,
-        moves('Wednesday work', FRIDAY),
-        moves('Thursday work', FRIDAY),
-        `${T}: the third move waits for the second`,
-      );
-      assert.equal(won.ok, true, `${T}: the second move onto the day is made`);
-      assert.deepEqual(
-        lost,
-        { ok: false, reason: PROGRAM_REFUSAL.limit_reached },
-        `${T}: the cap holds under two moves at once`,
-      );
-      assert.equal(
-        (await activeMoves(setup, profileId)).length,
-        MAX_MOVED_ONTO_DAY,
-        `${T}: the refused move is not stored`,
-      );
     },
   },
   {

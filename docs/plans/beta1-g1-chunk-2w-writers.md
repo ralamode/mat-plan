@@ -543,8 +543,12 @@ _As built, 2026-12-28._
   own day, however old, because `started` is answered before `out_of_window`.
 - **The proofs are in `verify/move-workout.ts`** (new), not `verify/program.ts`. Mutations 1160 to 1169;
   27 older patches were cut again for the moved code, with the same break.
+- **The writer's own check that the workout is the athlete's has no patch of its own.** The facts are read
+  under the same scope, so without the check a foreign workout is still absent from them and is still
+  refused. Patches 404 (the athlete), 1164 and 1165 (the facts) prove what decides.
 - **The missed-workout link is not here.** A day before yesterday shows no card for a workout nobody
-  started, so one missed two to seven days ago is moved from the program's page. Provisional.
+  started, and the program page's sheet lists today onward, so one missed two to seven days ago cannot be
+  moved from any screen yet. The write accepts it. P3's missed-workout sheet owes it, before Gate B.
 - **Moves are not restored by `OPS-3` yet.** They are to be, with `moved_by` NULL; the copy needs to learn
   to store one column as NULL first, which is its own PR.
 - **The notice's words land first**, in a PR of their own, so this one changes no file of the notice.
@@ -814,14 +818,14 @@ cases (security). **Asked:** the dead button. **Filed:** the rest.
 One reviewer, all three sub-lenses: the sheet, the lines and Move back each had their own pass when
 they were built, and this one read how they join.
 
-| ID       | Finding                                                                                                                             | Verdict                                                                                                     |
-| -------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| B1       | A closed past day shows no card for a workout nobody started, so one missed two to seven days ago cannot be moved from its day      | Holds. The program's page lists and moves it. The missed-workout link is not in this PR, and the PR says so |
-| B2       | Move back was hidden on all six days ahead                                                                                          | Fixed: the move's own rule decides, not whether the day takes a ✓                                           |
-| S1       | Showing the button by the list's contents would take it away after the first ✓ on yesterday                                         | Fixed: shown when the read has the list at all, and the athlete is not archived                             |
-| S2       | A move stored after Cancel took the card away in silence                                                                            | Fixed: the day says it, with Move back, and takes focus                                                     |
-| S3       | "It now shows today" is untrue on a day page that stays on its day                                                                  | Fixed: words true on both pages                                                                             |
-| S4       | "Coming up. This is what … has on Tuesdays" is false of a day a move changed                                                        | Fixed: names no weekday then                                                                                |
-| S5       | The reason was collected and never shown                                                                                            | Fixed: both days' lines say it                                                                              |
-| S6       | A workout due every day got a button that led nowhere                                                                               | Fixed: no button when every day in reach has it                                                             |
-| N1 to N3 | Mount the sheet on the first tap, keyed by athlete and day; line the button's words up with the card; hand the day's move up on tap | Taken                                                                                                       |
+| ID       | Finding                                                                                                                             | Verdict                                                                                                                                 |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| B1       | A closed past day shows no card for a workout nobody started, so one missed two to seven days ago cannot be moved from its day      | Holds. No other screen offers it either: the program page's sheet lists today onward. P3's missed-workout sheet owes it; the PR says so |
+| B2       | Move back was hidden on all six days ahead                                                                                          | Fixed: the move's own rule decides, not whether the day takes a ✓                                                                       |
+| S1       | Showing the button by the list's contents would take it away after the first ✓ on yesterday                                         | Fixed: shown when the read has the list at all, and the athlete is not archived                                                         |
+| S2       | A move stored after Cancel took the card away in silence                                                                            | Fixed: the day says it, with Move back, and takes focus                                                                                 |
+| S3       | "It now shows today" is untrue on a day page that stays on its day                                                                  | Fixed: words true on both pages                                                                                                         |
+| S4       | "Coming up. This is what … has on Tuesdays" is false of a day a move changed                                                        | Fixed: names no weekday then                                                                                                            |
+| S5       | The reason was collected and never shown                                                                                            | Fixed: both days' lines say it                                                                                                          |
+| S6       | A workout due every day got a button that led nowhere                                                                               | Fixed: no button when every day in reach has it                                                                                         |
+| N1 to N3 | Mount the sheet on the first tap, keyed by athlete and day; line the button's words up with the card; hand the day's move up on tap | Taken                                                                                                                                   |

@@ -1617,6 +1617,13 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
         );
         expect(importers).toEqual([DAY_PAGE]);
       });
+
+      it('🔴 the day page takes Move day from the program actions, and no other action', () => {
+        const taken = importsOf(join(REPO_DIR, DAY_PAGE)).imports.filter(
+          (i) => i.resolved === 'apps/web/app/programs/actions.ts',
+        );
+        expect(taken.flatMap((i) => i.names)).toEqual(['moveWorkoutAction']);
+      });
     });
 
     describe('the tolerant day reader (Beta 1 chunk 0, PR 1)', () => {
