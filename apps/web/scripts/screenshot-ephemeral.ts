@@ -568,10 +568,11 @@ type StateName = keyof typeof STATES;
  */
 /** Beta 1 chunk 2w 2w6 — the first card's Move day sheet, with the first day it offers picked. */
 const pickCardMove = async (page: Page): Promise<Locator> => {
-  await page
-    .getByRole('button', { name: /^Move day: / })
-    .first()
-    .click();
+  const moveDay = page.getByRole('button', { name: /^Move day: / }).first();
+  // An earlier width may have moved the day's last movable card: use the next day then.
+  await page.getByRole('main').waitFor();
+  if ((await moveDay.count()) === 0) await page.getByRole('link', { name: /^Next day, / }).click();
+  await moveDay.click();
   const dialog = page.getByRole('dialog');
   await dialog.waitFor();
   await dialog.getByRole('group', { name: MOVE_SHEET_COPY.to }).getByRole('radio').first().check();
