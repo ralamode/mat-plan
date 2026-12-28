@@ -2918,7 +2918,7 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
 - **MEMBER-1 — a correction that removes an adult from a group.** _(maintainer, 2026-12-23: its own
   row, built before inviting is turned on.)_ Today no correction removes a membership (`MANUAL-1` row
   A4). Run by hand, dry run first, when an admin asks for another adult to be removed or an adult asks
-  to leave. No plan yet; what it must do is in
+  to leave. **Plan:** [member-1-remove-an-adult.md](./plans/member-1-remove-an-adult.md), from
   [the join plan](./plans/beta1-join.md) § J9.
   - **Acceptance:** the adult loses access at once; every invite they sent ends, here and at Clerk; a
     deletion request they made is cancelled; the group's data stays; there is a written rule for two
