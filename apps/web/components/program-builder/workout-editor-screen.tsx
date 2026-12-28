@@ -257,8 +257,8 @@ export function WorkoutEditorScreen({
    * to check.
    *
    * "Press Save to finish" shows only while it is the next step: not while saving, not over the
-   * "Discard?" question (which has no Save), and never again once a save is refused, whose own words
-   * say what to do. ⚠️ Not hidden and brought back with the refusal: a polite line returning is
+   * "Discard?" question (which has no Save), and not once a save is refused, whose own words say
+   * what to do, until a save asks again. ⚠️ Not hidden and brought back with the refusal: a polite line returning is
    * read out over the first letter typed to fix it.
    */
   const pressSave = asked && !asked.refused && !pending && !leaving;
@@ -764,6 +764,8 @@ export function WorkoutEditorScreen({
       event.preventDefault();
       if (!event.repeat) target.blur();
     }
+    // Chromium submits a form on Enter in a select; Space and the arrows still work it.
+    if (event.key === 'Enter' && target.tagName === 'SELECT') event.preventDefault();
     // A held Escape that just closed the picker repeats here: it is not an answer.
     if (event.key === 'Escape' && leaving && !event.repeat) keepEditing();
   };

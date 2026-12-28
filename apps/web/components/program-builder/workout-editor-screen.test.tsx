@@ -579,6 +579,17 @@ describe('WorkoutEditorScreen (FAM-1 8)', () => {
     heldBack(screen.getByRole('button', { name: EDITOR_COPY.keepEditing }));
   });
 
+  // Chromium submits a form on Enter in a select (seen: one Enter on Unit saved the workout).
+  it('Enter on a card’s Unit never submits, pressed once or held', () => {
+    editor();
+    const unit = screen.getAllByLabelText(EDITOR_COPY.unit)[0]!;
+    expect(unit.tagName).toBe('SELECT');
+    expect(fireEvent.keyDown(unit, { key: 'Enter' })).toBe(false);
+    expect(fireEvent.keyDown(unit, { key: 'Enter', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(unit, { key: ' ' })).toBe(true);
+    expect(fireEvent.keyDown(unit, { key: 'ArrowDown' })).toBe(true);
+  });
+
   it('a held Enter on Save leaves the caret in the field it was sent to; a new Enter closes the keyboard', () => {
     editor();
     const name = screen.getByLabelText(EDITOR_COPY.workoutName);

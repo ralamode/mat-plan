@@ -188,7 +188,8 @@ flowchart LR
     that unit with no target, never no quantity. A loaded quantity in its type's slot (`slotQuantity`; one outside it is not read) is kept only in
     a unit the type can hold; otherwise the number is not shown and never converted, and the card
     says what it was (`EditorCard.dropped`): a fixed-unit type keeps its own unit, any other starts unset. The machine never picks the unit a kid logs in. **One exception, decided** _(maintainer, 2026-11-16)_: a card added from the item picker takes the item's own declared unit (`newCard`), so left alone it saves "log in that unit, no target"; the unit is the item's, not the machine's choice. What
-    `readDraft` returns is parsed by `saveWorkoutSchema` before Save calls. Enter never saves. A held
+    `readDraft` returns is parsed by `saveWorkoutSchema` before Save calls. Enter never saves, on a
+    card's Unit either (Chromium submits a form from a select). A held
     Enter acts once (`holdRepeat`) on Save, Cancel, Keep editing, the back link, "+ Add items" and the new-item form. The
     editor reads its `draft` once, when it opens, so a page re-rendered (`router.refresh`) never moves the ids a retry
     sends.

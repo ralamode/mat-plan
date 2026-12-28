@@ -758,7 +758,7 @@ describe('“Press Save to finish” ends with the first refused save', () => {
     return all;
   }
 
-  /** Every text the line holds from now on: a flash between two states counts. */
+  /** Every text the line holds from now on: a flash that outlasts its task counts. */
   function watchLine() {
     const said: string[] = [];
     const watch = new MutationObserver(() => said.push(line() ?? ''));

@@ -1,5 +1,7 @@
-# In the workout editor, holding Enter acts once, and a refused save no longer says to press Save
+# In the workout editor, Enter on Unit no longer saves, holding Enter on Close shuts the list once, and a refused save no longer says to press Save
 
+- Pressing Enter on an exercise's Unit used to save the workout. It now does nothing there; Save is
+  the button.
 - Holding Enter on the exercise list's Close used to shut the list and open it again. It now shuts
   once. The same hold no longer makes the "Discard your changes?" question open and close, moves on
   from the name when you open New item, or takes the cursor out of a field Save just sent you to.
