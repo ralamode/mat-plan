@@ -807,9 +807,11 @@ test('no word in the week’s rows breaks across lines at large text, "… remov
   const [workout, saturday] = ['Conditioning', 6];
   const undo = week.getByRole('button', { name: undoLabel(workout, saturday), exact: true });
   await expect(async () => {
-    await week
-      .getByRole('button', { name: removeFromLabel(workout, saturday), exact: true })
-      .click({ timeout: 500 });
+    const remove = week.getByRole('button', {
+      name: removeFromLabel(workout, saturday),
+      exact: true,
+    });
+    if (!(await undo.isVisible())) await remove.click({ timeout: 500 });
     await expect(undo).toBeVisible({ timeout: 500 });
   }).toPass({ timeout: 10_000 });
   const removedRow = undo.locator('xpath=ancestor::li');
@@ -850,10 +852,10 @@ test('no word in the week’s rows breaks across lines at large text, "… remov
     );
   };
 
-  // Normal text: one line, no taller than its button.
+  // Normal text: Undo beside the text, so the row is no taller than Undo.
   await resizeTo(page, NARROW_VIEWPORT);
   await expectWholeWords('the week at 360px');
-  expect((await removedRow.boundingBox())!.height, 'one line at 360px').toBeCloseTo(
+  expect((await removedRow.boundingBox())!.height, 'no taller than Undo at 360px').toBeCloseTo(
     MIN_TAP_TARGET_PX,
     0,
   );

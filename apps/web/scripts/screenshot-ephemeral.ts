@@ -66,7 +66,7 @@ import {
   dayLineText,
   AMEND_WEIGHT_FIELD,
 } from '../e2e/steps';
-import { holdNavigation, setTextSize } from '../e2e/contexts';
+import { holdNavigation, setDoubleText } from '../e2e/contexts';
 import { RENAME_COPY } from '../app/settings/movements/rename-copy';
 import { captureScreenshot, routeSlug } from './capture';
 import { DAY_COPY, EXTRA_COPY, PROGRAM_COPY } from '../components/day/day-copy';
@@ -925,7 +925,7 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
   },
   /** From `/design/program?screen=program&fixture=athlete-weekdays`: 200% text, then a removal. */
   'week-removed-large-text': async (page) => {
-    await setTextSize(page, 32);
+    await setDoubleText(page);
     await page
       .getByRole('button', { name: removeFromLabel('Conditioning', 6), exact: true })
       .click();
