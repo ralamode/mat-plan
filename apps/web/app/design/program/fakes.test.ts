@@ -1,9 +1,9 @@
 import {
   CHECK_WEIGHTS,
   keptProgramWeight,
-  keptWeight,
   CURRENT_AUDIENCE_STATEMENT_VERSION,
   addDays,
+  copyName,
   dayPlanSchema,
   existingItem,
   hiddenAtSchema,
@@ -24,6 +24,7 @@ import {
   type RowResult,
   type RowWrite,
   type SaveWorkoutResult,
+  type WorkoutDraft,
   type Weekday,
   WEEKDAYS,
   type AssignDraft,
@@ -76,6 +77,8 @@ import {
 } from '@mat-plan/shared/program/fixtures/pending';
 import { describe, expect, it } from 'vitest';
 
+import { toCards } from '@/components/program-builder/editor-draft';
+import { keptFrom, notesFromAnswer } from '@/components/program-builder/far-weight-note';
 import type { MovementOptionDTO } from '@/lib/movements/movement-option';
 import { appSources, code, WEB_DIR } from '@/test/source-scan';
 
@@ -1211,10 +1214,13 @@ describe('the fake ProgramActions: workouts and the week', () => {
       ),
     });
     const far = heavyAWith({ 'DB bench press': 200, 'Goblet squat': 80 });
-    /** What a person who keeps every weight asked about sends back. */
-    const keepAll = (result: SaveWorkoutResult): KeptWeight[] => {
+    /**
+     * What a person who keeps every weight asked about sends back: the editor's own notes and Keep
+     * (`notesFromAnswer`, `keptFrom`), so the fake's rule is run over what the screen sends.
+     */
+    const keepAll = (result: SaveWorkoutResult, sent: WorkoutDraft = far): KeptWeight[] => {
       if (result.ok || result.reason !== CHECK_WEIGHTS) throw new Error('the save did not ask');
-      return result.weights.map(keptWeight);
+      return notesFromAnswer(result.weights, sent, toCards(sent)).map(keptFrom);
     };
 
     it('answers the weights and saves nothing, then saves once they are kept', async () => {
@@ -1253,7 +1259,7 @@ describe('the fake ProgramActions: workouts and the week', () => {
       // Nothing was stored or minted by asking: the same save asks the same.
       expect(await actions.saveWorkout({ ...fresh, keptWeights: [] })).toEqual(asked);
 
-      const saved = await actions.saveWorkout({ ...fresh, keptWeights: keepAll(asked) });
+      const saved = await actions.saveWorkout({ ...fresh, keptWeights: keepAll(asked, fresh) });
       expect(saved.ok).toBe(true);
       // The replay changes no weight, so it answers the same workout and asks nothing.
       expect(await actions.saveWorkout({ ...fresh, keptWeights: [] })).toEqual(saved);
@@ -1277,6 +1283,66 @@ describe('the fake ProgramActions: workouts and the week', () => {
       const inKg = heavyAWith({ 'DB bench press': 200 }, 'kg');
       expect(await actions.saveWorkout({ ...inKg, keptWeights: [] })).toMatchObject({
         reason: CHECK_WEIGHTS,
+      });
+    });
+
+    it('a copy is stored with its weights: its first save asks only about what changed', async () => {
+      const { actions, state } = builder({ weights: EDITOR_WEIGHTS });
+      const copied = await actions.copyWorkout({
+        clientId: newId(),
+        workoutPublicId: heavyA.workoutPublicId,
+        toProgramPublicId: familyProgram.programPublicId,
+        weekdays: [],
+        label: null,
+      });
+      if (!copied.ok) throw new Error('the copy was refused');
+      // What the editor loads for the copy: the writer's rows, as this fake stores them.
+      const loaded = state().weights!.stored.find(
+        (w) => w.workoutPublicId === copied.workoutPublicId,
+      );
+      expect(loaded).toMatchObject({
+        name: copyName(heavyA.name),
+        description: heavyADraft.description,
+      });
+      expect(loaded!.items.map(({ prescriptionClientId: _, ...item }) => item)).toEqual(
+        heavyADraft.items.map(({ prescriptionClientId: _, ...item }) => item),
+      );
+      expect((await actions.saveWorkout({ ...loaded!, keptWeights: [] })).ok).toBe(true);
+      const [first, ...rest] = loaded!.items;
+      const heavier = {
+        ...first!,
+        quantities: [{ slot: 'primary' as const, unit: 'lb' as const, value: 200 }],
+      };
+      const asked = await actions.saveWorkout({
+        ...loaded!,
+        items: [heavier, ...rest],
+        keptWeights: [],
+      });
+      if (asked.ok || asked.reason !== CHECK_WEIGHTS) throw new Error('the save did not ask');
+      expect(new Set(asked.weights.map((w) => w.prescriptionClientId))).toEqual(
+        new Set([heavier.prescriptionClientId]),
+      );
+    });
+
+    it('a copy into another program is stored under that program, with the source’s name', async () => {
+      const { actions, state } = builder({ weights: EDITOR_WEIGHTS });
+      const clientId = newId();
+      const toProgramPublicId = familyProgram.otherPrograms[0]!.programPublicId;
+      const copied = await actions.copyWorkout({
+        clientId,
+        workoutPublicId: heavyA.workoutPublicId,
+        toProgramPublicId,
+        weekdays: [],
+        label: null,
+      });
+      if (!copied.ok) throw new Error('the copy was refused');
+      const stored = state().weights!.stored.find(
+        (w) => w.workoutPublicId === copied.workoutPublicId,
+      );
+      expect(stored).toMatchObject({
+        programPublicId: toProgramPublicId,
+        workoutClientId: clientId,
+        name: heavyA.name,
       });
     });
 
@@ -1848,6 +1914,45 @@ describe('the fake ProgramActions: items and athletes', () => {
       const keptWeights = asked.weights.map(keptProgramWeight);
       expect(await actions.putOn({ ...start, keptWeights })).toEqual({ ok: true });
       expect(view().athletes.map((a) => a.profilePublicId)).toEqual(two);
+    });
+
+    it('a workout copied into the program has its weights asked about too, as its own cards', async () => {
+      const { actions } = builder({ weights: EDITOR_WEIGHTS });
+      const copied = await actions.copyWorkout({
+        clientId: newId(),
+        workoutPublicId: heavyA.workoutPublicId,
+        toProgramPublicId: familyProgram.programPublicId,
+        weekdays: [],
+        label: null,
+      });
+      if (!copied.ok) throw new Error('the copy was refused');
+      const asked = await actions.putOn({ ...start(), keptWeights: [] });
+      if (asked.ok || asked.reason !== CHECK_WEIGHTS) throw new Error('it did not ask');
+      const of = (workoutPublicId: string) =>
+        asked.weights.filter((w) => w.workoutPublicId === workoutPublicId);
+      const original = PUT_ON_RESULTS.checkWeights.weights;
+      expect(of(heavyA.workoutPublicId)).toEqual(original);
+      // The same items and weights, under the copy's name and new card ids, as the writer copies them.
+      const copy = of(copied.workoutPublicId);
+      expect(
+        copy.map(({ itemName, value, unit, athletes }) => ({ itemName, value, unit, athletes })),
+      ).toEqual(
+        original.map(({ itemName, value, unit, athletes }) => ({
+          itemName,
+          value,
+          unit,
+          athletes,
+        })),
+      );
+      expect(new Set(copy.map((w) => w.workoutName))).toEqual(new Set([copyName(heavyA.name)]));
+      const cards = new Set(original.map((w) => w.prescriptionClientId));
+      expect(copy.some((w) => cards.has(w.prescriptionClientId))).toBe(false);
+      // Keeping Heavy A's weights keeps nothing in the copy.
+      const keptWeights = original.map(keptProgramWeight);
+      expect(await actions.putOn({ ...start(), keptWeights })).toEqual(asked);
+      expect(
+        await actions.putOn({ ...start(), keptWeights: asked.weights.map(keptProgramWeight) }),
+      ).toEqual(PUT_ON_RESULTS.done);
     });
 
     it('a Put on without the list is not checked', async () => {

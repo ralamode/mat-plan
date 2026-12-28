@@ -657,7 +657,7 @@ only way a notice about minors' health data is worth anything.
 >
 > ```bash
 > git log --oneline 38f62de..HEAD -- packages/db/src/schema.ts packages/db/src/queries \
->   packages/db/src/seed.ts packages/db/scripts/corrections \
+>   packages/db/src/seed.ts packages/db/src/admit packages/db/scripts/corrections \
 >   apps/web/lib/dal apps/web/proxy.ts apps/web/lib/access-gate.ts apps/web/lib/public-paths.ts \
 >   apps/web/lib/clerk.ts apps/web/next.config.ts apps/web/sentry.server.config.ts \
 >   apps/web/lib/sentry-scrub.ts apps/web/lib/rate-limit.ts .github/workflows
@@ -1582,7 +1582,8 @@ household text: added before FAM-1's first free-text length CHECKs could be hit)
 
 **An owner-only act refused is one event with no id** (PROF-1 b; the export since 2026-11-19):
 `reportAuthorityRefusal` sends `athlete authority refused` with two tags, `authority_outcome:
-owner_only` and the act (`archive_profile`, `export_profile`), and nothing else: no athlete, household
+owner_only` and the act (`archive_profile`, `export_profile`, and since `GROUP-1` PR 1 `rename_household`, whose event carries
+neither the old name nor the new), and nothing else: no athlete, household
 or account id. It is capped once per account per act, in process memory (§8).
 **A dead rate limiter is one event with no id** (2026-11-19): `rate limiter unavailable`, tagged
 `rate_limit_outcome: limiter_unavailable` and `limiter: mutation` or `export`, once per server process

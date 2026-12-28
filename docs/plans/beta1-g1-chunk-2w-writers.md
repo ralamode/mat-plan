@@ -402,7 +402,7 @@ runner); `--fresh` writing the row before Clerk answers.
 5a's arrangement (`5a :429-440`), as its own PR with the security lens: a third Playwright server
 armed with a **second committed principal** that has no membership, accepted by `env.ts` as a closed
 set and still behind `sessionBypassAllowed()`; its verified email a committed reserved-domain
-constant (`…@example.invalid`), returned only from `lib/dal/session.ts`'s projection in place of the
+constant (`…@example.invalid`), returned only from `lib/dal/setup/setup.ts` in place of its
 Clerk read; `bypass-is-contained.test.ts` extended to pin both as named effects; never a header,
 cookie or query parameter that selects the principal or the email; the admission seeded through the
 correction's test seam, test-only, with the seed and the reset both behind `assertLocalDbUrl`; the
