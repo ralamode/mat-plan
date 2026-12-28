@@ -594,6 +594,7 @@ test('a first move’s late line lifts the focused control clear; a move home of
         ...said,
         from: moveDaySaid(tomorrow, view.today),
         to: moveDaySaid(view.today, view.today),
+        past: false,
       }),
       { exact: true },
     ),
