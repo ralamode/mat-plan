@@ -394,6 +394,9 @@ export function CopyWorkout({
             onChange={(next) => {
               setName(next);
               setNameError(null);
+              // Said before this edit, so it no longer answers the next Copy.
+              setMessage('');
+              setToRefused(false);
               changed();
             }}
             error={nameError}
@@ -435,6 +438,8 @@ export function CopyWorkout({
             onLabel={(next) => {
               setLabel(next);
               setLabelError(null);
+              setMessage('');
+              setToRefused(false);
               changed();
             }}
             error={labelError}

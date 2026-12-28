@@ -232,7 +232,7 @@ export function FilterPanelFooter({
           onClick={() => {
             if (!none) onClear();
           }}
-          className="h-auto min-h-11 w-full whitespace-normal text-base aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+          className="h-auto min-h-11 w-full whitespace-normal text-base aria-disabled:cursor-not-allowed"
         >
           {COPY.clearFilters}
         </Button>
