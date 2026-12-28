@@ -623,6 +623,14 @@ describe('editRoutineAction — boundary (bad body → reject, no write)', () =>
     expect(updateProfileRoutine).not.toHaveBeenCalled();
   });
 
+  it('answers a bad routine before a bad profileId', async () => {
+    const res = await editRoutineAction(
+      initial,
+      routineForm({ profileId: 'not-a-uuid', order: [] }),
+    );
+    expect(res.error).toMatch(/at least one activity/);
+  });
+
   it('rejects a profileId that is not a UUID with the no-such-athlete answer, before any read', async () => {
     const res = await editRoutineAction(
       initial,
