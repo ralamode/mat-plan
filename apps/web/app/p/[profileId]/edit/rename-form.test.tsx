@@ -25,7 +25,13 @@ const arrived = await vi.hoisted(() => import('@/test/arrived-answer'));
 vi.mock('react', (importOriginal) => arrived.reactWithFirstAnswers(importOriginal));
 
 import { renameAthleteAction } from '@/app/p/profile-actions';
-import { ATHLETE_FORM_COPY, NAME_ERROR_ID, NO_ATHLETE_SAVE, RATE_LIMITED } from '@/lib/constants';
+import {
+  ATHLETE_FORM_COPY,
+  NAME_ERROR_ID,
+  NO_ATHLETE_SAVE,
+  RATE_LIMITED,
+  SAVING_LABEL,
+} from '@/lib/constants';
 
 import type { ActionState } from '../action-state';
 import { RenameForm } from './rename-form';
@@ -734,6 +740,53 @@ describe('RenameForm — an answer that arrives before hydration (td-unhydrated-
   });
 });
 
+describe('RenameForm — the name is locked while a save is on its way', () => {
+  const submitHeld = async () => {
+    let resolve!: (state: ActionState) => void;
+    vi.mocked(renameAthleteAction).mockReturnValueOnce(new Promise((r) => (resolve = r)));
+    await act(async () => {
+      fireEvent.submit(nameField().form!);
+    });
+    return (state: ActionState) => act(async () => resolve(state));
+  };
+  const save = (name: string) => screen.getByRole('button', { name }) as HTMLButtonElement;
+
+  it.each<[string, ActionState]>([
+    ['a name error', { ok: false, error: null, fieldErrors: { name: [NAME_REQUIRED_MESSAGE] } }],
+    ['a duplicate', duplicateState({ stored: 'Ada' })],
+    ['a stale name', { ok: false, error: null, stale: { current: 'Cy' } }],
+    ['a page-level refusal', { ok: false, error: RATE_LIMITED }],
+  ])('read-only from the tap on Save, never disabled; %s unlocks it', async (_which, refusal) => {
+    renderForm();
+    expect(nameField().readOnly).toBe(false);
+    const answer = await submitHeld();
+    expect(nameField().readOnly).toBe(true);
+    expect(nameField().disabled).toBe(false);
+    await answer(refusal);
+    expect(nameField().readOnly).toBe(false);
+  });
+
+  it('after a save the lock holds, and Save stays off, until the page changes', async () => {
+    renderForm();
+    const answer = await submitHeld();
+    expect(save(SAVING_LABEL).disabled).toBe(true);
+    await answer({ ok: true, error: null });
+    expect(routerReplace).toHaveBeenCalledWith('/p/x');
+    expect(nameField().readOnly).toBe(true);
+    // Enter in a read-only field still submits, so the button has to be off too.
+    expect(save(ATHLETE_FORM_COPY.save).disabled).toBe(true);
+    expect(screen.getByRole('status').textContent).toBe(ATHLETE_FORM_COPY.saved);
+  });
+
+  it('a save the page ARRIVED with leaves the form usable: without JavaScript nothing navigates', () => {
+    arrived.firstAnswers.set(renameAthleteAction, { ok: true, error: null });
+    renderForm();
+    expect(nameField().readOnly).toBe(false);
+    expect(save(ATHLETE_FORM_COPY.save).disabled).toBe(false);
+  });
+});
+
+// The name is locked by then, so only a keyboard's late composition can still correct it.
 describe('RenameForm — everything wrong is corrected while the answer is on its way', () => {
   const region = () => screen.getByRole('status');
   const type = (value: string) => fireEvent.change(nameField(), { target: { value } });

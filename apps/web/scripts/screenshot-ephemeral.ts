@@ -536,9 +536,8 @@ const STATES = {
   'unhydrated-duplicate': null,
   'unhydrated-restored': seedArchivedAthlete,
   'unhydrated-restore-failed': seedArchivedAthlete,
-  // The add form's two in-flight states: a mistake corrected before its refusal arrived, and a Restore
-  // still being sent (see INTERACTIONS).
-  'add-corrected-in-flight': null,
+  // The add form's two in-flight states: an Add and a Restore still being sent (see INTERACTIONS).
+  'add-in-flight': null,
   'restore-in-flight': seedArchivedAthlete,
   // The setup screen after a save that failed: the message below Create (see INTERACTIONS).
   'setup-save-failed': null,
@@ -1166,27 +1165,20 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
       .click();
     await page.getByText(ATHLETE_FORM_COPY.restoreFailedBeforeLoad).waitFor();
   },
-  // Add with no kind chosen, its answer held until one is: every error is corrected by then.
-  'add-corrected-in-flight': async (page: Page) => {
-    let answer = () => {};
-    const corrected = new Promise<void>((resolve) => (answer = resolve));
+  // Never answered, so nobody is added: Kid chosen, and the fields locked while it is sent.
+  'add-in-flight': async (page: Page) => {
     await page.route(
       (url) => url.pathname === ADD_ATHLETE_PATH,
-      async (route) => {
-        if (route.request().method() === 'POST') await corrected;
-        await route.continue();
-      },
+      (route) => (route.request().method() === 'POST' ? undefined : route.continue()),
     );
     await page
       .getByRole('textbox', { name: ATHLETE_FORM_COPY.nameLabel, exact: true })
       .fill('New Athlete');
+    await page
+      .getByRole('radio', { name: new RegExp(`^${PROFILE_KIND_LABELS[PROFILE_KIND.kid]}`) })
+      .check();
     await page.getByRole('button', { name: ATHLETE_FORM_COPY.add, exact: true }).click();
     await page.getByRole('button', { name: ATHLETE_FORM_COPY.adding, exact: true }).waitFor();
-    await page
-      .getByRole('radio', { name: new RegExp(`^${PROFILE_KIND_LABELS[PROFILE_KIND.adult]}`) })
-      .check();
-    answer();
-    await page.getByText(ATHLETE_FORM_COPY.notAddedTapAgain).waitFor();
   },
   // Never answered, so nobody is restored and each width finds the athlete still archived.
   'restore-in-flight': async (page: Page) => {

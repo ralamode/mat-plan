@@ -38,7 +38,6 @@ import { cn } from '@/lib/utils';
 
 import { INITIAL_ACTION_STATE, type ActionState } from '../[profileId]/action-state';
 import {
-  focusIsLost,
   nameStillRefused,
   useArrivalFocus,
   useNameErrors,
@@ -205,6 +204,12 @@ export function AddAthleteForm({
    */
   const restoring = restorePending || restoreState.ok;
   /**
+   * The name and the kind are locked while either request is out: a success opens a page with what was
+   * SENT, so a later change would be dropped without a word, and the kind is permanent. `pending`
+   * lasts until that page opens, as the action's `redirect` is part of it.
+   */
+  const locked = pending || restoring;
+  /**
    * The failure block and its line go at the first tap on Add, not at its answer: the form moves up by
    * the block's height, and that must follow the parent's own tap, not land under a later one. A page
    * a Restore answered has the add form at its initial state.
@@ -359,23 +364,14 @@ export function AddAthleteForm({
     const arrivedNow = state === firstAnswer;
     const nameField = nameRef.current;
     const nameWrong = nameStillRefused(state, nameField?.value ?? '');
-    // 🔴 **A refusal already answered is never focused.** Before the page loads, or while the answer
-    // is on its way, the parent can choose a kind or correct the name. Its error is then not shown,
-    // and focusing it would read out a corrected refusal: the first radio as "Kid, not checked" to a
-    // parent who chose Adult.
-    if (which === 'kind' && checkedKind(nameField?.form) !== null) {
-      if (arrivedNow) {
-        // The page loaded with the choice made: only a name error still standing is worth the move.
-        if (nameWrong) settleArrival(nameField);
-      } else if (focusIsLost()) {
-        // The pending submit dropped focus to `<body>`. Put it on the name if that is wrong, else on
-        // the choice just made: never on Add, where a stray Space adds an athlete whose kind is
-        // permanent. Focus anywhere else is the parent's, mid-choice, and stays.
-        const chosen = nameField?.form?.querySelector<HTMLInputElement>(
-          'input[name="kind"]:checked',
-        );
-        (nameWrong ? nameField : chosen)?.focus();
-      }
+    // 🔴 **A refusal already answered is never focused.** Before the page loads the parent can choose a
+    // kind or correct the name. Its error is then not shown, and focusing it would read out a
+    // corrected refusal: the first radio as "Kid, not checked" to a parent who chose Adult. After
+    // load the kind is locked until the answer, so only a keyboard's late composition can still
+    // correct the name.
+    if (which === 'kind' && arrivedNow && checkedKind(nameField?.form) !== null) {
+      // The page loaded with the choice made: only a name error still standing is worth the move.
+      if (nameWrong) settleArrival(nameField);
       return;
     }
     if (which === 'name' && !nameWrong) return;
@@ -429,7 +425,7 @@ export function AddAthleteForm({
    * the hints below the radios get the whole column.
    */
   const kindLabelClass =
-    'border-input bg-background has-checked:border-foreground has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-3 flex min-h-11 w-full cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2.5 text-base';
+    'border-input bg-background has-checked:border-foreground has-[:focus-visible]:ring-ring has-[:focus-visible]:ring-3 has-disabled:cursor-default has-disabled:opacity-60 flex min-h-11 w-full cursor-pointer items-start gap-2.5 rounded-lg border px-3 py-2.5 text-base';
 
   const kindOptions = [
     { value: PROFILE_KIND.kid, label: PROFILE_KIND_LABELS.kid },
@@ -456,7 +452,7 @@ export function AddAthleteForm({
         variant="outline"
         name="acknowledgedDuplicate"
         value={duplicate?.folded ?? ''}
-        disabled={pending || restoring}
+        disabled={locked}
         className={CHOICE_BUTTON_CLASS}
       >
         <span className={NAME_WRAP_CLASS}>{label}</span>
@@ -568,7 +564,7 @@ export function AddAthleteForm({
             // ⚠️ Disabled while either action is in flight, which the visible primary it replaces did
             // too. A disabled default button blocks implicit submission outright, so Enter during the
             // pending window cannot queue a second action behind the first.
-            disabled={pending || restoring}
+            disabled={locked}
           >
             {ATHLETE_FORM_COPY.add}
           </button>
@@ -614,6 +610,9 @@ export function AddAthleteForm({
                   // source of truth; this is the attribute React keeps in sync for a radio.
                   defaultChecked={kind === option.value}
                   onChange={() => setKind(option.value)}
+                  // A radio has no `readOnly`. Only the option NOT chosen is disabled, so the chosen
+                  // one keeps its look and its focus. What is sent was read at the submit.
+                  disabled={locked && kind !== option.value}
                   className="mt-1 size-4 shrink-0"
                 />
                 <span className="font-medium">{option.label}</span>
@@ -658,7 +657,7 @@ export function AddAthleteForm({
             type="text"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            readOnly={restoring}
+            readOnly={locked}
             maxLength={PROFILE_NAME_MAX}
             autoCapitalize="words"
             autoComplete="off"
@@ -751,7 +750,7 @@ export function AddAthleteForm({
                     type="submit"
                     size="lg"
                     variant={kindsDiffer ? 'outline' : 'default'}
-                    disabled={pending || restoring}
+                    disabled={locked}
                     form={restoreFormId}
                     onClick={() => setRestoreAttemptedFor(duplicate.match.publicId)}
                     className={CHOICE_BUTTON_CLASS}
@@ -814,7 +813,7 @@ export function AddAthleteForm({
             <Button
               type="submit"
               size="lg"
-              disabled={pending || restoring}
+              disabled={locked}
               aria-describedby={statusId}
               className="w-fit text-base"
             >

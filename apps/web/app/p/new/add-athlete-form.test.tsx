@@ -351,8 +351,10 @@ describe('AddAthleteForm (PROF-1 a-1u)', () => {
       typed: string,
       fieldErrors: { name?: string[]; kind?: string[] },
       meanwhile: () => void,
+      kind?: number,
     ) => {
       renderForm();
+      if (kind !== undefined) fireEvent.click(radios()[kind]!);
       fireEvent.change(nameField(), { target: { value: typed } });
       let arrive!: (state: ActionState) => void;
       vi.mocked(addAthleteAction).mockReturnValueOnce(new Promise((r) => (arrive = r)));
@@ -373,43 +375,46 @@ describe('AddAthleteForm (PROF-1 a-1u)', () => {
       expect(screen.getByRole('button').textContent).toBe(ATHLETE_FORM_COPY.add);
       return focused;
     };
-    const chooseAdult = () => fireEvent.click(radios()[1]!);
+    /** A real tap: `click()` does nothing on a disabled radio, where `fireEvent.click` still checks it. */
+    const tapAdult = () => radios()[1]!.click();
     const alerts = () => screen.queryAllByRole('alert').map((a) => a.textContent);
 
-    it('Adult chosen, nothing focused: focus goes to Adult, never Kid', async () => {
-      expect(await refuse('Ada', { kind: KIND }, chooseAdult)).toEqual([radios()[1]]);
-      expect(radios()[1]!.checked).toBe(true);
-      expect(alerts()).toEqual([]);
+    it('nothing chosen: a tap on Adult does nothing, then the first radio is enabled and takes focus', async () => {
+      const focused = await refuse('Ada', { kind: KIND }, () => {
+        expect(radios().map((r) => r.disabled)).toEqual([true, true]);
+        tapAdult();
+      });
+      expect(radios().map((r) => [r.checked, r.disabled])).toEqual([
+        [false, false],
+        [false, false],
+      ]);
+      expect(focused).toEqual([radios()[0]]);
+      expect(alerts()).toEqual(KIND);
     });
 
-    it('Adult chosen, the name wrong too, nothing focused: focus goes to the name', async () => {
-      const focused = await refuse('   ', { kind: KIND, name: NAME }, chooseAdult);
+    it('Kid chosen: a tap on Adult does nothing, Kid stays enabled, and the refusal unlocks both fields', async () => {
+      const focused = await refuse(
+        '   ',
+        { name: NAME },
+        () => {
+          expect(radios().map((r) => r.disabled)).toEqual([false, true]);
+          expect(nameField().readOnly).toBe(true);
+          // Never disabled: that would drop focus and grey out the name that was sent.
+          expect(nameField().disabled).toBe(false);
+          tapAdult();
+        },
+        0,
+      );
+      expect(radios().map((r) => [r.checked, r.disabled])).toEqual([
+        [true, false],
+        [false, false],
+      ]);
+      expect(nameField().readOnly).toBe(false);
       expect(focused).toEqual([nameField()]);
       expect(alerts()).toEqual(NAME);
     });
 
-    it('Adult chosen and the name corrected, nothing focused: focus goes to Adult', async () => {
-      const focused = await refuse('   ', { kind: KIND, name: NAME }, () => {
-        chooseAdult();
-        fireEvent.change(nameField(), { target: { value: 'Ada' } });
-      });
-      expect(focused).toEqual([radios()[1]]);
-      expect(alerts()).toEqual([]);
-    });
-
-    it.each([
-      ['Adult', () => radios()[1]!],
-      ['the name field', nameField],
-    ])('Adult chosen, the name wrong too, focus on %s: it stays', async (_where, el) => {
-      const focused = await refuse('   ', { kind: KIND, name: NAME }, () => {
-        chooseAdult();
-        el().focus();
-      });
-      expect(focused).toEqual([]);
-      expect(document.activeElement).toBe(el());
-      expect(alerts()).toEqual(NAME);
-    });
-
+    // The name is locked by then, but a keyboard's late composition can still land.
     it('only the name was wrong and it is corrected: focus is not moved, and no error shows', async () => {
       const focused = await refuse('   ', { name: NAME }, () =>
         fireEvent.change(nameField(), { target: { value: 'Sam' } }),
@@ -948,7 +953,7 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
-describe('AddAthleteForm — a change made while an answer is on its way', () => {
+describe('AddAthleteForm — while an answer is on its way', () => {
   const region = () => screen.getByRole('status');
   const type = (value: string) => fireEvent.change(nameField(), { target: { value } });
   const twin = (archived: boolean): ActionState => ({
@@ -967,6 +972,13 @@ describe('AddAthleteForm — a change made while an answer is on its way', () =>
     typed: { name: 'Ada' },
   };
 
+  const nameRefused: ActionState = {
+    ok: false,
+    error: null,
+    fieldErrors: { name: [NAME_REQUIRED_MESSAGE] },
+    typed: { name: ' ', kind: PROFILE_KIND.adult },
+  };
+
   /** Submit Add, do `meanwhile` while it is pending, then answer. */
   const addAnswered = async (state: ActionState, meanwhile: () => void = () => {}) => {
     const add = deferred<ActionState>();
@@ -980,17 +992,19 @@ describe('AddAthleteForm — a change made while an answer is on its way', () =>
     await act(async () => add.resolve(state));
   };
 
-  it('a kind chosen before its refusal arrives: the form says nothing was added, twice if twice', async () => {
+  // The fields are locked by then, so only a keyboard's late composition can still correct the name.
+  it('a name corrected before its refusal arrives: the form says nothing was added, twice if twice', async () => {
     renderForm();
-    type('Ada');
-    await addAnswered(kindRefused, () => fireEvent.click(radios()[1]!));
+    type(' ');
+    fireEvent.click(radios()[1]!);
+    await addAnswered(nameRefused, () => type('Ada'));
     expect(screen.queryByRole('alert')).toBeNull();
     expect(region().textContent).toBe('Not added. Tap Add athlete again.');
     // The button it names is there, and is described by it.
     const add = screen.getByRole('button', { name: ATHLETE_FORM_COPY.add });
     expect(add.getAttribute('aria-describedby')).toBe(region().id);
     // A second one: `addAnswered` asserts the line goes while pending, so it is read again.
-    await addAnswered(kindRefused);
+    await addAnswered(nameRefused);
     expect(region().textContent).toBe(ATHLETE_FORM_COPY.notAddedTapAgain);
   });
 
@@ -1042,6 +1056,8 @@ describe('AddAthleteForm — a change made while an answer is on its way', () =>
     const answer = await restoreSent();
     expect(nameField().readOnly).toBe(true);
     expect(nameField().disabled).toBe(false);
+    // Kid was chosen: it stays as it was, and Adult can't be tapped.
+    expect(radios().map((r) => r.disabled)).toEqual([false, true]);
     expect(enabledSubmits()).toEqual([]);
     expect(screen.getByRole('button', { name: RESTORING_LABEL })).toBeTruthy();
     // A keyboard's late composition can still land: plain Add comes back, and is disabled too.
@@ -1054,6 +1070,7 @@ describe('AddAthleteForm — a change made while an answer is on its way', () =>
     await act(async () => answer.resolve({ ok: false, error: 'nope' }));
     expect(screen.getByRole('alert').textContent).toBe(ATHLETE_FORM_COPY.restoreFailed('Ada'));
     expect(nameField().readOnly).toBe(false);
+    expect(radios().map((r) => r.disabled)).toEqual([false, false]);
     expect(enabledSubmits().length).toBeGreaterThan(0);
 
     // A retry takes the old failure down, so the same one again is a new alert.
