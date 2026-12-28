@@ -9,7 +9,6 @@ import {
   NAME_WRAP_CLASS,
   WORKOUT_BAND_CLASS,
 } from '@/lib/constants';
-import { formatDayShort } from '@/lib/date';
 import { cn } from '@/lib/utils';
 
 import { CollapseButton, CollapsedLine } from './collapsed-line';
@@ -78,6 +77,7 @@ export const WorkoutCard = memo(function WorkoutCard({
   firstDueDay,
   moveControl,
   staysText,
+  movedHere,
 }: {
   workout: DayWorkout;
   workoutKey: string;
@@ -104,6 +104,11 @@ export const WorkoutCard = memo(function WorkoutCard({
   moveControl?: ReactNode;
   /** What the Move day line says once the workout is started (`DAY_COPY.stays`). */
   staysText: string;
+  /**
+   * "Moved here from …" for a moved-in workout, else `null`: said by the page, which knows whether
+   * its days carry a year (`dayOnPage`).
+   */
+  movedHere: string | null;
 }) {
   const { readOnly } = useDay();
   const finished = !readOnly && total > 0 && done >= total && notSaved === 0 && !saving;
@@ -130,9 +135,6 @@ export const WorkoutCard = memo(function WorkoutCard({
   const labels = supersetLabels(items.map(({ item }) => item));
   const started = useStarted(workout, stored, saving);
   const movedHereId = `${headingId}-moved`;
-  const movedHere = workout.moved
-    ? DAY_COPY.movedHere(formatDayShort(workout.moved.firstDueDay))
-    : null;
   const moveLine =
     moveControl !== undefined && workout.workoutPublicId !== null ? (
       <div className="flex min-h-11 items-center">

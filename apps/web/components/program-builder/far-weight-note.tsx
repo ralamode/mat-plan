@@ -45,8 +45,9 @@ export type WeightNote = {
   none: readonly NoHistoryAthlete[];
   /**
    * "Fix the number" was pressed (B-20261223-2157): the text stays up, still describing the weight
-   * field, and the buttons and the bar's count go. It is not a Keep: the next Save asks again about
-   * a number left as it was. The first edit of the number or unit removes the note.
+   * field, and the buttons go, and its place in the bar's count while another note is open. It is not
+   * a Keep: the next Save asks again about a number left as it was, so with no note open the bar
+   * counts it. The first edit of the number or unit removes the note.
    */
   fixed: boolean;
 };

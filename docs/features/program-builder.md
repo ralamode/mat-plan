@@ -188,7 +188,9 @@ flowchart LR
     that unit with no target, never no quantity. A loaded quantity in its type's slot (`slotQuantity`; one outside it is not read) is kept only in
     a unit the type can hold; otherwise the number is not shown and never converted, and the card
     says what it was (`EditorCard.dropped`): a fixed-unit type keeps its own unit, any other starts unset. The machine never picks the unit a kid logs in. **One exception, decided** _(maintainer, 2026-11-16)_: a card added from the item picker takes the item's own declared unit (`newCard`), so left alone it saves "log in that unit, no target"; the unit is the item's, not the machine's choice. What
-    `readDraft` returns is parsed by `saveWorkoutSchema` before Save calls. Enter never saves. The
+    `readDraft` returns is parsed by `saveWorkoutSchema` before Save calls. Enter never saves, on a
+    card's Unit either (Chromium submits a form from a select). A held
+    Enter acts once (`holdRepeat`) on Save, Cancel, Keep editing, the back link, "+ Add items" and the new-item form. The
     editor reads its `draft` once, when it opens, so a page re-rendered (`router.refresh`) never moves the ids a retry
     sends.
 14. **The editor differs from the prototype on purpose** (each a decision, 2026-11-16): fields two
@@ -334,7 +336,10 @@ flowchart LR
       removal puts focus on the slot it puts back.
     - **At large text ↑ ↓ ✕ go under the slot's name, together**, and "+ Add" under the day's, when
       they don't fit beside it, so a 320px page never scrolls sideways at 200% text. The three are
-      at least 44 CSS px wide, not `min-w-11`'s rem.
+      at least 44 CSS px wide, not `min-w-11`'s rem. "… removed · Undo" has the slot's shape: Undo
+      goes under the text, where the ✕ was, so no word is broken to make room for it.
+    - **A slot's text has no `aria-expanded`**: pressing it opens its label and moves focus into the
+      field; pressing it again returns to the field and closes nothing. Save, Cancel and Escape close.
     - **✕, Undo, "+ Add" and a form's own buttons move the rows**, so another control can land where
       one was: a second tap within `DOUBLE_TAP_MS` removes, restores, moves and opens nothing. Two
       times are kept: ✕, Undo and a label check the last of all of these; ↑ ↓ and "+ Add" check all
@@ -414,7 +419,9 @@ flowchart LR
       someone new shares targets (the program has athletes, or two start together),
       `sameTargetsText`, both in the footer (`SheetFormFooter`'s `lead`, which describes the action; the footer lives in
       `components/ui/sheet-form-footer.tsx` since V1-9b B2-prep, shared with Clear this day, and
-      `PENDING_CLASS` in `components/ui/pending-class.ts`, re-exported by `builder-text.ts`; its two
+      `PENDING_CLASS` in `components/ui/pending-class.ts`, re-exported by `builder-text.ts`, though `Button` now
+      dims itself; a submit that leaves the footer's message standing says it again, so a field's `onChange`
+      clears a message it makes out of date, as Copy's Name and label do; its two
       buttons stack, action first, below a 20rem column, so 200% zoom on a phone never clips Cancel),
       in view with Start. Start counts only who starts (`startLabel(fresh)`). A last day is
       `lastDayText(day, today)`, one rule with "Who's on it". When only athletes taken off today are
@@ -573,16 +580,20 @@ flowchart LR
       "tomorrow", "yesterday" or the date, and `onDaySaid` puts "on" before a date only, never "on today" (its
       `SaidDay` type refuses a plain string, so a line's `to` is said with `daySaid` first); a
       line that keeps a workout where it is says `keptDaySaid`: "stays set for {day}", or "stays on
-      {day}" once the day has passed. Where the day is yesterday (a missed workout moved back), the
-      lines say "was moved back to yesterday" and "is no longer planned for yesterday". After a move home the
+      {day}" once the day has passed. Where the day is before today (a missed workout moved back),
+      the lines say "was moved back to yesterday" or "… to Thu, Nov 12" and "is no longer planned
+      for …", as the day page's: the caller compares the ISO days and passes `past`, since a said
+      date cannot tell a past day from a coming one. After a move home the
       button reads `moveToLabel`: the line's own "today"/"tomorrow"/"yesterday", else the date's weekday,
       always the start of its accessible name (WCAG 2.5.3). Its day is a receipt's `fromDay`, at
       most `MOVE_AHEAD_DAYS` ahead, so the weekday is never today's (a guard takes the date if that
       window reaches a week). After a move home, the lines that answer its "Move to" drop "back":
-      the retry alert names whose workout and the day, and an `ok` whose two days are one (moved
-      there somewhere else) says so. `move-copy.test.ts` pins the words and sweeps every line for
+      the retry alert names whose workout and the day, and an `ok` whose two days are one says it
+      is already there and that nothing changed, never who moved it (this phone's own move,
+      landing after Cancel, answers the same way). `move-copy.test.ts` pins the words and sweeps every line for
       "on today".
-    - **The bar never covers the focused control, unless it is off screen below the bar**: its
+    - **The bar never covers the focused control, unless it is off screen below the bar or too tall to
+      fit above it**: its
       measured height is `--status-bar-h` (set from script; the production CSP blocks it in server
       markup), the scroll margin of every focusable child outside the bar (`data-status-bar`: a
       margin inside the sticky bar scrolls the page by a bar). When it grows, `keepAboveBar` lifts
@@ -590,7 +601,9 @@ flowchart LR
       pushed there (a first move's re-read adds the row's "Moved" line above its Move a day before
       the bar grows). One off screen below is left alone: the parent scrolled away from it, and a
       late line must not pull the page back. After a new bar width (zoom, rotation) it is lifted
-      wherever it fell. Measured on the bar's own box; never `<body>`, the bar's own button or
+      wherever it fell. One too tall to fit above the bar with 8px either side (an athlete's row at
+      200% text) is lifted only until its top is 8px down the screen; one whose top is already there or higher is
+      not moved. Measured on the bar's own box; never `<body>`, the bar's own button or
       anything in a dialog.
 
 22. **A save that asks about a far weight** (chunk 9 plan P8, [plan](../plans/beta1-g1b-chunk-9-weights-screens.md)):
@@ -603,15 +616,21 @@ flowchart LR
       follow their card through a move or a link.
     - **The bar's line is its own polite region** (`WEIGHTS_LINE_ID`), not the status line, which
       `quiet()` and every move, link and remove message overwrite. Derived from the open notes'
-      count, so it changes only when the count does; empty (and no height) before an answer. Save's
+      count, or, with none open, from the notes Fixed with their number untouched: Save would ask
+      about those again, so the line never says "Press Save to finish" over one. The count's text
+      changes only when it does; empty (and no height) before an answer. **"Press Save to finish"
+      ends with the first refused save** (`asked.refused`) until a save asks again, and is not
+      brought back when the refusal is fixed: a returning polite line is read over the typing. It
+      also waits while saving and while "Discard?" is up. Hidden by emptying it, never by a class. Save's
       and each note's `aria-describedby` name it. Not an `Announcer`: a second `role="status"` would
       break every `getByRole('status')` in the editor's and the picker's tests.
     - **Keep** records every athlete the note named (`keptFrom`: `last` for far, `null` for no
       history), closes the note, and moves focus to the next open note after it, else the first left, else Save. It never saves.
-      **Fix** keeps the note's text up, drops its buttons and its count, and puts the caret at the end
-      of the weight field; a number left as it was is not kept, so the next Save asks again
-      _(maintainer, 2026-12-23, B-20261223-2157)_. An edit of the number or unit, or Remove, drops
-      the card's note and its Keep (`dropWeights`). Answering a note closes "Discard?".
+      **Fix** keeps the note's text up, drops its buttons, and its count while another note is open, and
+      puts the caret at the end of the weight field; a number left as it was is not kept, so the
+      next Save asks again (B-20261223-2157). An edit of the number or unit, or Remove, drops
+      the card's note and its Keep (`dropWeights`). Answering a note closes "Discard?"
+      (`far-weight-note.test.tsx` has a case for Keep and one for Fix).
     - **The grace** (`SURE_GRACE_MS`, `useSureGrace`) **is one for the whole editor**, not one per
       note: it restarts when a note itself takes focus (a Tab onto a button is not that) and at every
       Keep and Fix, and within it every note's buttons and Save do nothing. With one per note, an
@@ -688,6 +707,9 @@ flowchart LR
 - **The sheet pops its history entry on close, and in jsdom that `popstate` lands in the next
   test**, closing its sheet. A test file that opens a sheet stubs `history.back` (as
   `sheet.test.tsx` does).
+- **Put on's picks outlive a test too.** Once a weight check has shown, `put-on-picks.ts` keeps them
+  in module state, so the next test's sheet opens with them ticked. A test that reaches the check
+  calls `dropPicks` in its `afterEach`.
 
 - **A name form assumes leaving the screen unmounts it.** `useNameForm` ends the attempt in an
   effect cleanup and leaves `pending` set. With `cacheComponents` on, Next hides a route in

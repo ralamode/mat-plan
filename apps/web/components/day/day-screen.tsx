@@ -9,7 +9,7 @@ import { Callout } from '@/components/ui/callout';
 import type { MovementPickerProps } from '@/components/movements/movement-picker';
 import type { MovementPickerData } from '@/lib/movements/movement-option';
 import { NAME_WRAP_CLASS, NOTICE_CLASS } from '@/lib/constants';
-import { deviceToday } from '@/lib/date';
+import { dayOnPage, deviceToday } from '@/lib/date';
 import { cn } from '@/lib/utils';
 
 import { type Announcement, nextAnnouncements } from './announcements';
@@ -310,6 +310,11 @@ function DayBody({
                 firstDueDay={workout.moved?.firstDueDay ?? plan.day}
                 moveControl={moveControl}
                 staysText={staysText}
+                movedHere={
+                  workout.moved
+                    ? DAY_COPY.movedHere(dayOnPage(workout.moved.firstDueDay, plan))
+                    : null
+                }
               />
             );
           })}

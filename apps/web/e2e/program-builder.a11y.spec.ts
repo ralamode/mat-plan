@@ -22,6 +22,9 @@ import {
   startingNamesText,
   startLabel,
   addOnLabel,
+  removedRowText,
+  removeFromLabel,
+  undoLabel,
   WEEK_COPY,
   WEIGHTS_CHECK_COPY,
   weightsToCheckText,
@@ -591,6 +594,7 @@ test('a first move’s late line lifts the focused control clear; a move home of
         ...said,
         from: moveDaySaid(tomorrow, view.today),
         to: moveDaySaid(view.today, view.today),
+        past: false,
       }),
       { exact: true },
     ),
@@ -792,6 +796,79 @@ test("the week's controls fit at 320px and at 200% text, with a form open too", 
       return inner - button.getBoundingClientRect().left;
     });
     expect(spill, 'Cancel starts inside its form’s padding').toBeLessThanOrEqual(0.5);
+  }
+});
+
+test('no word in the week’s rows breaks across lines at large text, "… removed" included', async ({
+  page,
+}) => {
+  const fixture = 'athlete-weekdays';
+  await page.goto(previewHref({ screen: 'program', fixture, failNext: false }));
+  const week = page.getByRole('region', { name: BUILDER_COPY.week, exact: true });
+  const [workout, saturday] = ['Conditioning', 6];
+  const undo = week.getByRole('button', { name: undoLabel(workout, saturday), exact: true });
+  await expect(async () => {
+    const remove = week.getByRole('button', {
+      name: removeFromLabel(workout, saturday),
+      exact: true,
+    });
+    if (!(await undo.isVisible())) await remove.click({ timeout: 500 });
+    await expect(undo).toBeVisible({ timeout: 500 });
+  }).toPass({ timeout: 10_000 });
+  const removedRow = undo.locator('xpath=ancestor::li');
+  await expect(removedRow).toContainText(removedRowText(workout));
+
+  const expectWholeWords = async (state: string) => {
+    await settleAnimations(page);
+    await expectNoHorizontalOverflow(page, state);
+    const words = await week.getByRole('listitem').evaluateAll((rows) =>
+      rows.flatMap((row) => {
+        const found: { word: string; lines: number }[] = [];
+        const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
+        for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+          if (node.parentElement!.closest('.sr-only')) continue;
+          for (const match of node.textContent!.matchAll(/\S+/g)) {
+            const range = document.createRange();
+            range.setStart(node, match.index);
+            range.setEnd(node, match.index + match[0].length);
+            const tops = [...range.getClientRects()].map((rect) => Math.round(rect.top));
+            found.push({ word: match[0], lines: new Set(tops).size });
+          }
+        }
+        return found;
+      }),
+    );
+    expect(
+      words.map(({ word }) => word),
+      `${state}: the rows were read`,
+    ).toContain(workout);
+    expect(
+      words.filter(({ lines }) => lines !== 1),
+      `${state}: no word is broken`,
+    ).toEqual([]);
+    const row = (await removedRow.boundingBox())!;
+    const button = (await undo.boundingBox())!;
+    expect(button.x + button.width, `${state}: Undo is inside its row`).toBeLessThanOrEqual(
+      row.x + row.width,
+    );
+  };
+
+  // Normal text: Undo beside the text, so the row is no taller than Undo.
+  await resizeTo(page, NARROW_VIEWPORT);
+  await expectWholeWords('the week at 360px');
+  expect((await removedRow.boundingBox())!.height, 'no taller than Undo at 360px').toBeCloseTo(
+    MIN_TAP_TARGET_PX,
+    0,
+  );
+  // 200% zoom on a 390px and a 360px phone.
+  for (const width of [195, 180]) {
+    await resizeTo(page, { width, height: 2 * width });
+    await expectWholeWords(`the week at ${width}px`);
+  }
+  await doubleTextNow(page);
+  for (const width of [390, 360, 320]) {
+    await resizeTo(page, { width, height: 780 });
+    await expectWholeWords(`the week at ${width}px with 200% text`);
   }
 });
 
@@ -1032,9 +1109,10 @@ test('opening a label in the week keeps its workout under the thumb when the one
   const texts = week.getByRole('button', { name: new RegExp(`^${WEEK_COPY.editLabel}`) });
   const above = texts.first();
   const tapped = texts.nth(5);
+  const fieldUnder = (text: Locator) => text.locator('xpath=ancestor::li').getByRole('textbox');
   await expect(async () => {
     await above.click();
-    await expect(above).toHaveAttribute('aria-expanded', 'true', { timeout: 500 });
+    await expect(fieldUnder(above)).toBeVisible({ timeout: 500 });
   }).toPass({ timeout: 10_000 });
 
   // Past the double-tap guard: this is a separate tap.
@@ -1044,7 +1122,7 @@ test('opening a label in the week keeps its workout under the thumb when the one
   const before = (await tapped.boundingBox())!;
   const point = { x: before.x + before.width / 2, y: before.y + before.height / 2 };
   await page.mouse.click(point.x, point.y);
-  await expect(above).toHaveAttribute('aria-expanded', 'false');
-  await expect(tapped).toHaveAttribute('aria-expanded', 'true');
+  await expect(fieldUnder(above)).toHaveCount(0);
+  await expect(fieldUnder(tapped)).toBeVisible();
   expect((await tapped.boundingBox())!.y, 'the tapped text stays put').toBeCloseTo(before.y, 0);
 });
