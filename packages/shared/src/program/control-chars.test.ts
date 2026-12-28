@@ -15,7 +15,12 @@ import {
   saveWorkoutSchema,
   weekDraftSchema,
 } from './program-shapes';
-import { addExtraSchema, movementRenameSchema, setupHouseholdSchema } from './writes';
+import {
+  addExtraSchema,
+  movementRenameSchema,
+  renameHouseholdSchema,
+  setupHouseholdSchema,
+} from './writes';
 
 /**
  * Every text a person types into the program builder, with a control character inside it.
@@ -51,6 +56,14 @@ const typed: Array<[string, (text: string) => boolean]> = [
     (t) =>
       movementRenameSchema.safeParse({ movementPublicId: anyId, name: t, seenName: 'Feet flat' })
         .success,
+  ],
+  [
+    'a group’s new name, on rename',
+    (t) => renameHouseholdSchema.safeParse({ name: t, seenName: 'Feet flat' }).success,
+  ],
+  [
+    'the group name a rename saw',
+    (t) => renameHouseholdSchema.safeParse({ name: 'Feet flat', seenName: t }).success,
   ],
   ['a workout name', (t) => saveWorkoutSchema.safeParse({ ...heavyADraft, name: t }).success],
   [
@@ -139,6 +152,8 @@ const HELD = new Set([
   'setupHouseholdSchema',
   // Its `name`; its `seenName` is not typed (the last block below).
   'movementRenameSchema',
+  // Both names: a group's `seenName` is held to the name rule, so it is in the table like any text.
+  'renameHouseholdSchema',
 ]);
 const takesText = (schema: z.ZodType) => inputHas(schema, isFreeText);
 

@@ -95,6 +95,8 @@ export const LANE_BLOCKS = {
       [1090, 1099],
     ],
   },
+  /** GROUP-1 (renaming a group). 1100–1109: board, 2026-12-27. */
+  'feat-group-name': { mutations: [[1100, 1109]] },
 } as const satisfies Record<string, LaneBlock>;
 
 export type Lane = keyof typeof LANE_BLOCKS;

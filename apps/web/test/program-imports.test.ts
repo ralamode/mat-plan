@@ -85,6 +85,9 @@ const ENTRIES_DAL = 'apps/web/lib/dal/entries.ts';
 const SETUP_DAL = 'apps/web/lib/dal/setup/';
 /** Household setup's Server Action module (2w1), and the one page that imports it (2w3). */
 const SETUP_ACTIONS = 'apps/web/app/setup-actions.ts';
+/** GROUP-1: the group's name and its rename, and the action that calls the rename. */
+const HOUSEHOLD_SETTINGS_DAL = 'apps/web/lib/dal/household-settings.ts';
+const SETTINGS_ACTIONS = 'apps/web/app/settings/actions.ts';
 const SETUP_PAGE = 'apps/web/app/p/page.tsx';
 const WEB = 'apps/web/';
 const WEB_TEST = 'apps/web/test/';
@@ -181,6 +184,10 @@ const OVERRIDES: Record<string, readonly string[]> = {
   clerkInvitationsPortOver: [],
   ADMIT_DEADLINE_MS: [],
   ADMIT_DAYS: [],
+  // GROUP-1 PR 1: the group's rename and the read of its name are the household-settings DAL's alone,
+  // so no other file can show the name (plan acceptance 6) or rename with a scope of its own.
+  renameHousehold: [HOUSEHOLD_SETTINGS_DAL],
+  householdName: [HOUSEHOLD_SETTINGS_DAL],
 };
 
 /** Where lane P's writers and reads are defined: a name that ORIGINATES here is lane P's. */
@@ -271,6 +278,19 @@ const MODULES: readonly ModuleRule[] = [
     // is its one importer (2w3), and hands the action to the screen as a prop.
     files: [SETUP_ACTIONS],
     may: (f) => f === SETUP_PAGE,
+  },
+  {
+    // GROUP-1 PR 1: the rename's action ships before Group settings' form; PR 2 makes the settings
+    // page its one importer.
+    files: [SETTINGS_ACTIONS],
+    may: () => false,
+  },
+  {
+    // GROUP-1 PR 1: the action is the DAL's one importer, and `server-actions.json` pins that it takes
+    // `renameCallersHousehold` alone, so `getHouseholdName` has no importer yet. PR 2 widens this to
+    // the settings page, which reads the name.
+    files: [HOUSEHOLD_SETTINGS_DAL],
+    may: (f) => f === SETTINGS_ACTIONS,
   },
   {
     files: ['apps/web/app/p/[profileId]/row-actions.ts'],
@@ -632,6 +652,12 @@ const DB_IMPORTERS: Record<string, Record<string, string>> = {
   },
   'packages/db/src/writers/setup/index.ts': { [DB_INDEX]: 'star' },
   'packages/db/src/queries/setup/admission.ts': { [DB_INDEX]: 're-export' },
+  // GROUP-1 PR 1: the group's rename, and the read of its name, which the rename also reads.
+  'packages/db/src/writers/household.ts': { [DB_INDEX]: 're-export' },
+  'packages/db/src/queries/household-name.ts': {
+    [DB_INDEX]: 're-export',
+    'packages/db/src/writers/household.ts': 'static',
+  },
 };
 
 /**
