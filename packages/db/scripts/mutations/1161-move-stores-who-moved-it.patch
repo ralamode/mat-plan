@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/program/move-workout.ts b/packages/db/src/writers/program/move-workout.ts
+index ddac4c29d..2ee9eb04d 100644
+--- a/packages/db/src/writers/program/move-workout.ts
++++ b/packages/db/src/writers/program/move-workout.ts
+@@ -161,6 +161,6 @@ async function store(
+     fromDay: insert.fromDay,
+     toDay: insert.toDay,
+     reason: insert.reason ?? null,
+-    // No `movedBy`: who moved it is never stored (the docblock).
++    movedBy: sql`(SELECT min(id) FROM household_members WHERE deleted_at IS NULL)`,
+   });
+ }
