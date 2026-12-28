@@ -20,7 +20,8 @@ import { Button } from '@/components/ui/button';
  * - **`DayMove` is provided inside `DayScreen`**, below this component, so the tapped control hands it
  *   up with the occurrence.
  * - **Offered only where the page has the list** (`plan.occurrences`) and the athlete is not archived;
- *   per workout, only when some day in reach does not have it (`hasADayToMoveTo`).
+ *   per workout, only when some day in reach does not have it (`hasADayToMoveTo`) and its program
+ *   does not end today.
  */
 export function DayWithMoves({
   athleteName,
@@ -30,7 +31,7 @@ export function DayWithMoves({
   athleteName: string;
   archived: boolean;
 }) {
-  const { occurrences, profilePublicId, today }: DayPlan = screen.plan;
+  const { occurrences, profilePublicId, today, currentPrograms }: DayPlan = screen.plan;
   const [moving, setMoving] = useState<{ card: WorkoutOccurrence; move: DayMove } | null>(null);
   const [open, setOpen] = useState(false);
   // Read by a move's answer, which can land after the sheet was cancelled.
@@ -59,6 +60,8 @@ export function DayWithMoves({
     ),
     [show],
   );
+  // A program ending today: the write refuses every day after it, so nothing on it is offered.
+  const ending = new Set(currentPrograms.filter((p) => p.endsToday).map((p) => p.programPublicId));
   const offered = !archived && occurrences !== undefined;
 
   return (
@@ -66,7 +69,11 @@ export function DayWithMoves({
       <DayScreen
         {...screen}
         moveControl={offered && screen.actions.moveWorkout ? control : undefined}
-        offersMove={(id) => !!occurrences && hasADayToMoveTo(occurrences, id, today)}
+        offersMove={(id) =>
+          !!occurrences &&
+          !occurrences.some((o) => o.workoutPublicId === id && ending.has(o.programPublicId)) &&
+          hasADayToMoveTo(occurrences, id, today)
+        }
       />
       {moving ? (
         <MoveDaySheet

@@ -188,4 +188,17 @@ describe('where Move day is offered', () => {
     show(p);
     expect(button(card.name)).toBeNull();
   });
+
+  it('🔴 not on a workout whose program ends today: every later day would be refused', () => {
+    const p = plan();
+    show(p);
+    const { card } = movable(p);
+    cleanup();
+    const program = p.occurrences!.find((o) => o.workoutPublicId === card.workoutPublicId)!;
+    p.currentPrograms = p.currentPrograms.map((c) =>
+      c.programPublicId === program.programPublicId ? { ...c, endsToday: true as const } : c,
+    );
+    show(p);
+    expect(button(card.name)).toBeNull();
+  });
 });

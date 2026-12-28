@@ -527,7 +527,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     - **`DayWithMoves`** (`app/p/[profileId]/move-day-control.tsx`) wraps the screen with one Move day
       sheet for the day, so a card that leaves with the re-read takes neither the sheet nor its focus
       with it. The control shows for an athlete who is not archived, on a day whose read lists
-      `occurrences`, and only for a workout some day in reach does not already have (`offersMove`).
+      `occurrences`, and only for a workout some day in reach does not already have, on a program that does
+      not end today (`offersMove`): the write refuses a day past the program's last one.
       ⚠️ A day before yesterday shows no card for a workout nobody started, so a workout missed two
       to seven days ago cannot be moved from any screen yet (P3's missed-workout sheet owes it).
     - **The old day** lists `DayPlan.movedAway` above the rest line and the cards, in ONE notice box
