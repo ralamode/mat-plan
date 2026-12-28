@@ -1,4 +1,4 @@
-- **2026-12-27** — **Put on's weight check, the editor's Keep and the shared sheet have tests for details nothing checked.**
+- **2026-12-27** — **Put on's weight check, the editor's Keep and the shared sheet have tests for more of their details.**
   Who was picked is kept for one program only, and a tick changed after Go back is remembered; Go
   back clears a failed send's message; a second change that reads the same is announced again; the
   start line asks for days again when the only picked one becomes a rest day; Keep goes on to the

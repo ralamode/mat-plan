@@ -8,11 +8,17 @@ import {
 import { fixtureIds, heavyADraft, programsList } from '@mat-plan/shared/program/fixtures';
 import { SAVE_WORKOUT_RESULTS } from '@mat-plan/shared/program/fixtures/pending';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
 
-import { EDITOR_COPY, forItemLabel, keepWeightText, weightsToCheckText } from './builder-text';
+import {
+  EDITOR_COPY,
+  FAR_WEIGHT_COPY,
+  forItemLabel,
+  keepWeightText,
+  weightsToCheckText,
+} from './builder-text';
 import { WEIGHTS_LINE_ID, WorkoutEditorScreen } from './workout-editor-screen';
 
 /**
@@ -55,14 +61,18 @@ const noteOn = (item: string) =>
     'group',
     { name: /Check the number/ },
   );
-const keep = (item: string) => {
+const press = (visible: string, item: string) => {
   now += SURE_GRACE_MS;
-  fireEvent.click(
-    screen.getByRole('button', { name: forItemLabel(keepWeightText(FAR, 'lb'), item) }),
-  );
+  fireEvent.click(screen.getByRole('button', { name: forItemLabel(visible, item) }));
+};
+const keep = (item: string) => press(keepWeightText(FAR, 'lb'), item);
+const focusIsOn = (item: string) => {
+  expect(noteOn(item)).not.toBeNull();
+  expect(document.activeElement).toBe(noteOn(item));
 };
 
-it('Keep on the second of three goes to the third; Keep on the third, to the first one left', async () => {
+/** The editor after a Save that asked about all three. */
+async function asked() {
   const actions: ProgramActions = {
     createProgram: vi.fn(),
     renameProgram: vi.fn(),
@@ -84,13 +94,27 @@ it('Keep on the second of three goes to the third; Keep on the third, to the fir
   await waitFor(() =>
     expect(document.getElementById(WEIGHTS_LINE_ID)!.textContent).toBe(weightsToCheckText(3)),
   );
+}
 
-  keep(GOBLET!);
-  expect(noteOn(GOBLET!)).toBeNull();
-  expect(noteOn(ROW!)).not.toBeNull();
-  expect(document.activeElement).toBe(noteOn(ROW!));
+describe('Keep, with three weights to check', () => {
+  it('on the second goes to the third', async () => {
+    await asked();
+    keep(GOBLET!);
+    expect(noteOn(GOBLET!)).toBeNull();
+    focusIsOn(ROW!);
+  });
 
-  keep(ROW!);
-  expect(noteOn(BENCH!)).not.toBeNull();
-  expect(document.activeElement).toBe(noteOn(BENCH!));
+  it('on the third goes to the first of the two left', async () => {
+    await asked();
+    keep(ROW!);
+    focusIsOn(BENCH!);
+  });
+
+  it('passes over one already answered with Fix, whose words are still up', async () => {
+    await asked();
+    press(FAR_WEIGHT_COPY.fixNumber, GOBLET!);
+    keep(BENCH!);
+    expect(noteOn(GOBLET!)).not.toBeNull();
+    focusIsOn(ROW!);
+  });
 });

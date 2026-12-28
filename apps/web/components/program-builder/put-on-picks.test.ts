@@ -55,6 +55,14 @@ describe('the picks belong to one program', () => {
     expect(picked(OTHER)).toEqual([one, two]);
   });
 
+  it('two late Starts, one after the other: neither’s people come back', () => {
+    keepPicks(picksFor(FAMILY, one, two));
+    dropSent(FAMILY, [one]);
+    dropSent(FAMILY, [two]);
+    keepPicks(picksFor(FAMILY, one, two));
+    expect(picked(FAMILY)).toEqual([]);
+  });
+
   it('opening another program’s sheet does not bring back who just landed on this one', () => {
     keepPicks(picksFor(FAMILY, one));
     dropSent(FAMILY, [one]);

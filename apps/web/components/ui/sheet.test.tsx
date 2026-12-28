@@ -445,6 +445,7 @@ describe('Sheet — the keyboard geometry', () => {
     // Pinned: the footer sits below the scrolling body, not inside any scroller.
     const action = screen.getByRole('button', { name: 'Use as typed' });
     expect(scrollsWithBody(action)).toBe(false);
+    expect(action.parentElement!.classList.contains('border-t')).toBe(true);
 
     // 844×390 landscape with the keyboard up: ~190px of visual viewport. Two pinned bars would
     // leave about 30px of list, so under COMPACT_VIEWPORT_HEIGHT the footer scrolls with the body.
@@ -454,6 +455,8 @@ describe('Sheet — the keyboard geometry', () => {
     });
     expect(dialog().style.getPropertyValue('--sheet-vvh')).toBe('190px');
     expect(scrollsWithBody(screen.getByRole('button', { name: 'Use as typed' }))).toBe(true);
+    // Under the keyboard it is the end of the list, with no line above it.
+    expect(action.parentElement!.classList.contains('border-t')).toBe(false);
     // 🔴 The SAME element, not a re-mounted copy: a flip must not drop focus from a footer button.
     expect(screen.getByRole('button', { name: 'Use as typed' })).toBe(action);
     // Compact still truncates the title: tailwind-merge keeps `truncate` beside NAME_WRAP_CLASS,
