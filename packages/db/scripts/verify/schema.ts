@@ -3791,7 +3791,7 @@ async function verifyChunk1b({ A_SCOPE }: VerifyContext): Promise<void> {
   );
 
   console.log(
-    "✓ chunk 1 (b): the four weekday columns are nullable with no default, and an insert that omits them stores NULL; the migration alters, guards, then backfills; its own backfill text gives a live or soft-deleted weekday of a live or soft-deleted assignment that assignment's active_from, keeps a set date, leaves no NULL and changes nothing on a second run; a single-day and a start-less period are accepted, a reversed one refused 23514 by name; the stamps store the UUID sent; a second run touches no row; the last statement is the marked backfill; the guard passes at 1000 NULL rows and raises at 1001 with a live row",
+    "✓ chunk 1 (b): the four weekday columns are nullable with no default, and an insert that omits them stores NULL; the migration alters, guards, then backfills; its own backfill text gives a live or soft-deleted weekday of a live or soft-deleted assignment that assignment's active_from, keeps a set date, leaves no NULL and changes nothing on a second run; a single-day period is accepted, and a start-less one too while (f)'s CHECK is dropped, a reversed one refused 23514 by name; the stamps store the UUID sent; a second run touches no row; the last statement is the marked backfill; the guard passes at 1000 NULL rows and raises at 1001 with a live row",
   );
 }
 
@@ -4252,7 +4252,15 @@ async function verifyChunk1f({ A_SCOPE }: VerifyContext): Promise<void> {
     `${label}: the CHECK is added NOT VALID (migration (g) validates it)`,
   );
 
-  // (f)'s own catch-up, verbatim from its file, against the NULL rows it meets.
+  // (f)'s own CHECK, catch-up and closing assertion, verbatim from its file and in its order, against
+  // the NULL rows it meets.
+  const addCheck = statements.find((st) => st.startsWith('ALTER TABLE'));
+  assert.equal(
+    addCheck,
+    `ALTER TABLE "program_assignment_weekdays" ADD CONSTRAINT "${WEEKDAY_EFFECTIVE_FROM_NOT_NULL_CHECK}" CHECK ("program_assignment_weekdays"."effective_from" is not null) NOT VALID;`,
+    `${label}: the migration's one ALTER adds the CHECK, NOT VALID, and does nothing else`,
+  );
+  const closing = statements.at(-1)!;
   await rolledBack(async (tx) => {
     await withoutWeekdayFromCheck(tx);
     const exec = asTx(tx);
@@ -4303,6 +4311,7 @@ async function verifyChunk1f({ A_SCOPE }: VerifyContext): Promise<void> {
     ] as const;
     const kept = await weekday(assignment[0], 5, { effectiveFrom: '2026-09-07' });
 
+    await tx.execute(addCheck); // NOT VALID: it must accept the NULL rows above
     await tx.execute(backfill);
     const dates = new Map(
       (
@@ -4327,10 +4336,14 @@ async function verifyChunk1f({ A_SCOPE }: VerifyContext): Promise<void> {
       0,
       `${label}: after the catch-up no weekday row is left NULL (the fixtures' rows included)`,
     );
+    assert.equal(
+      await failureOf(tx, (sp) => sp.execute(closing)),
+      undefined,
+      `${label}: the closing assertion passes right after the catch-up`,
+    );
   });
 
   // The closing assertion: silent while every row has a first day, P0004 while one does not.
-  const closing = statements.at(-1)!;
   assert.match(
     closing,
     /^DO \$\$ BEGIN\s+IF EXISTS \(SELECT 1 FROM program_assignment_weekdays WHERE effective_from IS NULL\) THEN/,
@@ -4386,6 +4399,6 @@ async function verifyChunk1f({ A_SCOPE }: VerifyContext): Promise<void> {
   assert.equal(backfill, b.backfill, `${label}: the catch-up is (b)'s backfill, byte for byte`);
 
   console.log(
-    "✓ chunk 1 (f): a weekday row with no effective_from is refused 23514 by name, on insert and on update, and the CHECK is NOT VALID; (f)'s own catch-up gives a live or soft-deleted weekday of a live or soft-deleted assignment that assignment's active_from, keeps a set date and leaves no NULL; the closing assertion passes with none and raises P0004 on a soft-deleted NULL; the file locks, adds the CHECK, guards, catches up and asserts in that order; its guard and catch-up are (b)'s byte for byte",
+    "✓ chunk 1 (f): a weekday row with no effective_from is refused 23514 by name, on insert and on update, and the CHECK is NOT VALID; (f)'s own ALTER is that CHECK and nothing else, and it accepts the NULL rows already stored; its catch-up gives a live or soft-deleted weekday of a live or soft-deleted assignment that assignment's active_from, keeps a set date and leaves no NULL; the closing assertion passes right after it and raises P0004 on a soft-deleted NULL; the file locks, adds the CHECK, guards, catches up and asserts in that order; its guard and catch-up are (b)'s byte for byte",
   );
 }
