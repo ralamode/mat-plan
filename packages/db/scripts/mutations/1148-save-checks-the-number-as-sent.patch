@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/program/save-workout.ts b/packages/db/src/writers/program/save-workout.ts
+index ceed6f97f..7ce169581 100644
+--- a/packages/db/src/writers/program/save-workout.ts
++++ b/packages/db/src/writers/program/save-workout.ts
+@@ -162,7 +162,7 @@ export async function saveWorkout(
+   // lower case. The schema hands every id back in lower case (`lowerCaseUuidSchema`, contract
+   // change C25), so `draft` holds one spelling, and two cards whose ids differ only in case were
+   // refused above as two cards under one id. Read ids from `draft`, never from `input`.
+-  const draft = { ...parsed.data, items: parsed.data.items.map(asStored) };
++  const draft = { ...parsed.data, items: parsed.data.items };
+   if (!supersetsAreWellFormed(draft.items) || !draft.items.every(itemFitsItsType)) {
+     return refuse(PROGRAM_REFUSAL.invalid);
+   }

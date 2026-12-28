@@ -103,7 +103,7 @@ export async function saveWorkoutAction(draft: unknown): Promise<ProgramAnswer<'
       if (!entry.ok) return entry;
       const parsed = saveWorkoutSchema.safeParse(draft);
       if (!parsed.success) return INVALID;
-      const result = await saveHouseholdWorkout(parsed.data);
+      const result = await saveHouseholdWorkout(parsed.data, await getActiveLocalDay());
       if (!result.ok) {
         // Nothing was saved, and the weights to look at come with the word (chunk 9 plan R19).
         if (result.reason === CHECK_WEIGHTS) {

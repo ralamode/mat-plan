@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/program/save-workout.ts b/packages/db/src/writers/program/save-workout.ts
+index ceed6f97f..048f19bc9 100644
+--- a/packages/db/src/writers/program/save-workout.ts
++++ b/packages/db/src/writers/program/save-workout.ts
+@@ -287,7 +287,7 @@ export async function saveWorkout(
+             value: q.value === null ? null : Number(q.value),
+           })),
+       }));
+-      const changed = changedWeights(draft.items, stored);
++      const changed = changedWeights(draft.items, []);
+       if (changed.length > 0) {
+         const athletes = await athletesOnBlock(tx, scope, block.id, checkedOn);
+         const weights = weightsToCheck({

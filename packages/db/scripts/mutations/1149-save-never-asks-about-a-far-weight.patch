@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/program/save-workout.ts b/packages/db/src/writers/program/save-workout.ts
+index ceed6f97f..0863a6781 100644
+--- a/packages/db/src/writers/program/save-workout.ts
++++ b/packages/db/src/writers/program/save-workout.ts
+@@ -299,7 +299,7 @@ export async function saveWorkout(
+           kept: draft.keptWeights,
+           asksOn: SAVE_ASKS_ON,
+         });
+-        if (weights.length > 0) return { ok: false, reason: CHECK_WEIGHTS, weights };
++        if (weights.length < 0) return { ok: false, reason: CHECK_WEIGHTS, weights };
+       }
+     }
+ 

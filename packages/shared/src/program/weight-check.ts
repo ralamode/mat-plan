@@ -53,7 +53,9 @@ export function isFarWeight(target: ComparedWeight, last: ComparedWeight): boole
 /**
  * The weight `target` is compared with: **the heaviest unmarked, comparable set on the athlete's
  * latest day that has one** (the latest day alone; maintainer, 2026-12-23), or `null`. `logged` is
- * one athlete's sets of the same movement in the same slot, in any order.
+ * one athlete's sets of the same movement in the same slot, in any order: of two equal weights, one
+ * that says what it counts and one that does not, the one that does not is taken, because then either
+ * predicate asks (`isFarWeight`).
  */
 export function lastComparableWeight(
   target: ComparedWeight,
@@ -64,7 +66,9 @@ export function lastComparableWeight(
     .filter((set) => !set.noCopy && comparable(target, set))
     .reduce<LoggedWeight | null>((best, set) => {
       if (best === null || set.day > best.day) return set;
-      return set.day === best.day && pounds(set) > pounds(best) ? set : best;
+      if (set.day < best.day) return best;
+      const more = pounds(set) - pounds(best);
+      return more > 0 || (more === 0 && set.basis === null) ? set : best;
     }, null);
 }
 

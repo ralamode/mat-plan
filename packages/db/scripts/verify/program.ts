@@ -144,6 +144,7 @@ import {
   type VerifyTx,
 } from './harness';
 import { normalizeFixture } from './normalize-fixture';
+import { verifySaveAsksAboutFarWeights } from './weight-check';
 
 /**
  * `db:verify` proofs for the PROGRAM writers and reads.
@@ -196,6 +197,8 @@ export async function verifyProgram(ctx: VerifyContext): Promise<void> {
   await verifyNewItemLocksTheHousehold();
   await verifyCopyWorkoutLocksTheSource();
   await verifySeedFixturesUseTheirLibrary();
+  // Last, so a patch on the save fails on the proof it was cut for, not on this one.
+  await verifySaveAsksAboutFarWeights(ctx);
 }
 
 /**

@@ -102,6 +102,18 @@ describe('lastComparableWeight: the heaviest on the latest day that has one', ()
     expect(lastComparableWeight(w(100), sets)).toBe(sets[1]);
   });
 
+  it('🔴 of two equal weights on a day, takes the one that does not say what it counts', () => {
+    const [stated, unstated] = [set('2026-11-03', 5, 'lb', { basis: total }), set('2026-11-03', 5)];
+    for (const sets of [
+      [stated, unstated],
+      [unstated, stated],
+    ]) {
+      const last = lastComparableWeight(w(10, 'lb', total), sets)!;
+      expect(last).toBe(unstated);
+      expect(isFarWeight(w(10, 'lb', total), last)).toBe(true);
+    }
+  });
+
   it('is null with nothing logged, or nothing comparable', () => {
     expect(lastComparableWeight(w(100), [])).toBeNull();
     const marked = [set('2026-11-04', 400, 'lb', { noCopy: true })];

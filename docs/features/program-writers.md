@@ -4,6 +4,8 @@ owns:
   - packages/db/src/writers/program/
   - packages/db/src/queries/program/
   - packages/db/scripts/verify/program.ts
+  # Chunk 9 R19 (b): the proofs of the check on a prescribed weight.
+  - packages/db/scripts/verify/weight-check.ts
   # Beta 1 chunk 0 PR 11: the program DAL and the four `actions*` files, from program-builder.md
   # (F16, Delta 2). Chunk 2w adds moveWorkout, changeDays and copyStarter here: the contract owner's PRs.
   - apps/web/lib/dal/program/
@@ -58,7 +60,9 @@ rules it starts under. Each step below adds its files, its diagram and its invar
 | `packages/db/src/writers/program/create-program.ts`     | `createProgram`: a program is a TEMPLATE block, created by naming it. Replay first, then the name, then a free slug.                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `packages/db/src/writers/program/rename-program.ts`     | `renameProgram`: `not_found` (any block that is not this household's live template), then `name_taken`, then the name and a new slug.                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `packages/db/src/writers/program/program-name.ts`       | What both share: `programNameTaken` (folded, live templates only), `freeProgramSlug` (`-2`, `-3`… past every live block) and `lostSlugRace`, which recognises the race by `schema.ts`'s `PROGRAM_BLOCK_SLUG_UNIQUE_INDEX` (FAM-1 step 5).                                                                                                                                                                                                                                                                                                                                                   |
-| `packages/db/src/writers/program/save-workout.ts`       | `saveWorkout`: the editor's full draft. Matches rows by `prescriptionClientId` (D19), hides gone cards, places through the band. It takes `keptWeights` and does not read it yet ([program-contract.md](./program-contract.md) invariant 46).                                                                                                                                                                                                                                                                                                                                               |
+| `packages/db/src/writers/program/save-workout.ts`       | `saveWorkout`: the editor's full draft. Matches rows by `prescriptionClientId` (D19), hides gone cards, places through the band. With `keptWeights`, it asks before a far weight is stored (invariant 29).                                                                                                                                                                                                                                                                                                                                                                                  |
+| `packages/db/src/queries/program/weight-history.ts`     | `athletesOnBlock`, `weightHistory`: who a prescribed weight reaches, and what they last lifted, for the save's check (invariant 29).                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `packages/db/scripts/verify/weight-check.ts`            | `verifySaveAsksAboutFarWeights`: the check's proofs.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `packages/db/src/writers/program/save-week.ts`          | `saveWeek`: the week editor's full week. A slot keeps its row while its workout stays on that day; a gone slot is hidden; places go through the band.                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `packages/db/src/writers/program/refuse.ts`             | `refuse`: the writers' typed refusal.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `packages/db/src/writers/program/shift-band.ts`         | `shiftIntoBand`: move a set of placed rows out of the way (`idx + SHIFT_BAND`) so their final places can be written.                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
@@ -117,7 +121,7 @@ Since `DX-21` PR 1 the matrices in `app/programs/actions.test.ts` and `app/setup
    (6a), `program-view` with `family-program` (6c). The shapes and fixtures are
    [the contract's](./program-contract.md); a shape that is wrong or short is a contract change,
    not an edit here.
-3. **Every proof goes in `verify/program.ts`**, never in `verify.ts` or another lane's module.
+3. **Every proof goes in `verify/program.ts`** (the weight check's in `verify/weight-check.ts`, which it calls), never in `verify.ts` or another lane's module.
 4. **Start on open, merge on applied** (plan §6). A step may be written on top of an open PR it is
    gated on; it merges only when that gate has merged and, for a migration, been observed applied.
 5. **[write-path.md](./write-path.md)'s invariants still apply to these files**, though the guide
@@ -179,7 +183,9 @@ flowchart TD
   M -->|wrong type| I1
   M --> R{a card's id known under another item, or hidden?}
   R -->|yes| I1
-  R --> X[write: workout, hide gone cards and their quantities, shift into band, place and update or insert each card, quantities by slot]
+  R --> K{keptWeights sent, and a new or changed weight far above someone's last, not kept?}
+  K -->|yes| CW[check_weights, with the weights: nothing is written]
+  K --> X[write: workout, hide gone cards and their quantities, shift into band, place and update or insert each card, quantities by slot]
   X --> OK["ok, workoutPublicId"]
 ```
 
@@ -511,6 +517,24 @@ flowchart TD
     - `athletes[].days` is still absent: 2w4 fills it.
     - `db:verify`: `verifyProgramMoves` (the pending program pages, less `days`) and the day lane's
       `verifyMoveRules`. Mutations 966 to 982.
+29. 🔴 **A save asks before a far weight is stored** (chunk 9 plan R19;
+    [plan](../plans/beta1-g1b-chunk-9-weights-screens.md)). The rule and the answer are the
+    contract's (invariant 46 of [program-contract.md](./program-contract.md)); this is what the
+    writer owes around it.
+    - **Last of its refusals, inside the transaction, above the first write.** A later refusal goes
+      above it, never below. The block's lock keeps Put on out between the check and the writes.
+    - **`queries/program/weight-history.ts` reads for it, and judges nothing.** `athletesOnBlock` is
+      who the weights reach: on the program as of `today` or starting later, live, not archived, of
+      this household. `weightHistory` is their logged weights in any program or none, the latest day
+      only. ⚠️ Its rank is split by the never-copy mark, because the rule skips a marked set and
+      then needs an earlier day; whatever the rule skips on next (what a weight counts) must split
+      it too.
+    - **The number checked is the number stored**: `asStored` rounds a quantity as its column does,
+      before both.
+    - **`today` is the action's** (`getActiveLocalDay`), handed down by the DAL. `saveWorkout` without
+      it cannot ask, which is the seeds' form; `keptWeights` without a day throws.
+    - The answer names athletes and what they lifted: no log, no error report.
+    - `db:verify`: `verifySaveAsksAboutFarWeights`. Mutations 1140 to 1152.
 
 ## Changing it
 

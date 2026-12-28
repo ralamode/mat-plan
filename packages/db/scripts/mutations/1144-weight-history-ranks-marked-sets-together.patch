@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/program/weight-history.ts b/packages/db/src/queries/program/weight-history.ts
+index 3d9447ebb..53c6bc134 100644
+--- a/packages/db/src/queries/program/weight-history.ts
++++ b/packages/db/src/queries/program/weight-history.ts
+@@ -79,7 +79,7 @@ export async function weightHistory(
+       noCopy: q.noCopy,
+       day: e.activityDate,
+       dayRank:
+-        sql<number>`dense_rank() over (partition by ${e.profileId}, ${e.movementId}, ${q.slot}, ${q.noCopy} order by ${e.activityDate} desc)`.as(
++        sql<number>`dense_rank() over (partition by ${e.profileId}, ${e.movementId}, ${q.slot} order by ${e.activityDate} desc)`.as(
+           'day_rank',
+         ),
+     })

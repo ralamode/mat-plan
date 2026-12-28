@@ -625,7 +625,8 @@ flowchart LR
 
 22. **A save that asks about a far weight** (chunk 9 plan P8, [plan](../plans/beta1-g1b-chunk-9-weights-screens.md)):
     - **Save always sends `keptWeights`**, `[]` on the first Save: a save without it is not checked
-      (R19). `check_weights` saved nothing; it is never said as a refusal (`saveRefusal`).
+      (R19). The live save asks, as the preview's fake does ([program-writers.md](./program-writers.md)
+      invariant 29). `check_weights` saved nothing; it is never said as a refusal (`saveRefusal`).
     - **A note per (card, slot) with a far athlete** (`notesFromAnswer`): none for an entry whose
       athletes are all `no_history`, and none for a card removed, or whose number or unit changed,
       while Save was in flight (compared with what was sent, through `cardsRef`). An answer replaces
