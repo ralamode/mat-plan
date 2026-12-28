@@ -916,6 +916,11 @@ describe('BodyweightSection — the change since the weigh-in before (BETA1-G1 3
       rerender(section({ logged: [weight(to, 'entry-a')], prior: before }));
     };
 
+    it('counts back from the logged day', async () => {
+      await changeTo(70.1, prior({ ...PRIOR, day: '2026-09-20' }));
+      expect(statusText()).toBe('Bodyweight changed to 70.1 lb. Since September 20: 0.4 lb less');
+    });
+
     it('announces the new weight and its difference, as the ✓ does', async () => {
       await changeTo(70.1, prior());
       expect(statusText()).toBe('Bodyweight changed to 70.1 lb. Since Tuesday: 0.4 lb less');
