@@ -1035,8 +1035,8 @@ row, it is never reused, so each Remove leaves one more hidden row. The day page
 "Add an extra", Remove and Undo write them, for any member of the household. The items to pick from come
 from a read of their own, `GET /programs/items`: the household's own items and the library, the list
 the builder's picker already shows the same members, never cached and nothing logged. **The notice
-owes extras a sentence:** its two on how a number was entered speak only of a program's sets, and its
-account of what hiding does names no Remove (board `feat-extras-3`).
+says so since 2026-12-28:** what an extra stores, that the app records its reps, time or count was
+typed, and that Remove hides one, with a short Undo.
 
 ### 1b. Reference data (no personal content)
 
