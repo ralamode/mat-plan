@@ -157,8 +157,8 @@ erasure graph".
     another family's row; H's own move recorded by another household's member is H's row and goes
     with H. No writer makes either cross-household case today (a move's athlete and recorder share a
     household); one can arise once a profile changes household (`ID-1` item 4). `OPS-3`'s restore
-    skips the table (`RESTORE_PLAN.workout_moves`) until the move writer's PR decides whether moves
-    are restored (copied with `moved_by` NULL, since members never are).
+    still skips the table (`RESTORE_PLAN.workout_moves`): moves are to be restored with `moved_by` NULL,
+    since members never are, and the copy cannot store a column as NULL yet (decided at 2w6; its own PR).
 
 ## Traps
 

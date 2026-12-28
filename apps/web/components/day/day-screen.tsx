@@ -47,8 +47,8 @@ export type DayScreenProps = {
   actions: DayActions;
   /**
    * **The card's Move day control** (Beta 1 crossing 1; chunk 3a L1-3): one element, which each
-   * card that can move renders inside `WorkoutOccurrenceContext` (`./workout-occurrence`). Omitted
-   * until `moveWorkout`'s integration PR hands lane P's sheet in; then no card shows the line.
+   * card that can move renders inside `WorkoutOccurrenceContext` (`./workout-occurrence`). The day
+   * page hands it in (`app/p/[profileId]/move-day-control.tsx`); omitted, no card shows the line.
    */
   moveControl?: ReactNode;
   /**

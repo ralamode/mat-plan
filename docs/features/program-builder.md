@@ -505,8 +505,9 @@ flowchart LR
     `actions.contract.ts`, and a component gets the actions as props.
 
 20. **Move a day** (BETA1-G1 P2a; [plan](../plans/beta1-g1-p2-move-day-sheet.md)):
-    - **The gate is `actions.moveWorkout`**, as Put on's days are gated on `changeDays`: live, it
-      is absent until chunk 2w wires it; the preview's fake carries it. The trigger shows on an
+    - **The gate is `actions.moveWorkout`**, as Put on's days are gated on `changeDays`: live since
+      chunk 2w 2w6. The day page opens the same sheet for one workout (`from`, with `returnFocusTo`;
+      [day-page.md](./day-page.md) invariant 29). The trigger shows on an
       athlete who has started (`since <= today`) and has no `lastDay`.
     - 🔴 **Outside the sheet's content, only the rows' "Moved" lines render from `occurrences`,
       and they read moved entries only** (P2b). The pending-render proof

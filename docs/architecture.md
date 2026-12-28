@@ -504,9 +504,8 @@ sequenceDiagram
   W->>DB: workout: templateBlockIn(scope) ∧ programBlockOfProfile
   W->>DB: prescription IN that workout + live quantities
   W->>DB: movement available to the household, FOR KEY SHARE (its name is copied)
-  W->>DB: scheduledOn(block, workout, weekday of the day)
-  W->>DB: on the program that day (onProgramOn) → else program_changed
-  W->>DB: due that day: a weekday row in effect (assignmentDueOn) → else not_scheduled
+  W->>DB: due that day (scheduleFacts, then workoutDueOn): its own weekday and not moved away, or moved here
+  Note over W: not due → not_scheduled, or program_changed when off the program that day
   opt reps left empty, past set 1
     W->>DB: the item's logged earlier sets that day (rowCopy picks the nearest)
   end
@@ -528,10 +527,9 @@ sequenceDiagram
 changed answers as the first call did. A refusal is thrown as `RowRefused` and caught at the
 transaction's edge, so a session the call created is never left behind. Un-tick and re-tick are the
 same profile and window steps, then `hideEntries` / `restoreHidden` (§2h) on a program row of that
-athlete and day only. Step 8, "on the program that day", is `isOnProgramThatDay`, on the same
-`onProgramOn` conjunct the day resolver reads (§2d), so the page and the ✓ agree. Step 8b, "due that
-day" (Beta 1 P1), is `isDueThatDay`: a weekday row in effect on the day, the predicate the resolver's
-`dueOnDay` reads. Every row write (✓, un-tick, re-tick, Change) takes the athlete's profile `FOR SHARE`
+athlete and day only. "Due that day" (Beta 1 P1, P2) is `isDueThatDay`: the contract's `workoutDueOn` over
+`scheduleFacts`, which the day resolver reads too (§2d), so the page and the ✓ agree. A set of a
+workout moved to the day saves; one on the day it left does not. Every row write (✓, un-tick, re-tick, Change) takes the athlete's profile `FOR SHARE`
 first, under `lock_timeout`, so it never interleaves with a schedule write for that athlete
 ([day-writers.md](./features/day-writers.md) invariant 38).
 
@@ -590,9 +588,10 @@ fixtures with ids mapped exactly.
 
 ## 2j. The fold: where a moved workout is due (BETA1-G1)
 
-**Decided, not built.** The rule is [ADR 0007](./decisions/0007-scheduling-model.md) Amendment 6,
+**Built** (chunk 2w 2w6). The rule is [ADR 0007](./decisions/0007-scheduling-model.md) Amendment 6,
 point 3, and the two must agree. The `workout_moves` table exists since migration `0036` (BETA1-G1
-chunk 1 (c)) and its writers arrive with chunk 2w ([spec](./specs/beta-1-g1-first-invited-family.md#workout-occurrences-k14)).
+chunk 1 (c)); `moveWorkout` writes it, `scheduleFacts` reads it, and both pages, the move and the ✓
+judge it by one set of pure rules (`packages/shared/src/program/dueness.ts`, `schedule-rules.ts`) ([spec](./specs/beta-1-g1-first-invited-family.md#workout-occurrences-k14)).
 
 A workout occurrence is `(profile, assignment, workout, first_due_day)`, and **home** is that first
 due day. Each move of the occurrence is a row, and the rows are a chain. The fold reads the chain

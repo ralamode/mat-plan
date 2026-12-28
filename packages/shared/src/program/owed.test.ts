@@ -107,16 +107,10 @@ describe('The pending fixtures and the named results: owed by the contract owner
   );
   // P78, the day read's `unticked` by the fake's rule: a proof since chunk 2b, `db:verify`'s
   // `verifyUntickedRead` (`scripts/verify/day.ts`) and the pending `unticked-*` fixtures.
+  // Moves' half is done (2w6: the ten move cases run on the real writer, and `db:verify`'s
+  // `scripts/verify/move-workout.ts` holds what a case cannot see, a retry included).
   it.todo(
-    '2w: the resolver’s three `canMoveBack`s and `days`, and the schedule writers’ answers and writes, agree with `schedule-rules.ts` on the case table',
-  );
-  it.todo(
-    '2w: the move writer’s facts hold the athlete’s move rows whatever their assignment, a removed start’s included, so a retry after Take off removed the start answers its receipt (schedule-rules.ts’ replay; #941 review)',
-  );
-  // Setup's half is done (2w1: RG10 and RG48 landed with the `setup` flip, and `Case.action` takes
-  // `SetupActions`' member); the moves' half is left.
-  it.todo(
-    '2w: each move case is added with the writer PR that flips `moves` in `register.ts`, and widens `Case.from` with a pending source with its first case that needs one (P64; PR 10’s P71)',
+    '2w: `days` and Change days’ answers and writes agree with `schedule-rules.ts` on the case table (2w9)',
   );
   it.todo(
     '2w: the resolver agrees with `dueness.ts` on the case table, and each pending DayPlan and ProgramView is its read of the fixture’s world, G1 keys included',
@@ -130,14 +124,9 @@ describe('The pending fixtures and the named results: owed by the contract owner
 // no runner executes yet. A line titled with a G1a id must be gone before the G1a release PR turns
 // on the register's release assertion (`apps/web/test/case-table/register.test.ts`).
 describe('The register’s concurrency and page halves: owed by 2w, the admit correction and lane O', () => {
-  it.todo(
-    'RG02: the second half, two moves of one occurrence as two requests at once, on a real Postgres (2w)',
-  );
+  // RG02's second half, P3's cap under two requests and the ✓ racing a move home, in both orders, run
+  // on a real Postgres since 2w6: `packages/db/scripts/concurrency/moves.ts`.
   it.todo('RG50: (f) two admit runs at once, on a real Postgres (the admit correction’s plan)');
-  it.todo('2w: P3’s cap holds under two requests at once, on a real Postgres');
-  it.todo(
-    '2w: a ✓ racing a move home, in both orders, on a real Postgres (spec § Workout occurrences, Locks)',
-  );
   it.todo('RG48: the page half, the not-linked landing and its Sentry tag (lane O’s sign-in test)');
   it.todo(
     'G1a release PR: `register.test.ts` asserts `releaseFaults` is empty, replacing the test that asserts it is not met (P70; #952 round 1)',

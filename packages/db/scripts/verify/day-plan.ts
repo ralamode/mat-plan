@@ -708,7 +708,8 @@ async function verifyPendingOrigins(): Promise<void> {
  * **Moves on a day** (plan § 2w5): every other pending day fixture's world seeded, its weekday
  * periods, moves and archived athletes included, then the resolver deep-equals the fixture, less
  * extras. So `workouts` (the order, the label), `moved`, `movedAway` and `occurrences` are the
- * contract's. No write is replayed on a moved workout: the ✓ learns of moves with their writer (2w6).
+ * contract's. No write is replayed on a moved workout here: `./move-workout.ts` proves the ✓, the
+ * un-tick and Change on one.
  */
 async function verifyMoves(): Promise<void> {
   type Pending = keyof typeof PENDING_DAY_PLAN_FIXTURE_SOURCES;

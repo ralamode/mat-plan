@@ -2007,7 +2007,8 @@ export const WORKOUT_MOVES_CHANGE_ID_UNIQUE_INDEX = 'uq_workout_moves_change_id'
  * - ADR 0010 §5's last-write-wins does not apply: a move is a fact that is superseded or cleared, never
  *   overwritten by a later sync.
  *
- * No writer stores a row yet (chunk 2w). Not exported (a schedule fact, not a logged value; K6).
+ * `moveWorkout` (`writers/program/move-workout.ts`, chunk 2w) is the one writer; every schedule write
+ * runs the purge (`purge-schedule.ts`). Not exported (a schedule fact, not a logged value; K6).
  */
 export const workoutMoves = pgTable(
   'workout_moves',

@@ -100,7 +100,7 @@ export const WorkoutCard = memo(function WorkoutCard({
   stored?: boolean;
   /** K14's day for this occurrence: `moved.firstDueDay`, else the page's day. */
   firstDueDay: string;
-  /** The page's Move day control (crossing 1); `undefined` until the integration PR hands one. */
+  /** The page's Move day control (crossing 1); `undefined`: no Move day line. */
   moveControl?: ReactNode;
   /** What the Move day line says once the workout is started (`DAY_COPY.stays`). */
   staysText: string;

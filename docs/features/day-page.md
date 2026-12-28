@@ -3,6 +3,9 @@ feature: The day page's workouts (FAM-1 lane C)
 owns:
   - apps/web/components/day/
   - apps/web/e2e/day-page.spec.ts
+  # Beta 1 G1 chunk 2w 2w6: the one file that joins the day screen to the builder's Move day sheet.
+  - apps/web/app/p/[profileId]/move-day-control.tsx
+  - apps/web/app/p/[profileId]/move-day-control.test.tsx
 ---
 
 # The day page's workouts
@@ -519,12 +522,18 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     (invariant 31).
 
 29. 🔴 **A moved workout says where it went, and Move day keeps its place** (Beta 1 P4, crossing 1;
-    chunk 3a L1-3, [plan](../plans/beta1-g1-3a-day-page.md)). Each piece shows only when its read
-    key or slot is there, so today's live page is unchanged until `moveWorkout`'s integration PR:
+    chunk 3a L1-3, [plan](../plans/beta1-g1-3a-day-page.md)). Live since chunk 2w
+    2w6. Each piece shows only when its read key or slot is there:
+    - **`DayWithMoves`** (`app/p/[profileId]/move-day-control.tsx`) wraps the screen with one Move day
+      sheet for the day, so a card that leaves with the re-read takes neither the sheet nor its focus
+      with it. The control shows for an athlete who is not archived, on a day whose read lists
+      `occurrences`, and only for a workout some day in reach does not already have (`offersMove`).
+      ⚠️ A day before yesterday shows no card for a workout nobody started, so a workout missed two
+      to seven days ago is moved from the program page.
     - **The old day** lists `DayPlan.movedAway` above the rest line and the cards, in ONE notice box
       (`MovedAwayNotice`), and a program with a move away is not resting: no "Rest day", "No
-      workouts logged" or "Coming up" beside it (`day-notices.ts`). The reason waits for the
-      shared reason labels (`owed.test.ts`); who moved it is never shown.
+      workouts logged" or "Coming up" beside it (`day-notices.ts`). The line ends with the
+      reason when there is one (`MOVE_REASON_LABELS`), as the new day's does; who moved it is never shown.
     - **The new day:** "Moved here from …" names the workout's own day (`firstDueDay`), never a
       chained move's middle day (`fromDay`), whose page lists nothing about it. The page says it
       (`movedHere`), and the old day's "moved to" line and its Go to link, with `dayOnPage`
@@ -546,7 +555,7 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       refresh; a plain one never to a past day, past the horizon, or outside the missed-move window.
       A Move back keeps one `clientId` across a dropped attempt, whose sentence is announced with
       focus left on the button; every other answer takes the button away and focuses the line.
-      No timer; it goes when the day changes or the next move replaces it; no button on a read-only day.
+      No timer; it goes when the day changes or the next move replaces it; a day ahead takes no ✓ and still offers it.
       `DAY_COPY.moveLine` takes ISO days and `today` and says them itself, as the program page's
       lines do: "on" before a date only ("is back today"), "set for" a day a workout keeps. A day
       before today has its own words ("was moved back to yesterday", "stays on yesterday"): a missed

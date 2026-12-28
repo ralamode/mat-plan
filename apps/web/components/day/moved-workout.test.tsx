@@ -39,7 +39,7 @@ const reasonOf = (reason?: MoveReason) => reason && MOVE_REASON_LABELS[reason];
 type Name = 'move-source' | 'move-destination';
 const fixture = (name: Name) => structuredClone(PENDING_DAY_PLAN_FIXTURES[name]) as DayPlan;
 
-/** What the integration PR's control reads: the occurrence the card hands it. */
+/** What the page's control reads: the occurrence the card hands it. */
 function Probe() {
   const occurrence = useWorkoutOccurrence();
   return (

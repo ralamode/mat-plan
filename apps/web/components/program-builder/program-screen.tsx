@@ -169,7 +169,7 @@ export function ProgramScreen({ program, actions }: ProgramScreenProps) {
         putOn={actions.putOn}
         // Put on asks for days once Change days is wired (spec P1; board answer programs-pages-1).
         chooseDays={!!actions.changeDays}
-        // Move a day shows once `moveWorkout` is wired (chunk 2w; the preview's fake has it).
+        // Move a day shows where `moveWorkout` is handed in.
         moveWorkout={actions.moveWorkout}
         startedFrom={startedFrom}
         onStatus={report}

@@ -532,6 +532,23 @@ Put on and Take off from this PR, Change days from 2w9. Each caller has a `db:ve
 its replay case. Mutations: the purge skipped; a move home leaves `moved_by`; the ✓ keeps the block
 slot check. Screenshots of the three sheets live.
 
+_As built, 2026-12-28._
+
+- **One action for both pages.** `moveWorkoutAction` is the program page's, and the day page hands the same
+  one to its cards, so `dayActions.moveWorkout` is not a second action in `row-actions.ts`.
+- **The ✓ asks `workoutDueOn`; the un-tick and Change ask a wider question** (`isScheduledOn`: the week, or
+  a move that lands there), so a set already logged stays correctable after Take off or a week edit. A
+  re-tick still checks no schedule: Change days (2w9) is the first write that needs it to.
+- **An old move no longer widens a page's read** of logged days; the writer reads the named occurrence's
+  own day, however old, because `started` is answered before `out_of_window`.
+- **The proofs are in `verify/move-workout.ts`** (new), not `verify/program.ts`. Mutations 1160 to 1169;
+  27 older patches were cut again for the moved code, with the same break.
+- **The missed-workout link is not here.** A day before yesterday shows no card for a workout nobody
+  started, so one missed two to seven days ago is moved from the program's page. Provisional.
+- **Moves are not restored by `OPS-3` yet.** They are to be, with `moved_by` NULL; the copy needs to learn
+  to store one column as NULL first, which is its own PR.
+- **The notice's words land first**, in a PR of their own, so this one changes no file of the notice.
+
 ### 2w7 · An edited set says so, and its replay is honest (P79, RG37)
 
 `amend-row.ts` sets `entries.amended`; a replay of an amended row answers `applied: false`
@@ -791,3 +808,20 @@ account fails closed, and `--fresh` wins over an old pending invitation (correct
 **P2s, taken:** one probe per test, the wiring assertion, the stale order in the table (correctness);
 "your device made", the second Sentry report, the tester guide (privacy, UX); the live walk's three
 cases (security). **Asked:** the dead button. **Filed:** the rest.
+
+### 2w6's addendum (2026-12-28): UX, before the screens were built
+
+One reviewer, all three sub-lenses: the sheet, the lines and Move back each had their own pass when
+they were built, and this one read how they join.
+
+| ID       | Finding                                                                                                                             | Verdict                                                                                                     |
+| -------- | ----------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| B1       | A closed past day shows no card for a workout nobody started, so one missed two to seven days ago cannot be moved from its day      | Holds. The program's page lists and moves it. The missed-workout link is not in this PR, and the PR says so |
+| B2       | Move back was hidden on all six days ahead                                                                                          | Fixed: the move's own rule decides, not whether the day takes a ✓                                           |
+| S1       | Showing the button by the list's contents would take it away after the first ✓ on yesterday                                         | Fixed: shown when the read has the list at all, and the athlete is not archived                             |
+| S2       | A move stored after Cancel took the card away in silence                                                                            | Fixed: the day says it, with Move back, and takes focus                                                     |
+| S3       | "It now shows today" is untrue on a day page that stays on its day                                                                  | Fixed: words true on both pages                                                                             |
+| S4       | "Coming up. This is what … has on Tuesdays" is false of a day a move changed                                                        | Fixed: names no weekday then                                                                                |
+| S5       | The reason was collected and never shown                                                                                            | Fixed: both days' lines say it                                                                              |
+| S6       | A workout due every day got a button that led nowhere                                                                               | Fixed: no button when every day in reach has it                                                             |
+| N1 to N3 | Mount the sheet on the first tap, keyed by athlete and day; line the button's words up with the card; hand the day's move up on tap | Taken                                                                                                       |

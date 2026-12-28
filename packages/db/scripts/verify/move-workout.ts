@@ -397,6 +397,14 @@ async function verifyRetryOutlivesTheWorkout(): Promise<void> {
           .set({ archivedAt: deletedAt })
           .where(eq(schema.profiles.id, f.athlete.id)),
     ],
+    [
+      'a workout whose start was removed',
+      (tx: VerifyTx, f: ProgramRowFixture) =>
+        tx
+          .update(schema.programAssignments)
+          .set({ deletedAt })
+          .where(eq(schema.programAssignments.id, f.athleteOnBlock)),
+    ],
   ] as const) {
     await rolledBack(async (tx) => {
       const f = await programRowFixture(tx);
@@ -417,7 +425,9 @@ async function verifyRetryOutlivesTheWorkout(): Promise<void> {
       assert.equal((await rows(tx)).length, 1, `${T}: neither writes a row (${what})`);
     });
   }
-  console.log(`✓ ${T}: a retry finds its move after the workout, program or athlete is put away`);
+  console.log(
+    `✓ ${T}: a retry finds its move after the workout, program, athlete or start is put away`,
+  );
 }
 
 /** Invariant: no move is superseded or cleared while its destination holds a set, live or un-ticked. */
