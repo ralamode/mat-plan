@@ -326,7 +326,7 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
    `shapes.test.ts`; maintainer-approved, 2026-11-15.) Two things keep it so. The harness test
    (`preview-harness.test.tsx`) mocks the four screens and asserts only what the harness hands
    them, so filling a stub in changes no file here; a screen's own output is tested beside the
-   screen. One test here mounts two lanes' real screens, since neither lane may import the other's:
+   screen. One test here swaps one lane's real screen for another's, since neither may import the other's:
    `starter-arrival.test.tsx`, the starter's copy to the program page. It reads both from their copy
    constants. And each lane's list of owed tests is a file in its own directory:
    `packages/db/src/writers/day/owed.test.ts`
