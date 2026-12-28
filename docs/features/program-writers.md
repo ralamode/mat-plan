@@ -476,8 +476,9 @@ flowchart TD
     - **`/p` is where setup is served, and the action's one importer** (2w3): no household and
       `getSetupEligibility().eligible` shows `SetupScreen` in place of the no-group state; everyone
       else sees what they saw before. The resolver is `cache()`d, so the title and the page share
-      one Clerk read, and a member's page makes none. Clerk failing, or no keys, reads as not
-      eligible, never as setup. `app/p/home-account-line.test.tsx` holds the branch; two pins
+      one Clerk read, and a member's page makes none. Clerk failing, no keys, or no answer within
+      5 seconds (`CLERK_READ_LIMIT_MS`; Clerk's SDK has no limit of its own) reads as not
+      eligible, never as setup; from Create, all three answer `retry`. `app/p/home-account-line.test.tsx` holds the branch; two pins
       (`app/setup-actions.test.ts`, `test/program-imports.test.ts`) hold the importer.
     - **The transaction's order: the household is inserted BEFORE the one conditional `UPDATE` that
       consumes the admission.** `admissions_used_cleared_check` forces `used_at`, `household_id`

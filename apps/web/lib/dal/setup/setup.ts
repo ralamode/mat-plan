@@ -38,8 +38,9 @@ import { getCurrentUser } from '../session';
  *    from `packages/db/src/queries/setup/admission.ts`.
  * 4. **The cost rule:** Clerk is read only for a signed-in adult with no membership; the resolver
  *    is `cache()`d, so one render makes one call.
- * 5. **Clerk failing** (a throw, a 429, a 5xx, a 404): `retry` from the write, ineligible ("not
- *    linked yet") from the resolver, and Sentry gets a fixed tag, never Clerk's message or body.
+ * 5. **Clerk failing** (a throw, a 429, a 5xx, a 404, or no answer in time): `retry` from the
+ *    write, ineligible ("not linked yet") from the resolver, and Sentry gets a fixed tag, never
+ *    Clerk's message or body.
  * 6. **The `User` never leaves {@link projectClerkUser}**, `Sentry.setUser` is never called, every
  *    read that carries the email or the Clerk user id goes through `quietDbErrors`, and the scrubber
  *    masks both shapes (`lib/sentry-scrub.ts`).
@@ -100,6 +101,25 @@ function reportClerkUnavailable(): void {
 }
 
 /**
+ * How long setup waits for Clerk. Clerk's SDK sets no limit and takes no abort signal, and `/p`
+ * stays on its loading state, Sign out included, until the read answers.
+ */
+const CLERK_READ_LIMIT_MS = 5_000;
+
+/** `read`'s answer, or a throw once the limit passes. A late answer or error is dropped. */
+async function withinClerkLimit<T>(read: Promise<T>): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const limit = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('Clerk read timed out')), CLERK_READ_LIMIT_MS);
+  });
+  try {
+    return await Promise.race([read, limit]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
  * 🔴 **The one place this app reads a Clerk user, and the `User` never leaves it** (5a items 1, 5,
  * 6). `getUser` returns every address, the name, the picture, the Google account and sign-in
  * times; this projects it to the one field setup compares, inside this function.
@@ -110,9 +130,10 @@ function reportClerkUnavailable(): void {
  *   was issued against (K13: one deterministic identity per login).
  * - Normalized by `normalizeAdmissionEmail`, the helper the admit correction stores with.
  * - **Any throw is `unavailable`**: a network error, Clerk's 429, a 5xx, a 404 for a deleted user,
- *   no secret key. The error is dropped unread: its message or body could carry the user id or an
- *   address, so only the fixed tag is reported. The projection is inside the `try` too, so an
- *   unexpected shape cannot carry the object out in an error either.
+ *   no secret key, or no answer within {@link CLERK_READ_LIMIT_MS}. The error is dropped unread:
+ *   its message or body could carry the user id or an address, so only the fixed tag is reported.
+ *   The projection is inside the `try` too, so an unexpected shape cannot carry the object out in
+ *   an error either.
  *
  * ⚠️ Called OUTSIDE any transaction: the writer's transaction starts after this returns.
  */
@@ -120,8 +141,9 @@ async function projectClerkUser(
   clerkUserId: string,
 ): Promise<{ verifiedPrimaryEmail: string | null } | typeof CLERK_UNAVAILABLE> {
   try {
-    const client = await clerkClient();
-    const user = await client.users.getUser(clerkUserId);
+    const user = await withinClerkLimit(
+      clerkClient().then((client) => client.users.getUser(clerkUserId)),
+    );
     const primaryId = user.primaryEmailAddressId;
     const primary =
       primaryId === null
