@@ -838,6 +838,16 @@ export function copiedText(
 }
 
 /**
+ * The Copy sheet closed before the copy's answer came: closing does not stop it, and a copy can't be
+ * deleted in the app. True whatever the answer was, so the line is not replaced when one arrives.
+ */
+export function copyMayAppearText(workout: string, target: string, sameProgram: boolean): string {
+  return sameProgram
+    ? `${workout} was already being added, so it might still show up in this program. Check the ${BUILDER_COPY.workouts} list to be sure.`
+    : `${workout} was already being copied, so it might still show up in ${target}. Check there to be sure.`;
+}
+
+/**
  * A loaded number the card cannot hold (FAM-1 editor): what it was, and what to do. Information
  * only; the field stays empty for a person to type (plan D27).
  */

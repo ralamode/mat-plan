@@ -391,7 +391,9 @@ flowchart LR
       `name_taken` (and takes focus on each such refusal, from an effect); **every field is locked
       while a copy is sent** (To is disabled; Name and Label are read-only; the days and the suggested
       labels ignore a tap and keep focus), so an answer always meets the copy it is about, and a retry
-      sends the same one. Cancel stays live. `limit_reached` focuses
+      sends the same one. Cancel stays live, and closing the sheet before the answer does not stop the
+      copy: the page's bar then says it might still show up (`copyMayAppearText`, polite), and the late
+      answer changes nothing. `limit_reached` focuses
       To from the same effect, once it is enabled again. The Name field is prefilled with the shared `copyName` ("Heavy A (copy)", within
       `WORKOUT_NAME_MAX`), and a name already in this program is said on it before anything is
       sent. A label typed by the person stays when To changes; only the prefill follows it.

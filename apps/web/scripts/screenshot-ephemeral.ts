@@ -487,6 +487,8 @@ const STATES = {
   'put-on': null,
   // "Copy to…" while the copy is sent, its request held: every field locked (see INTERACTIONS).
   'copy-sending': null,
+  // The same, then Cancel: the page's bar says the copy might still show up (see INTERACTIONS).
+  'copy-cancelled': null,
   // Beta 1 P1 — the Put on dialog asking for days, on the preview route (its fake carries Change
   // days): one athlete ticked, Monday picked (see INTERACTIONS).
   'put-on-days': null,
@@ -885,6 +887,12 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await dialog.getByRole('checkbox').last().click({ force: true });
     const ticked = await dialog.getByRole('checkbox', { checked: true }).count();
     if (ticked !== 1) throw new Error(`copy-sending: ${ticked} days ticked, expected the 1 sent`);
+  },
+  /** `copy-sending`, then Cancel: the line in the page's bar. */
+  'copy-cancelled': async (page) => {
+    await INTERACTIONS['copy-sending']!(page);
+    await page.getByRole('dialog').getByRole('button', { name: BUILDER_COPY.cancel }).click();
+    await page.getByText(/so it might still show up/).waitFor();
   },
   /** Beta 1 P1 — from `/design/program?screen=program&fixture=athlete-weekdays`: tick, pick Monday. */
   'put-on-days': async (page) => {
