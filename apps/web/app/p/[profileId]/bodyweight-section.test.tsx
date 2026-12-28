@@ -216,6 +216,25 @@ describe('BodyweightSection — its states', () => {
     expect(wrapperClasses).toContain(`narrow:min-w-[calc(${widestChars}ch+1.5rem+2px)]`);
   });
 
+  it('at narrow: Change’s minimum width counts its field’s padding and border in the units they are set in', async () => {
+    // `single-value-amend.tsx`'s minimum is typed by hand: 5.875rem for the text, which only the
+    // e2e's widths can check, plus 26px for the field's padding and border. This ties the 26px to them:
+    // padding back in rem at narrow: (px-3 alone) would leave the minimum short at large text.
+    render(section({ logged: [weight(84.5)] }));
+    fireEvent.click(screen.getByRole('button', { expanded: false }));
+    fireEvent.click(screen.getByRole('button', { name: /^Change/ }));
+    const input = screen.getByLabelText(AMEND_COPY.valueLabel(DEFAULT_BODYWEIGHT_UNIT));
+    const inputClasses = input.className.split(' ');
+    expect(await setting(inputClasses, PADDING), '12px a side at narrow:').toEqual([
+      'px-3',
+      'narrow:px-[12px]',
+    ]);
+    expect(await setting(inputClasses, BORDER_WIDTH), '1px a side').toEqual(['border']);
+    expect(input.parentElement!.className.split(' ')).toContain(
+      `narrow:min-w-[min(100%,calc(5.875rem+${2 * 12 + 2 * 1}px))]`,
+    );
+  });
+
   it('the padding and border-width filter above sees what Tailwind compiles, variants dropped', async () => {
     // The case above is only as strict as its filter. One row per way it could go blind: a variant
     // left on (Tailwind alone does not know narrow:), a `:` inside brackets taken for a variant, the
@@ -948,7 +967,10 @@ describe('BodyweightSection — Change, Save and Clear (plan W5, W6)', () => {
     // visible above the editor.
     const buttons = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
     expect(buttons).toEqual([SAVE, CANCEL]);
-    expect(input.parentElement!.contains(screen.getByRole('button', { name: CANCEL }))).toBe(true);
+    // The line holds the pair (the field and its unit) and the ✓ ✕, so it is the field's grandparent.
+    expect(
+      input.parentElement!.parentElement!.contains(screen.getByRole('button', { name: CANCEL })),
+    ).toBe(true);
     expect(screen.getByText(shown(W), { exact: false })).toBeTruthy();
   });
 

@@ -733,3 +733,64 @@ describe('RenameForm — an answer that arrives before hydration (td-unhydrated-
     });
   });
 });
+
+describe('RenameForm — everything wrong is corrected while the answer is on its way', () => {
+  const region = () => screen.getByRole('status');
+  const type = (value: string) => fireEvent.change(nameField(), { target: { value } });
+  const nameRefused: ActionState = {
+    ok: false,
+    error: null,
+    fieldErrors: { name: [NAME_REQUIRED_MESSAGE] },
+    typed: { name: ' ' },
+  };
+  const staleAnswer: ActionState = { ok: false, error: null, stale: { current: 'Cy' } };
+
+  const saveAnswered = async (state: ActionState, meanwhile?: string) => {
+    let resolve!: (state: ActionState) => void;
+    vi.mocked(renameAthleteAction).mockReturnValueOnce(new Promise((r) => (resolve = r)));
+    await act(async () => {
+      fireEvent.submit(nameField().form!);
+    });
+    if (meanwhile !== undefined) type(meanwhile);
+    expect(region().textContent).toBe('');
+    await act(async () => resolve(state));
+  };
+
+  it('a name error: says it was not saved, and describes Save name with it', async () => {
+    renderForm();
+    type(' ');
+    await saveAnswered(nameRefused, 'Bea');
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(region().textContent).toBe('Not saved. Tap Save name again.');
+    expect(
+      screen.getByRole('button', { name: ATHLETE_FORM_COPY.save }).getAttribute('aria-describedby'),
+    ).toBe(region().id);
+  });
+
+  it('while the stale warning still shows: no line, because Save name is not there to tap', async () => {
+    renderForm();
+    type(' ');
+    await saveAnswered(staleAnswer);
+    await saveAnswered(nameRefused, 'Bea');
+    expect(screen.getByRole('group').textContent).toContain(ATHLETE_FORM_COPY.renameStale('Cy'));
+    expect(region().textContent).toBe('');
+  });
+
+  it('stale, then a duplicate edited past in flight: both warnings are gone, so the line shows', async () => {
+    renderForm();
+    type('Bea');
+    await saveAnswered(staleAnswer);
+    await saveAnswered(duplicateState(), 'Beatrix');
+    expect(screen.queryByRole('group')).toBeNull();
+    expect(region().textContent).toBe(ATHLETE_FORM_COPY.notSavedTapAgain);
+  });
+
+  it('a duplicate seen, then edited past: no line', async () => {
+    renderForm();
+    type('Bea');
+    await saveAnswered(duplicateState());
+    type('Beatrix');
+    expect(screen.queryByRole('group')).toBeNull();
+    expect(region().textContent).toBe('');
+  });
+});

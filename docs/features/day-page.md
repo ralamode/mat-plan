@@ -392,7 +392,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
 
 25. 🔴 **The page's title is its day, never its athlete** (`dayTitle` in `day-nav.tsx`, from
     `generateMetadata`; D8). Next's route announcer reads a title that CHANGES, so paging days and
-    arriving are USUALLY announced ("Tomorrow · Sat, Nov 21"). ⚠️ **Best-effort, not guaranteed:**
+    arriving are USUALLY announced ("Tomorrow · Sat, Nov 21"). From 300 days back the title and the
+    date line carry the year ("Sun, Nov 9, 2025", `pastDayShort`), as "Last time" does. ⚠️ **Best-effort, not guaranteed:**
     the title streams in after the tree commits, and when it is late the announcer reads the
     `<h1>`, the athlete's name, or (title still stale) says nothing (tech-debt "The route announcer
     sometimes says the athlete"). **So the day nav says the day itself:** `day-nav-live.tsx` writes
@@ -524,7 +525,8 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       (`MovedAwayNotice`), and a program with a move away is not resting: no "Rest day", "No
       workouts logged" or "Coming up" beside it (`day-notices.ts`). The reason waits for the
       shared reason labels (`owed.test.ts`); who moved it is never shown.
-    - **The new day:** "Moved here from …" is a `<p>` beside the name, outside the `<h3>` (whose
+    - **The new day:** "Moved here from …" names the workout's own day (`firstDueDay`), never a
+      chained move's middle day (`fromDay`), whose page lists nothing about it. It is a `<p>` beside the name, outside the `<h3>` (whose
       `aria-label` would silence it), and describes the region. The heading row is marked
       `data-workout-header`; tests find it with `headingRow`, not the `h3`'s parent.
     - **The Move day line** renders the page's one `moveControl` in each card with a live id, in
@@ -542,7 +544,12 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       focus left on the button; every other answer takes the button away and focuses the line.
       No timer; it goes when the day changes or the next move replaces it; no button on a read-only day.
       `DAY_COPY.moveLine` takes ISO days and `today` and says them itself, as the program page's
-      lines do: "on" before a date only ("is back today"), "set for" a day a workout keeps.
+      lines do: "on" before a date only ("is back today"), "set for" a day a workout keeps. A day
+      before today has its own words ("was moved back to yesterday", "stays on yesterday"): a missed
+      workout's Move back goes to one. An `ok` whose two days are one says another phone moved it
+      back (`backElsewhere`). Move back's answers are
+      worded again each render, so one left open past midnight never calls yesterday "today"; the
+      sheet's own line (a stale answer) comes finished and keeps its words.
     - **Not here:** the missed-workout link sits under the day nav, which is the page's.
 
 30. 🔴 **Extras: each control waits on its member, and focus is handed, never pulled** (Beta 1 L11,

@@ -457,6 +457,9 @@ describe('equipment items (P7)', () => {
       ITEMS.slice(0, EQUIPMENT_FILTER_SHOWN_FIRST).map((item) => EQUIPMENT_LABELS[item]),
     );
     const more = screen.getByRole('button', { name: COPY.showAllEquipment(EQUIPMENT.length) });
+    // A held Enter is one press here too (`ignoreHeldEnter`).
+    expect(fireEvent.keyDown(more, { key: 'Enter', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(more, { key: 'Enter' })).toBe(true);
     expect(more.getAttribute('aria-expanded')).toBe('false');
     act(() => void fireEvent.click(more));
     expect(more.getAttribute('aria-expanded')).toBe('true');
