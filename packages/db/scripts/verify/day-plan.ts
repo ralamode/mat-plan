@@ -800,7 +800,7 @@ async function verifyMoveRules(): Promise<void> {
       );
     });
 
-    // ── Who moved it is stored, and no read hands it back ──
+    // ── Who moved it, planted by hand (no writer stores it), and no read hands it back ──
     await inSavepoint(tx, async (sp) => {
       const [member] = await sp
         .insert(schema.householdMembers)

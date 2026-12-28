@@ -239,6 +239,7 @@ async function verifyMoveHome(): Promise<void> {
   await rolledBack(async (tx) => {
     const f = await programRowFixture(tx);
     const move = mover(tx, f);
+    // A live member of the athlete's household is there to be named, and never is.
     await member(tx, await householdOf(tx, f.athlete.id), LOGIN);
     const [first, second, home, third, homeAgain] = [newId(), newId(), newId(), newId(), newId()];
     await move({ clientId: first, toDay: WEDNESDAY, reason: 'rest' });

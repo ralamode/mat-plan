@@ -207,8 +207,9 @@ const entriesOnForeign = (program: IdIn) => sql`
 
 /**
  * (j) A move whose athlete is in another household than the member who recorded it (Beta 1 G1
- * chunk 1 (c)). `members` gets the member. No writer makes one today (a move's profile and its
- * recorder share a household), but one can arise once a profile changes household (`ID-1` item 4).
+ * chunk 1 (c)). `members` gets the member. No writer makes one today: no writer stores who moved a
+ * workout (chunk 2w 2w6). One can arise only if a writer fills `moved_by` and a profile changes
+ * household (`ID-1` item 4).
  */
 const movesRecordedAcross = (members: IdIn) => sql`
   SELECT m.id FROM workout_moves m

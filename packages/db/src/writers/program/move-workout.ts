@@ -33,7 +33,7 @@ const refuse = (reason: Extract<MoveWorkoutResult, { ok: false }>['reason']) => 
  * - **a move** marks the occurrence's active row superseded, then inserts the new active one. In that
  *   order: `uq_workout_moves_occurrence` holds one active row an occurrence;
  * - **a move home** marks every row of the chain that has no `cleared_at` yet, superseded ones
- *   included, and drops each one's `reason` (`workout_moves_cleared_is_bare_check`). An
+ *   included, and drops each one's `reason` and `moved_by` (`workout_moves_cleared_is_bare_check`). An
  *   earlier move home's marker is never overwritten, so its own retry is still recognised (RG43).
  *
  * **Locks: the athlete's profile row** (`lockAthletes`), before anything about the schedule is read. A
@@ -143,6 +143,8 @@ async function store(
       clearedAt: sql`now()`,
       clearedByClientId: write.clientId,
       reason: null,
+      // Never written, but a row that held one (a hand correction) could not be moved home without it.
+      movedBy: null,
     });
   }
   const { insert, supersedes } = write;

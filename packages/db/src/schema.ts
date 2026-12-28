@@ -1998,11 +1998,12 @@ export const WORKOUT_MOVES_CHANGE_ID_UNIQUE_INDEX = 'uq_workout_moves_change_id'
  * back), so the table has no `deleted_at`.
  *
  * - `change_id` is the move's `clientId` (UUIDv7), unique and NOT partial, like every new client id.
- * - `moved_by` is the member who moved it, from the session, never the body: the first record of who
- *   did what. `ON DELETE SET NULL` fires only on a hard delete: removing a member hides the row, so
- *   their moves keep naming them until the household's erasure deletes them first. Erasing a
- *   household is refused first by pre-flight (j) while another household's move names one of its
- *   members (`NON_ABORTING_EDGES`).
+ * - `moved_by` would name the member who moved it. **No writer fills it**: `moveWorkout` leaves it
+ *   NULL (Beta 1 G1 chunk 2w 2w6; the maintainer, 2026-12-28: nothing shows or reads it). A writer
+ *   that fills it owes the data inventory and the notice first, and takes it from the session, never
+ *   the body. `ON DELETE SET NULL` fires only on a hard delete; erasing a household is refused first
+ *   by pre-flight (j) while another household's move names one of its members
+ *   (`NON_ABORTING_EDGES`).
  * - No `household_id` (plan D3): the household is reached through `profile_id` and the assignment.
  * - ADR 0010 §5's last-write-wins does not apply: a move is a fact that is superseded or cleared, never
  *   overwritten by a later sync.
