@@ -308,10 +308,14 @@ export function programBlockInHousehold(scope: HouseholdScope) {
 /**
  * `households.id = <scope>` — THE household row itself (`PRIV-3`). Here because it unwraps
  * `scope.householdId`, which only this module may do. Its consumers: the erasure graph
- * (`src/erasure/graph.ts`), and the advisory locks that key on the row's `id` alone: `newItem`'s
+ * (`src/erasure/graph.ts`); the advisory locks that key on the row's `id` alone: `newItem`'s
  * (`lockHouseholdItems`, C35), so the household's own items are counted one add at a time, and
- * `copyStarter`'s (`lockHouseholdStarter`, spec K11), so a household's starter is copied once. No
- * writer writes a household row through it.
+ * `copyStarter`'s (`lockHouseholdStarter`, spec K11), so a household's starter is copied once; and
+ * the group's name (`GROUP-1`), read by `householdName` (`queries/household-name.ts`).
+ * **One writer writes a household row through it:** `renameHousehold` (`writers/household.ts`), with
+ * `isOwnerOf` beside it, so only the group's admin changes its name. Names are not unique across
+ * groups, so this conjunct, not the `name = seenName` beside it, is what keeps the write in the
+ * caller's own row; `db:verify` proves it with two groups of the same name.
  */
 export function householdRowIs(scope: HouseholdScope) {
   return eq(schema.households.id, scope.householdId);

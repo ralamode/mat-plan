@@ -537,6 +537,43 @@ describe('Copy to a program (FAM-1 10b)', () => {
     expect(second).not.toBe(first);
   });
 
+  it.each([/^Name/, /^Label/])(
+    'typing in %s takes the last failure off the footer',
+    async (field) => {
+      page({
+        copyWorkout: vi.fn().mockResolvedValue({ ok: false, reason: PROGRAM_REFUSAL.retry }),
+      });
+      openCopy();
+      fireEvent.change(to(), { target: { value: familyProgram.programPublicId } });
+      fireEvent.change(within(dialog()).getByLabelText(/^Name/), { target: { value: 'Dawn' } });
+      fireEvent.click(day(1));
+      fireEvent.click(copyButton());
+      await waitFor(() => expect(within(dialog()).getByText(COPY_COPY.failed)).toBeTruthy());
+      fireEvent.change(within(dialog()).getByLabelText(field), { target: { value: 'Dusk' } });
+      expect(within(dialog()).queryByText(COPY_COPY.failed)).toBeNull();
+    },
+  );
+
+  it('typing in Name or Label leaves "full" said: neither makes room', async () => {
+    page({
+      copyWorkout: vi.fn().mockResolvedValue({ ok: false, reason: PROGRAM_REFUSAL.limit_reached }),
+    });
+    openCopy();
+    fireEvent.change(to(), { target: { value: familyProgram.programPublicId } });
+    fireEvent.change(within(dialog()).getByLabelText(/^Name/), { target: { value: 'Dawn' } });
+    fireEvent.click(day(1));
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(to().getAttribute('aria-invalid')).toBe('true'));
+    const footer = copyButton().getAttribute('aria-describedby')!;
+    const reason = document.getElementById(footer)!.textContent;
+    expect(reason).not.toBe('');
+    for (const field of [/^Name/, /^Label/]) {
+      fireEvent.change(within(dialog()).getByLabelText(field), { target: { value: 'Dusk' } });
+      expect(document.getElementById(footer)!.textContent).toBe(reason);
+      expect(to().getAttribute('aria-invalid')).toBe('true');
+    }
+  });
+
   it('a stale page closes, refreshes and says nothing was copied', async () => {
     page({
       copyWorkout: vi.fn().mockResolvedValue({ ok: false, reason: PROGRAM_REFUSAL.not_found }),

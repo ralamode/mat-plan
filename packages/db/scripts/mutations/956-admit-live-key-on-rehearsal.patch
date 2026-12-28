@@ -1,8 +1,8 @@
 diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
-index 4c5f0d07..cb0d0523 100644
+index 390e7191a..bce6c2611 100644
 --- a/packages/db/scripts/corrections/admit.ts
 +++ b/packages/db/scripts/corrections/admit.ts
-@@ -156,10 +156,6 @@
+@@ -165,10 +165,6 @@ export function clerkKeyIssue(
    const wellFormed = pin === null || pin === PIN_REFUSAL;
    if (key.startsWith('sk_live_')) {
      // The rehearsal host is not production by digest, so it refuses here too.

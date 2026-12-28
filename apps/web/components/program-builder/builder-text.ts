@@ -31,7 +31,15 @@ import {
   PROGRAMS_LABEL,
   SAVE_FAILED,
 } from '@/lib/constants';
-import { formatDayShort, lastDayText, onDayText, unbrokenDay, weekdayName } from '@/lib/date';
+import {
+  formatDayShort,
+  lastDayText,
+  onDayText,
+  pastDayShort,
+  unbrokenDay,
+  unbrokenPastDay,
+  weekdayName,
+} from '@/lib/date';
 import { formatValueUnit } from '@/lib/entries/format-value-unit';
 import { APP_LOCALE } from '@/lib/i18n/locale';
 import { formatList, plural, quote } from '@/lib/i18n/plural';
@@ -138,7 +146,9 @@ export const startsText = (day: string) => `starts ${unbrokenDay(day)}`;
 /** An athlete's line on the program page: "since Mon, Nov 9 · last day today · also on Stretching". */
 export function athleteHint(athlete: ProgramView['athletes'][number], today: string): string {
   const parts = [
-    hasStarted(athlete, today) ? `since ${unbrokenDay(athlete.since)}` : startsText(athlete.since),
+    hasStarted(athlete, today)
+      ? `since ${unbrokenPastDay(athlete.since, today)}`
+      : startsText(athlete.since),
   ];
   if (athlete.lastDay) parts.push(lastDayText(athlete.lastDay, today));
   if (athlete.alsoOn.length) parts.push(`also on ${formatList(athlete.alsoOn)}`);
@@ -175,8 +185,8 @@ export function workoutSummary(itemCount: number, usedOn: readonly number[]): st
 }
 
 /** Where a copied workout came from: the program's name as it was on the day of the copy. */
-export function copiedFromText(from: { programName: string; on: string }): string {
-  return `Copied from ${from.programName} · ${formatDayShort(from.on)}`;
+export function copiedFromText(from: { programName: string; on: string }, today: string): string {
+  return `Copied from ${from.programName} · ${pastDayShort(from.on, today)}`;
 }
 
 /** The link control's words, which the intro line names too. */
@@ -878,11 +888,11 @@ export const keepWeightText = (value: number, unit: Unit) =>
 /** A note's button with its item, the visible words first (WCAG 2.5.3): "Fix the number for DB bench press". */
 export const forItemLabel = (visible: string, item: string) => `${visible} for ${item}`;
 
-/** The save bar while notes are open: "Not saved yet. 2 weights to check." */
-export const weightsToCheckText = (open: number) =>
-  plural(open, {
+/** The save bar while notes are open, or Fixed with the number untouched: "Not saved yet. 2 weights to check." */
+export const weightsToCheckText = (count: number) =>
+  plural(count, {
     one: 'Not saved yet. 1 weight to check.',
-    other: `Not saved yet. ${open} weights to check.`,
+    other: `Not saved yet. ${count} weights to check.`,
   });
 
 /** "Athlete One and Athlete Two haven’t started yet." Someone kept on from today is not named. */

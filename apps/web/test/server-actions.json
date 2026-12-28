@@ -97,6 +97,19 @@
         ]
       }
     },
+    "apps/web/app/settings/actions.ts": {
+      "imports": [
+        "@/app/p/mutation-entry",
+        "@/lib/constants",
+        "@mat-plan/shared",
+        "@mat-plan/shared/program/writes",
+        "@sentry/nextjs",
+        "next/cache"
+      ],
+      "data": {
+        "@/lib/dal/household-settings": ["renameCallersHousehold"]
+      }
+    },
     "apps/web/app/settings/movements/actions.ts": {
       "imports": [
         "@/app/p/mutation-entry",

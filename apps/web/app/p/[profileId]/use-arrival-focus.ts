@@ -66,7 +66,7 @@ export function useNameErrors(state: ActionState, name: string): string[] | null
  *   re-focusing the focused element fires nothing, so the line is the announcement.
  * - **The live region:** `line`, which is `''` again once a later answer replaces the first, or
  *   once no reason it points at is on screen (`reasonShown`), and then stays `''`. "Check the message
- *   on this form" with no message on the form is false, and on rename the line is visible. Latched,
+ *   on this form" with no message on the form is false, and the line is visible. Latched,
  *   not following the reason: a name typed back and forth across a duplicate match would otherwise
  *   re-announce it on every crossing, which a hydrated form never does.
  *
@@ -126,6 +126,37 @@ export function useArrivalFocus(
     line: onFirst && announce && !dismissed ? line : '',
     settle,
   };
+}
+
+/**
+ * A refusal that arrived with nothing left to show: the parent corrected every field it names (or
+ * edited the name past the duplicate) while it was on its way. The caller then says it was not saved.
+ *
+ * Decided once per answer, during render, so the line lands in the same commit as the answer. Never
+ * for the answer the page arrived with, which was on screen before it loaded. An error the parent
+ * saw and then corrected is not this case.
+ *
+ * ⚠️ **Dropped for good once a reason shows** (the name typed back to the duplicate): the line names
+ * the submit button, which a warning hides. Off while `pending`, so a second one in a row is a
+ * change to the live region and is read again.
+ */
+export function useNothingShown(
+  state: ActionState,
+  pending: boolean,
+  /** True while anything on the form says why it was not saved. */
+  reasonShown: boolean,
+): boolean {
+  const [answered, setAnswered] = useState(state);
+  const [nothingShown, setNothingShown] = useState(false);
+  if (state !== answered) {
+    setAnswered(state);
+    // The render this queues drops it if a reason shows. Not decided here: rename's `stale` latch
+    // still holds the previous answer's value in this one.
+    setNothingShown(!state.ok);
+  } else if (nothingShown && reasonShown) {
+    setNothingShown(false);
+  }
+  return nothingShown && !pending;
 }
 
 /**

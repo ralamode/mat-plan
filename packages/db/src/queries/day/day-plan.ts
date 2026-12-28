@@ -420,6 +420,11 @@ function programsOnDay(
  * due at home, as the ✓ reads them (`isScheduledOn`), less those a move took away; a moved-in workout
  * follows its program's slots, in `occurrencesOn`'s order (P42). A third read, for the moved-in
  * workouts' rows, runs only on a day that has one.
+ *
+ * **Weekdays (Beta 1 P1, chunk 2w 2w4).** A program's week slots are listed only where one of its rows is
+ * due on the day (`DayAssignment.dueOnDay`: a weekday row in effect that day), so a weekday the athlete
+ * doesn't train it lists none of its workouts, and a past day keeps the weekdays in effect on it. The
+ * program is still on the day (`programs`, `onProgram`): on it, with nothing due from it.
  */
 async function liveAnchor(
   exec: Executor,
@@ -433,6 +438,10 @@ async function liveAnchor(
   const onDay = programsOnDay(assignments, orderOf);
   const programRank = new Map(onDay.map((p, i) => [p.blockId, i]));
   const blockIds = onDay.map((p) => p.blockId);
+  // Beta 1 P1 (chunk 2w 2w4): a program's week slots are listed only on a day one of its rows is due,
+  // a weekday row in effect that day (`dueOnDay`), the predicate the ✓ asks (`isDueThatDay`). Every
+  // program's slots are read, so a workout moved onto a weekday its program is not due keeps its label.
+  const dueBlocks = new Set(assignments.filter((a) => a.dueOnDay).map((a) => a.blockId));
   const [weekSlots, factsById] = await Promise.all([
     weekSlotsOn(exec, blockIds, dates.day),
     scheduleFacts(exec, scope, [{ id: profileId, current }], dates.today),
@@ -449,7 +458,7 @@ async function liveAnchor(
   // Stable: within a program, the week's slots by `idx`, then the moved-in ones in their order.
   const slots: DueSlot[] = [
     ...weekSlots
-      .filter((slot) => !elsewhere.has(slot.workoutPublicId))
+      .filter((slot) => dueBlocks.has(slot.blockId) && !elsewhere.has(slot.workoutPublicId))
       .sort((x, y) => x.idx - y.idx),
     ...movedIn.flatMap((id) => {
       const workout = arrivals.get(id);

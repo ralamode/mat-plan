@@ -91,13 +91,13 @@ describe('one movement removed from a workout twice in a day', () => {
     expect(control.actions.logRow).not.toHaveBeenCalled();
   });
 
-  it('every set of the first un-ticked, so the page drops it: both cards stay, and it ticks back', async () => {
+  it('every set of the first un-ticked, so the page drops it: both cards stay in place, and it ticks back', async () => {
     const control = mount(plan);
     const [one, two] = cards();
     for (const t of ticks(one!)) await press(t);
     await refreshed(control, (a) => void (a.rows = []));
-    // The dropped one shows after the page's own items.
-    expect(cards()).toEqual([two, one]);
+    // In the order first seen: the other's ✓ never slides to where the last tap was.
+    expect(cards()).toEqual([one, two]);
     expect(pressed(one!)).toEqual(first.rows.map(() => 'false'));
     expect(pressed(two!)).toEqual(['true']);
     await press(ticks(one!)[0]!);
@@ -107,6 +107,18 @@ describe('one movement removed from a workout twice in a day', () => {
     await refreshed(control, (a) => void (a.rows = a.rows.slice(0, 1)));
     expect(cards()).toEqual([one, two]);
     expect(pressed(one!)[0]).toBe('true');
+  });
+
+  it('the page lists the two the other way round (the first’s earliest set un-ticked): neither moves', async () => {
+    const control = mount(plan);
+    const [one, two] = cards();
+    const next = removedTwice();
+    const [a, b] = removedIn(next) as [DayItem, DayItem];
+    a.rows.shift();
+    const heavyA = next.workouts.find((w) => w.name === WORKOUT)!;
+    heavyA.items = [...heavyA.items.filter((i) => i !== a && i !== b), b, a];
+    await act(async () => control.setPlan(next));
+    expect(cards()).toEqual([one, two]);
   });
 
   it('both items’ rows listed as one (their prescriptions purged): one card, no leftover', async () => {

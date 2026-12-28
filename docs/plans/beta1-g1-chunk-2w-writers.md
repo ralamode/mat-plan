@@ -402,7 +402,7 @@ runner); `--fresh` writing the row before Clerk answers.
 5a's arrangement (`5a :429-440`), as its own PR with the security lens: a third Playwright server
 armed with a **second committed principal** that has no membership, accepted by `env.ts` as a closed
 set and still behind `sessionBypassAllowed()`; its verified email a committed reserved-domain
-constant (`…@example.invalid`), returned only from `lib/dal/session.ts`'s projection in place of the
+constant (`…@example.invalid`), returned only from `lib/dal/setup/setup.ts` in place of its
 Clerk read; `bypass-is-contained.test.ts` extended to pin both as named effects; never a header,
 cookie or query parameter that selects the principal or the email; the admission seeded through the
 correction's test seam, test-only, with the seed and the reset both behind `assertLocalDbUrl`; the
@@ -485,6 +485,16 @@ weekday check; Put on writes no `effective_from`; a logging write skips the prof
 | 2w4 merged, not yet deployed            | Revert the PR                                                                                                                                |
 | The dated `putOn` deployed, (f) not yet | Fix forward only, keeping the dated periods it wrote; a revert, or a Vercel rollback past the dated deploy, would re-open NULL writes for M4 |
 | (f) applied                             | Fix forward only: a reverted `putOn` would be refused with `23514`                                                                           |
+
+_As built, 2026-12-27._ The weekday check is its own step, 8b (`isDueThatDay`), after step 8's
+`program_changed`, so an athlete on the program on a weekday not in effect answers `not_scheduled`
+(K12) and one off it still answers `program_changed`. The day keeps `programs` and `onProgram` on
+`onProgramOn` and lists a program's week slots only where a row is `dueOnDay`, so a weekday the
+athlete doesn't train shows the program with nothing due, not "not on a program". The lock is taken
+once, in `openProfile` (step 1 of all four row writers), not per writer. Un-tick and Change keep
+checking the week slot only: the plan's weekday check is the ✓'s, and no day can tell them apart until
+2w9. `athletes[].days` is `scheduleKeys().days`, which 2w5's facts already compute. Mutations are from
+the lane's block, 1110 to 1119 (numbers/push-1227/db-mutations), not `930`–`999`.
 
 ### 2w5 · The reads fill a move's fields (P4's read half)
 

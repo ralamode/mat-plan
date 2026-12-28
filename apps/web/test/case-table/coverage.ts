@@ -60,4 +60,5 @@ export const WITHOUT_A_CASE: Readonly<Record<string, string>> = {
   // `app/settings/movements/actions.ts`
   renameMovementAction: apart,
   // `app/setup-actions.ts`: `setupHouseholdAction` has cases (RG10, RG48).
+  // `app/settings/actions.ts`: `renameHouseholdAction` has cases (rename-group, rename-group-stale).
 };

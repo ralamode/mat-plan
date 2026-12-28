@@ -66,6 +66,11 @@ export { shownItemName } from './queries/shown-item-name';
 // row count, which only a real database can report.
 export * from './writers/profile';
 export * from './writers/ownership';
+// GROUP-1 PR 1: an admin renames their own group, and the read of its name. By name, for
+// `apps/web/lib/dal/household-settings.ts`, the one importer `apps/web/test/program-imports.test.ts`
+// allows.
+export { renameHousehold } from './writers/household';
+export { householdName } from './queries/household-name';
 // FAM-1 11b: the row writer, its un-tick and its re-tick, for step 12b's Server Actions.
 export * from './writers/day';
 // FAM-1 12a: the day resolver, and 12b's scope-miss read (`prescriptionLiveIn`), for step 12b's
@@ -84,6 +89,16 @@ export * from './queries/program';
 // By NAME: the predicate fragment and the setup scope stay in the package.
 export * from './writers/setup';
 export { holdsEligibleCreateAdmission, normalizeAdmissionEmail } from './queries/setup/admission';
+// The operator Admit screen, PR 1: the admit core, for the screen's DAL (PR 3). The plain admit only:
+// the decision that takes a mode (`--recover`, `--fresh`) stays in the package, for the correction.
+// `program-imports.test.ts` pins each of these to no importer until PR 3.
+export { admitAddress, ADMIT_DAYS, type AdmitAnswer, type AdmitLock } from './admit/core';
+export { ADMIT_DEADLINE_MS, withAdmitLockTx } from './admit/lock';
+export {
+  clerkInvitationsPortOver,
+  type ClerkBackendClient,
+  type ClerkInvitationsPort,
+} from './admit/clerk-port';
 // PURGE-1 PR 1's scheduled check counts with the purge's own predicate (numbers only, no Clerk).
 export { ADMISSION_PURGE_AFTER_DAYS, countDue, countOverdue } from './queries/setup/purge';
 // The fixed-identity seed public_ids (household + kid profiles) — re-exported so
