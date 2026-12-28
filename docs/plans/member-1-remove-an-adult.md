@@ -29,7 +29,7 @@ admins who each ask to remove the other."
 | The row asks                              | Done when                                                                                                                            | Section |
 | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ------- |
 | The adult loses access at once            | From the commit, their next request finds no group. A request already past the check can still finish                                | D1      |
-| Every invite they sent ends, here         | In the same transaction, each unused invite they sent is expired and its public id changed                                           | D4      |
+| Every invite they sent ends, here         | In the same transaction, every unused invite of the group, theirs included, is expired and its public id changed                     |
 | … and at Clerk                            | Each invitation is deleted unless another unused admission holds that address. If Clerk fails, the run says so and a re-run finishes | D4      |
 | A deletion request they made is cancelled | In the same transaction, every open request with their membership as `requested_by` is deleted                                       | D5      |
 | The group's data stays                    | No athlete, log, program, movement or other membership changes, and a proof compares every other table before and after              | D1      |
@@ -83,15 +83,15 @@ Inputs come from hidden prompts, passed inline, and are never printed back:
 | `REMOVE_MEMBER_HOUSEHOLD` | The group's `public_id`                                                                                            |
 | `REMOVE_MEMBER_ACCOUNT`   | The Clerk id of the adult to remove                                                                                |
 | `REMOVE_MEMBER_ASKED_BY`  | The Clerk id of the adult who asked (the same id when they are leaving), or `maintainer` for a case D3 sends there |
-| `REMOVE_MEMBER_EXPECT`    | `--apply` only: the membership `public_id` the dry run printed                                                     |
+| `REMOVE_MEMBER_EXPECT`    | `--apply` only: what the dry run printed, the membership's `public_id` and when the row last changed               |
 | `REMOVE_MEMBER_REQUESTS`  | `--apply` only, from PR 4: how many open deletion requests the dry run counted (D5)                                |
 
 - **Its own names, not `household-claim`'s.** The two do opposite things to the same pair of ids, and
   a leftover shell variable must not feed one from the other.
 - **`REMOVE_MEMBER_EXPECT` is the guard on what is being changed.** An adult removed and added again
-- **`REMOVE_MEMBER_EXPECT` is the guard on what is being changed.** An adult removed and added again
-  has a new membership, and `--undo` gives the row a new `public_id`, so an old dry run cannot remove
-  either.
+  has a new membership; one brought back by `--undo` has the same `public_id` and a later change time.
+  An old dry run can remove neither. The time is compared only when the membership is live, so a
+  re-run still works. `--undo` and `--replay` take the `public_id` alone.
 - **The erasure's two target checks, reused.** Both modes refuse under `migrationIssue`: the checkout
   and the database must hold the same migrations, or this checkout may not know a table that points
   at a membership. Both print `productionPinLine`, and `--apply` against anything but pinned production
@@ -113,7 +113,8 @@ Inputs come from hidden prompts, passed inline, and are never printed back:
    `owner`, or is the target, or is `maintainer`; D3's order; D5's open requests; **another live owner
    remains** (Q2).
 5. Hide the membership; exactly one row must change.
-6. End the invites (D4). Delete the requests (D5).
+6. End the invites (D4). Delete the requests (D5). A re-run ends only invites made at or before the
+   moment the membership was hidden, so one an admin has sent since is left alone.
 
 Then, after the commit and holding no lock, Clerk (D4). The admit lock is taken only there, never
 inside the transaction.
@@ -123,12 +124,13 @@ and `DEL-1`'s gate (D6). `DEL-1`'s gate takes a profile before the household; th
 at all, so the two cannot deadlock.
 
 **Requests in flight.** `JOIN-1`'s send and `DEL-1`'s ask both lock the household and re-read the
-caller's membership under that lock. So each either commits first, and is seen here, or finds no
-membership and refuses. **Both plans already say this; MEMBER-1 depends on it**, and a race case pins
-each.
+caller's membership under that lock. So one **by the removed adult** either commits first, and is
+ended here, or finds no membership and refuses. **Both plans already say this; MEMBER-1 depends on
+it.** A send **by another admin** is ended if it commits first and stands if it commits second: that
+admin has decided, after the removal, to invite someone. A race case pins each.
 
 **The dry run says which of three things is true:** this account was never in this group; it is in it,
-and what `--apply` would do; it was removed, with nothing left, or with so many invites or requests
+and what `--apply` would do; it was removed, with nothing left, or with so many ended invites still at Clerk, or requests,
 left. So the dry run after an apply is a real check, and it answers an unknown outcome.
 
 **A failure after the commit never reads as "nothing happened".** The runner prints that a failed
@@ -137,8 +139,8 @@ then what is left, and exits non-zero, as `admit` does.
 
 **Two more modes, both the maintainer's:**
 
-- **`--undo`** takes the household and `REMOVE_MEMBER_EXPECT`, and un-hides that row with a new
-  `public_id`. It refuses if the row is live, if the account has a live membership anywhere, or if the
+- **`--undo`** takes the household and `REMOVE_MEMBER_EXPECT`, and un-hides that row, setting
+  `updated_at`. Its `public_id` stays, so a later ledger entry still names it in an older restore. It refuses if the row is live, if the account has a live membership anywhere, or if the
   group has an open deletion request: `DEL-1` finds admins who were never told by comparing ids, and
   would miss this one. The adult keeps their join date, which D3 depends on, and their 13+ statement.
   Ended invites and cancelled requests are made again by hand.
@@ -385,12 +387,14 @@ there; in one, the id order is the opposite of the date order.
   do not move; over a membership hidden while an edge was `pending`; the same `--apply` after an undo, refused.
 - The dry run's three answers, each with its own fixture. It writes nothing.
 - A retry of the removed adult's setup or join does not add them back.
-- Undo restores the row except its `public_id`, and refuses when the account has joined elsewhere or the
+- Undo restores the row except its `updated_at`, and refuses when the account has joined elsewhere or the
   group has an open deletion request.
-- Replay: all four rows of D6's table, from the entry's fields alone.
+- Replay: all four rows of D6's table, from the entry's fields alone; and an entry written after an
+  undo still finds the membership in a database restored to before the first removal.
 - PR 3: an invite to the removed adult from another admin no longer opens the group; another group's
   invites survive; the adult's own create admission survives; a shared address keeps its Clerk
-  invitation; Clerk failing leaves the adult removed and a re-run finishes; a bad key writes nothing.
+  invitation; Clerk failing leaves the adult removed and a re-run finishes; a bad key writes nothing;
+  a re-run leaves an invite sent after the removal alone.
 - PR 4: another admin's request survives; a request or invite that crosses two groups is reported and
   kept.
 
@@ -399,11 +403,11 @@ check dropped; the order check dropped, or ordering by id; the expected id ignor
 check dropped; the migration check or the pin dropped; requests matched by household and not by
 member; only the removed adult's own invites ended; replay skipping invites or the last-admin
 check. **On `db:concurrency`:** in PR 2, both locks dropped, because locking the members in order
-already keeps two removals apart; in PR 3, the household lock alone, which the send-against-removal case
-must catch.
+already keeps two removals apart; in PR 3, the household lock alone, which the removed
+adult's own send must catch: another admin's cannot show it.
 
 **Race cases** (two connections). PR 2: two admins removing each other at once, and two leaving at
-once, each leave exactly one. PR 3: a send against a removal, and a join against the removal of its
+once, each leave exactly one. PR 3: a send by the removed adult, and one by another admin, against a removal; and a join against the removal of its
 sender, in both orders; the removed adult accepting an invite as the removal commits. PR 4: a deletion
 ask against a removal, in both orders.
 
@@ -518,7 +522,7 @@ Every first-round P0 and P1 is closed, bar R1. The rest were introduced by the f
 | #   | Lens                                          | Critique (short)                                                          | Verdict              | Resolution                                                                                          |
 | --- | --------------------------------------------- | ------------------------------------------------------------------------- | -------------------- | --------------------------------------------------------------------------------------------------- |
 | R1  | External (P0), privacy (P1), correctness (P1) | A wrong or missing address leaves the invite to the removed adult usable  | **accepted**         | D4: every unused invite of the group ends, and the address input is gone                            |
-| R2  | Db-safety, correctness (P2)                   | Undo keeps the id, so an old `--apply` line removes them again            | **accepted**         | D2: a new `public_id` on undo                                                                       |
+| R2  | Db-safety, correctness (P2)                   | Undo keeps the id, so an old `--apply` line removes them again            | **accepted**         | D2: the change time is restated too                                                                 |
 | R3  | Correctness (P2)                              | Undo can bring back an admin whom `DEL-1`'s gate believes was told        | **accepted**         | D2: refused while the group has an open request                                                     |
 | R4  | Db-safety (P2)                                | A replay may leave a group with no admin, in production by mistake        | **accepted**         | D6: bind first; no exception to the last-admin check                                                |
 | R5  | Db-safety, correctness (P2)                   | A replay with a mistaken id reads as "joined after the cut"               | **accepted in part** | D6: refused when the id is in another group; otherwise it says so, and the operator checks the date |
@@ -528,6 +532,11 @@ Every first-round P0 and P1 is closed, bar R1. The rest were introduced by the f
 | R9  | Privacy (P2)                                  | An emailed request's ledger entry does not say which admin asked          | **accepted**         | D5: read the mail too                                                                               |
 | R10 | Privacy (P2)                                  | PR 5 has no file list                                                     | **deferred**         | Q4 names what it owes; it is planned if Q4 is approved                                              |
 | R11 | Privacy (P2)                                  | The dry run's Clerk lookup does not say what it keeps                     | **moot**             | There is no lookup since R1                                                                         |
+
+**R1's fix, read again on `3befa5e9e`** by a fresh correctness lens (fable): closed on every path. It
+raised three more, all accepted: undo's new `public_id`, R2's first answer, would have hidden the
+membership from a later replay (P1; the id now stays, D2); a re-run ended invites sent after the
+removal (P2; D2, step 6); and another admin's send has its own outcome (P2; D2, "Requests in flight").
 
 The remaining notes of round 1 (lock mode, malformed inputs, a coarse before-and-after proof, a hidden household,
 what to do about `admit --remove`, a lost Google account) are in D1, D2, D4, the runbook section and the test
