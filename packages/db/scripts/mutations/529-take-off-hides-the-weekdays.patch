@@ -1,8 +1,7 @@
 diff --git a/packages/db/src/writers/program/take-off.ts b/packages/db/src/writers/program/take-off.ts
-index ea4474a9..72615eff 100644
 --- a/packages/db/src/writers/program/take-off.ts
 +++ b/packages/db/src/writers/program/take-off.ts
-@@ -120,6 +120,10 @@ export async function takeOff(
+@@ -135,6 +135,10 @@
        .update(a)
        .set({ activeTo: today, updatedAt: sql`now()` })
        .where(eq(a.id, row.id));
@@ -10,6 +9,6 @@ index ea4474a9..72615eff 100644
 +      .update(schema.programAssignmentWeekdays)
 +      .set({ deletedAt: sql`now()` })
 +      .where(eq(schema.programAssignmentWeekdays.assignmentId, row.id));
+     await purgeScheduleHistory(tx, [athlete.id]);
      return { ok: true as const, lastDay: today };
    });
- }

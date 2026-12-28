@@ -1,14 +1,13 @@
 diff --git a/packages/db/src/writers/day/log-row.ts b/packages/db/src/writers/day/log-row.ts
-index 6893947e5..4fc854acc 100644
 --- a/packages/db/src/writers/day/log-row.ts
 +++ b/packages/db/src/writers/day/log-row.ts
-@@ -331,9 +331,6 @@ export async function logRow(
- 
-     // 8 — the athlete is on this program on this day (step 5's assignment) → else `program_changed`,
-     //     which is how the fake answers a workout missing from the athlete's day.
--    if (!(await isOnProgramThatDay(tx, profileId, workout.blockId, write.day))) {
--      refuse(ROW_REFUSAL.program_changed);
--    }
- 
-     // 8b — due on this day: one of the athlete's weekdays of the program in effect that day (Beta 1
-     //      P1) → else `not_scheduled` (spec K12: one predicate, one code). The day resolver lists the
+@@ -341,9 +341,6 @@
+       }
+       // 8 — the athlete is not on this program on this day (step 5's assignment): the fake's answer
+       //     for a workout missing from the athlete's day.
+-      if (!(await isOnProgramThatDay(tx, profileId, workout.blockId, write.day))) {
+-        refuse(ROW_REFUSAL.program_changed);
+-      }
+       // 8b — on it, but not one of the athlete's weekdays that day, or moved to another day (spec
+       //      K12: one predicate, one code).
+       refuse(ROW_REFUSAL.not_scheduled);

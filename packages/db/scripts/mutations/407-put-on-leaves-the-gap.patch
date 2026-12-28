@@ -1,8 +1,7 @@
 diff --git a/packages/db/src/writers/program/assign.ts b/packages/db/src/writers/program/assign.ts
-index 0e1855234..23b578fb5 100644
 --- a/packages/db/src/writers/program/assign.ts
 +++ b/packages/db/src/writers/program/assign.ts
-@@ -235,7 +235,7 @@ export async function putOn(
+@@ -238,7 +238,7 @@
            publicId: newId(),
            blockId: block.id,
            profileId: athlete.id,
@@ -11,7 +10,7 @@ index 0e1855234..23b578fb5 100644
            activeFrom: draft.from,
          })
          .returning({ id: a.id });
-@@ -248,7 +248,9 @@ export async function putOn(
+@@ -251,7 +251,9 @@
            effectiveFrom: draft.from,
          })),
        );
@@ -20,5 +19,5 @@ index 0e1855234..23b578fb5 100644
 +        await placeAssignments(tx, athlete.id, [...order.slice(0, at), block.id, ...order.slice(at)]);
 +      }
      }
- 
-     return { ok: true as const };
+     await purgeScheduleHistory(
+       tx,

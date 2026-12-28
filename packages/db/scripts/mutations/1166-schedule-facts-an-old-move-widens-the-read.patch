@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/program/schedule-facts.ts b/packages/db/src/queries/program/schedule-facts.ts
+--- a/packages/db/src/queries/program/schedule-facts.ts
++++ b/packages/db/src/queries/program/schedule-facts.ts
+@@ -158,7 +158,7 @@
+   const firstLanding = exec
+     .select({ day: sql`min(${m.toDay})`.as('day') })
+     .from(m)
+-    .where(and(activeMove, gte(m.firstDueDay, windowStart)));
++    .where(activeMove);
+   // `least` skips a NULL: an athlete with no such move reads from the window's start.
+   const inReach = sql`${e.activityDate} >= least(${windowStart}::date, (${firstLanding}))`;
+   // Where the named occurrence sits: its first due day, or where its active move lands.

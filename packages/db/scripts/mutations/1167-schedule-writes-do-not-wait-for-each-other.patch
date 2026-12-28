@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/program/assign.ts b/packages/db/src/writers/program/assign.ts
+--- a/packages/db/src/writers/program/assign.ts
++++ b/packages/db/src/writers/program/assign.ts
+@@ -60,8 +60,7 @@
+         inHousehold(scope),
+       ),
+     )
+-    .orderBy(asc(schema.profiles.id))
+-    .for('no key update');
++    .orderBy(asc(schema.profiles.id));
+   return athletes.length === profilePublicIds.length ? athletes : null;
+ }
+ 

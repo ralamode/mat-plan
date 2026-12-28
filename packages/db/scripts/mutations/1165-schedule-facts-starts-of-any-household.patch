@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/program/schedule-facts.ts b/packages/db/src/queries/program/schedule-facts.ts
+--- a/packages/db/src/queries/program/schedule-facts.ts
++++ b/packages/db/src/queries/program/schedule-facts.ts
+@@ -74,7 +74,7 @@
+ 
+   /** The block is the scope's, and in the household of the row's athlete (`programBlockOfProfile`). */
+   const blockOfAthlete = and(templateBlockIn(scope), eq(b.householdId, profile.householdId));
+-  const liveAssignment = and(eq(a.profileId, profile.id), isNull(a.deletedAt), blockOfAthlete);
++  const liveAssignment = and(eq(a.profileId, profile.id), isNull(a.deletedAt));
+ 
+   const assignments = exec
+     .select({

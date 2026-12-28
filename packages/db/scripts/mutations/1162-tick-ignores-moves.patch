@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/day/scheduled.ts b/packages/db/src/queries/day/scheduled.ts
+--- a/packages/db/src/queries/day/scheduled.ts
++++ b/packages/db/src/queries/day/scheduled.ts
+@@ -125,7 +125,7 @@
+   ask: { profileId: number; workoutPublicId: string; day: string; today: string },
+ ): Promise<boolean> {
+   const facts = await scheduleFacts(exec, scope, [{ id: ask.profileId, current: [] }], ask.today);
+-  return workoutDueOn(facts.get(ask.profileId)!, ask.workoutPublicId, ask.day);
++  return workoutDueOn({ ...facts.get(ask.profileId)!, moves: [] }, ask.workoutPublicId, ask.day);
+ }
+ 
+ /**

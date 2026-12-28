@@ -1,0 +1,11 @@
+diff --git a/packages/db/src/queries/program/schedule-facts.ts b/packages/db/src/queries/program/schedule-facts.ts
+--- a/packages/db/src/queries/program/schedule-facts.ts
++++ b/packages/db/src/queries/program/schedule-facts.ts
+@@ -190,7 +190,6 @@
+     .where(
+       and(
+         eq(e.profileId, profile.id),
+-        blockOfAthlete,
+         programRow(),
+         isNotNull(e.movementId),
+         or(isNull(e.deletedAt), and(isNull(e.hideReason), isNull(s.deletedAt))),

@@ -95,6 +95,13 @@ export const LANE_BLOCKS = {
       [1110, 1119],
     ],
   },
+  /** Beta 1 chunk 2w 2w6 (Move day). */
+  'feat-2w6-move-day': {
+    mutations: [
+      // 1160–1169: board, 2026-12-28
+      [1160, 1169],
+    ],
+  },
 } as const satisfies Record<string, LaneBlock>;
 
 export type Lane = keyof typeof LANE_BLOCKS;

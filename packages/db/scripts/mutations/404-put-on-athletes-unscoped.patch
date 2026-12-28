@@ -1,11 +1,10 @@
 diff --git a/packages/db/src/writers/program/assign.ts b/packages/db/src/writers/program/assign.ts
-index 58457d24..29e78b8d 100644
 --- a/packages/db/src/writers/program/assign.ts
 +++ b/packages/db/src/writers/program/assign.ts
-@@ -52,7 +52,6 @@ export async function lockAthletes(
+@@ -57,7 +57,6 @@
          inArray(schema.profiles.publicId, [...profilePublicIds]),
          isNull(schema.profiles.deletedAt),
-         isNull(schema.profiles.archivedAt),
+         archivedToo ? undefined : isNull(schema.profiles.archivedAt),
 -        inHousehold(scope),
        ),
      )

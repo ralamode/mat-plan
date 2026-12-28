@@ -1,8 +1,7 @@
 diff --git a/packages/db/src/writers/program/assign.ts b/packages/db/src/writers/program/assign.ts
-index 70491bca..5328bc3c 100644
 --- a/packages/db/src/writers/program/assign.ts
 +++ b/packages/db/src/writers/program/assign.ts
-@@ -13,7 +13,7 @@ import {
+@@ -13,7 +13,7 @@
  import { schema } from '../../client';
  import type { HouseholdScope } from '../../scope';
  import type { Executor } from '../executor';
@@ -10,8 +9,8 @@ index 70491bca..5328bc3c 100644
 +import { inHousehold, liveTemplateBlockIn, templateBlockIn } from '../ownership';
  import { refuse } from './refuse';
  import { programListOrder } from '../../queries/program/program-list';
- import { PARK_IDX, shiftIntoBand } from './shift-band';
-@@ -30,7 +30,7 @@ export async function lockProgram(
+ import { purgeScheduleHistory } from './purge-schedule';
+@@ -31,7 +31,7 @@
    const [block] = await tx
      .select({ id: schema.programBlocks.id })
      .from(schema.programBlocks)

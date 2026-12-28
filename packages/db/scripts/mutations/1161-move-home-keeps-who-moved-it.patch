@@ -1,0 +1,11 @@
+diff --git a/packages/db/src/writers/program/move-workout.ts b/packages/db/src/writers/program/move-workout.ts
+--- a/packages/db/src/writers/program/move-workout.ts
++++ b/packages/db/src/writers/program/move-workout.ts
+@@ -150,7 +150,6 @@
+       clearedAt: sql`now()`,
+       clearedByClientId: write.clientId,
+       reason: null,
+-      movedBy: null,
+     });
+   }
+   const { insert, supersedes } = write;

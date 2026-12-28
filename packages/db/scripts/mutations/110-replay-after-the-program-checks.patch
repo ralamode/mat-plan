@@ -1,8 +1,7 @@
 diff --git a/packages/db/src/writers/day/log-row.ts b/packages/db/src/writers/day/log-row.ts
-index abb6c410..d92096b9 100644
 --- a/packages/db/src/writers/day/log-row.ts
 +++ b/packages/db/src/writers/day/log-row.ts
-@@ -238,11 +238,6 @@ export async function logRow(
+@@ -306,11 +306,6 @@
        day: write.day,
      });
  
@@ -14,12 +13,12 @@ index abb6c410..d92096b9 100644
      // 4 — the workout.
      const workout = await rowWorkout(tx, profileId, scope, { publicId: write.workoutPublicId });
      if (!workout) refuse(ROW_REFUSAL.not_found);
-@@ -256,6 +251,8 @@ export async function logRow(
+@@ -324,6 +319,8 @@
        workoutId: workout.id,
        lockMovement: 'key share',
      });
 +    const earlier = await classifyRowHolder(tx, profileId, write);
 +    if (earlier.held) return answerHolder(tx, earlier);
  
-     // 7 — on the workout's week on this day.
-     if (!(await isScheduledOn(tx, workout.blockId, workout.id, write.day))) {
+     // 7 · 8 — due on this day: on its own weekday and not moved away, or moved here (Beta 1 P1 and
+     //     P2; `isDueThatDay`, the day resolver's own rule). When it is not, the word, in this order:
