@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 
 import {
+  addDays,
   AUDIENCE_STATEMENT_VERSIONS,
   type AudienceStatementVersion,
   DEFAULT_TRACKING_TYPE,
@@ -2318,17 +2319,24 @@ export async function mkKid(tx: VerifyTx, householdId: number, name: string): Pr
 }
 
 type AssignmentInsert = typeof schema.programAssignments.$inferInsert;
+/**
+ * An assignment row and the weekday rows given, each dated from the assignment's first day, as Put on
+ * writes them (Beta 1 chunk 2w 2w4: `effective_from = from`).
+ */
 export async function mkAssignment(
   tx: VerifyTx,
   row: Pick<AssignmentInsert, 'blockId' | 'profileId'> & Partial<AssignmentInsert>,
   weekdays: readonly number[] = [],
 ): Promise<number> {
+  const values = { publicId: newId(), idx: 0, activeFrom: '2026-11-02', ...row };
   const [a] = await tx
     .insert(schema.programAssignments)
-    .values({ publicId: newId(), idx: 0, activeFrom: '2026-11-02', ...row })
+    .values(values)
     .returning({ id: schema.programAssignments.id });
   for (const weekday of weekdays) {
-    await tx.insert(schema.programAssignmentWeekdays).values({ assignmentId: a.id, weekday });
+    await tx
+      .insert(schema.programAssignmentWeekdays)
+      .values({ assignmentId: a.id, weekday, effectiveFrom: values.activeFrom });
   }
   return a.id;
 }
@@ -2434,7 +2442,7 @@ async function verifyStep5({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
       () =>
         tx
           .insert(schema.programAssignmentWeekdays)
-          .values({ assignmentId: 2_000_000_000, weekday: 1 }),
+          .values({ assignmentId: 2_000_000_000, weekday: 1, effectiveFrom: '2026-11-02' }),
       tx,
     );
     await accepted('FAM-1 5: a one-day program is legal (the last day is inclusive)', {
@@ -2591,7 +2599,7 @@ async function verifyStep5({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
     const weekday = (assignmentId: number, w: number) =>
       tx
         .insert(schema.programAssignmentWeekdays)
-        .values({ assignmentId, weekday: w })
+        .values({ assignmentId, weekday: w, effectiveFrom: '2026-11-02' })
         .returning({ id: schema.programAssignmentWeekdays.id });
     await expectRejectedBy(
       'program_assignment_weekdays_weekday_check',
@@ -2712,6 +2720,92 @@ async function verifyStep5({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
   });
   console.log(
     '✓ FAM-1 5: due on a day is a weekday lookup with 0 = Sunday (literals), inclusive at both ends of the range, never through a hidden assignment or a hidden weekday row',
+  );
+
+  // ── (c2) Beta 1 chunk 2w 2w4: due on a day follows the weekday row's own dates ──────────────────────
+  // Each assignment is open from long before, so only the weekday row's period decides. Both ends
+  // are inclusive; a row with no `effective_from` applies from its assignment's first day.
+  await rolledBack(async (tx) => {
+    const exec = asTx(tx);
+    const P = await mkKid(
+      tx,
+      await householdOfBlock(tx, await mkTemplateBlock(exec, A_SCOPE, 'chunk-2w-2w4-home')),
+      'Dated weekday probe',
+    );
+    const D = '2026-10-12'; // a Monday: a stored 1
+    let place = 0;
+    const mondayRow = async (
+      activeFrom: string,
+      period: { effectiveFrom: string | null; effectiveTo: string | null },
+      slug: string,
+    ) => {
+      place += 1;
+      const blockId = await mkTemplateBlock(exec, A_SCOPE, slug);
+      const id = await mkAssignment(tx, { blockId, profileId: P, idx: place, activeFrom });
+      await tx
+        .insert(schema.programAssignmentWeekdays)
+        .values({ assignmentId: id, weekday: 1, ...period });
+      return id;
+    };
+    const dueOn = async (id: number, day: string) =>
+      (
+        await tx
+          .select({ id: schema.programAssignments.id })
+          .from(schema.programAssignments)
+          .where(and(eq(schema.programAssignments.id, id), assignmentDueOn(day)))
+      ).length === 1;
+    const fromD = await mondayRow(
+      '2026-09-01',
+      { effectiveFrom: D, effectiveTo: null },
+      'chunk-2w-2w4-from',
+    );
+    assert.equal(await dueOn(fromD, D), true, 'chunk 2w 2w4: a weekday row from D is due on D');
+    assert.equal(
+      await dueOn(fromD, addDays(D, -7)),
+      false,
+      'chunk 2w 2w4: a weekday row from D is not due on the same weekday a week before D',
+    );
+    const toD = await mondayRow(
+      '2026-09-01',
+      { effectiveFrom: '2026-09-07', effectiveTo: D },
+      'chunk-2w-2w4-to',
+    );
+    assert.equal(
+      await dueOn(toD, D),
+      true,
+      'chunk 2w 2w4: a weekday row whose last day is D is due on D (the last day is inclusive)',
+    );
+    assert.equal(
+      await dueOn(toD, addDays(D, 7)),
+      false,
+      'chunk 2w 2w4: a weekday row whose last day is D is not due on the same weekday a week after D',
+    );
+    // 🔴 The one deliberately UNDATED weekday row in these proofs: a row Put on wrote before chunk 2w
+    // 2w4 has no `effective_from`, and is due from its assignment's first day until migration (f)
+    // makes the column NOT NULL. Every other fixture dates its rows, as Put on now writes them.
+    const undated = await mondayRow(
+      D,
+      { effectiveFrom: null, effectiveTo: null },
+      'chunk-2w-2w4-undated',
+    );
+    assert.equal(
+      await dueOn(undated, D),
+      true,
+      'chunk 2w 2w4: a weekday row with no effective_from is due from its assignment’s first day',
+    );
+    assert.equal(
+      await dueOn(undated, addDays(D, 7)),
+      true,
+      'chunk 2w 2w4: a weekday row with no effective_from stays due after its assignment’s first day',
+    );
+    assert.equal(
+      await dueOn(undated, addDays(D, -7)),
+      false,
+      'chunk 2w 2w4: an undated weekday row is not due before its assignment starts (the assignment’s own bound)',
+    );
+  });
+  console.log(
+    '✓ chunk 2w 2w4: due on a day follows the weekday row’s dates, both ends inclusive; an undated row applies from its assignment’s first day',
   );
 
   // ── (d) the audits, each with positive and negative controls ───────────────────────────────────────
@@ -2840,9 +2934,12 @@ async function verifyStep5({ A_SCOPE, B_SCOPE }: VerifyContext): Promise<void> {
         deletedAt: new Date(),
       })
       .returning({ id: schema.programAssignments.id });
-    await tx
-      .insert(schema.programAssignmentWeekdays)
-      .values({ assignmentId: a.id, weekday: 3, deletedAt: new Date() });
+    await tx.insert(schema.programAssignmentWeekdays).values({
+      assignmentId: a.id,
+      weekday: 3,
+      effectiveFrom: '2026-11-02',
+      deletedAt: new Date(),
+    });
     // Every row here is HIDDEN: a hidden row still holds its FK.
     await expectRejectedBy(
       'program_assignment_weekdays_assignment_fkey',
@@ -3552,14 +3649,15 @@ async function verifyChunk1b({ A_SCOPE }: VerifyContext): Promise<void> {
     const affected = async () =>
       ((await tx.execute(backfill)) as unknown as { affectedRows?: number }).affectedRows;
     const firstRun = await affected();
-    assert.ok(
-      (firstRun ?? 0) >= 4,
-      `chunk 1 (b): the first backfill run updates the four NULL probe rows at least (got ${firstRun})`,
-    );
     const after = await datesOf();
     for (const [what, id, expected] of cases) {
       assert.equal(after.get(id), expected, `chunk 1 (b): the backfill ${what}`);
     }
+    // After the cases: a backfill that skips one case fails on that case by name, not on this count.
+    assert.ok(
+      (firstRun ?? 0) >= 4,
+      `chunk 1 (b): the first backfill run updates the four NULL probe rows at least (got ${firstRun})`,
+    );
     assert.equal(
       [...after.values()].filter((d) => d === null).length,
       0,

@@ -103,7 +103,9 @@ entry, so a concurrent archive (an UPDATE, which needs a lock `FOR SHARE` blocks
 and an archive committed first answers `{ closed: true }`, which the action returns as `closed_day`.
 The action's own check, before the transaction, stays as the cheap first refusal. The lock queues
 the clear with every other profile writer (restore, rename, the routine, Put on / Take off, the
-erasure) but not with an entry insert (its FK check takes `KEY SHARE`) or a hide or amend (no profile lock); the order stays cycle-free only while no
+erasure) but not with an entry insert (its FK check takes `KEY SHARE`), nor with the day's row writers (✓, un-tick, re-tick,
+Change), which take the same `FOR SHARE` first since Beta 1 chunk 2w 2w4 ([day-writers.md](./day-writers.md) invariant 38);
+`hideEntries` itself takes no profile lock (a single value's clear goes through it without one); the order stays cycle-free only while no
 writer locks entries and then takes a stronger profile lock, and `db:verify` pins the mode and order. Proof 14 and
 mutation 425 prove the check runs in the writer; PGlite has one connection, so the blocking itself is
 Postgres's documented row-lock conflict, not a proof here.
