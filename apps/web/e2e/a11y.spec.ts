@@ -41,6 +41,7 @@ import {
 import {
   DESKTOP_VIEWPORT,
   expectNoHorizontalOverflow,
+  expectHydrated,
   holdNavigation,
   MOBILE_VIEWPORT,
   NARROW_VIEWPORT,
@@ -948,6 +949,12 @@ test.describe('UI-5 · the app shell at 1280px', () => {
       rail(page).locator(`a[href="${href}"]`),
       'focus followed into the landed rail',
     ).toBeFocused();
+
+    // Back: focus follows the athlete now open, not the one left.
+    await page.goBack();
+    const first = rail(page).locator(`a[href="${SEED_PROFILE_ROUTE}"]`);
+    await expect(first).toHaveAttribute('aria-current', 'page');
+    await expect(first, 'Back lands on the athlete now open').toBeFocused();
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
 
@@ -957,6 +964,7 @@ test.describe('UI-5 · the app shell at 1280px', () => {
    */
   async function keyboardSwitch(page: Page) {
     await page.goto(SEED_PROFILE_ROUTE, { waitUntil: 'networkidle' });
+    await expectHydrated(page);
     const target = rail(page)
       .getByRole('list', { name: NAV_RAIL_COPY.athletes })
       .getByRole('link')

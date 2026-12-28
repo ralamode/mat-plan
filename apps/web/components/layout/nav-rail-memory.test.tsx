@@ -284,6 +284,17 @@ describe('focus: the landed rail takes it back after a keyboard switch, and only
     expect(document.activeElement).toBe(screen.getByRole('link', { name: PROGRAMS_LABEL }));
   });
 
+  it('browser Back after a switch lands on the athlete now open, not the one left', async () => {
+    await leaveFromRail();
+    const two = render(page(ATHLETES[1]));
+    expect(document.activeElement).toBe(linkFor(ATHLETES[1]));
+    two.unmount();
+    await settle();
+
+    render(page(ATHLETES[0]));
+    expect(document.activeElement).toBe(linkFor(ATHLETES[0]));
+  });
+
   it('a link the landed rail does not have falls back to the marked one', async () => {
     const gone = {
       ...ATHLETES[1],

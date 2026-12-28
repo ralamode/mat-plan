@@ -469,7 +469,7 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
 ### Keyboard focus after a switch from the day page's athlete switcher falls to the page body (added 2026-11-30) — ✅ CLOSED 2026-12-11
 
 > **Closed (tech-debt-3), for keyboard focus.** The rail's focus flag in
-> `components/layout/nav-rail-memory.tsx` now records which nav focus was in (`focusHome`: the
+> `components/layout/nav-rail-memory.tsx` now records which nav focus was in (`lastNavFocus`: the
 > rail or the switcher row), and the fallback's row and the landed page's both restore focus to
 > that nav's `aria-current` pill. The row's restore may scroll the page (it sits in the page's
 > flow; at 200% text a wrapped pill can land below a short screen's fold); the rail's keeps

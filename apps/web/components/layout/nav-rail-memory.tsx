@@ -72,7 +72,8 @@ import {
  *
  * **The link, not only the nav.** The record (`lastNavFocus`) also holds the focused link's `href`,
  * and a restore goes to the link with that `href`, or to the `aria-current` one when the nav has no
- * such link. In a plain switch they are the same link. They differ when the person Tabs to another
+ * such link. Focus on the marked link records no `href`, so browser Back lands on the athlete then
+ * open, not the one left. In a plain switch the two are the same link. They differ when the person Tabs to another
  * name while the page loads: the landed page replaces that link too, and focus follows them, not
  * the athlete opened. The list then shows the link that takes focus rather than the marked row
  * (`placeRailList`), because `preventScroll` would leave it clipped.
@@ -153,7 +154,8 @@ const getServerSnapshot = () => null;
 type FocusHome = 'rail' | 'switcher';
 /**
  * Where keyboard focus last was in an athlete nav, or `null` for anywhere else: which nav, and the
- * focused link's `href` (`null` when the focused node is not a link). One record for both navs, so a
+ * focused link's `href` (`null` for the marked link, and for a node that is not a link: a restore
+ * then goes to whichever link is marked). One record for both navs, so a
  * `focusin` in one replaces the other's, and clearing it clears both halves.
  */
 let lastNavFocus: { nav: FocusHome; href: string | null } | null = null;
@@ -254,7 +256,10 @@ function trackRail() {
   document.addEventListener('focusin', (event) => {
     const nav = homeOf(event.target);
     const link = event.target instanceof Element ? event.target.closest('a') : null;
-    lastNavFocus = nav && { nav, href: link?.getAttribute('href') ?? null };
+    // On the marked link the record is "the open athlete", not that one by name: after browser Back
+    // the open athlete is another, and focus follows the mark.
+    const marked = link?.getAttribute('aria-current') === 'page';
+    lastNavFocus = nav && { nav, href: marked ? null : (link?.getAttribute('href') ?? null) };
   });
   // A tap or click ends the keyboard hand-off. In Chrome a click on a rail link then focuses it,
   // and that `focusin` sets the flag again; see the docblock for the other browsers.
