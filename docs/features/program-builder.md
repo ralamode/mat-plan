@@ -14,6 +14,7 @@ owns:
   - apps/web/app/programs/page.tsx
   - apps/web/e2e/program-builder.spec.ts
   - apps/web/e2e/program-builder.a11y.spec.ts
+  - apps/web/e2e/put-on-form.a11y.spec.ts
   - apps/web/e2e/workout-editor-fields.a11y.spec.ts
 ---
 
@@ -121,6 +122,7 @@ flowchart LR
 | `apps/web/app/programs/[programId]/page.tsx`                            | A program's page (7b-i): `getProgramView(id, today, tz)`, `ProgramScreen`; a miss is `notFound()`. Title "Program", never its name.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `apps/web/app/programs/not-found.tsx` · `loading.tsx` · `layout.tsx`    | The builder's 404 ("← Programs", its own `AppShell`, since `notFound()` replaces the page) its busy frame (`current="programs"`, so the rail it draws from tab memory marks Programs; `components/layout/nav-rail-memory.tsx`; `LoadingStatus` says "Loading…" to a screen reader once it has shown for a second, `components/layout/loading-announcer.tsx`), and its `ClerkRoot` (#626: Clerk loads per segment, never in the root layout).                                                                                                                                                                                                                                                                                                                                                       |
 | `apps/web/e2e/program-builder.spec.ts` · `program-builder.a11y.spec.ts` | From `/p`: create, rename, copy a seeded workout, Copy at 360px, a random id's 404; a new workout with two items, Save, then Back (7b-ii); one Back after making an item in the open picker and closing it leaves the editor (the Sheet's history entry survives a Server Action's rewrite); another program's workout is a 404; a new athlete's day page linking to Programs, then put on this run's program, a ✓ logged, Take off and back on (15); the four routes' a11y walk at 360px, the Copy and Put-on dialogs (in-sheet overflow, `expectNoOverflowWithin`), and one desktop axe pass each. Opening Programs, creating a program, copying a workout onto every weekday and Put on from today are `e2e/steps.ts` helpers since 15c PR 3, shared with the day page's Program order journey. |
+| `apps/web/e2e/put-on-form.a11y.spec.ts`                                 | Put on's form on the preview: at 200% text the row tapped and the day asked for stay in view; Enter starts only from Start.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `apps/web/e2e/workout-editor-fields.a11y.spec.ts`                       | On the preview route: the workout editor's number fields show a whole weight at 320px and at 200% text, and a link moves no field sideways.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ## Invariants
@@ -409,6 +411,11 @@ flowchart LR
       instead" lines show only when someone ticked keeps another program. With everyone on it, the
       button is replaced by a line saying so. A start today is undoable the same day: Take off
       removes it when nothing is logged (C15).
+      🔴 **Only Start starts it**: Enter on a name, a day or a start day does nothing (a browser would
+      submit). **While a start is sent the form is locked**, values and focus kept; Cancel, Escape and ✕
+      stay live. **Only who is still offered counts as ticked**: someone an earlier Start put on while
+      the sheet was open again is neither counted nor sent. In the weight check, the list and its tick
+      stay for whoever is left; with nobody left, Start goes back to the form.
     - **Opened from an athlete's day** (Beta 1 crossing 2, the starter's copy): `ProgramScreen`
       takes `takeArrivalAthlete` once subscribed (`useSyncExternalStore`, `null` on the server and at
       hydration; the setState-in-an-effect form is what `react-hooks/set-state-in-effect` refuses), keeps it
@@ -478,7 +485,7 @@ flowchart LR
       scrolls the box into view. The e2e walk holds all of it. Go back and Escape
       return to the form, focus on Start, and forget what was shown, so the next Start asks afresh.
       The grace (invariant 22's hook) covers both buttons, and Start after Go back. A repeated
-      Escape does nothing: a held one would go back and then close the sheet.
+      Escape does nothing (the shared Sheet's rule): a held one would go back and then close the sheet.
     - **Restore asks the same** (P10), in the athlete's row in Group settings (`app/settings/athlete-list.tsx`,
       `RestoreCheck`): they are still archived while it shows. ⚠️ The live action does not ask until R20's
       second PR. Both Restore buttons send the empty list, before hydration too; **Undo sends no list, so it
@@ -495,9 +502,11 @@ flowchart LR
       picked since. A weight is changed
       on another page, so without this the careful choice cost every pick and starting anyway cost
       one tap. Read back, they are untrusted: only athletes still offered are ticked.
-    - **The check uses the Sheet's `focusKey` and `footerScrolls`** (off for every other sheet): a new
-      answer focuses the title at the top of the list, and a footer taller than half the sheet
-      scrolls after the list instead of covering it (320px at 200% text; the fit walk holds it).
+    - **The Sheet's `focusKey` and `footerScrolls`** (off for every other sheet): a new answer to the
+      check focuses the title at the top of the list, and on the form and the check a footer taller
+      than half the room under the title scrolls after the content instead of covering it, **until the
+      sheet closes**: coming back, it would cover the row just tapped. At 200% text the form's footer
+      took 547 of 640px (`e2e/put-on-form.a11y.spec.ts`; the fit walk holds the check).
 
 19. **The actions and the program DAL**: moved to [program-writers.md](./program-writers.md)
     invariant 26 at Beta 1 chunk 0 PR 11, with `lib/dal/program/` and the action modules. What a
