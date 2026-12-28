@@ -11,7 +11,7 @@ import {
   pendingDaySeed,
 } from '@mat-plan/shared/program/fixtures/pending';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createFakeDayActions } from '@/app/design/program/fakes';
 import { DAY_COPY } from '@/components/day/day-copy';
@@ -29,6 +29,11 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 
 beforeAll(() => {
   Element.prototype.scrollIntoView ??= () => {};
+});
+beforeEach(() => {
+  // A close pops the sheet's history entry; in jsdom that popstate can land after the next sheet opens.
+  window.history.replaceState(null, '');
+  vi.spyOn(window.history, 'back').mockImplementation(() => {});
 });
 afterEach(() => {
   cleanup();
