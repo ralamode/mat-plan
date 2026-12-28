@@ -2923,7 +2923,8 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
   - **Acceptance:** the adult loses access at once; every invite they sent ends, here and at Clerk; a
     deletion request they made is cancelled; the group's data stays; there is a written rule for two
     admins who each ask to remove the other.
-  - **Gates:** `JOIN-1`'s last PR, and "Widen to 3–5".
+  - **Gates:** `JOIN-1`'s last PR needs this row's PRs 1 to 3; `DEL-1`'s PR 6 needs its PR 4; "Widen to
+    3–5" needs the whole row.
   - **Not here:** removing or leaving in the app (gate 2).
 
 <a id="del-1"></a>

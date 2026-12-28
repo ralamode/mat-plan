@@ -5,7 +5,8 @@
   or an adult asks to leave. That adult loses access from their next request, the invites they sent
   end, and a deletion they asked for is cancelled. The group's data stays. No database migration.
 - **What it proposes for a disagreement:** when two admins each ask to remove the other, the one who
-  joined earlier is believed. Five questions, that one included, wait for the maintainer.
+  joined earlier is believed unless the maintainer finds otherwise, and nobody is removed until the
+  maintainer has looked. Five questions, that one included, wait for the maintainer.
 - **Found on the way:** restoring the whole database would have brought a removed adult back, so a
   removal is recorded for as long as such a restore is possible.
 - **Backlog:** `MEMBER-1` has a plan. It still has to be built before inviting is turned on.
