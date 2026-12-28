@@ -148,7 +148,7 @@ describe('a plain Move back (the move left a day that is not the workout’s fir
     expect(refresh).toHaveBeenCalled();
   });
 
-  it('a Move back another phone had already made says so, not that this tap did it', async () => {
+  it('a Move back that found it already there says so, not that this tap did it', async () => {
     const p = plan();
     show(p, later(p), [
       { ok: true, fromDay: p.day, toDay: later(p) },
@@ -504,7 +504,7 @@ describe('DAY_COPY.moveLine says its days as a sentence does', () => {
     expect(back('Heavy B', YESTERDAY, TODAY)).toBe('Heavy B was moved back to yesterday.');
     expect(back('Heavy B', '2026-12-12', TODAY)).toBe('Heavy B was moved back to Sat, Dec 12.');
     expect(backElsewhere('Heavy B', YESTERDAY, TODAY)).toBe(
-      'Heavy B was already moved back to yesterday.',
+      'Heavy B was already moved back to yesterday. Nothing changed.',
     );
     expect(already('Heavy B', YESTERDAY, TODAY)).toBe(
       'Heavy B was already set for yesterday. Nothing changed.',
@@ -523,12 +523,13 @@ describe('DAY_COPY.moveLine says its days as a sentence does', () => {
     );
   });
 
-  it('backElsewhere: another phone moved it back first', () => {
+  // Already there: another phone, or this one's own move that landed after Cancel. Never who.
+  it('backElsewhere: it was already there, and nothing changed', () => {
     expect(DAY_COPY.moveLine.backElsewhere('Heavy B', TODAY, TODAY)).toBe(
-      'Heavy B is already back today. It was moved back somewhere else.',
+      'Heavy B is already back today. Nothing changed.',
     );
     expect(DAY_COPY.moveLine.backElsewhere('Heavy B', DATE, TODAY)).toBe(
-      'Heavy B is already back on Thu, Dec 17. It was moved back somewhere else.',
+      'Heavy B is already back on Thu, Dec 17. Nothing changed.',
     );
   });
 

@@ -1016,11 +1016,9 @@ export function MovementPicker({
                     onOpenChange(false);
                   }}
                   // `button.tsx` is `whitespace-nowrap`; a long typed name must wrap, not clip.
-                  // ⚠️ **`aria-disabled:` styles, because `Button` only styles `disabled:`.** Round 1
-                  // chose `aria-disabled` so a keyboard user could REACH the reason, not so a sighted
-                  // user would lose the inert cue — without these the button looks live, the tap does
-                  // nothing, and the only signal is a `text-xs` line underneath.
-                  className="h-auto min-h-11 w-full whitespace-normal wrap-anywhere text-base aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+                  // `aria-disabled` so a keyboard user can REACH the reason; `Button` dims it, so a
+                  // sighted user keeps the inert cue.
+                  className="h-auto min-h-11 w-full whitespace-normal wrap-anywhere text-base aria-disabled:cursor-not-allowed"
                 >
                   {COPY.asTyped(deferredTrimmed)}
                 </Button>
@@ -1287,7 +1285,7 @@ function CreateTop({
         }}
         // The caller's Cancel moves focus here.
         onKeyDown={ignoreHeldEnter}
-        className="h-auto min-h-11 w-full justify-start whitespace-normal wrap-anywhere text-base aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+        className="h-auto min-h-11 w-full justify-start whitespace-normal wrap-anywhere text-base aria-disabled:cursor-not-allowed"
       >
         {multiple.createLabel(typed)}
       </Button>

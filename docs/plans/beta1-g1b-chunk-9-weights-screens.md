@@ -442,11 +442,12 @@ shows a note. It sits full width below the card's fields, where refusals render
   reach a `div`, `workout-editor-screen.tsx:508`).
 - **The save bar speaks**, politely: "Not saved yet. 2 weights to check." It is the only thing that
   tells a screen-reader user nothing was saved. It recounts after each Keep, Fix, edit or Remove, and
-  with none left reads "Not saved yet. Press Save to finish."
-- **Fix** leaves the note's text up, still describing the field, and drops its two buttons and its
-  count in the bar; it puts the caret at the end of the weight field. A number left unedited after
+  with none left reads "Not saved yet. Press Save to finish." With none open, a weight Fixed with
+  its number untouched still counts, because Save would ask about it again.
+- **Fix** leaves the note's text up, still describing the field, and drops its two buttons and, while
+  another note is open, its count in the bar; it puts the caret at the end of the weight field. A number left unedited after
   Fix is not a Keep: the next Save asks about it again. The note goes on the first edit of the number
-  or unit _(maintainer, 2026-12-23, B-20261223-2157)_.
+  or unit (B-20261223-2157).
 - **Keep** closes that note and moves focus to the next one, or to Save after the last. Keep never
   saves. The `SURE_GRACE_MS` grace restarts each time a note takes focus and covers Save after the
   last Keep; a held Enter (`event.repeat`) is ignored on both. So a double tap never answers a note

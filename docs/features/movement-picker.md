@@ -93,6 +93,7 @@ path and **creating** the deliberate one.
 5. **Emptiness is tested on the RAW query, never on the fold.** `🙂` and `---` fold to `''`; a
    fold-based check drops them into browse mode and never renders the disabled footer that tells
    someone why they cannot create them. Probed: a fold-based check reddens the `aria-disabled` cases.
+   `Button` itself dims an `aria-disabled` button (60%, over 4.5:1); don't add an opacity here.
 
 6. ✅ **A dead movement id is a typed `not_found`.** The legacy session resolver threw on one
    (ruled 2026-11-12 to stay a throw until `C4m`); it is deleted with the legacy writer (LEGACY-1

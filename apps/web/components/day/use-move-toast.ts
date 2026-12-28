@@ -198,7 +198,8 @@ export function useMoveToast({
     const answer = result;
     const said = (now: string) => {
       if (!answer.ok) return REFUSED[answer.reason](moved, now);
-      // Nothing to do: another phone or tab moved it back first.
+      // Nothing to do: it was already there (another device, or this phone's own move that
+      // landed after Cancel).
       const back = answer.fromDay === answer.toDay ? 'backElsewhere' : 'back';
       return DAY_COPY.moveLine[back](moved.workout, answer.toDay, now);
     };

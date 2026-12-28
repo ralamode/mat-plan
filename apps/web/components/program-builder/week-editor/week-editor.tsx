@@ -258,8 +258,8 @@ export function WeekEditor({
 
   function undo(at: number) {
     if (!removed) return;
-    // On one line, the ✕ sat where Undo is: a double tap on ✕ is not an Undo. Nor is one on "+ Add",
-    // whose place Undo takes when the form opens.
+    // The ✕ sat where Undo is, beside the text or under it: a double tap on ✕ is not an Undo. Nor is
+    // one on "+ Add", whose place Undo takes when the form opens.
     if (isSameTap(lastShiftAt.current, at) || isSameTap(lastLabel.current?.at, at)) return;
     // Nor is a double tap on Undo a removal or a move: the restored ✕ or ↓ sits where Undo was.
     formTapped(at);
@@ -415,7 +415,7 @@ export function WeekEditor({
                             <button
                               ref={ref(controlKey(day, slot.workoutPublicId, 'text'))}
                               type="button"
-                              aria-expanded={isEditing}
+                              // Not `aria-expanded`: pressing it again returns to the field, it closes nothing.
                               // A held Enter on Undo, or on the label's Save, lands here.
                               onKeyDown={holdRepeat}
                               onClick={(event) =>
@@ -552,12 +552,16 @@ function UndoRow({
   onUndo: (at: number) => void;
 }) {
   return (
-    <li className="bg-muted flex min-h-11 items-center gap-2 rounded-lg px-3">
-      <span className={`min-w-0 flex-1 text-sm ${NAME_WRAP_CLASS}`}>{removedRowText(name)}</span>
+    // Shaped like the slot it replaces: at large text Undo goes under the text, where the ✕ was.
+    <li className="bg-muted flex flex-wrap items-center gap-x-2 rounded-lg px-3">
+      <div className="flex min-h-11 min-w-0 grow basis-28 flex-col justify-center py-0.5">
+        <span className={`text-sm ${NAME_WRAP_CLASS}`}>{removedRowText(name)}</span>
+      </div>
       <Button
         ref={undoRef}
         type="button"
         variant="outline"
+        className="ml-auto"
         aria-label={undoLabel(name, day)}
         // A held Enter on ✕ lands here: its repeats are not an Undo.
         onKeyDown={holdRepeat}

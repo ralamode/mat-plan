@@ -1,10 +1,13 @@
 // @vitest-environment jsdom
 import {
   addDays,
+  type CheckProgramWeight,
   MONDAY_FIRST,
   PROGRAM_REFUSAL,
   type ProgramActions,
   type ProgramView,
+  type PutOnResult,
+  SURE_GRACE_MS,
   WEEKDAYS,
 } from '@mat-plan/shared';
 import {
@@ -13,6 +16,7 @@ import {
   familyProgramAfterTakeOff,
   fixtureIds,
 } from '@mat-plan/shared/program/fixtures';
+import { PUT_ON_RESULTS } from '@mat-plan/shared/program/fixtures/pending';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { StrictMode, useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -41,6 +45,7 @@ import {
   startLabel,
   stayOnEitherWayText,
   switchHintText,
+  WEIGHTS_CHECK_COPY,
 } from './builder-text';
 import { lastDayText } from '@/lib/date';
 import {
@@ -54,6 +59,7 @@ import {
   startingOnDaysText,
 } from './move-copy';
 import { ProgramScreen } from './program-screen';
+import { dropPicks } from './put-on-picks';
 
 afterEach(() => {
   cleanup();
@@ -571,6 +577,18 @@ describe('Put on with chosen days (Beta 1 spec P1)', () => {
     expect(within(dialog()).getByText(startEffectText('today', workoutsOf(6), null))).toBeTruthy();
   });
 
+  it('when the only picked day becomes a rest day under the open sheet, the start line asks again', () => {
+    const all = actions({ changeDays: vi.fn() });
+    const { rerender } = render(<ProgramScreen program={familyProgram} actions={all} />);
+    openDialog();
+    fireEvent.click(box(adult.name));
+    fireEvent.click(monday());
+    expect(within(dialog()).queryByText(DAYS_COPY.pickToSee)).toBeNull();
+    const noMonday = { ...familyProgram, week: { ...familyProgram.week, 1: [] } };
+    rerender(<ProgramScreen program={noMonday} actions={all} />);
+    expect(within(dialog()).getByText(DAYS_COPY.pickToSee)).toBeTruthy();
+  });
+
   it('someone put back on keeps their days: no days asked, Keep is active, every weekday sent', async () => {
     const all = daysPage(familyProgramAfterTakeOff);
     openDialog();
@@ -738,5 +756,79 @@ describe('Put on, opened from an athlete’s day (Beta 1 crossing 2, the starter
     page({}, withKid);
     expectTodaysSheet();
     expect(takeArrivalAthlete(adultProgramWithCopy.programPublicId)).toBe(kid.profilePublicId);
+  });
+});
+
+/** Beside `put-on-weights.test.tsx`, which walks the check itself: what a step back or a new answer clears. */
+describe('Put on’s weight check: what going back, closing and a new answer leave behind', () => {
+  const CHECK = PUT_ON_RESULTS.checkWeights;
+  const [bench, goblet] = CHECK.weights as unknown as [CheckProgramWeight, CheckProgramWeight];
+  const benchAt = (value: number): PutOnResult => ({
+    ok: false,
+    reason: 'check_weights',
+    weights: [{ ...bench, value }, goblet],
+  });
+  const other = { ...adult, profilePublicId: fixtureIds.athlete('a9'), name: 'Athlete Nine' };
+  const two: ProgramView = { ...familyProgram, candidates: [...familyProgram.candidates, other] };
+  afterEach(() => dropPicks(familyProgram.programPublicId));
+
+  const pass = () => vi.setSystemTime(Date.now() + SURE_GRACE_MS);
+  const check = () => screen.getByRole('dialog', { name: WEIGHTS_CHECK_COPY.title });
+  const press = (name: string) => {
+    pass();
+    fireEvent.click(within(check()).getByRole('button', { name }));
+  };
+  /** Ticks the list and starts with it. */
+  const startWithThese = () => {
+    pass();
+    fireEvent.click(within(check()).getByRole('checkbox', { name: WEIGHTS_CHECK_COPY.confirm }));
+    press(WEIGHTS_CHECK_COPY.startWith);
+  };
+  /** Opens, ticks the adult, starts, and waits for the check. */
+  async function asked(...later: PutOnResult[]) {
+    const putOn = vi.fn<NonNullable<ProgramActions['putOn']>>();
+    for (const answer of [CHECK, ...later]) putOn.mockResolvedValueOnce(answer);
+    page({ putOn }, two);
+    openDialog();
+    fireEvent.click(box(adult.name));
+    fireEvent.click(start(1));
+    await waitFor(() => expect(check()).toBeTruthy());
+  }
+
+  it('a tick changed after Go back is there after Cancel and reopening', async () => {
+    await asked();
+    press(WEIGHTS_CHECK_COPY.goBack);
+    fireEvent.click(box(adult.name));
+    fireEvent.click(box(other.name));
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    openDialog();
+    expect((box(adult.name) as HTMLInputElement).checked).toBe(false);
+    expect((box(other.name) as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('a failed send’s message does not follow Go back to the form', async () => {
+    await asked({ ok: false, reason: PROGRAM_REFUSAL.retry });
+    startWithThese();
+    await waitFor(() => expect(within(check()).getByText(PUT_ON_COPY.failed)).toBeTruthy());
+    press(WEIGHTS_CHECK_COPY.goBack);
+    expect(within(dialog()).queryByText(PUT_ON_COPY.failed)).toBeNull();
+  });
+
+  it('a second change that reads the same is announced again', async () => {
+    await asked(benchAt(45), benchAt(50));
+    // The sentence as the live region holds it: the same words need a new node to be read again.
+    const announced = () =>
+      within(check())
+        .getAllByRole('status')
+        .map((region) => region.firstElementChild)
+        .find((said) => said?.textContent?.includes(WEIGHTS_CHECK_COPY.changedSince));
+    startWithThese();
+    await waitFor(() => expect(announced()).toBeTruthy());
+    const first = announced()!;
+    const words = first.textContent;
+    startWithThese();
+    await waitFor(() => expect(check().textContent).toContain('50'));
+    expect(announced()!.textContent).toBe(words);
+    expect(announced()).not.toBe(first);
   });
 });
