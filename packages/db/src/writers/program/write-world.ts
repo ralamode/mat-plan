@@ -62,7 +62,8 @@ function must<T extends object>(result: ProgramResult<T>, what: string): { ok: t
  *    no program at all: `unusable_item`.
  * 3. **The program**, with `starterSlug` when it is a starter's copy; a name the household already
  *    uses: `name_taken`. A plain `createProgram` takes no lock of a caller's, so it can win the
- *    `clientId` or the name first: `raced`, and nothing goes into that other program.
+ *    `clientId` or the name first: `raced` for a starter's copy, and nothing goes into that other
+ *    program. (The seed passes no `starterSlug`, so its own check can't tell.)
  * 4. **Each workout, then the week.**
  *
  * Call it inside the caller's transaction: a run that fails partway leaves nothing, because the
