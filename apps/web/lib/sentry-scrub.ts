@@ -1,4 +1,4 @@
-import type { Breadcrumb, ErrorEvent, Event, init, Log } from '@sentry/nextjs';
+import type { Breadcrumb, ErrorEvent, Event, ExhaustiveDataCollection, Log } from '@sentry/nextjs';
 
 /**
  * PII scrubbing for Sentry events (V1-14a) — **the security-critical part of the Sentry wiring.**
@@ -57,19 +57,19 @@ import type { Breadcrumb, ErrorEvent, Event, init, Log } from '@sentry/nextjs';
  * diagnostically useful, and a redacted marker would only tempt someone to "temporarily" turn it off.
  */
 
-/** The `dataCollection` option's type, read off `Sentry.init` (the SDK does not export it by name). */
-type DataCollection = NonNullable<NonNullable<Parameters<typeof init>[0]>['dataCollection']>;
-
 /**
  * What the Sentry SDK may collect on its own, set field by field (Sentry 11). Every field defaults to
- * ON, so an omitted field is a field that collects. The `Required<…>` type makes that a compile
- * error: a Sentry release that adds a field fails the typecheck here until someone decides it.
+ * ON, so an omitted field is a field that collects. That holds one level down too: the SDK fills in a
+ * missing `genAI.outputs` with `true` even when `genAI.inputs` is set. The SDK's `ExhaustiveDataCollection`
+ * requires every field, nested ones included, so a Sentry release that adds one at either level fails
+ * the typecheck here until someone decides it. (A group set to `false` whole, like `httpHeaders`, is
+ * already decided: it stays off.)
  * Both `sentry.server.config.ts` and `sentry.edge.config.ts` pass this one object.
  *
  * Left at its default: `frameContextLines` (source-code lines around a frame — code, not user data,
  * and minified anyway while source maps are off).
  */
-export const SENTRY_DATA_COLLECTION: Required<Omit<DataCollection, 'frameContextLines'>> = {
+export const SENTRY_DATA_COLLECTION: Omit<ExhaustiveDataCollection, 'frameContextLines'> = {
   userInfo: false,
   cookies: false,
   httpHeaders: false,
@@ -78,7 +78,7 @@ export const SENTRY_DATA_COLLECTION: Required<Omit<DataCollection, 'frameContext
   graphQL: { document: false, variables: false },
   genAI: { inputs: false, outputs: false },
   /**
-   * Added by `@sentry/core@11.10.0`, which is exactly what this object's `Required<…>` exists to
+   * Added by `@sentry/core@11.10.0`, which is exactly what this object's exhaustive type exists to
    * catch — the bump that introduced it failed `typecheck` here rather than silently collecting.
    * It records MCP tool-call ARGUMENTS and tool RESULTS, defaults to `{ inputs: true, outputs: true }`,
    * and is gated separately from `genAI` even though it lands on `gen_ai.*` attributes.
