@@ -596,7 +596,11 @@ flowchart LR
       {day}" once the day has passed. Where the day is before today (a missed workout moved back),
       the lines say "was moved back to yesterday" or "… to Thu, Nov 12" and "is no longer planned
       for …", as the day page's: the caller compares the ISO days and passes `past`, since a said
-      date cannot tell a past day from a coming one. After a move home the
+      date cannot tell a past day from a coming one. The sheet offers today and later only, so
+      Move back reaches a past day when midnight passes, or when the page was stale about where the
+      workout was. A Move
+      back refused because the day holds the workout already says "another", since only a different
+      occurrence is refused that way. After a move home the
       button reads `moveToLabel`: the line's own "today"/"tomorrow"/"yesterday", else the date's weekday,
       always the start of its accessible name (WCAG 2.5.3). Its day is a receipt's `fromDay`, at
       most `MOVE_AHEAD_DAYS` ahead, so the weekday is never today's (a guard takes the date if that
