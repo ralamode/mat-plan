@@ -8,8 +8,8 @@ const ENTER_WEIGH_IN = 'Enter the weigh-in, then ✓.';
 
 /**
  * **The weigh-in's lines on the day page** (BETA1-G1 chunk 0 PR 9, P36, P37; spec L12 Simple, L13):
- * the change since the last weigh-in, the note that asks before a far weight is saved, and the ✓'s
- * announcement that names the weight and joins the change line to it (A-05). Lane L's
+ * the change since the last weigh-in, the note that asks before a far weight is saved, and the
+ * announcement (a ✓'s or a Change's) that names the weight and joins the change to it (A-05). Lane L's
  * module. G1b's named weigh-ins (Before practice, After practice, Before bed) are here too, ahead of
  * the screen that shows them (chunk 9 W0, D1). The section's other words stay in `BODYWEIGHT_COPY`
  * (`lib/constants.ts`).
@@ -31,6 +31,13 @@ export const WEIGH_IN_COPY = {
   since: (day: string, diff: string, change: string) => `Since ${day}: ${diff} (${change})`,
   /** The last weigh-in was in the other unit: shown as logged, never converted. */
   sinceOther: (day: string, value: string) => `${day}: ${value} (another unit)`,
+  /**
+   * The two lines above as the announcement says them, heard and never seen: the day spelled out
+   * (`saidWhen`) and the difference once, in words. "Since Tuesday: 0.4 lb less".
+   */
+  saidSince: (day: string, change: string) => `Since ${day}: ${change}`,
+  /** Named as a weigh-in, so the earlier weight is not heard as a second one just logged. */
+  saidOther: (day: string, value: string) => `Weigh-in on ${day}: ${value}, another unit`,
   /** `n` carries its unit: "0.4 lb more". */
   more: (n: string) => `${n} more`,
   less: (n: string) => `${n} less`,
@@ -40,15 +47,15 @@ export const WEIGH_IN_COPY = {
   /**
    * The ✓'s announcement for a new weigh-in, with the weight, so a typo is heard: "Bodyweight logged:
    * 70.5 lb". The prototype's `bw.logged` shape with the app's subject, "Bodyweight", where the
-   * prototype says "Weigh-in". A named weigh-in uses `loggedAs`. A change already names its value
-   * (`BODYWEIGHT_COPY.announcedChanged`).
+   * prototype says "Weigh-in". A named weigh-in uses `loggedAs`. A Change says
+   * `BODYWEIGHT_COPY.announcedChanged`, which already names its value.
    */
   logged: (value: string) => `${BODYWEIGHT_COPY.announcedLogged}: ${value}`,
   /** The same for any weigh-in: "Before practice weigh-in logged: 70.5 lb". `what` is a `slotWhat`. */
   loggedAs: (what: string, value: string) => `${what} logged: ${value}`,
   /**
-   * A-05: the ✓'s announcement, then each change line, as the prototype's `bw.announce` joins them:
-   * "Bodyweight logged: 70.5 lb. Since Tue: −0.4 lb (0.4 lb less)". An empty line is dropped; with
+   * A-05: what a ✓ or a Change announces, then each change line, as the prototype's `bw.announce`
+   * joins them: "Bodyweight logged: 70.5 lb. Since Tuesday: 0.4 lb less". An empty line is dropped; with
    * none, `done` alone. The app adds one rule: a `done` that already ends in "." gets no second one.
    */
   announce: (done: string, lines: readonly (string | null | undefined)[]) => {

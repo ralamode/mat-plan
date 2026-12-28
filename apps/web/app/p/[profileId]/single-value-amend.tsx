@@ -33,7 +33,8 @@ export type AmendAsk = {
   /** The text changed, or the editor closed: the question and its answer are forgotten. */
   clear: () => void;
   /**
-   * A save's result came back: the question hides (its answer may be kept for a retry). Called
+   * A save's result came back. The row decides what that does to its question: hide it, or keep it
+   * while the editor holds for the saved value (the weigh-in's, `bodyweight-amend.tsx`). Called
    * after an `await`, from the render that sent the save, so it must be stable and only set state.
    */
   settled: () => void;
@@ -55,7 +56,7 @@ export type AmendAsk = {
  * A day before yesterday is read-only (`dayPageFlags`), so the section does not pass this control
  * there, and both actions refuse it too: they bound the write by the row's own day.
  *
- * ## The editor drops beneath the value, and its line never wraps
+ * ## The editor drops beneath the value, and its line wraps only at `narrow:`
  *
  * At 360px the row has ~294px usable, and an editor beside the value would WRAP, not overflow, so the
  * number being corrected would land in a narrow box in the gutter, and neither CI gate can see that.
@@ -94,11 +95,15 @@ export type AmendAsk = {
  * ## A blank ✓ clears, and the hint says so before it is tapped
  *
  * The ✓ looks the same whether it saves or clears (maintainer, 2026-11-16: no red Clear, no trash);
- * the line under the field always says a blank clears, and the ✓'s NAME follows the same predicate
+ * the line under the field says a blank clears, and the ✓'s NAME follows the same predicate
  * as the clear (`clears`): `Clear weight` while it would clear. `isBlankEntry` is the one
  * predicate the name, the report and the server share. An archived athlete (`canClear` false) keeps
  * the save name and no hint, and a blank is refused: their page has no empty field to re-enter a
  * cleared value into.
+ *
+ * The hint gives way while a row's question stands (`ask`, below): clearing is not one of its answers,
+ * and at 320px with 200% text the hint pushed the number asked about off the top of the screen.
+ * Emptying the field ends the question, so the hint is back before a blank ✓ can clear.
  *
  * ## Escape cancels, from anywhere in the editor, but never mid-save
  *
@@ -122,11 +127,11 @@ export type AmendAsk = {
  *
  * ## A row may ask before a save is sent (`ask`, BETA1-G1 3a R7)
  *
- * Optional, and absent on every row today. A ✓ that would save asks `ask.holds` first; a clear is
+ * Optional: the weigh-in's Change asks, practice's does not. A ✓ that would save asks `ask.holds` first; a clear is
  * never asked. A held ✓ sends nothing, sets the last refusal aside and shows `ask.render`'s question
  * under the field, which it then describes, and only while the field still holds the text it was
- * asked about (a revalidated value hides it). Typing, opening, ✕ and Escape forget the question; a
- * save's result hides it. While a save is in flight or held, a submit sends nothing more. The
+ * asked about (a revalidated value hides it). Typing, opening, ✕ and Escape forget the question; on
+ * a save's result the row decides (`settled`). While a save is in flight or held, a submit sends nothing more. The
  * question's rules (what it asks, its grace, its buttons) are the row's, never this editor's.
  */
 export function SingleValueAmend({
@@ -139,6 +144,7 @@ export function SingleValueAmend({
   hiddenFields,
   submit,
   ask,
+  announceChanged,
   describedBy: changeDescribedBy,
 }: {
   logged: { entryId: string; value: number; unit: Unit };
@@ -155,6 +161,12 @@ export function SingleValueAmend({
   submit: (formData: FormData) => Promise<AmendOutcome>;
   /** Asks before a save is sent (R7); absent, every ✓ is sent as before. */
   ask?: AmendAsk;
+  /**
+   * What a save that changed the value announces, given the shared "changed to" line and the number
+   * saved: a row adds to the line here (the weigh-in's difference since the one before). Absent, the
+   * shared line alone. Called after an `await`, so it must only build text.
+   */
+  announceChanged?: (done: string, saved: number) => string;
   /**
    * Ids of lines that describe the closed Change button (BETA1-G1 3a, R7b: the weigh-in's change
    * since last time, L12). Absent, Change has no `aria-describedby`, as before.
@@ -196,10 +208,10 @@ export function SingleValueAmend({
           // `logged.value` here is the row's value when the save was sent (this closure's render).
           if (saved === null || saved === logged.value) setEditing(false);
           else setHoldingFrom(logged.value);
+          const done = copy.announcedChanged(formatValueUnit(saved ?? logged.value, logged.unit));
+          const changed = saved !== null && saved !== logged.value;
           live.report({
-            message: copy.announcedChanged(
-              formatValueUnit(parse(String(submitted)) ?? logged.value, logged.unit),
-            ),
+            message: changed && announceChanged ? announceChanged(done, saved) : done,
             tone: 'sr',
             focus: ['change'],
           });
@@ -306,10 +318,12 @@ export function SingleValueAmend({
         })
       : null;
   const asking = question !== null && question !== undefined && question !== false;
+  /** One predicate for the hint and for the id that points at it. */
+  const showHint = canClear && !asking;
   const describedBy =
     // A kept "already logged" alert (the only one that survives Change opening) names the number
     // that was not saved, so the field this editor focuses is described by it too.
-    [canClear ? ids.hint : null, valueErr ? ids.error : null, asking ? ids.ask : null, live.alertId]
+    [showHint ? ids.hint : null, valueErr ? ids.error : null, asking ? ids.ask : null, live.alertId]
       .filter(Boolean)
       .join(' ') || undefined;
 
@@ -433,7 +447,7 @@ export function SingleValueAmend({
         />
       </div>
 
-      {canClear ? (
+      {showHint ? (
         // On a plain surface: the row drops its tint while this editor is open (LOGGED_ROW_CLASS).
         <p id={ids.hint} className="text-muted-foreground text-sm">
           {copy.clearHint}

@@ -2,10 +2,12 @@ import { QUANTITY_DECIMALS, type Unit } from '@mat-plan/shared';
 
 import { WEIGH_IN_COPY } from '@/components/day/weigh-in-copy';
 import { formatValueUnit } from '@/lib/entries/format-value-unit';
-import { sinceWhen } from '@/lib/entries/last-time';
+import { saidWhen, sinceWhen } from '@/lib/entries/last-time';
 
 /** A weigh-in as the line needs it: its number and unit, as logged. */
 type Weight = { value: number; unit: Unit };
+/** The weigh-in before, and its day (`YYYY-MM-DD`). */
+type PriorWeight = Weight & { day: string };
 
 /**
  * **A logged weigh-in's change since the one before it** (BETA1-G1 3a, L2-1; spec L12 Simple; the
@@ -21,31 +23,54 @@ type Weight = { value: number; unit: Unit };
  * 🔴 **L17: a plain difference, for every profile** (`weigh-in-copy.ts`). The only figures are the
  * difference, twice (signed, then in words); no rate, goal or amount left.
  *
- * Neither server nor client: the logged row renders it on the server, and the ✓'s announcement
- * (A-05, `bodyweight-form.tsx`) builds the same line in the browser from the same read of the
- * weigh-in before, so the two agree unless another phone changes that weigh-in in between.
+ * Rendered on the server, on the logged row. `announceWeighIn` is its spoken twin.
  */
-export function weighInChange(
-  weight: Weight,
-  prior: (Weight & { day: string }) | null,
-  day: string,
-): string {
+export function weighInChange(weight: Weight, prior: PriorWeight | null, day: string): string {
   if (!prior) return WEIGH_IN_COPY.first;
   const when = sinceWhen(day, prior.day);
-  if (prior.unit !== weight.unit) {
-    return WEIGH_IN_COPY.sinceOther(when, formatValueUnit(prior.value, prior.unit));
-  }
+  const diff = difference(weight, prior);
+  if (!diff) return WEIGH_IN_COPY.sinceOther(when, formatValueUnit(prior.value, prior.unit));
+  return WEIGH_IN_COPY.since(when, diff.signed, diff.words);
+}
+
+/**
+ * **What a saved weigh-in announces** (A-05): `done` ("Bodyweight logged: 72 lb", "Bodyweight changed
+ * to 72 lb"), then its change since the weigh-in before: "Since Wednesday: 1.5 lb more". The one
+ * builder for a first log's ✓ and for Change. It is heard and never seen, so the day is spelled out
+ * and the difference is said once, in words; the row's line keeps both the sign and the words.
+ *
+ * The browser builds it from the page's own read of the weigh-in before, the one the row's line uses,
+ * so the two agree unless another phone changes that weigh-in in between. `prior` is `null` only for
+ * a real none, as in `weighInChange`.
+ */
+export function announceWeighIn(
+  done: string,
+  weight: Weight,
+  prior: PriorWeight | null,
+  day: string,
+): string {
+  if (!prior) return WEIGH_IN_COPY.announce(done, [WEIGH_IN_COPY.first]);
+  const when = saidWhen(day, prior.day);
+  const diff = difference(weight, prior);
+  return WEIGH_IN_COPY.announce(done, [
+    diff
+      ? WEIGH_IN_COPY.saidSince(when, diff.words)
+      : WEIGH_IN_COPY.saidOther(when, formatValueUnit(prior.value, prior.unit)),
+  ]);
+}
+
+/**
+ * The difference both lines give, signed and in words, decided once so what is heard can never differ
+ * from what is shown. `null` for another unit: nothing is converted or subtracted.
+ */
+function difference(weight: Weight, prior: Weight): { signed: string; words: string } | null {
+  if (prior.unit !== weight.unit) return null;
   const diff = tenthsBetween(weight.value, prior.value);
   const amount = formatValueUnit(Math.abs(diff), weight.unit);
   // The prototype's `signed`: a true minus sign, and no sign on zero.
-  const sign = diff > 0 ? '+' : diff < 0 ? '−' : '';
-  const words =
-    diff > 0
-      ? WEIGH_IN_COPY.more(amount)
-      : diff < 0
-        ? WEIGH_IN_COPY.less(amount)
-        : WEIGH_IN_COPY.same;
-  return WEIGH_IN_COPY.since(when, `${sign}${amount}`, words);
+  if (diff > 0) return { signed: `+${amount}`, words: WEIGH_IN_COPY.more(amount) };
+  if (diff < 0) return { signed: `−${amount}`, words: WEIGH_IN_COPY.less(amount) };
+  return { signed: amount, words: WEIGH_IN_COPY.same };
 }
 
 /** A stored weight's places (`numeric(8,3)`), so a weight times this is a whole number. */

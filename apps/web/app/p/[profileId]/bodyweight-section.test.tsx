@@ -42,6 +42,7 @@ import { openFolded } from '@/components/day/day-test-utils';
 import { WEIGH_IN_COPY } from '@/components/day/weigh-in-copy';
 
 import { editBodyweightAction, logBodyweightAction } from './actions';
+import { announceWeighIn } from './bodyweight-change';
 import { BodyweightSection } from './bodyweight-section';
 
 // COMPONENT TIER (RTL/jsdom). V1-24 PR 1a, and the prototype's row since 3b-bw (plan W1–W6). Every
@@ -868,7 +869,7 @@ describe('BodyweightSection — the change since the weigh-in before (BETA1-G1 3
     expect(folded.textContent).not.toContain(WEIGH_IN_COPY.first);
   });
 
-  it('the ✓ announces the weight and the same line the logged row then shows (A-05)', async () => {
+  it('the ✓ announces the weight and the difference the logged row then shows, once and in words (A-05)', async () => {
     const { rerender } = render(section({ last: PRIOR }));
     fireEvent.change(field(), { target: { value: '70.9' } });
     await act(async () => {
@@ -877,7 +878,7 @@ describe('BodyweightSection — the change since the weigh-in before (BETA1-G1 3
     rerender(section({ logged: [weight(70.9)], prior: prior() }));
     const line = changeLine()!.textContent!;
     expect(line).toBe(WEIGH_IN_COPY.since('Tue', '+0.4 lb', WEIGH_IN_COPY.more('0.4 lb')));
-    expect(statusText()).toBe(WEIGH_IN_COPY.announce(WEIGH_IN_COPY.logged('70.9 lb'), [line]));
+    expect(statusText()).toBe('Bodyweight logged: 70.9 lb. Since Tuesday: 0.4 lb more');
   });
 
   it('typed in kg against an lb weigh-in, the ✓ says "another unit" too', async () => {
@@ -891,9 +892,50 @@ describe('BodyweightSection — the change since the weigh-in before (BETA1-G1 3
     });
     expect(statusText()).toBe(
       WEIGH_IN_COPY.announce(WEIGH_IN_COPY.logged('32 kg'), [
-        WEIGH_IN_COPY.sinceOther('Tue', '70.5 lb'),
+        WEIGH_IN_COPY.saidOther('Tuesday', '70.5 lb'),
       ]),
     );
+  });
+
+  describe('a Change', () => {
+    /** Change the logged 70.9 to `to`, and let the saved value arrive. */
+    const changeTo = async (to: number, before?: ReturnType<typeof prior>) => {
+      const { rerender } = render(section({ logged: [weight(70.9, 'entry-a')], prior: before }));
+      openFolded();
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: changeLabel(BODYWEIGHT_COPY.changeSubject, shown(weight(70.9))),
+        }),
+      );
+      fireEvent.change(screen.getByLabelText(AMEND_COPY.valueLabel('lb')), {
+        target: { value: String(to) },
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel }));
+      });
+      rerender(section({ logged: [weight(to, 'entry-a')], prior: before }));
+    };
+
+    it('announces the new weight and its difference, as the ✓ does', async () => {
+      await changeTo(70.1, prior());
+      expect(statusText()).toBe('Bodyweight changed to 70.1 lb. Since Tuesday: 0.4 lb less');
+      expect(changeLine()?.textContent).toBe('Since Tue: \u22120.4 lb (0.4 lb less)');
+    });
+
+    it('against another unit, names the earlier weigh-in and subtracts nothing', async () => {
+      await changeTo(70.1, prior({ value: 32, unit: 'kg', day: PRIOR.day }));
+      expect(statusText()).toBe(
+        'Bodyweight changed to 70.1 lb. Weigh-in on Tuesday: 32 kg, another unit',
+      );
+    });
+
+    it('says only the new weight with none before, or when it was not read', async () => {
+      for (const before of [prior(null), undefined]) {
+        await changeTo(70.1, before);
+        expect(statusText()).toBe(BODYWEIGHT_COPY.announcedChanged('70.1 lb'));
+        cleanup();
+      }
+    });
   });
 
   it('a stored ✓ on text the field cannot read says only "Bodyweight logged", no number or line', async () => {
@@ -974,7 +1016,7 @@ describe('BodyweightSection — Change, Save and Clear (plan W5, W6)', () => {
     expect(screen.getByText(shown(W), { exact: false })).toBeTruthy();
   });
 
-  it('the hint is always there, and the ✓ is named Clear while the field is empty', () => {
+  it('the hint is there on opening, and the ✓ is named Clear while the field is empty', () => {
     render(section({ logged: [W] }));
     open();
     const hint = screen.getByText(BODYWEIGHT_COPY.clearHint);
@@ -1296,6 +1338,26 @@ describe('BodyweightSection — the far weigh-in note on Change (BETA1-G1 3a L2-
     expect(fix!.getAttribute('type')).toBe('button');
   });
 
+  it('takes the place of the clear hint while it stands, and gives it back', async () => {
+    render(changed());
+    open();
+    const hint = () => screen.queryByText(BODYWEIGHT_COPY.clearHint);
+    const describedIds = () => amendInput()!.getAttribute('aria-describedby')!.split(' ');
+    const hintId = hint()!.id;
+    await tick(FAR.typed);
+    expect(note()).not.toBeNull();
+    expect(hint()).toBeNull();
+    expect(describedIds()).not.toContain(hintId);
+    // Fix ends the question; so does emptying the field, before a blank ✓ could clear.
+    fireEvent.click(fixButton());
+    expect(describedIds()).toContain(hint()!.id);
+    now += SURE_GRACE_MS;
+    await tick(FAR.typed);
+    expect(hint()).toBeNull();
+    fireEvent.change(amendInput()!, { target: { value: '' } });
+    expect(hint()).not.toBeNull();
+  });
+
   it('never suggests the other unit: Change has no unit picker to switch', async () => {
     render(changed());
     open();
@@ -1348,7 +1410,9 @@ describe('BodyweightSection — the far weigh-in note on Change (BETA1-G1 3a L2-
     rerender(changed(after));
     expect(note()).toBeNull();
     expect(amendInput()).toBeNull();
-    expect(statusText()).toBe(BODYWEIGHT_COPY.announcedChanged(shown(after)));
+    expect(statusText()).toBe(
+      announceWeighIn(BODYWEIGHT_COPY.announcedChanged(shown(after)), after, PRIOR, DAY),
+    );
     expect(document.activeElement).toBe(changeButton(after));
   });
 

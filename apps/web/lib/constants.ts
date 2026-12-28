@@ -807,8 +807,8 @@ export const LOGGED_SR_LABEL = 'Logged';
  * - `saveLabel` / `clearLabel` / `cancelLabel`: the inline ✓'s name (`Save weight`, or `Clear
  *   weight` while an empty ✓ would clear: plan W5; the icon-only pair, 2026-11-16) and the ✕'s. The
  *   ✓ looks the same either way; the hint says a blank clears.
- * - `clearHint`: always under the open editor, so a blank ✓ is never a surprise. "Clear", not
- *   "remove": the row is hidden, not erased, until `PRIV-3` (delete-and-restore.md's trap).
+ * - `clearHint`: under the open editor, except while it asks about a far weight, so a blank ✓ is
+ *   never a surprise. "Clear", not "remove": the row is hidden, not erased, until `PRIV-3` (delete-and-restore.md's trap).
  * - `blankSave`: an archived athlete's empty ✓, refused (there is no field to re-enter into). It names
  *   the ✓, so it renders through `TickedCopy` and a screen reader hears the ✓'s name.
  * - `announced*`: what the live region says (plan W6); a clear's line is SHOWN as well, because it
