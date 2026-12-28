@@ -1004,7 +1004,9 @@ describe('AddAthleteForm — while an answer is on its way', () => {
     const add = screen.getByRole('button', { name: ATHLETE_FORM_COPY.add });
     expect(add.getAttribute('aria-describedby')).toBe(region().id);
     // A second one: `addAnswered` asserts the line goes while pending, so it is read again.
-    await addAnswered(nameRefused);
+    // A new object, as every real answer is: the same one would only show the first line again.
+    type(' ');
+    await addAnswered({ ...nameRefused }, () => type('Ada'));
     expect(region().textContent).toBe(ATHLETE_FORM_COPY.notAddedTapAgain);
   });
 

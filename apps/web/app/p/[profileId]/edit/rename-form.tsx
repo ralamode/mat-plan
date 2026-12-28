@@ -149,8 +149,8 @@ export function RenameForm({
    *
    * ⚠️ **Only once the page has loaded.** Before that each answer mounts this form afresh, so the next
    * refusal drops this one and brings the plain Save back. After a field error that Save carries the
-   * `seenName` last submitted: `''` after Enter, so it is refused again, or the stored name after Save
-   * anyway, the deliberate tap. After a page-level refusal the field starts from the stored name too.
+   * `seenName` last submitted: `''` after Enter, which can never overwrite, or the stored name after
+   * Save anyway, the deliberate tap. After a page-level refusal the field starts from the stored name too.
    */
   const [stale, setStale] = useState<{ current: string } | null>(() => state.stale ?? null);
   const [answered, setAnswered] = useState(state);
