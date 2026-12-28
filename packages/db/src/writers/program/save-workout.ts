@@ -78,14 +78,24 @@ function itemFitsItsType(item: WorkoutDraftItem): boolean {
 }
 
 /**
- * An item with each quantity as its `numeric(8,3)` column will hold it, so the weight that is checked
- * is the weight that is stored: 59.9999 is asked about, and saved, as 60. The editor cannot send a
- * fourth decimal; a hand-made request can.
+ * `value` rounded as a `numeric(8,3)` column rounds it: on its decimal digits, a half going up.
+ * `toFixed` rounds the binary value instead, and makes 59.9995 into 59.999 where Postgres stores 60.
+ */
+function roundedAsColumn(value: number): number {
+  const [digits, exponent = '0'] = String(value).split('e');
+  const shifted = Number(`${digits}e${Number(exponent) + QUANTITY_DECIMALS}`);
+  return Math.round(shifted) / 10 ** QUANTITY_DECIMALS;
+}
+
+/**
+ * An item with each quantity as its column will hold it, so the weight that is checked is the weight
+ * that is stored: 59.9995 is asked about, and saved, as 60. The editor cannot send a fourth decimal;
+ * a hand-made request can.
  */
 const asStored = (item: WorkoutDraftItem): WorkoutDraftItem => ({
   ...item,
   quantities: item.quantities.map((q) =>
-    q.value === null ? q : { ...q, value: Number(q.value.toFixed(QUANTITY_DECIMALS)) },
+    q.value === null ? q : { ...q, value: roundedAsColumn(q.value) },
   ),
 });
 

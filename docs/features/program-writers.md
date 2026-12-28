@@ -532,7 +532,7 @@ flowchart TD
     - **`today` is the action's** (`getActiveLocalDay`), handed down by the DAL. `saveWorkout` without
       it cannot ask, which is the seeds' form; `keptWeights` without a day throws.
     - The answer names athletes and what they lifted: no log, no error report.
-    - `db:verify`: `verifySaveAsksAboutFarWeights`. Mutations 1140 to 1149.
+    - `db:verify`: `verifySaveAsksAboutFarWeights`. Mutations 1140 to 1150.
 
 ## Changing it
 

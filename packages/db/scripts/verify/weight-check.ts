@@ -363,12 +363,12 @@ export async function verifySaveAsksAboutFarWeights({
       'R19 (b): the heaviest set of the latest day',
     );
 
-    // ── The number checked is the number stored: 59.9999 is kept as 60, twice 30 ──
-    const [rounded] = await asks('a fourth decimal', rowing(59.9999));
+    // ── The number checked is the number stored: 59.9995 is kept as 60, twice 30 ──
+    const [rounded] = await asks('a fourth decimal', rowing(59.9995));
     assert.equal(rounded!.value, 60, 'R19 (b): the question shows the number that is stored');
     const roundedId = await saves('a fourth decimal, kept', {
-      ...rowing(59.9999),
-      items: [{ ...card(row, 59.9999), prescriptionClientId: rounded!.prescriptionClientId }],
+      ...rowing(59.9995),
+      items: [{ ...card(row, 59.9995), prescriptionClientId: rounded!.prescriptionClientId }],
       keptWeights: [keptWeight(rounded!)],
     });
     const readBack = await readWorkoutDraft(exec, A_SCOPE, {

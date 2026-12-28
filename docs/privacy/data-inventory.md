@@ -752,12 +752,14 @@ only way a notice about minors' health data is worth anything.
 > scope-miss report now checks every id the week names (the 50-id cap is gone); Sentry still
 > receives at most one public id per refused request. No new column, processor or export.
 >
-> **§1 / §7 re-read 2026-12-28 for chunk 9 R19 (b)**: saving a workout now reads the last weight each
-> athlete on the program logged for the exercises being changed, and names those far below the new
-> weight, with that weight and its day, to the member saving. Any member can already open those
-> athletes' day pages. An archived athlete, one taken off the program and another household's are
-> never read for it. The answer goes to the screen only: no log, no error report. Nothing new is
-> stored. What the member kept is sent with the next save and not stored.
+> **§1 / §4 / §7 re-read 2026-12-28 for chunk 9 R19 (b)**: saving a workout now reads the last weight
+> each athlete on the program, now or starting later, logged for the exercises being changed. When a
+> new weight is far above one of them, the answer to the member saving names that athlete with the
+> weight and its day, and names, without a weight, those with nothing to compare. Any member can
+> already open those athletes' day pages, so the notice is unchanged. An archived athlete, one whose
+> last day on the program has passed (by the member's own time zone) and another household's are never
+> read for it. The answer goes to the screen only: no log, no error report. Nothing new is stored.
+> What the member kept is sent with the next save and not stored.
 >
 > **§1 / §4 re-read 2026-11-20 for FAM-1 step 15c PR 3**: the athlete's day page passes
 > `reorderProgramsAction`, so any signed-in member can change the order an athlete's programs show
@@ -1174,6 +1176,10 @@ only when it was not started, so the list also says what was missed. The day pag
 for its athlete, with what was moved onto or off the day. Both are sent to the browser before Move day
 opens (2w6), so no screen shows them yet. Same audience: any member can already open that athlete's day
 page. `moved_by` is never selected, and an archived athlete's list is empty.
+
+**Added at chunk 9 R19 (b) (2026-12-28): the workout editor's question about a far weight.** The
+member saving sees the athletes on the program whose last weight for that exercise is far below the
+new one, with that weight and its day, and the names of those with nothing to compare.
 
 **Added at FAM-1 15 PR 3 (2026-11-19): Home's athlete tiles.** Each live athlete's tile names the
 programs they are on, with the day one that has not begun starts and "last day today" for one taken
