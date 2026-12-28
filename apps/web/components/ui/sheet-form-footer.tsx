@@ -10,7 +10,8 @@ import { cn } from '@/lib/utils';
 /**
  * How long the same message must stand after a submit before it is said again. Long enough to follow
  * the focus move most refusals make (a screen reader can drop a message set beside one), and longer
- * than a held Enter's repeat, so a held key says it once, on release.
+ * than the gap between a held Enter's repeats, so a held key is not a stream: it is said again before
+ * the first repeat, then once on release.
  */
 export const REPEAT_MESSAGE_MS = 150;
 

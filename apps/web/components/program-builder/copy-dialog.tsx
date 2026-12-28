@@ -394,9 +394,9 @@ export function CopyWorkout({
             onChange={(next) => {
               setName(next);
               setNameError(null);
-              // Said before this edit, so it no longer answers the next Copy.
-              setMessage('');
-              setToRefused(false);
+              // Said before this edit, so it no longer answers the next Copy. A full program stays
+              // said: neither this nor the label makes room in it.
+              if (!toRefused) setMessage('');
               changed();
             }}
             error={nameError}
@@ -438,8 +438,7 @@ export function CopyWorkout({
             onLabel={(next) => {
               setLabel(next);
               setLabelError(null);
-              setMessage('');
-              setToRefused(false);
+              if (!toRefused) setMessage('');
               changed();
             }}
             error={labelError}

@@ -65,7 +65,7 @@ describe('SheetFormFooter: the same message again', () => {
     expect(said()).not.toBe(second);
   });
 
-  it('a held Enter says it once, after the last submit', () => {
+  it('a run of quick submits (a held Enter repeating) says it once, after the last', () => {
     render(screenWith('Choose a day'));
     const first = said();
     for (let i = 0; i < 5; i++) {
