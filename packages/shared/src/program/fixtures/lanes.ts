@@ -88,6 +88,13 @@ export const LANE_BLOCKS = {
   'tech-debt': { mutations: [[670, 679]] },
   'tech-debt-2': { mutations: [[680, 689]] },
   'tech-debt-3': { mutations: [[690, 699]] },
+  /** The operator Admit screen's admit core (`docs/plans/beta1-admit-screen.md`, PR 1). */
+  'feat-admit-core': {
+    mutations: [
+      // 1090–1099: board, 2026-12-27
+      [1090, 1099],
+    ],
+  },
   /** GROUP-1 (renaming a group). 1100–1109: board, 2026-12-27. */
   'feat-group-name': { mutations: [[1100, 1109]] },
 } as const satisfies Record<string, LaneBlock>;
