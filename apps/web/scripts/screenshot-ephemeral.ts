@@ -52,6 +52,7 @@ import {
   THEME_COPY,
   E2E_HOUSEHOLD_ATHLETES,
   HOUSEHOLD_FULL,
+  RESTORING_LABEL,
 } from '../lib/constants';
 import { isIanaTimeZone, localDayIso, weekdayName } from '../lib/date';
 import {
@@ -65,6 +66,7 @@ import {
   dayLineText,
   AMEND_WEIGHT_FIELD,
 } from '../e2e/steps';
+import { holdNavigation, setDoubleText } from '../e2e/contexts';
 import { RENAME_COPY } from '../app/settings/movements/rename-copy';
 import { captureScreenshot, routeSlug } from './capture';
 import { DAY_COPY, EXTRA_COPY, PROGRAM_COPY } from '../components/day/day-copy';
@@ -75,6 +77,8 @@ import {
   EDITOR_COPY,
   PUT_ON_COPY,
   ITEM_PICKER_COPY,
+  removeFromLabel,
+  undoLabel,
   WEIGHTS_CHECK_COPY,
 } from '../components/program-builder/builder-text';
 import {
@@ -490,6 +494,8 @@ const STATES = {
   'put-on-days-refused': null,
   // Beta 1 chunk 9 P9 — the same route: Start, answered with the weights to check.
   'put-on-weights': null,
+  // The week with a workout just removed, at 200% text: Undo under its name (see INTERACTIONS).
+  'week-removed-large-text': null,
   // Beta 1 P2 — the Move day sheet, on the preview route (its fake carries moveWorkout): the first
   // athlete's, one workout and a day picked (see INTERACTIONS).
   'move-day': null,
@@ -505,6 +511,9 @@ const STATES = {
   // after taps on today's page, so the capture logs a practice and drives them (see INTERACTIONS).
   'clear-day-dialog': null,
   'clear-day-banner': null,
+  // The same dialog before the word is typed (its button grey), and Restore all while it is sent.
+  'clear-day-unarmed': null,
+  'clear-day-restoring': null,
   // PROF-1 a-1d — the duplicate-name WARNING, which no route renders: it exists only after a submit
   // that the server answers with a match. Three states, because the callout is three different
   // screens and the copy differs in each.
@@ -527,6 +536,10 @@ const STATES = {
   'unhydrated-duplicate': null,
   'unhydrated-restored': seedArchivedAthlete,
   'unhydrated-restore-failed': seedArchivedAthlete,
+  // The add form's two in-flight states: a mistake corrected before its refusal arrived, and a Restore
+  // still being sent (see INTERACTIONS).
+  'add-corrected-in-flight': null,
+  'restore-in-flight': seedArchivedAthlete,
   // The setup screen after a save that failed: the message below Create (see INTERACTIONS).
   'setup-save-failed': null,
   // The same failure met while typing the name: the line under the field (see INTERACTIONS).
@@ -910,6 +923,17 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await dialog.getByRole('button', { name: new RegExp(`^${PUT_ON_COPY.start} 1 on `) }).click();
     await page.getByRole('dialog', { name: WEIGHTS_CHECK_COPY.title }).waitFor();
   },
+  /** From `/design/program?screen=program&fixture=athlete-weekdays`: 200% text, then a removal. */
+  'week-removed-large-text': async (page) => {
+    await setDoubleText(page);
+    await page
+      .getByRole('button', { name: removeFromLabel('Conditioning', 6), exact: true })
+      .click();
+    await page
+      .getByRole('button', { name: undoLabel('Conditioning', 6), exact: true })
+      .scrollIntoViewIfNeeded();
+    await settleAnimations(page);
+  },
   /** Beta 1 P2 — from `/design/program?screen=program&fixture=occurrences-two-programs`: open, pick. */
   'move-day': async (page) => {
     await page
@@ -974,6 +998,30 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     // By id, not label: each width revisits the same day, so from the second capture an earlier clear
     // is there too and the button truthfully reads "Restore 1 entry" rather than "Restore all".
     await page.locator(`#${RESTORE_ALL_ID}`).waitFor();
+  },
+  /** Clear this day's dialog as it opens: no word typed, so its button is grey. */
+  'clear-day-unarmed': async (page) => {
+    await logPractice(page);
+    await page.getByRole('button', { name: CLEAR_DAY_COPY.trigger, exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: CLEAR_DAY_COPY.action }).waitFor();
+  },
+  /** The banner's Restore all, its request held and never sent, so it still says "Restoring…". */
+  'clear-day-restoring': async (page) => {
+    await logPractice(page);
+    await page.getByRole('button', { name: CLEAR_DAY_COPY.trigger, exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    await dialog.getByRole('textbox').fill(CLEAR_DAY_CONFIRM_WORD);
+    await dialog.getByRole('button', { name: CLEAR_DAY_COPY.action, exact: true }).click();
+    const restore = page.locator(`#${RESTORE_ALL_ID}`);
+    await restore.waitFor();
+    await page.route('**/*', (route) =>
+      route.request().method() === 'POST' && route.request().headers()['next-action']
+        ? undefined
+        : route.continue(),
+    );
+    await restore.click();
+    await restore.getByText(CLEAR_DAY_COPY.restoring, { exact: true }).waitFor();
   },
   /** FAM-1 7b-ii — the seeded program's "+ New workout", waiting for the editor's name field. */
   'workout-new': async (page) => {
@@ -1117,6 +1165,40 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
       .getByRole('button', { name: ATHLETE_FORM_COPY.restoreMatch(SEED_PROFILE_3_NAME) })
       .click();
     await page.getByText(ATHLETE_FORM_COPY.restoreFailedBeforeLoad).waitFor();
+  },
+  // Add with no kind chosen, its answer held until one is: every error is corrected by then.
+  'add-corrected-in-flight': async (page: Page) => {
+    let answer = () => {};
+    const corrected = new Promise<void>((resolve) => (answer = resolve));
+    await page.route(
+      (url) => url.pathname === ADD_ATHLETE_PATH,
+      async (route) => {
+        if (route.request().method() === 'POST') await corrected;
+        await route.continue();
+      },
+    );
+    await page
+      .getByRole('textbox', { name: ATHLETE_FORM_COPY.nameLabel, exact: true })
+      .fill('New Athlete');
+    await page.getByRole('button', { name: ATHLETE_FORM_COPY.add, exact: true }).click();
+    await page.getByRole('button', { name: ATHLETE_FORM_COPY.adding, exact: true }).waitFor();
+    await page
+      .getByRole('radio', { name: new RegExp(`^${PROFILE_KIND_LABELS[PROFILE_KIND.adult]}`) })
+      .check();
+    answer();
+    await page.getByText(ATHLETE_FORM_COPY.notAddedTapAgain).waitFor();
+  },
+  // Never answered, so nobody is restored and each width finds the athlete still archived.
+  'restore-in-flight': async (page: Page) => {
+    await warnOnDuplicate(SEED_PROFILE_3_NAME, PROFILE_KIND.kid)(page);
+    await page.route(
+      (url) => url.pathname === ADD_ATHLETE_PATH,
+      (route) => (route.request().method() === 'POST' ? undefined : route.continue()),
+    );
+    await page
+      .getByRole('button', { name: ATHLETE_FORM_COPY.restoreMatch(SEED_PROFILE_3_NAME) })
+      .click();
+    await page.getByRole('button', { name: RESTORING_LABEL, exact: true }).waitFor();
   },
   'bodyweight-closed': gotoDaysAgo(CLOSED_DAY_WITH_WEIGHT),
   // Retry-safe: the three widths share one database, and only the first finds the button.
@@ -1294,14 +1376,9 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     if (!(await switcher.isVisible())) return;
     const target = switcher.locator('a:not([aria-current])').first();
     const href = (await target.getAttribute('href'))!;
-    // Held, never answered: the navigation's own RSC request (not a prefetch), so the fallback stays.
-    await page.route('**/*', (route) => {
-      const req = route.request();
-      const h = req.headers();
-      return new URL(req.url()).pathname === href && h['rsc'] && !h['next-router-prefetch']
-        ? undefined
-        : route.continue();
-    });
+    // Held, never released: the capture is of the loading fallback, and the page closes held. No
+    // `await held`: it has no time limit, and the busy wait below fails after Playwright's default.
+    await holdNavigation(page, href);
     await target.click();
     await page.locator('main[aria-busy="true"]').waitFor();
     await switcher.locator(`a[aria-current="page"][href="${href}"]`).waitFor();
@@ -1311,14 +1388,9 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     if (!(await rail.isVisible())) return;
     const target = rail.locator('ul a:not([aria-current])').first();
     const href = (await target.getAttribute('href'))!;
-    // Held, never answered: the navigation's own RSC request (not a prefetch), so the fallback stays.
-    await page.route('**/*', (route) => {
-      const req = route.request();
-      const h = req.headers();
-      return new URL(req.url()).pathname === href && h['rsc'] && !h['next-router-prefetch']
-        ? undefined
-        : route.continue();
-    });
+    // Held, never released: the capture is of the loading fallback, and the page closes held. No
+    // `await held`: it has no time limit, and the busy wait below fails after Playwright's default.
+    await holdNavigation(page, href);
     await target.click();
     await page.locator('main[aria-busy="true"]').waitFor();
     await rail.locator(`a[aria-current="page"][href="${href}"]`).waitFor();

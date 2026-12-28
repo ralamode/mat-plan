@@ -133,10 +133,12 @@ for (const theme of ['light', 'dark'] as const) {
     await triggerButton(page).click();
     // Typed first: axe skips an inactive control, and the armed danger button is the one to check.
     await confirmField(page).fill(CLEAR_DAY_CONFIRM_WORD);
-    // 🔴 Wait for the button to finish arming. It fades from its inactive opacity (`transition-all`),
+    // 🔴 Wait for the button to finish arming. It fades from grey to red (`transition-all`),
     // and a scan mid-fade measures a blend of the label and the fill (4.15:1 here) that no one sees.
     await expect(clearButton(page)).not.toHaveAttribute('aria-disabled', 'true');
-    await expect(clearButton(page)).toHaveCSS('opacity', '1');
+    await clearButton(page).evaluate((el) =>
+      Promise.all(el.getAnimations().map((animation) => animation.finished)),
+    );
     await expectNoAxeViolations(page, `clear-day dialog, armed (${theme})`);
   });
 }

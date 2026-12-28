@@ -8,6 +8,12 @@ import {
   PROFILE_NAME_MAX,
   type ProfileKind,
 } from '@mat-plan/shared';
+import type { CheckProgramWeight } from '@mat-plan/shared';
+import { RESTORE_CHECK_WEIGHTS } from '@mat-plan/shared/program/fixtures/pending';
+import {
+  KEPT_WEIGHTS_FIELD,
+  keptWeightsFromForm,
+} from '@mat-plan/shared/program/kept-weights-form';
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { StrictMode, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -35,11 +41,13 @@ const arrived = await vi.hoisted(() => import('@/test/arrived-answer'));
 vi.mock('react', (importOriginal) => arrived.reactWithFirstAnswers(importOriginal));
 
 import { BUILDER_COPY } from '@/components/program-builder/builder-text';
+import { RESTORE_CHECK_COPY } from '@/components/weights-check/restore-check-text';
 import {
   athletePath,
   ATHLETE_FORM_COPY,
   HOUSEHOLD_FULL,
   RATE_LIMITED,
+  RESTORING_LABEL,
   SETTINGS_COPY,
   SETTINGS_PATH,
 } from '@/lib/constants';
@@ -726,6 +734,80 @@ describe('AddAthleteForm (PROF-1 a-1u)', () => {
     expect(restoreForm).not.toBe(screen.getByRole('group').closest('form'));
   });
 
+  it('Restore asks for the weight check: its first request sends the empty kept list', async () => {
+    await warnWith(duplicateState({ archived: true }));
+    const restore = screen.getByRole('button', { name: /Restore Ada/ });
+    const form = document.getElementById(restore.getAttribute('form')!) as HTMLFormElement;
+    expect(keptWeightsFromForm(new FormData(form).get(KEPT_WEIGHTS_FIELD))).toEqual([]);
+  });
+
+  /** Restore the archived match and have it answered with weights to check, for `who` (the match). */
+  const answeredWithWeights = async (state: ActionState, who = state.duplicate!.match) => {
+    await warnWith(state);
+    const checkWeights: CheckProgramWeight[] = RESTORE_CHECK_WEIGHTS.map((w) => ({
+      ...w,
+      athletes: w.athletes.map((a) => ({ ...a, name: who.name, profilePublicId: who.publicId })),
+    }));
+    vi.mocked(restoreAthleteAction).mockResolvedValue({ ok: false, error: null, checkWeights });
+    const restore = screen.getByRole('button', { name: /Restore Ada/ });
+    restore.focus();
+    await act(async () => {
+      fireEvent.submit(document.getElementById(restore.getAttribute('form')!) as HTMLFormElement);
+    });
+    vi.mocked(restoreAthleteAction).mockReset();
+  };
+
+  it('weights to check: the callout says they are still archived and takes focus; Restore is a link', async () => {
+    const state = duplicateState({ archived: true });
+    await answeredWithWeights(state);
+    const callout = screen.getByRole('group', { name: RESTORE_CHECK_COPY.stillArchived('Ada') });
+    expect(document.activeElement).toBe(callout);
+    expect(screen.queryByRole('button', { name: /Restore Ada/ })).toBeNull();
+    const link = within(callout).getByRole('link', {
+      name: RESTORE_CHECK_COPY.checkInSettings('Ada', SETTINGS_COPY.heading),
+    });
+    expect(link.getAttribute('href')).toBe(
+      `${SETTINGS_PATH}#athlete-${state.duplicate!.match.publicId}`,
+    );
+    expect(routerReplace).not.toHaveBeenCalled();
+  });
+
+  it('weights to check keep the warning’s other reasons: the full group', async () => {
+    const state = duplicateState({ archived: true });
+    await answeredWithWeights({ ...state, duplicate: { ...state.duplicate!, atCap: true } });
+    const callout = screen.getByRole('group', { name: /Ada is still archived/ });
+    expect(callout.textContent).toContain(HOUSEHOLD_FULL);
+    expect(within(callout).queryByRole('button')).toBeNull();
+  });
+
+  it('weights to check keep the warning’s other reasons: the other kind', async () => {
+    const state = duplicateState({ archived: true, kind: PROFILE_KIND.adult });
+    await answeredWithWeights(state);
+    expect(screen.getByRole('group', { name: /Ada is still archived/ }).textContent).toContain(
+      ATHLETE_FORM_COPY.duplicateArchivedOtherKind(
+        'Ada',
+        PROFILE_KIND_LABELS.adult,
+        PROFILE_KIND_LABELS.kid,
+      ),
+    );
+  });
+
+  it('weights to check, then restored elsewhere: a live match is not called archived', async () => {
+    await answeredWithWeights(duplicateState({ archived: true }));
+    vi.mocked(addAthleteAction).mockResolvedValue(duplicateState({ archived: false }));
+    await act(async () => {
+      fireEvent.submit(screen.getByRole('textbox').closest('form')!);
+    });
+    expect(screen.getByRole('link', { name: /Open Ada/ })).toBeTruthy();
+    expect(screen.queryByText(/still archived/)).toBeNull();
+  });
+
+  it('weights to check for somebody else leave this match its Restore button', async () => {
+    const state = duplicateState({ archived: true });
+    await answeredWithWeights(state, { ...state.duplicate!.match, publicId: 'p-other' });
+    expect(screen.getByRole('button', { name: /Restore Ada/ })).toBeTruthy();
+  });
+
   it('a successful Restore opens the athlete rather than adding a second', async () => {
     await warnWith(duplicateState({ archived: true }));
     vi.mocked(restoreAthleteAction).mockResolvedValue({
@@ -859,6 +941,161 @@ describe('AddAthleteForm (PROF-1 a-1u)', () => {
   });
 });
 
+/** An answer the test sends when it chooses, so it can act while the button says "Adding…". */
+function deferred<T>() {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
+
+describe('AddAthleteForm — a change made while an answer is on its way', () => {
+  const region = () => screen.getByRole('status');
+  const type = (value: string) => fireEvent.change(nameField(), { target: { value } });
+  const twin = (archived: boolean): ActionState => ({
+    ok: false,
+    error: null,
+    duplicate: {
+      match: { publicId: 'p-match', name: 'Ada', kind: PROFILE_KIND.kid, archived },
+      atCap: false,
+      folded: foldName('Ada'),
+    },
+  });
+  const kindRefused: ActionState = {
+    ok: false,
+    error: null,
+    fieldErrors: { kind: [CHOOSE_KIND_MESSAGE] },
+    typed: { name: 'Ada' },
+  };
+
+  /** Submit Add, do `meanwhile` while it is pending, then answer. */
+  const addAnswered = async (state: ActionState, meanwhile: () => void = () => {}) => {
+    const add = deferred<ActionState>();
+    vi.mocked(addAthleteAction).mockReturnValueOnce(add.promise);
+    await act(async () => {
+      fireEvent.submit(nameField().form!);
+    });
+    expect(region().textContent).toBe('');
+    act(meanwhile);
+    expect(region().textContent).toBe('');
+    await act(async () => add.resolve(state));
+  };
+
+  it('a kind chosen before its refusal arrives: the form says nothing was added, twice if twice', async () => {
+    renderForm();
+    type('Ada');
+    await addAnswered(kindRefused, () => fireEvent.click(radios()[1]!));
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(region().textContent).toBe('Not added. Tap Add athlete again.');
+    // The button it names is there, and is described by it.
+    const add = screen.getByRole('button', { name: ATHLETE_FORM_COPY.add });
+    expect(add.getAttribute('aria-describedby')).toBe(region().id);
+    // A second one: `addAnswered` asserts the line goes while pending, so it is read again.
+    await addAnswered(kindRefused);
+    expect(region().textContent).toBe(ATHLETE_FORM_COPY.notAddedTapAgain);
+  });
+
+  it('an error seen, then corrected: no line, because the error said it', async () => {
+    renderForm();
+    type('Ada');
+    await addAnswered(kindRefused);
+    expect(screen.getByRole('alert')).toBeTruthy();
+    fireEvent.click(radios()[1]!);
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(region().textContent).toBe('');
+  });
+
+  it('a name edited past a duplicate in flight: the line shows, and goes for good if the name comes back', async () => {
+    renderForm();
+    type('Ada');
+    await addAnswered(twin(false), () => type('Ada B'));
+    expect(region().textContent).toBe(ATHLETE_FORM_COPY.notAddedTapAgain);
+    type('Ada');
+    // The warning hides Add athlete, so the line may not name it.
+    expect(screen.getByRole('group')).toBeTruthy();
+    expect(region().textContent).toBe('');
+    type('Ada B');
+    expect(region().textContent).toBe('');
+  });
+
+  /** The archived match's warning, with its Restore tapped and not yet answered. */
+  const restoreSent = async () => {
+    renderForm();
+    type('Ada');
+    fireEvent.click(radios()[0]!);
+    await addAnswered(twin(true));
+    return resend();
+  };
+  const resend = async () => {
+    const answer = deferred<ActionState>();
+    vi.mocked(restoreAthleteAction).mockReturnValueOnce(answer.promise);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: ATHLETE_FORM_COPY.restoreMatch('Ada') }));
+    });
+    return answer;
+  };
+  const enabledSubmits = () =>
+    Array.from(document.querySelectorAll<HTMLButtonElement>('button[type="submit"]')).filter(
+      (b) => !b.disabled,
+    );
+
+  it('while a Restore is sent the name is locked and nothing can be submitted; a failure unlocks it', async () => {
+    const answer = await restoreSent();
+    expect(nameField().readOnly).toBe(true);
+    expect(nameField().disabled).toBe(false);
+    expect(enabledSubmits()).toEqual([]);
+    expect(screen.getByRole('button', { name: RESTORING_LABEL })).toBeTruthy();
+    // A keyboard's late composition can still land: plain Add comes back, and is disabled too.
+    type('Ada B');
+    expect(screen.getByRole('button', { name: ATHLETE_FORM_COPY.add })).toHaveProperty(
+      'disabled',
+      true,
+    );
+    type('Ada');
+    await act(async () => answer.resolve({ ok: false, error: 'nope' }));
+    expect(screen.getByRole('alert').textContent).toBe(ATHLETE_FORM_COPY.restoreFailed('Ada'));
+    expect(nameField().readOnly).toBe(false);
+    expect(enabledSubmits().length).toBeGreaterThan(0);
+
+    // A retry takes the old failure down, so the same one again is a new alert.
+    const again = await resend();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await act(async () => again.resolve({ ok: false, error: RATE_LIMITED }));
+    expect(screen.getByRole('alert').textContent).toBe(
+      'Couldn’t restore Ada. Too many saves just now. Wait a moment and try again.',
+    );
+  });
+
+  it('an answer with weights to check unlocks the name and the other choice, and offers no Restore', async () => {
+    const answer = await restoreSent();
+    expect(nameField().readOnly).toBe(true);
+    const checkWeights = RESTORE_CHECK_WEIGHTS.map((w) => ({
+      ...w,
+      athletes: w.athletes.map((a) => ({ ...a, name: 'Ada', profilePublicId: 'p-match' })),
+    })) as CheckProgramWeight[];
+    await act(async () => answer.resolve({ ok: false, error: null, checkWeights }));
+    expect(nameField().readOnly).toBe(false);
+    expect(screen.queryByRole('button', { name: /Restor/ })).toBeNull();
+    expect(
+      screen.getByRole('button', { name: ATHLETE_FORM_COPY.addAnother('Ada') }),
+    ).toHaveProperty('disabled', false);
+    // Edited past the match, plain Add is back and can be used.
+    type('Ada B');
+    expect(screen.getByRole('button', { name: ATHLETE_FORM_COPY.add })).toHaveProperty(
+      'disabled',
+      false,
+    );
+  });
+
+  it('after a Restore succeeds the lock holds until the athlete’s page opens', async () => {
+    const answer = await restoreSent();
+    await act(async () => answer.resolve({ ok: true, error: null, savedId: 'p-match' }));
+    expect(routerReplace).toHaveBeenCalledWith(athletePath('p-match'));
+    expect(nameField().readOnly).toBe(true);
+    expect(enabledSubmits()).toEqual([]);
+    expect(screen.getByRole('button', { name: RESTORING_LABEL })).toBeTruthy();
+  });
+});
+
 /**
  * `td-unhydrated-refusal.md` — **a refusal (or a Restore) that ARRIVES before hydration.**
  *
@@ -900,6 +1137,98 @@ describe('AddAthleteForm — an answer that arrives before hydration (td-unhydra
     radios: () => Array.from(c.querySelectorAll<HTMLInputElement>('input[name="kind"]')),
     region: () => c.querySelector('[role="status"]')!,
     autofocused: () => Array.from(c.querySelectorAll('[autofocus]')),
+  });
+
+  describe('a Restore answered with weights to check (chunk 9 plan P10)', () => {
+    const first = RESTORE_CHECK_WEIGHTS[0].athletes[0];
+    const asked = answer({ checkWeights: [...RESTORE_CHECK_WEIGHTS] as CheckProgramWeight[] });
+    const said = RESTORE_CHECK_COPY.stillArchived(first.name);
+    const href = `${SETTINGS_PATH}#athlete-${first.profilePublicId}`;
+
+    it('before hydration: says they are still archived, not that it failed, and links to them', () => {
+      const { html, container } = arriveWith(null, asked);
+      const block = within(container).getByRole('group', { name: said });
+      expect(block.hasAttribute('autofocus')).toBe(true);
+      expect(arrived.autofocusCount(html)).toBe(1);
+      expect(block.querySelector('a')!.getAttribute('href')).toBe(href);
+      expect(container.textContent).not.toContain(ATHLETE_FORM_COPY.restoreFailedBeforeLoad);
+      expect(block.querySelector('.text-destructive')).toBeNull();
+    });
+
+    it('at hydration with focus elsewhere: the polite line points at the block, and names no failure', async () => {
+      const { container } = arriveWith(null, asked);
+      const c = inContainer(container);
+      c.nameField().focus();
+      arrived.expectOnlyJsdomAutofocusMismatch(await arrived.hydrate(container, ui()));
+      expect(c.region().textContent).toBe(
+        `${first.name} is still archived. Check the message above the form.`,
+      );
+      expect(within(container).getByRole('group', { name: said })).toBeTruthy();
+    });
+
+    it('a tap on Add keeps the block, the only way to the check, and drops the line', async () => {
+      const { container } = arriveWith(null, asked);
+      const c = inContainer(container);
+      c.nameField().focus();
+      arrived.expectOnlyJsdomAutofocusMismatch(await arrived.hydrate(container, ui()));
+      const link = () => within(container).getByRole('group', { name: said }).querySelector('a')!;
+      const add = deferred<ActionState>();
+      vi.mocked(addAthleteAction).mockReturnValueOnce(add.promise);
+      await act(async () => {
+        fireEvent.submit(c.nameField().form!);
+      });
+      expect(link().getAttribute('href')).toBe(href);
+      expect(c.region().textContent).toBe('');
+      // Corrected on its way: the shared region must be free to say that nothing was added.
+      fireEvent.click(c.radios()[1]!);
+      await act(async () => add.resolve(kindError));
+      expect(link().getAttribute('href')).toBe(href);
+      expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.notAddedTapAgain);
+    });
+
+    /** Add answered with an archived match while the block is up. */
+    const thenMatched = async (publicId: string, name: string) => {
+      const { container } = arriveWith(null, asked);
+      const c = inContainer(container);
+      arrived.expectOnlyJsdomAutofocusMismatch(await arrived.hydrate(container, ui()));
+      fireEvent.change(c.nameField(), { target: { value: name } });
+      vi.mocked(addAthleteAction).mockResolvedValueOnce(
+        answer({
+          duplicate: {
+            match: { publicId, name, kind: PROFILE_KIND.kid, archived: true },
+            atCap: false,
+            folded: foldName(name),
+          },
+        }),
+      );
+      await act(async () => {
+        fireEvent.submit(c.nameField().form!);
+      });
+      return within(container);
+    };
+
+    it('the same athlete added: the warning says who matched, not the block’s words again', async () => {
+      const page = await thenMatched(first.profilePublicId, first.name);
+      expect(page.getAllByRole('group', { name: said })).toHaveLength(1);
+      const warning = page.getByRole('group', {
+        name: ATHLETE_FORM_COPY.duplicateArchived(first.name, PROFILE_KIND_LABELS.kid),
+      });
+      expect(warning.querySelector('a')!.getAttribute('href')).toBe(href);
+      expect(page.queryByRole('button', { name: /^Restore/ })).toBeNull();
+    });
+
+    it('another athlete’s Restore: the block goes at that tap, not when it is answered', async () => {
+      const page = await thenMatched('p-other', 'Bea');
+      expect(page.getByRole('group', { name: said })).toBeTruthy();
+      const restore = deferred<ActionState>();
+      vi.mocked(restoreAthleteAction).mockReturnValueOnce(restore.promise);
+      await act(async () => {
+        fireEvent.click(page.getByRole('button', { name: ATHLETE_FORM_COPY.restoreMatch('Bea') }));
+      });
+      expect(page.queryByRole('group', { name: said })).toBeNull();
+      await act(async () => restore.resolve(answer({ error: NOPE })));
+      expect(page.queryByRole('group', { name: said })).toBeNull();
+    });
   });
 
   describe('the server render', () => {
@@ -1220,14 +1549,47 @@ describe('AddAthleteForm — an answer that arrives before hydration (td-unhydra
       expect(c.region().textContent).toBe('');
     });
 
-    it('D6 failure with focus elsewhere: the failure sentence is the polite line', async () => {
+    it('D6 failure with focus elsewhere: the polite line points at the block, and does not repeat it', async () => {
       const { container } = arriveWith(null, { ok: false, error: NOPE });
       const c = inContainer(container);
       c.nameField().focus();
       const errors = await arrived.hydrate(container, ui());
       arrived.expectOnlyJsdomAutofocusMismatch(errors);
       expect(document.activeElement).toBe(c.nameField());
-      expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.restoreFailedBeforeLoad);
+      expect(c.region().textContent).toBe(ATHLETE_FORM_COPY.notRestoredCheckMessage);
+      expect(
+        within(container).getByRole('group', { name: ATHLETE_FORM_COPY.restoreFailedBeforeLoad }),
+      ).toBeTruthy();
+    });
+
+    it('D6 failure from the rate limit: the block says so, and to wait first', () => {
+      const { container } = arriveWith(null, { ok: false, error: RATE_LIMITED });
+      const block = within(container).getByRole('group', {
+        name: ATHLETE_FORM_COPY.restoreLimitedBeforeLoad,
+      });
+      expect(block.textContent).toContain('Too many saves just now. Wait a moment, then');
+      expect(block.textContent).not.toContain(ATHLETE_FORM_COPY.restoreFailedBeforeLoad);
+    });
+
+    it('D6 failure: the block and its line go when Add is tapped, and stay gone after the answer', async () => {
+      const { container } = arriveWith(null, { ok: false, error: NOPE });
+      const c = inContainer(container);
+      c.nameField().focus();
+      arrived.expectOnlyJsdomAutofocusMismatch(await arrived.hydrate(container, ui()));
+      const block = () =>
+        within(container).queryByRole('group', { name: ATHLETE_FORM_COPY.restoreFailedBeforeLoad });
+      expect(block()).toBeTruthy();
+      const add = deferred<ActionState>();
+      vi.mocked(addAthleteAction).mockReturnValueOnce(add.promise);
+      await act(async () => {
+        fireEvent.submit(c.nameField().form!);
+      });
+      expect(block()).toBeNull();
+      expect(c.region().textContent).toBe('');
+      await act(async () => add.resolve(kindError));
+      expect(container.querySelector('[role="alert"]')?.textContent).toBe(CHOOSE_KIND_MESSAGE);
+      expect(block()).toBeNull();
+      expect(c.region().textContent).toBe('');
     });
 
     /**

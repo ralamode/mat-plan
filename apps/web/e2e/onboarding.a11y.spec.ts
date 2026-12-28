@@ -134,6 +134,35 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+/**
+ * Before hydration a submit would be the browser's own POST, which reloads the form with the default
+ * name and no tick. Create is served `disabled`, which stops a tap and Enter's implicit submit; jsdom
+ * has no implicit submit, so only a browser shows the second. The chunks are aborted, so React never
+ * mounts (`form-before-hydration.spec.ts`).
+ */
+test('setup before the page is ready: a tap on Create and Enter in the name lose nothing', async ({
+  page,
+}) => {
+  const posts: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.isNavigationRequest()) posts.push(request.url());
+  });
+  await page.route('**/_next/static/chunks/**', (route) => route.abort());
+  await page.goto(previewHref(SETUP));
+  const name = page.getByRole('textbox', { name: COPY.nameLabel });
+  const create = page.getByRole('button', { name: COPY.create });
+  await statementBox(page).check();
+  await name.fill('The Smiths');
+  await expect(create).toBeDisabled();
+  await create.click({ force: true });
+  await name.press('Enter');
+  // A submit would have started by the time a later round trip to the page is answered.
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 250)));
+  expect(posts).toEqual([]);
+  await expect(name).toHaveValue('The Smiths');
+  await expect(statementBox(page)).toBeChecked();
+});
+
 test('setup, Create at the bottom edge: the page scrolls only as far as the message and its scroll margin', async ({
   page,
 }) => {

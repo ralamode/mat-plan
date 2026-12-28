@@ -3,12 +3,17 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { useLayoutEffect, type ReactNode } from 'react';
 import { hydrateRoot } from 'react-dom/client';
 import { renderToString } from 'react-dom/server';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 
 import { PROFILE_KIND } from '@mat-plan/shared';
 
 import { AthleteSwitcherLinks } from '@/components/day/athlete-switcher';
-import { ATHLETE_SWITCHER_LABEL, athletePath, NAV_RAIL_COPY } from '@/lib/constants';
+import {
+  ATHLETE_SWITCHER_LABEL,
+  athletePath,
+  NAV_RAIL_COPY,
+  PROGRAMS_LABEL,
+} from '@/lib/constants';
 
 import { AppShell } from './app-shell';
 import { ATHLETES_LABEL_ID, NavRail, type NavRailAthlete, type NavRailCurrent } from './nav-rail';
@@ -244,10 +249,19 @@ describe('focus: the landed rail takes it back after a keyboard switch, and only
     expect(document.activeElement).toBe(document.body);
   });
 
-  it('a mount with no marked link spends the restore: a later rail does not pull focus', async () => {
-    // `/p/new`'s fallback marks nothing, so there is nowhere to put focus; the hand-off ends there
-    // rather than waiting for whichever rail mounts next.
+  it('a mount that marks nothing still takes focus on the link it was on', async () => {
+    // `/p/new`'s fallback marks nothing, but a Tab into the rail during that load is still theirs.
     await leaveFromRail();
+    params.value = {};
+    render(reader());
+    expect(document.activeElement).toBe(linkFor(ATHLETES[1]));
+  });
+
+  it('a mount with no link to take focus spends the restore: a later rail does not pull it', async () => {
+    // Nothing marked and the link gone (an athlete the memory no longer holds): the hand-off ends
+    // there rather than waiting for whichever rail mounts next.
+    await leaveFromRail();
+    remember([ATHLETES[0]]);
     params.value = {};
     const { unmount } = render(reader());
     expect(rail()).not.toBeNull();
@@ -256,6 +270,47 @@ describe('focus: the landed rail takes it back after a keyboard switch, and only
     unmount();
     render(page(ATHLETES[1]));
     expect(document.activeElement).toBe(document.body);
+  });
+
+  it('a Tab to another rail link while the page loads is kept when the page lands', async () => {
+    await leaveFromRail();
+    params.value = { profileId: ATHLETES[1].id };
+    const { unmount } = render(reader());
+    screen.getByRole('link', { name: PROGRAMS_LABEL }).focus();
+
+    unmount();
+    await settle();
+    render(page(ATHLETES[1]));
+    expect(document.activeElement).toBe(screen.getByRole('link', { name: PROGRAMS_LABEL }));
+  });
+
+  it('browser Back after a switch lands on the athlete now open, not the one left', async () => {
+    await leaveFromRail();
+    const two = render(page(ATHLETES[1]));
+    expect(document.activeElement).toBe(linkFor(ATHLETES[1]));
+    two.unmount();
+    await settle();
+
+    render(page(ATHLETES[0]));
+    expect(document.activeElement).toBe(linkFor(ATHLETES[0]));
+  });
+
+  it('a link the landed rail does not have falls back to the marked one', async () => {
+    const gone = {
+      ...ATHLETES[1],
+      id: 'aaaaaaaa-0000-7000-8000-000000000003',
+      name: 'Athlete Gone',
+    };
+    const { unmount } = render(
+      <NavRail athletes={[...ATHLETES, gone]} current={{ athlete: ATHLETES[0].id }} />,
+    );
+    remember(ATHLETES); // installs the listeners
+    linkFor(gone).focus();
+    unmount();
+    await settle();
+
+    render(page(ATHLETES[1]));
+    expect(document.activeElement).toBe(linkFor(ATHLETES[1]));
   });
 
   it('the fallback rail takes focus once, and the landed rail after it', async () => {
@@ -413,6 +468,25 @@ describe('the athlete list keeps its place through a switch, and shows the marke
     expect(list().scrollTop).toBe(0);
   });
 
+  it('a row tabbed to during the load is the one revealed, since it is the one taking focus', async () => {
+    const { unmount } = render(on(0));
+    unmount();
+    params.value = { profileId: SIX[1].id };
+    const fallback = render(reader());
+    // A Tab down to row 5 (310–372): the browser scrolls the list to show it, at 252.
+    within(list())
+      .getByRole('link', { name: /Athlete 5/ })
+      .focus();
+    scrollList(252);
+    fallback.unmount();
+    await act(async () => {});
+
+    render(on(1));
+    expect(document.activeElement).toBe(within(list()).getByRole('link', { name: /Athlete 5/ }));
+    // Revealing the marked row 1 instead would scroll to 62 and leave the focused row clipped.
+    expect(list().scrollTop).toBe(252);
+  });
+
   it('Programs and Settings keep the offset and reveal nothing: their marked link is not a row', () => {
     for (const current of ['programs', 'settings'] as const) {
       const { unmount } = render(on(0));
@@ -529,7 +603,7 @@ describe('focus: a keyboard switch from the switcher row lands on the opened pil
     expect(document.activeElement, 'the landed row').toBe(pill(ATHLETES[1]));
   });
 
-  it("focus moved along the fallback's row is not lost to <body> when the page lands", async () => {
+  it("focus moved along the fallback's row stays on that pill when the page lands", async () => {
     await leave();
     const { unmount } = render(fallbackRow(ATHLETES[1]));
     pill(ATHLETES[0]).focus(); // a Tab, or Shift+Tab, to another pill while the page loads
@@ -537,9 +611,9 @@ describe('focus: a keyboard switch from the switcher row lands on the opened pil
     unmount();
     await settle();
     render(dayPage(ATHLETES[1]));
-    // ⚠️ To the OPENED pill, not the one tabbed to: the flag records the nav, not the link. The
-    // rail does the same; a tech-debt row ("A Tab during a switch's loading…") tracks both.
-    expect(document.activeElement).toBe(pill(ATHLETES[1]));
+    expect(document.activeElement, 'the pill tabbed to, not the opened one').toBe(
+      pill(ATHLETES[0]),
+    );
   });
 
   it('a tap or click after the switch expires it', async () => {
@@ -562,7 +636,7 @@ describe('focus: a keyboard switch from the switcher row lands on the opened pil
     expect(document.activeElement).toBe(document.body);
   });
 
-  it('focus is restored to the nav it was in, never the other', async () => {
+  it('focus is restored to the nav it was in, never the other, while that nav is displayed', async () => {
     await leave(() => pill(ATHLETES[1]));
     render(dayPage(ATHLETES[1]));
     expect(document.activeElement, 'from the row: the row').toBe(pill(ATHLETES[1]));
@@ -572,6 +646,40 @@ describe('focus: a keyboard switch from the switcher row lands on the opened pil
     render(dayPage(ATHLETES[1]));
     expect(document.activeElement, 'from the rail: the rail').toBe(railLink(ATHLETES[1]));
   });
+
+  /** What crossing `lg` does to a nav: its breakpoint class turns it off. jsdom has no such CSS. */
+  const hide = (label: string) => {
+    const style = document.head.appendChild(document.createElement('style'));
+    style.textContent = `nav[aria-label="${label}"] { display: none }`;
+    onTestFinished(() => style.remove());
+  };
+
+  it.each([
+    { from: 'rail', hidden: NAV_RAIL_COPY.label, options: undefined },
+    { from: 'switcher', hidden: ATHLETE_SWITCHER_LABEL, options: { preventScroll: true } },
+  ] as const)(
+    'the $from hidden while the page loads: the other nav takes focus',
+    async ({ from, hidden, options }) => {
+      const start = from === 'rail' ? railLink : pill;
+      const land = from === 'rail' ? pill : railLink;
+      const { unmount } = render(dayPage(ATHLETES[0]));
+      const left = start(ATHLETES[1]);
+      left.focus();
+      hide(hidden);
+      // Chromium drops focus from a hidden link and fires `focusout` with the link still connected.
+      left.blur();
+      await settle();
+      unmount();
+      await settle();
+
+      const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+      onTestFinished(() => focus.mockRestore());
+      render(dayPage(ATHLETES[1]));
+      expect(document.activeElement).toBe(land(ATHLETES[1]));
+      // The page may scroll for the row, never for the rail: the nav focused decides, not the one left.
+      expect(focus.mock.lastCall?.[0]).toEqual(options);
+    },
+  );
 
   it('focus on an input elsewhere is never moved', async () => {
     const { getByRole } = render(<input aria-label="elsewhere" />);
