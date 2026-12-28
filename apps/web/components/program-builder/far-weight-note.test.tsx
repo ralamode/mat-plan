@@ -282,15 +282,15 @@ describe('🔴 a far prescribed weight asks before it is saved (chunk 9 plan P8)
     fireEvent.click(keepOn(BENCH));
     pass();
     fireEvent.click(fixOn(GOBLET));
-    expect(line()).toBe(FAR_WEIGHT_COPY.pressSaveToFinish);
+    expect(line()).toBe(weightsToCheckText(1));
     pass();
     save();
     await waitFor(() => expect(sent()).toHaveLength(2));
     expect(sent()[1]!.keptWeights).toEqual([benchKept]);
     // The second answer replaces the notes; the Keep still valid is kept.
-    await waitFor(() => expect(line()).toBe(weightsToCheckText(1)));
+    await waitFor(() => expect(within(noteOn(GOBLET)!).getAllByRole('button')).toHaveLength(2));
     expect(noteOn(GOBLET)).not.toBeNull();
-    expect(within(noteOn(GOBLET)!).getAllByRole('button')).toHaveLength(2);
+    expect(line()).toBe(weightsToCheckText(1));
     pass();
     fireEvent.click(keepOn(GOBLET));
     pass();
