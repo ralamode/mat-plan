@@ -117,7 +117,10 @@ function rowsFor(name: Read, values: unknown[]): unknown[][] {
       // On the program today; asked about tomorrow (its next day bound), on it no longer, so
       // look-ahead falls back to today.
       const onDay = !values.includes(AFTER_TOMORROW);
-      return [[1, ID.block, PROGRAM_ID, 'Program', 0, '2026-01-01', null, onDay, true, onDay]];
+      // Due on the day too (`dueOnDay`, chunk 2w 2w4): every weekday row is in effect.
+      return [
+        [1, ID.block, PROGRAM_ID, 'Program', 0, '2026-01-01', null, onDay, true, onDay, onDay],
+      ];
     }
     case 'plan: week slots':
       return [[ID.block, 0, 'A', ID.workout, WORKOUT_ID, 'Workout', null]];

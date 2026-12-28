@@ -27,6 +27,7 @@ import {
   type Unit,
   UNIT_DIMENSION_BY_CODE,
   VALUE_ORIGIN,
+  WEEKDAYS,
 } from '@mat-plan/shared';
 import { buildStrengthLog, STRENGTH_LOG_HEADER } from '@mat-plan/shared/csv';
 import { prescribedText } from '@mat-plan/shared/program/prescribed-text';
@@ -53,6 +54,7 @@ import { verifyExtras } from './extras';
 import {
   asDb,
   asTx,
+  lockTimeoutSetBy,
   rolledBack,
   stageHideDuringInsert,
   type VerifyContext,
@@ -129,6 +131,10 @@ export async function verifyDay(_ctx: VerifyContext): Promise<void> {
   await verifyExtras();
   // Last, so a patch to the steps it shares (`rowItem`) fails on its own proof first.
   await verifyLogLocksTheMovement();
+  // Chunk 2w 2w4's, after every proof above, so a patch to the steps they share still fails on its
+  // own proof first.
+  await verifyTickFollowsTheDatedWeekdays();
+  await verifyRowWritersJoinTheAthletesLock();
 }
 
 // ── FAM-1 11b — the row writer ──────────────────────────────────────────────────────────────────────
@@ -417,23 +423,28 @@ async function fixture(tx: VerifyTx) {
   // Step 5: who is on which program. Every athlete that ticks is assigned (the athlete and the
   // sibling to H's block, the foreigner to F's), from well before the proof day and still open, so
   // YESTERDAY and DAY are both on it. 6d's first three athletes are not on H's block on DAY; startsToday is on it from DAY, so not on YESTERDAY.
+  // Each with its seven weekday rows, dated from its first day, as Put on writes them (Beta 1 chunk 2w
+  // 2w4): a ✓ is refused `not_scheduled` on a weekday with no row in effect (step 8b).
   let assignIdx = 0;
-  const assign = (
+  const assign = async (
     profileId: number,
     blockId: number,
     activeFrom: string,
     activeTo: string | null,
-  ) =>
-    tx.insert(schema.programAssignments).values({
-      publicId: newId(),
-      profileId,
-      blockId,
-      idx: assignIdx++,
-      activeFrom,
-      activeTo,
-    });
+  ) => {
+    const [row] = await tx
+      .insert(schema.programAssignments)
+      .values({ publicId: newId(), profileId, blockId, idx: assignIdx++, activeFrom, activeTo })
+      .returning({ id: schema.programAssignments.id });
+    await tx
+      .insert(schema.programAssignmentWeekdays)
+      .values(
+        WEEKDAYS.map((weekday) => ({ assignmentId: row.id, weekday, effectiveFrom: activeFrom })),
+      );
+    return row.id;
+  };
   const LONG_AGO = addDays(DAY, -30);
-  await assign(athlete.id, block, LONG_AGO, null);
+  const athleteOnBlock = await assign(athlete.id, block, LONG_AGO, null);
   await assign(athlete.id, hiddenBlock, LONG_AGO, null);
   await assign(sibling.id, block, LONG_AGO, null);
   await assign(archived.id, block, LONG_AGO, null);
@@ -599,6 +610,8 @@ async function fixture(tx: VerifyTx) {
     takenOff,
     elsewhere,
     startsToday,
+    athleteOnBlock,
+    LONG_AGO,
     moves,
     w1,
     w2,
@@ -966,7 +979,7 @@ async function verifyRowRace(): Promise<void> {
  * Behaviour: `rowItem` unlocked takes no lock (a lock on every call would make Change, which locks
  * its entry first, deadlock against a rename); the ✓, run in a savepoint so its locks go with it,
  * takes it; `rowItem` locked takes it. RowShareLock is every row-lock mode's and says nothing of
- * which row or which statement, so the source pins the rest: the one `.for(` in `row-steps.ts` is
+ * which row or which statement, so the source pins the rest: the one `.for(` in `rowItem` is
  * the opt-in on the name's own read, and that read is the one that selects the name; `logRow`
  * passes `'key share'` once, before its entry lock; Change passes nothing and locks only its
  * entry; and only `log-row.ts` names `movementName` under `writers/`, so a new writer of the column
@@ -1024,8 +1037,10 @@ async function verifyLogLocksTheMovement(): Promise<void> {
   const forList = (src: string) => src.match(/\.for\([^)]*\)/g) ?? [];
   const entryLock = ".for('update', { of: schema.entries })";
   const stepsSrc = read('day/row-steps.ts');
+  // `rowItem`'s body only: `openProfile`, above it, takes the athlete's profile `FOR SHARE` (Beta 1
+  // chunk 2w 2w4), which `verifyRowWritersJoinTheAthletesLock` pins.
   assert.deepEqual(
-    forList(stepsSrc),
+    forList(stepsSrc.slice(stepsSrc.indexOf('export async function rowItem('))),
     ['.for(args.lockMovement)'],
     'rename-key-share: rowItem’s one lock is the opt-in on the name’s own read (KEY SHARE by its type), never on every call',
   );
@@ -1070,6 +1085,165 @@ async function verifyLogLocksTheMovement(): Promise<void> {
   );
   console.log(
     '✓ rename-key-share: only a ✓ reads its movement FOR KEY SHARE, before its entry lock',
+  );
+}
+
+// ── Beta 1 chunk 2w 2w4 — the ✓ follows the dated weekdays, and the row writers lock the athlete ────
+
+/**
+ * **The ✓ refuses a weekday not in effect** (plan § 2w4; spec K12): step 8b, after step 8. The
+ * athlete is on the program on the proof day (a Monday) and the workout is in that weekday's week
+ * slots, so only the weekday row's dates can refuse it, `not_scheduled`, writing nothing. An athlete
+ * off the program still answers `program_changed`: step 8 is asked first.
+ */
+async function verifyTickFollowsTheDatedWeekdays(): Promise<void> {
+  await proof(
+    'not_scheduled on a weekday not in effect',
+    async (f, tx) => {
+      const w = schema.programAssignmentWeekdays;
+      const monday = and(eq(w.assignmentId, f.athleteOnBlock), eq(w.weekday, MONDAY));
+      const tick = () => f.tick({ prescriptionPublicId: f.p.check.publicId });
+      await inSavepoint(tx, async () => {
+        expectOk(
+          await tick(),
+          'chunk 2w 2w4 calibration: with the Monday row in effect, the ✓ saves',
+        );
+      });
+      const before = {
+        entries: await f.countEntries(f.athlete.id),
+        sessions: await f.countSessions(f.athlete.id),
+      };
+      for (const [why, period] of [
+        ['ended last Monday', { effectiveTo: addDays(DAY, -7) }],
+        ['starting next Monday', { effectiveFrom: addDays(DAY, 7) }],
+      ] as const) {
+        // Set and put back by hand, not in a savepoint: the ✓'s own savepoint would share its name.
+        await tx.update(w).set(period).where(monday);
+        expectRefused(
+          await tick(),
+          ROW_REFUSAL.not_scheduled,
+          `chunk 2w 2w4: a ✓ on a Monday whose weekday row ${why} is not_scheduled`,
+        );
+        assert.deepEqual(
+          {
+            entries: await f.countEntries(f.athlete.id),
+            sessions: await f.countSessions(f.athlete.id),
+          },
+          before,
+          `chunk 2w 2w4: the refused ✓ (a Monday row ${why}) writes no entry and no session`,
+        );
+        await tx.update(w).set({ effectiveFrom: f.LONG_AGO, effectiveTo: null }).where(monday);
+      }
+      // Off the program that day, with its weekday rows in effect: step 8's code, not 8b's.
+      expectRefused(
+        await f.tick({
+          profilePublicId: f.takenOff.publicId,
+          prescriptionPublicId: f.p.check.publicId,
+        }),
+        ROW_REFUSAL.program_changed,
+        'chunk 2w 2w4: an athlete off the program still answers program_changed (step 8 before 8b)',
+      );
+    },
+    'chunk 2w 2w4',
+  );
+}
+
+/**
+ * **The day's row writers join the athlete's lock domain** (plan § 2w4; spec § Workout occurrences →
+ * Locks). `openProfile`, step 1 of the ✓, the un-tick, the re-tick and Change, sets `lock_timeout`
+ * and reads the profile `FOR SHARE`, before any entry lock. PGlite has one connection, so no wait can
+ * be shown: the timeout is read around real writes (`lockTimeoutSetBy`), and the mode and the order
+ * are pinned from the source, as `clearDay`'s are (`verify/single-values.ts`, B2 race proof 14).
+ */
+async function verifyRowWritersJoinTheAthletesLock(): Promise<void> {
+  await rolledBack(async (tx) => {
+    const f = await fixture(tx);
+    const { set: tickBounded, result: ticked } = await lockTimeoutSetBy(tx, () =>
+      f.tick({ prescriptionPublicId: f.p.reps.publicId }),
+    );
+    const logged = expectOk(ticked, 'chunk 2w 2w4: the ✓ saves');
+    assert.ok(tickBounded, 'chunk 2w 2w4: a ✓ bounds its lock waits (lock_timeout)');
+    const { set: changeBounded, result: changed } = await lockTimeoutSetBy(tx, () =>
+      f.amend(logged.entryPublicId, { reps: 6, quantities: [] }),
+    );
+    expectOk(changed, 'chunk 2w 2w4: the Change saves');
+    assert.ok(changeBounded, 'chunk 2w 2w4: a Change bounds its lock waits (lock_timeout)');
+    const { set: untickBounded, result: unticked } = await lockTimeoutSetBy(tx, () =>
+      f.untick(logged.entryPublicId),
+    );
+    expectOk(unticked, 'chunk 2w 2w4: the un-tick saves');
+    assert.ok(untickBounded, 'chunk 2w 2w4: an un-tick bounds its lock waits (lock_timeout)');
+  });
+
+  const writers = new URL('../../src/writers/', import.meta.url);
+  const read = (file: string) => readFileSync(new URL(file, writers), 'utf8');
+  const between = (src: string, from: string, to: string) => {
+    const start = src.indexOf(from);
+    assert.ok(start !== -1, `chunk 2w 2w4: the source still holds ${from}`);
+    const end = src.indexOf(to, start + from.length);
+    return src.slice(start, end === -1 ? undefined : end);
+  };
+  const steps = read('day/row-steps.ts');
+  const open = between(
+    steps,
+    'export async function openProfile(',
+    'export async function storedRow(',
+  );
+  const timeout = open.indexOf('await setLocalLockTimeout(exec);');
+  const profileRead = open.indexOf('.from(schema.profiles)');
+  assert.ok(
+    timeout !== -1 && profileRead !== -1 && timeout < profileRead,
+    'chunk 2w 2w4: openProfile sets lock_timeout before it reads the profile',
+  );
+  assert.ok(
+    /\.from\(schema\.profiles\)[\s\S]{0,200}?\.for\('share'\);/.test(open) &&
+      (open.match(/\.for\(/g) ?? []).length === 1,
+    "chunk 2w 2w4: openProfile's one lock is its profile read, FOR SHARE",
+  );
+  // Each writer's first step inside its transaction is the profile, before any entry lock or hide.
+  const log = read('day/log-row.ts');
+  const firstAwaitIs = (body: string, call: string) => {
+    const tx = body.indexOf('rowTransaction(db, async (tx) => {');
+    const first = body.indexOf('await ', tx);
+    const later = [".for('update'", 'hideEntries(', 'restoreHidden(']
+      .map((s) => body.indexOf(s, tx))
+      .filter((at) => at !== -1);
+    return tx !== -1 && body.startsWith(call, first) && later.every((at) => at > first);
+  };
+  const openRowDay = between(log, 'async function openRowDay(', 'export type RowHolder');
+  assert.ok(
+    openRowDay.indexOf('await ') === openRowDay.indexOf('await openProfile(exec, args)'),
+    'chunk 2w 2w4: openRowDay starts with openProfile',
+  );
+  for (const [name, body, call] of [
+    [
+      'logRow',
+      between(log, 'export async function logRow(', 'export async function untickRow('),
+      'await openRowDay(tx, {',
+    ],
+    [
+      'untickRow',
+      between(log, 'export async function untickRow(', 'export async function retickRow('),
+      'await openRowDay(tx, {',
+    ],
+    [
+      'retickRow',
+      between(log, 'export async function retickRow(', '\nexport '),
+      'await openRowDay(tx, {',
+    ],
+    [
+      'amendRow',
+      between(read('day/amend-row.ts'), 'export async function amendRow(', '\nexport '),
+      'await openProfile(tx, {',
+    ],
+  ] as const) {
+    assert.ok(
+      firstAwaitIs(body, call),
+      `chunk 2w 2w4: ${name} opens the athlete's profile first in its transaction, before any entry lock or hide`,
+    );
+  }
+  console.log(
+    '✓ chunk 2w 2w4: the ✓, un-tick, re-tick and Change take the athlete’s profile FOR SHARE first, under lock_timeout',
   );
 }
 

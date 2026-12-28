@@ -8,16 +8,22 @@ import {
   HOUSEHOLD_NAME_MAX,
   SETUP_PUBLIC_REFUSAL,
 } from '@mat-plan/shared/values';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { UnrecognizedActionError } from 'next/dist/client/components/unrecognized-action-error';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const replace = vi.fn();
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace }) }));
+// The rest of the module is real: Next's own test for an action its server no longer knows.
+vi.mock('next/navigation', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('next/navigation')>()),
+  useRouter: () => ({ replace }),
+}));
 const fullLoad = vi.fn();
 vi.mock('./full-load', () => ({ fullLoad: (path: string) => fullLoad(path) }));
 
 import { ADD_ATHLETE_PATH, APP_HOME_PATH, MAIN_CONTENT_ID, PRIVACY_PATH } from '@/lib/constants';
 
+import { DOUBLE_TAP_MS } from '@/components/ui/use-attempt';
 import { hydrate, reset as resetHydrated, serverRender } from '@/test/arrived-answer';
 
 import { ONBOARDING_COPY } from './onboarding-copy';
@@ -103,6 +109,13 @@ describe('SetupScreen', () => {
     ].map((s) => text.indexOf(s));
     expect(order.every((at) => at >= 0)).toBe(true);
     expect([...order].sort((a, b) => a - b)).toEqual(order);
+    // One list of the four facts, so a screen reader hears how many there are.
+    const list = within(privacy).getByRole('list');
+    expect(
+      within(list)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([...COPY.privacy]);
     const link = screen.getByRole('link', { name: COPY.privacyLink });
     expect(link.getAttribute('href')).toBe(PRIVACY_PATH);
     // A new tab, and it says so: leaving this one would drop the typed name and the tick.
@@ -861,5 +874,198 @@ describe('SetupScreen — before hydration', () => {
     fireEvent.click(screen.getByRole('button', { name: COPY.create }));
     expect(setupHousehold).not.toHaveBeenCalled();
     expect(screen.getByText(COPY.statementRequired)).toBeTruthy();
+  });
+
+  it('Create is off until the page is ready, so a tap or Enter cannot reload the form away', async () => {
+    const ui = <SetupScreen clientId={FIRST_ID} actions={{ setupHousehold: vi.fn() }} />;
+    const { container } = serverRender(ui);
+    const create = container.querySelector<HTMLButtonElement>('button[type="submit"]')!;
+    // The native attribute: it is what stops Enter's implicit submit too (the browser test's claim).
+    expect(create.disabled).toBe(true);
+    // Firefox would otherwise bring back an enabled button on a reload.
+    expect(create.getAttribute('autocomplete')).toBe('off');
+    const name = container.querySelector<HTMLInputElement>('input[type="text"]')!;
+    name.value = 'The Smiths';
+    // Every value React writes to the field is recorded: the default name must never be one.
+    const written = vi.spyOn(HTMLInputElement.prototype, 'value', 'set');
+    expect(await hydrate(container, ui)).toEqual([]);
+    const values = written.mock.calls.map(([value]) => value);
+    written.mockRestore();
+    expect(values).not.toContain(HOUSEHOLD_DEFAULT_NAME);
+    expect(name.value).toBe('The Smiths');
+    expect(create.disabled).toBe(false);
+  });
+});
+
+/** The group may exist under a name that was sent and never answered; the retry replays it. */
+describe('SetupScreen — a lost answer, then another name', () => {
+  const lost = () => Promise.reject(new Error('network'));
+  const type = (value: string) => fireEvent.change(field(), { target: { value } });
+
+  it('says the group may keep the name sent, only while the box holds another one', async () => {
+    mount(lost);
+    type('  Home team ');
+    await sendAndSettle();
+    expect(callout()).toBeTruthy();
+    type('The Smiths');
+    const warned = COPY.mayExist(['Home team'], 1);
+    expect(callout(warned)).toBeTruthy();
+    expect(describedBy(submit())).toEqual([warned]);
+    // Under the field too: a phone's keyboard can cover the message. Read out once, by this edit.
+    expect(screen.getByText(COPY.seeMessage)).toBeTruthy();
+    expect(spoken()).toBe(COPY.mayExist(['Home team'], 0));
+    const said = screen.getByRole('status').firstElementChild;
+    type('The Smith');
+    expect(screen.getByRole('status').firstElementChild).toBe(said);
+    // The same name, spaces aside, is the name that was sent.
+    type('Home team ');
+    expect(callout()).toBeTruthy();
+    expect(screen.queryByText(warned)).toBeNull();
+  });
+
+  it('typed while the save was in flight: kept, warned about and spoken', async () => {
+    const pending = deferred<SetupResult>();
+    mount(() => pending.promise);
+    fireEvent.click(box());
+    field().focus();
+    fireEvent.submit(field().closest('form')!);
+    type('The Smiths');
+    await act(async () => pending.reject(new Error('network')));
+    const warned = COPY.mayExist([HOUSEHOLD_DEFAULT_NAME], 1);
+    expect(field()).toHaveProperty('value', 'The Smiths');
+    expect(document.activeElement).toBe(field());
+    expect(spoken()).toBe(warned);
+    expect(callout(warned)).toBeTruthy();
+    // It may have been created, so the line under the name does not say it was not.
+    expect(screen.getByText(COPY.seeMessage)).toBeTruthy();
+    expect(screen.queryByText(COPY.retryAtName)).toBeNull();
+  });
+
+  it('lists the unanswered names that are not in the box', async () => {
+    mount(lost);
+    await sendAndSettle();
+    type('The Smiths');
+    await sendAndSettle();
+    const names = [HOUSEHOLD_DEFAULT_NAME, 'The Smiths'];
+    expect(callout(COPY.mayExist([HOUSEHOLD_DEFAULT_NAME], 2))).toBeTruthy();
+    type('Third');
+    expect(callout(COPY.mayExist(names, 2))).toBeTruthy();
+  });
+
+  it('lists a name sent twice once', async () => {
+    mount(lost);
+    await sendAndSettle();
+    await sendAndSettle();
+    type('The Smiths');
+    expect(callout(COPY.mayExist([HOUSEHOLD_DEFAULT_NAME], 2))).toBeTruthy();
+  });
+
+  it('a retry the server did answer adds no name, and clears none', async () => {
+    let answer: () => Promise<SetupResult> = answering(SETUP_RESULTS.retry);
+    mount(() => answer());
+    await sendAndSettle();
+    type('The Smiths');
+    expect(callout()).toBeTruthy();
+    answer = lost;
+    await sendAndSettle();
+    answer = answering(SETUP_RESULTS.retry);
+    type('Third');
+    await sendAndSettle();
+    expect(callout(COPY.mayExist(['The Smiths'], 3))).toBeTruthy();
+  });
+
+  it('names one, two or three, in words', () => {
+    expect(COPY.mayExist(['A'], 0)).toBe('The group may already exist as “A” and keep that name.');
+    expect(COPY.mayExist(['A', 'B'], 1)).toContain('Couldn’t confirm this saved. The group');
+    expect(COPY.mayExist(['A', 'B'], 1)).toContain('as “A” or “B” and');
+    expect(COPY.mayExist(['A', 'B', 'C'], 2)).toContain('as “A”, “B” or “C” and');
+  });
+
+  it('outlives a blank name refused here, which clears the failure', async () => {
+    const { setupHousehold } = mount(lost);
+    await sendAndSettle();
+    type(' ');
+    fireEvent.click(submit());
+    expect(setupHousehold).toHaveBeenCalledTimes(1);
+    type('The Smiths');
+    expect(callout(COPY.mayExist([HOUSEHOLD_DEFAULT_NAME], 0))).toBeTruthy();
+  });
+});
+
+describe('SetupScreen — a tab left open across a deploy', () => {
+  // Next's own error, so this fails if an upgrade stops its check from knowing it.
+  const unknownAction = () => Promise.reject(new UnrecognizedActionError('not found'));
+  const reload = () => screen.getByRole('button', { name: COPY.reload });
+
+  it('says the page is out of date and what a reload clears, and loads only when asked', async () => {
+    mount(unknownAction);
+    await sendAndSettle();
+    expect(document.activeElement).toBe(callout(COPY.outOfDate));
+    expect(fullLoad).not.toHaveBeenCalled();
+    // The tap that sent, repeated: Reload may have arrived under it.
+    fireEvent.click(reload());
+    expect(fullLoad).not.toHaveBeenCalled();
+    await new Promise((resolve) => setTimeout(resolve, DOUBLE_TAP_MS));
+    fireEvent.click(reload());
+    expect(fullLoad).toHaveBeenCalledExactlyOnceWith(APP_HOME_PATH);
+  });
+
+  it('keeps the message and Reload when Create is then refused here', async () => {
+    const { setupHousehold } = mount(unknownAction);
+    await sendAndSettle();
+    fireEvent.change(field(), { target: { value: ' ' } });
+    fireEvent.click(submit());
+    expect(callout(COPY.outOfDate)).toBeTruthy();
+    expect(reload()).toBeTruthy();
+    fireEvent.change(field(), { target: { value: 'The Smiths' } });
+    fireEvent.click(box());
+    fireEvent.click(submit());
+    expect(setupHousehold).toHaveBeenCalledTimes(1);
+    expect(callout(COPY.outOfDate)).toBeTruthy();
+    expect(reload()).toBeTruthy();
+  });
+
+  it('after a lost answer, an out-of-date page shows only its own message', async () => {
+    let answer: () => Promise<SetupResult> = () => Promise.reject(new Error('network'));
+    mount(() => answer());
+    await sendAndSettle();
+    answer = unknownAction;
+    await sendAndSettle();
+    fireEvent.change(field(), { target: { value: 'The Smiths' } });
+    expect(callout(COPY.outOfDate)).toBeTruthy();
+    expect(screen.queryByText(/may already exist/)).toBeNull();
+  });
+
+  it('stays out of date when a later send is lost, and never says that name may be the group’s', async () => {
+    let answer: () => Promise<SetupResult> = unknownAction;
+    mount(() => answer());
+    await sendAndSettle();
+    answer = () => Promise.reject(new Error('network'));
+    await sendAndSettle();
+    expect(callout(COPY.outOfDate)).toBeTruthy();
+    // The server knows the action again: the out-of-date message, which would hide a wrong name, goes.
+    answer = answering(SETUP_RESULTS.retry);
+    await sendAndSettle();
+    fireEvent.change(field(), { target: { value: 'The Smiths' } });
+    expect(callout(COPY.retryAgain(3))).toBeTruthy();
+    expect(screen.queryByText(/may already exist/)).toBeNull();
+  });
+
+  it('typing when the answer arrives: the line under the name points to the message', async () => {
+    const pending = deferred<SetupResult>();
+    mount(() => pending.promise);
+    fireEvent.click(box());
+    fireEvent.submit(field().closest('form')!);
+    // Tapped into during the save: that is what counts as typing.
+    field().focus();
+    await act(async () => pending.reject(new UnrecognizedActionError('not found')));
+    expect(screen.getByText(COPY.seeMessage)).toBeTruthy();
+    expect(spoken()).toBe(COPY.outOfDate);
+  });
+
+  it('any other failure offers no reload', async () => {
+    mount(() => Promise.reject(new Error('network')));
+    await sendAndSettle();
+    expect(screen.queryByRole('button', { name: COPY.reload })).toBeNull();
   });
 });

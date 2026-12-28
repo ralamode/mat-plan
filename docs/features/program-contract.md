@@ -108,6 +108,7 @@ flowchart LR
 | `packages/shared/src/program/schedule.ts`              | A move's limits and reasons, zod-free (K6, K14): `LOOK_AHEAD_DAYS` (the day page's, moved here; `apps/web/lib/constants.ts` re-exports it), `MOVE_AHEAD_DAYS` (that value, never a second one), `MISSED_MOVE_WINDOW_DAYS`, `MAX_MOVED_ONTO_DAY`, `MOVE_REASONS` and each one's label, `MOVE_REASON_LABELS` (R11). Values only: where a workout is due is `dueness.ts`, whether a move is allowed `schedule-rules.ts`. `@mat-plan/shared/values` re-exports them.                                                                                                    |
 | `packages/shared/src/program/dueness.ts`               | Where a workout is due, written once (K14, invariant 42): `ScheduleFacts`, one athlete's facts across their programs, and `assignmentOn`, `assignmentsOn`, `regularlyDueOn`, `isActiveMove`, `activeMove`, `workoutDueOn`, `occurrencesOn`, `occurrenceStarted`, `inMoveWindow`, `inMoveHorizon` (the move horizon's one spelling), `movableOccurrences`. Pure; its own subpath, `/program/dueness`, never the barrel. The fixture builder reads it through `factsOf`.                                                                                              |
 | `packages/shared/src/program/schedule-rules.ts`        | What a schedule write does and what a read may offer (K6, K7, K14; invariant 44): `decideMove` (steps 4 to 8 of the move order) and `applyMove`, `moveHorizonRefusal`, `canMoveBack`, `changeDaysFrom`, `decideChangeDays` and `applyChangeDays`, and `scheduleKeys`, the one derivation of the G1 schedule keys, which the builder and the fakes call. Pure; its own subpath, `/program/schedule-rules`, never the barrel.                                                                                                                                         |
+| `packages/shared/src/program/starters.ts`              | The starter programs (K11, O2): `DAILY_FIVE`, the maintainer’s confirmed record as a plain constant, `STARTERS` by slug, and `starterWorld`, which lends it the fixture `World` shape the writers and the read-only screen take. 🔴 Never change a dose here: `starters.test.ts` compares it with `docs/programs/daily-five-default.md`. Its own subpath, `/program/starters`, never the barrel.                                                                                                                                                                    |
 | `packages/shared/src/program/weight-check.ts`          | The check on a prescribed weight (invariant 46): `isFarWeight`, `lastComparableWeight`, `prescribedWeights`, `changedWeights`, `SAVE_ASKS_ON` and `weightsToCheck`; for Put on and Restore, `START_ASKS_ON` and `programWeightsToCheck`. Pure; its own subpath, `/program/weight-check`, never the barrel.                                                                                                                                                                                                                                                          |
 | `packages/shared/src/program/kept-weights-form.ts`     | The weights kept on Restore, as a form carries them (invariant 46): the field's name, its writer and its reader. Its own subpath, `/program/kept-weights-form`, zod-free because Settings is; never the barrel, so not `values.ts`, whose names the barrel has too. Beside it, `program/kept-weights.ts` (`WEIGHT_OUTCOMES`, `keptWeight`, `keptProgramWeight`) and `program/limits.ts` (the caps, invariant 30, and the kept list's bounds) are zod-free too; `values.ts` re-exports what screens need.                                                            |
 | `packages/shared/src/soft-notes.ts`                    | The soft notes' two graces, zod-free (K8, L6): `SURE_GRACE_MS`, `LATE_GRACE_MS`. Judged only on a tap that survived `TICK_DOUBLE_TAP_MS` (its docblock). `FAR_WEIGHT`: when a weight is far above the last one (invariant 46).                                                                                                                                                                                                                                                                                                                                      |
@@ -281,6 +282,7 @@ docblock in `actions.ts`**, the one home; this table does not restate it.
 | `createProgram`, `renameProgram`, `saveWorkout`, `saveWeek`, `copyWorkout`, `newItem`, `putOn`, `takeOff`, `reorderPrograms`; `moveWorkout`, `changeDays`, `copyStarter` | `PROGRAM_REFUSALS`                                                                     | Any household member                                                                                                                                                                         |
 | An item's rename (`MOV-1`; `app/settings/movements/actions.ts`)                                                                                                          | `MOVEMENT_RENAME_REFUSALS`, and `MOVEMENT_RENAME_CONFLICTS` with the other item's name | Any household member                                                                                                                                                                         |
 | `setupHousehold`                                                                                                                                                         | `SETUP_PUBLIC_REFUSALS` (the writer's `SETUP_REFUSALS`, through `publicSetupRefusal`)  | A signed-in adult with no membership and a create admission, with the 13+ statement ticked; a member calling again is answered `existed: true` (K13's table, `setupResultSchema`'s docblock) |
+| `renameHousehold` (`GROUP-1`; `renameHouseholdSchema` in `writes.ts`)                                                                                                    | `RENAME_HOUSEHOLD_REFUSALS`; `stale` comes with the stored name                        | The group's admin; a member is answered `not_owner`                                                                                                                                          |
 
 The extras', the move's, Change days', the starter's and setup's members are optional on
 `DayActions` and `ProgramActions` (chunk 0, PR 8b), each with its fake; `SetupActions` is the setup
@@ -330,7 +332,9 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
    `shapes.test.ts`; maintainer-approved, 2026-11-15.) Two things keep it so. The harness test
    (`preview-harness.test.tsx`) mocks the four screens and asserts only what the harness hands
    them, so filling a stub in changes no file here; a screen's own output is tested beside the
-   screen. And each lane's list of owed tests is a file in its own directory:
+   screen. One test here swaps one lane's real screen for another's, since neither may import the other's:
+   `starter-arrival.test.tsx`, the starter's copy to the program page. It reads both from their copy
+   constants. And each lane's list of owed tests is a file in its own directory:
    `packages/db/src/writers/day/owed.test.ts`
    (E), `apps/web/components/program-builder/owed.test.ts` (B) and
    `apps/web/components/day/owed.test.ts` (C). Lane P's list is empty and its file is gone (6d-ii, #633). Lanes A and S have no guide, so their lines stay in
@@ -854,6 +858,8 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
       first Save of a client that shows the notes sends `[]`.
     - **It asks on `far` only.** An athlete with nothing to compare (`no_history`) is named beside a
       far one and never asked about alone.
+    - **The editor's Keep is tested against the fake:** `fakes.test.ts` answers a save's question with
+      the editor's own `notesFromAnswer` and `keptFrom`, so the rule runs over what the screen sends.
     - **A kept weight covers what the note showed:** that card, slot, number and unit, and each
       athlete with the last weight shown. It is asked again when the number or unit changed, or when an
       athlete the write asks about is not in the entry with the last weight they have now.
@@ -887,6 +893,9 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
     - The rule decides which numbers to ask about and never suggests or changes one. In `apps/web`
       only `fakes.ts` imports it (`program-imports.test.ts`). **The real writers do not check yet**
       (R19's and R20's second PRs): they ignore the list and never answer `check_weights`.
+    - The fake compares with the workouts as it stores them (`weights.stored`): a save stores its
+      draft, and `copyWorkout` stores the copy's cards under new ids, as the writer copies the rows,
+      so a copy's first save and Put on see its weights.
 
 ## Traps
 
@@ -1089,6 +1098,7 @@ under its own CAT-3 heading).
   `exactlyOne`. It never names a Server Action, `FormData` or a module path, so a second transport
   (ADR 0010) can drive the same table. `as` is a login (`owner`, `no-household`, and setup's
   `invited` and `join-invited`), never a profile. `setup` is the setup screen's object (chunk 2w 2w1).
+  `group` holds the group's rename (`GROUP-1`), typed in `case.ts` because no screen is handed it.
 - **The real runner** (`real-runner.test.ts`) builds the transport from the day page's object (pinned
   to `page.tsx`, member for member), `PROGRAM_ACTIONS` and `getDayPlan`, over a migrated PGlite
   seeded by `seedTestHousehold` (`packages/db/scripts/verify/test-database.ts`, built with
@@ -1096,11 +1106,11 @@ under its own CAT-3 heading).
   `gate.ts`), Clerk's `auth()` and `clerkIsConfigured`, Clerk's `getUser` (a verified primary
   address for each setup login, which `run` admits first with `admitForCase`), the session bypass
   (off), the limiter's check, today's date and `next/cache`. The household resolver, the DAL, the writers and the day's
-  resolver run for real. Its real-only members are `programs` and `programNamed` (a program's
-  public id by its name), `stored` (plain SQL on the ungated handle: every set row of an entry with
+  resolver run for real. Its real-only members are `group`, `programs` and
+  `programNamed` (a program's public id by its name), `stored` (plain SQL on the ungated handle: every set row of an entry with
   its set number, liveness, reps and quantities, and their stored origin columns; whether an entry is hidden at an exact token, and
-  why; a count of `entries` and `program_assignments`; a count of households, and the signed-in
-  login's admission as stored), `session` and `withNoDatabase` (a refusal
+  why; a count of `entries` and `program_assignments`; a count of households, the group's
+  stored name, and the signed-in login's admission as stored), `session` and `withNoDatabase` (a refusal
   run with the database cut away). A case may only start on the seeded world (`SEEDED_SOURCE`);
   any other `from` fails by name.
 - **The fake runner** (`fake-runner.test.ts`) builds it from the preview route's day fake over the
@@ -1121,7 +1131,9 @@ under its own CAT-3 heading).
   up its own preconditions and gives the same answer in any order. E1 and its controls are the one
   ordered scenario. The first writer PR that adds a case changing shared household, assignment or
   history state picks the strategy first (P19's three; an owed line in `owed.test.ts`). The setup
-  cases (2w1) change no shared state: each signs in as its own login, from its own admission.
+  cases (2w1) change no shared state: each signs in as its own login, from its own admission. The
+  rename cases (`GROUP-1`) change the seed household's name, which no other case reads; each starts
+  from the name it finds stored and leaves its own.
 - **The one edge into `packages/db/scripts`** is `real-runner.test.ts` onto
   `scripts/verify/test-database.ts`, pinned in `apps/web/test/program-imports.test.ts`, with what
   that module reaches held to the bootstrap and `packages/db/src`.
@@ -1149,9 +1161,9 @@ file; this is where to find it.
   block (`parseFixtureId`; an id minted in a lane's own test or seed file is a review);
   `packages/db/scripts/mutations-readme.test.ts` holds every patch number to one block from 640, and
   the older numbers to their runs. The contract's block gained `930`–`999` for chunk 2w's writers
-  (2w0, 2026-12-15), and lane A's gained `1030`–`1049`, `1050`–`1054` and `1055`–`1064` for G1b chunk 8 (2026-12-23 and 24); a race patch there names its gate in a `.runner` file (`db:concurrency`, the
+  (2w0, 2026-12-15), and lane A's gained `1030`–`1049`, `1050`–`1054` and `1055`–`1064` for G1b chunk 8 (2026-12-23 and 24), and `feat-2w4-weekdays` holds `1110`–`1119` for chunk 2w's 2w4 (2026-12-27); a race patch there names its gate in a `.runner` file (`db:concurrency`, the
   two-connection runner in `packages/db/scripts/concurrency/`), and the same test holds every
-  `.runner` file to a patch.
+  `.runner` file to a patch. The admit core has its own block, `feat-admit-core` (`1090`–`1099`, 2026-12-27).
 - **The pending-screen marker:** a screen built against a pending fixture starts with
   `// pending-screen: <the field it waits on>` above its imports, and may then be imported only from
   the preview route or another marked file. The preview route is a sink: nothing outside

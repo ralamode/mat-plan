@@ -59,6 +59,9 @@ const page = (extra: Partial<ProgramActions> = {}, program: ProgramView = family
 const day = (weekday: number) =>
   screen.getByRole('heading', { level: 3, name: new RegExp(`^${weekdayName(weekday)}`) })
     .parentElement!.parentElement!;
+/** The label field open under a slot's text, not the add form's: that one is in no row. */
+const labelField = (text: HTMLElement) =>
+  within(text.closest('li')!).queryByLabelText<HTMLInputElement>(/^Label/);
 const slotNames = (weekday: number) =>
   within(day(weekday))
     .queryAllByRole('listitem')
@@ -320,9 +323,9 @@ describe('the week editor (FAM-1 10)', () => {
     clock.tap(screen.getByRole('button', { name: addOnLabel(6) }));
     clock.again(text(0));
     // The add form is open and has a label of its own: the slot's is what must not be.
-    expect(text(0).getAttribute('aria-expanded')).toBe('false');
+    expect(labelField(text(0))).toBeNull();
     clock.tap(text(0));
-    expect(text(0).getAttribute('aria-expanded')).toBe('true');
+    expect(labelField(text(0))).toBeTruthy();
   });
 
   describe('a double tap on a form’s button does nothing to what lands under it', () => {
@@ -341,7 +344,7 @@ describe('the week editor (FAM-1 10)', () => {
       clock.again(screen.getByRole('button', { name: addOnLabel(1) }));
       expect(slotNames(6)).toEqual(before.rows);
       expect(vi.mocked(all.saveWeek).mock.calls.length).toBe(before.saves);
-      expect(label(0).getAttribute('aria-expanded')).toBe('false');
+      expect(labelField(label(0))).toBeNull();
       expect(screen.queryByRole('form', { name: addOnLabel(1) })).toBeNull();
       // A new tap still acts.
       clock.tap(up());
@@ -487,7 +490,7 @@ describe('the week editor (FAM-1 10)', () => {
         clock.again(target());
         expect(slotNames(6)).toEqual(SATURDAY);
         expect(all.saveWeek).not.toHaveBeenCalled();
-        expect(label(0).getAttribute('aria-expanded')).toBe('true');
+        expect([0, 1, 2].map((n) => !!labelField(label(n)))).toEqual([true, false, false]);
         // A new tap still acts.
         clock.tap(cross());
         expect(all.saveWeek).toHaveBeenCalledTimes(1);
@@ -523,6 +526,8 @@ describe('the week editor (FAM-1 10)', () => {
         page();
         const clock = tapClock();
         clock.tap(label(0));
+        // Pressing it again closes nothing, so it doesn't say it is expanded.
+        expect(label(0).hasAttribute('aria-expanded')).toBe(false);
         label(0).focus();
         clock.again(label(0));
         expect(document.activeElement).toBe(within(day(6)).getByLabelText(/^Label/));
@@ -753,6 +758,73 @@ describe('the week editor (FAM-1 10)', () => {
     clock.tap(suggestion('Evening'));
     expect(suggestion('Evening').classList).toContain('inset-ring-1');
     expect(suggestion('Morning').classList).not.toContain('inset-ring-1');
+  });
+
+  describe('tapping the workout’s text again while its label is open', () => {
+    const text = () =>
+      within(day(6)).getAllByRole('button', { name: new RegExp(`^${WEEK_COPY.editLabel}`) })[1]!;
+    const field = () => within(day(6)).getByLabelText<HTMLInputElement>(/^Label/);
+    const selection = () => [field().selectionStart, field().selectionEnd];
+
+    it('keeps what was typed, and the cursor where it was, on every later tap', () => {
+      const { all } = page();
+      const clock = tapClock();
+      clock.tap(text());
+      fireEvent.change(field(), { target: { value: 'Dawn' } });
+      // Not the end, where jsdom puts it after a change: a cursor moved there would pass too.
+      field().setSelectionRange(1, 1);
+      // Two taps, each a new one: the third must not select the text, or the next key replaces it.
+      for (let i = 0; i < 2; i++) {
+        text().focus();
+        clock.tap(text());
+        expect(field().value).toBe('Dawn');
+        expect(document.activeElement).toBe(field());
+        expect(selection()).toEqual([1, 1]);
+      }
+      expect(all.saveWeek).not.toHaveBeenCalled();
+    });
+
+    it('a quick second tap that lands on Save is the same tap; a new one saves what was typed', async () => {
+      const { all } = page();
+      const clock = tapClock();
+      const save = () => within(day(6)).getByRole('button', { name: BUILDER_COPY.save });
+      clock.tap(text());
+      fireEvent.change(field(), { target: { value: 'Dawn' } });
+      clock.tap(text());
+      // Focusing the field can raise the keyboard and move the page, as when it opened.
+      clock.again(save());
+      expect(field().value).toBe('Dawn');
+      expect(all.saveWeek).not.toHaveBeenCalled();
+      clock.tap(save());
+      await waitFor(() => expect(all.saveWeek).toHaveBeenCalled());
+      expect(sent(all)[6][1]).toEqual({ workoutPublicId: HEAVY_B, label: 'Dawn' });
+    });
+
+    it('keeps a refusal on the field, as it is about the text still there', () => {
+      const { all } = page();
+      const clock = tapClock();
+      const long = 'x'.repeat(SLOT_LABEL_MAX + 1);
+      clock.tap(text());
+      fireEvent.change(field(), { target: { value: long } });
+      clock.tap(within(day(6)).getByRole('button', { name: BUILDER_COPY.save }));
+      expect(alerts()).toContain(WEEK_COPY.labelInvalid);
+      clock.tap(text());
+      expect(field().value).toBe(long);
+      expect(alerts()).toContain(WEEK_COPY.labelInvalid);
+      expect(all.saveWeek).not.toHaveBeenCalled();
+    });
+
+    it('still selects the label when nothing was typed, as it did when it opened', () => {
+      page();
+      const clock = tapClock();
+      clock.tap(text());
+      expect(selection()).toEqual([0, 'After lunch'.length]);
+      field().setSelectionRange(2, 2);
+      text().focus();
+      clock.tap(text());
+      expect(field().value).toBe('After lunch');
+      expect(selection()).toEqual([0, 'After lunch'.length]);
+    });
   });
 
   it('Escape closes the label editor; an unchanged label sends nothing', () => {

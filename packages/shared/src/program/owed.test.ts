@@ -102,9 +102,9 @@ describe('The pending fixtures and the named results: owed by the contract owner
   // P80, the one origin and copy rule, is a proof since chunk 2c: `db:verify`'s
   // `verifyStoredOrigins` (vectors 11–20), RG07 and RG20; the shared half is
   // `value-origins.test.ts`, "rowCopy and the copied fill".
-  it.todo(
-    '2w: `copyStarter` names the cap behind its `limit_reached` in `copyStarterResultSchema`’s docblock; the preview’s starter fake answers it from an `atCap` seed with no cap named (PR 13, K3)',
-  );
+  // `copyStarter`'s `limit_reached` has no cap behind it today: `copyStarterResultSchema`'s docblock
+  // says so (chunk 2w 2w10), and `db:verify`'s `verifyStarter` proves a household at its item cap
+  // still copies.
   // P78, the day read's `unticked` by the fake's rule: a proof since chunk 2b, `db:verify`'s
   // `verifyUntickedRead` (`scripts/verify/day.ts`) and the pending `unticked-*` fixtures.
   it.todo(

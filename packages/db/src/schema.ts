@@ -1443,7 +1443,7 @@ export const programBlocks = pgTable(
     // a server-side creator (the seed) writes with no client. Scoped to the household, never global.
     clientId: uuid('client_id'),
     // Beta 1 chunk 1 (e) (K11): which starter program this block is a copy of; NULL on every other
-    // block. No writer yet: `copyStarter` (chunk 2w) is the first.
+    // block. Set only by `copyStarter` (`writers/program/copy-starter.ts`).
     starterSlug: text('starter_slug'),
     ...timestamps,
   },
@@ -1945,11 +1945,12 @@ export const programAssignments = pgTable(
  * **Dated periods (Beta 1 G1, chunk 1 (b), spec K7):** a row says its weekday is due from
  * `effective_from` through `effective_to`, both INCLUSIVE; `effective_to` NULL means open. Migration (b)
  * backfills `effective_from` with the assignment's `active_from`, and until (f)'s CHECK a NULL still
- * reads "from `active_from`", because the deployed `putOn` inserts without it. A weekday added back is a
+ * reads "from `active_from`": `putOn` writes it since chunk 2w 2w4, and a row put on between `0035` and
+ * that deploy holds NULL. A weekday added back is a
  * new row, never a revived one (K7). `opened_by_change_id` / `closed_by_change_id` are the `changeDays`
  * `clientId` (a UUIDv7) that opened or closed the row: an idempotency key and nothing else, no foreign
  * key, no index (a replay knows its assignment, so `idx_program_assignment_weekdays_assignment` serves
- * it), and never erased by a later change (spec § Change ids). No writer stores any of the four yet.
+ * it), and never erased by a later change (spec § Change ids). No writer stores the other three yet.
  */
 export const programAssignmentWeekdays = pgTable(
   'program_assignment_weekdays',

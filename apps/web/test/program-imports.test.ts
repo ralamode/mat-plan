@@ -85,6 +85,9 @@ const ENTRIES_DAL = 'apps/web/lib/dal/entries.ts';
 const SETUP_DAL = 'apps/web/lib/dal/setup/';
 /** Household setup's Server Action module (2w1), and the one page that imports it (2w3). */
 const SETUP_ACTIONS = 'apps/web/app/setup-actions.ts';
+/** GROUP-1: the group's name and its rename, and the action that calls the rename. */
+const HOUSEHOLD_SETTINGS_DAL = 'apps/web/lib/dal/household-settings.ts';
+const SETTINGS_ACTIONS = 'apps/web/app/settings/actions.ts';
 const SETUP_PAGE = 'apps/web/app/p/page.tsx';
 const WEB = 'apps/web/';
 const WEB_TEST = 'apps/web/test/';
@@ -178,6 +181,17 @@ const OVERRIDES: Record<string, readonly string[]> = {
   setupAnswerWithoutClerk: [SETUP_DAL],
   setupHousehold: [SETUP_DAL],
   holdsEligibleCreateAdmission: [SETUP_DAL],
+  // The operator Admit screen, PR 1: the admit core is published for PR 3's DAL, and nothing imports
+  // it until then. PR 3 names its one importer here.
+  admitAddress: [],
+  withAdmitLockTx: [],
+  clerkInvitationsPortOver: [],
+  ADMIT_DEADLINE_MS: [],
+  ADMIT_DAYS: [],
+  // GROUP-1 PR 1: the group's rename and the read of its name are the household-settings DAL's alone,
+  // so no other file can show the name (plan acceptance 6) or rename with a scope of its own.
+  renameHousehold: [HOUSEHOLD_SETTINGS_DAL],
+  householdName: [HOUSEHOLD_SETTINGS_DAL],
 };
 
 /** Where lane P's writers and reads are defined: a name that ORIGINATES here is lane P's. */
@@ -268,6 +282,19 @@ const MODULES: readonly ModuleRule[] = [
     // is its one importer (2w3), and hands the action to the screen as a prop.
     files: [SETUP_ACTIONS],
     may: (f) => f === SETUP_PAGE,
+  },
+  {
+    // GROUP-1 PR 1: the rename's action ships before Group settings' form; PR 2 makes the settings
+    // page its one importer.
+    files: [SETTINGS_ACTIONS],
+    may: () => false,
+  },
+  {
+    // GROUP-1 PR 1: the action is the DAL's one importer, and `server-actions.json` pins that it takes
+    // `renameCallersHousehold` alone, so `getHouseholdName` has no importer yet. PR 2 widens this to
+    // the settings page, which reads the name.
+    files: [HOUSEHOLD_SETTINGS_DAL],
+    may: (f) => f === SETTINGS_ACTIONS,
   },
   {
     files: ['apps/web/app/p/[profileId]/row-actions.ts'],
@@ -564,6 +591,20 @@ const LP_Q = 'packages/db/src/queries/program/';
  * ({@link dbImporters}). A change here is a reviewed change to who can reach a writer.
  */
 const DB_IMPORTERS: Record<string, Record<string, string>> = {
+  // The operator Admit screen, PR 1: the admit core, published for PR 3 and imported by no app file.
+  'packages/db/src/admit/clerk-port.ts': {
+    'packages/db/src/admit/lock.test.ts': 'static',
+    [DB_INDEX]: 're-export',
+  },
+  'packages/db/src/admit/core.ts': {
+    'packages/db/src/admit/core.test.ts': 'static',
+    'packages/db/src/admit/lock.test.ts': 'static',
+    [DB_INDEX]: 're-export',
+  },
+  'packages/db/src/admit/lock.ts': {
+    'packages/db/src/admit/lock.test.ts': 'static',
+    [DB_INDEX]: 're-export',
+  },
   // resolveDayPlan, through the day queries' barrel.
   'packages/db/src/queries/day/day-plan.ts': {
     'packages/db/src/queries/day/index.ts': 're-export',
@@ -604,7 +645,7 @@ const DB_IMPORTERS: Record<string, Record<string, string>> = {
     [`${LP_W}rename-program.ts`]: 'static',
     [`${LP_W}save-week.ts`]: 'static',
     [`${LP_W}save-workout.ts`]: 'static',
-    [`${LP_W}seed-fixtures.ts`]: 'static',
+    [`${LP_W}write-world.ts`]: 'static',
   },
   // Lane P's code, from outside lane P: the entry, the test beside a lane P file, and the fixtures
   // seed. Edges inside lane P are exempt (dbImporters).
@@ -619,6 +660,12 @@ const DB_IMPORTERS: Record<string, Record<string, string>> = {
   },
   'packages/db/src/writers/setup/index.ts': { [DB_INDEX]: 'star' },
   'packages/db/src/queries/setup/admission.ts': { [DB_INDEX]: 're-export' },
+  // GROUP-1 PR 1: the group's rename, and the read of its name, which the rename also reads.
+  'packages/db/src/writers/household.ts': { [DB_INDEX]: 're-export' },
+  'packages/db/src/queries/household-name.ts': {
+    [DB_INDEX]: 're-export',
+    'packages/db/src/writers/household.ts': 'static',
+  },
 };
 
 /**

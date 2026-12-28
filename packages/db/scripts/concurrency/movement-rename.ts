@@ -8,6 +8,7 @@ import {
   PROFILE_KIND,
   TRACKING_TYPE,
   type MovementRenameResult,
+  WEEKDAYS,
 } from '@mat-plan/shared';
 import { CATALOG_FIXTURE } from '@mat-plan/shared/catalog/fixture';
 import { eq } from 'drizzle-orm';
@@ -175,14 +176,24 @@ export async function loggableItem(on: Session, householdId: number, movementPub
     .insert(schema.profiles)
     .values({ publicId: athlete, name: 'Race athlete', kind: PROFILE_KIND.kid, householdId })
     .returning({ id: schema.profiles.id });
-  await on.db.insert(schema.programAssignments).values({
-    publicId: newId(),
-    profileId: profile!.id,
-    blockId,
-    idx: 0,
-    activeFrom: DAY,
-    activeTo: null,
-  });
+  const [assignment] = await on.db
+    .insert(schema.programAssignments)
+    .values({
+      publicId: newId(),
+      profileId: profile!.id,
+      blockId,
+      idx: 0,
+      activeFrom: DAY,
+      activeTo: null,
+    })
+    .returning({ id: schema.programAssignments.id });
+  // Its seven weekday rows, dated from its first day, as Put on writes them: the ✓ is refused
+  // `not_scheduled` on a weekday with no row in effect (Beta 1 chunk 2w 2w4).
+  await on.db
+    .insert(schema.programAssignmentWeekdays)
+    .values(
+      WEEKDAYS.map((weekday) => ({ assignmentId: assignment!.id, weekday, effectiveFrom: DAY })),
+    );
   const [activity] = await on.db
     .select({ id: schema.activityTypes.id })
     .from(schema.activityTypes)

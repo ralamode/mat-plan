@@ -391,15 +391,29 @@ export async function householdState(): Promise<{
    * control renders only when it is true (`components/profiles/export-control.tsx`).
    */
   canExportAthletes: boolean;
+  /**
+   * **`canRenameHousehold`: may this login change the group's name** (`GROUP-1`; plan
+   * `docs/plans/beta1-group-rename.md` decision 1). The admin only, the same answer as the two above
+   * today and its own boolean by this function's rule: the name is part of who administers the group,
+   * and a later role may rename without archiving. Group settings shows Rename only when it is true;
+   * the writer's `OwnerScope` is what enforces it (`lib/dal/household-settings.ts`).
+   */
+  canRenameHousehold: boolean;
 }> {
   const scope = await getHouseholdScope();
   if (!scope)
-    return { state: HOUSEHOLD_STATE.none, canArchiveAthletes: false, canExportAthletes: false };
+    return {
+      state: HOUSEHOLD_STATE.none,
+      canArchiveAthletes: false,
+      canExportAthletes: false,
+      canRenameHousehold: false,
+    };
   const isOwner = ownerScope(scope) !== null;
   return {
     state: HOUSEHOLD_STATE.resolved,
     canArchiveAthletes: isOwner,
     canExportAthletes: isOwner,
+    canRenameHousehold: isOwner,
   };
 }
 
@@ -411,6 +425,12 @@ export const AUTHORITY_ACTION = {
   archiveProfile: 'archive_profile',
   /** FAM-1 export follow-up: a non-owner asked for an athlete's export. */
   exportProfile: 'export_profile',
+  /**
+   * `GROUP-1`: a non-admin asked to rename the group. The event keeps its fixed message, "athlete
+   * authority refused", though a group is not an athlete: the live alert filters on those words, and
+   * this tag tells the two apart (`docs/runbooks.md`).
+   */
+  renameHousehold: 'rename_household',
 } as const;
 
 type AuthorityAction = (typeof AUTHORITY_ACTION)[keyof typeof AUTHORITY_ACTION];
