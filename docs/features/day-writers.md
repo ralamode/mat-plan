@@ -456,6 +456,9 @@ UPDATE`) and a row write for one athlete never interleave; two row writes don't 
       their weekdays, so a set already logged stays correctable after Take off or a week edit.
     - A re-tick checks no schedule. An un-ticked set counts as started, so its workout cannot be moved
       away under it; Change days (2w9) owes the check.
+    - ⚠️ **An accepted limit:** Restore all asks no schedule either. Clear a day, move its workout away, then
+      Restore all: the sets are back on a day the workout has left, and it is due again on its new day.
+      If that day held it only by a move since undone, those sets can be cleared again but not corrected.
     - `db:verify`: `scripts/verify/move-workout.ts`. Two connections:
       `scripts/concurrency/moves.ts`, a ✓ and a move home in both orders. Mutations 1162 and 1163.
 

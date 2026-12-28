@@ -42,7 +42,8 @@ const refuse = (reason: Extract<MoveWorkoutResult, { ok: false }>['reason']) => 
  * `lock_timeout` bounds the wait, as for the day's writers.
  *
  * **A `clientId` stored for another athlete or program** is no replay (the lookup is this program's
- * rows), so the insert meets the unique index: `not_found`, written nothing, never a throw.
+ * rows), so the insert meets the unique index: `not_found`, written nothing, never a throw. A move home
+ * inserts nothing, so it is made whoever's id it carries.
  */
 export async function moveWorkout(
   exec: Executor,

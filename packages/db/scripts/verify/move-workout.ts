@@ -443,7 +443,10 @@ async function verifyStartedStays(): Promise<void> {
         `${T}: a ✓ on the day a workout was moved to saves`,
       );
       if (unticked)
-        expectOk(await untickOn(tx, f, logged.entryPublicId, WEDNESDAY), `${T}: un-tick`);
+        expectOk(
+          await untickOn(tx, f, logged.entryPublicId, WEDNESDAY),
+          `${T}: a set on the day its workout was moved to un-ticks`,
+        );
       const before = await rows(tx);
       for (const toDay of [DAY, THURSDAY]) {
         assert.deepEqual(
