@@ -455,7 +455,9 @@ An alert is a new node per attempt, so a second identical failure is read again.
 After a lost Undo the card's name may be out of date, so its form opens as one whose answer was lost:
 Save always sends, and Cancel is a full load. Undo itself stays live beside that form, as its line says to
 try it again. If any form's Save is then lost, the line goes and the alert by Save says what to do. The same
-holds after an Undo refused with `retry`, whose line also says to try again.
+holds after an Undo refused with `retry`, whose line also says to try again. An Undo not yet tried goes too,
+since nothing can send it before a full load; its sentence stays. The live region is emptied in every case,
+and focus that was on Undo goes to the field.
 
 Where an earlier answer for the item was lost, or a save lands for an item that has left the list, the line
 stops at "That exercise isn't in your group's list any more.": something may have been saved.
@@ -619,6 +621,12 @@ refreshed screen section, before it is built.
 taken. UX-1 (P1): every "Nothing was saved" is held back when an answer was lost, not only the new one. UX-2: a save
 that lands for an item that has gone says so. UX-3: a form's doubt records whose answer was lost. UX-4: a lost Save
 removes the line that says to try Undo.
+
+**8.6's screen, a dead Undo (2026-12-28, one `ux-reviewer` pass before the code):** no P0, one P1, four P2s. The P1 is
+taken: focus on Undo goes to the field when the button is removed. So are three P2s: the region is emptied for every
+line, the rule that dimmed Undo is gone, and the tests and this plan follow. The last is not taken: with the same item's
+form open, "is now" can be out of date after a lost Save. It is the last answer the server gave; qualifying it needs new
+words.
 
 **8.6's screen, UX round 1 (2026-12-24, on `f259feb39`):** three `ux-reviewer` passes before any code:
 interaction (I), accessibility and layout (A), trust (T). No P0, 14 P1s (10 distinct). Each P1 was checked against the

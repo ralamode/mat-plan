@@ -22,8 +22,8 @@ export const REPEAT_MESSAGE_MS = 150;
  *
  * - **`variant`** styles the action: `'destructive'` for an action that removes something. It stays
  *   `type="submit"` either way, so Enter in a field and the button still send the same form.
- *   Two callers handle Enter themselves: in the Copy dialog only the label's sends, and in Clear this
- *   day none does.
+ *   Three callers handle Enter themselves: in the Copy dialog only the label's sends, and in Clear
+ *   this day and Put on no field's does.
  * - **`cancel`** is Cancel's label, `AMEND_COPY.cancel` ("Cancel") unless a caller names it.
  *
  * - **The message is seen and heard**: a visible `Announcer`, mounted empty so a change is read,
@@ -32,7 +32,7 @@ export const REPEAT_MESSAGE_MS = 150;
  *   after `REPEAT_MESSAGE_MS`. A message that is cleared or changed is a change already, so it is
  *   said once. Typing never repeats it.
  * - **The action submits the form in the body** (`form=`): the Sheet renders its footer outside
- *   `children`, so Enter in a field and the button send the same form, with the two exceptions above.
+ *   `children`, so Enter in a field and the button send the same form, with the exceptions above.
  * - **Inactive is `aria-disabled`**, reachable, and a tap says why through `message`.
  * - **Narrow columns stack**: below 20rem (a container query) the action sits above Cancel, so
  *   neither clips at 200% zoom on a phone; at 100% on a 360px phone they stay side by side.

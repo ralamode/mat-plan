@@ -29,7 +29,7 @@ const item = (publicId: string, name: string, more: Partial<OwnItemDTO> = {}): O
 });
 const ITEMS = [item(JUMP, 'Porch Jumpz', { inLogs: true }), item(WEAVE, 'Yard Weave')];
 
-type Answer = (result: MovementRenameResult | 'lost') => Promise<void>;
+type Answer = (result: MovementRenameResult | 'lost', focusFirst?: () => void) => Promise<void>;
 /** The list over an action whose every answer the test gives by hand. */
 function show(items: readonly OwnItemDTO[] = ITEMS) {
   const waiting: { resolve: (r: MovementRenameResult) => void; reject: (e: Error) => void }[] = [];
@@ -38,8 +38,9 @@ function show(items: readonly OwnItemDTO[] = ITEMS) {
       new Promise<MovementRenameResult>((resolve, reject) => waiting.push({ resolve, reject })),
   );
   const view = render(<ItemList items={items} rename={rename} />);
-  const answer: Answer = async (result) => {
+  const answer: Answer = async (result, focusFirst) => {
     (document.activeElement as HTMLElement | null)?.blur();
+    focusFirst?.();
     await act(async () => {
       const call = waiting.shift()!;
       if (result === 'lost') call.reject(new Error('network'));
@@ -593,11 +594,14 @@ describe('Undo', () => {
 
   it('lost, then another item’s Save lost too: no line says to try a dead Undo', async () => {
     const { answer } = await undoThen('lost');
+    speak();
+    expect(region()).toBe(COPY.undoLost);
     open('Yard Weave');
     saveAs('Yard Weaves');
     await answer('lost');
     noUndo();
     expect(screen.queryByText(COPY.undoLost)).toBeNull();
+    expect(region()).toBe('');
   });
 
   it.each([
@@ -608,6 +612,8 @@ describe('Undo', () => {
     'retry, then a Save lost in %s: no line says to try an Undo that is off',
     async (_in, name, to) => {
       const { rename, answer } = await undoThen(no('retry'));
+      speak();
+      expect(region()).toBe(COPY.undoRetry);
       open(name);
       expect(undoOf('Porch Jumpz').getAttribute('aria-disabled')).toBeNull();
       const calls = rename.mock.calls.length;
@@ -616,6 +622,7 @@ describe('Undo', () => {
       await answer('lost');
       expect(screen.getByRole('alert').textContent).toBe(COPY.lost);
       expect(screen.queryByText(COPY.undoRetry)).toBeNull();
+      expect(region()).toBe('');
       noUndo();
     },
   );
@@ -666,17 +673,42 @@ describe('Undo', () => {
     expect(document.activeElement?.textContent).toBe(COPY.gone);
   });
 
-  it('a lost Save turns another item’s Undo off, and leaves its line', async () => {
-    const { rename, answer } = show();
+  it.each([
+    ['another item’s form', 'Yard Weave', 'Yard Weaves'],
+    ['that item’s form', 'Porch Jump', 'Porch Hop'],
+  ])('a Save lost in %s takes Undo away, and leaves what was renamed', async (_in, name, to) => {
+    const { answer } = show();
+    open('Porch Jumpz');
+    saveAs('Porch Jump');
+    await answer(ok('Porch Jump', 'Porch Jumpz'));
+    speak();
+    open(name);
+    saveAs(to);
+    await answer('lost');
+    noUndo();
+    expect(screen.getByText(COPY.saved('Porch Jumpz', 'Porch Jump'))).toBeTruthy();
+    expect(region()).toBe('');
+  });
+
+  it('a Save lost while focus is on Undo puts focus in the field, not on the page', async () => {
+    const { answer } = show();
     open('Porch Jumpz');
     saveAs('Porch Jump');
     await answer(ok('Porch Jump', 'Porch Jumpz'));
     open('Yard Weave');
     saveAs('Yard Weaves');
-    await answer('lost');
-    expect(undoOf('Porch Jumpz').getAttribute('aria-disabled')).toBe('true');
-    fireEvent.click(undoOf('Porch Jumpz'));
-    expect(rename).toHaveBeenCalledTimes(2);
+    await answer('lost', () => undoOf('Porch Jumpz').focus());
+    noUndo();
+    expect(document.activeElement).toBe(field());
+  });
+
+  it('a Save lost while focus is elsewhere does not move it', async () => {
+    const { answer } = show();
+    open('Yard Weave');
+    saveAs('Yard Weaves');
+    const button = screen.getByRole('button', { name: SAVING_LABEL });
+    await answer('lost', () => button.focus());
+    expect(document.activeElement).toBe(button);
   });
 
   it('lost: Cancel in another card’s form only closes it', async () => {
