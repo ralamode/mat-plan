@@ -13,8 +13,9 @@ import { createEnv } from '@t3-oss/env-nextjs';
 import { z } from 'zod';
 
 /**
- * Validated environment (V0-4). This is the single place `process.env` is read
- * (per AGENTS.md: no `process.env` outside the DAL / this module). Validation
+ * Validated environment (V0-4). This is where app code reads `process.env`
+ * (per AGENTS.md: no `process.env` outside the DAL / this module); the comment
+ * in `instrumentation.ts` names what is outside that rule. Validation
  * runs at import time, so the server **refuses to boot** on a missing/invalid
  * var rather than failing deep in a request. Add new vars here + `.env.example`.
  *
@@ -139,7 +140,7 @@ export const env = createEnv({
  * switch for the whole of OPS-1. A red build is exactly the moment someone reaches for that flag, so
  * `pnpm preview:check` additionally fails if it exists in any Vercel scope.
  *
- * This module is the one place allowed to read `process.env` (AGENTS.md), which is why the guard is
+ * This module is where app code may read `process.env` (AGENTS.md), which is why the guard is
  * called here and lives as a pure function elsewhere.
  */
 assertDatabaseEnvironment({

@@ -1,5 +1,6 @@
 import { addDays, isMinuteOfDay, isoDaySchema, localWeekday } from '@mat-plan/shared';
 
+import { needsYear } from './entries/last-time';
 import { APP_LOCALE } from './i18n/locale';
 import { localDateParts } from './local-day';
 
@@ -107,31 +108,36 @@ export function localWeekStartIso(day: string): string {
 
 /**
  * A day in a sentence, as the day page's date line names it: `today`, or `on Tue, Nov 10`
- * (`formatDayShort`). Shared by every "… today / on <day>" line, so they cannot drift.
+ * (`pastDayShort`, so with its year from 300 days back). Shared by every "… today / on <day>" line, so they cannot drift.
  */
 export function onDayText(day: string, today: string): string {
-  return day === today ? 'today' : `on ${formatDayShort(day)}`;
+  return day === today ? 'today' : `on ${pastDayShort(day, today)}`;
 }
 
 export const TODAY_SAID = 'today';
 export const TOMORROW_SAID = 'tomorrow';
+export const YESTERDAY_SAID = 'yesterday';
 
 type ShortWeekday = 'Sun' | 'Mon' | 'Tue' | 'Wed' | 'Thu' | 'Fri' | 'Sat';
 /**
- * A day already said for the middle of a sentence: "today", "tomorrow", or a date in the
+ * A day already said for the middle of a sentence: "today", "tomorrow", "yesterday", or a date in the
  * shape `daySaid` writes. `onDaySaid` refuses a plain `string` and "Today" (which it would turn into
  * "on Today"); a literal in the short date's shape passes. A type only, checked by `tsc`.
  */
 export type SaidDay =
-  typeof TODAY_SAID | typeof TOMORROW_SAID | `${ShortWeekday}, ${string} ${number}`;
+  | typeof TODAY_SAID
+  | typeof TOMORROW_SAID
+  | typeof YESTERDAY_SAID
+  | `${ShortWeekday}, ${string} ${number}`;
 
 /**
- * A day inside a move's sentences: "today", "tomorrow", or the date. The day page's move line and
- * the program page's both say it with this.
+ * A day inside a move's sentences: "today", "tomorrow", "yesterday", or the date. The day page's
+ * move line and the program page's both say it with this.
  */
 export function daySaid(day: string, today: string): SaidDay {
   if (day === today) return TODAY_SAID;
   if (day === addDays(today, 1)) return TOMORROW_SAID;
+  if (day === addDays(today, -1)) return YESTERDAY_SAID;
   // `formatDayShort` is "Tue, Nov 17", which `Intl` can only type as a string.
   return formatDayShort(day) as SaidDay;
 }
@@ -141,7 +147,14 @@ export function daySaid(day: string, today: string): SaidDay {
  * (never "on today"). Takes `daySaid`'s answer, since most lines get their days already said.
  */
 export const onDaySaid = (said: SaidDay): string =>
-  said === TODAY_SAID || said === TOMORROW_SAID ? said : `on ${said}`;
+  said === TODAY_SAID || said === TOMORROW_SAID || said === YESTERDAY_SAID ? said : `on ${said}`;
+
+/**
+ * The day a workout keeps, after "stays": "set for" today or a later day, "on" a day that has passed
+ * ("stays on yesterday"), where "set for" would read as a booking.
+ */
+export const keptDaySaid = (day: string, today: string): string =>
+  `${day < today ? 'on' : 'set for'} ${daySaid(day, today)}`;
 
 /**
  * Human-readable long date from a `YYYY-MM-DD` calendar date.
@@ -179,6 +192,30 @@ export function formatDayLong(iso: string): string {
  * tile, the Put-on dialog) never splits the date across two lines (15 PR 3's UX review).
  */
 export const unbrokenDay = (day: string) => formatDayShort(day).replace(/ /g, '\u00a0');
+
+/** ", 2025" for a day about a year or more before `today` (`needsYear`), else nothing. */
+const yearAfter = (day: string, today: string) =>
+  needsYear(today, day) ? `, ${day.slice(0, 4)}` : '';
+
+/** `formatDayShort` for a day that may be long past: "Sun, Nov 9", or "Sun, Nov 9, 2025". */
+export const pastDayShort = (day: string, today: string): string =>
+  `${formatDayShort(day)}${yearAfter(day, today)}`;
+
+/**
+ * A day named on another day's page (a moved workout's lines): `formatDayShort`, with its year when
+ * the page's heading carries one (`pastDayShort` of the page's day), so a page about a year back
+ * never mixes "Sun, Nov 9, 2025" with "Sat, Nov 8". `unbroken` keeps the whole date, year included,
+ * on one line: a link that wraps then breaks before the date, never before the year.
+ */
+export function dayOnPage(day: string, page: { day: string; today: string }, unbroken = false) {
+  const year = needsYear(page.today, page.day) ? day.slice(0, 4) : null;
+  if (!unbroken) return year ? `${formatDayShort(day)}, ${year}` : formatDayShort(day);
+  return year ? `${unbrokenDay(day)},\u00a0${year}` : unbrokenDay(day);
+}
+
+/** `unbrokenDay` with `pastDayShort`'s year, after an ordinary space: the line may break there. */
+export const unbrokenPastDay = (day: string, today: string): string =>
+  `${unbrokenDay(day)}${yearAfter(day, today)}`;
 
 /**
  * An athlete's last day, the one rule for "Who's on it" and the Put-on dialog: "last day today" when

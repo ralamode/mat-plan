@@ -168,7 +168,7 @@ function moveOn(facts: ScheduleFacts | undefined, input: MoveWorkout, today: str
 
 /**
  * What the starter's copy finds (P77): a copy made before, or `atCap`, the contract's
- * `limit_reached`. Which cap `copyStarter` checks is 2w's to name (`owed.test.ts`).
+ * `limit_reached`, which the real writer has no cap to answer today (`copyStarterResultSchema`).
  */
 export type FakeStarterState = { copiedBefore?: boolean; atCap?: boolean };
 
@@ -995,6 +995,28 @@ export function createFakeProgramActions(
       kept,
     });
   };
+  /**
+   * A copy's cards join the workouts as stored, as the writer copies the source's rows: the same
+   * items and weights, each card under a new id, the workout under the copy's `clientId`. Without
+   * this, the copy's first save compares every weight as new, and Put on asks about none of them. A
+   * source this fake holds no cards for (only the seed's are held) copies none.
+   */
+  const storeCopy = (
+    sourcePublicId: string,
+    copy: {
+      programPublicId: string;
+      workoutClientId: string;
+      workoutPublicId: string;
+      name: string;
+    },
+  ) => {
+    if (!state.weights) return;
+    const source = state.weights.stored.find((w) => w.workoutPublicId === sourcePublicId);
+    if (!source) return;
+    const items = source.items.map((item) => ({ ...item, prescriptionClientId: newId() }));
+    const draft = { ...source, ...copy, items };
+    state.weights.stored = [...state.weights.stored, draft];
+  };
   const listed = (programPublicId: string) =>
     state.programs.find((p) => p.programPublicId === programPublicId);
   /** The program on screen, when it is the one this write names. */
@@ -1147,6 +1169,12 @@ export function createFakeProgramActions(
             return refuse(PROGRAM_REFUSAL.name_taken);
           }
           minted.set(copy.clientId, workoutPublicId);
+          storeCopy(source.workoutPublicId, {
+            programPublicId: view.programPublicId,
+            workoutClientId: copy.clientId,
+            workoutPublicId,
+            name,
+          });
           for (const k of copy.weekdays) view.week[k].push({ workoutPublicId, label: copy.label });
           view.workouts.push({
             workoutPublicId,
@@ -1171,6 +1199,14 @@ export function createFakeProgramActions(
           }
           copiedInto.set(copy.toProgramPublicId, [...there, name]);
           minted.set(copy.clientId, workoutPublicId);
+          const { toProgramPublicId: programPublicId } = copy;
+          const workoutClientId = copy.clientId;
+          storeCopy(source.workoutPublicId, {
+            programPublicId,
+            workoutClientId,
+            workoutPublicId,
+            name,
+          });
           // That program's own facts take the copy and its weekdays, for whoever is on it (P59).
           for (const id of Object.keys(state.facts ?? {})) {
             editFacts(id, (f) => ({

@@ -83,6 +83,7 @@ import {
   untickRowAction,
 } from '@/app/p/[profileId]/row-actions';
 import { PROGRAM_ACTIONS } from '@/app/programs/actions.contract';
+import { renameHouseholdAction } from '@/app/settings/actions';
 import { setupHouseholdAction } from '@/app/setup-actions';
 import { getDayPlan } from '@/lib/dal/day/day';
 import { MUTATING_ACTIONS } from '@/test/action-registry';
@@ -134,6 +135,9 @@ const DAY_ACTIONS = {
 /** The setup screen's object (chunk 2w 2w1), member for member: its one write. */
 const SETUP_ACTIONS = { setupHousehold: setupHouseholdAction };
 
+/** Group settings' one write (`GROUP-1`). */
+const GROUP_ACTIONS = { renameHousehold: renameHouseholdAction };
+
 let household: Awaited<ReturnType<typeof testDb.seedTestHousehold>>;
 
 /** Each watched member's call, with the transactions the gate saw during it (E1 step 7). */
@@ -183,6 +187,7 @@ function realTransport(c: Case): Transport {
     day: watchedAll(DAY_ACTIONS),
     programs: watchedAll(PROGRAM_ACTIONS),
     setup: watchedAll(SETUP_ACTIONS),
+    group: watchedAll(GROUP_ACTIONS),
     programNamed(name) {
       const program = exactlyOne(
         source.world.programs.filter((p) => p.name === name),
@@ -213,6 +218,7 @@ function realTransport(c: Case): Transport {
       sets: (entryPublicId) => testDb.storedSetsOf(real, entryPublicId),
       counts: () => testDb.storedCounts(real),
       households: () => testDb.storedHouseholds(real),
+      groupName: () => testDb.storedGroupName(real),
       async admission() {
         if (admissionId === null)
           throw new Error(`${c.id}: signed in as ${c.as}, admitted nowhere`);
@@ -417,6 +423,7 @@ describe('coverage, by name, from the registry (E5)', () => {
     DAY_ACTIONS,
     PROGRAM_ACTIONS,
     SETUP_ACTIONS,
+    GROUP_ACTIONS,
   ];
   /** The Server Action behind a member: one function, or the member is ambiguous and fails. */
   const actionOf = (c: Case) => {
@@ -440,7 +447,12 @@ describe('coverage, by name, from the registry (E5)', () => {
     expect(Object.keys(WITHOUT_A_CASE).filter((name) => !registered.includes(name))).toEqual([]);
     const real = [...covered()];
     expect(real.filter((name) => !registered.includes(name))).toEqual([]);
-    expect(real.sort()).toEqual(['logRowAction', 'setupHouseholdAction', 'untickRowAction']);
+    expect(real.sort()).toEqual([
+      'logRowAction',
+      'renameHouseholdAction',
+      'setupHouseholdAction',
+      'untickRowAction',
+    ]);
   });
 });
 

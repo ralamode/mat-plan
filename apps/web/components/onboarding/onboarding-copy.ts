@@ -1,4 +1,10 @@
-import { ADD_ATHLETE_COPY, APP_NAME, PRIVACY_LINK_LABEL, SIGN_OUT_COPY } from '@/lib/constants';
+import {
+  ADD_ATHLETE_COPY,
+  APP_NAME,
+  opensInNewTab,
+  PRIVACY_LINK_LABEL,
+  SIGN_OUT_COPY,
+} from '@/lib/constants';
 
 /**
  * **The onboarding screens' words** (BETA1-G1 chunk 0 PR 9, P36): lane O's module. The setup and
@@ -62,8 +68,9 @@ export const ONBOARDING_COPY = {
    * O-6: the setup screen (lane O's plan, `beta1-g1-5a-onboarding-and-ops.md` § O-6), from the
    * accepted prototype's `setup.*` where it was true. 🔴 **The privacy lines are the notice's, each
    * named by its section in `docs/privacy/notice.md`**: a change to the notice re-reads them, and
-   * a line here never says more than the notice does. `setup-screen.test.tsx` pins the two facts
-   * that matter most (weigh-ins and children) and that none says only the household can see.
+   * a line here never says more than the notice does. `setup-screen.test.tsx` pins the facts that
+   * matter most (weigh-ins, the app's copy of the invited address, everyone using a phone signed in
+   * to the group) and that none says only the group can see.
    */
   setup: {
     heading: 'Set up your group',
@@ -100,7 +107,7 @@ export const ONBOARDING_COPY = {
      * string, the hint inside the link: the link is `inline-flex`, which drops the space before a
      * separate element, and text outside it is missed by someone moving from link to link.
      */
-    privacyLink: `${PRIVACY_LINK_LABEL} (opens in a new tab)`,
+    privacyLink: opensInNewTab(PRIVACY_LINK_LABEL),
     nameLabel: 'Group name',
     /** No screen shows the name yet, so the hint promises nothing about who sees it. */
     nameHint: 'A label for your group, such as Home.',
@@ -125,6 +132,29 @@ export const ONBOARDING_COPY = {
      */
     retryAtName: 'Couldn’t create the group. Try again.',
     retryAgainAtName: (tries: number) => `Couldn’t create the group after ${tries} tries.`,
+    /**
+     * After an answer that never came, while the name in the box is not one that was sent: a retry
+     * answers with the group an earlier send made, name and all. `names` are those sent, unanswered
+     * and not in the box; it claims no order. `tries` 0: the note alone, with no failed save on screen.
+     */
+    mayExist: (names: readonly string[], tries: number) => {
+      const quoted = names.map((name) => `“${name}”`);
+      const last = quoted.pop();
+      const listed = quoted.length > 0 ? `${quoted.join(', ')} or ${last}` : last;
+      const note = `The group may already exist as ${listed} and keep that name.`;
+      if (tries === 0) return note;
+      const lead =
+        tries === 1 ? 'Couldn’t confirm this saved.' : `Not confirmed after ${tries} tries.`;
+      return `${lead} ${note} Try again.`;
+    },
+    /**
+     * A tab left open across a deploy: no retry from it can work. It makes no claim about the group,
+     * which an earlier send whose answer was lost may have created.
+     */
+    outOfDate: 'This page is out of date. Reload it. The name and tick won’t be kept.',
+    reload: 'Reload',
+    /** Under the name field, when the message below the button says more than one line there can. */
+    seeMessage: 'See the message below Create.',
   },
   /**
    * Add an athlete, while the group has none (archived ones count): the page setup leads to.
@@ -220,9 +250,13 @@ export const NO_HOUSEHOLD_COPY = {
    * place to ask for help, not a way in. It replaced "replying to the invitation reaches them": a
    * reply to Clerk's automated invitation is not known to reach anyone (`docs/runbooks.md`).
    * ⚠️ **It must never name the maintainer** (AGENTS.md → "No personal names"; the repo is public).
-   * `SiteFooter` renders on this page and links `PRIVACY_PATH`, and the notice carries the address.
+   * The notice carries the address: `nextLink` opens it at "Asking for anything"
+   * (`NOTICE_CONTACT_ID`), as settings' Help does (`help` above), so the reader need not find the
+   * footer's link and scroll to it. In three parts for that link; the sentence is unchanged.
    */
-  next: 'Otherwise, ask for help at the address in the privacy notice. Adding an account is done by hand, and nothing on this screen can do it.',
+  nextBefore: 'Otherwise, ask for help at the address in the ',
+  nextLink: 'privacy notice',
+  nextAfter: '. Adding an account is done by hand, and nothing on this screen can do it.',
   /**
    * The line under Sign out on this screen, in place of `SIGN_OUT_COPY.consequence`, whose "the Google
    * account linked to this group" names a group this reader does not have (Tech-Debt (Beta 1) rank 173).

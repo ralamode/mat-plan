@@ -3,6 +3,7 @@ import {
   copyName,
   MAX_DAY_SLOTS,
   MONDAY_FIRST,
+  PROGRAM_NAME_MAX,
   PROGRAM_REFUSAL,
   SLOT_LABEL_SUGGESTIONS,
   WORKOUT_NAME_MAX,
@@ -30,9 +31,11 @@ import {
   copyToLabel,
   dayFullLabel,
   doubleText,
+  putOnInsteadText,
   targetPeopleText,
   thisProgramOption,
 } from './builder-text';
+import { NAME_WRAP_CLASS } from '@/lib/constants';
 import { weekdayName } from '@/lib/date';
 import { ProgramScreen } from './program-screen';
 
@@ -534,6 +537,43 @@ describe('Copy to a program (FAM-1 10b)', () => {
     expect(second).not.toBe(first);
   });
 
+  it.each([/^Name/, /^Label/])(
+    'typing in %s takes the last failure off the footer',
+    async (field) => {
+      page({
+        copyWorkout: vi.fn().mockResolvedValue({ ok: false, reason: PROGRAM_REFUSAL.retry }),
+      });
+      openCopy();
+      fireEvent.change(to(), { target: { value: familyProgram.programPublicId } });
+      fireEvent.change(within(dialog()).getByLabelText(/^Name/), { target: { value: 'Dawn' } });
+      fireEvent.click(day(1));
+      fireEvent.click(copyButton());
+      await waitFor(() => expect(within(dialog()).getByText(COPY_COPY.failed)).toBeTruthy());
+      fireEvent.change(within(dialog()).getByLabelText(field), { target: { value: 'Dusk' } });
+      expect(within(dialog()).queryByText(COPY_COPY.failed)).toBeNull();
+    },
+  );
+
+  it('typing in Name or Label leaves "full" said: neither makes room', async () => {
+    page({
+      copyWorkout: vi.fn().mockResolvedValue({ ok: false, reason: PROGRAM_REFUSAL.limit_reached }),
+    });
+    openCopy();
+    fireEvent.change(to(), { target: { value: familyProgram.programPublicId } });
+    fireEvent.change(within(dialog()).getByLabelText(/^Name/), { target: { value: 'Dawn' } });
+    fireEvent.click(day(1));
+    fireEvent.click(copyButton());
+    await waitFor(() => expect(to().getAttribute('aria-invalid')).toBe('true'));
+    const footer = copyButton().getAttribute('aria-describedby')!;
+    const reason = document.getElementById(footer)!.textContent;
+    expect(reason).not.toBe('');
+    for (const field of [/^Name/, /^Label/]) {
+      fireEvent.change(within(dialog()).getByLabelText(field), { target: { value: 'Dusk' } });
+      expect(document.getElementById(footer)!.textContent).toBe(reason);
+      expect(to().getAttribute('aria-invalid')).toBe('true');
+    }
+  });
+
   it('a stale page closes, refreshes and says nothing was copied', async () => {
     page({
       copyWorkout: vi.fn().mockResolvedValue({ ok: false, reason: PROGRAM_REFUSAL.not_found }),
@@ -601,5 +641,25 @@ describe('Copy to a program (FAM-1 10b)', () => {
       screen.getByRole('button', { name: copyToLabel('Heavy A') }),
     );
     expect(all.copyWorkout).not.toHaveBeenCalled();
+  });
+
+  it('the Put on hint shows for another program only, and a long program name wraps in it', () => {
+    // One unbroken token at the name limit: without the wrap class it measured 554px in a 328px
+    // column at 360px. jsdom has no layout, so the class is what this can see.
+    const long = { ...familyProgram, name: 'W'.repeat(PROGRAM_NAME_MAX) };
+    const hint = () => within(dialog()).queryByText(putOnInsteadText(long.name));
+    page({ putOn: vi.fn() }, long);
+    openCopy();
+    expect(hint()).toBeNull();
+    fireEvent.change(to(), { target: { value: adultsOwn!.programPublicId } });
+    expect(hint()!.className).toContain(NAME_WRAP_CLASS);
+    fireEvent.change(to(), { target: { value: long.programPublicId } });
+    expect(hint()).toBeNull();
+    cleanup();
+    // Without Put on there is nothing to point at.
+    page({}, long);
+    openCopy();
+    fireEvent.change(to(), { target: { value: adultsOwn!.programPublicId } });
+    expect(hint()).toBeNull();
   });
 });

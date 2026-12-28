@@ -410,7 +410,7 @@ runner); `--fresh` writing the row before Clerk answers.
 5a's arrangement (`5a :429-440`), as its own PR with the security lens: a third Playwright server
 armed with a **second committed principal** that has no membership, accepted by `env.ts` as a closed
 set and still behind `sessionBypassAllowed()`; its verified email a committed reserved-domain
-constant (`…@example.invalid`), returned only from `lib/dal/session.ts`'s projection in place of the
+constant (`…@example.invalid`), returned only from `lib/dal/setup/setup.ts` in place of its
 Clerk read; `bypass-is-contained.test.ts` extended to pin both as named effects; never a header,
 cookie or query parameter that selects the principal or the email; the admission seeded through the
 correction's test seam, test-only, with the seed and the reset both behind `assertLocalDbUrl`; the
@@ -493,6 +493,16 @@ weekday check; Put on writes no `effective_from`; a logging write skips the prof
 | 2w4 merged, not yet deployed            | Revert the PR                                                                                                                                |
 | The dated `putOn` deployed, (f) not yet | Fix forward only, keeping the dated periods it wrote; a revert, or a Vercel rollback past the dated deploy, would re-open NULL writes for M4 |
 | (f) applied                             | Fix forward only: a reverted `putOn` would be refused with `23514`                                                                           |
+
+_As built, 2026-12-27._ The weekday check is its own step, 8b (`isDueThatDay`), after step 8's
+`program_changed`, so an athlete on the program on a weekday not in effect answers `not_scheduled`
+(K12) and one off it still answers `program_changed`. The day keeps `programs` and `onProgram` on
+`onProgramOn` and lists a program's week slots only where a row is `dueOnDay`, so a weekday the
+athlete doesn't train shows the program with nothing due, not "not on a program". The lock is taken
+once, in `openProfile` (step 1 of all four row writers), not per writer. Un-tick and Change keep
+checking the week slot only: the plan's weekday check is the ✓'s, and no day can tell them apart until
+2w9. `athletes[].days` is `scheduleKeys().days`, which 2w5's facts already compute. Mutations are from
+the lane's block, 1110 to 1119 (numbers/push-1227/db-mutations), not `930`–`999`.
 
 ### 2w5 · The reads fill a move's fields (P4's read half)
 
@@ -584,6 +594,26 @@ once per household by `starter_slug` (`existed: true` on a second tap, and on tw
 `:130`); `writes.ts:86-88` made true. The DAL and the action, **not wired**: the starter screen is
 still pending. The constant is model-drafted; the maintainer's confirmation is its gate (K11), and it
 is never changed by a lens.
+
+_2026-12-27, as built (the open choices settled on the board):_
+
+- **The constant is plain data**, checked row by row against the record; `starterWorld` turns it into a
+  `World`. The world's item keys are pinned to the prototype and lack three of the movements.
+- **Each movement is resolved by its library slug, not through `newItem`.** A household's own item of
+  the same name is left alone, and a movement missing from the library throws with nothing written.
+- **So `limit_reached` names no cap today**, and the docblock says so.
+- **The notes are the record's "How to do it" text**, less what was not written for a person: an
+  attribution, a code name and a row number. A per-side dose starts its note with "Each side."
+- **A program already named "Daily Five" answers `name_taken`.**
+- **Two taps at once are one at a time**, under a per-household lock; (e)'s key is the backstop.
+- **For 2w11:** the test library holds one of the eight movements, so an e2e or preview database can't
+  copy the starter until it holds them all.
+- **`docs/privacy/data-inventory.md`:** the dated note, who reads `starter_slug` (§4), that no export
+  carries it (§6), and that the server mints a copy's workout and item ids (§2).
+- **Also for 2w11, when the copy becomes reachable:** a notice sentence that a ready-made program can be
+  copied in and that the app keeps which program is that copy (the notice lane's file).
+- **A plain `createProgram` takes no starter lock**, so it can win the copy's `clientId` or its name in
+  between. The copy then writes nothing into that program and answers `invalid` or `retry`.
 
 ### 2w11 · "Try the starter" is live (slice 5 closes)
 
