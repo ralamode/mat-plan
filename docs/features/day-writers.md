@@ -500,7 +500,7 @@ same way, except:
     - **A removed extra stays hidden** and is not reused by a later Add.
     - **An extra cleared with its day is not Undo's to restore** (`not_found`, to a Remove too): only
       that clear's own Restore all brings it back, so an old Undo on another phone cannot undo part
-      of a clear. Proved in `verifyClearedDay` (mutations 1120 and 1121).
+      of a clear. Proved in `verifyExtrasOnAClearedDay` (mutations 1120 and 1121).
 
 ## Changing it
 

@@ -181,6 +181,7 @@ function isFixtureLibraryRow(m: {
 }
 import { ADVISORY_LOCK } from '../src/writers/locks';
 import { migratePglite } from './verify/pglite';
+import { verifyExtrasOnAClearedDay } from './verify/extras';
 import { verifyMovementRename } from './verify/movement-rename';
 import { verifyProgram } from './verify/program';
 import { verifySchema } from './verify/schema';
@@ -9301,5 +9302,7 @@ await verifyAdmissionPurge(verifyContext);
 await verifyAdmitCorrection(verifyContext);
 // Beta 1 G1b chunk 8 (8.5, MOV-1): renaming an item a group made. LAST.
 await verifyMovementRename();
+// Beta 1 G1 chunk 2w (2w8): extras and Clear this day, after Restore all's own proofs (B2-0). LAST.
+await verifyExtrasOnAClearedDay();
 
 console.log('✓ verify passed');

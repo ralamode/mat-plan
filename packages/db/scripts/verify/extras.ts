@@ -41,7 +41,6 @@ export async function verifyExtras(): Promise<void> {
   await verifyAddRefusals();
   await verifyAddReplay();
   await verifyRemoveAndRestore();
-  await verifyClearedDay();
   await verifyExtraExported();
 }
 
@@ -545,8 +544,12 @@ async function verifyRemoveAndRestore(): Promise<void> {
   });
 }
 
-/** Clear this day hides the extras with the rest, and only its own Restore all brings them back. */
-async function verifyClearedDay(): Promise<void> {
+/**
+ * Clear this day hides the extras with the rest, and only its own Restore all brings them back.
+ * `verify.ts` runs it after `verifySingleValues`, not from `verifyExtras`: it calls `restoreClear`,
+ * whose own proofs are there, and mutations 155, 162 and 163 must fail on those first.
+ */
+export async function verifyExtrasOnAClearedDay(): Promise<void> {
   await extrasProof('4: a cleared day and its extras', async (f, tx) => {
     const kept = ok(await f.add({ itemPublicId: f.item.reps, sets: 3, amount: 10 }), '2w8 4: kept');
     const gone = ok(await f.add({ itemPublicId: f.item.check }), '2w8 4: gone');
