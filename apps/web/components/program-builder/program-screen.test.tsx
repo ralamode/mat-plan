@@ -639,6 +639,7 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     workout,
     from,
     to,
+    past: false,
   });
   const withPointer = (line: string, label: string = MOVE_BACK_COPY.moveBack) =>
     `${line} ${atTheBottomText(label)}`;
@@ -778,7 +779,10 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     fireEvent.click(node);
     await waitFor(() =>
       expect(status()).toBe(
-        backElsewhereText({ name: ONE.name, workout: 'Conditioning', to: 'today' }, false),
+        backElsewhereText(
+          { name: ONE.name, workout: 'Conditioning', to: 'today', past: false },
+          false,
+        ),
       ),
     );
     expect(moveBack()).toBeNull();
@@ -790,6 +794,7 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     name: ONE.name,
     workout: 'Conditioning',
     to: 'today',
+    past: false,
     kept: 'set for tomorrow',
   } as const;
   it.each([
@@ -992,7 +997,10 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
     fireEvent.click(moveBack()!);
     await waitFor(() =>
       expect(status()).toBe(
-        backElsewhereText({ name: ONE.name, workout: 'Heavy B', to: 'tomorrow' }, true),
+        backElsewhereText(
+          { name: ONE.name, workout: 'Heavy B', to: 'tomorrow', past: false },
+          true,
+        ),
       ),
     );
     expect(status()).not.toContain('back');

@@ -336,7 +336,10 @@ flowchart LR
       removal puts focus on the slot it puts back.
     - **At large text ↑ ↓ ✕ go under the slot's name, together**, and "+ Add" under the day's, when
       they don't fit beside it, so a 320px page never scrolls sideways at 200% text. The three are
-      at least 44 CSS px wide, not `min-w-11`'s rem.
+      at least 44 CSS px wide, not `min-w-11`'s rem. "… removed · Undo" has the slot's shape: Undo
+      goes under the text, where the ✕ was, so no word is broken to make room for it.
+    - **A slot's text has no `aria-expanded`**: pressing it opens its label and moves focus into the
+      field; pressing it again returns to the field and closes nothing. Save, Cancel and Escape close.
     - **✕, Undo, "+ Add" and a form's own buttons move the rows**, so another control can land where
       one was: a second tap within `DOUBLE_TAP_MS` removes, restores, moves and opens nothing. Two
       times are kept: ✕, Undo and a label check the last of all of these; ↑ ↓ and "+ Add" check all
@@ -577,14 +580,17 @@ flowchart LR
       "tomorrow", "yesterday" or the date, and `onDaySaid` puts "on" before a date only, never "on today" (its
       `SaidDay` type refuses a plain string, so a line's `to` is said with `daySaid` first); a
       line that keeps a workout where it is says `keptDaySaid`: "stays set for {day}", or "stays on
-      {day}" once the day has passed. Where the day is yesterday (a missed workout moved back), the
-      lines say "was moved back to yesterday" and "is no longer planned for yesterday". After a move home the
+      {day}" once the day has passed. Where the day is before today (a missed workout moved back),
+      the lines say "was moved back to yesterday" or "… to Thu, Nov 12" and "is no longer planned
+      for …", as the day page's: the caller compares the ISO days and passes `past`, since a said
+      date cannot tell a past day from a coming one. After a move home the
       button reads `moveToLabel`: the line's own "today"/"tomorrow"/"yesterday", else the date's weekday,
       always the start of its accessible name (WCAG 2.5.3). Its day is a receipt's `fromDay`, at
       most `MOVE_AHEAD_DAYS` ahead, so the weekday is never today's (a guard takes the date if that
       window reaches a week). After a move home, the lines that answer its "Move to" drop "back":
-      the retry alert names whose workout and the day, and an `ok` whose two days are one (moved
-      there somewhere else) says so. `move-copy.test.ts` pins the words and sweeps every line for
+      the retry alert names whose workout and the day, and an `ok` whose two days are one says it
+      is already there and that nothing changed, never who moved it (this phone's own move,
+      landing after Cancel, answers the same way). `move-copy.test.ts` pins the words and sweeps every line for
       "on today".
     - **The bar never covers the focused control, unless it is off screen below the bar or too tall to
       fit above it**: its
