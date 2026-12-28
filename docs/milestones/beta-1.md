@@ -723,8 +723,8 @@ gantt
   Prescribed-weight check - the contract owner's shapes :done,   pwc, 2026-12-24, 1d
   Prescribed-weight check - saving a workout (P8)      :done,   pw8, 2026-12-24, 1d
   Prescribed-weight check - putting someone on (P9)    :done,   pw9, 2026-12-25, 1d
-  Prescribed-weight check - restoring someone (P10)    :active, pw10, after pw9, 2d
-  Prescribed-weight check - the server's half (2 PRs)  :        pw, after pw10 pwc, 1d
+  Prescribed-weight check - restoring someone (P10)    :done,   pw10, after pw9, 2d
+  Prescribed-weight check - the server's half (2 PRs)  :active, pw, after pw10 pwc, 1d
   Chunk 2w - the reads show a move (slice 3)           :done,   w2r, 2026-12-26, 1d
   Chunk 2w - dated weekdays (slice 3)                  :crit,   w2k, after rtn, 1d
   Chunk 2w - Move day works (slice 3)                  :        w2d, after w2k w2r, 1d

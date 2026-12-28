@@ -581,6 +581,30 @@ fixtures with ids mapped exactly.
 > live fallback; the legacy snapshot writer (§2f) that also read it is deleted (LEGACY-1). Its history
 > is in [ADR 0007](./decisions/0007-scheduling-model.md).
 
+## 2k. Saving a workout: the question about a far weight (chunk 9 R19)
+
+```mermaid
+sequenceDiagram
+  participant P as Parent
+  participant E as Editor
+  participant S as saveWorkout (packages/db)
+  P->>E: types 200 lb, taps Save
+  E->>S: the draft, keptWeights empty
+  S->>S: every other refusal first, then the check
+  S-->>E: check_weights, with each athlete's last weight and day
+  Note over S: nothing is saved
+  alt the number was wrong
+    P->>E: fixes it and saves
+  else the number is right
+    P->>E: keeps it and saves
+  end
+  E->>S: the draft, with what was kept
+  S-->>E: saved, or asks again if a last weight changed since
+```
+
+The rule only asks; it never changes a number. Who is compared, and with what:
+[program-writers.md](./features/program-writers.md) invariant 29.
+
 ## 2j. The fold: where a moved workout is due (BETA1-G1)
 
 **Decided, not built.** The rule is [ADR 0007](./decisions/0007-scheduling-model.md) Amendment 6,

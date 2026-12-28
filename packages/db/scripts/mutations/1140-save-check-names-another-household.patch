@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/program/weight-history.ts b/packages/db/src/queries/program/weight-history.ts
+index 3d9447ebb..0c326087b 100644
+--- a/packages/db/src/queries/program/weight-history.ts
++++ b/packages/db/src/queries/program/weight-history.ts
+@@ -35,7 +35,6 @@ export async function athletesOnBlock(
+       and(
+         eq(a.blockId, blockId),
+         assignmentCurrentAsOf(today),
+-        inHousehold(scope),
+         isNull(schema.profiles.deletedAt),
+         isNull(schema.profiles.archivedAt),
+       ),

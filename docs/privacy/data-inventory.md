@@ -752,6 +752,13 @@ only way a notice about minors' health data is worth anything.
 > scope-miss report now checks every id the week names (the 50-id cap is gone); Sentry still
 > receives at most one public id per refused request. No new column, processor or export.
 >
+> **§1 / §7 re-read 2026-12-28 for chunk 9 R19 (b)**: saving a workout now reads the last weight each
+> athlete on the program logged for the exercises being changed, and names those far below the new
+> weight, with that weight and its day, to the member saving. Any member can already open those
+> athletes' day pages. An archived athlete, one taken off the program and another household's are
+> never read for it. The answer goes to the screen only: no log, no error report. Nothing new is
+> stored. What the member kept is sent with the next save and not stored.
+>
 > **§1 / §4 re-read 2026-11-20 for FAM-1 step 15c PR 3**: the athlete's day page passes
 > `reorderProgramsAction`, so any signed-in member can change the order an athlete's programs show
 > in (`program_assignments.idx`, already stored), and the notice now says so. Each program's name on
