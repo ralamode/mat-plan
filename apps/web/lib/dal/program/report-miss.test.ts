@@ -36,6 +36,7 @@ import { reportScopeMiss, SCOPE_MISS_ACTION, SCOPE_MISS_KIND } from '../househol
 import { listHouseholdAthletes } from '../profiles';
 import {
   reportAssignMiss,
+  reportMoveMiss,
   reportAthleteMiss,
   reportCopyMiss,
   reportOrderProgramMiss,
@@ -254,6 +255,34 @@ describe('a Put on or a Take off (FAM-1 15): the program, then the first athlete
   it('a failed read reports nothing, and does not throw', async () => {
     vi.mocked(listHouseholdAthletes).mockRejectedValueOnce(new Error('connection reset'));
     await expect(reportAssignMiss(SCOPE, assign(FOREIGN_ID))).resolves.toBeUndefined();
+    expect(reportScopeMiss).not.toHaveBeenCalled();
+  });
+});
+
+describe('a Move day (Beta 1 chunk 2w): the athlete, then the workout', () => {
+  const move = (profilePublicId: string) => ({ profilePublicId, workoutPublicId: WORKOUT_ID });
+
+  it('🔴 a foreign athlete id is reported once, and the workout is not read', async () => {
+    await reportMoveMiss(SCOPE, move(FOREIGN_ID));
+    expect(vi.mocked(reportScopeMiss).mock.calls).toEqual([
+      [
+        {
+          action: SCOPE_MISS_ACTION.resolveProfile,
+          resource: { kind: SCOPE_MISS_KIND.profile, publicId: FOREIGN_ID },
+        },
+      ],
+    ]);
+    expect(workoutInHousehold).not.toHaveBeenCalled();
+  });
+
+  it('🔴 a foreign workout id for this household’s athlete is reported', async () => {
+    vi.mocked(workoutInHousehold).mockResolvedValueOnce(false);
+    await reportMoveMiss(SCOPE, move(ATHLETE_ID));
+    expect(vi.mocked(reportScopeMiss).mock.calls).toEqual([[workoutMiss]]);
+  });
+
+  it('both found (the athlete is not on it): nothing is reported', async () => {
+    await reportMoveMiss(SCOPE, move(ATHLETE_ID));
     expect(reportScopeMiss).not.toHaveBeenCalled();
   });
 });

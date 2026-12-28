@@ -365,9 +365,12 @@ export const PROGRAM_COPY = {
   /**
    * A future day (look-ahead), placed by the page in place of the read-only notice: v12's words
    * (`index.html:2605`; maintainer, 2026-11-17). A day that has not happened is not a missed one.
+   * `changed`: a workout was moved onto or off this day, so it is not what every such weekday has.
    */
-  comingUp: (athlete: string, day: string) =>
-    `Coming up. This is what ${athlete} has on ${weekdayName(localWeekday(day))}s. You can log it on the day.`,
+  comingUp: (athlete: string, day: string, changed = false) =>
+    changed
+      ? 'Coming up. You can log it on the day.'
+      : `Coming up. This is what ${athlete} has on ${weekdayName(localWeekday(day))}s. You can log it on the day.`,
   /** Every program the athlete is on rests this day. */
   restAll: (day: string) => `Rest day. Nothing is scheduled on ${weekdayName(localWeekday(day))}s.`,
   /** Some programs rest, on a day with two or more. */

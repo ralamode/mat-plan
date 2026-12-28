@@ -3,6 +3,7 @@ import type { ProgramActions } from '@mat-plan/shared';
 import {
   copyWorkoutAction,
   createProgramAction,
+  moveWorkoutAction,
   newItemAction,
   putOnAction,
   renameProgramAction,
@@ -14,7 +15,7 @@ import {
 /**
  * The real `ProgramActions` (FAM-1 steps 7a-ii and 15): the object a page hands one lane-B screen,
  * the six required members and, since step 15, `putOn` and `takeOff`, which light the Put-on dialog
- * and Take off. A route passes the real actions it has, never a mix
+ * and Take off, and since Beta 1 chunk 2w `moveWorkout`, which lights Move a day. A route passes the real actions it has, never a mix
  * (`packages/shared/src/program/actions.ts`).
  *
  * ⚠️ **Not in `actions.ts`**: a `'use server'` module may export only async functions. A plain
@@ -31,4 +32,5 @@ export const PROGRAM_ACTIONS = {
   newItem: newItemAction,
   putOn: putOnAction,
   takeOff: takeOffAction,
+  moveWorkout: moveWorkoutAction,
 } satisfies ProgramActions;

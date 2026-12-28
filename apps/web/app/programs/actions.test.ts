@@ -2,6 +2,8 @@ import {
   E2E_SESSION_BYPASS_USER,
   emptyWeek,
   MAX_DAY_SLOTS,
+  MOVE_REASONS,
+  MOVE_WORKOUT_REFUSALS,
   PROGRAM_REFUSAL,
   type ProgramActions,
   TRACKING_TYPE,
@@ -52,6 +54,7 @@ vi.mock('@/lib/dal/program/writes', () => ({
   newHouseholdItem: vi.fn(async () => ({ ok: true, ...ITEM })),
   putOnHouseholdProgram: vi.fn(async () => ({ ok: true })),
   takeOffHouseholdProgram: vi.fn(async () => ({ ok: true, lastDay: TODAY })),
+  moveHouseholdWorkout: vi.fn(async () => ({ ok: true, fromDay: TODAY, toDay: LATER })),
 }));
 // The active-zone day (FAM-1 15): Put on and Take off read it here and hand it to the DAL.
 vi.mock('@/lib/active-timezone', () => ({ getActiveLocalDay: vi.fn(async () => TODAY) }));
@@ -63,6 +66,7 @@ import { APP_HOME_PATH, athletePath } from '@/lib/constants';
 import {
   copyHouseholdWorkout,
   createHouseholdProgram,
+  moveHouseholdWorkout,
   newHouseholdItem,
   putOnHouseholdProgram,
   renameHouseholdProgram,
@@ -75,6 +79,7 @@ import { describeActionMatrices, writer } from '@/test/action-matrix';
 import {
   copyWorkoutAction,
   createProgramAction,
+  moveWorkoutAction,
   newItemAction,
   putOnAction,
   renameProgramAction,
@@ -120,6 +125,7 @@ const copyInput = () => ({
 });
 const newItemInput = () => ({ name: 'Bear crawl', trackingType: TRACKING_TYPE.time_sets });
 const TODAY = '2026-11-21';
+const LATER = '2026-11-24';
 const OTHER_PROFILE_ID = '019826b4-0000-7000-8000-000000000002';
 const putOnInput = () => ({
   programPublicId: PROGRAM_ID,
@@ -128,6 +134,15 @@ const putOnInput = () => ({
   weekdays: [...WEEKDAYS],
 });
 const takeOffInput = () => ({ programPublicId: PROGRAM_ID, profilePublicId: PROFILE_ID });
+
+const moveInput = () => ({
+  clientId: CLIENT_ID,
+  profilePublicId: PROFILE_ID,
+  workoutPublicId: WORKOUT_ID,
+  firstDueDay: TODAY,
+  toDay: LATER,
+  reason: MOVE_REASONS[0],
+});
 
 const NOT_FOUND = { ok: false, reason: PROGRAM_REFUSAL.not_found } as const;
 /** Every action's answer to a body its schema rejects (`actions.ts`, each `safeParse` branch). */
@@ -140,9 +155,9 @@ beforeEach(() => vi.clearAllMocks());
 /**
  * The actions are the contract's members: a parameter of `unknown` accepts the member's input, and
  * the answers match. `actions.contract.ts` assembles them (its own `satisfies` is the compile
- * check); this pins that it holds exactly these: the six, and Put on and Take off since step 15.
+ * check); this pins that it holds exactly these: the six, Put on and Take off since step 15, and Move day since Beta 1 chunk 2w.
  */
-it('the real ProgramActions holds the six actions, and putOn and takeOff (step 15)', () => {
+it('the real ProgramActions holds the six actions, putOn and takeOff (step 15), and moveWorkout (2w6)', () => {
   expect(PROGRAM_ACTIONS).toEqual({
     createProgram: createProgramAction,
     renameProgram: renameProgramAction,
@@ -152,6 +167,7 @@ it('the real ProgramActions holds the six actions, and putOn and takeOff (step 1
     newItem: newItemAction,
     putOn: putOnAction,
     takeOff: takeOffAction,
+    moveWorkout: moveWorkoutAction,
   });
 });
 
@@ -220,6 +236,13 @@ describeActionMatrices({
       invalid: { key: 'profilePublicId', value: MALFORMED_ID, answer: INVALID },
       scopeMiss: () => vi.mocked(takeOffHouseholdProgram).mockResolvedValueOnce(NOT_FOUND),
     },
+    moveWorkoutAction: {
+      fn: moveWorkoutAction,
+      // A replay answers what its row stored (`move-workout.ts`, `decideMove`'s replay).
+      writers: [writer(moveHouseholdWorkout, { ok: true, fromDay: TODAY, toDay: LATER })],
+      invalid: { key: 'workoutPublicId', value: MALFORMED_ID, answer: INVALID },
+      scopeMiss: () => vi.mocked(moveHouseholdWorkout).mockResolvedValueOnce(NOT_FOUND),
+    },
   },
   validBody: {
     createProgramAction: createInput,
@@ -230,6 +253,7 @@ describeActionMatrices({
     newItemAction: newItemInput,
     putOnAction: putOnInput,
     takeOffAction: takeOffInput,
+    moveWorkoutAction: moveInput,
   },
 });
 
@@ -287,6 +311,11 @@ describe('the program actions (FAM-1 7a-i, 7a-ii)', () => {
       'take off, an athlete id that is not a uuid',
       () => takeOffAction({ ...takeOffInput(), profilePublicId: 'x' }),
     ],
+    ['move, a day that is not one', () => moveWorkoutAction({ ...moveInput(), toDay: 'Monday' })],
+    [
+      'move, a reason outside the list (no free text about a child)',
+      () => moveWorkoutAction({ ...moveInput(), reason: 'hurt his knee' }),
+    ],
   ])('%s is invalid, and the DAL is never called', async (_label, call) => {
     expect(await call()).toEqual({ ok: false, reason: PROGRAM_REFUSAL.invalid });
     for (const dal of [
@@ -298,6 +327,7 @@ describe('the program actions (FAM-1 7a-i, 7a-ii)', () => {
       newHouseholdItem,
       putOnHouseholdProgram,
       takeOffHouseholdProgram,
+      moveHouseholdWorkout,
     ]) {
       expect(dal).not.toHaveBeenCalled();
     }
@@ -587,6 +617,44 @@ describe('Put on and Take off (FAM-1 15)', () => {
     async (_name, reason, dal, call) => {
       vi.mocked(dal).mockResolvedValueOnce({ ok: false, reason } as never);
       expect(await call()).toEqual({ ok: false, reason });
+      expect(revalidatePath).not.toHaveBeenCalled();
+    },
+  );
+});
+
+describe('Move day (Beta 1 chunk 2w, 2w6)', () => {
+  it('🔴 hands the DAL the parsed input AND today, read from the active zone; nobody is named', async () => {
+    await moveWorkoutAction({
+      ...moveInput(),
+      workoutPublicId: WORKOUT_ID.toUpperCase(),
+    });
+    expect(vi.mocked(moveHouseholdWorkout).mock.calls).toEqual([[moveInput(), TODAY]]);
+  });
+
+  it('answers the writer’s two days and nothing else, whatever the DAL adds', async () => {
+    const stored = { ok: true, fromDay: LATER, toDay: TODAY, movedBy: 4 };
+    vi.mocked(moveHouseholdWorkout).mockResolvedValueOnce(stored as never);
+    expect(await moveWorkoutAction(moveInput())).toEqual({
+      ok: true,
+      fromDay: LATER,
+      toDay: TODAY,
+    });
+  });
+
+  it('a success revalidates the builder, Home and that athlete’s day page', async () => {
+    await moveWorkoutAction(moveInput());
+    expect(vi.mocked(revalidatePath).mock.calls).toEqual([
+      [PROGRAMS_PATH, 'layout'],
+      [APP_HOME_PATH],
+      [athletePath(PROFILE_ID)],
+    ]);
+  });
+
+  it.each(MOVE_WORKOUT_REFUSALS)(
+    'the writer’s %s passes through, with nothing revalidated',
+    async (reason) => {
+      vi.mocked(moveHouseholdWorkout).mockResolvedValueOnce({ ok: false, reason });
+      expect(await moveWorkoutAction(moveInput())).toEqual({ ok: false, reason });
       expect(revalidatePath).not.toHaveBeenCalled();
     },
   );

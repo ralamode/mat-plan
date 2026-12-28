@@ -218,12 +218,11 @@ describe('a plain Move back (the move left a day that is not the workout’s fir
     expect(sent[3]!.clientId).not.toBe(sent[1]!.clientId);
   });
 
-  it('a day that locks under the page hides Move back', async () => {
-    const p = plan();
-    const { rerender } = show(p, later(p), [{ ok: true, fromDay: p.day, toDay: later(p) }]);
+  it('🔴 a day that takes no ✓ still offers Move back: every day ahead is one', async () => {
+    const p = { ...plan(), writable: false };
+    show(p, later(p), [{ ok: true, fromDay: p.day, toDay: later(p) }]);
     await tap('Move Conditioning');
-    rerender({ ...p, writable: false });
-    expect(screen.queryByRole('button', { name: /Move back/ })).toBeNull();
+    expect(screen.getByRole('button', { name: DAY_COPY.moveBackLabel('today') })).toBeTruthy();
   });
 });
 

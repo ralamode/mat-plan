@@ -8,6 +8,7 @@ import {
 import { describe, expect, it } from 'vitest';
 
 import {
+  hasADayToMoveTo,
   homeMarkKey,
   moveBackOffer,
   movedOn,
@@ -307,5 +308,20 @@ describe('movedOn: the rows’ "Moved" lines', () => {
 
   it('absent occurrences list nothing', () => {
     expect(movedOn(undefined, 'p1', TODAY)).toEqual([]);
+  });
+});
+
+describe('hasADayToMoveTo: whether a day card offers Move day', () => {
+  const everyDay = Array.from({ length: MOVE_AHEAD_DAYS + 1 }, (_, i) => occ('A', day(i)));
+
+  it('🔴 no for a workout already on every day in reach, started ones counted', () => {
+    expect(hasADayToMoveTo(everyDay, 'A', TODAY)).toBe(false);
+    const started = everyDay.map((o, i) => (i ? o : { ...o, started: true as const }));
+    expect(hasADayToMoveTo(started, 'A', TODAY)).toBe(false);
+  });
+
+  it('yes once one day does not have it, whatever other workouts do', () => {
+    expect(hasADayToMoveTo(everyDay.slice(1), 'A', TODAY)).toBe(true);
+    expect(hasADayToMoveTo(everyDay, 'B', TODAY)).toBe(true);
   });
 });

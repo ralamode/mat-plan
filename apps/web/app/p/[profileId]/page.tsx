@@ -4,10 +4,15 @@ import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { cache } from 'react';
 
+import { moveWorkoutAction } from '@/app/programs/actions';
 import { AthleteSwitcher } from '@/components/day/athlete-switcher';
 import { PROGRAM_COPY } from '@/components/day/day-copy';
-import { DayScreen } from '@/components/day/day-screen';
-import { dayPageView, lookAheadFallsBack, offersProgramsLink } from '@/components/day/day-notices';
+import {
+  dayPageView,
+  lookAheadFallsBack,
+  movesTouch,
+  offersProgramsLink,
+} from '@/components/day/day-notices';
 import { NotOnAProgram } from '@/components/day/not-on-a-program';
 import { ProgramLine } from '@/components/day/program-line';
 import { programPath, PROGRAMS_PATH } from '@/lib/program-routes';
@@ -47,6 +52,7 @@ import { ClearDayBanner } from './clear-day-banner';
 import { ClosedDayNotice } from './closed-day-notice';
 import { clearedNoticeLine } from './clear-day-notice';
 import { LifeSection } from './life-section';
+import { DayWithMoves } from './move-day-control';
 import { DayNav, dayTitle } from './day-nav';
 import {
   amendRowAction,
@@ -244,7 +250,8 @@ export default async function TodayPage({ params, searchParams }: DayPageProps) 
     athleteName: profile.name,
   });
 
-  // The day screen's writes (FAM-1 12b's Server Actions, 12d's Change and 15c's Program order). An
+  // The day screen's writes (FAM-1 12b's Server Actions, 12d's Change, 15c's Program order and the
+  // program page's own Move day, Beta 1 chunk 2w). An
   // action left out hides its control (plan §6).
   const dayActions = {
     logRow: logRowAction,
@@ -252,6 +259,7 @@ export default async function TodayPage({ params, searchParams }: DayPageProps) 
     retickRow: retickRowAction,
     amendRow: amendRowAction,
     reorderPrograms: reorderProgramsAction,
+    moveWorkout: moveWorkoutAction,
   };
 
   return (
@@ -333,7 +341,7 @@ export default async function TodayPage({ params, searchParams }: DayPageProps) 
         </div>
       ) : view.notice === 'comingUp' ? (
         <p className={`${NOTICE_CLASS} ${NAME_WRAP_CLASS}`}>
-          {PROGRAM_COPY.comingUp(profile.name, day)}
+          {PROGRAM_COPY.comingUp(profile.name, day, movesTouch(plan))}
         </p>
       ) : view.notice === 'closed' ? (
         <ClosedDayNotice clearedLine={clearedLine} />
@@ -392,7 +400,16 @@ export default async function TodayPage({ params, searchParams }: DayPageProps) 
       {/* FAM-1 12c: the workouts, below Life (D34; the maintainer kept the order, 2026-11-17: "chosen
           by person who programmed the workout / day"). Not mounted for an athlete on no program
           with no rows to show: it would be an empty landmark under a hidden heading, every day. */}
-      {view.screen ? <DayScreen plan={plan} actions={dayActions} copiesReps /> : null}
+      {view.screen ? (
+        <DayWithMoves
+          key={`${plan.profilePublicId}/${plan.day}`}
+          athleteName={profile.name}
+          archived={profile.archived}
+          plan={plan}
+          actions={dayActions}
+          copiesReps
+        />
+      ) : null}
 
       {/* 🔴 **This slot used to link the ROUTINE EDITOR; PROF-1 a-r replaces it** (acceptance
           criterion 11 / M30: nothing in the app links to `/routine` until ACT-1 replaces that editor;

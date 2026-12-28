@@ -1,4 +1,4 @@
-import type { DayPlan } from '@mat-plan/shared';
+import { MOVE_REASON_LABELS, type DayPlan } from '@mat-plan/shared';
 import Link from 'next/link';
 
 import { INLINE_LINK_CLASS, NAME_WRAP_CLASS, NOTICE_CLASS } from '@/lib/constants';
@@ -17,9 +17,8 @@ import { dayHref } from './day-href';
  * year, as the heading does (`dayOnPage`); the link keeps its whole date on one line.
  *
  * On a day the athlete is on two or more programs the line names the program, as the card's
- * heading does (`programName`). **Who moved it is never shown** (spec § Delta 2). The reason
- * waits for the shared reason labels (`components/day/owed.test.ts`); until then no entry shows
- * one. Nothing renders when `movedAway` is absent (a read before chunk 2w) or empty.
+ * heading does (`programName`). **Who moved it is never shown** (spec § Delta 2). A move with a
+ * reason ends with it ("· Travel", `MOVE_REASON_LABELS`). Nothing renders when `movedAway` is absent (a read before chunk 2w) or empty.
  */
 export function MovedAwayNotice({
   plan,
@@ -41,7 +40,14 @@ export function MovedAwayNotice({
             key={`${move.workoutPublicId} ${move.firstDueDay}`}
             className="flex flex-col items-start"
           >
-            <p>{DAY_COPY.movedTo(move.name, to, undefined, program)}</p>
+            <p>
+              {DAY_COPY.movedTo(
+                move.name,
+                to,
+                move.reason && MOVE_REASON_LABELS[move.reason],
+                program,
+              )}
+            </p>
             <Link
               href={dayHref(plan.profilePublicId, move.toDay, plan.today)}
               className={cn(INLINE_LINK_CLASS, 'text-foreground w-fit')}

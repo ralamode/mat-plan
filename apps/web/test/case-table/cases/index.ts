@@ -1,10 +1,20 @@
 import type { Case } from '../case';
 import { noHouseholdTick } from './no-household-tick';
+import { rg02 } from './rg02';
+import { rg03 } from './rg03';
 import { rg07 } from './rg07';
 import { rg08 } from './rg08';
 import { rg10 } from './rg10';
 import { rg11 } from './rg11';
 import { rg20 } from './rg20';
+import { rg23 } from './rg23';
+import { rg26 } from './rg26';
+import { rg38 } from './rg38';
+import { rg40 } from './rg40';
+import { rg43 } from './rg43';
+import { rg44 } from './rg44';
+import { rg45 } from './rg45';
+import { rg47 } from './rg47';
 import { rg48 } from './rg48';
 import { tickReadUntick } from './tick-read-untick';
 import { untickRefusedInput } from './untick-refused-input';
@@ -16,10 +26,20 @@ export const CASES: readonly Case[] = [
   untickRefusedInput,
   noHouseholdTick,
   untickReloadRetick,
+  rg02,
+  rg03,
   rg07,
   rg08,
   rg10,
   rg11,
   rg20,
+  rg23,
+  rg26,
+  rg38,
+  rg40,
+  rg43,
+  rg44,
+  rg45,
+  rg47,
   rg48,
 ];

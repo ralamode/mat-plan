@@ -3,6 +3,7 @@ import 'server-only';
 import {
   copyWorkout,
   createProgram,
+  moveWorkout,
   newItem,
   putOn,
   renameProgram,
@@ -16,6 +17,7 @@ import {
   type AssignDraft,
   type CopyDraft,
   type CreateProgram,
+  type MoveWorkout,
   type NewItem,
   type ProgramActions,
   type ProgramOrder,
@@ -30,10 +32,12 @@ import { CATALOG_LIBRARY } from '../catalog-library';
 import { db } from '../db';
 import { getHouseholdScope } from '../household';
 import { quietDbErrors } from '../quiet-db-errors';
+import { getCurrentUser } from '../session';
 import {
   reportAssignMiss,
   reportAthleteMiss,
   reportCopyMiss,
+  reportMoveMiss,
   reportOrderProgramMiss,
   reportProgramMiss,
   reportWeekMiss,
@@ -41,7 +45,7 @@ import {
 
 /**
  * The program builder's writes, each through the caller's household (FAM-1 steps 7a-i, 7a-ii and 15),
- * and an athlete's Program order (15c). The actions in `app/programs/actions.ts` and, for the order,
+ * Move day (Beta 1 chunk 2w), and an athlete's Program order (15c). The actions in `app/programs/actions.ts` and, for the order,
  * `app/p/[profileId]/row-actions.ts` stay thin: entry, parse, one call here, revalidate.
  *
  * - **One exported function per operation**, named apart from lane P's writers they wrap: the
@@ -153,6 +157,26 @@ export async function takeOffHouseholdProgram(
   if (!scope) return missed(() => reportAssignMiss(scope, ids));
   const result = await quietDbErrors('takeOff', () => takeOff(db, scope, input, today));
   return isNotFound(result) ? missed(() => reportAssignMiss(scope, ids)) : result;
+}
+
+/**
+ * Move day (Beta 1 G1 chunk 2w, 2w6; spec P2, P3), for the program page and the day card alike. `today`
+ * comes from the action, as Put on's does. **Who moved it is the session's login, read here and never
+ * taken from the body**; the writer stores that login's membership of this household. A `not_found`
+ * reports the athlete, then the workout, in the writer's order.
+ */
+export async function moveHouseholdWorkout(
+  input: MoveWorkout,
+  today: string,
+): Promise<ProgramAnswer<'moveWorkout'>> {
+  const scope = await getHouseholdScope();
+  const user = await getCurrentUser();
+  if (!scope || !user) return missed(() => reportMoveMiss(scope, input));
+  const movedBy = { clerkUserId: user.userId };
+  const result = await quietDbErrors('moveWorkout', () =>
+    moveWorkout(db, scope, input, { today, movedBy }),
+  );
+  return isNotFound(result) ? missed(() => reportMoveMiss(scope, input)) : result;
 }
 
 /**

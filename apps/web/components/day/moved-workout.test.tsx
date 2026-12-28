@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { addDays, type DayPlan } from '@mat-plan/shared';
+import {
+  addDays,
+  MOVE_REASON_LABELS,
+  MOVE_REASONS,
+  type DayPlan,
+  type MoveReason,
+} from '@mat-plan/shared';
 import {
   PENDING_DAY_PLAN_FIXTURES,
   pendingDaySeed,
@@ -26,6 +32,9 @@ import { useWorkoutOccurrence } from './workout-occurrence';
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
 
 afterEach(cleanup);
+
+/** A move's reason as shown, or none. */
+const reasonOf = (reason?: MoveReason) => reason && MOVE_REASON_LABELS[reason];
 
 type Name = 'move-source' | 'move-destination';
 const fixture = (name: Name) => structuredClone(PENDING_DAY_PLAN_FIXTURES[name]) as DayPlan;
@@ -58,7 +67,7 @@ describe('the old day: "moved to" (P4)', () => {
     const [move] = plan.movedAway!;
     show(plan, 'move-source');
     const to = formatDayShort(move!.toDay);
-    expect(screen.getByText(DAY_COPY.movedTo('Heavy A', to))).toBeTruthy();
+    expect(screen.getByText(DAY_COPY.movedTo('Heavy A', to, reasonOf(move!.reason)))).toBeTruthy();
     // The link's date has no ordinary space (`dayOnPage`'s `unbroken`): its name is spelled so.
     const link = screen.getByRole('link', { name: DAY_COPY.goTo(unbrokenDay(move!.toDay)) });
     expect(link.getAttribute('href')).toBe(dayHref(plan.profilePublicId, move!.toDay, plan.today));
@@ -75,8 +84,11 @@ describe('the old day: "moved to" (P4)', () => {
       { ...first!, programPublicId: '00000000-0000-7000-8000-00000000f001', name: 'Other' },
     ];
     show(plan, 'move-source');
-    const to = formatDayShort(plan.movedAway![0]!.toDay);
-    expect(screen.getByText(DAY_COPY.movedTo('Heavy A', to, undefined, first!.name))).toBeTruthy();
+    const [move] = plan.movedAway!;
+    const to = formatDayShort(move!.toDay);
+    expect(
+      screen.getByText(DAY_COPY.movedTo('Heavy A', to, reasonOf(move!.reason), first!.name)),
+    ).toBeTruthy();
   });
 
   // The heading says the year from 300 days back (`pastDayShort`); the page's other days follow it.
@@ -87,7 +99,7 @@ describe('the old day: "moved to" (P4)', () => {
     show(plan, 'move-source');
     const year = move!.toDay.slice(0, 4);
     const to = `${formatDayShort(move!.toDay)}, ${year}`;
-    expect(screen.getByText(DAY_COPY.movedTo('Heavy A', to))).toBeTruthy();
+    expect(screen.getByText(DAY_COPY.movedTo('Heavy A', to, reasonOf(move!.reason)))).toBeTruthy();
     // No ordinary space inside the date: at 360px and 200% text the link breaks before it, never
     // before the year.
     expect(
@@ -102,10 +114,23 @@ describe('the old day: "moved to" (P4)', () => {
     move!.toDay = addDays(plan.day, -1);
     show(plan, 'move-source');
     const to = formatDayShort(move!.toDay);
-    expect(screen.getByText(DAY_COPY.movedTo('Heavy A', to))).toBeTruthy();
+    expect(screen.getByText(DAY_COPY.movedTo('Heavy A', to, reasonOf(move!.reason)))).toBeTruthy();
     expect(
       screen.getByRole('link', { name: DAY_COPY.goTo(unbrokenDay(move!.toDay)) }),
     ).toBeTruthy();
+  });
+
+  it('ends with the reason, in its shared words, when the move has one', () => {
+    const plan = fixture('move-source');
+    const [move] = plan.movedAway!;
+    move!.reason = MOVE_REASONS[0];
+    show(plan, 'move-source');
+    const said = DAY_COPY.movedTo(
+      'Heavy A',
+      formatDayShort(move!.toDay),
+      MOVE_REASON_LABELS[MOVE_REASONS[0]],
+    );
+    expect(screen.getByText(said)).toBeTruthy();
   });
 
   it('shows nothing without `movedAway` (a read before chunk 2w) or with it empty', () => {
@@ -121,13 +146,28 @@ describe('the old day: "moved to" (P4)', () => {
 });
 
 describe('the new day: "Moved here from" (P4)', () => {
+  it('ends with the reason, in its shared words, when the move has one', () => {
+    const plan = fixture('move-destination');
+    const { moved } = plan.workouts.find((w) => w.name === 'Heavy A')!;
+    moved!.reason = MOVE_REASONS[0];
+    show(plan, 'move-destination');
+    const said = DAY_COPY.movedHere(
+      formatDayShort(moved!.firstDueDay),
+      MOVE_REASON_LABELS[MOVE_REASONS[0]],
+    );
+    expect(screen.getByText(said)).toBeTruthy();
+  });
+
   it('describes the moved-in card, outside its heading, and no other card', () => {
     const plan = fixture('move-destination');
     const heavy = plan.workouts.find((w) => w.name === 'Heavy A')!;
     // A chained move (D → T1 → here): the line names D, its own day, never T1, which lists nothing.
     heavy.moved!.fromDay = addDays(heavy.moved!.firstDueDay, 1);
     show(plan, 'move-destination');
-    const said = DAY_COPY.movedHere(formatDayShort(heavy.moved!.firstDueDay));
+    const said = DAY_COPY.movedHere(
+      formatDayShort(heavy.moved!.firstDueDay),
+      reasonOf(heavy.moved!.reason),
+    );
     expect(description(workout('Heavy A'))).toBe(said);
     // The heading's own name is unchanged: the line is not inside it.
     expect(within(workout('Heavy A')).getByRole('heading', { level: 3 }).textContent).not.toContain(
@@ -143,7 +183,10 @@ describe('the new day: "Moved here from" (P4)', () => {
     show(plan, 'move-destination');
     const first = heavy.moved!.firstDueDay;
     expect(description(workout('Heavy A'))).toBe(
-      DAY_COPY.movedHere(`${formatDayShort(first)}, ${first.slice(0, 4)}`),
+      DAY_COPY.movedHere(
+        `${formatDayShort(first)}, ${first.slice(0, 4)}`,
+        reasonOf(heavy.moved!.reason),
+      ),
     );
   });
 

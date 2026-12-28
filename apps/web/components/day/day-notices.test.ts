@@ -5,11 +5,14 @@ import {
   todayTwoPrograms,
   tomorrowReadOnly,
 } from '@mat-plan/shared/program/fixtures';
+import { PENDING_DAY_PLAN_FIXTURES } from '@mat-plan/shared/program/fixtures/pending';
 import { describe, expect, it } from 'vitest';
 
+import { PROGRAM_COPY } from './day-copy';
 import {
   dayPageView,
   lookAheadFallsBack,
+  movesTouch,
   nothingLoggedNotice,
   offersProgramsLink,
   restNotice,
@@ -162,5 +165,20 @@ describe('a day whose workout moved away (P4; chunk 3a L1-3)', () => {
   it('a future day with nothing left on it: no Coming up', () => {
     expect(dayPageView(tomorrowReadOnly, page({ future: true })).notice).toBe('comingUp');
     expect(dayPageView(movedAwayFrom(tomorrowReadOnly), page({ future: true })).notice).toBeNull();
+  });
+});
+
+describe('movesTouch: whether a day ahead is what every such weekday has', () => {
+  it('a moved-in card or a moved-away workout says it is not; neither, it is', () => {
+    const plain = structuredClone(tomorrowReadOnly) as DayPlan;
+    expect(movesTouch(plain)).toBe(false);
+    expect(movesTouch({ ...plain, movedAway: [] })).toBe(false);
+    expect(movesTouch(PENDING_DAY_PLAN_FIXTURES['move-destination'])).toBe(true);
+    expect(movesTouch(PENDING_DAY_PLAN_FIXTURES['move-source'])).toBe(true);
+  });
+
+  it('then Coming up names no weekday, which would be false of a day a move changed', () => {
+    expect(PROGRAM_COPY.comingUp('Athlete One', '2026-11-17')).toContain('Tuesdays');
+    expect(PROGRAM_COPY.comingUp('Athlete One', '2026-11-17', true)).not.toContain('Tuesday');
   });
 });

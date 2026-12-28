@@ -131,3 +131,7 @@ export function startsTomorrow(plan: DayPlan): boolean {
     plan.canGoForward
   );
 }
+
+/** Whether a move put a workout on this day or took one off it, so the day is not its weekday's. */
+export const movesTouch = (plan: Pick<DayPlan, 'workouts' | 'movedAway'>) =>
+  !!plan.movedAway?.length || plan.workouts.some((w) => w.moved);

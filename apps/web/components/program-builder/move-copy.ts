@@ -114,7 +114,7 @@ export const MOVE_SHEET_COPY = {
   needTo: 'Pick a day to move it to.',
   noDayLeft: 'No day this week or next can take it now.',
   failed: 'Couldn’t save the move. Check the connection and try again.',
-  pastDay: 'The day has changed since this page opened. It now shows today; nothing was moved.',
+  pastDay: 'The day has changed since this page opened. Nothing was moved.',
   movedHome: `It’s already back on its own day. ${NOTHING_CHANGED}`,
   reasonNotSaved: 'The reason wasn’t saved.',
   target: {
@@ -136,6 +136,10 @@ export const nothingToMoveText = (name: string, anyListed: boolean) =>
   anyListed
     ? `${name} has nothing else coming up on this program this week or next.`
     : `${name} has nothing coming up on this program this week or next.`;
+
+/** A day card's one workout is no longer on the list: moved, logged or taken off somewhere else. */
+export const notHereToMoveText = (workout: string | undefined) =>
+  `${workout ?? 'This workout'} can’t be moved from here any more. Close this to see the latest.`;
 
 /** A "Which day" radio's name: "Today, Sat, Nov 14, Heavy B". */
 export const whichLabel = (day: string, today: string, workout: string) =>

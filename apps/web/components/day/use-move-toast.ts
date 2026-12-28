@@ -114,13 +114,11 @@ const REFUSED: Record<MoveWorkoutRefusal, (m: Moved, today: string) => string> =
 export function useMoveToast({
   plan,
   actions,
-  readOnly,
   announce,
   reload,
 }: {
   plan: DayPlan;
   actions: DayActions;
-  readOnly: boolean;
   announce(text: string): void;
   reload(): void;
 }): { context: DayMove | null; line: MoveLineView | null } {
@@ -215,9 +213,10 @@ export function useMoveToast({
   const { moved } = line;
   const today = plan.today;
   const day = (d: string) => DAY_COPY.daySaid(d, today);
+  // Not gated on a day that cannot be logged: every day ahead is one, and a move onto it can still
+  // go back. `moveBackDay` holds the rule, and the write decides.
   const offer =
     moved && line.said === null ? moveBackDay(moved.input, moved, today, reReadMoves(plan)) : null;
-  const backDay = readOnly ? null : offer;
   let text: string;
   if (line.said !== null) text = line.said(today);
   else if (!moved) text = '';
@@ -235,7 +234,7 @@ export function useMoveToast({
     line: {
       text,
       focus: line.focus,
-      backTo: backDay && day(backDay),
+      backTo: offer && day(offer),
       pending: line.pending,
       moveBack: () => void moveBack(),
     },

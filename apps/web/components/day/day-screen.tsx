@@ -1,6 +1,6 @@
 'use client';
 
-import { isoDayDiff, type DayActions, type DayPlan } from '@mat-plan/shared';
+import { isoDayDiff, MOVE_REASON_LABELS, type DayActions, type DayPlan } from '@mat-plan/shared';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
 
@@ -51,6 +51,11 @@ export type DayScreenProps = {
    * until `moveWorkout`'s integration PR hands lane P's sheet in; then no card shows the line.
    */
   moveControl?: ReactNode;
+  /**
+   * Whether a workout's card offers `moveControl` at all. The page says no for one that is already on
+   * every other day it could move to (due every day), whose sheet would list no choice. Omitted, all do.
+   */
+  offersMove?: (workoutPublicId: string) => boolean;
   /**
    * **What "Add an extra"'s picker lists** (Beta 1 crossing 3; chunk 3a's R3, for L1-4): the
    * household's movements, as the program builder's picker reads them. The preview harness passes
@@ -133,6 +138,7 @@ function DayBody({
   plan,
   actions,
   moveControl,
+  offersMove,
   picker,
   howTo,
   copiesReps = false,
@@ -247,7 +253,7 @@ function DayBody({
 
   // P2: the line after a move from a card, with Move back (L1-3b). Its writes are the day's.
   const { announce, reload, actions: dayActions } = day;
-  const move = useMoveToast({ plan, actions: dayActions, readOnly, announce, reload });
+  const move = useMoveToast({ plan, actions: dayActions, announce, reload });
 
   const many = plan.programs.length > 1;
   const rest = restNotice(plan);
@@ -308,11 +314,18 @@ function DayBody({
                 busy={busyIn(key)}
                 stored={storedIn(key)}
                 firstDueDay={workout.moved?.firstDueDay ?? plan.day}
-                moveControl={moveControl}
+                moveControl={
+                  !offersMove || (workout.workoutPublicId && offersMove(workout.workoutPublicId))
+                    ? moveControl
+                    : undefined
+                }
                 staysText={staysText}
                 movedHere={
                   workout.moved
-                    ? DAY_COPY.movedHere(dayOnPage(workout.moved.firstDueDay, plan))
+                    ? DAY_COPY.movedHere(
+                        dayOnPage(workout.moved.firstDueDay, plan),
+                        workout.moved.reason && MOVE_REASON_LABELS[workout.moved.reason],
+                      )
                     : null
                 }
               />

@@ -252,7 +252,16 @@ let previewFiles: string[] | undefined;
 type ModuleRule = { readonly files: readonly string[]; may: (file: string) => boolean };
 const MODULES: readonly ModuleRule[] = [
   {
-    files: ['apps/web/app/programs/actions.ts', 'apps/web/app/programs/actions.contract.ts'],
+    files: ['apps/web/app/programs/actions.ts'],
+    // The day page's Move day is the program page's own action (Beta 1 chunk 2w), so the case table's
+    // runner finds one action behind the member. The day page may not import the contract object.
+    may: (f) =>
+      f === DAY_PAGE ||
+      PROGRAM_PAGE.test(f) ||
+      /^apps\/web\/app\/programs\/actions(?:\.contract)?\.ts$/.test(f),
+  },
+  {
+    files: ['apps/web/app/programs/actions.contract.ts'],
     may: (f) =>
       PROGRAM_PAGE.test(f) ||
       // The contract assembles the actions (7a-ii), so it imports `./actions`; the module's own
@@ -602,7 +611,11 @@ const DB_IMPORTERS: Record<string, Record<string, string>> = {
   // seed. Edges inside lane P are exempt (dbImporters).
   [`${LP_Q}index.ts`]: { [DB_INDEX]: 'star' },
   // scheduleFacts, a read: the day resolver takes the same facts as the program page (chunk 2w 2w5).
-  [`${LP_Q}schedule-facts.ts`]: { 'packages/db/src/queries/day/day-plan.ts': 'static' },
+  // The day writers' check takes the row rule a move is judged by, `isActiveMoveRow` (2w6).
+  [`${LP_Q}schedule-facts.ts`]: {
+    'packages/db/src/queries/day/day-plan.ts': 'static',
+    'packages/db/src/queries/day/scheduled.ts': 'static',
+  },
   [`${LP_W}index.ts`]: { [DB_INDEX]: 'star' },
   [`${LP_W}seed-fixtures.ts`]: { 'packages/db/src/seed.ts': 'static' }, // seedProgramFixtures
   // Chunk 2w 2w1: the setup writer through its barrel, and D8's point read, by name, to the entry.
@@ -1330,6 +1343,12 @@ describe.skipIf(process.env.RUN_IMPORT_PINS === 'false')(
           'module: apps/web/app/p/[profileId]/row-actions.ts',
         ),
         fixture(DAY_PAGE, "import { a } from './row-actions';"),
+        fixture(DAY_PAGE, "import { a } from '@/app/programs/actions';"),
+        fixture(
+          DAY_PAGE,
+          "import { P } from '@/app/programs/actions.contract';",
+          'module: apps/web/app/programs/actions.contract.ts',
+        ),
         // Its registry is not an importer either (lane C, #785).
         fixture(
           'apps/web/app/p/[profileId]/row-actions.registry.ts',

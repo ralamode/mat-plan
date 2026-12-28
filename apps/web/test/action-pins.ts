@@ -46,6 +46,7 @@ export const HOUSEHOLD_ACTIONS: readonly string[] = [
   'copyWorkoutAction', // FAM-1 7a-ii, `app/programs/actions.ts`
   'createProgramAction', // FAM-1 7a-i, `app/programs/actions.ts`
   'logRowAction', // PERF-3 2a, `row-actions.ts`: the day DAL checks the athlete
+  'moveWorkoutAction', // Beta 1 chunk 2w 2w6, `app/programs/actions.ts`
   'newItemAction', // FAM-1 7a-ii, `app/programs/actions.ts`
   'putOnAction', // FAM-1 15, `app/programs/actions.ts`
   'renameMovementAction', // MOV-1, `app/settings/movements/actions.ts`
@@ -132,6 +133,7 @@ export const WRITER_FNS: Readonly<Record<string, readonly WriterPin[]>> = {
   'app/programs/actions.ts': [
     ['@/lib/dal/program/writes', 'copyHouseholdWorkout'],
     ['@/lib/dal/program/writes', 'createHouseholdProgram'],
+    ['@/lib/dal/program/writes', 'moveHouseholdWorkout'],
     ['@/lib/dal/program/writes', 'newHouseholdItem'],
     ['@/lib/dal/program/writes', 'putOnHouseholdProgram'],
     ['@/lib/dal/program/writes', 'renameHouseholdProgram'],

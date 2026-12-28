@@ -20,9 +20,10 @@ import { localWeekStartIso } from '@/lib/date';
  * P43 and RG45) come back as `Refused` marks.
  */
 
-/** Where the sheet's entries come from: one program's (the program page), or one occurrence (the day card). */
+/** Where the sheet's entries come from: one program's (the program page), or one occurrence
+ * (the day card), with the workout's name for when the list no longer has it. */
 export type MoveFrom =
-  { programPublicId: string } | { workoutPublicId: string; firstDueDay: string };
+  { programPublicId: string } | { workoutPublicId: string; firstDueDay: string; name?: string };
 
 /** K14's key: one occurrence of a workout, named by the workout and the day it was first due. */
 export const occurrenceKey = (o: Pick<Occurrence, 'workoutPublicId' | 'firstDueDay'>) =>
@@ -118,6 +119,22 @@ export const NO_REFUSALS: Refused = { days: new Map(), homes: new Map() };
 
 /** A home's refusal is keyed by the occurrence and the day. */
 export const homeMarkKey = (o: Occurrence, day: string) => `${occurrenceKey(o)} ${day}`;
+
+/**
+ * Whether a day card offers Move day for a workout: some day in reach does not have it yet. One due
+ * every day is on all of them, and its sheet would list no choice. Judged on the days alone, so
+ * logging a set never makes the card's line come or go.
+ */
+export function hasADayToMoveTo(
+  occurrences: readonly Occurrence[],
+  workoutPublicId: string,
+  today: string,
+): boolean {
+  const on = new Set(
+    occurrences.filter((o) => o.workoutPublicId === workoutPublicId).map((o) => o.onDay),
+  );
+  return moveToDays(today).some((day) => !on.has(day));
+}
 
 /** The days "Move to" lists: today to today + `MOVE_AHEAD_DAYS`, as far as the day page opens. */
 export function moveToDays(today: string): string[] {

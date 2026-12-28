@@ -24,8 +24,8 @@ export type CapabilityState = 'pending' | 'implemented';
 
 /** A writer capability an action case needs before it can pass on the real runner. */
 export const CAPABILITIES = {
-  /** `moveWorkout` and the move home (chunk 2w). */
-  moves: 'pending',
+  /** `moveWorkout` and the move home (chunk 2w 2w6). */
+  moves: 'implemented',
   /** Change days and the dated weekday rows (chunk 2w). */
   'dated-weekdays': 'pending',
   /** The stored value origins on a ✓, and the day's read of them (chunk 2a writes, 2b reads). */
