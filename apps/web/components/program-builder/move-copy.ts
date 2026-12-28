@@ -409,13 +409,19 @@ export type MoveBackRefusalContext = {
 
 /** Move back's own refusal lines, as alerts; any other refusal is `MOVE_REFUSAL_COPY`'s (stale). */
 export const MOVE_BACK_REFUSAL_COPY = {
+  /** Never a day before today: `judge` answers `past_day` first, and a move home skips the cap. */
   limit_reached: (c: MoveBackRefusalContext) =>
     `${sentenceStart(c.to)} already takes ${MAX_MOVED_ONTO_DAY} moved workouts, the most one day takes, so ${c.name}’s ${c.workout} stays ${c.kept}. Use ${MOVE_COPY.moveADay} to pick another day.`,
   /** Only for a Move back to the workout's own day; elsewhere `not_scheduled` is a stale page. */
   not_scheduled: (c: MoveBackRefusalContext) =>
     `${c.workout} ${c.past ? `is no longer planned for ${c.to}` : `isn’t due ${onDaySaid(c.to)} any more`}, so ${c.name}’s ${c.workout} stays ${c.kept}. Use ${MOVE_COPY.moveADay} to pick another day.`,
+  /**
+   * "another": `judge` answers this only when a different occurrence of the workout is on that day.
+   * No words of its own for a day before today: Move back is offered to one only as the workout's
+   * own day, and only while no other occurrence is there.
+   */
   already_on_day: (c: MoveBackRefusalContext) =>
-    `${c.workout} ${c.past ? 'was' : 'is'} already set for ${c.to}, so ${c.name}’s ${c.workout} stays ${c.kept}.`,
+    `${sentenceStart(c.to)} already has another ${c.workout}, so ${c.name}’s ${c.workout} stays ${c.kept}.`,
 } as const;
 
 /**
