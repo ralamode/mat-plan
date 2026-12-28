@@ -468,10 +468,18 @@ describe('Copy to a program (FAM-1 10b)', () => {
         fireEvent.click(copyButton());
         cancel();
         await waitFor(() => expect(said()).toBe(elsewhere));
+        refresh.mockClear();
         await act(async () => answer(late));
         await settle();
         expect(said()).toBe(elsewhere);
         expect(document.activeElement).toBe(trigger());
+        expect(refresh).not.toHaveBeenCalled();
+        // Nor is it kept for the next close, which would say it in the line's place.
+        openCopy();
+        cancel();
+        await closed();
+        await settle();
+        expect(said()).toBe(elsewhere);
       });
 
       it('is said once: the next opening, closed unsent, reports nothing', async () => {

@@ -839,7 +839,7 @@ export function copiedText(
 
 /**
  * The Copy sheet closed before the copy's answer came: closing does not stop it, and a copy can't be
- * deleted in the app. True whatever the answer was, so the line is not replaced when one arrives.
+ * deleted in the app. The line asks the person to look, so it stays when a late answer arrives.
  */
 export function copyMayAppearText(workout: string, target: string, sameProgram: boolean): string {
   return sameProgram
