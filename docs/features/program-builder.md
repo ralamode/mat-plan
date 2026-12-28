@@ -608,14 +608,16 @@ flowchart LR
       follow their card through a move or a link.
     - **The bar's line is its own polite region** (`WEIGHTS_LINE_ID`), not the status line, which
       `quiet()` and every move, link and remove message overwrite. Derived from the open notes'
-      count, so it changes only when the count does; empty (and no height) before an answer. Save's
+      count, or, with none open, from the notes Fixed with their number untouched: Save would ask
+      about those again, so the line never says "Press Save to finish" over one. It changes only
+      when the count does; empty (and no height) before an answer. Save's
       and each note's `aria-describedby` name it. Not an `Announcer`: a second `role="status"` would
       break every `getByRole('status')` in the editor's and the picker's tests.
     - **Keep** records every athlete the note named (`keptFrom`: `last` for far, `null` for no
       history), closes the note, and moves focus to the next open note after it, else the first left, else Save. It never saves.
-      **Fix** keeps the note's text up, drops its buttons and its count, and puts the caret at the end
-      of the weight field; a number left as it was is not kept, so the next Save asks again
-      _(maintainer, 2026-12-23, B-20261223-2157)_. An edit of the number or unit, or Remove, drops
+      **Fix** keeps the note's text up, drops its buttons, and its count while another note is open, and
+      puts the caret at the end of the weight field; a number left as it was is not kept, so the
+      next Save asks again (B-20261223-2157). An edit of the number or unit, or Remove, drops
       the card's note and its Keep (`dropWeights`). Answering a note closes "Discard?"
       (`far-weight-note.test.tsx` has a case for Keep and one for Fix).
     - **The grace** (`SURE_GRACE_MS`, `useSureGrace`) **is one for the whole editor**, not one per
