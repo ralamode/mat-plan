@@ -1238,6 +1238,17 @@ describe('keepAboveBar: the focused control clears a bar that grew (P2b)', () =>
   it('after a reflow (a new width), a control below the screen is lifted: the zoom moved it there', () => {
     expect(setup('page', [700, 744], true)).toHaveBeenCalledWith(0, 252);
   });
+  it('one taller than the space above the bar keeps its top 8px on screen', () => {
+    // Clear of the bar would be 208 up, its top at -108.
+    expect(setup('page', [100, 700])).toHaveBeenCalledWith(0, 92);
+    expect(setup('page', [100, 700], true)).toHaveBeenCalledWith(0, 92);
+    // The tallest that fits (484 in 500, 8 either side) is lifted clear of the bar.
+    expect(setup('page', [100, 584])).toHaveBeenCalledWith(0, 92);
+  });
+  it('not for one whose top is already at or above the top of the screen', () => {
+    expect(setup('page', [8, 700])).not.toHaveBeenCalled();
+    expect(setup('page', [-40, 700])).not.toHaveBeenCalled();
+  });
   it('not for a control above the bar', () => {
     expect(setup('page', [400, 500])).not.toHaveBeenCalled();
     expect(setup('page', [400, 500], true)).not.toHaveBeenCalled();

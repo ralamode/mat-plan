@@ -582,7 +582,8 @@ flowchart LR
       the retry alert names whose workout and the day, and an `ok` whose two days are one (moved
       there somewhere else) says so. `move-copy.test.ts` pins the words and sweeps every line for
       "on today".
-    - **The bar never covers the focused control, unless it is off screen below the bar**: its
+    - **The bar never covers the focused control, unless it is off screen below the bar or too tall to
+      fit above it**: its
       measured height is `--status-bar-h` (set from script; the production CSP blocks it in server
       markup), the scroll margin of every focusable child outside the bar (`data-status-bar`: a
       margin inside the sticky bar scrolls the page by a bar). When it grows, `keepAboveBar` lifts
@@ -590,7 +591,9 @@ flowchart LR
       pushed there (a first move's re-read adds the row's "Moved" line above its Move a day before
       the bar grows). One off screen below is left alone: the parent scrolled away from it, and a
       late line must not pull the page back. After a new bar width (zoom, rotation) it is lifted
-      wherever it fell. Measured on the bar's own box; never `<body>`, the bar's own button or
+      wherever it fell. One too tall to fit above the bar with 8px either side (an athlete's row at
+      200% text) is lifted only until its top is 8px down the screen; one whose top is already there or higher is
+      not moved. Measured on the bar's own box; never `<body>`, the bar's own button or
       anything in a dialog.
 
 22. **A save that asks about a far weight** (chunk 9 plan P8, [plan](../plans/beta1-g1b-chunk-9-weights-screens.md)):
