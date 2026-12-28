@@ -60,9 +60,10 @@ import type { Breadcrumb, ErrorEvent, Event, ExhaustiveDataCollection, Log } fro
 /**
  * What the Sentry SDK may collect on its own, set field by field (Sentry 11). Every field defaults to
  * ON, so an omitted field is a field that collects. That holds one level down too: the SDK fills in a
- * missing `mcp.outputs` with `true` even when `mcp.inputs` is set. The SDK's `ExhaustiveDataCollection`
+ * missing `genAI.outputs` with `true` even when `genAI.inputs` is set. The SDK's `ExhaustiveDataCollection`
  * requires every field, nested ones included, so a Sentry release that adds one at either level fails
- * the typecheck here until someone decides it.
+ * the typecheck here until someone decides it. (A group set to `false` whole, like `httpHeaders`, is
+ * already decided: it stays off.)
  * Both `sentry.server.config.ts` and `sentry.edge.config.ts` pass this one object.
  *
  * Left at its default: `frameContextLines` (source-code lines around a frame — code, not user data,
