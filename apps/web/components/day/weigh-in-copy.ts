@@ -22,7 +22,8 @@ const ENTER_WEIGH_IN = 'Enter the weigh-in, then ✓.';
  * percentage, for anyone: a share of bodyweight is how a cut is talked about (P37).
  *
  * A `day` is `lastTimeWhen`'s ("Tue", "Nov 3" from a week back, "Nov 3, 2025" from 300 days), as
- * `BODYWEIGHT_COPY.lastTime` takes it, and a weight `formatValueUnit`'s; `refDay`'s `when` is
+ * `BODYWEIGHT_COPY.lastTime` takes it, except the `said*` lines', which is `saidWhen`'s, spelled out.
+ * A weight is `formatValueUnit`'s; `refDay`'s `when` is
  * `noteWhen`'s, ready to stand before "weigh-in" ("Tuesday’s", "the Nov 3, 2025"), and `refToday`'s
  * `time` is `minutesToClock`'s. A signed `diff` ("−0.4 lb") is the caller's.
  */

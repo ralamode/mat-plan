@@ -1498,6 +1498,8 @@ describe('BodyweightSection — the far weigh-in note on Change (BETA1-G1 3a L2-
     // The editor's own rule: a save of the stored value closes at once.
     expect(amendInput()).toBeNull();
     expect(document.activeElement).toBe(changeButton(stored));
+    // Nothing changed, so there is no difference to announce, though there is a weigh-in before.
+    expect(statusText()).toBe(BODYWEIGHT_COPY.announcedChanged(shown(stored)));
   });
 
   it('Escape from the note cancels to Change, and a reopen does not bring it back', async () => {

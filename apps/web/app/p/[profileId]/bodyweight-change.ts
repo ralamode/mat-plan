@@ -60,8 +60,8 @@ export function announceWeighIn(
 }
 
 /**
- * The difference both lines give, signed and in words, decided once so what is heard can never differ
- * from what is shown. `null` for another unit: nothing is converted or subtracted.
+ * The difference both lines give, signed and in words, decided once so the same two weights never
+ * give two differences. `null` for another unit: nothing is converted or subtracted.
  */
 function difference(weight: Weight, prior: Weight): { signed: string; words: string } | null {
   if (prior.unit !== weight.unit) return null;

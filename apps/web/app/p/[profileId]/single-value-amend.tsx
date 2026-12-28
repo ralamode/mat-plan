@@ -154,7 +154,10 @@ export function SingleValueAmend({
   /** The field's accessible name; the visible unit beside it is `aria-hidden`. */
   fieldLabel: string;
   inputMode: 'decimal' | 'numeric';
-  /** The typed text as the value it saves, or `null`: used only for the "changed to" line. */
+  /**
+   * The typed text as the value it saves, or `null`: read after a save, for the announcement and to
+   * know whether to hold for a new value.
+   */
   parse: (text: string) => number | null;
   /** Posted beside `value`: what the row's action needs to address and guard the row. */
   hiddenFields: Readonly<Record<string, string>>;
