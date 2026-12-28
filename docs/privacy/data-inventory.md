@@ -649,7 +649,7 @@ only way a notice about minors' health data is worth anything.
 >
 > ```bash
 > git log --oneline 38f62de..HEAD -- packages/db/src/schema.ts packages/db/src/queries \
->   packages/db/src/seed.ts packages/db/scripts/corrections \
+>   packages/db/src/seed.ts packages/db/src/admit packages/db/scripts/corrections \
 >   apps/web/lib/dal apps/web/proxy.ts apps/web/lib/access-gate.ts apps/web/lib/public-paths.ts \
 >   apps/web/lib/clerk.ts apps/web/next.config.ts apps/web/sentry.server.config.ts \
 >   apps/web/lib/sentry-scrub.ts apps/web/lib/rate-limit.ts .github/workflows

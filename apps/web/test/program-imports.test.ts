@@ -174,6 +174,13 @@ const OVERRIDES: Record<string, readonly string[]> = {
   setupAnswerWithoutClerk: [SETUP_DAL],
   setupHousehold: [SETUP_DAL],
   holdsEligibleCreateAdmission: [SETUP_DAL],
+  // The operator Admit screen, PR 1: the admit core is published for PR 3's DAL, and nothing imports
+  // it until then. PR 3 names its one importer here.
+  admitAddress: [],
+  withAdmitLockTx: [],
+  clerkInvitationsPortOver: [],
+  ADMIT_DEADLINE_MS: [],
+  ADMIT_DAYS: [],
 };
 
 /** Where lane P's writers and reads are defined: a name that ORIGINATES here is lane P's. */
@@ -560,6 +567,20 @@ const LP_Q = 'packages/db/src/queries/program/';
  * ({@link dbImporters}). A change here is a reviewed change to who can reach a writer.
  */
 const DB_IMPORTERS: Record<string, Record<string, string>> = {
+  // The operator Admit screen, PR 1: the admit core, published for PR 3 and imported by no app file.
+  'packages/db/src/admit/clerk-port.ts': {
+    'packages/db/src/admit/lock.test.ts': 'static',
+    [DB_INDEX]: 're-export',
+  },
+  'packages/db/src/admit/core.ts': {
+    'packages/db/src/admit/core.test.ts': 'static',
+    'packages/db/src/admit/lock.test.ts': 'static',
+    [DB_INDEX]: 're-export',
+  },
+  'packages/db/src/admit/lock.ts': {
+    'packages/db/src/admit/lock.test.ts': 'static',
+    [DB_INDEX]: 're-export',
+  },
   // resolveDayPlan, through the day queries' barrel.
   'packages/db/src/queries/day/day-plan.ts': {
     'packages/db/src/queries/day/index.ts': 're-export',

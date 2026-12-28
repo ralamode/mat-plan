@@ -1154,7 +1154,7 @@ file; this is where to find it.
   the older numbers to their runs. The contract's block gained `930`–`999` for chunk 2w's writers
   (2w0, 2026-12-15), and lane A's gained `1030`–`1049`, `1050`–`1054` and `1055`–`1064` for G1b chunk 8 (2026-12-23 and 24); a race patch there names its gate in a `.runner` file (`db:concurrency`, the
   two-connection runner in `packages/db/scripts/concurrency/`), and the same test holds every
-  `.runner` file to a patch.
+  `.runner` file to a patch. The admit core has its own block, `feat-admit-core` (`1090`–`1099`, 2026-12-27).
 - **The pending-screen marker:** a screen built against a pending fixture starts with
   `// pending-screen: <the field it waits on>` above its imports, and may then be imported only from
   the preview route or another marked file. The preview route is a sink: nothing outside
