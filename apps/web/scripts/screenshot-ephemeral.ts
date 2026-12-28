@@ -66,7 +66,7 @@ import {
   dayLineText,
   AMEND_WEIGHT_FIELD,
 } from '../e2e/steps';
-import { holdNavigation } from '../e2e/contexts';
+import { holdNavigation, setDoubleText } from '../e2e/contexts';
 import { RENAME_COPY } from '../app/settings/movements/rename-copy';
 import { captureScreenshot, routeSlug } from './capture';
 import { DAY_COPY, EXTRA_COPY, PROGRAM_COPY } from '../components/day/day-copy';
@@ -77,6 +77,8 @@ import {
   EDITOR_COPY,
   PUT_ON_COPY,
   ITEM_PICKER_COPY,
+  removeFromLabel,
+  undoLabel,
   WEIGHTS_CHECK_COPY,
 } from '../components/program-builder/builder-text';
 import {
@@ -492,6 +494,8 @@ const STATES = {
   'put-on-days-refused': null,
   // Beta 1 chunk 9 P9 — the same route: Start, answered with the weights to check.
   'put-on-weights': null,
+  // The week with a workout just removed, at 200% text: Undo under its name (see INTERACTIONS).
+  'week-removed-large-text': null,
   // Beta 1 P2 — the Move day sheet, on the preview route (its fake carries moveWorkout): the first
   // athlete's, one workout and a day picked (see INTERACTIONS).
   'move-day': null,
@@ -918,6 +922,17 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await dialog.getByRole('checkbox', { name: new RegExp(`^${weekdayName(1)}: `) }).check();
     await dialog.getByRole('button', { name: new RegExp(`^${PUT_ON_COPY.start} 1 on `) }).click();
     await page.getByRole('dialog', { name: WEIGHTS_CHECK_COPY.title }).waitFor();
+  },
+  /** From `/design/program?screen=program&fixture=athlete-weekdays`: 200% text, then a removal. */
+  'week-removed-large-text': async (page) => {
+    await setDoubleText(page);
+    await page
+      .getByRole('button', { name: removeFromLabel('Conditioning', 6), exact: true })
+      .click();
+    await page
+      .getByRole('button', { name: undoLabel('Conditioning', 6), exact: true })
+      .scrollIntoViewIfNeeded();
+    await settleAnimations(page);
   },
   /** Beta 1 P2 — from `/design/program?screen=program&fixture=occurrences-two-programs`: open, pick. */
   'move-day': async (page) => {

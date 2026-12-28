@@ -9,6 +9,7 @@ import {
   profileKindSchema,
   type ProfileKind,
 } from '@mat-plan/shared';
+import { KEPT_WEIGHTS_FIELD, keptWeightsToForm } from '@mat-plan/shared/program/kept-weights-form';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useActionState, useEffect, useId, useRef, useState } from 'react';
@@ -18,6 +19,7 @@ import { BUILDER_COPY } from '@/components/program-builder/builder-text';
 import { Announcer } from '@/components/ui/announcer';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
+import { athleteRowId, RESTORE_CHECK_COPY } from '@/components/weights-check/restore-check-text';
 import {
   athletePath,
   ATHLETE_FORM_COPY,
@@ -32,6 +34,7 @@ import {
   SETTINGS_COPY,
   SETTINGS_PATH,
 } from '@/lib/constants';
+import { cn } from '@/lib/utils';
 
 import { INITIAL_ACTION_STATE, type ActionState } from '../[profileId]/action-state';
 import {
@@ -42,6 +45,10 @@ import {
   useNothingShown,
   useWarningEditedAway,
 } from '../[profileId]/use-arrival-focus';
+
+/** A choice in the callout that goes somewhere: `CHOICE_BUTTON_CLASS`'s look, on a link. */
+const CHOICE_LINK_CLASS =
+  'border-input hover:bg-accent focus-visible:ring-ring flex min-h-11 w-full items-center rounded-lg border px-3 py-2.5 text-left text-base font-medium outline-none focus-visible:ring-3';
 
 /**
  * Where a refusal puts focus, in order (`td-unhydrated-refusal.md` D4). ONE list for both moves:
@@ -172,7 +179,26 @@ export function AddAthleteForm({
     INITIAL_ACTION_STATE,
   );
   /**
-   * The name is locked and every submit disabled from the tap on Restore until the page changes.
+   * Restore answered with weights to check first (chunk 9 plan P10): **they are still archived**. The
+   * lists are Group settings'; this says so and links to their row. The answer names the athlete.
+   */
+  const toCheck = restoreState.checkWeights?.[0]?.athletes[0] ?? null;
+  const stillArchived = toCheck ? RESTORE_CHECK_COPY.stillArchived(toCheck.name) : null;
+  // A plain `<a>`: a full load to the row moves the browser's focus start there, as Group settings'
+  // own link into the notice does, where Next's soft navigation leaves focus at the top of the page.
+  const checkLink = toCheck ? (
+    <a
+      href={`${SETTINGS_PATH}#${athleteRowId(toCheck.profilePublicId)}`}
+      className={CHOICE_LINK_CLASS}
+    >
+      <span className={NAME_WRAP_CLASS}>
+        {RESTORE_CHECK_COPY.checkInSettings(toCheck.name, SETTINGS_COPY.heading)}
+      </span>
+    </a>
+  ) : null;
+  /**
+   * The name is locked and every submit disabled from the tap on Restore until it answers, and after
+   * a success until the page changes.
    * 🔴 **Editing the name would unmount the callout and lose the answer**, and bring Add back: an Add
    * tapped then waits behind the Restore and still adds a second athlete when it succeeds. `ok` too:
    * the athlete's page is still loading when `restorePending` ends.
@@ -182,11 +208,16 @@ export function AddAthleteForm({
    * The failure block and its line go at the first tap on Add, not at its answer: the form moves up by
    * the block's height, and that must follow the parent's own tap, not land under a later one. A page
    * a Restore answered has the add form at its initial state.
+   *
+   * ⚠️ With weights to check, only the LINE goes at that tap: it would hide "Not added." in the region
+   * they share. The block stays, for its link to the check, until another athlete's Restore is tapped.
    */
   const addUntried = state === INITIAL_ACTION_STATE && !pending;
   const restoreArrival = useArrivalFocus(
     restoreState,
-    ATHLETE_FORM_COPY.notRestoredCheckMessage,
+    toCheck
+      ? RESTORE_CHECK_COPY.checkMessage(toCheck.name)
+      : ATHLETE_FORM_COPY.notRestoredCheckMessage,
     addUntried,
   );
   const { firstState: firstRestoreAnswer, settle: settleRestoreArrival } = restoreArrival;
@@ -201,7 +232,10 @@ export function AddAthleteForm({
     restoreArrival.autoFocus && restoreState.ok && restoreState.savedId
       ? restoreState.savedId
       : null;
-  const restoreFailedOnArrival = restoreArrival.autoFocus && !restoreState.ok && addUntried;
+  const restoreFailedOnArrival =
+    restoreArrival.autoFocus &&
+    !restoreState.ok &&
+    (addUntried || (toCheck !== null && !restorePending));
   /** Only this reason is shown: the action's other refusal, "No athlete found to save.", is not about a Restore. */
   const restoreLimited = restoreState.error === RATE_LIMITED;
 
@@ -227,6 +261,10 @@ export function AddAthleteForm({
    */
   const duplicate =
     state.duplicate && foldName(name) === state.duplicate.folded ? state.duplicate : null;
+
+  /** The matched athlete is the one whose weights need the check: another match has had no answer. */
+  const matchNeedsCheck =
+    !!duplicate?.match.archived && toCheck?.profilePublicId === duplicate.match.publicId;
 
   const matchKindLabel = duplicate ? PROFILE_KIND_LABELS[duplicate.match.kind] : '';
   /**
@@ -375,7 +413,7 @@ export function AddAthleteForm({
     // the primary submit — so when the action answers `{ ok: false }` the `role="alert"` is heard but
     // the keyboard position is gone, and the next Tab starts above the page header. Returning focus
     // to the callout puts the user back beside the choices, including the Restore they can retry.
-    else if (restoreState.error) calloutRef.current?.focus();
+    else if (restoreState.error || restoreState.checkWeights) calloutRef.current?.focus();
   }, [restoreState, router, firstRestoreAnswer, settleRestoreArrival]);
 
   /**
@@ -438,7 +476,7 @@ export function AddAthleteForm({
         restoreArrival.line ||
         (nothingShown ? ATHLETE_FORM_COPY.notAddedTapAgain : '')
       }
-      className="min-h-5 text-sm"
+      className={`${NAME_WRAP_CLASS} min-h-5 text-sm`}
     />
   );
 
@@ -473,14 +511,21 @@ export function AddAthleteForm({
           aria-labelledby={restoreFailedMessageId}
           className={`${FOCUS_TARGET_CLASS} mb-6 flex flex-col gap-1`}
         >
-          <p id={restoreFailedMessageId} className="text-destructive text-sm">
-            {restoreLimited
-              ? ATHLETE_FORM_COPY.restoreLimitedBeforeLoad
-              : ATHLETE_FORM_COPY.restoreFailedBeforeLoad}
+          {/* A check to make is not a failure, so it isn't red. */}
+          <p
+            id={restoreFailedMessageId}
+            className={cn('text-sm', NAME_WRAP_CLASS, !toCheck && 'text-destructive')}
+          >
+            {stillArchived ??
+              (restoreLimited
+                ? ATHLETE_FORM_COPY.restoreLimitedBeforeLoad
+                : ATHLETE_FORM_COPY.restoreFailedBeforeLoad)}
           </p>
-          <Link href={SETTINGS_PATH} className={NAV_LINK_CLASS}>
-            {SETTINGS_COPY.heading}
-          </Link>
+          {checkLink ?? (
+            <Link href={SETTINGS_PATH} className={NAV_LINK_CLASS}>
+              {SETTINGS_COPY.heading}
+            </Link>
+          )}
         </div>
       ) : null}
 
@@ -492,6 +537,8 @@ export function AddAthleteForm({
       {duplicate?.match.archived ? (
         <form id={restoreFormId} action={restoreAction} className="hidden">
           <input type="hidden" name="profileId" value={duplicate.match.publicId} readOnly />
+          {/* "Check, nothing is kept yet": without it the server would restore them unasked. */}
+          <input type="hidden" name={KEPT_WEIGHTS_FIELD} value={keptWeightsToForm([])} readOnly />
         </form>
       ) : null}
 
@@ -646,15 +693,19 @@ export function AddAthleteForm({
             messageId={duplicateMessageId}
             message={
               <>
+                {/* The news replaces the warning's first sentence, unless the block above already
+                  says it; why a choice is wrong or missing stays. */}
                 <span className={NAME_WRAP_CLASS}>
-                  {duplicate.match.archived
-                    ? ATHLETE_FORM_COPY.duplicateArchived(duplicate.match.name, matchKindLabel)
-                    : ATHLETE_FORM_COPY.duplicateLive(duplicate.match.name, matchKindLabel)}
+                  {matchNeedsCheck && !restoreFailedOnArrival
+                    ? stillArchived
+                    : duplicate.match.archived
+                      ? ATHLETE_FORM_COPY.duplicateArchived(duplicate.match.name, matchKindLabel)
+                      : ATHLETE_FORM_COPY.duplicateLive(duplicate.match.name, matchKindLabel)}
                 </span>
                 {/* The Restore benefit, only when the kinds AGREE — see the copy's docblock. With
                   them differing it would recommend Restore in the sentence before the one saying
                   Restore is permanent and wrong. */}
-                {duplicate.match.archived && !kindsDiffer ? (
+                {duplicate.match.archived && !kindsDiffer && !matchNeedsCheck ? (
                   <> {ATHLETE_FORM_COPY.duplicateArchivedRestoreNote}</>
                 ) : null}
                 {kindsDiffer ? (
@@ -693,21 +744,25 @@ export function AddAthleteForm({
               lets the label wrap instead. */}
             {duplicate.match.archived ? (
               <>
-                <Button
-                  type="submit"
-                  size="lg"
-                  variant={kindsDiffer ? 'outline' : 'default'}
-                  disabled={pending || restoring}
-                  form={restoreFormId}
-                  onClick={() => setRestoreAttemptedFor(duplicate.match.publicId)}
-                  className={CHOICE_BUTTON_CLASS}
-                >
-                  <span className={NAME_WRAP_CLASS}>
-                    {restoring
-                      ? RESTORING_LABEL
-                      : ATHLETE_FORM_COPY.restoreMatch(duplicate.match.name)}
-                  </span>
-                </Button>
+                {matchNeedsCheck ? (
+                  checkLink
+                ) : (
+                  <Button
+                    type="submit"
+                    size="lg"
+                    variant={kindsDiffer ? 'outline' : 'default'}
+                    disabled={pending || restoring}
+                    form={restoreFormId}
+                    onClick={() => setRestoreAttemptedFor(duplicate.match.publicId)}
+                    className={CHOICE_BUTTON_CLASS}
+                  >
+                    <span className={NAME_WRAP_CLASS}>
+                      {restoring
+                        ? RESTORING_LABEL
+                        : ATHLETE_FORM_COPY.restoreMatch(duplicate.match.name)}
+                    </span>
+                  </Button>
+                )}
                 {/* The acknowledgement rides on the SUBMITTER, so it exists only on the request this
                   click produced — a stale value is impossible by construction. */}
                 {addAnotherButton(
@@ -724,10 +779,7 @@ export function AddAthleteForm({
                 {/* "Open" is a LINK, and it needs an explicit `min-h-11`: `a11y.spec.ts`'s tap scan is
                   `button, [role="button"], select, textarea, input`, so a bare `<a>` is never
                   measured by CI. */}
-                <Link
-                  href={athletePath(duplicate.match.publicId)}
-                  className="border-input hover:bg-accent focus-visible:ring-ring flex min-h-11 w-full items-center rounded-lg border px-3 py-2.5 text-left text-base font-medium outline-none focus-visible:ring-3"
-                >
+                <Link href={athletePath(duplicate.match.publicId)} className={CHOICE_LINK_CLASS}>
                   <span className={NAME_WRAP_CLASS}>
                     {ATHLETE_FORM_COPY.openMatch(duplicate.match.name)}
                   </span>

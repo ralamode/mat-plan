@@ -76,6 +76,14 @@ type When = 'today' | 'tomorrow';
 
 const NONE: ReadonlySet<string> = new Set();
 
+const CHECK_WORDS = {
+  tickFirst: WEIGHTS_CHECK_COPY.tickFirst,
+  tooMany: WEIGHTS_CHECK_COPY.tooMany,
+  goBack: WEIGHTS_CHECK_COPY.goBack,
+  start: WEIGHTS_CHECK_COPY.startWith,
+  startPending: PUT_ON_COPY.startPending,
+};
+
 /** The weights the last Start was answered with; `key` is new for each answer (`focusKey`). */
 type Check = {
   /** Loaded with the first answer that has weights: most Starts never show the check. */
@@ -468,7 +476,7 @@ export function PutOn({
               grace={grace}
               onBack={goBack}
               onStart={() => void start(check.weights.map(keptProgramWeight))}
-              startPending={PUT_ON_COPY.startPending}
+              words={CHECK_WORDS}
             />
           ) : (
             <div onKeyDown={holdRepeat}>

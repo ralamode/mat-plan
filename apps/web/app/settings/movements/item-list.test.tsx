@@ -600,6 +600,26 @@ describe('Undo', () => {
     expect(screen.queryByText(COPY.undoLost)).toBeNull();
   });
 
+  it.each([
+    // Renamed back by hand, since Undo has to wait.
+    ['that form', 'Porch Jump', 'Porch Jumpz'],
+    ['another item’s form', 'Yard Weave', 'Yard Weaves'],
+  ])(
+    'retry, then a Save lost in %s: no line says to try an Undo that is off',
+    async (_in, name, to) => {
+      const { rename, answer } = await undoThen(no('retry'));
+      open(name);
+      expect(undoOf('Porch Jumpz').getAttribute('aria-disabled')).toBeNull();
+      const calls = rename.mock.calls.length;
+      saveAs(to);
+      expect(rename).toHaveBeenCalledTimes(calls + 1);
+      await answer('lost');
+      expect(screen.getByRole('alert').textContent).toBe(COPY.lost);
+      expect(screen.queryByText(COPY.undoRetry)).toBeNull();
+      noUndo();
+    },
+  );
+
   const WITHOUT_IT = [ITEMS[1]!];
   it.each<[string, (shown: ReturnType<typeof show>) => Promise<void>]>([
     [
