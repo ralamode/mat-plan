@@ -614,7 +614,8 @@ flowchart LR
       **Fix** keeps the note's text up, drops its buttons and its count, and puts the caret at the end
       of the weight field; a number left as it was is not kept, so the next Save asks again
       _(maintainer, 2026-12-23, B-20261223-2157)_. An edit of the number or unit, or Remove, drops
-      the card's note and its Keep (`dropWeights`). Answering a note closes "Discard?".
+      the card's note and its Keep (`dropWeights`). Answering a note closes "Discard?"
+      (`far-weight-note.test.tsx` has a case for Keep and one for Fix).
     - **The grace** (`SURE_GRACE_MS`, `useSureGrace`) **is one for the whole editor**, not one per
       note: it restarts when a note itself takes focus (a Tab onto a button is not that) and at every
       Keep and Fix, and within it every note's buttons and Save do nothing. With one per note, an
