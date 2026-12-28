@@ -66,6 +66,8 @@ const HEADING_ID = 'program-week';
 /** A week's content, to tell the editor's own saves from another write's week. */
 const weekKey = (week: Week) => JSON.stringify(MONDAY_FIRST.map((day) => week[day]));
 const labelFieldId = (day: Weekday, workout: string) => `week-label-${day}-${workout}`;
+/** The workout's name in its slot, which names the label editor open under it. */
+const slotNameId = (day: Weekday, workout: string) => `week-slot-name-${day}-${workout}`;
 const dayFullId = (day: Weekday) => `week-full-${day}`;
 
 /**
@@ -444,7 +446,12 @@ export function WeekEditor({
                                   {WEEK_COPY.addLabel}
                                 </span>
                               )}
-                              <span className={`text-sm ${NAME_WRAP_CLASS}`}>{name}</span>
+                              <span
+                                id={slotNameId(day, slot.workoutPublicId)}
+                                className={`text-sm ${NAME_WRAP_CLASS}`}
+                              >
+                                {name}
+                              </span>
                             </button>
                             <div className="ml-auto flex shrink-0 items-center gap-2">
                               {(['up', 'down'] as const).map((direction) => (
@@ -482,6 +489,7 @@ export function WeekEditor({
                           {isEditing ? (
                             <LabelEditor
                               id={labelFieldId(day, slot.workoutPublicId)}
+                              nameId={slotNameId(day, slot.workoutPublicId)}
                               value={editing.value}
                               error={editing.error}
                               onChange={(value) => {
@@ -576,6 +584,7 @@ function UndoRow({
 /** A slot's label, edited under it: Save, Cancel, and Escape. */
 function LabelEditor({
   id,
+  nameId,
   value,
   error,
   onChange,
@@ -585,6 +594,8 @@ function LabelEditor({
   onClickCapture,
 }: {
   id: string;
+  /** The workout's name on screen: it names the box, for someone who comes back to it. */
+  nameId: string;
   value: string;
   error: string | null;
   onChange: (value: string) => void;
@@ -597,6 +608,8 @@ function LabelEditor({
 }) {
   return (
     <div
+      role="group"
+      aria-labelledby={nameId}
       className="flex flex-col gap-2 rounded-lg border p-3"
       onClickCapture={onClickCapture}
       onKeyDown={(event) => {

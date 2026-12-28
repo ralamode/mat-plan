@@ -362,7 +362,9 @@ flowchart LR
       moving the slot.
     - **A slot's label is edited by tapping its text**, focused in the same tap, with the add form's
       suggestions (one `SlotLabelField`). A label the endpoint would refuse is said on the field
-      (`slotLabelSchema`, checked first), so it never costs the week.
+      (`slotLabelSchema`, checked first), so it never costs the week. The open box is a group named by
+      the workout's name on screen (`slotNameId`), not by the whole button, whose "+ Label" can't be
+      done from inside it.
     - **"+ Add"**: the workout has no default unless one alone is not on that day; days that have
       the chosen workout show ticked and inactive ("has it"), and the message names the days that
       took it and the days skipped, Monday first.
