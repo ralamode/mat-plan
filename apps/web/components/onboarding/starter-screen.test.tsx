@@ -1,15 +1,18 @@
 // @vitest-environment jsdom
-import { PROGRAM_REFUSAL, type CopyStarterResult } from '@mat-plan/shared';
+import { PROGRAM_REFUSAL, type CopyStarterResult, type ProgramActions } from '@mat-plan/shared';
 import { starterStandIn } from '@mat-plan/shared/program/fixtures';
 import { COPY_STARTER_RESULTS } from '@mat-plan/shared/program/fixtures/pending';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
 import { programPreviewHref } from '@/app/design/program/preview-registry';
-import { takeArrival } from '@/lib/arrival';
+import { BUILDER_COPY } from '@/components/program-builder/builder-text';
+import { ProgramScreen } from '@/components/program-builder/program-screen';
+import { ARRIVAL_MS, takeArrival } from '@/lib/arrival';
 import { programPath } from '@/lib/program-routes';
 
 import { ONBOARDING_COPY } from './onboarding-copy';
@@ -28,6 +31,8 @@ const COPY = ONBOARDING_COPY.starter;
 const CLIENT_ID = '019826b4-0000-7000-8000-000000022101';
 const COPY_ID = starterStandIn.programPublicId;
 const PREVIEW_HREF = programPreviewHref(COPY_ID);
+/** The program page here only shows its arrival: no case calls an action. */
+const NO_ACTIONS = {} as ProgramActions;
 
 afterEach(() => {
   cleanup();
@@ -115,15 +120,71 @@ describe('StarterScreen: the starter, read-only', () => {
 });
 
 describe('StarterScreen: each CopyStarterResult and its next step', () => {
-  it('a first copy notes the arrival and opens the copy where the caller says', async () => {
-    const { copyStarter } = mount(answering(COPY_STARTER_RESULTS.created), PREVIEW_HREF);
+  it('a first copy opens the copy where the caller says, and notes the arrival as the screen leaves', async () => {
+    const { copyStarter, view } = mount(answering(COPY_STARTER_RESULTS.created), PREVIEW_HREF);
     fireEvent.click(button());
     await waitFor(() => expect(push).toHaveBeenCalledWith(PREVIEW_HREF));
     expect(copyStarter).toHaveBeenCalledWith({ clientId: CLIENT_ID });
-    expect(takeArrival(COPY_ID)).toBe(COPY.copied(starterStandIn.name));
     // Pending until the page changes: no second-tap window.
     expect(button().getAttribute('aria-disabled')).toBe('true');
     expect(button().textContent).toBe(COPY.copying);
+    expect(takeArrival(COPY_ID)).toBeNull();
+    view.unmount();
+    expect(takeArrival(COPY_ID)).toBe(COPY.copied(starterStandIn.name));
+  });
+
+  // One commit takes the starter off and puts the program page on, as Next's navigation does, with
+  // the real page as the reader: its effects must run after the starter's cleanup.
+  it.each([
+    ['takes focus from the button that is gone', false],
+    ['leaves focus where the person has moved it', true],
+  ])(
+    '🔴 after a page change slower than ARRIVAL_MS the program page says it was copied, and %s',
+    async (_, moved) => {
+      const pages = (page: ReactNode) => (
+        <>
+          <input aria-label="elsewhere" />
+          {page}
+        </>
+      );
+      const view = render(
+        pages(
+          <StarterScreen
+            key="starter"
+            program={starterStandIn}
+            clientId={CLIENT_ID}
+            copyStarter={answering(COPY_STARTER_RESULTS.created)}
+          />,
+        ),
+      );
+      button().focus();
+      fireEvent.click(button());
+      await waitFor(() => expect(push).toHaveBeenCalled());
+      const elsewhere = screen.getByLabelText('elsewhere');
+      if (moved) elsewhere.focus();
+      const now = vi.spyOn(Date, 'now').mockReturnValue(Date.now() + ARRIVAL_MS + 1_000);
+      try {
+        view.rerender(
+          pages(<ProgramScreen key="program" program={starterStandIn} actions={NO_ACTIONS} />),
+        );
+      } finally {
+        now.mockRestore();
+      }
+      // The bar sets its text a frame after the report.
+      expect(await screen.findByText(COPY.copied(starterStandIn.name))).toBeTruthy();
+      expect(document.activeElement).toBe(
+        moved ? elsewhere : screen.getByRole('heading', { name: BUILDER_COPY.workouts }),
+      );
+    },
+  );
+
+  it('leaving after “you already have a copy”, not opened, notes no arrival', async () => {
+    const { view } = mount(answering(COPY_STARTER_RESULTS.existed));
+    await act(async () => {
+      fireEvent.click(button());
+    });
+    view.unmount();
+    expect(takeArrival(COPY_ID)).toBeNull();
   });
 
   it('with no href from the caller, a first copy opens the program page the result names', async () => {
