@@ -1085,6 +1085,10 @@ export function createFakeProgramActions(
         const parsed = saveWorkoutSchema.safeParse(draft);
         if (!parsed.success) return refuse(PROGRAM_REFUSAL.invalid);
         const saved = parsed.data;
+        // A card holds one quantity at most, as the writer's `itemFitsItsType` says.
+        if (saved.items.some((item) => item.quantities.length > 1)) {
+          return refuse(PROGRAM_REFUSAL.invalid);
+        }
         if (!listed(saved.programPublicId)) return refuse(PROGRAM_REFUSAL.not_found);
         const view = shown(saved.programPublicId);
         const known = saved.workoutPublicId ?? minted.get(saved.workoutClientId) ?? null;

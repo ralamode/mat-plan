@@ -1223,6 +1223,21 @@ describe('the fake ProgramActions: workouts and the week', () => {
       return notesFromAnswer(result.weights, sent, toCards(sent)).map(keptFrom);
     };
 
+    it('a card with two quantities is invalid, as the real save answers, never a question', async () => {
+      const { actions } = builder({ weights: EDITOR_WEIGHTS });
+      const items = far.items.map((item) => ({
+        ...item,
+        quantities: [
+          ...item.quantities,
+          { slot: 'vest' as const, unit: 'lb' as const, value: 200 },
+        ],
+      }));
+      expect(await actions.saveWorkout({ ...far, items, keptWeights: [] })).toEqual({
+        ok: false,
+        reason: PROGRAM_REFUSAL.invalid,
+      });
+    });
+
     it('answers the weights and saves nothing, then saves once they are kept', async () => {
       const { actions, state } = builder({ weights: EDITOR_WEIGHTS });
       const before = state();

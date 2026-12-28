@@ -373,6 +373,7 @@ describe('the program actions (FAM-1 7a-i, 7a-ii)', () => {
     const input = { ...saveInput(), keptWeights: [] };
     expect(await saveWorkoutAction(input)).toEqual(SAVE_WORKOUT_RESULTS.checkWeights);
     expect(vi.mocked(saveHouseholdWorkout).mock.calls[0]![0].keptWeights).toEqual([]);
+    expect(vi.mocked(saveHouseholdWorkout).mock.calls[0]![1]).toBe(TODAY);
     // Nothing was saved, so no page is refreshed.
     expect(revalidatePath).not.toHaveBeenCalled();
   });

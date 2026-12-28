@@ -2,19 +2,31 @@ import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 
 import {
   MAX_PROGRAM_WORKOUTS,
+  CHECK_WEIGHTS,
   foldName,
+  isoDaySchema,
   newId,
   PROGRAM_REFUSAL,
+  QUANTITY_DECIMALS,
   saveWorkoutSchema,
   TRACKING_TYPE_FIELDS,
   trackingTypeSchema,
   UNIT_DIMENSION_BY_CODE,
   wholeReps,
   type ProgramResult,
+  type QuantitySlot,
+  type Unit,
   type WorkoutDraftItem,
 } from '@mat-plan/shared';
+import {
+  changedWeights,
+  SAVE_ASKS_ON,
+  weightsToCheck,
+} from '@mat-plan/shared/program/weight-check';
+import type { SaveWorkoutResult } from '@mat-plan/shared/program/writes';
 
 import { schema } from '../../client';
+import { athletesOnBlock, weightHistory } from '../../queries/program/weight-history';
 import type { HouseholdScope } from '../../scope';
 import type { Executor } from '../executor';
 import { insertWorkoutOwnedBy, liveTemplateBlockIn, movementIsAvailableTo } from '../ownership';
@@ -65,6 +77,18 @@ function itemFitsItsType(item: WorkoutDraftItem): boolean {
   return item.quantities.length <= 1 && item.quantities.every((q) => q.slot === fields.slot);
 }
 
+/**
+ * An item with each quantity as its `numeric(8,3)` column will hold it, so the weight that is checked
+ * is the weight that is stored: 59.9999 is asked about, and saved, as 60. The editor cannot send a
+ * fourth decimal; a hand-made request can.
+ */
+const asStored = (item: WorkoutDraftItem): WorkoutDraftItem => ({
+  ...item,
+  quantities: item.quantities.map((q) =>
+    q.value === null ? q : { ...q, value: Number(q.value.toFixed(QUANTITY_DECIMALS)) },
+  ),
+});
+
 /** A prescribed quantity's columns, the same for an update and an insert. */
 const quantityColumns = (q: WorkoutDraftItem['quantities'][number]) => ({
   unit: q.unit,
@@ -89,6 +113,15 @@ const quantityColumns = (q: WorkoutDraftItem['quantities'][number]) => ({
  * 5. `not_found`: an item is not available to the household.
  * 6. `invalid`: an item's `trackingType` is not the item's own, or a `prescriptionClientId` this
  *    workout already knows names another item or a removed card.
+ * 7. `check_weights` (chunk 9 plan R19), with the weights: the draft carries `keptWeights`, and a
+ *    weight it adds or changes is far above what an athlete on the program as of `today`, or starting
+ *    later, last lifted, and is not one the person kept. Last, so a save that would be refused anyway
+ *    never asks. The rule is `weightsToCheck`; **a draft without the list is not checked.** The answer
+ *    names athletes and what they lifted: it goes to no log and no error report.
+ *
+ * `today` is the household's local day, from the caller (AGENTS.md → Time). A caller that sends no
+ * list needs none (the seeds), and gets an answer that cannot ask. A list without a day throws,
+ * rather than saving unchecked.
  *
  * `not_found` is one answer for every miss (ADR 0006), so a caller cannot tell which id missed.
  *
@@ -98,7 +131,8 @@ const quantityColumns = (q: WorkoutDraftItem['quantities'][number]) => ({
  * first and then sees its rows, so a double tap of a new workout is a replay and two new workouts
  * cannot both take one name. (True under READ COMMITTED, Postgres's default and the app's: each
  * statement takes a fresh snapshot after the wait. Under REPEATABLE READ the name check could miss
- * the first save's workout.)
+ * the first save's workout.) Put on locks the block too, so nobody starts between the check and the
+ * writes; Restore does not yet (R20's writer), nor does a logged set, whose weight the next save sees.
  *
  * The write (D19): rows are matched by `prescriptionClientId`, so a card keeps its row, and the
  * entries logged against it, whatever its place. A card that is gone is hidden with its quantities;
@@ -109,17 +143,32 @@ export async function saveWorkout(
   exec: Executor,
   scope: HouseholdScope,
   input: unknown,
-): Promise<ProgramResult<{ workoutPublicId: string }>> {
+): Promise<ProgramResult<{ workoutPublicId: string }>>;
+export async function saveWorkout(
+  exec: Executor,
+  scope: HouseholdScope,
+  input: unknown,
+  today: string,
+): Promise<SaveWorkoutResult>;
+export async function saveWorkout(
+  exec: Executor,
+  scope: HouseholdScope,
+  input: unknown,
+  today?: string,
+): Promise<SaveWorkoutResult> {
   const parsed = saveWorkoutSchema.safeParse(input);
   if (!parsed.success) return refuse(PROGRAM_REFUSAL.invalid);
   // Ids compare in JS below (maps, ===), while Postgres compares a uuid in any case and answers in
   // lower case. The schema hands every id back in lower case (`lowerCaseUuidSchema`, contract
   // change C25), so `draft` holds one spelling, and two cards whose ids differ only in case were
   // refused above as two cards under one id. Read ids from `draft`, never from `input`.
-  const draft = parsed.data;
+  const draft = { ...parsed.data, items: parsed.data.items.map(asStored) };
   if (!supersetsAreWellFormed(draft.items) || !draft.items.every(itemFitsItsType)) {
     return refuse(PROGRAM_REFUSAL.invalid);
   }
+
+  // The caller's own bug, never the person's: thrown, as `putOn` throws on a bad day.
+  const checkedOn = draft.keptWeights ? isoDaySchema.parse(today) : null;
 
   return exec.transaction(async (tx) => {
     const [block] = await tx
@@ -203,6 +252,57 @@ export async function saveWorkout(
       }
     }
 
+    // The kept cards' live quantities, in one read: what the check compares with, and what the
+    // writes below update.
+    const keptIds = draft.items.flatMap((item) => rowOf.get(item.prescriptionClientId)?.id ?? []);
+    const liveQuantities =
+      keptIds.length === 0
+        ? []
+        : await tx
+            .select({
+              id: schema.prescriptionQuantities.id,
+              prescriptionId: schema.prescriptionQuantities.prescriptionId,
+              slot: schema.prescriptionQuantities.slot,
+              unit: schema.prescriptionQuantities.unit,
+              value: schema.prescriptionQuantities.valueMin,
+            })
+            .from(schema.prescriptionQuantities)
+            .where(
+              and(
+                inArray(schema.prescriptionQuantities.prescriptionId, keptIds),
+                isNull(schema.prescriptionQuantities.deletedAt),
+              ),
+            );
+
+    // The check on far weights: the last refusal, before any write.
+    if (draft.keptWeights && checkedOn !== null) {
+      const stored = draft.items.map(({ prescriptionClientId, itemPublicId }) => ({
+        prescriptionClientId,
+        itemPublicId,
+        quantities: liveQuantities
+          .filter((q) => q.prescriptionId === rowOf.get(prescriptionClientId)?.id)
+          .map((q) => ({
+            slot: q.slot as QuantitySlot,
+            unit: q.unit as Unit,
+            value: q.value === null ? null : Number(q.value),
+          })),
+      }));
+      const changed = changedWeights(draft.items, stored);
+      if (changed.length > 0) {
+        const athletes = await athletesOnBlock(tx, scope, block.id, checkedOn);
+        const weights = weightsToCheck({
+          weights: changed,
+          athletes,
+          logged: await weightHistory(tx, athletes, [
+            ...new Set(changed.map((weight) => weight.itemPublicId)),
+          ]),
+          kept: draft.keptWeights,
+          asksOn: SAVE_ASKS_ON,
+        });
+        if (weights.length > 0) return { ok: false, reason: CHECK_WEIGHTS, weights };
+      }
+    }
+
     // ── the writes ──
     let workout: { id: number; publicId: string };
     if (self) {
@@ -251,25 +351,6 @@ export async function saveWorkout(
       schema.prescriptions,
       and(eq(schema.prescriptions.workoutId, workout.id), isNull(schema.prescriptions.deletedAt)),
     );
-
-    // The kept rows' live quantities, in one read.
-    const keptIds = draft.items.flatMap((item) => rowOf.get(item.prescriptionClientId)?.id ?? []);
-    const liveQuantities =
-      keptIds.length === 0
-        ? []
-        : await tx
-            .select({
-              id: schema.prescriptionQuantities.id,
-              prescriptionId: schema.prescriptionQuantities.prescriptionId,
-              slot: schema.prescriptionQuantities.slot,
-            })
-            .from(schema.prescriptionQuantities)
-            .where(
-              and(
-                inArray(schema.prescriptionQuantities.prescriptionId, keptIds),
-                isNull(schema.prescriptionQuantities.deletedAt),
-              ),
-            );
 
     for (const [idx, item] of draft.items.entries()) {
       const reps = item.targetReps === null ? null : wholeReps(item.targetReps);

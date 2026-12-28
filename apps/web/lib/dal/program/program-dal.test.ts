@@ -106,6 +106,7 @@ const PROGRAM_ID = '019826b4-0000-7000-8000-0000000000a1';
 const WORKOUT_ID = '019826b4-0000-7000-8000-0000000000b1';
 const CLIENT_ID = '019826b4-0000-7000-8000-0000000000c1';
 const SCOPE = { householdId: 7 } as never;
+const TODAY = '2026-11-17';
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -121,13 +122,14 @@ describe('the program DAL (FAM-1 7a-i)', () => {
     expect(vi.mocked(createProgram).mock.calls[0]![2]).toBe(input);
     await renameHouseholdProgram({ programPublicId: PROGRAM_ID, name: 'A' });
     expect(vi.mocked(renameProgram).mock.calls[0]![1]).toBe(SCOPE);
-    await saveHouseholdWorkout(heavyADraft);
-    expect(vi.mocked(saveWorkout).mock.calls[0]![1]).toBe(SCOPE);
+    await saveHouseholdWorkout(heavyADraft, TODAY);
+    // The day is the action's, handed on as it came: the far-weight check is as of it (R19).
+    expect(vi.mocked(saveWorkout).mock.calls[0]).toEqual([db, SCOPE, heavyADraft, TODAY]);
   });
 
   it('no household is not_found, and no writer runs', async () => {
     vi.mocked(getHouseholdScope).mockResolvedValue(null);
-    expect(await saveHouseholdWorkout(heavyADraft)).toEqual({
+    expect(await saveHouseholdWorkout(heavyADraft, TODAY)).toEqual({
       ok: false,
       reason: PROGRAM_REFUSAL.not_found,
     });
@@ -152,7 +154,7 @@ describe('the program DAL (FAM-1 7a-i)', () => {
 
   it('a writer’s not_found reports which id missed, once, and is still not_found', async () => {
     vi.mocked(saveWorkout).mockResolvedValueOnce(NOT_FOUND);
-    expect(await saveHouseholdWorkout(heavyADraft)).toEqual(NOT_FOUND);
+    expect(await saveHouseholdWorkout(heavyADraft, TODAY)).toEqual(NOT_FOUND);
     vi.mocked(renameProgram).mockResolvedValueOnce(NOT_FOUND);
     const rename = { programPublicId: PROGRAM_ID, name: 'A' };
     expect(await renameHouseholdProgram(rename)).toEqual(NOT_FOUND);
@@ -163,7 +165,7 @@ describe('the program DAL (FAM-1 7a-i)', () => {
   });
 
   it('a success, or any other refusal, reports nothing', async () => {
-    await saveHouseholdWorkout(heavyADraft);
+    await saveHouseholdWorkout(heavyADraft, TODAY);
     vi.mocked(renameProgram).mockResolvedValueOnce({
       ok: false,
       reason: PROGRAM_REFUSAL.name_taken,
@@ -192,7 +194,7 @@ describe('the program DAL (FAM-1 7a-i)', () => {
     vi.mocked(saveWorkout).mockRejectedValueOnce(
       Object.assign(new Error('Failed query: insert …\nparams: knee sore'), { code: '57014' }),
     );
-    const thrown = await saveHouseholdWorkout(heavyADraft).catch((error: unknown) => error);
+    const thrown = await saveHouseholdWorkout(heavyADraft, TODAY).catch((error: unknown) => error);
     expect(thrown).toBeInstanceOf(DbWriteError);
     expect(String(thrown)).not.toContain('knee sore');
   });

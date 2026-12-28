@@ -25,6 +25,7 @@ import {
   type TakeOff,
   type WeekDraft,
 } from '@mat-plan/shared';
+import type { SaveWorkoutResult } from '@mat-plan/shared/program/writes';
 
 import { CATALOG_LIBRARY } from '../catalog-library';
 import { db } from '../db';
@@ -65,7 +66,7 @@ export type ProgramAnswer<K extends keyof ProgramActions> = Awaited<
 
 const NOT_FOUND = { ok: false, reason: PROGRAM_REFUSAL.not_found } as const;
 
-const isNotFound = (result: ProgramResult<object>) =>
+const isNotFound = (result: ProgramResult<object> | SaveWorkoutResult) =>
   !result.ok && result.reason === PROGRAM_REFUSAL.not_found;
 
 /** The miss, reported for the ids the input carries, and the contract's one answer for it. */
@@ -91,12 +92,17 @@ export async function renameHouseholdProgram(
   return isNotFound(result) ? missed(() => reportProgramMiss(scope, input)) : result;
 }
 
+/**
+ * Save a workout. `today` is the household's, which the action resolves (`getActiveLocalDay`): the
+ * writer asks about a far weight for whoever is on the program as of it (chunk 9 plan R19).
+ */
 export async function saveHouseholdWorkout(
   draft: SaveWorkout,
+  today: string,
 ): Promise<ProgramAnswer<'saveWorkout'>> {
   const scope = await getHouseholdScope();
   if (!scope) return missed(() => reportProgramMiss(scope, draft));
-  const result = await quietDbErrors('saveWorkout', () => saveWorkout(db, scope, draft));
+  const result = await quietDbErrors('saveWorkout', () => saveWorkout(db, scope, draft, today));
   return isNotFound(result) ? missed(() => reportProgramMiss(scope, draft)) : result;
 }
 
