@@ -507,6 +507,9 @@ const STATES = {
   // after taps on today's page, so the capture logs a practice and drives them (see INTERACTIONS).
   'clear-day-dialog': null,
   'clear-day-banner': null,
+  // The same dialog before the word is typed (its button grey), and Restore all while it is sent.
+  'clear-day-unarmed': null,
+  'clear-day-restoring': null,
   // PROF-1 a-1d — the duplicate-name WARNING, which no route renders: it exists only after a submit
   // that the server answers with a match. Three states, because the callout is three different
   // screens and the copy differs in each.
@@ -980,6 +983,30 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     // By id, not label: each width revisits the same day, so from the second capture an earlier clear
     // is there too and the button truthfully reads "Restore 1 entry" rather than "Restore all".
     await page.locator(`#${RESTORE_ALL_ID}`).waitFor();
+  },
+  /** Clear this day's dialog as it opens: no word typed, so its button is grey. */
+  'clear-day-unarmed': async (page) => {
+    await logPractice(page);
+    await page.getByRole('button', { name: CLEAR_DAY_COPY.trigger, exact: true }).click();
+    await page.getByRole('dialog').getByRole('button', { name: CLEAR_DAY_COPY.action }).waitFor();
+  },
+  /** The banner's Restore all, its request held and never sent, so it still says "Restoring…". */
+  'clear-day-restoring': async (page) => {
+    await logPractice(page);
+    await page.getByRole('button', { name: CLEAR_DAY_COPY.trigger, exact: true }).click();
+    const dialog = page.getByRole('dialog');
+    await dialog.waitFor();
+    await dialog.getByRole('textbox').fill(CLEAR_DAY_CONFIRM_WORD);
+    await dialog.getByRole('button', { name: CLEAR_DAY_COPY.action, exact: true }).click();
+    const restore = page.locator(`#${RESTORE_ALL_ID}`);
+    await restore.waitFor();
+    await page.route('**/*', (route) =>
+      route.request().method() === 'POST' && route.request().headers()['next-action']
+        ? undefined
+        : route.continue(),
+    );
+    await restore.click();
+    await restore.getByText(CLEAR_DAY_COPY.restoring, { exact: true }).waitFor();
   },
   /** FAM-1 7b-ii — the seeded program's "+ New workout", waiting for the editor's name field. */
   'workout-new': async (page) => {

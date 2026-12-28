@@ -190,7 +190,7 @@ export function WorkoutEditorScreen({
   const { begin, isCurrent } = useAttempt();
 
   // ── The weights a save asked about (P8) ─────────────────────────────────────────────────────────
-  /** The notes on screen: open ones ask, a fixed one only describes its field. */
+  /** The notes on screen: open ones ask; a fixed one describes its field, and counts in the bar when none is open. */
   const [notes, setNotes] = useState<WeightNote[]>([]);
   /** The weights kept: every Save sends them, `[]` before any. */
   const [kept, setKept] = useState<KeptWeight[]>([]);
@@ -248,10 +248,14 @@ export function WorkoutEditorScreen({
     notes.filter((note) => !note.fixed),
     cards,
   );
-  /** Said once per count: the line's text changes only when the count does. */
+  /**
+   * Said once per count: the line's text changes only when the count does. With no note open, the
+   * ones left are Fixed with their number untouched: Save would ask about them again, so they are
+   * still to check.
+   */
   const weightsLine = asked
-    ? openNotes.length
-      ? weightsToCheckText(openNotes.length)
+    ? notes.length
+      ? weightsToCheckText(openNotes.length || notes.length)
       : FAR_WEIGHT_COPY.pressSaveToFinish
     : '';
   // Everyone on the program gets the number; with no program, the answer's own names tell.
@@ -461,9 +465,9 @@ export function WorkoutEditorScreen({
    * Fix: the caret goes to the end of the card's weight field. `at` is the tap's place on screen,
    * `null` for a key.
    *
-   * ⚠️ **The note's text stays up** (UX verdict ux-2; the maintainer, 2026-12-23, B-20261223-2157):
+   * ⚠️ **The note's text stays up** (UX verdict ux-2; B-20261223-2157):
    * it holds the athlete's last weight, the reference the new number is typed against. Only its
-   * buttons and its count go; the first edit of the number or unit removes it (`dropWeights`). A
+   * buttons go, and its count while another note is open (`weightsLine`); the first edit of the number or unit removes it (`dropWeights`). A
    * number left as it was is not a Keep: it never enters `kept`, so the next Save asks again. The
    * plan's first version closed the note here: `setNotes((all) => all.filter(...))`.
    */

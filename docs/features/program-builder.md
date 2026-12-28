@@ -414,7 +414,9 @@ flowchart LR
       someone new shares targets (the program has athletes, or two start together),
       `sameTargetsText`, both in the footer (`SheetFormFooter`'s `lead`, which describes the action; the footer lives in
       `components/ui/sheet-form-footer.tsx` since V1-9b B2-prep, shared with Clear this day, and
-      `PENDING_CLASS` in `components/ui/pending-class.ts`, re-exported by `builder-text.ts`; its two
+      `PENDING_CLASS` in `components/ui/pending-class.ts`, re-exported by `builder-text.ts`, though `Button` now
+      dims itself; a submit that leaves the footer's message standing says it again, so a field's `onChange`
+      clears a message it makes out of date, as Copy's Name and label do; its two
       buttons stack, action first, below a 20rem column, so 200% zoom on a phone never clips Cancel),
       in view with Start. Start counts only who starts (`startLabel(fresh)`). A last day is
       `lastDayText(day, today)`, one rule with "Who's on it". When only athletes taken off today are
@@ -573,14 +575,17 @@ flowchart LR
       "tomorrow", "yesterday" or the date, and `onDaySaid` puts "on" before a date only, never "on today" (its
       `SaidDay` type refuses a plain string, so a line's `to` is said with `daySaid` first); a
       line that keeps a workout where it is says `keptDaySaid`: "stays set for {day}", or "stays on
-      {day}" once the day has passed. Where the day is yesterday (a missed workout moved back), the
-      lines say "was moved back to yesterday" and "is no longer planned for yesterday". After a move home the
+      {day}" once the day has passed. Where the day is before today (a missed workout moved back),
+      the lines say "was moved back to yesterday" or "… to Thu, Nov 12" and "is no longer planned
+      for …", as the day page's: the caller compares the ISO days and passes `past`, since a said
+      date cannot tell a past day from a coming one. After a move home the
       button reads `moveToLabel`: the line's own "today"/"tomorrow"/"yesterday", else the date's weekday,
       always the start of its accessible name (WCAG 2.5.3). Its day is a receipt's `fromDay`, at
       most `MOVE_AHEAD_DAYS` ahead, so the weekday is never today's (a guard takes the date if that
       window reaches a week). After a move home, the lines that answer its "Move to" drop "back":
-      the retry alert names whose workout and the day, and an `ok` whose two days are one (moved
-      there somewhere else) says so. `move-copy.test.ts` pins the words and sweeps every line for
+      the retry alert names whose workout and the day, and an `ok` whose two days are one says it
+      is already there and that nothing changed, never who moved it (this phone's own move,
+      landing after Cancel, answers the same way). `move-copy.test.ts` pins the words and sweeps every line for
       "on today".
     - **The bar never covers the focused control, unless it is off screen below the bar or too tall to
       fit above it**: its
@@ -606,15 +611,18 @@ flowchart LR
       follow their card through a move or a link.
     - **The bar's line is its own polite region** (`WEIGHTS_LINE_ID`), not the status line, which
       `quiet()` and every move, link and remove message overwrite. Derived from the open notes'
-      count, so it changes only when the count does; empty (and no height) before an answer. Save's
+      count, or, with none open, from the notes Fixed with their number untouched: Save would ask
+      about those again, so the line never says "Press Save to finish" over one. It changes only
+      when the count does; empty (and no height) before an answer. Save's
       and each note's `aria-describedby` name it. Not an `Announcer`: a second `role="status"` would
       break every `getByRole('status')` in the editor's and the picker's tests.
     - **Keep** records every athlete the note named (`keptFrom`: `last` for far, `null` for no
       history), closes the note, and moves focus to the next open note after it, else the first left, else Save. It never saves.
-      **Fix** keeps the note's text up, drops its buttons and its count, and puts the caret at the end
-      of the weight field; a number left as it was is not kept, so the next Save asks again
-      _(maintainer, 2026-12-23, B-20261223-2157)_. An edit of the number or unit, or Remove, drops
-      the card's note and its Keep (`dropWeights`). Answering a note closes "Discard?".
+      **Fix** keeps the note's text up, drops its buttons, and its count while another note is open, and
+      puts the caret at the end of the weight field; a number left as it was is not kept, so the
+      next Save asks again (B-20261223-2157). An edit of the number or unit, or Remove, drops
+      the card's note and its Keep (`dropWeights`). Answering a note closes "Discard?"
+      (`far-weight-note.test.tsx` has a case for Keep and one for Fix).
     - **The grace** (`SURE_GRACE_MS`, `useSureGrace`) **is one for the whole editor**, not one per
       note: it restarts when a note itself takes focus (a Tab onto a button is not that) and at every
       Keep and Fix, and within it every note's buttons and Save do nothing. With one per note, an
@@ -691,6 +699,9 @@ flowchart LR
 - **The sheet pops its history entry on close, and in jsdom that `popstate` lands in the next
   test**, closing its sheet. A test file that opens a sheet stubs `history.back` (as
   `sheet.test.tsx` does).
+- **Put on's picks outlive a test too.** Once a weight check has shown, `put-on-picks.ts` keeps them
+  in module state, so the next test's sheet opens with them ticked. A test that reaches the check
+  calls `dropPicks` in its `afterEach`.
 
 - **A name form assumes leaving the screen unmounts it.** `useNameForm` ends the attempt in an
   effect cleanup and leaves `pending` set. With `cacheComponents` on, Next hides a route in
