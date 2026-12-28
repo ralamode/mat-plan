@@ -1008,11 +1008,11 @@ describe('Move back after a move (BETA1-G1 P2b)', () => {
   });
 
   /**
-   * The sheet lists today and later only, so this page's Move back goes to a day before today when
-   * midnight falls between the move and the re-read that offers it (`today` is the read's).
+   * The sheet offers today and later only. One way this page's Move back still goes to a day before
+   * today: midnight falls between the move and the re-read that offers it (`today` is the read's).
    */
   describe('past midnight: the day it goes back to is yesterday', () => {
-    /** The re-read the day after `view`: its lists start at the new day. */
+    /** The re-read the day after `view`, simplified: a real one keeps the last 7 days' missed workouts. */
     const nextDay = (view: ProgramView): ProgramView => ({
       ...view,
       today: TOMORROW,
