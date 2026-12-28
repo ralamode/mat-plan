@@ -217,5 +217,14 @@ describe('a workout’s count follows its rows at the tap (PERF-3 1b)', () => {
     expect(stretch('Hamstring stretch').getAttribute('aria-pressed')).toBe('false');
     expect(headingText(EVENING)).toContain(DAY_COPY.progress(0, 3));
     expect(headingText(EVENING)).toContain(DAY_COPY.notSaved(1));
+    // As a screen reader gets it, without the hidden dot: never "0 of 31 not saved".
+    const count = within(headingRow(EVENING))
+      .getByText(DAY_COPY.notSaved(1))
+      .closest('p')!
+      .cloneNode(true) as HTMLElement;
+    count.querySelectorAll('[aria-hidden]').forEach((el) => el.remove());
+    expect(count.textContent).toBe(`${DAY_COPY.progress(0, 3)}, ${DAY_COPY.notSaved(1)}`);
+    // The dot goes in a `compact:` band; the comma must not go with it.
+    expect(count.querySelector('.sr-only')!.className).toBe('sr-only');
   });
 });
