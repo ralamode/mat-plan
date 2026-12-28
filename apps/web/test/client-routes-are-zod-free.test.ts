@@ -44,7 +44,8 @@ import {
  *   references. Third-party code is not walked: a package that loads zod itself is not seen here.
  * - **The rule:** no client edge to zod, by specifier (`zod`, `zod/…`) or by the file it resolves
  *   to. A `dynamic` import in the client graph is refused too (its target would ship in a lazy
- *   chunk this guard does not price), and so is anything the walk cannot follow.
+ *   chunk this guard does not price), except those in `ALLOWED_DYNAMIC`, which are walked like any
+ *   other edge; and so is anything the walk cannot follow.
  *
  * An inline `import { type A }` counts as a runtime edge. TypeScript erases it today only because
  * `verbatimModuleSyntax` is off; a type comes through a clause-level `import type { A }`.
@@ -138,6 +139,12 @@ const ZOD_HINT =
   'usually a value import from the `@mat-plan/shared` barrel; import it from ' +
   '`@mat-plan/shared/values` (types: `import type`)';
 
+/** Code a page loads on a tap, by the one file that may ask for it. */
+const ALLOWED_DYNAMIC: Readonly<Record<string, string>> = {
+  // Restore's weight check (chunk 9 plan P10): over Settings' size budget if it loads with the page.
+  [`${WEB}app/settings/load-restore-check.ts`]: './restore-check',
+};
+
 type Side = 'server' | 'client';
 
 /** The client graph under `roots`, and every way it breaks the rule. `texts`: fixture file texts. */
@@ -154,7 +161,7 @@ function clientGraph(roots: readonly string[], texts: Readonly<Record<string, st
       const at = `${pathTo(from)}:${i.line}`;
       if (from.state === 'client') {
         if (isZod(i)) violations.push(`${at} → zod ('${i.spec}'): ${ZOD_HINT}`);
-        if (i.kind === 'dynamic')
+        if (i.kind === 'dynamic' && (i.spec === null || ALLOWED_DYNAMIC[from.file] !== i.spec))
           violations.push(`${at} → dynamic import(${i.spec === null ? '…' : `'${i.spec}'`})`);
       }
       const r = i.resolved;
@@ -182,6 +189,16 @@ const files = (rs: readonly Reached<Side>[]) => rs.map((r) => r.file);
 describe('the seven light routes load no zod in the client (td bundle zod-free client)', () => {
   it('no client edge reaches zod, and no dynamic import', () => {
     expect(real().violations, ZOD_HINT).toEqual([]);
+  });
+
+  it('each allowed dynamic import is used, and walked (anti-vacuity)', () => {
+    expect([...real().client]).toEqual(
+      expect.arrayContaining([
+        ...Object.keys(ALLOWED_DYNAMIC),
+        `${WEB}app/settings/restore-check.tsx`,
+        `${WEB}components/weights-check/weights-to-check.tsx`,
+      ]),
+    );
   });
 
   it('the walk followed every first-party import (fails closed)', () => {
