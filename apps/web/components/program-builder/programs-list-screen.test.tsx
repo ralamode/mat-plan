@@ -7,6 +7,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const push = vi.fn();
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 
+import { RENAME_COPY } from '@/app/settings/movements/rename-copy';
+import { SETTINGS_MOVEMENTS_PATH } from '@/lib/constants';
+
 import { BUILDER_COPY, nameRefusal } from './builder-text';
 import { ProgramsListScreen } from './programs-list-screen';
 import { programPath } from '@/lib/program-routes';
@@ -57,6 +60,21 @@ describe('ProgramsListScreen (FAM-1 8a)', () => {
     const field = screen.getByLabelText(BUILDER_COPY.programName);
     expect(document.activeElement).not.toBe(field);
     expect(screen.queryByRole('button', { name: BUILDER_COPY.cancel })).toBeNull();
+  });
+
+  it('leads to where a group fixes the name of an exercise it added, outside the list', () => {
+    render(<ProgramsListScreen programs={programsList} actions={actionsWith(vi.fn())} />);
+    const link = screen.getByRole('link', {
+      name: new RegExp(`^${RENAME_COPY.heading}.*${RENAME_COPY.settingsLinkHint}$`),
+    });
+    expect(link.getAttribute('href')).toBe(SETTINGS_MOVEMENTS_PATH);
+    expect(screen.getByRole('list').contains(link)).toBe(false);
+  });
+
+  it('does not lead there before the first program', () => {
+    render(<ProgramsListScreen programs={[]} actions={actionsWith(vi.fn())} />);
+    const paths = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
+    expect(paths).not.toContain(SETTINGS_MOVEMENTS_PATH);
   });
 
   it('creates a program by naming it, then opens its page', async () => {

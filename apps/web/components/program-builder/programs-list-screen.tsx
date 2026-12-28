@@ -1,6 +1,12 @@
 import type { ProgramActions, ProgramList } from '@mat-plan/shared';
 
-import { APP_HOME_PATH, NAME_WRAP_CLASS, NAV_LINK_CLASS } from '@/lib/constants';
+import { RENAME_COPY } from '@/app/settings/movements/rename-copy';
+import {
+  APP_HOME_PATH,
+  NAME_WRAP_CLASS,
+  NAV_LINK_CLASS,
+  SETTINGS_MOVEMENTS_PATH,
+} from '@/lib/constants';
 import { formatList } from '@/lib/i18n/plural';
 
 import { BUILDER_COPY } from './builder-text';
@@ -18,6 +24,10 @@ import { BuilderLink } from './route-link';
  * **The screen is the page.** Its route is thin, so the screen renders the page's `<h1>` and its
  * top-level blocks, inside the shell's one `<main>`, and the way back: the shell's rail is hidden on
  * a phone, so without "← Home" a phone has no way out but the browser's back.
+ *
+ * **The last row leads to "Your custom items"**, where a group fixes the name of an exercise it
+ * added. It is outside the list, as it is not a program, and waits for a first program: until then
+ * the screen has one job, naming one.
  *
  * A member of `actions` that is `undefined` is an action the route has not wired yet: the screen
  * hides its control (plan §6). This screen uses only `createProgram`, which is always supplied.
@@ -50,6 +60,15 @@ export function ProgramsListScreen({ programs, actions }: ProgramsListScreenProp
       {/* The prototype goes on to say how to reuse a workout ("Copy to…"); that control is 10b's,
           so the sentence waits for it. */}
       <p className="text-muted-foreground text-sm">{BUILDER_COPY.severalPrograms}</p>
+      {programs.length ? (
+        <GroupRowLink
+          href={SETTINGS_MOVEMENTS_PATH}
+          title={RENAME_COPY.heading}
+          className="rounded-lg border"
+        >
+          <span className="text-muted-foreground text-sm">{RENAME_COPY.settingsLinkHint}</span>
+        </GroupRowLink>
+      ) : null}
     </div>
   );
 }

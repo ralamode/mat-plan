@@ -9,7 +9,7 @@ import { quote } from '@/lib/i18n/plural';
  * it. **No refusal says who changed a name**: it can be the reader's own save whose answer was lost.
  */
 export const RENAME_COPY = {
-  // The way in, on Group settings.
+  // The ways in: on Group settings, and on Programs (the hint, under `heading`).
   settingsHeading: 'Exercises',
   settingsLink: 'Your custom items ›',
   settingsLinkHint: 'Rename an exercise your group added',
