@@ -296,6 +296,17 @@ describe('SENTRY_DATA_COLLECTION — what the SDK may collect on its own (Sentry
       stackFrameVariables: false,
     });
   });
+
+  it('does not compile with a nested field left out, which the SDK would then collect', () => {
+    // `pnpm typecheck` is the assertion: if the type stops requiring nested fields, the directive
+    // below has no error to expect, and that is itself a type error.
+    const oneLeftOut: typeof SENTRY_DATA_COLLECTION = {
+      ...SENTRY_DATA_COLLECTION,
+      // @ts-expect-error -- `outputs` is missing on purpose: this is the error the test asserts.
+      mcp: { inputs: false },
+    };
+    expect(oneLeftOut.mcp).not.toHaveProperty('outputs');
+  });
 });
 
 describe('scrubSentryEvent — Sentry 11 collection paths, stripped as a second line', () => {
