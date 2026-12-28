@@ -850,6 +850,8 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
       first Save of a client that shows the notes sends `[]`.
     - **It asks on `far` only.** An athlete with nothing to compare (`no_history`) is named beside a
       far one and never asked about alone.
+    - **The editor's Keep is tested against the fake:** `fakes.test.ts` answers a save's question with
+      the editor's own `notesFromAnswer` and `keptFrom`, so the rule runs over what the screen sends.
     - **A kept weight covers what the note showed:** that card, slot, number and unit, and each
       athlete with the last weight shown. It is asked again when the number or unit changed, or when an
       athlete the write asks about is not in the entry with the last weight they have now.
@@ -883,6 +885,9 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
     - The rule decides which numbers to ask about and never suggests or changes one. In `apps/web`
       only `fakes.ts` imports it (`program-imports.test.ts`). **The real writers do not check yet**
       (R19's and R20's second PRs): they ignore the list and never answer `check_weights`.
+    - The fake compares with the workouts as it stores them (`weights.stored`): a save stores its
+      draft, and `copyWorkout` stores the copy's cards under new ids, as the writer copies the rows,
+      so a copy's first save and Put on see its weights.
 
 ## Traps
 

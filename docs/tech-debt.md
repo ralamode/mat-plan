@@ -458,7 +458,7 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
 ### Keyboard focus after a switch from the day page's athlete switcher falls to the page body (added 2026-11-30) — ✅ CLOSED 2026-12-11
 
 > **Closed (tech-debt-3), for keyboard focus.** The rail's focus flag in
-> `components/layout/nav-rail-memory.tsx` now records which nav focus was in (`focusHome`: the
+> `components/layout/nav-rail-memory.tsx` now records which nav focus was in (`lastNavFocus`: the
 > rail or the switcher row), and the fallback's row and the landed page's both restore focus to
 > that nav's `aria-current` pill. The row's restore may scroll the page (it sits in the page's
 > flow; at 200% text a wrapped pill can land below a short screen's fold); the rail's keeps
@@ -466,8 +466,8 @@ border-primary`, and every pill is `font-medium`, so the current athlete cannot 
 > `e2e/a11y.spec.ts`'s held switch at 390px, which also asserts the ring shows (`:focus-visible`).
 > **Not closed:** a switch made with a touch screen reader, or with iOS Switch Control or Android
 > Switch Access in tap mode (next entry). "Switch access" in the original record below means a
-> keyboard-driven switch only. A Tab to another pill while the page loads is restored to the opened pill, not the one
-> tabbed to, as the rail does too (the Tech-Debt sheet). The text below is the original record.
+> keyboard-driven switch only. A Tab to another pill while the page
+> loads was restored to the opened pill until 2026-12-27; it now stays on the pill tabbed to. The text below is the original record.
 
 - **What & why it's debt:** Enter on an athlete in the day page's switcher row (below `lg`) removes
   the focused link with the page, and Next (16.5.0) leaves focus on `<body>`. #851 restores focus

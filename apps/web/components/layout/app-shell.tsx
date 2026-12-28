@@ -56,6 +56,7 @@ export function AppShell({
   current,
   nav = true,
   busy = false,
+  privacyInNewTab = false,
 }: {
   children: ReactNode;
   /** The household's live athletes, for the rail. Omitted where there is no household yet. */
@@ -80,6 +81,8 @@ export function AppShell({
    * `app/programs/`, one per route whose frame differs.
    */
   busy?: boolean;
+  /** The footer's notice link opens a new tab: a page where leaving loses what was typed. */
+  privacyInNewTab?: boolean;
 }) {
   const showRail = nav && (athletes?.length ?? 0) > 0;
   // 🔴 **The GRID, separately from the RAIL.** `app/p/[profileId]/loading.tsx` has no data — a
@@ -188,7 +191,7 @@ export function AppShell({
         `site-footer.tsx`'s own docblock records as the reason it sits outside.
       */}
       <div className={cn(showFrame && 'lg:col-start-2')}>
-        <SiteFooter inShell={showFrame} />
+        <SiteFooter inShell={showFrame} privacyInNewTab={privacyInNewTab} />
       </div>
     </div>
   );
