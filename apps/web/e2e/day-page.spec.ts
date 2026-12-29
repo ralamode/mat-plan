@@ -18,7 +18,6 @@ import { PREVIEW_DAY_PLANS, previewHref } from '../app/design/program/preview-re
 import { DAY_COPY, EXTRA_COPY, PROGRAM_COPY } from '../components/day/day-copy';
 import { unitSuffix } from '../components/day/row-values';
 import { WEIGH_IN_COPY } from '../components/day/weigh-in-copy';
-import { MOVE_SHEET_COPY } from '../components/program-builder/move-copy';
 import {
   AMEND_COPY,
   athleteRoutinePath,
@@ -439,7 +438,8 @@ test('a workout moves to another day from its card, and Move back brings it home
   await expect(card).toHaveCount(1);
   await card.click();
   const sheet = page.getByRole('dialog');
-  await sheet.getByRole('group', { name: MOVE_SHEET_COPY.to }).getByRole('radio').first().check();
+  // The days come first in the sheet, the reasons after.
+  await sheet.getByRole('radio').first().check();
   await sheet.getByRole('button', { name: /^Move to / }).click();
 
   await expect(sheet).toHaveCount(0);

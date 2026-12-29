@@ -1114,6 +1114,11 @@ under its own CAT-3 heading).
   stored name, and the signed-in login's admission as stored), `session` and `withNoDatabase` (a refusal
   run with the database cut away). A case may only start on the seeded world (`SEEDED_SOURCE`);
   any other `from` fails by name.
+- **The move cases (chunk 2w 2w6)** set `ownAthlete`: the real runner gives each a new athlete on the
+  source athlete's program, with nothing logged, so what it moves is no other case's. `readDay` takes
+  another day and `workoutNamed` finds a workout by name; `setToday`, `takeOffWeek` (the week is put back
+  when the case ends) and `stored.moves` are real only. The fake holds one day and decides from a pending
+  fixture's schedule facts (`FACTS_OF`).
 - **The fake runner** (`fake-runner.test.ts`) builds it from the preview route's day fake over the
   case's fixture, and `setup` from the setup fake seeded with the login's state (`SETUP_CALLER`), so
   a setup case may run there signed in as a login with no household; no other such case may. Only a
