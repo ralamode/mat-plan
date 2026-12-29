@@ -664,7 +664,7 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
 - You can remove an extra, today or the day after. Removing hides it; it is deleted only when the
   athlete or the group is.
 - **A day holds at most 70 extras for each athlete.** While it is full, **Undo** and **Restore all**
-  cannot put another one back; it stays hidden.
+  cannot put another one back; it stays hidden. A removed one does not count.
 - **Your group can copy a ready-made program, Daily Five,** and change the copy. The app keeps
   which program is that copy. The export leaves out both the program and that mark; a full copy on
   request has them. Once an athlete logs its workout, the workout's name and targets go out with

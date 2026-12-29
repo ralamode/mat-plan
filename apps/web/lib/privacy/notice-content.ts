@@ -4139,7 +4139,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": "\ncannot put another one back; it stays hidden."
+              "text": "\ncannot put another one back; it stays hidden. A removed one does not count."
             }
           ]
         }
