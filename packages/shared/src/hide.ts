@@ -86,7 +86,8 @@ export const hiddenAtSchema = z
 
 /**
  * **The day's streak result is final, so this save does not change it** (Beta 1 gate 2, spec § Delta 1,
- * item 3; ST8). On the success of every write that can reach such a day. Present and `true`, or absent.
+ * item 3; ST8). On the success of every write that can reach such a day. Present and `true`, or absent:
+ * absent too while the athlete's counters are hidden, the group has stopped, or the day is untracked.
  */
 export const DAY_FINAL = { dayFinal: z.literal(true).optional() };
 

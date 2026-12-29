@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { CONFIRM_AGAIN, NOT_OWNER } from '../caller-words';
 import { isoDaySchema } from '../date';
 import { isoDayDiff } from '../iso-day-diff';
+import { MISSED_MOVE_WINDOW_DAYS, MOVE_AHEAD_DAYS } from '../program/schedule';
 import { lowerCaseUuidSchema, moveReasonSchema, workoutNameSchema } from '../program/pieces';
 import { resultOf } from '../result-of';
 import {
@@ -25,7 +26,8 @@ import {
  * `@mat-plan/shared/streak/shapes`, never the root barrel. The words are `./words`, zod-free.
  *
  * Two rules hold every shape here. **While counters are hidden no number and no outcome is sent**:
- * the object that holds them is absent, never sent with a flag beside it. **An excusal's reason has
+ * the object that holds them is absent, never sent with a flag beside it. A schema strips what does
+ * not belong only when it parses, so **a read or a result returns `schema.parse(value)`**. **An excusal's reason has
  * one key, `excusalReason`, in three places**: the two writes that take it and `excusalsOf`, which
  * only an owner may read. Everyone else sees that a day was excused.
  */
@@ -101,8 +103,11 @@ const trackedStreakSchema = z
     countedFrom: isoDaySchema.optional(),
   })
   .refine(
-    ({ current, shown, longest }) => current <= shown && shown <= current + 2 && shown <= longest,
-    { message: 'shown is current plus at most today and yesterday, and never above longest' },
+    ({ current, shown, longest, today, yesterday }) =>
+      shown ===
+        current + [today, yesterday?.soFar].filter((d) => d === DAY_OUTCOME.earned).length &&
+      shown <= longest,
+    { message: 'shown is current plus each open day already earned, and never above longest' },
   );
 
 /** One athlete's streak, by what there is to say (`STREAK_STATES`). */
@@ -130,30 +135,54 @@ export type StreakFor = z.infer<typeof streakForSchema>;
 /** A name as the day kept it. `null`: removed on request, so the screen says "a workout". */
 const keptNameSchema = workoutNameSchema.nullable();
 
-const calendarDaySchema = z.object({
-  day: isoDaySchema,
-  /** Workouts moved onto the day, or off it (one it passed through is both), and the other day. */
-  moves: z.array(
-    z.object({
-      kind: z.enum(['moved_here', 'moved_away']),
-      workoutName: keptNameSchema,
-      otherDay: isoDaySchema,
-    }),
-  ),
-  /** Absent while counters are hidden: the outcome, and everything that would tell it. */
-  verdict: z
-    .object({
-      ...dayVerdictSchema.shape,
-      /** The day it is final from, fixed when it ends. `null` on today and an untracked day. */
-      settlesOn: isoDaySchema.nullable(),
-      /** Workouts it asked for that are not finished. */
-      owed: z.array(keptNameSchema),
-      /** An operator repaired this result after it was final. */
-      corrected: z.literal(true).optional(),
-    })
-    .refine(agree, { message: AGREE })
-    .optional(),
-});
+/**
+ * A day is final from 8 to 14 days after it (spec § Capture and settle): the week a missed workout may
+ * still be moved, later by as far ahead as a workout pulled forward onto it was first due.
+ */
+const settlesInTime = (day: string, settlesOn: string) => {
+  const after = isoDayDiff(settlesOn, day);
+  return after > MISSED_MOVE_WINDOW_DAYS && after <= MISSED_MOVE_WINDOW_DAYS + 1 + MOVE_AHEAD_DAYS;
+};
+
+const calendarDaySchema = z
+  .object({
+    day: isoDaySchema,
+    /** Workouts moved onto the day, or off it (one it passed through is both), and the other day. */
+    moves: z.array(
+      z.object({
+        kind: z.enum(['moved_here', 'moved_away']),
+        workoutName: keptNameSchema,
+        otherDay: isoDaySchema,
+      }),
+    ),
+    /** Absent while counters are hidden: the outcome, and everything that would tell it. */
+    verdict: z
+      .object({
+        ...dayVerdictSchema.shape,
+        /** The day it is final from, fixed when it ends. `null` on today and an untracked day. */
+        settlesOn: isoDaySchema.nullable(),
+        /** Workouts it asked for that are not finished. */
+        owed: z.array(keptNameSchema),
+        /** An operator repaired this result after it was final. */
+        corrected: z.literal(true).optional(),
+      })
+      .refine(agree, { message: AGREE })
+      // Today is the open day with no settling date yet.
+      .refine((v) => v.settlesOn !== null || v.soFar !== DAY_OUTCOME.missed, {
+        message: 'today is never said to be missed',
+      })
+      .refine(
+        (v) =>
+          v.settlesOn !== null ||
+          v.finality === DAY_FINALITY.open ||
+          v.outcome === DAY_OUTCOME.untracked,
+        { message: 'a day that has ended says when it is final' },
+      )
+      .optional(),
+  })
+  .refine(({ day, verdict }) => !verdict?.settlesOn || settlesInTime(day, verdict.settlesOn), {
+    message: 'a day is final 8 to 14 days after it',
+  });
 
 /** `streakCalendar(profile, month)`: the month's days up to today, oldest first. */
 export const streakCalendarSchema = z
@@ -222,7 +251,8 @@ export type ExcusalsOf = z.infer<typeof excusalsOfSchema>;
 /*
  * What a late repeat answers, the same `clientId` arriving again after something else changed what it
  * wrote. A repeat is recognized before the sign-in is checked, so it never answers `confirm_again`,
- * `settled` or `overlaps`.
+ * `settled` or `overlaps`. It is a repeat only when the row it made is this group's and this athlete's:
+ * an id another group's or athlete's write used answers `not_found` (ADR 0006).
  *
  * - `setTrainingZone`, `setStreakPolicy`, `excuseDays` (its id is on the row it made): nothing is written. The
  *   first answer again, or, when the thing has been changed or revoked since, what is stored now with

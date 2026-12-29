@@ -9,6 +9,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./csv": "./src/csv/index.ts",
+    "./caller-words": "./src/caller-words.ts",
     "./catalog/data": "./src/catalog/data/index.ts",
     "./catalog/fixture": "./src/catalog/fixture.ts",
     "./program/dueness": "./src/program/dueness.ts",
@@ -21,6 +22,7 @@
     "./program/tolerant": "./src/program/tolerant.ts",
     "./program/weight-check": "./src/program/weight-check.ts",
     "./program/writes": "./src/program/writes.ts",
+    "./result-of": "./src/result-of.ts",
     "./streak/facts": "./src/streak/facts.ts",
     "./streak/fixtures": "./src/streak/fixtures.ts",
     "./streak/shapes": "./src/streak/shapes.ts",

@@ -15,11 +15,11 @@ import {
 } from '@mat-plan/db';
 import {
   type AddAthleteInput,
-  NOT_OWNER,
   type ProfileKind,
   type RoutineConfig,
   uuidSchema,
 } from '@mat-plan/shared';
+import { NOT_OWNER } from '@mat-plan/shared/caller-words';
 
 import { cache } from 'react';
 

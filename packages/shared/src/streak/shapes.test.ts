@@ -5,7 +5,7 @@ import { CALLER_WORD, OWNER_ACTIONS, RECENT_SIGN_IN_ACTIONS } from '../caller-wo
 import { addDays } from '../day';
 import { clearDayResultSchema, restoreClearResultSchema } from '../clear-day-shapes';
 import { practiceAmendResultSchema } from '../practice-shapes';
-import { rowResultSchema } from '../program';
+import { dayPlanSchema, rowResultSchema } from '../program';
 import * as programFixtures from '../program/fixtures';
 import * as pendingFixtures from '../program/fixtures/pending';
 import * as results from '../program/fixtures/results';
@@ -140,16 +140,24 @@ describe('streakFor', () => {
 
   it('🔴 never says today is missed (vector 27)', () => {
     expect(read({ ...tracked, today: 'missed' })).toBe(false);
-    expect(read({ ...tracked, today: null })).toBe(true);
+    expect(read({ ...tracked, today: null, shown: 5 })).toBe(true);
     // Yesterday can.
-    expect(read({ ...tracked, shown: 4, yesterday: { soFar: 'missed', workLeft: true } })).toBe(
+    expect(read({ ...tracked, shown: 5, yesterday: { soFar: 'missed', workLeft: true } })).toBe(
       true,
     );
   });
 
-  it('never shows less than the closed days, more than two above them, or more than the longest', () => {
-    expect(read({ ...tracked, current: 4, shown: 3 })).toBe(false);
-    expect(read({ ...tracked, current: 4, shown: 7 })).toBe(false);
+  it('shows the closed days and each open day already earned, exactly, and never above the longest', () => {
+    const numbers = (today: string | null, soFar: string, shown: number) =>
+      read({ ...tracked, current: 4, shown, today, yesterday: { soFar, workLeft: false } });
+    expect(numbers('earned', 'earned', 6)).toBe(true);
+    expect(numbers('earned', 'missed', 5)).toBe(true);
+    expect(numbers(null, 'earned', 5)).toBe(true);
+    expect(numbers(null, 'missed', 4)).toBe(true);
+    // Too few and too many, with bounds that would have held.
+    expect(numbers('earned', 'earned', 4)).toBe(false);
+    expect(numbers(null, 'missed', 6)).toBe(false);
+    expect(read({ ...tracked, yesterday: null, shown: 5 })).toBe(true);
     expect(read({ ...tracked, longest: 5 })).toBe(false);
   });
 
@@ -172,6 +180,30 @@ describe('streakCalendar', () => {
     expect(parses(shapes.streakCalendarSchema, { ...month, days })).toBe(false);
     // The premise: the moves are still there, so the hidden form is not just an empty month.
     expect(days.some((d) => d.moves.length > 0)).toBe(true);
+  });
+
+  it('🔴 never says today is missed, and says when an ended day is final', () => {
+    const withLast = (change: object, at = -1) =>
+      parses(shapes.streakCalendarSchema, {
+        ...month,
+        days: month.days.map((d, i) =>
+          i === month.days.length + at ? { ...d, verdict: { ...d.verdict, ...change } } : d,
+        ),
+      });
+    expect(withLast({ soFar: 'earned' })).toBe(true);
+    expect(withLast({ soFar: 'missed' })).toBe(false);
+    // Yesterday can be, and an ended day has its date.
+    expect(withLast({ soFar: 'missed' }, -2)).toBe(true);
+    expect(withLast({ settlesOn: null }, -3)).toBe(false);
+    // Eight days after it, up to fourteen.
+    const ended = month.days.at(-3)!.day;
+    for (const [after, ok] of [
+      [7, false],
+      [8, true],
+      [14, true],
+      [15, false],
+    ] as const)
+      expect(withLast({ settlesOn: addDays(ended, after) }, -3), String(after)).toBe(ok);
   });
 
   it('takes the month’s own days, each once, in order', () => {
@@ -271,17 +303,29 @@ describe('a private value has one place', () => {
   /** Who may name an excusal's reason: the two writes that take it, and the owner's own read. */
   const REASON_HOLDERS = ['changeExcusalSchema', 'excusalsOfSchema', 'excuseDaysSchema'];
   /** Who has a move's reason, or is that list of words: on `main` before this. */
-  const MOVE_HOLDERS = [
-    'dayPlanSchema',
-    'moveReasonSchema',
-    'moveWorkoutSchema',
-    'occurrenceSchema',
-    'occurrencesSchema',
-    'programViewSchema',
-    'tolerantDayPlanSchema',
+  /** Every place the five reasons are typed. A path, so a second one inside a listed schema is caught. */
+  const DAY_PLAN_REASONS = [
+    '$.properties.workouts.items.properties.moved.properties.reason',
+    '$.properties.movedAway.items.properties.reason',
+    '$.properties.occurrences.items.properties.reason',
   ];
-  /** A sign-in's id, under any name it has had or the provider gives it. */
-  const LOGIN_KEYS = ['authUserId', 'clerkId', 'clerkUserId', 'loginId', 'sessionId', 'userId'];
+  const FIVE_REASONS = {
+    changeExcusalSchema: ['$.properties.excusalReason'],
+    dayPlanSchema: DAY_PLAN_REASONS,
+    excusalsOfSchema: ['$.properties.excusals.items.properties.excusalReason'],
+    excuseDaysSchema: ['$.properties.excusalReason'],
+    moveReasonSchema: ['$'],
+    moveWorkoutSchema: ['$.properties.reason'],
+    occurrenceSchema: ['$.properties.reason'],
+    occurrencesSchema: ['$.items.properties.reason'],
+    programViewSchema: [
+      '$.properties.athletes.items.properties.occurrences.items.properties.reason',
+    ],
+    tolerantDayPlanSchema: DAY_PLAN_REASONS,
+  };
+  /** A sign-in's id, a person's address, or who deleted something. A slice that sends one names it here. */
+  const PERSON_KEY =
+    /user|login|clerk|actor|auth|session(?!ClientId)|e-?mail|address|(deleted|hidden|removed)By/i;
   const CLIENT_KEYS = ['saveClientId', 'sessionClientId'];
   const isTheFive = (node: Record<string, unknown>) =>
     Array.isArray(node.enum) && MOVE_REASONS.every((r) => (node.enum as unknown[]).includes(r));
@@ -293,32 +337,60 @@ describe('a private value has one place', () => {
     expect(holders.map(({ name }) => name).sort()).toEqual(REASON_HOLDERS);
   });
 
+  const reasonPaths = (schemas: ReadonlyArray<{ name: string; schema: z.ZodType }>) =>
+    Object.fromEntries(
+      schemas
+        .map(({ name, schema }) => [name, schemaNodesWhere(jsonOf(schema), isTheFive)] as const)
+        .filter(([, paths]) => paths.length > 0),
+    );
+
   it('🔴 types nothing else as the five reasons, whatever its key', () => {
-    const typed = CONTRACT_SCHEMAS.filter(
-      ({ schema }) => schemaNodesWhere(jsonOf(schema), isTheFive).length > 0,
-    ).map(({ name }) => name);
-    expect(typed.sort()).toEqual([...REASON_HOLDERS, ...MOVE_HOLDERS].sort());
-    // The control: a reason under another key is found, inside a nullable.
-    const leak = z.object({ days: z.array(z.object({ why: z.enum(MOVE_REASONS).nullable() })) });
-    expect(schemaNodesWhere(jsonOf(leak), isTheFive)).toHaveLength(1);
+    expect(reasonPaths(CONTRACT_SCHEMAS)).toEqual(FIVE_REASONS);
+    // The control: one more, under another key, inside a schema that already has a move's.
+    const leaky = z.object({
+      ...dayPlanSchema.shape,
+      excusedWhy: z.enum(MOVE_REASONS).nullable(),
+    });
+    expect(reasonPaths([{ name: 'dayPlanSchema', schema: leaky }]).dayPlanSchema).toHaveLength(
+      DAY_PLAN_REASONS.length + 1,
+    );
   });
 
-  it('names no sign-in id anywhere, and no save’s id in what is sent back', () => {
+  it('names no sign-in id, address or deleter anywhere, and no save’s id in what is sent back', () => {
     for (const { name, schema, class: schemaClass } of CONTRACT_SCHEMAS) {
-      const keys = schemaPropertyNames(jsonOf(schema));
-      const banned = schemaClass === 'input' ? LOGIN_KEYS : [...LOGIN_KEYS, ...CLIENT_KEYS];
+      const keys = [...schemaPropertyNames(jsonOf(schema))];
       expect(
-        banned.filter((key) => keys.has(key)),
+        keys.filter(
+          (key) => PERSON_KEY.test(key) || (schemaClass !== 'input' && CLIENT_KEYS.includes(key)),
+        ),
         name,
       ).toEqual([]);
     }
+    for (const key of [
+      'authUserId',
+      'clerkId',
+      'loginId',
+      'sessionId',
+      'invitedEmail',
+      'deletedBy',
+    ])
+      expect(key).toMatch(PERSON_KEY);
   });
 
   it('holds no sign-in provider’s id in any fixture’s values', () => {
     // `user_2abc…`: the provider's prefix, then a long run of letters and digits.
     const PROVIDER_ID = /\b(?:user|sess|org|orgmem|orginv|inv|idn|client|sia|sua)_[A-Za-z0-9]{12,}/;
-    const all = JSON.stringify([fixtures, programFixtures, pendingFixtures, results]);
-    expect(all.length).toBeGreaterThan(100_000);
+    const sources = [
+      fixtures,
+      programFixtures,
+      pendingFixtures,
+      results,
+      CONTRACT_SCHEMAS.map(({ example }) => example),
+    ].map((source) => JSON.stringify(source));
+    for (const source of sources) expect(source.length).toBeGreaterThan(1_000);
+    const all = sources.join();
+    // An address is at `example.com`.
+    expect(all).not.toMatch(/\w@(?!example\.com\b)\w/);
     expect(all).not.toMatch(PROVIDER_ID);
     expect(`"user_${'2abcDEF'.repeat(3)}"`).toMatch(PROVIDER_ID);
   });

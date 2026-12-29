@@ -284,7 +284,7 @@ a measurement asks for it.
 
 ### Who may call each write (K12)
 
-At G1 every write but one may be called by any member of the household, so this is a table. **Gate 2's
+At G1 a household's admin alone may rename it and archive an athlete; every other write is any member's, so this is a table. **Gate 2's
 owner-only writes are a list, `OWNER_ACTIONS` in `caller-words.ts`,** beside the list that needs a sign-in in
 the last 10 minutes. **A write a caller's role does not permit answers `not_owner` in its own result,** and
 one that needs a recent sign-in answers `confirm_again` (gate 2's spec, § Delta 1, item 24). Neither is said
@@ -917,17 +917,19 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
     - The fake compares with the workouts as it stores them (`weights.stored`): a save stores its
       draft, and `copyWorkout` stores the copy's cards under new ids, as the writer copies the rows,
       so a copy's first save and Put on see its weights.
-47. 🔴 **While counters are hidden, no streak number and no outcome is sent** (gate 2, D4). `streakFor`
+47. 🔴 **While counters are hidden, no streak number and no outcome is sent** (gate 2, ST15). A
+    read or a result returns `schema.parse(value)`: an object the schema never parsed keeps what it should not. `streakFor`
     answers the state `hidden` with nothing beside it, and `streakCalendar` leaves out every day's
     `verdict` and keeps its moves. The schema fails a calendar whose flag and days disagree. Two more
     the shapes hold: today's "so far" is never `missed`, and a `because` word comes only with its own outcome.
 48. 🔴 **An excusal's reason has one key, `excusalReason`, in three schemas:** the two writes that take it and
     `excusalsOf`, an owner's read. `streak/shapes.test.ts` walks the whole registry for the key, for any
-    other property typed as the five reasons, for a sign-in id under any name, and reads every fixture's
+    other place typed as the whole five reasons, for a key that names a sign-in, an address or a deleter, and reads every fixture's
     values for a sign-in provider's id. The walk proves names; a slice's database proof holds values. What a refusal
     carries is as private as a read: only `reason` is logged.
 49. **`dayFinal: true` on a save means its day's streak result is final and did not change** (ST8). On a
-    row, extra, practice, clear and clear's undo; absent otherwise. No writer sets it before S1.
+    row, extra, practice, clear and clear's undo; absent otherwise, and
+    while counters are hidden, the group has stopped or the day is untracked. No writer sets it before S1.
 
 ## Traps
 
