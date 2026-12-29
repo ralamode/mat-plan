@@ -7,3 +7,5 @@
   320px. The maintainer approved the screens and settled what they left open, listed in the page's
   About _(maintainer, 2026-12-24)_: among them, when two people edit one note, the second sees the newer
   one and is asked before replacing it. Nothing in the app changes.
+  It is a dated record: the spec, then gate 2's signed-off prototype, govern where they differ, and the page lists
+  where. Its styling is not a decision.
