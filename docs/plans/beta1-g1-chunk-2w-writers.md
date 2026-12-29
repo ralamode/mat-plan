@@ -578,6 +578,26 @@ once per household by `starter_slug` (`existed: true` on a second tap, and on tw
 still pending. The constant is model-drafted; the maintainer's confirmation is its gate (K11), and it
 is never changed by a lens.
 
+_2026-12-27, as built (the open choices settled on the board):_
+
+- **The constant is plain data**, checked row by row against the record; `starterWorld` turns it into a
+  `World`. The world's item keys are pinned to the prototype and lack three of the movements.
+- **Each movement is resolved by its library slug, not through `newItem`.** A household's own item of
+  the same name is left alone, and a movement missing from the library throws with nothing written.
+- **So `limit_reached` names no cap today**, and the docblock says so.
+- **The notes are the record's "How to do it" text**, less what was not written for a person: an
+  attribution, a code name and a row number. A per-side dose starts its note with "Each side."
+- **A program already named "Daily Five" answers `name_taken`.**
+- **Two taps at once are one at a time**, under a per-household lock; (e)'s key is the backstop.
+- **For 2w11:** the test library holds one of the eight movements, so an e2e or preview database can't
+  copy the starter until it holds them all.
+- **`docs/privacy/data-inventory.md`:** the dated note, who reads `starter_slug` (§4), that no export
+  carries it (§6), and that the server mints a copy's workout and item ids (§2).
+- **Also for 2w11, when the copy becomes reachable:** a notice sentence that a ready-made program can be
+  copied in and that the app keeps which program is that copy (the notice lane's file).
+- **A plain `createProgram` takes no starter lock**, so it can win the copy's `clientId` or its name in
+  between. The copy then writes nothing into that program and answers `invalid` or `retry`.
+
 ### 2w11 · "Try the starter" is live (slice 5 closes)
 
 Gate B for the starter: (e) applied, parity, its replay case. Drops `// pending-screen:` from

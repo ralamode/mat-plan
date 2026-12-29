@@ -79,11 +79,13 @@
         "@/app/p/mutation-entry",
         "@/lib/active-timezone",
         "@mat-plan/shared",
+        "@mat-plan/shared/program/writes",
         "@sentry/nextjs"
       ],
       "data": {
         "@/lib/dal/program/revalidate": ["refreshAssignment", "refreshPrograms"],
         "@/lib/dal/program/writes": [
+          "copyHouseholdStarter",
           "copyHouseholdWorkout",
           "createHouseholdProgram",
           "newHouseholdItem",

@@ -16,6 +16,9 @@ owns:
   - packages/db/src/queries/setup/
   - packages/db/scripts/verify/setup.ts
   - packages/db/scripts/concurrency/setup.ts
+  # Chunk 2w 2w10: copying the starter (K11).
+  - packages/db/scripts/verify/starter.ts
+  - packages/db/scripts/concurrency/starter.ts
   - apps/web/app/setup-actions.ts
   - apps/web/app/setup-actions.registry.ts
   - apps/web/app/setup-actions.test.ts
@@ -76,7 +79,9 @@ rules it starts under. Each step below adds its files, its diagram and its invar
 | `packages/db/src/writers/program/movement-rename.ts`    | `renameHouseholdMovement` (`MOV-1`): a group renames an item it made. What a change to it must keep: [write-path.md](./write-path.md) → "A group renames an item it made".                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `packages/db/src/writers/program/household-items.ts`    | What `newItem` and the rename share: `lockHouseholdItems`, and `itemAlreadyNamed`, the rename's name check.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `packages/db/src/writers/program/copy-workout.ts`       | `copyWorkout`: an independent copy of a workout into one of the household's programs, named by C15, with frozen provenance, optionally onto weekdays.                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `packages/db/src/writers/program/seed-fixtures.ts`      | `seedProgramFixtures`: the test seed's fixture programs (`SEED_FIXTURES=1` only), built with the real writers, and the seed's athletes on them. A program the household already has, by its fixed `client_id`, is left as it is. The world resolves over the library the seed wrote (`library`, CAT-3 K29; mutation 601).                                                                                                                                                                                                                                                                                             |
+| `packages/db/src/writers/program/seed-fixtures.ts`      | `seedProgramFixtures`: the test seed's fixture programs (`SEED_FIXTURES=1` only), built with the real writers, and the seed's athletes on them. A program the household already has, by its fixed `client_id`, is left as it is. The world resolves over the library the seed wrote (`library`, CAT-3 K29; mutation 601). Each program is written by `writeWorldProgram`, below.                                                                                                                                                                                                                                      |
+| `packages/db/src/writers/program/write-world.ts`        | `writeWorldProgram`: one program of a fixture `World` into a household through `createProgram`, `saveWorkout` and `saveWeek`, with nobody on it. Every item is resolved first, by the caller’s `itemFor`, so an item that can’t be used writes no program. Two callers: the test seed (by name) and `copyStarter` (by library slug).                                                                                                                                                                                                                                                                                  |
+| `packages/db/src/writers/program/copy-starter.ts`       | `copyStarter`: The Daily Five into a household as its own program, once (K11; invariant 29).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `packages/db/src/writers/program/seed-e2e.ts`           | **Not a contract fixture.** The test seed's one program for lane C's Change e2e: Athlete Four on it from `SEED_E2E_START_DAY`, its own fixed past day, Heavy A ("Morning") then Heavy B ("Evening") on every day of the week. A small world, seeded by `seed-fixtures.ts`' same function.                                                                                                                                                                                                                                                                                                                             |
 | `packages/db/src/writers/program/assign.ts`             | `putOn`: athletes onto a template program from today or tomorrow, one row in its Programs-list place (a reopen at its old place, D41) and all seven weekday rows, each dated `effective_from` = the start day (Beta 1 chunk 2w 2w4); already on is skipped; a last day of today is reopened on the same row. Also the shared helpers: `lockProgram` and `lockAthletes` (used by `takeOff` and the reorder too), and `openAssignments` and `placeAssignments`, the one band writer of an athlete's order. It takes `keptWeights` and does not read it yet ([program-contract.md](./program-contract.md) invariant 46). |
 | `packages/db/src/writers/program/take-off.ts`           | `takeOff`: removes a start not begun, or begun today with nothing logged under it (`lastDay: null`); otherwise ends the stretch today (`lastDay: today`). A replay answers the same (decided 2026-11-18).                                                                                                                                                                                                                                                                                                                                                                                                             |
@@ -519,6 +524,32 @@ flowchart TD
       Every row is all seven until Change days (2w9), and no screen reads it yet.
     - `db:verify`: `verifyProgramMoves` (the pending program pages, less `days`) and the day lane's
       `verifyMoveRules`. Mutations 966 to 982.
+
+29. 🔴 **A household holds one live copy of the starter, made from the confirmed constant** (Beta 1 G1
+    chunk 2w 2w10; spec K11, O2). `copyStarter` writes `DAILY_FIVE` (`@mat-plan/shared/program/starters`)
+    through `writeWorldProgram` and marks the block with `starter_slug`. **Not wired yet:** no page
+    passes `copyStarterAction`, and `PROGRAM_ACTIONS` leaves it out until the starter screen goes live
+    (2w11).
+    - **The doses are the maintainer's**, confirmed in
+      [daily-five-default.md](../programs/daily-five-default.md). `starters.test.ts` reads that record
+      and fails on any set, target or note that differs. No weight is written.
+    - **One at a time per household** (`lockHouseholdStarter`), then the replay by `clientId`, then the
+      live copy: a second tap answers `existed: true`, never a refusal. The unique index is the
+      backstop. Deleting the copy lets the household make another; the old `clientId` stays
+      `not_found`.
+    - **Each movement is the library's row, by slug**, never a household item of the same name, and
+      never made. A slug the library doesn't hold as one live row of the right type **throws** with
+      nothing written. ⚠️ The test library holds only one of the eight, so a fixtures database (the
+      e2e's, a preview's) can't copy the starter yet: 2w11 needs them there.
+    - **`limit_reached` is never answered**: no cap applies. A program already named "Daily Five"
+      answers `name_taken`; a `clientId` spent on another program answers `invalid`.
+    - **A plain `createProgram` takes no starter lock**, so it can commit under the copy's `clientId`
+      or name between the copy's checks and its insert. `writeWorldProgram` answers `raced` and writes
+      nothing into that program: `invalid` for the id, `retry` for the name.
+    - `createProgram`'s fourth argument is how the slug is set. No request can reach it: the DAL
+      passes three.
+    - `db:verify`: `verifyStarter`. `db:concurrency`: two copies at once, and a create that wins the id
+      or the name. Mutations 1080 to 1089.
 
 ## Changing it
 

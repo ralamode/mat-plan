@@ -1443,7 +1443,7 @@ export const programBlocks = pgTable(
     // a server-side creator (the seed) writes with no client. Scoped to the household, never global.
     clientId: uuid('client_id'),
     // Beta 1 chunk 1 (e) (K11): which starter program this block is a copy of; NULL on every other
-    // block. No writer yet: `copyStarter` (chunk 2w) is the first.
+    // block. Set only by `copyStarter` (`writers/program/copy-starter.ts`).
     starterSlug: text('starter_slug'),
     ...timestamps,
   },

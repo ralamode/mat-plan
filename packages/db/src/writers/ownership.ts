@@ -1,5 +1,6 @@
 import { and, asc, eq, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type { TrackingType } from '@mat-plan/shared';
+import type { StarterSlug } from '@mat-plan/shared/program/starters';
 
 import { schema } from '../client';
 import {
@@ -307,9 +308,10 @@ export function programBlockInHousehold(scope: HouseholdScope) {
 /**
  * `households.id = <scope>` — THE household row itself (`PRIV-3`). Here because it unwraps
  * `scope.householdId`, which only this module may do. Its consumers: the erasure graph
- * (`src/erasure/graph.ts`); `newItem`'s advisory lock (`writers/program/new-item.ts`, C35), which
- * reads only the row's `id` as the lock's key, so the household's own items are counted one add at
- * a time; and the group's name (`GROUP-1`), read by `householdName` (`queries/household-name.ts`).
+ * (`src/erasure/graph.ts`); the advisory locks that key on the row's `id` alone: `newItem`'s
+ * (`lockHouseholdItems`, C35), so the household's own items are counted one add at a time, and
+ * `copyStarter`'s (`lockHouseholdStarter`, spec K11), so a household's starter is copied once; and
+ * the group's name (`GROUP-1`), read by `householdName` (`queries/household-name.ts`).
  * **One writer writes a household row through it:** `renameHousehold` (`writers/household.ts`), with
  * `isOwnerOf` beside it, so only the group's admin changes its name. Names are not unique across
  * groups, so this conjunct, not the `name = seenName` beside it, is what keeps the write in the
@@ -727,7 +729,14 @@ export function workoutIsLive() {
 export async function insertProgramBlockOwnedBy(
   exec: Executor,
   scope: HouseholdScope,
-  row: { clientId: string; slug: string; name: string; notes: string | null },
+  row: {
+    clientId: string;
+    slug: string;
+    name: string;
+    notes: string | null;
+    /** Set only by `copyStarter`: the starter this block is the household's copy of (spec K11). */
+    starterSlug?: StarterSlug;
+  },
 ): Promise<void> {
   await exec
     .insert(schema.programBlocks)
@@ -739,6 +748,7 @@ export async function insertProgramBlockOwnedBy(
       slug: row.slug,
       name: row.name,
       notes: row.notes,
+      starterSlug: row.starterSlug ?? null,
     })
     .onConflictDoNothing({
       target: [schema.programBlocks.householdId, schema.programBlocks.clientId],
@@ -750,12 +760,20 @@ export async function programBlockByClientId(
   exec: Executor,
   scope: HouseholdScope,
   clientId: string,
-): Promise<{ id: number; publicId: string; kind: ProgramBlockKind; deleted: boolean } | null> {
+): Promise<{
+  id: number;
+  publicId: string;
+  kind: ProgramBlockKind;
+  deleted: boolean;
+  /** The starter this block is a copy of, or `null` for any other program. */
+  starterSlug: string | null;
+} | null> {
   const [row] = await exec
     .select({
       id: schema.programBlocks.id,
       publicId: schema.programBlocks.publicId,
       kind: schema.programBlocks.kind,
+      starterSlug: schema.programBlocks.starterSlug,
       deletedAt: schema.programBlocks.deletedAt,
     })
     .from(schema.programBlocks)
@@ -768,6 +786,7 @@ export async function programBlockByClientId(
         // CHECK-pinned to PROGRAM_BLOCK_KINDS; parsing narrows it without a cast.
         kind: programBlockKindSchema.parse(row.kind),
         deleted: row.deletedAt !== null,
+        starterSlug: row.starterSlug,
       }
     : null;
 }

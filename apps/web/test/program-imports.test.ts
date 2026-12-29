@@ -637,7 +637,7 @@ const DB_IMPORTERS: Record<string, Record<string, string>> = {
     [`${LP_W}rename-program.ts`]: 'static',
     [`${LP_W}save-week.ts`]: 'static',
     [`${LP_W}save-workout.ts`]: 'static',
-    [`${LP_W}seed-fixtures.ts`]: 'static',
+    [`${LP_W}write-world.ts`]: 'static',
   },
   // Lane P's code, from outside lane P: the entry, the test beside a lane P file, and the fixtures
   // seed. Edges inside lane P are exempt (dbImporters).

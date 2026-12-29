@@ -38,4 +38,9 @@ export const ADVISORY_LOCK = {
    * the app transaction-scoped (`pg_try_advisory_xact_lock(namespace, 0)`): see the header.
    */
   admitCorrection: 600_003,
+  /**
+   * A household's starter copies: `copyStarter` checks for a live copy and writes one, one at a time
+   * (spec K11; `writers/program/copy-starter.ts`), so a second tap waits and then finds the first.
+   */
+  householdStarter: 600_004,
 } as const;

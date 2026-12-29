@@ -427,8 +427,9 @@ The shapes those lanes agree on, the fakes and the preview route are
 
    `householdRowIs(scope)` and `householdMemberInHousehold(scope)` (`PRIV-3` PR 1) are two more
    leaves of the same kind, for the `households` row and its `household_members`. Their consumer is
-   the erasure graph ([erasure.md](./erasure.md)), and `householdRowIs` has one more: `newItem`'s
-   per-household advisory lock (FAM-1 caps, C35), which reads only the row's `id` as the lock's key.
+   the erasure graph ([erasure.md](./erasure.md)), and `householdRowIs` has three more. Two are
+   per-household advisory locks that read only the row's `id` as their key: `newItem`'s (FAM-1 caps,
+   C35) and `copyStarter`'s (`ADVISORY_LOCK.householdStarter`, chunk 2w 2w10).
    `renameHousehold` (`GROUP-1`) is the one writer that updates a household row through it, with
    `isOwnerOf` beside it; no writer writes a membership through the other.
 

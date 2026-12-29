@@ -186,6 +186,7 @@ import { ADVISORY_LOCK } from '../src/writers/locks';
 import { migratePglite } from './verify/pglite';
 import { verifyHouseholdRename } from './verify/household';
 import { verifyMovementRename } from './verify/movement-rename';
+import { verifyStarter } from './verify/starter';
 import { verifyProgram } from './verify/program';
 import { verifySchema } from './verify/schema';
 import { verifySetup } from './verify/setup';
@@ -9274,6 +9275,9 @@ await verifyAdmissionPurge(verifyContext);
 await verifyAdmitCorrection(verifyContext);
 // Beta 1 G1b chunk 8 (8.5, MOV-1): renaming an item a group made. LAST.
 await verifyMovementRename();
+// Beta 1 G1 chunk 2w (2w10, K11): copying the starter.
+await verifyStarter();
+
 // GROUP-1 PR 1: an admin renames their own group. LAST.
 await verifyHouseholdRename();
 
