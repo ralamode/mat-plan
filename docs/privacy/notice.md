@@ -335,9 +335,9 @@ instead. Anyone signed in to your group can clear any athlete's weigh-in or prac
 does not record who did. A cleared one is not removed from the database, and it is **not in the
 export** (ask for a full copy, below, and it is included). You can also **remove an extra** on
 today or yesterday. That hides it, and **Undo** puts it back only until you add or remove another
-extra, or leave or reload the page. It can't while the day already has 70 extras, the most a day can
-hold. After that the app does not offer to put it back, and one from
-yesterday cannot be added again. It stays hidden in the database, is **not in the export** (a full
+extra, or leave or reload the page. After that the app does not offer to put it back, and one from
+yesterday cannot be added again. **Undo** also can't put one back while the day already has 70 extras,
+the most a day can hold. It stays hidden in the database, is **not in the export** (a full
 copy includes it), and is deleted only when the athlete or the group is. Anyone signed in to your
 group can add or remove an extra for any athlete, and the app does not record who did. Apart from a workout move that was put back ("What gets logged", above), the only ways anything comes out of the database today are deleting a whole athlete
 or group, and asking for one program, workout or typed item to be removed. **Nothing else automatically removes a hidden row.** You should know that before you log

@@ -2238,7 +2238,20 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " puts it back only until you add or remove another\nextra, or leave or reload the page. It can't while the day already has 70 extras, the most a day can\nhold. After that the app does not offer to put it back, and one from\nyesterday cannot be added again. It stays hidden in the database, is "
+        "text": " puts it back only until you add or remove another\nextra, or leave or reload the page. After that the app does not offer to put it back, and one from\nyesterday cannot be added again. "
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
+            "text": "Undo"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " also can't put one back while the day already has 70 extras,\nthe most a day can hold. It stays hidden in the database, is "
       },
       {
         "k": "strong",
