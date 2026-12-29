@@ -67,6 +67,7 @@ Read at `c8ad6fad1`.
 ### Forgotten sets
 
 - **Which days:** from two to seven days back, judged after the lock. Today and yesterday have the ordinary ✓, so there `addForgottenSets` answers `closed_day`, as it does from day 8. That keeps ST18 simple: this write always calls `bringUpToDate`, and today's never does.
+- **The page has to show what is missing.** Today an older day's read returns only what was logged, with no Previous. H3b widens it for these days: the unlogged rows too, and last time as of that day.
 - **Which workout:** one that was due that day after any move, or one with a live recorded set that day. Otherwise `not_started`. The recorded set is read from the log itself.
 - **What was due** comes from the saved copy. **Where there is none,** because the group has no zone or set it since, it comes from the dated facts, as A12's page does.
 - **The numbers** come from the person. An empty ✓ logs what the box shows: the set before it, then the plan as it was saved, then last time as of that day. **With no saved copy it fills only from the set before it,** the box shows only that, and otherwise the write asks for the number. The program may have changed since, and today's target must not be stored as done then. Nor is it stored as that day's target: the set's snapshot holds the movement and measure, and no target.
@@ -92,7 +93,7 @@ Read at `c8ad6fad1`.
 
 ### Activities, and a second practice
 
-- **A fixed list in `packages/shared`:** practice, competition, conditioning, walk, mobility. The write takes the name from this list, never any key.
+- **A fixed list in `packages/shared`:** practice, competition, conditioning, walk, mobility. The write takes the name from this list, never any key. A readiness metric is already called `mobility`; the activity is a type, and H6 tests that neither is read as the other.
 - **Stored like this:** with minutes, a metric and `min`; without, unit `bool`, value 1 and no metric. Practice keeps `practice_minutes`, and the rest share one new metric, `activity_minutes`. Conditioning uses it too, so an old conditioning row is never mistaken for a new one. Changing "not timed" to 30 minutes changes the metric, unit and value in one UPDATE, and keeps the row and its id.
 - **So the type says what a record is.** H6 moves each place that goes by the metric: the practice slot and repeat check in `checkin.ts`, the lookups in `single-value.ts` and `practice.ts`, the restore in `hide.ts`, and the form in `life-section.tsx`. A repeat is known by its athlete, day and type, so one sent late, after someone added the minutes, still answers as saved. A source pin then keeps the metric in the index's module only.
 - **Limits:** practice 10 to 300 minutes, the others 1 to 300.

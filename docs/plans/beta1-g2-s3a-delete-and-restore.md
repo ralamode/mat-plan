@@ -47,7 +47,7 @@ Read at `c8ad6fad1`.
 - **The held numbers of an un-ticked set are read through a live session** (`heldEntriesOnDay`).
 - **Nothing erases one account.** Only a group's or an athlete's erasure exists, and no plan yet says who builds the account's.
 - **An un-tick or a clear takes the entries' locks and no session lock.** Nothing needs one yet.
-- **Clear this day hides everything,** weigh-ins included, today only.
+- **Clear this day hides everything,** weigh-ins included, today only. Its dialog's counts (`clear-summary.ts`) and the notice say so. R5 defines "training" once, as every set and activity and no weigh-in, and the clear, its counts and its words all use it.
 - **`bodyweightSlot` finds only the default weigh-in slot.** Restoring one from another slot finds no holder, and is caught by the index with no choice offered.
 - **A ✓ on an un-ticked set hides the old numbers** (`entry_sets`) under a live record, where nothing ever erases them.
 - **Links into the log tables are few:** quantities to sets and sets to entries (cascade); entries to sessions and supersets, and supersets to sessions (no action).
@@ -320,11 +320,11 @@ Every P0 is closed, and the outside reader confirmed its own four at `8964d8753`
 
 ### `ID-1`'s six keep-open items
 
-| #   | Item                                | Answer                                                                                                                                                 |
-| --- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1   | The principal is a login            | Holds. `deleted_by` names a member on a record, not on an athlete                                                                                      |
-| 2   | Access goes through the scope       | Holds for every request. **Two jobs cross groups with nobody signed in:** the purge and the account's clear. Each is a named exception with its reason |
-| 3   | One group per person is not assumed | Holds. "No longer in the group" is asked of this group's memberships                                                                                   |
-| 4   | Nothing pins an athlete to a group  | Holds, with one thing to hand on: `deleted_by` links to a member of one group, so moving an athlete must clear it. No index or cursor holds a group id |
-| 5   | No rule by age                      | Holds here. The full copy's 18-or-older rule is the spec's, and the operator applies it by hand                                                        |
-| 6   | Roles stay one shared list          | Holds. Owner-only is the existing role check                                                                                                           |
+| #   | Item                                | Answer                                                                                                                                                                                   |
+| --- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | The principal is a login            | Holds. `deleted_by` names a member on a record, not on an athlete                                                                                                                        |
+| 2   | Access goes through the scope       | Holds for every request. **Two jobs cross groups with nobody signed in:** the purge and the account's clear. Each is a named exception with its reason                                   |
+| 3   | One group per person is not assumed | Holds. "No longer in the group" is asked of this group's memberships                                                                                                                     |
+| 4   | Nothing pins an athlete to a group  | Holds, with one thing to hand on: `deleted_by` links to a member of one group, so moving an athlete must clear it, and R1 adds that to `ID-1`'s row. No index or cursor holds a group id |
+| 5   | No rule by age                      | Holds here. The full copy's 18-or-older rule is the spec's, and the operator applies it by hand                                                                                          |
+| 6   | Roles stay one shared list          | Holds. Owner-only is the existing role check                                                                                                                                             |
