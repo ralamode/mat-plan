@@ -1574,9 +1574,11 @@ proposed [Amendment 9](../decisions/0007-scheduling-model.md#amendment-9-2026-12
    while none is logged, **the pick from before comes back with them** _(maintainer, 2026-12-29)_, on a finished day or
    an unfinished one, as long as no set of that session was deleted after the ones coming back. If one was, the pick is
    the only version that holds them all; if both do, the one they finish; if they finish neither or both, the one the
-   session last had. Two limits, both only when a set was logged and un-ticked in between: one both versions hold isn't
-   part of Restore all, so the last pick stands; and an unfinished day can come back in the other version. Within the
-   seven days, un-ticking the sets and picking again changes it. While the picked version has a set, a deleted set it doesn't hold
+   session last had. Three limits. When a set was logged and
+   un-ticked in between, one both versions hold isn't part of Restore all, so the last pick stands; and an unfinished
+   day can come back in the other version. Within the seven days, un-ticking the sets and picking again changes either.
+   And sets deleted one at a time, then put back one at a time, can come back in the other version when the first one
+   back finishes it: deleting that one and putting back first a set only the wanted version holds changes it. While the picked version has a set, a deleted set it doesn't hold
    can't be restored: `started`, as logging one answers. PG18, PG25.
 9. **Three answers about deleting and restoring** _(maintainer, 2026-12-29)_. ADR 0008, Amendment 4.
    - Any adult in the group may put back an archived athlete's deleted record, as every other restore. It can't be
