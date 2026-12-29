@@ -317,12 +317,41 @@ async function verifyAddEachType(): Promise<void> {
         .update(schema.movements)
         .set({ unitDefault: null })
         .where(eq(schema.movements.id, f.moves.count));
+      const plain = ok(
+        await f.add({ itemPublicId: f.item.count, sets: 1, amount: 12 }),
+        '2w8 1: a count whose item has no unit',
+      );
+      const read = { sets: 1, amount: 12, unit: 'count' };
+      assert.deepEqual(values(plain), read, '2w8 1: a count whose item has no unit answers count');
+      const stored = await storedSets(tx, plain.entryPublicId);
       assert.deepEqual(
-        values(
-          ok(await f.add({ itemPublicId: f.item.count, sets: 1, amount: 12 }), '2w8 1: count'),
-        ),
-        { sets: 1, amount: 12, unit: 'count' },
-        '2w8 1: a count whose item has no unit is stored in count',
+        {
+          session: stored.entry.sessionId,
+          prescription: stored.entry.prescriptionId,
+          unit: stored.entry.unit,
+          sets: stored.sets.length,
+          quantities: stored.quantities,
+        },
+        {
+          session: null,
+          prescription: null,
+          unit: 'count',
+          sets: 1,
+          quantities: [{ value: VALUE_ORIGIN.typed, slot: QUANTITY_SLOT.primary, unit: 'count' }],
+        },
+        '2w8 1: a count whose item has no unit is stored in count, typed, outside any program',
+      );
+      const last = (await f.listed())?.at(-1);
+      assert.deepEqual(
+        last && {
+          entryPublicId: last.entryPublicId,
+          itemPublicId: last.itemPublicId,
+          sets: last.sets,
+          amount: last.amount,
+          unit: last.unit,
+        },
+        { entryPublicId: plain.entryPublicId, itemPublicId: f.item.count, ...read },
+        '2w8 1: the day lists a count whose item has no unit',
       );
     },
   );
