@@ -2,6 +2,7 @@ import type { DayClearRefusal, PracticeMinutesProblem } from '@mat-plan/shared';
 import {
   ACTIVITY_TYPE_KEYS,
   LOOK_AHEAD_DAYS,
+  MAX_DAY_EXTRAS,
   MAX_HOUSEHOLD_ATHLETES,
   PRACTICE_MINUTES_MAX,
   PRACTICE_MINUTES_MIN,
@@ -1688,6 +1689,24 @@ export const CLEAR_DAY_COPY = {
       one: '1 wasn’t, because the day already has one in its place.',
       other: `${k} weren’t, because the day already has one in each place.`,
     })} ${entriesText(m)} from an earlier clear ${m === 1 ? 'is' : 'are'} still hidden.`,
+  /**
+   * Some of the clear's extras found no room (`MAX_DAY_EXTRAS`), so the banner stays and offers them
+   * again. One line for every mix: what came back, what was replaced since, the extras, an older clear.
+   */
+  restoredPastLimit: (r: number, k: number, past: number, m: number) =>
+    [
+      r ? `Restored ${entriesText(r)}.` : 'Nothing was restored.',
+      k
+        ? plural(k, {
+            one: '1 wasn’t, because the day already has one in its place.',
+            other: `${k} weren’t, because the day already has one in each place.`,
+          })
+        : '',
+      `There was no room for ${plural(past, { one: '1 extra', other: `${past} extras` })}: a day holds at most ${MAX_DAY_EXTRAS}. Remove some under Extras, then restore again.`,
+      m ? `${entriesText(m)} from an earlier clear ${m === 1 ? 'is' : 'are'} still hidden.` : '',
+    ]
+      .filter(Boolean)
+      .join(' '),
   restoredOlderLeft: (r: number, m: number) =>
     `Restored ${r}. ${entriesText(m)} from an earlier clear ${m === 1 ? 'is' : 'are'} still hidden.`,
   nothingToRestore: 'Nothing left to restore.',

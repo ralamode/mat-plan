@@ -74,6 +74,11 @@ describe('restoreClearedDay (V1-9b B1-2)', () => {
     expect(await restoreClearedDay(ARGS)).toEqual({ restored: 1, keptHidden: 0 });
   });
 
+  it('extras left for want of room are counted, and are not kept hidden', async () => {
+    restoreClear.mockResolvedValueOnce({ items: [item(1, RESTORE_REASON.ok)], pastLimit: 2 });
+    expect(await restoreClearedDay(ARGS)).toEqual({ restored: 1, keptHidden: 0, pastLimit: 2 });
+  });
+
   it('a clear with nothing left under it is 0 and 0, "nothing left to restore"', async () => {
     restoreClear.mockResolvedValueOnce({ notFound: true });
     expect(await restoreClearedDay(ARGS)).toEqual({ restored: 0, keptHidden: 0 });

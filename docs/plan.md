@@ -2086,6 +2086,8 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   [docs/plans/beta1-g1-p2b-move-back.md](./plans/beta1-g1-p2b-move-back.md).
   Chunk 2w's plan (the contract owner's G1a writers, in thirteen PRs):
   [docs/plans/beta1-g1-chunk-2w-writers.md](./plans/beta1-g1-chunk-2w-writers.md).
+  Its follow-up, the limit of 70 extras a day:
+  [docs/plans/beta1-g1-2w8-extras-limit.md](./plans/beta1-g1-2w8-extras-limit.md).
   Chunk 7's plan (the G1b migrations, in five PRs):
   [docs/plans/beta1-g1b-chunk-7-migrations.md](./plans/beta1-g1b-chunk-7-migrations.md).
   Chunk 8's plan (the movement library's half of the weight work, in six PRs):

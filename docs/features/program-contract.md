@@ -247,6 +247,8 @@ another slot, or a second one in the same slot, is the writer's to refuse.
   writer, the details sheet's `readExtra` and the fake all call it, so none can take a value another
   refuses. It also holds the bounds the schema cannot (at most `MAX_REPS_PER_SET` reps in a set,
   the unit's own ceiling, three decimals).
+- **`limit_reached` is an extra's word:** the day already has `MAX_DAY_EXTRAS` (70). Add and Undo answer it, no
+  row write does, and Remove never needs to. The fake counts as the writer does.
 
 ### Where a lane imports a shape from
 

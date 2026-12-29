@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/day/extras.ts b/packages/db/src/queries/day/extras.ts
+--- a/packages/db/src/queries/day/extras.ts
++++ b/packages/db/src/queries/day/extras.ts
+@@ -133,7 +133,7 @@
+   const [{ live }] = await exec
+     .select({ live: count() })
+     .from(schema.entries)
+-    .where(and(extraOf(profileId, day), isNull(schema.entries.deletedAt)));
++    .where(extraOf(profileId, day));
+   return Math.max(0, MAX_DAY_EXTRAS - live);
+ }
+ 

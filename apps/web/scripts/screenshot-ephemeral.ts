@@ -87,7 +87,15 @@ import {
   MOVE_SHEET_COPY,
 } from '../components/program-builder/move-copy';
 import { MOVEMENT_PICKER_COPY as PICKER_COPY } from '../lib/movements/movement-picker-copy';
-import { MODALITY_LABELS, MOVEMENT_FAMILY_LABELS, MUSCLE, MUSCLE_LABELS } from '@mat-plan/shared';
+import {
+  ENTRY_UNIT_WITHOUT_QUANTITY,
+  HIDE_REASON,
+  MAX_DAY_EXTRAS,
+  MODALITY_LABELS,
+  MOVEMENT_FAMILY_LABELS,
+  MUSCLE,
+  MUSCLE_LABELS,
+} from '@mat-plan/shared';
 import {
   freePort,
   isLocalDbUrl,
@@ -435,6 +443,15 @@ const STATES = {
   // Interaction-only: both exist only after taps on the preview's in-memory fake.
   'sheet-add-extra': null,
   'day-extra-undo': null,
+  // The limit of 70 extras a day, on the seeded athlete's Today: a full day (the line under "+ Add an
+  // extra"); an Undo refused for want of room (seeded three past the limit, so the one each width removes
+  // leaves the day full); and Restore all with room for two of a clear's five extras. The first width
+  // takes that room, so the later ones show the line for none coming back.
+  'day-extras-full': (dbUrl: string) => seedExtras(dbUrl, { live: MAX_DAY_EXTRAS, cleared: 0 }),
+  'day-extras-full-undo': (dbUrl: string) =>
+    seedExtras(dbUrl, { live: MAX_DAY_EXTRAS + 3, cleared: 0 }),
+  'day-extras-past-limit': (dbUrl: string) =>
+    seedExtras(dbUrl, { live: MAX_DAY_EXTRAS - 2, cleared: 5 }),
   // Beta 1 L4 (chunk 3a L1-2) — on the preview route (`/design/program?screen=day&fixture=today-two-programs`,
   // which passes `copiesReps`): a set logged with reps other than the prescription's, the later sets'
   // muted copy and the copy line, then the next set ticked empty ("as set n"). Interaction-only.
@@ -1314,6 +1331,31 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await undo.waitFor();
     await undo.evaluate((el) => el.closest('section')?.scrollIntoView({ block: 'start' }));
   },
+  'day-extras-full': async (page) => {
+    const line = page.getByText(EXTRA_COPY.full, { exact: true }).last();
+    await line.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  },
+  'day-extras-full-undo': async (page) => {
+    const extras = page.getByRole('region', { name: EXTRA_COPY.heading });
+    const last = extras.getByRole('heading', { level: 4 }).last();
+    const item = (await last.textContent())!;
+    await extras
+      .getByRole('button', { name: EXTRA_COPY.removeLabel(item) })
+      .last()
+      .click();
+    await extras.getByRole('button', { name: EXTRA_COPY.undoLabel(item) }).click();
+    const line = extras.getByText(EXTRA_COPY.notDoneFull.restore(item, true), { exact: true });
+    await line.waitFor();
+    await line.evaluate((el) => el.scrollIntoView({ block: 'center' }));
+  },
+  'day-extras-past-limit': async (page) => {
+    await page.locator(`#${RESTORE_ALL_ID}`).click();
+    await page
+      .getByText(CLEAR_DAY_COPY.restoredPastLimit(2, 0, 3, 0))
+      .or(page.getByText(CLEAR_DAY_COPY.restoredPastLimit(0, 0, 3, 0)))
+      .first()
+      .waitFor();
+  },
   'day-set-copy': async (page) => {
     // The first set table with three sets to log, read off the page rather than re-typed.
     const repsLabel = DAY_COPY.reps.toLowerCase();
@@ -1715,6 +1757,47 @@ function assertDbTargetAllowed(url: string, allowLive: boolean): void {
   );
 }
 
+/** Seed today with `live` extras, and `cleared` more hidden under one Clear this day. */
+async function seedExtras(dbUrl: string, n: { live: number; cleared: number }): Promise<void> {
+  const pool = createDbPool(dbUrl);
+  const db = createDb(pool);
+  try {
+    const [profile] = await db
+      .select({ id: schema.profiles.id })
+      .from(schema.profiles)
+      .where(eq(schema.profiles.publicId, SEED_PROFILE_PUBLIC_ID));
+    const [activity] = await db
+      .select({ id: schema.activityTypes.id })
+      .from(schema.activityTypes)
+      .where(eq(schema.activityTypes.key, ACTIVITY_TYPE_KEYS.workout_item));
+    const movements = await db
+      .select({ id: schema.movements.id, name: schema.movements.name })
+      .from(schema.movements)
+      .orderBy(schema.movements.id)
+      .limit(12);
+    if (!profile || !activity || movements.length === 0) throw new Error('did db:seed run?');
+    const clearedAt = new Date();
+    await db.insert(schema.entries).values(
+      Array.from({ length: n.live + n.cleared }, (_, i) => {
+        const movement = movements[i % movements.length]!;
+        return {
+          publicId: newId(),
+          clientId: newId(),
+          profileId: profile.id,
+          activityDate: localDayIso(DEFAULT_TIME_ZONE),
+          activityTypeId: activity.id,
+          movementId: movement.id,
+          movementName: movement.name,
+          unit: ENTRY_UNIT_WITHOUT_QUANTITY.check,
+          ...(i < n.cleared ? { deletedAt: clearedAt, hideReason: HIDE_REASON.clear_day } : {}),
+        };
+      }),
+    );
+  } finally {
+    await pool.end();
+  }
+}
+
 /** Seed the "already-logged" state: one habit and one brush-teeth metric logged today. */
 async function seedAlreadyLogged(dbUrl: string): Promise<void> {
   const pool = createDbPool(dbUrl);
@@ -2030,6 +2113,7 @@ async function runEphemeral(
       viewportOnly:
         state.startsWith('sheet-') ||
         state.startsWith(PICKER_STATE_PREFIX) ||
+        state.startsWith('day-extras-') ||
         state === 'day-set-saving' ||
         state === 'day-set-elsewhere' ||
         state === 'day-tap-kept',

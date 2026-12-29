@@ -621,6 +621,11 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
       `setTimeout(0)` after the close: for that tick the new extra is listed beside the old Undo,
       under the closing sheet. A test waits for focus on the new card, never for the list
       ([lessons](../lessons.md) → Vitest / RTL).
+    - **On a full day (`MAX_DAY_EXTRAS` listed) Add stays**, described by the line under it that says so:
+      hiding it would close an open sheet when another phone adds the last one. A tap says the line and
+      reads the day again. Refused in the sheet or on an Undo (`limit_reached`), the words come with no
+      Reload, because the action has already re-read the day, and the Undo keeps its button: there may be room
+      later. An Undo's words name adding it again only where Add is offered.
     - **Yesterday's limit is said at the button:** where `whyYesterday` shows, each Remove is
       described by it (Q8; panel U3-S1').
 

@@ -540,6 +540,15 @@ describe('the extras actions (Beta 1 K9)', () => {
     },
   );
 
+  it('a full day passes through as limit_reached, and the page is read again: another phone filled it', async () => {
+    for (const [, action, dal, input] of EXTRAS) {
+      vi.mocked(refresh).mockClear();
+      vi.mocked(dal).mockResolvedValueOnce({ ok: false, reason: ROW_REFUSAL.limit_reached });
+      expect(await action(input())).toEqual({ ok: false, reason: ROW_REFUSAL.limit_reached });
+      expect(refresh).toHaveBeenCalledTimes(1);
+    }
+  });
+
   it.each([
     ROW_REFUSAL.closed_day,
     ROW_REFUSAL.not_scheduled,

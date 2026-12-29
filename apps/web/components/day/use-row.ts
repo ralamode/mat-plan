@@ -133,6 +133,8 @@ const NOTHING_STORED: Record<RowRefusal, boolean> = {
   closed_day: true,
   bad_value: true,
   not_found: true,
+  // An extra's word: no row write answers it.
+  limit_reached: true,
   slot_taken: false,
   own_hidden: false,
   retry: false,
