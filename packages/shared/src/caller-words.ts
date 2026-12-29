@@ -2,7 +2,8 @@ import { keyBySelf } from './key-by-self';
 
 /**
  * **What a write answers about the person calling, and which writes answer it** (Beta 1 gate 2, spec
- * § Delta 1, item 24). Zod-free. One home for each word: every list that holds one imports it.
+ * § Delta 1, item 24). Zod-free. One home for each word. `RENAME_HOUSEHOLD_REFUSALS`
+ * spells `not_owner` out, and a test ties it to this one.
  */
 
 /** The caller's own group, but not an Admin of it. Never said about another group (ADR 0006). */

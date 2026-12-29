@@ -288,7 +288,7 @@ At G1 every write but one may be called by any member of the household, so this 
 owner-only writes are a list, `OWNER_ACTIONS` in `caller-words.ts`,** beside the list that needs a sign-in in
 the last 10 minutes. **A write a caller's role does not permit answers `not_owner` in its own result,** and
 one that needs a recent sign-in answers `confirm_again` (gate 2's spec, § Delta 1, item 24). Neither is said
-about another group's id, which is `not_found` as ever (ADR 0006), and neither joins `TRANSPORT_REFUSALS`. **What each refusal word means is `PROGRAM_REFUSALS`'
+about another group's id, which is `not_found` as ever (ADR 0006), and neither joins `TRANSPORT_REFUSALS`. Over HTTP both will be a 403 (ADR 0010 §6, amended by F0's PR 7). **What each refusal word means is `PROGRAM_REFUSALS`'
 docblock in `actions.ts`**, the one home; this table does not restate it.
 
 | Write                                                                                                                                                                    | Refusals                                                                               | Who may call it                                                                                                                                                                              |
