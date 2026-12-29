@@ -22,8 +22,8 @@ cannot bring it back unnoticed.
 - **Waits on:** `MEMBER-1` PRs 2 to 4, as the parent plan says. By then invites and deletion requests exist and a
   removal ends both, so nothing is left to block an erasure.
 - **Gates:** History's PR that first stores who deleted a record (S3's R9), and "Widen to 3–5". R9 waits for "the
-  account's erasure" to clear that link. E5's rule delivers it: no sign-in account is deleted while a membership of
-  it is left, live or hidden.
+  account's erasure" to clear that link. E5's rule delivers it, if question 4 is answered yes: we delete no sign-in account while a membership of it is
+  left, live or hidden.
 - **Roadmap alignment (2026-12-29):** checked against the public backlog and roadmap. It finishes `MEMBER-1`; the
   same adult in a second group is `ID-1`'s, and E2 leaves that place alone. This session did not open the private
   roadmap, so that check is owed at the maintainer's read.
@@ -44,11 +44,11 @@ cannot bring it back unnoticed.
 A standing correction run through `db:correct`, dry run by default. It is not a mode of `remove-member`: one can be
 undone and the other cannot, and a leftover flag must not turn the first into the second.
 
-| Variable                   | Holds                                                                                                          |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------- |
-| `ERASE_MEMBERSHIP_ACCOUNT` | The Clerk id of the adult who asked. Hidden prompt, never printed                                              |
-| `ERASE_MEMBERSHIP_EXPECT`  | `--apply`: the membership's `public_id`, when the row last changed, and how many rows of each kind refer to it |
-| `ERASE_MEMBERSHIP_ID`      | The closing check and `--replay`: the group's `public_id` and the membership's                                 |
+| Variable                   | Holds                                                                                                                                  |
+| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `ERASE_MEMBERSHIP_ACCOUNT` | The Clerk id of the adult who asked. Hidden prompt, never printed                                                                      |
+| `ERASE_MEMBERSHIP_EXPECT`  | `--apply`: the membership's `public_id`, when the row last changed, and how many rows of each kind refer to it                         |
+| `ERASE_MEMBERSHIP_ID`      | The closing check and `--replay`: the group's `public_id`, then the entry's whole target line, `membership-record <public_id> <state>` |
 
 It reuses `remove-member`'s checks: the checkout and the database hold the same migrations, `--apply` only against
 pinned production or a local or test database, the unpooled URL, and a refusal while another erasure's variables are
@@ -62,6 +62,9 @@ one with none at all, each get their own sentence. **`--apply` erases one member
 
 - **The list is fixed when the adult confirms.** Each membership on it gets its own ledger entry before the first
   apply. One hidden after that is not swept in: they are asked again.
+- **What `--apply` restates comes from a dry run in the same sitting,** not the one behind the email. A reply can take
+  days, and the counts fall as deleted records are erased. The adult confirmed the memberships, so a changed count
+  needs no new confirmation.
 - **A live membership is never erased.** An adult who still belongs to a group leaves first, through `remove-member`.
 - **Rows that referred to it stay, and stop saying who.** A move keeps its reason and a deleted record stays
   deleted. Both then read "Not recorded".
@@ -122,7 +125,8 @@ commits first, undo finds nothing and refuses.
 
 There is no `--undo`, and no restore branch is cut. A branch would copy every group's data to protect a row that opens
 nothing. What a mistake loses is one adult's 13+ statement, their joined day, and who moved or deleted some records.
-The run prints the restore point and the ledger keeps it, so a wrong row can be read back within 7 days.
+The run prints the restore point and the ledger keeps it, so a wrong row can be read back while the
+database's own history reaches it, 6 hours.
 
 1. **Confirm it is them,** by the runbook's Precondition 1: write to the address their production Clerk account signs
    in with, name what will be erased, and wait for a reply to that message. A request that merely arrives proves
@@ -138,8 +142,7 @@ The run prints the restore point and the ledger keeps it, so a wrong row can be 
 
 **Deleting a sign-in account erases its hidden memberships first,** in the same sitting, at each of the four places the
 runbook deletes one: a removed person's own request, a group's deletion (step 6), an adult athlete's, and a lost Google
-account. Otherwise the row outlives the only way to confirm whose it is. If an account is already gone, the maintainer
-decides (question 4).
+account. Otherwise the row outlives the only way to confirm whose it is. If an account is already gone, question 4 says what happens.
 
 ### E6. The ledger, and a restored database
 
@@ -147,13 +150,14 @@ decides (question 4).
 line. No counts, no account, no address. The apply date goes in just before `--apply`; the entry becomes `removed` when the closing
 check says gone, before the next membership is started. An outcome nobody could read stays `pending` with its date,
 which the restore procedure already picks up. Entries are deleted 7 days and 6 hours after the apply, and the emails
-with the last one, or at once if the request is refused or withdrawn.
+with the last one, or at once if the request is refused, withdrawn, or not confirmed within 7 days of our message, when it
+lapses. The inventory's ledger row says that one request's entries, read together, link the groups an adult left.
 
 **The grain is `membership-record`, a second recorded-only grain.** `member` means "take their access away", and the
 two replays differ.
 
-`erase-membership --replay` takes `ERASE_MEMBERSHIP_ID` and `--grain membership-record`, both from the entry, so a
-removal's entry, which names the same membership, can't be replayed here by mistake. It runs E3 whole, but for the account, the change
+`erase-membership --replay` takes `ERASE_MEMBERSHIP_ID`, read by `ledger.ts`'s own pattern. The grain comes with the id,
+so a removal's entry, which names the same membership, can't be replayed here by a careless paste. It runs E3 whole, but for the account, the change
 time and the counts, which a restored copy can't match.
 
 | The restored database holds          | What it does                                                  |
@@ -174,7 +178,7 @@ can't find gain "or it has been erased since".
 flowchart TD
   A["An adult who has left asks"] --> B["Dry run: every hidden membership of the account"]
   B --> C["Write to their sign-in address: what goes, what stays"]
-  C -- no reply --> N["Nothing is erased"]
+  C -- "no reply in 7 days" --> N["Lapsed: nothing erased, emails deleted"]
   C -- confirmed --> D["One ledger entry for each membership on the list"]
   D --> F{"--apply one: hidden, unchanged, nothing left?"}
   F -- no --> R["Refused, nothing written"]
@@ -214,7 +218,8 @@ would also stop some of these, so "nothing was written" proves too little.
 - For every `cleared` link: planted on a live, an archived and a hidden athlete, and cleared on all three. Also a
   membership nothing refers to.
 - For every `none left` link: one planted row refuses.
-- Refused: a live membership; another account's, with that row's own id and time; a changed row; a count one higher, and
+- Refused: a live membership; another account's, with that row's own id and time; a changed row (`updated_at` set by hand, with
+  microseconds, since `now()` stands still on PGlite); a count one higher, and
   one lower; a row that joins two groups; a checkout on other migrations; a target that is not pinned production; a
   second `--apply`.
 - The dry run writes nothing, and gives each of its answers. The closing check gives each of its three.
@@ -222,7 +227,8 @@ would also stop some of these, so "nothing was written" proves too little.
 - Replay: every row of E6's table, a `member` entry offered to it, and both orders of the two replays.
 - No output or error holds the account id.
 - **A source pin,** since PGlite can't show a wait: the timeouts, the membership `FOR UPDATE`, the athletes
-  `FOR NO KEY UPDATE` in id order, then the `DELETE` with its three conditions.
+  `FOR NO KEY UPDATE` in id order, then the `DELETE`: the id, the account and "hidden" on the apply, the id and "hidden" on
+  the replay.
 
 **`ledger.test.ts`:** the line parses, a misspelt one refuses, it never stops a one-household restore, and one that names
 something the restore brings back refuses.
@@ -231,8 +237,8 @@ something the restore brings back refuses.
 the change time; the counts; the `none left` check; the two-group check; the migration check; the production pin; the
 replay's group; the lock's mode weakened; the lock order swapped; the athletes' lock dropped (on `db:concurrency`).
 
-**`db:concurrency`:** against `--undo`, in both orders; against a new reference to the membership; against a ✓, and an
-un-tick once S3's R3a ships, on an athlete it clears. The blocking side must hold no row that refers to the
+**`db:concurrency`:** against `--undo`, in both orders; against a new reference to the membership; against a ✓ and an un-tick on an athlete it clears. Whichever of
+this PR and S3's R3a merges second adds the un-tick. The blocking side must hold no row that refers to the
 membership, or the wait it proves is the wrong one. **This PR merges only with `db:concurrency` green on its last
 commit;** it isn't a required check.
 
@@ -262,16 +268,20 @@ adult's athlete profile; how an account itself is deleted.
 3. **The notice's words.** Recommended:
    - In "How long we keep it", the 13+ statement's row becomes: "Until your group is deleted, or, once you have left
      it, until you ask us to erase it."
-   - The passage on removing someone becomes: "Removing someone hides their membership record rather than erasing it.
+   - In "Who can see it", the sentence that starts "Removing someone hides their membership record", and the last
+     clause about the hidden record, are replaced by the words below. "Only they can ask for it to be deleted, not the
+     group on their behalf" stays. "Removing someone hides their membership record rather than erasing it.
      It keeps their account identifier and their 13+ statement until the group is deleted, or until they ask us to
-     erase it, which only they can. If their sign-in account at Clerk is deleted, we erase the hidden record first."
+     erase it, which only they can. Before we delete their sign-in account at Clerk, we erase the hidden record." The last
+     sentence depends on question 4.
    - "Deleting your data" gains: "**If you have left a group, ask, and what we keep about your membership is
-     erased.** We confirm it with you at the address you sign in with. It can't be undone. What you logged or changed
-     stays with the group, and no longer says it was you. Your own athlete record is a separate request: make that one first."
+     erased.** We confirm it with you at the address you sign in with. It can't be undone. What the group logged stays with it. Where the app has recorded who moved a workout
+     or deleted a record, it no longer says who. Your own athlete record is a separate request: make that one first."
 4. **Is a hidden membership also erased whenever its sign-in account is deleted, without a separate request?**
    **Recommended: yes.** Undoing the removal would restore nothing, and afterwards nobody can confirm whose row it is.
-   For an account that is already gone, recommended: the maintainer has the row erased once an admin of that group
-   confirms which one it was.
+   For an account that is already gone, recommended: the operator looks up each hidden membership's account at Clerk,
+   and erases a row whose account no longer exists, as the maintainer's request. Asking a group admin would give away
+   the request, which question 2 avoids.
 
 ## Review-response log
 
@@ -307,6 +317,20 @@ correction writes production.
 | 19, P2 | The removal must be closed first (correctness)                                                               | **accepted** | E5 step 2                                                                                                            |
 | 20, P2 | "No row refers to it" and "the only copy" said too much (all four)                                           | **accepted** | Goal; What `main` has today                                                                                          |
 | 21, P2 | Leave the group's id out of the ledger entry, since it can link two groups through one person (privacy)      | **rejected** | The replay needs it to refuse a wrong id, and a wrong one erases someone else's row for good. It goes with the entry |
+
+### Re-check of the fixes (2026-12-29, at `56f515bc2`)
+
+Each lens read the fixes to its own findings, and the privacy and correctness lenses also read those to Codex's. Every
+round 1 P1 is closed.
+
+| #      | Finding (short)                                                                                         | Verdict      | Resolution                               |
+| ------ | ------------------------------------------------------------------------------------------------------- | ------------ | ---------------------------------------- |
+| 22, P1 | A proposed notice sentence says entries carried a name; the app records none today (privacy)            | **accepted** | Question 3, "Where the app has recorded" |
+| 23, P2 | The grain was typed apart from the id (correctness)                                                     | **accepted** | E1, E6: the entry's whole target line    |
+| 24, P2 | Counts change while a reply is awaited (correctness)                                                    | **accepted** | E2: a dry run in the same sitting        |
+| 25, P2 | The un-tick race had no owner; the changed row's fixture and the replay's `DELETE` were not stated (db) | **accepted** | The test plan                            |
+| 26, P2 | The notice's account sentence, and an already deleted account (privacy)                                 | **accepted** | Questions 3 and 4                        |
+| 27, P2 | An unanswered message had no end; 7 days to read a row back was wrong (privacy)                         | **accepted** | E6 lapses it; E5 says 6 hours            |
 
 ### `ID-1`'s six keep-open items
 
