@@ -13,7 +13,7 @@ import {
   expectTapTargets,
   seedStoredTheme,
 } from './a11y-checks';
-import { expectNoHorizontalOverflow, NARROW_VIEWPORT } from './contexts';
+import { expectHydrated, expectNoHorizontalOverflow, NARROW_VIEWPORT } from './contexts';
 
 /**
  * **Lane O's a11y spec: the setup and starter screens on the preview route** (lane O's plan § O-6,
@@ -38,11 +38,12 @@ const STATEMENT = AUDIENCE_STATEMENT_WORDING[CURRENT_AUDIENCE_STATEMENT_VERSION]
 const SETUP: PreviewSelection = { screen: 'setup', fixture: 'setup-created', failNext: false };
 const SETUP_FAILING: PreviewSelection = { ...SETUP, failNext: true };
 
-/** The screen is hydrated once the field holds its prefill and the button reads ready. */
+/** The setup screen, on screen and hydrated: the server draws all of it, and a tap before then is lost. */
 async function open(page: Page, selection: PreviewSelection) {
   await page.goto(previewHref(selection));
   await expect(page.getByRole('heading', { level: 1, name: COPY.heading })).toBeVisible(RENDERED);
   await expect(page.getByRole('button', { name: COPY.create })).toBeVisible(RENDERED);
+  await expectHydrated(page);
 }
 
 /** `linkOnly`: the state whose one action is a link ("Open your copy"), so it has no control. */
@@ -133,6 +134,124 @@ for (const theme of ['light', 'dark'] as const) {
   });
 }
 
+/**
+ * Before hydration a submit would be the browser's own POST, which reloads the form with the default
+ * name and no tick. Create is served `disabled`, which stops a tap and Enter's implicit submit; jsdom
+ * has no implicit submit, so only a browser shows the second. The chunks are aborted, so React never
+ * mounts (`form-before-hydration.spec.ts`).
+ */
+test('setup before the page is ready: a tap on Create and Enter in the name lose nothing', async ({
+  page,
+}) => {
+  const posts: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'POST' && request.isNavigationRequest()) posts.push(request.url());
+  });
+  await page.route('**/_next/static/chunks/**', (route) => route.abort());
+  await page.goto(previewHref(SETUP));
+  const name = page.getByRole('textbox', { name: COPY.nameLabel });
+  const create = page.getByRole('button', { name: COPY.create });
+  await statementBox(page).check();
+  await name.fill('The Smiths');
+  await expect(create).toBeDisabled();
+  await create.click({ force: true });
+  await name.press('Enter');
+  // A submit would have started by the time a later round trip to the page is answered.
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 250)));
+  expect(posts).toEqual([]);
+  await expect(name).toHaveValue('The Smiths');
+  await expect(statementBox(page)).toBeChecked();
+});
+
+/** The note for a page that is not ready yet, its ten seconds skipped: no script of the app's runs. */
+async function skipToLateNote(page: Page) {
+  const reload = page.getByRole('link', { name: COPY.reload, exact: true });
+  // The page may still be arriving: wait for Create, and for the stylesheet that hides the note.
+  await expect(page.getByRole('button', { name: COPY.create })).toBeVisible(RENDERED);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            document
+              .getAnimations()
+              .filter((a) => (a as CSSAnimation).animationName === 'late-note').length,
+        ),
+      RENDERED,
+    )
+    .toBe(1);
+  // A font that lands between the two measurements would move Create by itself.
+  await page.evaluate(() => document.fonts.ready.then(() => null));
+  // Until then nobody meets it: not seen, not in the accessibility tree, and it takes no room.
+  await expect(reload).toHaveCount(0);
+  const before = await createTop(page);
+  const timing = await page.evaluate(() => {
+    const late = document
+      .getAnimations()
+      .find((a) => (a as CSSAnimation).animationName === 'late-note');
+    const effect = late!.effect as KeyframeEffect;
+    const height = (effect.target as HTMLElement).offsetHeight;
+    late!.finish();
+    return { delay: effect.getTiming().delay, height };
+  });
+  expect(timing).toEqual({ delay: 10_000, height: 0 });
+  await expect(page.getByText(COPY.notReady, { exact: true })).toBeVisible();
+  await expect(reload).toBeVisible();
+  expect(await createTop(page)).toBeCloseTo(before, 0);
+  return reload;
+}
+
+/** The app's scripts and not its stylesheets, which the build writes to the same folder. */
+const SCRIPTS = (url: URL) =>
+  url.pathname.startsWith('/_next/static/chunks/') && url.pathname.endsWith('.js');
+
+for (const text of ['100%', '200%']) {
+  test(`setup whose scripts never come, at ${text} text: a note below Create, and Reload works without them`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.route(SCRIPTS, (route) => route.abort());
+    await page.goto(previewHref(SETUP));
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = size;
+    }, text);
+    const reload = await skipToLateNote(page);
+    await expect(page.getByRole('button', { name: COPY.create })).toHaveAccessibleDescription(
+      COPY.notReady,
+    );
+    await check(page, `setup · ${text} · not ready`);
+    const load = page.waitForRequest((request) => request.isNavigationRequest());
+    await reload.click();
+    await load;
+  });
+}
+
+test('setup whose scripts come late: the note goes, and nothing below it moves under a finger', async ({
+  page,
+}) => {
+  let release = () => {};
+  const released = new Promise<void>((done) => (release = done));
+  await page.route(SCRIPTS, async (route) => {
+    await released;
+    await route.continue();
+  });
+  try {
+    await page.goto(previewHref(SETUP), { waitUntil: 'commit' });
+    const reload = await skipToLateNote(page);
+    const height = () => page.evaluate(() => document.querySelector('main')!.offsetHeight);
+    const before = await height();
+    await reload.focus();
+    release();
+    const create = page.getByRole('button', { name: COPY.create });
+    await expect(create).toBeEnabled(RENDERED);
+    await expect(create).toBeFocused();
+    await expect(reload).toHaveCount(0);
+    expect(await height()).toBe(before);
+  } finally {
+    release();
+  }
+});
+
 test('setup, Create at the bottom edge: the page scrolls only as far as the message and its scroll margin', async ({
   page,
 }) => {
@@ -163,6 +282,71 @@ test('setup, Create at the bottom edge: the page scrolls only as far as the mess
   await expect(create).toBeInViewport({ ratio: 1 });
 });
 
+/**
+ * Create, then the adult's next act, in one script step: the fake answers in a microtask, so this is
+ * the only way to act while the save is in flight. A script click moves no focus.
+ */
+const createThen = (page: Page, next: 'untick' | 'type') =>
+  page.evaluate((act) => {
+    const form = document.querySelector('main form')!;
+    form.querySelector<HTMLButtonElement>('button[type="submit"]')!.click();
+    if (act === 'untick') {
+      form.querySelector<HTMLInputElement>('input[type="checkbox"]')!.click();
+      return;
+    }
+    const name = form.querySelector<HTMLInputElement>('input[type="text"]')!;
+    name.focus();
+    // `insertText` is a real edit: React hears it, and the cursor moves as it does for a key.
+    document.execCommand('insertText', false, 's');
+  }, next);
+
+test('setup, a failed save after the tick changed: the page scrolls to the message, focus stays', async ({
+  page,
+}) => {
+  await open(page, SETUP_FAILING);
+  await statementBox(page).check();
+  const create = page.getByRole('button', { name: COPY.create });
+  await create.evaluate((button) =>
+    window.scrollBy(0, button.getBoundingClientRect().bottom - window.innerHeight),
+  );
+  await createThen(page, 'untick');
+  const callout = page.getByRole('group', { name: COPY.retry, exact: true });
+  await expect(callout).toBeInViewport({ ratio: 1, ...RENDERED });
+  await expect(statementBox(page)).toBeFocused();
+  await expect(statementBox(page)).toBeInViewport({ ratio: 1 });
+  await expect(create).toBeInViewport({ ratio: 1 });
+});
+
+test('setup, a failed save while typing the name: a line under it, and a tap on Create still lands', async ({
+  page,
+}) => {
+  await open(page, SETUP_FAILING);
+  await statementBox(page).check();
+  const field = page.getByRole('textbox', { name: COPY.nameLabel });
+  const top = await field.evaluate((el) => {
+    el.scrollIntoView({ block: 'center' });
+    return el.getBoundingClientRect().top;
+  });
+  await createThen(page, 'type');
+  const line = page.getByText(COPY.retryAtName, { exact: true });
+  await expect(line).toBeInViewport({ ratio: 1, ...RENDERED });
+  await expect(field).toBeFocused();
+  expect(await field.evaluate((el) => el.getBoundingClientRect().top)).toBeCloseTo(top, 0);
+  await check(page, 'setup · failed while typing');
+
+  // The tap blurs the field first: a line that left on blur would move Create out from under it.
+  const create = page.getByRole('button', { name: COPY.create });
+  await create.scrollIntoViewIfNeeded();
+  const at = (await create.boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height - 4);
+  await page.mouse.down();
+  await expect(line).toBeVisible();
+  expect((await create.boundingBox())!.y).toBeCloseTo(at.y, 0);
+  await page.mouse.up();
+  // The second save succeeds and leaves the page's screen, or reads "Creating…" until it does.
+  await expect(create).toBeHidden(RENDERED);
+});
+
 test('setup at 200% text: the first view, each refusal, and the retry callout', async ({
   page,
 }) => {
@@ -186,6 +370,13 @@ test('setup at 200% text: the first view, each refusal, and the retry callout', 
   await enlarge();
   await failOnce(page);
   await check(page, 'setup · 200% · retry');
+
+  await open(page, SETUP_FAILING);
+  await enlarge();
+  await statementBox(page).check();
+  await createThen(page, 'type');
+  await expect(page.getByText(COPY.retryAtName, { exact: true })).toBeVisible(RENDERED);
+  await check(page, 'setup · 200% · failed while typing');
 });
 
 // ── The starter (§ O-8) ──────────────────────────────────────────────────────────────────────────
@@ -200,13 +391,14 @@ const STARTER_EXISTED: PreviewSelection = { ...STARTER_FIRST, fixture: 'starter-
 const STARTER_FULL: PreviewSelection = { ...STARTER_FIRST, fixture: 'starter-limit-reached' };
 const STARTER_FAILING: PreviewSelection = { ...STARTER_FIRST, failNext: true };
 
-/** Hydrated once the button reads ready; the `<h1>` is the starter's name, which is the fixture's. */
+/** As `open`, for the starter; the `<h1>` is the starter's name, which is the fixture's. */
 async function openStarter(page: Page, selection: PreviewSelection) {
   await page.goto(previewHref(selection));
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible(RENDERED);
   await expect(
     page.getByRole('button', { name: ONBOARDING_COPY.makeCopy, exact: true }),
   ).toBeVisible(RENDERED);
+  await expectHydrated(page);
 }
 
 const copyTap = (page: Page) =>

@@ -7,7 +7,7 @@
 > PR, on its own branch `db/beta1-g1b-7<letter>-<slug>`. Builder: lane A, the migration queue, under
 > the contract owner ([beta-1.md → Every builder](../milestones/beta-1.md#every-builder-its-files-and-its-guides)).
 > Mutations: `1015`–`1029`, assigned for these five letters (chunk 1's `772`–`777` and `783`–`788`
-> stay its own); (a) appends the block to the `migrations` entry in
+> stay its own); the five letters use 14 of the 15. (a) appends the block to the `migrations` entry in
 > `packages/shared/src/program/fixtures/lanes.ts`, marked `// 1015–1029: board, 2026-12-23`. (a) appends two
 > library-fixture movements and two logged rows to the `every-type-once` day, in the contract's own
 > ordinals. No test athletes.
@@ -58,10 +58,14 @@ left this open until (b) (§ What blocks the freeze, :862; :1327). A nullable `b
   write carries what it showed" (`docs/decisions/0010-api-transports.md:147-153`). The Delta keeps
   these conditions _(correctness CO-6, Codex, and the reads of the decision)_:
   - a fill, a copy and a target never cross a basis change: a number stored under one basis is never
-    offered or stored under another, and L9 compares weights of the same basis only;
+    offered or stored under another, and L9 never compares two weights that state different bases;
   - an amend, and a prescription saved in place, keep an unchanged weight's stamp, NULL included;
-  - the Delta also states two NULL cases (proposed: NULL matches no stated basis, so L9 does not
-    compare them; and a weight on an item whose `load_basis` is NULL is stamped NULL) _(CO-11)_;
+  - the Delta also states the NULL cases _(CO-11)_. ⚠️ _Changed 2026-12-24, see § Amendment
+    2026-12-24. This read: "proposed: NULL matches no stated basis, so L9 does not compare them; and a
+    weight on an item whose `load_basis` is NULL is stamped NULL"._ Spec § Delta 11 settles it. A
+    number that states no basis never fills an each-hand or each-side column, and does fill a `total`
+    one, still stating none (decision 3). When either side of a comparison states no basis, either of
+    L9's two predicates fires the note (decision 6);
   - an `added` weight states a basis only where its kind has one (a worn pair is one `total`, spec
     :1817); `held` or no label states none _(CO-7)_;
   - chunk 9 proves it with a regression case: a basis correction, then an empty ✓ whose source was
@@ -149,6 +153,48 @@ rest) pin no column, so they belong to the shapes bar.
 **D7 — K2's "at most two mass values per set" is chunk 9's writer proof, not a schema letter.** The
 unique index is per slot (`schema.ts:825`), so the cap is the app's (K2 says so); its `db:verify`
 assertion needs the writer that could break it.
+
+**D8 — Remove and its Undo are two columns on `entry_set_quantities`, in (b)** _(added 2026-12-24,
+from spec § Delta 11, decisions 7, 8 and 10)_. ⋯ More weight lets a person take an added weight off a
+day's sets and put it back. The removed rows are the snapshot: each is soft-deleted with its number,
+kind, basis, origin and mark still on it, so no snapshot table is needed. Two facts are missing from
+such a row, and each gets a nullable column with no default:
+
+- **`removed_by_client_id uuid`**: the `clientId` of the Remove that hid the row. A retried Remove finds
+  it and writes nothing. Undo keeps it on the restored rows, so a Remove retried after its Undo is
+  still recognised, if the lookup reads the rows named next; only a later Remove replaces it.
+  - 🔴 **The lookup must read hidden sets too** _(DB-20)_. The ✓ that brings back an un-ticked or cleared row hides
+    its old set and inserts a new one (`log-row.ts:522-525`, `:604-607`), and the new quantity rows
+    carry neither of these columns (`session-rows.ts:122-133`). The stamped rows stay under the hidden
+    set, their own `deleted_at` still telling "removed" from "restored". So chunk 9's lookup for a
+    Remove's id, and its withdrawal of `undo_open`, read **every quantity row under the item's entries
+    that day, whatever the set's or the entry's `deleted_at`**. They are the exception to the table's
+    rule that a reader joins through a live set (`schema.ts:779-781`). Otherwise a late copy of Remove
+    takes a restored weight off again, and an Undo stays open after the ✓ that should withdraw it.
+  - **It is not the row's own identity**, which stays `client_id`, so AGENTS.md's "`client_id` is UNIQUE"
+    does not apply (`workout_moves.cleared_by_client_id` is the precedent, `schema.ts:2019`). One Remove
+    stamps one row per set, so a unique index would refuse any Remove of two sets.
+  - **It has a partial index**, `WHERE removed_by_client_id IS NOT NULL`, as the Delta asks: empty until
+    chunk 9, and small after it.
+  - **It authorizes nothing.** A device mints the id, so chunk 9's writers look for it among the rows of
+    the item they have already resolved in the household's scope, never by the id alone.
+- **`undo_open boolean`, TRUE or NULL**, with `CHECK (undo_open)`, exactly as `no_copy` has: TRUE while
+  Undo is still offered, set back to NULL by Undo and by the next write that stores something on the item.
+- **An open Undo sits only on a removed row** _(DB-21; the contract owner's yes, 2026-12-24)_:
+  `CHECK (undo_open IS NULL OR (removed_by_client_id IS NOT NULL AND deleted_at IS NOT NULL))`. It
+  refuses no state that § Delta 11's decisions 7 and 8 allow, and in (b) it joins a scan already paid
+  for. So Undo clears `deleted_at` and `undo_open` in one UPDATE. It doesn't replace `CHECK (undo_open)`,
+  since a FALSE on a removed row passes it. Whether Undo was withdrawn when it should be stays with
+  chunk 9's writers, each with a `db:verify` proof.
+- **The slot index also guards Undo** _(DB-22)_: `uq_entry_set_quantities_set_slot` (`schema.ts:825`) refuses a
+  restore into a slot a live weight already holds. That can happen only if a writer stored without
+  withdrawing Undo. Chunk 9's Undo maps that index to `item_changed`, never a throw.
+- **What chunk 9 proves for these columns:** Remove, Undo, un-tick, ✓, then the first Remove again, which
+  writes nothing; Remove on a live and an un-ticked set, ✓ the un-ticked one, then Undo, which answers
+  `item_changed`; the occupied slot above; and a removed weight under a live set absent from the export
+  and the day read, with a mutation that drops each filter _(PR-25)_.
+- **Not on `prescription_quantities`:** only a weight added on the day can be removed; a built-in or
+  prescribed column is refused.
 
 ## The shapes bar (sized here, built by the contract owner)
 
@@ -287,7 +333,7 @@ TRACKING_TYPES)` (:206) now covers nine, both ways; an insert of each new type i
   Each owner's guide (`program-contract.md`, `program-builder.md`, `day-page.md`) is touched only if
   `guides:check` asks.
 
-### (b) `beta1_g1b_7b_weight_kind_basis` — `load` and `added` slots, `kind` and `basis` (K2, D1, D3)
+### (b) `beta1_g1b_7b_weight_kind_basis` — `load` and `added` slots, `kind` and `basis`, Remove's two columns (K2, D1, D3, D8)
 
 ```sql
 -- Lock order: prescription_quantities, then entry_set_quantities. The ✓ reads the prescription's
@@ -305,12 +351,27 @@ ALTER TABLE prescription_quantities
   ADD CONSTRAINT prescription_quantities_kind_mass_check CHECK (kind IS NULL OR dimension = 'mass'),
   ADD CONSTRAINT prescription_quantities_basis_check CHECK (basis IN ('total','each_hand','each_side')),
   ADD CONSTRAINT prescription_quantities_basis_mass_check CHECK (basis IS NULL OR dimension = 'mass');
--- …and the same two statements, with the same reason and ignore, on entry_set_quantities.
+-- …and the same two statements, with the same reason and ignore, on entry_set_quantities, whose
+-- ADD COLUMN and ADD CONSTRAINT also carry D8's:
+--   ADD COLUMN removed_by_client_id uuid, ADD COLUMN undo_open boolean
+--   ADD CONSTRAINT entry_set_quantities_undo_open_check CHECK (undo_open)
+--   ADD CONSTRAINT entry_set_quantities_undo_open_removed_check CHECK (undo_open IS NULL
+--     OR (removed_by_client_id IS NOT NULL AND deleted_at IS NOT NULL))
+-- CONCURRENTLY cannot run inside drizzle's one transaction. The table is already locked above, and the
+-- column is NULL on every row, so this is one more short scan that indexes nothing. M13 must read under
+-- 100,000 rows here; at or above that, stop and plan the build again.
+-- squawk-ignore require-concurrent-index-creation
+CREATE INDEX idx_entry_set_quantities_removed_by ON entry_set_quantities (removed_by_client_id)
+  WHERE removed_by_client_id IS NOT NULL;
 ```
 
 - **Nullable, no default.** Every existing row, and every insert from G1a's writers, stores NULL,
   which passes each CHECK. Each CHECK scans a column that is NULL on every row (M13's sizes), under the
   lock, so no NOT VALID step is needed (precedent `0033`'s columns on the same tables, `:43-52`).
+- **D8's columns add one scan** of `entry_set_quantities`, the index build; its two CHECKs join the scan
+  `kind` and `basis` already cost. The locks, their order and the `42703` window stay as they are: the
+  window's inserts already fail on `kind`. **Seen applied:** M10 also reads the two columns, both
+  CHECKs, and the index's definition from `pg_indexes`.
 - **The slots need no DDL.** `load` and `added` are appended to `QUANTITY_SLOT_CODES`
   (`packages/shared/src/quantity-slots.ts:26`), at the end (array order ranks fields, `workout.ts:103`),
   with `mass` only in `QUANTITY_SLOT_DIMENSIONS_BY_CODE` (:55) and labels in `QUANTITY_SLOT_LABELS`
@@ -322,7 +383,7 @@ ALTER TABLE prescription_quantities
 - **Inert until chunk 9:** both writers' pairing checks refuse a slot that is not the type's
   (the request guard `packages/shared/src/program/pieces.ts:497-498` and
   `writers/program/save-workout.ts:59-65`), so no request can store `load`, `added`, `kind` or
-  `basis` yet.
+  `basis` yet. No writer names D8's two columns, and no Remove or Undo action exists.
 - **A1 (M11) before (b) opens.** No app writer writes `vest`, `ankle` or `wrist` (only `verify.ts`
   fixtures do), so the counts are expected to be 0. K2 leaves the old slots as they are, and a mapping
   could not run before (b) anyway (it needs the `added` slot and `kind`; _DB-4, CO-8_). So a nonzero
@@ -332,15 +393,25 @@ ALTER TABLE prescription_quantities
   merge checklist adds "no household or athlete erasure runs during the apply".
 - **Schema:** the two columns on both tables, each CHECK's literals mirroring `WEIGHT_KINDS` (new) and
   `LOAD_BASES` (`packages/shared/src/quantity-slots.ts`, with zod enums and types; `LOAD_BASES`' array
-  and type are already there, D6's amendment).
+  and type are already there, D6's amendment). D8's two on `entry_set_quantities` only, `undo_open`
+  typed `$type<true>()` as `no_copy` is (`schema.ts:803`), and the partial index.
 - **Proofs:** `columnsOf` for the four columns; `assertCheckCoversConst` for the four member CHECKs
   against their consts; `expectRejectedBy` for an unknown kind, an unknown basis, and a `kind` and a
   `basis` on a `length` quantity, on each table; an insert that omits both stores NULL; the two new
-  `quantity_slots` rows exist with `mass` only.
+  `quantity_slots` rows exist with `mass` only. For D8: `columnCatalogShape` for both columns
+  (nullable, no default); on a hidden row with an id, `undo_open` FALSE is refused by
+  `entry_set_quantities_undo_open_check` (the only CHECK it breaks), and TRUE and NULL are accepted; TRUE
+  is refused by `entry_set_quantities_undo_open_removed_check` on a live row with an id, and on a hidden row
+  without one; two sets' rows
+  accept the same `removed_by_client_id`, run under `orFail` (`verify/harness.ts:379`) and before the
+  index read, so the UNIQUE mutation fails on a named property _(DB-23)_; the index's definition read from `pg_indexes`, its predicate
+  included; and `prescription_quantities` has neither column.
 - **Mutations** (migration SQL or the const, never `schema.ts` alone): one drops a member from
   `entry_set_quantities_kind_check` (parity red); one drops `prescription_quantities_basis_mass_check`
   (a basis on a length is accepted); one gives `added` a `length` dimension in the const (the slot
-  proof goes red).
+  proof goes red); one drops `entry_set_quantities_undo_open_check` (a FALSE is stored); one drops
+  `entry_set_quantities_undo_open_removed_check` (an open Undo on a live row is stored); one makes D8's
+  index UNIQUE (the second set's row is refused).
 
 ### (c) `beta1_g1b_7c_load_class_basis` — `movements.load_class` and `movements.load_basis` (K3)
 
@@ -447,20 +518,44 @@ personal. A column no writer stores yet is registered as chunk 1 registered its 
 lines as the privacy lens rules them, and the erasure lane, which owns `docs/privacy/`, reads them
 without blocking. (a) owes none:
 
-| Letter | Columns                                 | Proposed §1a reading (the privacy lens rules)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| ------ | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| (b)    | `kind`, `basis` on both quantity tables | Part of the logged or prescribed weight: how a load was carried. Same row as the quantity's value, erased with it. Trigger 3: the first writer adds both to the export (D1)                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| (c)    | `movements.load_class`, `load_basis`    | On a household's own item, part of what the household wrote about it (low sensitivity). Catalog rows are not household data                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| (d)    | `households.weigh_ins_mode`             | Whether the group logs weigh-ins around practice and at bedtime. In a group with one 13–17 athlete it is about that athlete, and it stays on the household after that athlete's erasure. A §2 row and the dark test, as `households.synthetic` has (`data-inventory.md:1034`, `:842`). Trigger 3 names chunk 9's settings PR as the owner of two questions: whether erasing an athlete resets it, and whether the export carries it (§6) _(PR-8)_                                                                                                                                                                  |
-| (d)    | `entries.context`, three new values     | Already a §1a column, so O4 does not see the change. Several weigh-ins a day around practice and sleep make a 13–17's within-day change derivable, which the notice does not say today (`docs/privacy/notice.md:55`, `:168-174`). Trigger 3 names what chunk 9 owes before a second context is stored: the notice, and `context` in the bodyweight export, which writes it empty today (`packages/shared/src/csv/bodyweight.ts:40`), so a day's several weigh-ins never export as rows nobody can tell apart; §6 updated with it. `V1-32`'s youth-safety item (`docs/plan.md:3552-3555`) is the row _(PR-3, PR-7)_ |
+| Letter | Columns                                     | Proposed §1a reading (the privacy lens rules)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------ | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| (b)    | `kind`, `basis` on both quantity tables     | Part of the logged or prescribed weight: how a load was carried. Same row as the quantity's value, erased with it. Trigger 3: the first writer adds both to the export (D1)                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| (b)    | `entry_set_quantities.removed_by_client_id` | Personal. The id a device mints for one Remove, stamped on every row that Remove hid. App-minted ids are UUIDv7 (the version is not checked), so it holds the device's clock at the tap: with the rows' `deleted_at`, one clock-offset sample per Remove, the weak device link `entries.client_id` has. It records no member. It stays on the weight after Undo, with no end but a later Remove or an erasure, so a live weight shows it was once removed. Matched only among an item's rows already resolved in the household's scope. §1a, §2, §6, trigger 3                                                     |
+| (b)    | `entry_set_quantities.undo_open`            | Personal by position; no value and no new category. TRUE from a Remove until Undo or the next write that stores something on the item; never FALSE. TRUE says a weight was removed and nothing was stored on that exercise since, and it stays TRUE after the day closes, when Undo is no longer accepted, until the row is erased. §1a, §2, §6, trigger 3                                                                                                                                                                                                                                                         |
+| (c)    | `movements.load_class`, `load_basis`        | On a household's own item, part of what the household wrote about it (low sensitivity). Catalog rows are not household data                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| (d)    | `households.weigh_ins_mode`                 | Whether the group logs weigh-ins around practice and at bedtime. In a group with one 13–17 athlete it is about that athlete, and it stays on the household after that athlete's erasure. A §2 row and the dark test, as `households.synthetic` has (`data-inventory.md:1048`, `:856`). Trigger 3 names chunk 9's settings PR as the owner of two questions: whether erasing an athlete resets it, and whether the export carries it (§6) _(PR-8)_                                                                                                                                                                  |
+| (d)    | `entries.context`, three new values         | Already a §1a column, so O4 does not see the change. Several weigh-ins a day around practice and sleep make a 13–17's within-day change derivable, which the notice does not say today (`docs/privacy/notice.md:55`, `:168-174`). Trigger 3 names what chunk 9 owes before a second context is stored: the notice, and `context` in the bodyweight export, which writes it empty today (`packages/shared/src/csv/bodyweight.ts:40`), so a day's several weigh-ins never export as rows nobody can tell apart; §6 updated with it. `V1-32`'s youth-safety item (`docs/plan.md:3552-3555`) is the row _(PR-3, PR-7)_ |
 
+- **Remove's two columns, what the first writer owes** _(D8; spec § Delta 11, decision 7 and
+  "Cross-lane impact"; PR-20 to PR-25)_. (b) writes the inventory lines above itself, though the Delta
+  lists them with the first writer: O4's test fails as soon as a new column is in `schema.ts` without
+  its §1a line. Trigger 3 names the rest for chunk 9's Remove PR:
+  - **the export:** neither column is in it, and a removed weight isn't either: both reads already skip a
+    hidden quantity (`queries/export-month.ts:144`, `queries/live-sets.ts:109`). (b)'s §6 line says so;
+  - **the full copy** a person can ask for has both columns and the removed rows, and once Undo is gone it
+    is their only way back. It is made by hand, so the Remove PR adds "a removed weight, hidden under a
+    live set" to the runbook's step 1 (`docs/runbooks.md:2241-2243`);
+  - **§4, who sees it:** a removed weight's numbers go back to a page (Undo, its refusal, a replay);
+    whether the id is returned to a device or logged; that no member is recorded; and Remove and the kind
+    change as two new setters of `entries.amended`;
+  - **the notice, §5 and §8:** Remove is a new writer of a hidden row, at a new grain, and one more way a
+    number is hidden and still kept, until the athlete or the group is erased (ADR 0008). Its id is one
+    more that a device mints, and it stays on a restored weight;
+  - **`PRIV-3`'s later purge of hidden rows** must name a removed weight whose set is still live, since a
+    purge that starts from hidden entries would never reach it. A trigger 3 line is deleted once met, so
+    the Remove PR also writes this in inventory §5 and §8 and in `PRIV-3` item 2 of
+    [plan.md](../plan.md).
 - **Nothing new leaves the app.** No export reads a new column in this chunk, and no new column
   holds a value before chunk 9. A failed insert in a `42703` window reaches Sentry without values
   (`apps/web/lib/sentry-scrub.ts:26-31`, `:107`). Chunk 9's first writer of `kind` or `basis` carries
   both into the export (D1).
 - **L17** holds by vacuity: no weigh-in words are added here. The new contexts' labels go to the copy
   deck under L17's test in chunk 9, never into `packages/shared/src/bodyweight.ts` _(PR-6)_.
-- **Erasure:** no new table. Every new column sits on a row the erasure graph already deletes.
+- **Erasure:** no new table. Every new column sits on a row the erasure graph already deletes. That
+  holds for a removed weight too: the graph's predicate reaches a quantity through its set and does not
+  look at `deleted_at`, for a household (`graph.ts:347-349`) or for one athlete (`:108-112`). D8's columns are no foreign key, so the graph's order and
+  the pre-flights do not change.
 
 ## Maintainer steps (routed through the board)
 
@@ -472,7 +567,7 @@ row counts, which in a public repo describe one family's logging.
 
 | Id  | When                                          | What                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | --- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| M10 | After every apply                             | Chunk 1's catalog read, for the letter's column or constraint (`information_schema.columns`, `pg_constraint` with `convalidated`)                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| M10 | After every apply                             | Chunk 1's catalog read, for the letter's column or constraint (`information_schema.columns`, `pg_constraint` with `convalidated`, and `pg_indexes` for (b))                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | M11 | Before (b) opens (assumption A1)              | `SELECT 'entry_set_quantities' AS t, slot, count(*) AS all_rows, count(*) FILTER (WHERE deleted_at IS NULL) AS live FROM entry_set_quantities WHERE slot IN ('vest','ankle','wrist') GROUP BY slot UNION ALL SELECT 'prescription_quantities', slot, count(*), count(*) FILTER (WHERE deleted_at IS NULL) FROM prescription_quantities WHERE slot IN ('vest','ankle','wrist') GROUP BY slot;` Expected: no rows. Then the hazard itself: `SELECT count(*) FROM (SELECT entry_set_id FROM entry_set_quantities WHERE slot IN ('vest','ankle','wrist') AND deleted_at IS NULL GROUP BY entry_set_id HAVING count(*) > 1) s;` and the same on `prescription_quantities` grouped by `prescription_id`. Expected: 0 and 0 _(CO-12)_ |
 | M12 | Before (d) opens, and before (e) merges       | `SELECT count(*) FROM entries WHERE metric_key = 'bodyweight' AND context IS NOT NULL AND context NOT IN ('morning','pre-practice','post-practice','bedtime');` Expected: 0                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | M13 | Before (a) opens; re-run before (b), (c), (d) | `SELECT (SELECT count(*) FROM movements) AS movements, (SELECT count(*) FROM entry_set_quantities) AS quantities, (SELECT count(*) FROM prescription_quantities) AS prescribed, (SELECT count(*) FROM entries) AS entries, (SELECT count(*) FROM households) AS households;` The lock estimates above rest on these                                                                                                                                                                                                                                                                                                                                                                                                            |
@@ -495,15 +590,16 @@ No restore branch is owed: no letter rewrites or backfills a row.
 
 ## Risks / rollback
 
-| Risk                                                              | Mitigation                                                                                            |
-| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
-| The new types are offered before a screen can log them            | D2's offered list; the picker test pins seven                                                         |
-| The build serves before its migration applies (`42703`)           | The promotion gate on (b), (c), (d); M10 confirms; Vercel rollback and re-dispatch if the apply fails |
-| (b) deadlocks against a ✓                                         | Lock order matches the ✓'s read-then-write order, cited from the writer in (b)'s header               |
-| A `vest`/`ankle`/`wrist` row reads as a second `added` later      | M11 before (b); a nonzero count is a chunk 9 reader rule                                              |
-| A catalog basis correction rewrites the meaning of logged weights | D1's per-row stamp                                                                                    |
-| (e) fails on a stray context and blocks the queue                 | M12 before (d) and again before (e); a correction is the retryable case                               |
-| Lock waits on hot tables                                          | `2s` lock timeouts, outside logging hours                                                             |
+| Risk                                                                   | Mitigation                                                                                            |
+| ---------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| The new types are offered before a screen can log them                 | D2's offered list; the picker test pins seven                                                         |
+| The build serves before its migration applies (`42703`)                | The promotion gate on (b), (c), (d); M10 confirms; Vercel rollback and re-dispatch if the apply fails |
+| (b) deadlocks against a ✓                                              | Lock order matches the ✓'s read-then-write order, cited from the writer in (b)'s header               |
+| A `vest`/`ankle`/`wrist` row reads as a second `added` later           | M11 before (b); a nonzero count is a chunk 9 reader rule                                              |
+| A catalog basis correction rewrites the meaning of logged weights      | D1's per-row stamp                                                                                    |
+| (e) fails on a stray context and blocks the queue                      | M12 before (d) and again before (e); a correction is the retryable case                               |
+| A device's id for one Remove is used to reach another household's rows | D8: chunk 9 looks for it only among rows already resolved in scope, with a wrong-household test       |
+| Lock waits on hot tables                                               | `2s` lock timeouts, outside logging hours                                                             |
 
 **Rollback:** every letter is expand-only. (a)–(d) are undone by omission (nothing reads the new
 columns or members until chunk 9); a forward migration can drop a column or re-narrow a CHECK while no
@@ -515,7 +611,8 @@ row uses it. (e) is undone by a forward migration dropping the CHECK.
 - **The load-class map, C1's test, the retype and C3's append-only exception** (chunk 8).
 - **The shapes bar's PRs** (sized above; the contract owner's).
 - **The export's own change** for `kind` and `basis` (chunk 9's first PR that stores one, D1).
-- **The writer rule for `basis`** (G1b's Delta, D1).
+- **The writer rule for `basis`** (spec § Delta 11, D1).
+- **Remove, Undo and the write that withdraws Undo** (spec § Delta 11, decisions 7, 8 and 10; chunk 9).
 - **A dated CHECK that every new mass row carries a basis**, the way chunk 1 (j) does for origins
   (chunk 9 may plan one, once its writers are live).
 
@@ -576,6 +673,35 @@ Tech-debt: filed 0 · folded 4 · repeated 0.
   CO-1's and CO-10's fixes are reached by adding cases, not by moving a list twice.
 - The audit was repeated on `main`: the second pinned `save-workout.test.ts` is in
   `packages/shared`, and three more pinned lists joined the table.
+
+### Amendment 2026-12-24: Remove's two columns join (b)
+
+Spec § Delta 11 (#1222) adds `removed_by_client_id` and `undo_open` to migration
+(b), and settles D1's NULL cases. This edit adds D8, its SQL, proofs, three mutations, its privacy lines
+and a risk. The other letters are unchanged.
+
+| Superseded passage                                                   | Now                                                                             |
+| -------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| D1: "NULL matches no stated basis, so L9 does not compare them"      | § Delta 11, decision 6: when either side states none, either predicate can fire |
+| D1: "a weight on an item whose `load_basis` is NULL is stamped NULL" | § Delta 11, decisions 1 to 3: the basis is the one shown with the number        |
+
+_Roadmap alignment (2026-12-24): advances `BETA1-G1` chunk 7 and gates chunk 9's Remove and Undo.
+`ID-1`'s six items hold as in the table below: neither column names a login, a profile or a household.
+Checked against `ID-1` and the `BETA1-G1` row in plan.md._
+
+**Round 1 (at `95140ad05`): db-safety and privacy on Fable, on this edit only.** Counts: db-safety
+P0 0 · P1 1 · P2 6; privacy P0 0 · P1 0 · P2 7. Checked against `main` at `2557a7919`.
+
+| Finding                                                                                                                                     | Raised by      | Verdict  | Where it is fixed                                         |
+| ------------------------------------------------------------------------------------------------------------------------------------------- | -------------- | -------- | --------------------------------------------------------- |
+| The ✓ that revives a row leaves the stamped rows under a hidden set, so a lookup through live sets misses the id and leaves Undo open       | DB-20          | holds P1 | D8: which rows the lookup and the withdrawal read; proofs |
+| A cross-column CHECK on `undo_open` is free only in (b)                                                                                     | DB-21          | holds P2 | D8, § (b): added, on the contract owner's yes             |
+| The slot index on restore; the UNIQUE mutation's proof; merge order; M10's index read; the index's size limit                               | DB-22 to DB-26 | holds P2 | D8, § (b), M10, above                                     |
+| The two inventory readings; the full copy's runbook step; §4, §5 and §8; the purge's lasting home; the export proof; the athlete-grain cite | PR-20 to PR-26 | holds P2 | § Privacy, D8                                             |
+
+**Re-check of DB-20's fix (at `ef3dcd371`, the same lens): closed.** P0 0 · P1 0 · P2 0.
+
+Tech-debt: filed 0 · folded 13 · repeated 0.
 
 ### `ID-1`'s six keep-open items
 

@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/hidden-entries.ts b/packages/db/src/queries/hidden-entries.ts
+index 3e1ec0282..b41d2df80 100644
+--- a/packages/db/src/queries/hidden-entries.ts
++++ b/packages/db/src/queries/hidden-entries.ts
+@@ -75,7 +75,7 @@ export async function hiddenEntriesForDay(
+     // known data fault), and that household's current name must never reach this one (mutation 1049).
+     .leftJoin(
+       schema.movements,
+-      and(eq(schema.entries.movementId, schema.movements.id), movementInHousehold(args.scope)),
++      eq(schema.entries.movementId, schema.movements.id),
+     )
+     .where(and(ownedOnDay(args), isNotNull(schema.entries.deletedAt)))
+     .orderBy(desc(schema.entries.deletedAt), schema.entries.createdAt);

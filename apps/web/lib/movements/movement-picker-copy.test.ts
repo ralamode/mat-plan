@@ -68,17 +68,8 @@ describe('the permanence warning', () => {
     expect(hint).toContain("can't be deleted");
   });
 
-  it('🔴 does NOT promise a rename — MOV-1 is what makes that true, and edits this string', () => {
-    // Telling someone a recovery exists when it does not is worse than saying nothing. This holds
-    // the line until C4r, and is the assertion MOV-1 has to change deliberately.
-    for (const text of [COPY.asTypedHint('x'), COPY.cardCreatedHint]) {
-      expect(text.toLowerCase()).not.toContain('rename');
-      expect(text.toLowerCase()).not.toContain('later');
-    }
-  });
-
-  it('the card hint also says it cannot be deleted', () => {
-    expect(COPY.cardCreatedHint).toContain("can't be deleted");
+  it('says where to rename it, the page MOV-1 built', () => {
+    expect(COPY.asTypedHint('x')).toContain('rename it in Group settings');
   });
 });
 

@@ -178,14 +178,17 @@ export function workoutKeyOf(workout: DayWorkout, index: number): string {
   return workout.workoutPublicId ?? `purged:${index}:${workout.name}`;
 }
 
-/** An item's identity in its workout: the prescription, or the item once that was removed. */
-export function itemKeyOf(item: DayItem): string {
-  return item.prescriptionPublicId ?? `item:${item.itemPublicId}`;
+/**
+ * A card's identity on the screen: its workout, and its item's key there. The key is the
+ * prescription's id, or, once that was removed, the one `useItemsShownThisVisit` gives the item.
+ */
+export function cardKeyOf(workoutKey: string, itemKey: string): string {
+  return `${workoutKey}/${itemKey}`;
 }
 
-/** A row's identity on the screen: workout, prescription (or item), set. */
-export function rowKeyOf(workoutKey: string, item: DayItem, row: Pick<DayRow, 'set'>): string {
-  return `${workoutKey}/${itemKeyOf(item)}/${row.set}`;
+/** A row's identity on the screen: its card, then its set. */
+export function rowKeyOf(cardKey: string, row: Pick<DayRow, 'set'>): string {
+  return `${cardKey}/${row.set}`;
 }
 
 /** Whether a row key belongs to a workout: the one place that reads the key's format back. */
@@ -215,7 +218,7 @@ type KeptTap = { want: 'logged' | 'unlogged' };
 
 export function useRow(
   workout: DayWorkout,
-  workoutKey: string,
+  cardKey: string,
   item: DayItem,
   row: DayRow,
   onShown?: ShownReport,
@@ -227,7 +230,7 @@ export function useRow(
   copy: RowCopy | null = null,
 ) {
   const day = useDay();
-  const rowKey = rowKeyOf(workoutKey, item, row);
+  const rowKey = rowKeyOf(cardKey, row);
 
   /**
    * The fields. A set the read lists as `unticked` opens holding its numbers (Beta 1 L5 across a

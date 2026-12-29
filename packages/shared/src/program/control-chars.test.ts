@@ -15,7 +15,12 @@ import {
   saveWorkoutSchema,
   weekDraftSchema,
 } from './program-shapes';
-import { addExtraSchema, setupHouseholdSchema } from './writes';
+import {
+  addExtraSchema,
+  movementRenameSchema,
+  renameHouseholdSchema,
+  setupHouseholdSchema,
+} from './writes';
 
 /**
  * Every text a person types into the program builder, with a control character inside it.
@@ -45,6 +50,20 @@ const typed: Array<[string, (text: string) => boolean]> = [
   [
     'a new item name',
     (t) => newItemSchema.safeParse({ name: t, trackingType: TRACKING_TYPE.check }).success,
+  ],
+  [
+    'an item’s new name, on rename',
+    (t) =>
+      movementRenameSchema.safeParse({ movementPublicId: anyId, name: t, seenName: 'Feet flat' })
+        .success,
+  ],
+  [
+    'a group’s new name, on rename',
+    (t) => renameHouseholdSchema.safeParse({ name: t, seenName: 'Feet flat' }).success,
+  ],
+  [
+    'the group name a rename saw',
+    (t) => renameHouseholdSchema.safeParse({ name: 'Feet flat', seenName: t }).success,
   ],
   ['a workout name', (t) => saveWorkoutSchema.safeParse({ ...heavyADraft, name: t }).success],
   [
@@ -131,6 +150,10 @@ const HELD = new Set([
   // What the editor LOADS: its texts are `saveWorkoutSchema`'s, which the table holds.
   'workoutDraftSchema',
   'setupHouseholdSchema',
+  // Its `name`; its `seenName` is not typed (the last block below).
+  'movementRenameSchema',
+  // Both names: a group's `seenName` is held to the name rule, so it is in the table like any text.
+  'renameHouseholdSchema',
 ]);
 const takesText = (schema: z.ZodType) => inputHas(schema, isFreeText);
 
@@ -153,7 +176,7 @@ describe('every registered input that takes text is in this table', () => {
   });
 });
 
-describe('the one string in a write schema that is NOT typed', () => {
+describe('the strings in a write schema that are NOT typed', () => {
   /**
    * `items[].itemName` rides along in a saved draft so the editor can show the card, and is a LABEL
    * read from the catalog (`movementLabelSchema`): an old name may hold a comma or a tab, so it is
@@ -166,5 +189,17 @@ describe('the one string in a write schema that is NOT typed', () => {
       saveWorkoutSchema.safeParse({ ...heavyADraft, items: [{ ...item, itemName }] }).success;
     expect(withName('Push-ups, strict')).toBe(true);
     expect(withName(NUL)).toBe(true);
+  });
+
+  /**
+   * A rename's `seenName` is the stored name the form was shown, sent back. An older row may hold a
+   * character today's rule refuses, and refusing it here would stop the rename that fixes it. It is
+   * safe because the writer only compares it with the stored name in memory: it reaches no query.
+   */
+  it('the name a rename saw accepts what an older row may hold, by design', () => {
+    const saw = (seenName: string) =>
+      movementRenameSchema.safeParse({ movementPublicId: anyId, name: 'Feet flat', seenName })
+        .success;
+    expect(saw(NUL)).toBe(true);
   });
 });

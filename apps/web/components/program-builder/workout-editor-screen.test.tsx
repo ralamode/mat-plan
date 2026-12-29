@@ -6,12 +6,15 @@ import {
   unitsForTrackingType,
   WORKOUT_NAME_MAX,
   type ProgramActions,
+  QUANTITY_SLOT,
+  SURE_GRACE_MS,
   TRACKING_TYPE_FIELDS,
   TRACKING_TYPES,
   type TrackingType,
   type WorkoutDraft,
 } from '@mat-plan/shared';
 import { heavyADraft, newWorkoutEmpty, programsList } from '@mat-plan/shared/program/fixtures';
+import { SAVE_WORKOUT_RESULTS } from '@mat-plan/shared/program/fixtures/pending';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -29,8 +32,12 @@ import {
   BUILDER_COPY,
   droppedText,
   EDITOR_COPY,
+  ITEM_PICKER_COPY,
   EDITOR_ERRORS,
+  FAR_WEIGHT_COPY,
   fieldsToFixText,
+  forItemLabel,
+  keepWeightText,
   linkLabel,
   moveLabel,
   quantityLabel,
@@ -38,12 +45,13 @@ import {
   saveRefusal,
   undoneText,
   usedByText,
+  weightsToCheckText,
   workoutSavedText,
 } from './builder-text';
 import { unitFieldId } from './editor-draft';
 import { programPath } from '@/lib/program-routes';
 import { tapClock } from './test-taps';
-import { WorkoutEditorScreen } from './workout-editor-screen';
+import { WEIGHTS_LINE_ID, WorkoutEditorScreen } from './workout-editor-screen';
 
 afterEach(cleanup);
 beforeEach(() => {
@@ -169,11 +177,12 @@ describe('WorkoutEditorScreen (FAM-1 8)', () => {
     ]);
   });
 
-  it('Save sends the draft as loaded and opens the program page', async () => {
+  it('Save sends the draft as loaded, with an empty kept list, and opens the program page', async () => {
     const all = editor();
     save();
     await waitFor(() => expect(replace).toHaveBeenCalledWith(BACK));
-    expect(all.saveWorkout).toHaveBeenCalledWith(heavyADraft);
+    // The list is always sent, `[]` on the first Save: a save without it is not checked (P8, R19).
+    expect(vi.mocked(all.saveWorkout).mock.calls).toEqual([[{ ...heavyADraft, keptWeights: [] }]]);
   });
 
   it('🔴 a Save leaves the program page its message, once, for that program only (focus after Save)', async () => {
@@ -409,6 +418,22 @@ describe('WorkoutEditorScreen (FAM-1 8)', () => {
     expect(document.activeElement).toBe(screen.getByRole('button', { name: BUILDER_COPY.cancel }));
   });
 
+  it('a held Escape that closed the picker does not answer the discard question; a new one does', () => {
+    editor();
+    fireEvent.change(screen.getByLabelText(EDITOR_COPY.workoutName), {
+      target: { value: 'Heavy B' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: BUILDER_COPY.cancel }));
+    // Where the picker leaves focus when Escape closes it.
+    const add = screen.getByRole('button', { name: ITEM_PICKER_COPY.open });
+    add.focus();
+    fireEvent.keyDown(add, { key: 'Escape', repeat: true });
+    expect(screen.getByRole('group', { name: EDITOR_COPY.discardQuestion })).toBeTruthy();
+    expect(document.activeElement).toBe(add);
+    fireEvent.keyDown(add, { key: 'Escape' });
+    expect(screen.queryByText(EDITOR_COPY.discardQuestion)).toBeNull();
+  });
+
   it('Discard reads in body-contrast red on an outline, not the destructive fill', () => {
     editor();
     fireEvent.change(screen.getByLabelText(EDITOR_COPY.workoutName), { target: { value: 'B' } });
@@ -534,6 +559,47 @@ describe('WorkoutEditorScreen (FAM-1 8)', () => {
     save();
     await waitFor(() => expect(alerts()).toEqual([saveRefusal(PROGRAM_REFUSAL.invalid)]));
     expect(all.saveWorkout).not.toHaveBeenCalled();
+  });
+
+  // jsdom clicks nothing from a key press: what is checked is that a repeat's default is stopped.
+  // The loops themselves were seen, and seen gone, in Chromium (the PR's table).
+  it('a held Enter acts once on every button that opens, closes or asks', () => {
+    editor();
+    const heldBack = (control: HTMLElement) => {
+      expect(fireEvent.keyDown(control, { key: 'Enter', repeat: true })).toBe(false);
+      expect(fireEvent.keyDown(control, { key: 'Enter' })).toBe(true);
+      expect(fireEvent.keyDown(control, { key: 'Tab', repeat: true })).toBe(true);
+    };
+    heldBack(screen.getByRole('button', { name: ITEM_PICKER_COPY.open }));
+    fireEvent.change(screen.getByLabelText(EDITOR_COPY.workoutName), { target: { value: 'New' } });
+    heldBack(screen.getAllByRole('link')[0]!);
+    const cancel = screen.getByRole('button', { name: BUILDER_COPY.cancel });
+    heldBack(cancel);
+    fireEvent.click(cancel);
+    heldBack(screen.getByRole('button', { name: EDITOR_COPY.keepEditing }));
+  });
+
+  // Chromium submits a form on Enter in a select (seen: one Enter on Unit saved the workout).
+  it('Enter on a card’s Unit never submits, pressed once or held', () => {
+    editor();
+    const unit = screen.getAllByLabelText(EDITOR_COPY.unit)[0]!;
+    expect(unit.tagName).toBe('SELECT');
+    expect(fireEvent.keyDown(unit, { key: 'Enter' })).toBe(false);
+    expect(fireEvent.keyDown(unit, { key: 'Enter', repeat: true })).toBe(false);
+    expect(fireEvent.keyDown(unit, { key: ' ' })).toBe(true);
+    expect(fireEvent.keyDown(unit, { key: 'ArrowDown' })).toBe(true);
+  });
+
+  it('a held Enter on Save leaves the caret in the field it was sent to; a new Enter closes the keyboard', () => {
+    editor();
+    const name = screen.getByLabelText(EDITOR_COPY.workoutName);
+    fireEvent.change(name, { target: { value: '' } });
+    save();
+    expect(document.activeElement).toBe(name);
+    expect(fireEvent.keyDown(name, { key: 'Enter', repeat: true })).toBe(false);
+    expect(document.activeElement).toBe(name);
+    expect(fireEvent.keyDown(name, { key: 'Enter' })).toBe(false);
+    expect(document.activeElement).not.toBe(name);
   });
 
   describe('supersets: link, unlink and the rest (8b)', () => {
@@ -1056,5 +1122,88 @@ describe('a loaded number the card cannot hold', () => {
     const field = screen.getByLabelText(new RegExp(`^${quantityLabel('duration')}`));
     expect(field.getAttribute('aria-describedby')?.split(' ')).toContain(said.id);
     expect(document.getElementById(unitFieldId(plank.prescriptionClientId))).toBeNull();
+  });
+});
+
+describe('the save bar after Fix, while the number is untouched: Save would ask again', () => {
+  const BENCH = 'DB bench press';
+  const GOBLET = 'Goblet squat';
+  const CHECK = SAVE_WORKOUT_RESULTS.checkWeights;
+  const far: WorkoutDraft = {
+    ...heavyADraft,
+    items: heavyADraft.items.map((item) =>
+      item.itemName === BENCH || item.itemName === GOBLET
+        ? { ...item, quantities: [{ slot: QUANTITY_SLOT.primary, unit: 'lb', value: 200 }] }
+        : item,
+    ),
+  };
+  const line = () => document.getElementById(WEIGHTS_LINE_ID)!.textContent;
+  const cardOf = (item: string) =>
+    screen.getByRole('heading', { name: new RegExp(`${item}$`) }).closest('li')!;
+  const weightOf = (item: string) => within(cardOf(item)).getByLabelText(/^Weight/);
+
+  // The grace compares the events' own times, which jsdom stamps with `Date.now()`.
+  let now = 1_000_000;
+  beforeEach(() => {
+    vi.spyOn(Date, 'now').mockImplementation(() => now);
+    vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
+  });
+  afterEach(() => vi.restoreAllMocks());
+  /** Taps a note's button, past the grace of the answer before it. */
+  const tap = (visible: string, item: string) => {
+    now += SURE_GRACE_MS;
+    fireEvent.click(screen.getByRole('button', { name: forItemLabel(visible, item) }));
+  };
+  const fix = (item: string) => tap(FAR_WEIGHT_COPY.fixNumber, item);
+  const keep = (item: string) => tap(keepWeightText(200, 'lb'), item);
+
+  /** The editor after a Save that asked about `weights`, twice if it is pressed again. */
+  async function asked(weights = CHECK.weights) {
+    const saveWorkout = vi.fn().mockResolvedValue({ ...CHECK, weights });
+    editor({ saveWorkout }, far);
+    save();
+    await waitFor(() => expect(line()).toBe(weightsToCheckText(weights.length)));
+    return saveWorkout;
+  }
+
+  it('one weight: Fix leaves it to check; the first edit of the number ends that', async () => {
+    await asked([CHECK.weights[0]!]);
+    fix(BENCH);
+    expect(line()).toBe(weightsToCheckText(1));
+    fireEvent.change(weightOf(BENCH), { target: { value: '20' } });
+    expect(line()).toBe(FAR_WEIGHT_COPY.pressSaveToFinish);
+  });
+
+  it('two weights, both Fixed and untouched: both are to check, until an edit or a Remove', async () => {
+    await asked();
+    fix(BENCH);
+    // One is still open: the line counts that one only.
+    expect(line()).toBe(weightsToCheckText(1));
+    fix(GOBLET);
+    expect(line()).toBe(weightsToCheckText(2));
+    fireEvent.change(weightOf(BENCH), { target: { value: '20' } });
+    expect(line()).toBe(weightsToCheckText(1));
+    fireEvent.click(screen.getByRole('button', { name: removeLabel(GOBLET) }));
+    expect(line()).toBe(FAR_WEIGHT_COPY.pressSaveToFinish);
+  });
+
+  it('Fix one, Keep the other: the Fixed one is still to check, with focus on Save', async () => {
+    await asked();
+    fix(BENCH);
+    keep(GOBLET);
+    expect(line()).toBe(weightsToCheckText(1));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: EDITOR_COPY.save }));
+  });
+
+  it('Save with the Fixed number untouched still sends, keeps nothing, and asks again', async () => {
+    const saveWorkout = await asked([CHECK.weights[0]!]);
+    fix(BENCH);
+    now += SURE_GRACE_MS;
+    save();
+    await waitFor(() => expect(saveWorkout).toHaveBeenCalledTimes(2));
+    expect(saveWorkout.mock.calls[1]![0]).toEqual({ ...far, keptWeights: [] });
+    // The note's buttons are back, Keep among them.
+    await screen.findByRole('button', { name: forItemLabel(keepWeightText(200, 'lb'), BENCH) });
+    expect(line()).toBe(weightsToCheckText(1));
   });
 });

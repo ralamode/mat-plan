@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/day/log-row.ts b/packages/db/src/writers/day/log-row.ts
+index 14f97fb0..5a8ea174 100644
+--- a/packages/db/src/writers/day/log-row.ts
++++ b/packages/db/src/writers/day/log-row.ts
+@@ -176,7 +176,6 @@ async function answerHolder(
+     .for('share');
+   if (!row) refuse(ROW_REFUSAL.not_found);
+   if (row.deletedAt !== null) refuse(ROW_REFUSAL.own_hidden);
+-  if (row.clientId !== write.clientId) refuse(ROW_REFUSAL.slot_taken);
+   return {
+     ok: true,
+     entryPublicId: holder.entryPublicId,

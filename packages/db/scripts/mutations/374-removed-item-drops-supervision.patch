@@ -1,10 +1,10 @@
 diff --git a/packages/db/src/queries/day/day-plan.ts b/packages/db/src/queries/day/day-plan.ts
-index c91d5888..34486c8b 100644
+index 331316352..24fcf75c7 100644
 --- a/packages/db/src/queries/day/day-plan.ts
 +++ b/packages/db/src/queries/day/day-plan.ts
-@@ -719,8 +719,6 @@ function dayWorkout(
+@@ -816,8 +816,6 @@ function dayWorkout(
        itemPublicId: movement.publicId,
-       name: first.movementName ?? movement.name,
+       name: shownItemName(movement.ownName, first.movementName) ?? movement.name,
        trackingType: movement.trackingType,
 -      // C32: it follows the MOVEMENT, so a removed prescription's item carries it too.
 -      ...supervisionOf(movement),
