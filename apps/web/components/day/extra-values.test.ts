@@ -2,6 +2,7 @@ import { addExtraSchema } from '@mat-plan/shared/program/writes';
 import {
   MAX_REPS_PER_SET,
   MAX_SETS_PER_MOVEMENT,
+  MAX_STORABLE_QUANTITY,
   TRACKING_TYPE,
   TRACKING_TYPES,
 } from '@mat-plan/shared';
@@ -154,6 +155,18 @@ describe('readExtra', () => {
     ],
   ])('a distance refused: %s', (_case, typed, errors) => {
     expect(readExtra(TRACKING_TYPE.distance, typed)).toEqual({ ok: false, errors });
+  });
+
+  it('refuses a distance past its unit’s most, and takes the most itself', () => {
+    const { distance } = TRACKING_TYPE;
+    expect(readExtra(distance, text('1', '100', 'mi'))).toMatchObject({ ok: true });
+    expect(readExtra(distance, text('1', '101', 'mi'))).toEqual({
+      ok: false,
+      errors: { amount: MOST_MILES },
+    });
+    expect(readExtra(distance, text('1', String(MAX_STORABLE_QUANTITY + 1), 'm'))).toMatchObject({
+      errors: { amount: EXTRA_COPY.err.distanceMost('10000 m') },
+    });
   });
 
   it('the most is the picked unit’s: 150 is too far in miles and not in metres', () => {

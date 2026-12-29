@@ -5,6 +5,7 @@ import {
   addDays,
   type AddExtra,
   type ExtraResult,
+  LENGTH_UNITS,
   MAX_DAY_EXTRAS,
   newId,
   QUANTITY_SLOT,
@@ -217,6 +218,12 @@ const EACH_TYPE: { type: TrackingType; sent: Sent; reads: object }[] = [
     sent: { sets: 1, amount: 150, unit: 'm' },
     reads: { sets: 1, amount: 150, unit: 'm' },
   },
+  // The other length units, so each is stored and read back.
+  ...LENGTH_UNITS.filter((unit) => unit !== 'mi' && unit !== 'm').map((unit) => ({
+    type: TRACKING_TYPE.distance,
+    sent: { sets: 1, amount: 40, unit },
+    reads: { sets: 1, amount: 40, unit },
+  })),
   {
     type: TRACKING_TYPE.duration,
     sent: { sets: 1, amount: 45.5 },
@@ -304,6 +311,18 @@ async function verifyAddEachType(): Promise<void> {
         (await f.listed())?.length,
         EACH_TYPE.length,
         '2w8 1: a program row ✓ is not listed as an extra',
+      );
+      // The library's count items have no unit of their own.
+      await tx
+        .update(schema.movements)
+        .set({ unitDefault: null })
+        .where(eq(schema.movements.id, f.moves.count));
+      assert.deepEqual(
+        values(
+          ok(await f.add({ itemPublicId: f.item.count, sets: 1, amount: 12 }), '2w8 1: count'),
+        ),
+        { sets: 1, amount: 12, unit: 'count' },
+        '2w8 1: a count whose item has no unit is stored in count',
       );
     },
   );
@@ -395,6 +414,15 @@ async function verifyAddRefusals(): Promise<void> {
         `2w8 2: ${what}`,
       );
     }
+    await tx
+      .update(schema.movements)
+      .set({ unitDefault: null })
+      .where(eq(schema.movements.id, f.moves.distance));
+    refused(
+      await f.add({ itemPublicId: f.item.distance, sets: 2, amount: 100 }),
+      ROW_REFUSAL.bad_value,
+      '2w8 2: a distance with no unit sent, whose item has none',
+    );
     // 5 before 6: an athlete on no program, with a bad amount, answers bad_value (the fake's order).
     refused(
       await f.add({

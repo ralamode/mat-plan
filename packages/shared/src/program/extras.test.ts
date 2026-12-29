@@ -102,6 +102,11 @@ describe('extraAmountFits: which numbers an extra of each type takes (dayExtraSc
     expect(extraUnit(type, unit)).toBe(stored);
   });
 
+  it('a distance sent with no unit has none, and is not given one', () => {
+    expect(extraUnit('distance', undefined)).toBeNull();
+    expect(extraAmountFits('distance', { sets: 1, amount: 12 })).toBe(false);
+  });
+
   it.each(LENGTH_UNITS)('a distance in %s is held to that unit’s most', (unit) => {
     const amount = quantityCeiling(unit)!;
     expect(extraAmountFits('distance', { sets: 1, amount, unit })).toBe(true);

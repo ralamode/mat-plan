@@ -1577,6 +1577,7 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
         await unit.selectOption('cm');
         await expectFieldsHoldWidest([distance]);
         await expectFieldsHoldTheirText(sheet, `${size.name} · a distance`);
+        await expectSelectHoldsItsText(unit, `${size.name} · Unit`);
         await expectSheetFits(page, sheet, `${size.name} · a distance`, size);
         const [a, b] = [(await distance.boundingBox())!, (await unit.boundingBox())!];
         expect(b.height, `${size.name}: Unit's height`).toBeGreaterThanOrEqual(MIN_TAP_TARGET_PX);
@@ -1780,7 +1781,7 @@ async function tapUntilShown(
 /** No field in `root` clips the text it holds. */
 async function expectFieldsHoldTheirText(root: Locator, label: string): Promise<void> {
   const clipped = await root.evaluate((el) =>
-    [...el.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select')]
+    [...el.querySelectorAll('input')]
       .filter((input) => input.offsetParent !== null && input.scrollWidth > input.clientWidth)
       .map(
         (input) =>
@@ -1789,6 +1790,24 @@ async function expectFieldsHoldTheirText(root: Locator, label: string): Promise<
       ),
   );
   expect(clipped, `${label}: fields that clip their value`).toEqual([]);
+}
+
+/**
+ * The select is wide enough for the option it shows. A select never reports overflow (its
+ * `scrollWidth` is its `clientWidth` however much is cut), so it is measured against a copy of itself
+ * at its natural width, holding only that option.
+ */
+async function expectSelectHoldsItsText(select: Locator, label: string): Promise<void> {
+  const { has, needs } = await select.evaluate((el: HTMLSelectElement) => {
+    const twin = el.cloneNode(true) as HTMLSelectElement;
+    twin.replaceChildren(new Option(el.selectedOptions[0]!.text));
+    twin.style.cssText = 'position:absolute;visibility:hidden;width:max-content;min-width:0';
+    el.parentElement!.append(twin);
+    const width = twin.offsetWidth;
+    twin.remove();
+    return { has: el.offsetWidth, needs: width };
+  });
+  expect(has, `${label}: the select's width against its text's`).toBeGreaterThanOrEqual(needs);
 }
 
 /** An open sheet: nothing wider than its box, the page not scrolling sideways, 44px controls. */

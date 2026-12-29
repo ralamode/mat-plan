@@ -11,7 +11,7 @@ import {
 import { CATALOG_FIXTURE } from '../../catalog/fixture';
 import type { Supervision } from '../../catalog/vocabulary';
 import { TRACKING_TYPE, type TrackingType } from '../../movements';
-import { UNIT_DIMENSION, unitSchema, type Unit } from '../../units';
+import { unitSchema, type Unit } from '../../units';
 import {
   programsByStay,
   showsOnlyLogged,

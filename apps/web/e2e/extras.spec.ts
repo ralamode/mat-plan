@@ -67,13 +67,14 @@ async function removeAll(page: Page, item: string): Promise<void> {
 }
 
 /** Opens "Add an extra" and picks `item`: its details sheet. */
-async function openDetails(page: Page, item: string): Promise<Locator> {
+async function openDetails(page: Page, item: string, onPickerOpen?: () => void): Promise<Locator> {
   const add = section(page).getByRole('button', { name: EXTRA_COPY.add, exact: true });
   const search = page.getByRole('dialog').getByRole('searchbox');
   await expect(async () => {
     if (!(await search.isVisible())) await add.click({ timeout: 2_000 });
     await expect(search).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 30_000 });
+  onPickerOpen?.();
   await search.fill(item);
   await page
     .getByRole('dialog')
@@ -98,7 +99,8 @@ test('an extra is added, kept across a reload, removed, put back and removed', a
 
   // The items load on the tap, never with the page.
   expect(itemReads).toEqual([]);
-  const details = await openDetails(page, ITEM);
+  // Read when the picker opens, before anything is typed, and only once.
+  const details = await openDetails(page, ITEM, () => expect(itemReads).toEqual(['GET']));
   expect(itemReads).toEqual(['GET']);
   await details.getByLabel(EXTRA_COPY.minutes).fill(MINUTES);
   await details.getByRole('button', { name: EXTRA_COPY.submit, exact: true }).click();
@@ -134,7 +136,9 @@ test('an extra is added, kept across a reload, removed, put back and removed', a
 test('a distance is kept in the unit picked for it, across a reload', async ({ page }) => {
   test.setTimeout(90_000);
   await page.goto(SEED_PROFILE_ROUTE);
-  await expect(section(page).getByRole('button', { name: EXTRA_COPY.add })).toBeVisible();
+  await expect(
+    section(page).getByRole('button', { name: EXTRA_COPY.add, exact: true }),
+  ).toBeVisible();
   await removeLeftovers(page);
 
   const details = await openDetails(page, DISTANCE_ITEM);
