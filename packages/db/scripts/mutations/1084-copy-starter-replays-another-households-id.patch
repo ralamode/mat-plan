@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/writers/program/copy-starter.ts b/packages/db/src/writers/program/copy-starter.ts
+index df4024e..2fd3645 100644
+--- a/packages/db/src/writers/program/copy-starter.ts
++++ b/packages/db/src/writers/program/copy-starter.ts
+@@ -134,7 +134,7 @@ async function answer(
+       starterSlug: schema.programBlocks.starterSlug,
+     })
+     .from(schema.programBlocks)
+-    .where(and(programBlockInHousehold(scope), eq(schema.programBlocks.clientId, clientId)))
++    .where(eq(schema.programBlocks.clientId, clientId))
+     .limit(1);
+   if (own) {
+     if (own.starterSlug !== starter.slug) return { ok: false, reason: PROGRAM_REFUSAL.invalid };

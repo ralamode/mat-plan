@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  CHECK_WEIGHTS,
   CURRENT_AUDIENCE_STATEMENT_VERSION,
   newId,
   PROGRAM_REFUSAL,
@@ -148,7 +149,7 @@ function expectedData({ screen: name, fixture }: PreviewSelection): Record<strin
       // `copiesReps` (L4): the fake copies the set before, so the screen shows what it stores.
       return {
         plan: of(DAYS),
-        picker: { options: pickerOptions },
+        loadItems: expect.any(Function),
         howTo: previewHowTo,
         copiesReps: true,
       };
@@ -211,6 +212,10 @@ describe('the preview harness', () => {
         Object.entries(props).filter(([key]) => !WRITES.includes(key)),
       );
       expect(data).toEqual(expectedData(entry));
+      if (entry.screen === 'day') {
+        const load = props.loadItems as (signal: AbortSignal) => Promise<unknown>;
+        expect(await load(new AbortController().signal)).toEqual({ options: pickerOptions });
+      }
 
       expect(Object.keys(actions).sort()).toEqual([...membersOf(entry.screen)].sort());
       expect(Object.values(actions).every((member) => typeof member === 'function')).toBe(true);
@@ -378,6 +383,31 @@ describe('the preview harness', () => {
     expect(await changeDays('family-program')).toEqual({
       ok: false,
       reason: PROGRAM_REFUSAL.not_found,
+    });
+  });
+
+  it.each([
+    ['starter-stand-in', 16],
+    ['family-program', 2],
+  ] as const)('on %s, Put on has %i weights to ask about', async (fixture, count) => {
+    const program = VIEWS[fixture];
+    render(<PreviewHarness screen="program" fixture={fixture} failNext={false} />);
+    const answer = await act(() =>
+      latest().actions.putOn!({
+        programPublicId: program.programPublicId,
+        profilePublicIds: program.candidates
+          .filter((c) => !c.on)
+          .slice(0, 2)
+          .map((c) => c.profilePublicId),
+        from: program.today,
+        weekdays: [1],
+        keptWeights: [],
+      }),
+    );
+    expect(answer).toEqual({
+      ok: false,
+      reason: CHECK_WEIGHTS,
+      weights: Array(count).fill(expect.anything()),
     });
   });
 

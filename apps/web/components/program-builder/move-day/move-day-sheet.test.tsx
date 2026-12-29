@@ -32,6 +32,7 @@ import { BUILDER_COPY } from '../builder-text';
 import {
   alreadyHasText,
   alreadyMovedText,
+  onlyThisText,
   atTheBottomText,
   backOnText,
   hereNowText,
@@ -44,6 +45,7 @@ import {
   moveActionText,
   moveADayLabel,
   moveDayLabel,
+  keptDaySaid,
   moveDaySaid,
   movedFromText,
   movedLineText,
@@ -205,7 +207,9 @@ describe('Move day, over the preview fake (BETA1-G1 P2a)', () => {
     expect(describedAs(radio)).toBe(movedFromText(MONDAY, TODAY));
     expect(within(which()).queryByText(movedFromText(wednesday, TODAY))).toBeNull();
     fireEvent.click(radio);
-    expect(within(dialog()).getByText(alreadyMovedText(MONDAY, tuesday, TODAY))).toBeTruthy();
+    expect(
+      within(dialog()).getByText(alreadyMovedText('Heavy A', MONDAY, tuesday, TODAY)),
+    ).toBeTruthy();
   });
 
   // The read always sends a moved entry's fromDay (program-shapes.ts); this pins the hint's gate
@@ -224,6 +228,7 @@ describe('Move day, over the preview fake (BETA1-G1 P2a)', () => {
     const calls = fakePage();
     open();
     pickWhich(TODAY, 'Heavy B');
+    expect(within(dialog()).getByText(onlyThisText(TODAY, TODAY, NAME, 'Heavy B'))).toBeTruthy();
     expect(within(moveTo()).getByText(hereNowText('Heavy B'), { exact: false })).toBeTruthy();
     pickTo(TOMORROW);
     expect(action().textContent).toBe(moveActionText(moveDaySaid(TOMORROW, TODAY)));
@@ -280,7 +285,7 @@ describe('Move day, over the preview fake (BETA1-G1 P2a)', () => {
     // A move home from the sheet: "back on", and the button names where it goes (P2b).
     await waitFor(() =>
       expect(status()).toBe(
-        `${backOnText({ name: NAME, workout: 'Heavy B', from: 'tomorrow', to: 'today' })} ${atTheBottomText(moveToLabel(TOMORROW, TODAY))}`,
+        `${backOnText({ name: NAME, workout: 'Heavy B', from: 'tomorrow', to: 'today', past: false })} ${atTheBottomText(moveToLabel(TOMORROW, TODAY))}`,
       ),
     );
     expect(screen.getByRole('button', { name: /^Move to/ }).textContent).toBe(
@@ -614,7 +619,7 @@ describe('Move day: a pick the list takes away is said, and focus stays in the s
       name: NAME,
       workout: 'Heavy B',
       to: moveDaySaid(TOMORROW, TODAY),
-      on: moveDaySaid(TODAY, TODAY),
+      kept: keptDaySaid(TODAY, TODAY),
       home: false,
     }).line;
     await waitFor(() => expect(within(sheet).getByText(MOVE_SHEET_COPY.noDayLeft)).toBeTruthy());
@@ -744,7 +749,7 @@ describe('Move day: a pick the list takes away is said, and focus stays in the s
         name: NAME,
         workout: 'Conditioning',
         to: moveDaySaid(TOMORROW, TODAY),
-        on: moveDaySaid(conditioning.onDay, TODAY),
+        kept: keptDaySaid(conditioning.onDay, TODAY),
         home: false,
       }).line;
       await waitFor(() => expect(lineIn(moveTo())).toBe(line));
@@ -905,7 +910,7 @@ describe('Move day: each answer', () => {
     name: NAME,
     workout: 'Heavy B',
     to: moveDaySaid(TOMORROW, TODAY),
-    on: moveDaySaid(TODAY, TODAY),
+    kept: keptDaySaid(TODAY, TODAY),
     home: false,
   };
   const pickAndMove = () => {

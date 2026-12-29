@@ -54,7 +54,7 @@ filter. None of them can be checked by looking at a single file.
 | `packages/shared/src/clear-day-shapes.ts`                                                                          | The day-level contract: `restoreClearSchema` (`rowRetickSchema` without the entry), `clearDaySchema` (the athlete, the day and `CLEAR_DAY_CONFIRM_WORD`, bounded by `CLEAR_DAY_CONFIRM_MAX`; a check against a client bug, not a control), `ClearEvent`, `DAY_CLEAR_REFUSALS` (one list for both actions, a subset of `ROW_REFUSALS`) and the results `{ ok: true, restored, keptHidden }` and `{ ok: true, count }`.                                                                                             |
 | `app/p/[profileId]/clear-day-actions.ts` (+ `.registry.ts`, `.test.ts`)                                            | `restoreClearAction` (B1-2) and `clearDayAction` (B2-i), called by the screen's two islands below. Their windows (`dayOpenFor`, `clearDayOpenFor`), who may (any member) and the refusals are the module's docblock; the DAL wrappers `dayClearEvents`, `restoreClearedDay` and `clearDayEntries` are in `lib/dal/entries.ts`.                                                                                                                                                                                    |
 | `app/p/[profileId]/clear-day.tsx`, `clear-day-banner.tsx`, `clear-day-outcome.ts`, `clear-day-notice.ts` (+ tests) | **The screen (B2-ii).** The foot's "Clear this day…" and its type-to-confirm dialog; the banner above the program line, with Restore all on the newest clear and the outcome line every result lands on; and the channel between them. 🔴 **Both islands stay mounted on every day they can act on**, keyed by athlete and day: a clear empties the day and a restore removes its event, so a conditional mount would unmount the reporter mid-answer. Focus crosses the two through `lib/a11y/focus-handoff.ts`. |
-| `lib/entries/clear-summary.ts`, `restore-deadline.ts` (+ tests)                                                    | The dialog's counts, from the page's own `plan` and `entries` (they sum to what `clearDay` locks, by construction), and the deadline in relative words from `WRITABLE_DAY_RADIUS`.                                                                                                                                                                                                                                                                                                                                |
+| `lib/entries/clear-summary.ts`, `restore-deadline.ts` (+ tests)                                                    | The dialog's counts (workouts, then the day's extras, weigh-ins, practices and the rest), from the page's own `plan` and `entries` (they sum to what `clearDay` locks, by construction), and the deadline in relative words from `WRITABLE_DAY_RADIUS`.                                                                                                                                                                                                                                                           |
 
 Since `DX-21` PR 1 the matrices in `clear-day-actions.test.ts` also run the bad-body and replay rows: each binding names one broken key and its whole refusal (`invalid`), and lists its writers with their replay answers (`writer(fn, answer)`). The rows and the pinned lists: [write-path.md](./write-path.md) invariant 1.
 
@@ -77,6 +77,11 @@ they appear as restorable items nobody deleted — and restoring one would answe
 the keeper the correction left in place. Showing them, hiding them, or labelling them is a product
 call; it returns if a per-item hidden region is ever built.
 
+**A hidden entry's item name follows the day page's rule** (`shownItemName`, `MOV-1`): the group's own
+item by its current name, anything else as it was logged. 🔴 The join is `movementInHousehold(scope)`: a
+log can name an item another household owns (a known data fault), and that household's current name must
+never show here (mutation 1049).
+
 **1b · `hide_reason` says which hides are a Clear this day (V1-9b B2-0), and its lifecycle is
 structural.** `'clear_day'` is written by `clearDay` alone: `hideEntries` takes no reason (a private
 `hideRows` core does), so a blank clear, an un-tick, a swap's holder and a correction all leave it
@@ -98,10 +103,15 @@ entry, so a concurrent archive (an UPDATE, which needs a lock `FOR SHARE` blocks
 and an archive committed first answers `{ closed: true }`, which the action returns as `closed_day`.
 The action's own check, before the transaction, stays as the cheap first refusal. The lock queues
 the clear with every other profile writer (restore, rename, the routine, Put on / Take off, the
-erasure) but not with an entry insert (its FK check takes `KEY SHARE`) or a hide or amend (no profile lock); the order stays cycle-free only while no
+erasure) but not with an entry insert (its FK check takes `KEY SHARE`), nor with the day's row writers (✓, un-tick, re-tick,
+Change), which take the same `FOR SHARE` first since Beta 1 chunk 2w 2w4 ([day-writers.md](./day-writers.md) invariant 38);
+`hideEntries` itself takes no profile lock (a single value's clear goes through it without one); the order stays cycle-free only while no
 writer locks entries and then takes a stronger profile lock, and `db:verify` pins the mode and order. Proof 14 and
 mutation 425 prove the check runs in the writer; PGlite has one connection, so the blocking itself is
 Postgres's documented row-lock conflict, not a proof here.
+
+**The banner's Restore all sets `text-foreground`.** Without it the button takes the notice's muted
+text, which `Button` fades to about 2.4:1 while it says "Restoring…".
 
 **2 · The event token is TEXT, end to end, and never passes through a `Date`.** A hide event is
 `(profile, day, deleted_at)`. Postgres stores `timestamptz` to **microseconds**; a JavaScript `Date`

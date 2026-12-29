@@ -5,6 +5,7 @@ import {
   type HouseholdScope,
   membershipHousehold,
   ownerScope,
+  movementInHousehold,
   programBlockInHousehold,
   schema,
   type Membership,
@@ -390,15 +391,29 @@ export async function householdState(): Promise<{
    * control renders only when it is true (`components/profiles/export-control.tsx`).
    */
   canExportAthletes: boolean;
+  /**
+   * **`canRenameHousehold`: may this login change the group's name** (`GROUP-1`; plan
+   * `docs/plans/beta1-group-rename.md` decision 1). The admin only, the same answer as the two above
+   * today and its own boolean by this function's rule: the name is part of who administers the group,
+   * and a later role may rename without archiving. Group settings shows Rename only when it is true;
+   * the writer's `OwnerScope` is what enforces it (`lib/dal/household-settings.ts`).
+   */
+  canRenameHousehold: boolean;
 }> {
   const scope = await getHouseholdScope();
   if (!scope)
-    return { state: HOUSEHOLD_STATE.none, canArchiveAthletes: false, canExportAthletes: false };
+    return {
+      state: HOUSEHOLD_STATE.none,
+      canArchiveAthletes: false,
+      canExportAthletes: false,
+      canRenameHousehold: false,
+    };
   const isOwner = ownerScope(scope) !== null;
   return {
     state: HOUSEHOLD_STATE.resolved,
     canArchiveAthletes: isOwner,
     canExportAthletes: isOwner,
+    canRenameHousehold: isOwner,
   };
 }
 
@@ -410,6 +425,12 @@ export const AUTHORITY_ACTION = {
   archiveProfile: 'archive_profile',
   /** FAM-1 export follow-up: a non-owner asked for an athlete's export. */
   exportProfile: 'export_profile',
+  /**
+   * `GROUP-1`: a non-admin asked to rename the group. The event keeps its fixed message, "athlete
+   * authority refused", though a group is not an athlete: the live alert filters on those words, and
+   * this tag tells the two apart (`docs/runbooks.md`).
+   */
+  renameHousehold: 'rename_household',
 } as const;
 
 type AuthorityAction = (typeof AUTHORITY_ACTION)[keyof typeof AUTHORITY_ACTION];
@@ -490,6 +511,7 @@ export const SCOPE_MISS_KIND = {
   program: 'program',
   workout: 'workout',
   prescription: 'prescription',
+  movement: 'movement',
 } as const;
 
 export type ScopeMissKind = (typeof SCOPE_MISS_KIND)[keyof typeof SCOPE_MISS_KIND];
@@ -500,6 +522,7 @@ export const SCOPE_MISS_ACTION = {
   resolveProgram: 'resolve_program',
   resolveWorkout: 'resolve_workout',
   resolvePrescription: 'resolve_prescription',
+  resolveMovement: 'resolve_movement',
 } as const;
 
 export type ScopeMissAction = (typeof SCOPE_MISS_ACTION)[keyof typeof SCOPE_MISS_ACTION];
@@ -514,6 +537,7 @@ export const SCOPE_MISS_KIND_OF = {
   resolve_program: SCOPE_MISS_KIND.program,
   resolve_workout: SCOPE_MISS_KIND.workout,
   resolve_prescription: SCOPE_MISS_KIND.prescription,
+  resolve_movement: SCOPE_MISS_KIND.movement,
 } as const satisfies Record<ScopeMissAction, ScopeMissKind>;
 
 /**
@@ -567,7 +591,7 @@ type ScopeMissEvent = Required<{
   kind: ScopeMissKind;
   /**
    * The PUBLIC id the request asked for: already in the URL or the action arguments the caller
-   * sent. Never an internal id. A profile, program, workout or prescription id, by `kind`.
+   * sent. Never an internal id. A profile, program, workout, prescription or movement id, by `kind`.
    */
   resource: string;
   outcome: ScopeMissOutcome;
@@ -630,6 +654,8 @@ type ScopeMissEvent = Required<{
  *   on EVERY outcome, as it always has for a profile, so the household's own program, workout or
  *   prescription id reaches Sentry at `info` when a page refuses it (a stale link to a program
  *   since removed, for one). `docs/privacy/data-inventory.md` says so.
+ * - **A movement** (`MOV-1`, the rename screen) is the same question over `movementInHousehold`; it
+ *   belongs to no program. Reported from `lib/dal/program/own-items.ts`.
  * - With no scope there is nothing to compare with: the household half is left out and the outcome
  *   is `no_scope`, bounded per principal exactly as before.
  *
@@ -703,6 +729,20 @@ export async function reportScopeMiss(args: ScopeMissArgs): Promise<void> {
               eq(schema.prescriptions.publicId, resource.publicId),
               isNull(schema.prescriptions.deletedAt),
               elsewhere,
+            ),
+          )
+          .limit(1),
+      // A library movement has no household, so the negated conjunct is NULL and it is not found:
+      // renaming one is `unknown_resource`, never another household's.
+      [SCOPE_MISS_KIND.movement]: () =>
+        db
+          .select({ exists: schema.movements.publicId })
+          .from(schema.movements)
+          .where(
+            and(
+              eq(schema.movements.publicId, resource.publicId),
+              isNull(schema.movements.deletedAt),
+              scope ? not(movementInHousehold(scope)) : undefined,
             ),
           )
           .limit(1),

@@ -177,7 +177,9 @@ and panelled; the milestones order them.
 <a id="mov-1"></a>
 
 - **MOV-1 — a household renames (and later merges) its own mis-typed movement.** ([plan](./plans/mov-1-rename-movement.md),
-  [CRUD-1](./milestones/crud-1-fix-it-yourself.md) step 7.) Relabels past rows by rename and by merge _(maintainer, 2026-10-23, spec M42)_.
+  updated by [Beta 1 G1b chunk 8](./plans/beta1-g1b-chunk-8-catalog.md) § PRs 8.5 and 8.6;
+  [CRUD-1](./milestones/crud-1-fix-it-yourself.md) step 7.) _2026-12-24:_ built: the writer and the reads
+  (8.5), and the screen, `/settings/movements` (8.6). The merge is not scheduled. Relabels past rows by rename and by merge _(maintainer, 2026-10-23, spec M42)_.
 
 <a id="assign-1"></a>
 
@@ -1520,7 +1522,9 @@ parked** off P0 pending [PICK-1](#pick-1) usage data. Kept for provenance.
   - **Already on our side:** `entries` reference `profile_id`, not a household, so the log follows the
     athlete. **Not yet:** custom movements (`movements.household_id`, `schema.ts:558`) and programs
     (`program_blocks.household_id`, `schema.ts:790`) belong to the household, so "take your history"
-    must decide what happens to the movements that history names.
+    must decide what happens to the movements that history names. After a rename (`MOV-1`) a log
+    still holds the name it was logged with, while the household's screens show the current one, so it
+    must also decide which name a moved history shows.
   - ⚠️ **What AUTH-1 keeps open, from 1c on.** None of these costs work today. Each is a thing not to
     do, so that this row stays an additive change rather than a rewrite of the auth boundary:
     1. **The principal is a login, never a profile.** Add no column that ties a profile to a login, and
@@ -2090,7 +2094,9 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   [docs/specs/beta-1-g2-three-to-five-groups.md](./specs/beta-1-g2-three-to-five-groups.md): streaks,
   history, progress, programs that rotate, and roles, in nine chunks. It covers `MOT-1`, `V1-16`, `CLONE-1`,
   `RETIRE-1`, `TGT-1` and the roles half of `INVITE-1`. Chunk F0's plan (the contract and the prototype):
-  [docs/plans/beta1-g2-f0-contract.md](./plans/beta1-g2-f0-contract.md).
+  [docs/plans/beta1-g2-f0-contract.md](./plans/beta1-g2-f0-contract.md). Chunk S1's plans, twenty pull requests:
+  [each day's plan is kept](./plans/beta1-g2-s1a-days-kept.md), then
+  [a number on Today](./plans/beta1-g2-s1b-number-on-today.md).
 
 <a id="invite-1"></a>
 
