@@ -1135,6 +1135,10 @@ under its own CAT-3 heading).
   cases (2w1) change no shared state: each signs in as its own login, from its own admission. The
   rename cases (`GROUP-1`) change the seed household's name, which no other case reads; each starts
   from the name it finds stored and leaves its own.
+- **The export's golden** (gate 2, S4 PR 1) is the last block of `real-runner.test.ts`: the real
+  `buildExportZip` over the invented athlete of `apps/web/lib/csv/export-athlete.ts`, in a group of
+  its own that no case reads, against the files in `export-golden/` beside it and the zip's hash.
+  How to re-record it, and when, is in the block's docblock.
 - **The one edge into `packages/db/scripts`** is `real-runner.test.ts` onto
   `scripts/verify/test-database.ts`, pinned in `apps/web/test/program-imports.test.ts`, with what
   that module reaches held to the bootstrap and `packages/db/src`.

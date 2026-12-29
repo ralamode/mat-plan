@@ -1424,7 +1424,8 @@ export const ATHLETE_FORM_COPY = {
    */
   notSavedCheckMessage: 'Not saved. Check the message on this form.',
   /**
-   * Everything wrong was corrected while the answer was on its way, so no error shows. Without a line
+   * Everything wrong was corrected while the answer was on its way, so no error shows (the fields are
+   * locked by then: only a keyboard's late composition can still do that). Without a line
    * the button only goes back to its label (`useNothingShown`). Not "yet": straight after "Adding…"
    * that reads as "still working".
    */
