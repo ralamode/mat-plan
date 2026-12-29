@@ -25,7 +25,7 @@ vi.mock('@/lib/dal/program/own-items', () => ({ renameOwnItem: vi.fn(async () =>
 
 import { revalidatePath } from 'next/cache';
 
-import { APP_HOME_PATH, athletePath, SETTINGS_MOVEMENTS_PATH } from '@/lib/constants';
+import { athletePath, SETTINGS_MOVEMENTS_PATH } from '@/lib/constants';
 import * as ownItems from '@/lib/dal/program/own-items';
 import { PROGRAMS_PATH } from '@/lib/program-routes';
 import { describeActionMatrices, writer } from '@/test/action-matrix';
@@ -68,12 +68,17 @@ describeActionMatrices({
   validBody: { renameMovementAction: body },
 });
 
-const readAgain = () => vi.mocked(revalidatePath).mock.calls.map(([path]) => path);
+/** Whole calls: without its kind, a pattern path or the builder's layout reads nothing again. */
 const EVERY_PAGE_THAT_SHOWS_A_NAME = [
-  SETTINGS_MOVEMENTS_PATH,
-  PROGRAMS_PATH,
-  athletePath('[profileId]'),
+  [SETTINGS_MOVEMENTS_PATH],
+  [PROGRAMS_PATH, 'layout'],
+  [athletePath('[profileId]'), 'page'],
 ];
+const expectNamesReadAgain = () => {
+  const calls = vi.mocked(revalidatePath).mock.calls;
+  expect(calls).toHaveLength(EVERY_PAGE_THAT_SHOWS_A_NAME.length);
+  expect(calls).toEqual(expect.arrayContaining(EVERY_PAGE_THAT_SHOWS_A_NAME));
+};
 
 describe('renameMovementAction (MOV-1)', () => {
   it.each([
@@ -89,15 +94,14 @@ describe('renameMovementAction (MOV-1)', () => {
   it('answers the two names field by field, and reads every page that shows a name again', async () => {
     vi.mocked(renameOwnItem).mockResolvedValueOnce({ ...RENAMED, id: 77 } as MovementRenameResult);
     expect(await renameMovementAction(body())).toStrictEqual(RENAMED);
-    expect(readAgain()).toEqual(expect.arrayContaining(EVERY_PAGE_THAT_SHOWS_A_NAME));
-    expect(readAgain()).not.toContain(APP_HOME_PATH);
+    expectNamesReadAgain();
   });
 
   it('stale reads the same pages again: the screen shows the name someone else saved', async () => {
     const stale = { ok: false, reason: MOVEMENT_RENAME_REFUSAL.stale } as const;
     vi.mocked(renameOwnItem).mockResolvedValueOnce(stale);
     expect(await renameMovementAction(body())).toStrictEqual(stale);
-    expect(readAgain()).toEqual(expect.arrayContaining(EVERY_PAGE_THAT_SHOWS_A_NAME));
+    expectNamesReadAgain();
   });
 
   it.each([MOVEMENT_RENAME_REFUSAL.catalog_name, MOVEMENT_RENAME_REFUSAL.name_taken])(

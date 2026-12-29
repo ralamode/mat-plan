@@ -1,4 +1,14 @@
-import { ADD_ATHLETE_COPY, APP_NAME, SIGN_OUT_COPY } from '@/lib/constants';
+import {
+  ADD_ATHLETE_COPY,
+  APP_NAME,
+  opensInNewTab,
+  PRIVACY_LINK_LABEL,
+  SIGN_OUT_COPY,
+} from '@/lib/constants';
+
+/** How a save whose answer never came is told: it may have landed, so never "couldn't save". */
+const notConfirmed = (tries: number) =>
+  tries === 1 ? 'Couldn’t confirm this saved.' : `Not confirmed after ${tries} tries.`;
 
 /**
  * **The onboarding screens' words** (BETA1-G1 chunk 0 PR 9, P36): lane O's module. The setup and
@@ -62,8 +72,9 @@ export const ONBOARDING_COPY = {
    * O-6: the setup screen (lane O's plan, `beta1-g1-5a-onboarding-and-ops.md` § O-6), from the
    * accepted prototype's `setup.*` where it was true. 🔴 **The privacy lines are the notice's, each
    * named by its section in `docs/privacy/notice.md`**: a change to the notice re-reads them, and
-   * a line here never says more than the notice does. `setup-screen.test.tsx` pins the two facts
-   * that matter most (weigh-ins and children) and that none says only the household can see.
+   * a line here never says more than the notice does. `setup-screen.test.tsx` pins the facts that
+   * matter most (weigh-ins, the app's copy of the invited address, everyone using a phone signed in
+   * to the group) and that none says only the group can see.
    */
   setup: {
     heading: 'Set up your group',
@@ -95,6 +106,12 @@ export const ONBOARDING_COPY = {
       /** "Who can see it" → "The maintainer" (never a person's name: the repo is public). */
       `The person who runs ${APP_NAME} can also see everything in the database.`,
     ],
+    /**
+     * The notice's link. A new tab, so the typed name and the tick are still here afterwards. One
+     * string, the hint inside the link: the link is `inline-flex`, which drops the space before a
+     * separate element, and text outside it is missed by someone moving from link to link.
+     */
+    privacyLink: opensInNewTab(PRIVACY_LINK_LABEL),
     nameLabel: 'Group name',
     /** No screen shows the name yet, so the hint promises nothing about who sees it. */
     nameHint: 'A label for your group, such as Home.',
@@ -107,6 +124,12 @@ export const ONBOARDING_COPY = {
     statementRequired: 'A group can be set up only if this is true. If it is, tick the box.',
     create: 'Create group',
     creating: 'Creating…',
+    /**
+     * Below Create in the server's HTML, seen only if the page is still not ready some seconds on: its
+     * scripts are slow, or never came. True of both, so it says to wait first.
+     */
+    notReady:
+      'This page hasn’t finished loading, so Create doesn’t work yet. Wait a little, or reload. Reloading clears the name and tick.',
     nameInvalid: 'Give the group a name.',
     /** The day page's words for a write that did not land (`day-copy.ts`), with the way forward. */
     retry: 'Couldn’t save. Try again.',
@@ -119,6 +142,49 @@ export const ONBOARDING_COPY = {
      */
     retryAtName: 'Couldn’t create the group. Try again.',
     retryAgainAtName: (tries: number) => `Couldn’t create the group after ${tries} tries.`,
+    /**
+     * The same two places once any answer never came: the group may exist, so neither says it does
+     * not. The line under the field names the group, or it would read as about the name, and stays on
+     * one line at 360px like the two above.
+     */
+    unsure: (tries: number) =>
+      tries === 1
+        ? `${notConfirmed(tries)} Try again.`
+        : `${notConfirmed(tries)} Check the connection and try again.`,
+    unsureAtName: (tries: number) =>
+      tries === 1
+        ? 'Couldn’t confirm the group saved. Try again.'
+        : `Group not confirmed after ${tries} tries.`,
+    /**
+     * After an answer that never came, while the name in the box is not one that was sent: a retry
+     * answers with the group an earlier send made, name and all. `names` are those sent, unanswered
+     * and not in the box; it claims no order. `tries` 0: the note alone, with no failed save on screen.
+     */
+    mayExist: (names: readonly string[], tries: number) => {
+      const quoted = names.map((name) => `“${name}”`);
+      const last = quoted.pop();
+      const listed = quoted.length > 0 ? `${quoted.join(', ')} or ${last}` : last;
+      const note = `The group may already exist as ${listed} and keep that name.`;
+      if (tries === 0) return note;
+      return `${notConfirmed(tries)} ${note} Try again.`;
+    },
+    /**
+     * A tab left open across a deploy: no retry from it can work. It makes no claim about the group,
+     * which an earlier send whose answer was lost may have created.
+     */
+    outOfDate: 'This page is out of date. Reload it. The name and tick won’t be kept.',
+    reload: 'Reload',
+    /** Under the name field, when the message below the button says more than one line there can. */
+    seeMessage: 'See the message below Create.',
+  },
+  /**
+   * Add an athlete, while the group has none (archived ones count): the page setup leads to.
+   * A state, not "just created", so it is true for someone who arrives later too.
+   */
+  firstAthlete: {
+    /** The page's name first, so a cut-off tab still names the page. */
+    title: `${ADD_ATHLETE_COPY.pageHeading}: your group is set up`,
+    line: 'Your group is set up. Next, add someone you train, or yourself.',
   },
   /**
    * O-6: household settings' Help section (the prototype's "Help → Feedback", O5). 🔴 **Never the
@@ -174,6 +240,16 @@ export const NO_HOUSEHOLD_COPY = {
   signedInAs: 'Signed in as',
   what: `A group is where ${APP_NAME} keeps a set of athletes and their logs. This account isn’t in one, so this screen has nothing to show. That is about the account, not about anyone’s training history.`,
   /**
+   * Shown to every reader, always, in the same words: on this screen a failed read at the sign-in
+   * service and a plain "no" look alike (`getSetupEligibility`), so it neither says the check failed
+   * nor that one ran, and it says nothing of an invitation. ⚠️ **Setting up only, never "or see a
+   * group":** a failed read cannot hide a group that exists, and that would send a wrong-account
+   * reader round a loop.
+   */
+  checkAgainHint:
+    'If you expected to set up a group here, a check may not have finished. Try once more; if this screen comes back, read on.',
+  checkAgain: 'Check again',
+  /**
    * The only cause the reader can fix alone.
    * ⚠️ **Predicated on the ACT, not on owning accounts.** "If you have more than one Google account"
    * is true of most adults, so it never goes quiet. "If you signed in with Google" self-disables for
@@ -195,9 +271,13 @@ export const NO_HOUSEHOLD_COPY = {
    * place to ask for help, not a way in. It replaced "replying to the invitation reaches them": a
    * reply to Clerk's automated invitation is not known to reach anyone (`docs/runbooks.md`).
    * ⚠️ **It must never name the maintainer** (AGENTS.md → "No personal names"; the repo is public).
-   * `SiteFooter` renders on this page and links `PRIVACY_PATH`, and the notice carries the address.
+   * The notice carries the address: `nextLink` opens it at "Asking for anything"
+   * (`NOTICE_CONTACT_ID`), as settings' Help does (`help` above), so the reader need not find the
+   * footer's link and scroll to it. In three parts for that link; the sentence is unchanged.
    */
-  next: 'Otherwise, ask for help at the address in the privacy notice. Adding an account is done by hand, and nothing on this screen can do it.',
+  nextBefore: 'Otherwise, ask for help at the address in the ',
+  nextLink: 'privacy notice',
+  nextAfter: '. Adding an account is done by hand, and nothing on this screen can do it.',
   /**
    * The line under Sign out on this screen, in place of `SIGN_OUT_COPY.consequence`, whose "the Google
    * account linked to this group" names a group this reader does not have (Tech-Debt (Beta 1) rank 173).

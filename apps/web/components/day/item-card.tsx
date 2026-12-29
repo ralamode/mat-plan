@@ -17,6 +17,7 @@ import { ChangeInput, hasRowStatus, RowStatus } from './change-parts';
 import { DAY_COPY } from './day-copy';
 import { fieldsOf, formatRowValues, unitSuffix, type RowField } from './row-values';
 import { changeRowProps, useChange } from './use-change';
+import { useFieldGone } from './use-name-focus';
 import { useRow } from './use-row';
 import {
   CARD_CLASS,
@@ -83,7 +84,8 @@ export const ItemCard = memo(function ItemCard({
 /**
  * The single row of a Check, Duration or Count: what was done last time, the field, the ✓.
  *
- * **Focus never drops to the page.** The ✓ is the same element in every state, so it keeps focus
+ * **Focus never drops to the page.** A field that goes under it hands it to the name (`useFieldGone`).
+ * The ✓ is the same element in every state, so it keeps focus
  * after a ✓ or an un-tick; while a Change saves it is `aria-disabled`, never `disabled`, which would
  * drop focus (during a ✓ or un-tick it stays usable: a tap then is kept, PERF-3 PR 3). Reload hands
  * focus to the ✓ before its own button goes.
@@ -109,6 +111,8 @@ function SingleItem({
   const errorId = useId();
   const rowId = useId();
   const change = useChange(r, item, row, rowId, tickRef);
+  const nameRef = useRef<HTMLHeadingElement>(null);
+  const fieldGone = useFieldGone(r, item.name, nameRef);
   const status = hasRowStatus(r, change);
   const isCheck = item.trackingType === TRACKING_TYPE.check;
   const previous = row.previous ? slotQuantity(item, row.previous.quantities) : null;
@@ -129,99 +133,110 @@ function SingleItem({
   return (
     <li
       ref={cardRef}
-      {...changeRowProps(rowId, change)}
       className={cn(CARD_CLASS, r.logged && LOGGED_CARD_CLASS, onTint && TINT_CLASS)}
     >
-      <ItemHeading item={item} label={label} onTint={onTint} />
+      <ItemHeading item={item} label={label} onTint={onTint} nameRef={nameRef} />
       {noteUnit ? <OtherUnitNote item={item} from={noteUnit} id={noteId} onTint={onTint} /> : null}
-      {/* In a `compact:` card (L1-6) the row wraps: "Last time" (or "Done") on its own line, the
+      {/* Change's row starts below the name, as in a set table: the name takes focus, and a tap on it
+          must send a typed Change as any tap outside the row does (D43). */}
+      <div {...changeRowProps(rowId, change)}>
+        {/* In a `compact:` card (L1-6) the row wraps: "Last time" (or "Done") on its own line, the
           field, its unit and the ✓ under it at the right, so the text never paints over the field. */}
-      <div className="mt-2 flex items-center gap-2 compact:flex-wrap compact:justify-end">
-        <span
-          // With nothing to say it is only the spacer that pushes the controls right, which
-          // `compact:justify-end` does instead: hidden there, it costs the line no gap.
-          className={cn(
-            'min-w-0 flex-1 text-sm',
-            left ? !isCheck && 'compact:basis-full' : 'compact:hidden',
-            secondaryText(onTint),
-          )}
-        >
-          {left}
-        </span>
-        {change.editable && item.unit ? (
-          <>
-            <ChangeInput
-              change={change}
-              item={item}
-              field="quantity"
-              name={item.name}
-              lineId={errorId}
-              described={status}
-              unitLineId={rowUnitLine(r, errorId, unitNote).id}
-              tickRef={tickRef}
-              inputRef={(el) => {
-                fields.current.quantity = el;
-              }}
-              className="w-20 shrink-0 text-right tabular-nums compact:w-[calc(3.7rem+4px)]"
-            />
-            {unitSuffix(item.unit) ? (
-              <span className={cn('shrink-0 text-sm', secondaryText(onTint))}>
-                {unitSuffix(item.unit)}
-              </span>
-            ) : null}
-          </>
-        ) : r.logged ? (
-          !isCheck && (
-            <span className="shrink-0 text-base font-medium tabular-nums">
-              {formatRowValues(r.logged)}
-            </span>
-          )
-        ) : r.kept ? (
-          <span className="text-muted-foreground shrink-0 text-base tabular-nums">
-            {formatRowValues(r.kept)}
+        <div className="mt-2 flex items-center gap-2 compact:flex-wrap compact:justify-end">
+          <span
+            // With nothing to say it is only the spacer that pushes the controls right, which
+            // `compact:justify-end` does instead: hidden there, it costs the line no gap.
+            className={cn(
+              'min-w-0 flex-1 text-sm',
+              left ? !isCheck && 'compact:basis-full' : 'compact:hidden',
+              secondaryText(onTint),
+            )}
+          >
+            {left}
           </span>
-        ) : r.hasField && item.unit ? (
-          <>
-            <RowInput
+          {change.editable && item.unit ? (
+            <>
+              <ChangeInput
+                change={change}
+                item={item}
+                field="quantity"
+                name={item.name}
+                lineId={errorId}
+                described={status}
+                unitLineId={rowUnitLine(r, errorId, unitNote).id}
+                tickRef={tickRef}
+                inputRef={(el) => {
+                  fields.current.quantity = el;
+                }}
+                onGone={fieldGone}
+                className="w-20 shrink-0 text-right tabular-nums compact:w-[calc(3.7rem+4px)]"
+              />
+              {unitSuffix(item.unit) ? (
+                <span className={cn('shrink-0 text-sm', secondaryText(onTint))}>
+                  {unitSuffix(item.unit)}
+                </span>
+              ) : null}
+            </>
+          ) : r.logged ? (
+            !isCheck && (
+              <span className="shrink-0 text-base font-medium tabular-nums">
+                {formatRowValues(r.logged)}
+              </span>
+            )
+          ) : r.kept ? (
+            <span className="text-muted-foreground shrink-0 text-base tabular-nums">
+              {formatRowValues(r.kept)}
+            </span>
+          ) : r.hasField && item.unit ? (
+            <>
+              <RowInput
+                r={r}
+                item={item}
+                field="quantity"
+                name={item.name}
+                errorId={errorId}
+                unitNote={unitNote}
+                tickRef={tickRef}
+                inputRef={(el) => {
+                  fields.current.quantity = el;
+                }}
+                onGone={fieldGone}
+                className="w-20 shrink-0 text-right tabular-nums compact:w-[calc(3.7rem+4px)]"
+              />
+              {unitSuffix(item.unit) ? (
+                <span className="text-muted-foreground shrink-0 text-sm">
+                  {unitSuffix(item.unit)}
+                </span>
+              ) : null}
+            </>
+          ) : null}
+          <Tick
+            r={r}
+            change={change}
+            described={status}
+            label={item.name}
+            errorId={errorId}
+            unitNote={unitNote}
+            tickRef={tickRef}
+          />
+        </div>
+        <div className="mt-2 empty:hidden">
+          <RowStatus r={r} change={change} lineId={errorId} tickRef={tickRef} />
+        </div>
+        {/* 12d-iii: a sibling after the status slot, as in the set table, so a message never
+          replaces it and the status stays next to the row. */}
+        {rowUnitLine(r, errorId, unitNote).own ? (
+          <div className="mt-2">
+            <OtherUnitLine
               r={r}
               item={item}
-              field="quantity"
-              name={item.name}
               errorId={errorId}
               unitNote={unitNote}
-              tickRef={tickRef}
-              inputRef={(el) => {
-                fields.current.quantity = el;
-              }}
-              className="w-20 shrink-0 text-right tabular-nums compact:w-[calc(3.7rem+4px)]"
+              onTint={onTint}
             />
-            {unitSuffix(item.unit) ? (
-              <span className="text-muted-foreground shrink-0 text-sm">
-                {unitSuffix(item.unit)}
-              </span>
-            ) : null}
-          </>
+          </div>
         ) : null}
-        <Tick
-          r={r}
-          change={change}
-          described={status}
-          label={item.name}
-          errorId={errorId}
-          unitNote={unitNote}
-          tickRef={tickRef}
-        />
       </div>
-      <div className="mt-2 empty:hidden">
-        <RowStatus r={r} change={change} lineId={errorId} tickRef={tickRef} />
-      </div>
-      {/* 12d-iii: a sibling after the status slot, as in the set table, so a message never
-          replaces it and the status stays next to the row. */}
-      {rowUnitLine(r, errorId, unitNote).own ? (
-        <div className="mt-2">
-          <OtherUnitLine r={r} item={item} errorId={errorId} unitNote={unitNote} onTint={onTint} />
-        </div>
-      ) : null}
     </li>
   );
 }

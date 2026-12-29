@@ -1,6 +1,7 @@
 'use client';
 
 import type { DayItem } from '@mat-plan/shared';
+import { useRef } from 'react';
 
 import { Button } from '@/components/ui/button';
 import { InlineEditActions } from '@/components/ui/inline-edit-actions';
@@ -19,6 +20,7 @@ import {
 } from './row-parts';
 import { type RowField } from './row-values';
 import type { RowChange } from './use-change';
+import { useGoneWithFocus, type GoneField } from './use-name-focus';
 import type { useRow } from './use-row';
 
 /**
@@ -43,6 +45,7 @@ export function ChangeInput({
   noteId = null,
   tickRef,
   inputRef,
+  onGone,
   className,
   last = true,
 }: {
@@ -59,12 +62,19 @@ export function ChangeInput({
   noteId?: string | null;
   tickRef: React.RefObject<HTMLButtonElement | null>;
   inputRef: (el: HTMLInputElement | null) => void;
+  /** This field went while it held focus (`useFieldGone`). */
+  onGone: (field: GoneField) => void;
   className: string;
   last?: boolean;
 }) {
+  const own = useRef<HTMLInputElement | null>(null);
+  useGoneWithFocus(own, () => onGone('change'));
   return (
     <input
-      ref={inputRef}
+      ref={(el) => {
+        own.current = el;
+        inputRef(el);
+      }}
       {...numberFieldProps(field, last)}
       value={change.text[field]}
       readOnly={change.pending}

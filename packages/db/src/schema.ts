@@ -473,6 +473,10 @@ export const ENTRY_CLIENT_ID_UNIQUE_INDEX = 'uq_entries_client_id';
  * `lostSlugRace`) recognise a lost slug race by const. Renaming it means a new migration too.
  */
 export const PROGRAM_BLOCK_SLUG_UNIQUE_INDEX = 'uq_program_blocks_household_slug';
+/** One live copy of each starter program per household (spec K11; chunk 1 plan D6). */
+export const PROGRAM_BLOCK_STARTER_UNIQUE_INDEX = 'uq_program_blocks_household_starter';
+/** A block's starter slug is one of `STARTER_SLUGS` (db:verify pins the two). */
+export const PROGRAM_BLOCK_STARTER_SLUG_CHECK = 'program_blocks_starter_slug_check';
 
 /**
  * FAM-1 step 5's three assignment keys, named once so lane P's put-on, take-off and reorder writers
@@ -577,10 +581,10 @@ export const entries = pgTable(
     hideReason: text('hide_reason').$type<HideReason>(), // mirrors HIDE_REASONS (nullable)
     // Beta 1 G1 chunk 1 (a), spec § Delta 7 decision 1: whether a logged set row was amended since its
     // ✓. TRUE or NULL, never FALSE (`entries_amended_check`, as `no_copy`): no time is kept, since the
-    // replay reads only set-or-not (board migrations-3). ⚠️ From chunk 2w (owed line P79); until then
-    // nothing writes or reads it. Then: set only by the set-row amend (`amendRow`), never on a
-    // weigh-in or practice entry; cleared with NULL by the revive (in its own `.set` in log-row.ts,
-    // never in the shared UNHIDE); a ✓ replay answers `applied: false` while it is TRUE.
+    // replay reads only set-or-not (board migrations-3). Since chunk 2w (2w7, P79): set only by the
+    // set-row amend (`amendRow`), never on a weigh-in or practice entry; cleared with NULL by the
+    // revive (in its own `.set` in log-row.ts, never in the shared UNHIDE); a ✓ replay answers
+    // `applied: false` while it is TRUE.
     // No default, no backfill: every row before the G1 writers reads "not amended".
     amended: boolean('amended').$type<true>(),
     ...timestamps,
@@ -1438,6 +1442,9 @@ export const programBlocks = pgTable(
     // FAM-1 4a-i (A2 §5): a template block's offline identity. NULL on the seeded/legacy blocks, which
     // a server-side creator (the seed) writes with no client. Scoped to the household, never global.
     clientId: uuid('client_id'),
+    // Beta 1 chunk 1 (e) (K11): which starter program this block is a copy of; NULL on every other
+    // block. Set only by `copyStarter` (`writers/program/copy-starter.ts`).
+    starterSlug: text('starter_slug'),
     ...timestamps,
   },
   (t) => [
@@ -1461,6 +1468,15 @@ export const programBlocks = pgTable(
     // that never saw the hide is recognised instead of twinned. Household-scoped, so one household
     // cannot probe another's ids (A2 §2).
     uniqueIndex('uq_program_blocks_household_client_id').on(t.householdId, t.clientId),
+    // Inlines STARTER_SLUGS (a CHECK can't import a const); db:verify pins it with
+    // assertCheckCoversConst. A new starter widens this CHECK in its own migration, before any
+    // build writes the new slug.
+    check(PROGRAM_BLOCK_STARTER_SLUG_CHECK, sql`${t.starterSlug} in ('daily_five')`),
+    // Partial on purpose, unlike a client_id key: hiding a copy frees its slot, so a household that
+    // deletes its copy can make another. A replay is matched on client_id above, never on this.
+    uniqueIndex(PROGRAM_BLOCK_STARTER_UNIQUE_INDEX)
+      .on(t.householdId, t.starterSlug)
+      .where(sql`${t.starterSlug} is not null and ${t.deletedAt} is null`),
   ],
 );
 
@@ -1929,11 +1945,12 @@ export const programAssignments = pgTable(
  * **Dated periods (Beta 1 G1, chunk 1 (b), spec K7):** a row says its weekday is due from
  * `effective_from` through `effective_to`, both INCLUSIVE; `effective_to` NULL means open. Migration (b)
  * backfills `effective_from` with the assignment's `active_from`, and until (f)'s CHECK a NULL still
- * reads "from `active_from`", because the deployed `putOn` inserts without it. A weekday added back is a
+ * reads "from `active_from`": `putOn` writes it since chunk 2w 2w4, and a row put on between `0035` and
+ * that deploy holds NULL. A weekday added back is a
  * new row, never a revived one (K7). `opened_by_change_id` / `closed_by_change_id` are the `changeDays`
  * `clientId` (a UUIDv7) that opened or closed the row: an idempotency key and nothing else, no foreign
  * key, no index (a replay knows its assignment, so `idx_program_assignment_weekdays_assignment` serves
- * it), and never erased by a later change (spec § Change ids). No writer stores any of the four yet.
+ * it), and never erased by a later change (spec § Change ids). No writer stores the other three yet.
  */
 export const programAssignmentWeekdays = pgTable(
   'program_assignment_weekdays',

@@ -2,6 +2,7 @@
 import {
   CHECK_WEIGHTS,
   type KeptWeight,
+  PROGRAM_REFUSAL,
   type ProgramActions,
   QUANTITY_SLOT,
   type SaveWorkoutResult,
@@ -28,6 +29,7 @@ import {
   moveLabel,
   noHistoryText,
   removeLabel,
+  saveRefusal,
   weightsToCheckText,
   checkWeightText,
 } from './builder-text';
@@ -282,15 +284,15 @@ describe('🔴 a far prescribed weight asks before it is saved (chunk 9 plan P8)
     fireEvent.click(keepOn(BENCH));
     pass();
     fireEvent.click(fixOn(GOBLET));
-    expect(line()).toBe(FAR_WEIGHT_COPY.pressSaveToFinish);
+    expect(line()).toBe(weightsToCheckText(1));
     pass();
     save();
     await waitFor(() => expect(sent()).toHaveLength(2));
     expect(sent()[1]!.keptWeights).toEqual([benchKept]);
     // The second answer replaces the notes; the Keep still valid is kept.
-    await waitFor(() => expect(line()).toBe(weightsToCheckText(1)));
+    await waitFor(() => expect(within(noteOn(GOBLET)!).getAllByRole('button')).toHaveLength(2));
     expect(noteOn(GOBLET)).not.toBeNull();
-    expect(within(noteOn(GOBLET)!).getAllByRole('button')).toHaveLength(2);
+    expect(line()).toBe(weightsToCheckText(1));
     pass();
     fireEvent.click(keepOn(GOBLET));
     pass();
@@ -336,6 +338,20 @@ describe('🔴 a far prescribed weight asks before it is saved (chunk 9 plan P8)
     again(CHECK);
     await waitFor(() => expect(line()).toBe(weightsToCheckText(1)));
     expect(noteOn(BENCH)).not.toBeNull();
+  });
+
+  it('an answer for a card whose unit changed while Save was in flight is dropped for that card', async () => {
+    // The number is still what was sent: only the unit half of the stale-answer check drops it.
+    let answer!: (result: SaveWorkoutResult) => void;
+    open([new Promise<SaveWorkoutResult>((resolve) => (answer = resolve))]);
+    save();
+    fireEvent.change(within(cardOf(BENCH)).getByLabelText(EDITOR_COPY.unit), {
+      target: { value: 'kg' },
+    });
+    answer(CHECK);
+    await waitFor(() => expect(line()).toBe(weightsToCheckText(1)));
+    expect(noteOn(BENCH)).toBeNull();
+    expect(noteOn(GOBLET)).not.toBeNull();
   });
 
   it('every named card dropped in flight: no note, and the bar says Save finishes it', async () => {
@@ -411,24 +427,168 @@ describe('🔴 a far prescribed weight asks before it is saved (chunk 9 plan P8)
     expect(line()).toBe(weightsToCheckText(2));
   });
 
-  it('a note’s top is scrolled clear of the save bar as it measures', async () => {
+  it.each([
+    ['Keep', () => keepOn(BENCH)],
+    ['Fix', () => fixOn(BENCH)],
+  ])('answering a note while "Discard?" is open closes the question: %s', async (_, button) => {
+    open();
+    await asked();
+    fireEvent.change(screen.getByLabelText(/^Description/), { target: { value: 'Heavier' } });
+    fireEvent.click(screen.getByRole('button', { name: BUILDER_COPY.cancel }));
+    expect(screen.getByText(EDITOR_COPY.discardQuestion)).toBeTruthy();
+    pass();
+    fireEvent.click(button());
+    expect(screen.queryByText(EDITOR_COPY.discardQuestion)).toBeNull();
+  });
+
+  it.each([
+    // The heading to the note's foot fits above the bar: as little scroll as shows both.
+    ['heading above the screen', { heading: -180, note: [8, 242], bar: 627 }, -188],
+    ['note under the bar', { heading: 300, note: [350, 700], bar: 627 }, 81],
+    ['both already in view: no scroll', { heading: 100, note: [150, 400], bar: 627 }, null],
+    // Taller than the room (200% text): the note's own top, as before.
+    ['too tall to show both', { heading: -712, note: [100, 888], bar: 401 }, 92],
+  ])(
+    'the answered Save rests the first note with its heading when both fit: %s',
+    async (_, at, by) => {
+      const scrollBy = vi.mocked(window.scrollBy);
+      let answer!: (result: SaveWorkoutResult) => void;
+      open([new Promise<SaveWorkoutResult>((resolve) => (answer = resolve))]);
+      save();
+      const heading = cardOf(BENCH).querySelector('h3')!;
+      vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+        this: HTMLElement,
+      ) {
+        if (this === heading) return { top: at.heading, bottom: at.heading + 24 } as DOMRect;
+        if (this.classList.contains('sticky'))
+          return { top: at.bar, bottom: at.bar + 100 } as DOMRect;
+        // The note, and anything else measured.
+        return { top: at.note[0], bottom: at.note[1] } as DOMRect;
+      });
+      scrollBy.mockClear();
+      answer(CHECK);
+      await waitFor(() => expect(line()).toBe(weightsToCheckText(2)));
+      expect(document.activeElement).toBe(noteOn(BENCH));
+      expect(scrollBy.mock.calls).toEqual(by === null ? [] : [[0, by]]);
+    },
+  );
+
+  it('Save with a note open goes back to it with its heading, as the answered Save', async () => {
+    open();
+    await asked();
+    pass();
+    const heading = cardOf(BENCH).querySelector('h3')!;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this === heading) return { top: -180, bottom: -156 } as DOMRect;
+      if (this.classList.contains('sticky')) return { top: 627, bottom: 727 } as DOMRect;
+      return { top: 8, bottom: 242 } as DOMRect;
+    });
     const scrollBy = vi.mocked(window.scrollBy);
-    let answer!: (result: SaveWorkoutResult) => void;
-    open([new Promise<SaveWorkoutResult>((resolve) => (answer = resolve))]);
+    scrollBy.mockClear();
     save();
-    // "Saving…" while in flight: the bar is found by its Cancel.
+    expect(document.activeElement).toBe(noteOn(BENCH));
+    expect(scrollBy.mock.calls).toEqual([[0, -188]]);
+  });
+
+  it('Fix scrolls its weight field clear of the save bar as it measures', async () => {
+    open();
+    await asked();
+    pass();
     const bar = screen.getByRole('button', { name: BUILDER_COPY.cancel }).closest('div.sticky')!;
     vi.spyOn(bar, 'getBoundingClientRect').mockReturnValue({ top: 600 } as DOMRect);
-    // Every element measured from here on: a note half under the bar.
+    // Every other element: a field half under the bar.
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
       top: 580,
       bottom: 700,
     } as DOMRect);
+    const scrollBy = vi.mocked(window.scrollBy);
     scrollBy.mockClear();
-    answer(CHECK);
-    await waitFor(() => expect(line()).toBe(weightsToCheckText(2)));
-    // As little as clears the bar (700 − 600 + 8), and never past the note's own top (580 − 8).
-    expect(scrollBy).toHaveBeenCalledWith(0, 108);
+    fireEvent.click(fixOn(BENCH));
+    // As little as clears the bar (700 − 600 + 8), and never past the field's own top (580 − 8).
+    expect(scrollBy.mock.calls).toEqual([[0, 108]]);
+  });
+});
+
+describe('where the page rests after a Keep', () => {
+  /** Every element measured as one box in the middle of the screen, round the tapped height. */
+  async function keepAt(init: { detail: number; clientY: number }) {
+    open();
+    await asked();
+    pass();
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({
+      top: 280,
+      bottom: 324,
+    } as DOMRect);
+    const scrollBy = vi.mocked(window.scrollBy);
+    scrollBy.mockClear();
+    fireEvent.click(keepOn(BENCH), init);
+    return scrollBy.mock.calls;
+  }
+
+  it('a tap brings the next note’s buttons below the finger', async () => {
+    // The note's top to the screen's (280 − 8), then Fix to 24px below the tap (280 − 300 − 24).
+    expect(await keepAt({ detail: 1, clientY: 300 })).toEqual([
+      [0, 272],
+      [0, -44],
+    ]);
+  });
+
+  it('focus on Save after the last Keep never scrolls the page itself', async () => {
+    open();
+    await asked();
+    pass();
+    fireEvent.click(keepOn(BENCH));
+    pass();
+    const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+    fireEvent.click(keepOn(GOBLET), { detail: 1, clientY: 300 });
+    expect(focus).toHaveBeenLastCalledWith({ preventScroll: true });
+  });
+
+  it('a key has no height on screen: the next note with its heading, and no more', async () => {
+    // Heading, note and bar are one box (280 to 324): the note's foot is past the bar's top less
+    // 8 (272), so down by 324 − 272.
+    expect(await keepAt({ detail: 0, clientY: 300 })).toEqual([[0, 52]]);
+  });
+
+  it('a key with the next heading above the screen scrolls up to show it with the note', async () => {
+    // Each element its own box: the next note's heading above the screen (−180), its note in the
+    // middle (280 to 324), the bar at 627. Up to the heading less 8 (−180 − 8).
+    open();
+    await asked();
+    pass();
+    const heading = cardOf(GOBLET).querySelector('h3')!;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this === heading) return { top: -180, bottom: -156 } as DOMRect;
+      if (this.classList.contains('sticky')) return { top: 627, bottom: 727 } as DOMRect;
+      return { top: 280, bottom: 324 } as DOMRect;
+    });
+    const scrollBy = vi.mocked(window.scrollBy);
+    scrollBy.mockClear();
+    fireEvent.click(keepOn(BENCH), { detail: 0, clientY: 300 });
+    expect(scrollBy.mock.calls).toEqual([[0, -188]]);
+  });
+
+  it('a tap starts from the next note’s top even where its heading would fit', async () => {
+    open();
+    await asked();
+    pass();
+    const heading = cardOf(GOBLET).querySelector('h3')!;
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      if (this === heading) return { top: -180, bottom: -156 } as DOMRect;
+      if (this.classList.contains('sticky')) return { top: 627, bottom: 727 } as DOMRect;
+      return { top: 280, bottom: 324 } as DOMRect;
+    });
+    const scrollBy = vi.mocked(window.scrollBy);
+    scrollBy.mockClear();
+    fireEvent.click(keepOn(BENCH), { detail: 1, clientY: 300 });
+    // The note's top to the screen's (280 − 8), never the heading's (−180 − 8).
+    expect(scrollBy.mock.calls[0]).toEqual([0, 272]);
   });
 });
 
@@ -573,6 +733,113 @@ describe('the focus table: control → where focus lands → what is said', () =
       screen.getByRole('button', { name: removeLabel('Pull-up') }),
     );
     expect(line()).toBe(weightsToCheckText(1));
+  });
+});
+
+describe('“Press Save to finish” ends with the first refused save', () => {
+  const SAVE_REFUSED = { ok: false, reason: PROGRAM_REFUSAL.name_taken } as const;
+  const FAILED = { ok: false, reason: PROGRAM_REFUSAL.retry } as const;
+  const alertText = () =>
+    screen
+      .getAllByRole('alert')
+      .map((a) => a.textContent)
+      .join('');
+
+  /** Asked, both kept, and the grace over: the line says to press Save. */
+  async function answered(then: Answer[]) {
+    const all = open([CHECK, ...then]);
+    await asked();
+    for (const item of [BENCH, GOBLET]) {
+      pass();
+      fireEvent.click(keepOn(item));
+    }
+    pass();
+    expect(line()).toBe(FAR_WEIGHT_COPY.pressSaveToFinish);
+    return all;
+  }
+
+  /** Every text the line holds from now on: a flash that outlasts its task counts. */
+  function watchLine() {
+    const said: string[] = [];
+    const watch = new MutationObserver(() => said.push(line() ?? ''));
+    watch.observe(document.getElementById(WEIGHTS_LINE_ID)!, {
+      childList: true,
+      characterData: true,
+      subtree: true,
+    });
+    return said;
+  }
+
+  it.each([
+    ['the name is taken', SAVE_REFUSED],
+    ['the save could not be made', FAILED],
+  ])('%s: the line empties at the Save and never comes back beside the refusal', async (_, no) => {
+    await answered([no]);
+    const said = watchLine();
+    save();
+    expect(line()).toBe('');
+    await waitFor(() => expect(alertText()).toBe(saveRefusal(no.reason)));
+    expect(line()).toBe('');
+    expect(new Set(said)).toEqual(new Set(['']));
+  });
+
+  it('fixing the refused name, moving a card and saving again bring nothing back', async () => {
+    const { sent } = await answered([SAVE_REFUSED, FAILED]);
+    save();
+    await waitFor(() => expect(alertText()).toBe(saveRefusal(PROGRAM_REFUSAL.name_taken)));
+    const said = watchLine();
+    fireEvent.change(screen.getByLabelText(EDITOR_COPY.workoutName), { target: { value: 'New' } });
+    expect(alertText()).toBe('');
+    expect(line()).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: moveLabel('down', BENCH) }));
+    save();
+    await waitFor(() => expect(alertText()).toBe(saveRefusal(PROGRAM_REFUSAL.retry)));
+    expect(sent()).toHaveLength(3);
+    // Both answers still go with it.
+    expect(sent()[2]!.keptWeights).toEqual([benchKept, gobletKept]);
+    expect(said).toEqual([]);
+  });
+
+  it('a field to fix, refused before anything is sent, ends it too', async () => {
+    const { sent } = await answered([]);
+    fireEvent.change(screen.getByLabelText(EDITOR_COPY.workoutName), { target: { value: '' } });
+    save();
+    await waitFor(() => expect(alertText()).not.toBe(''));
+    expect(sent()).toHaveLength(1);
+    expect(line()).toBe('');
+  });
+
+  it('a later save that asks again counts its weights, then says it again', async () => {
+    await answered([SAVE_REFUSED, { ...CHECK, weights: [benchAsked!] }]);
+    save();
+    await waitFor(() => expect(alertText()).not.toBe(''));
+    pass();
+    save();
+    await waitFor(() => expect(line()).toBe(weightsToCheckText(1)));
+    pass();
+    fireEvent.click(keepOn(BENCH));
+    expect(line()).toBe(FAR_WEIGHT_COPY.pressSaveToFinish);
+  });
+
+  it('a weight Fixed and left as it was is still counted beside a refusal', async () => {
+    open([{ ...CHECK, weights: [benchAsked!] }, SAVE_REFUSED]);
+    await asked(1);
+    pass();
+    fireEvent.click(fixOn(BENCH));
+    pass();
+    save();
+    await waitFor(() => expect(alertText()).toBe(saveRefusal(PROGRAM_REFUSAL.name_taken)));
+    expect(line()).toBe(weightsToCheckText(1));
+  });
+
+  it('“Discard?” has no Save, so the line waits until Keep editing', async () => {
+    await answered([]);
+    fireEvent.change(screen.getByLabelText(EDITOR_COPY.workoutName), { target: { value: 'New' } });
+    fireEvent.click(screen.getByRole('button', { name: BUILDER_COPY.cancel }));
+    expect(screen.getByText(EDITOR_COPY.discardQuestion)).toBeTruthy();
+    expect(line()).toBe('');
+    fireEvent.click(screen.getByRole('button', { name: EDITOR_COPY.keepEditing }));
+    expect(line()).toBe(FAR_WEIGHT_COPY.pressSaveToFinish);
   });
 });
 

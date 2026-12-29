@@ -15,12 +15,13 @@ import {
   WEEKDAYS,
 } from '@mat-plan/shared';
 import { useRouter } from 'next/navigation';
-import { useId, useRef, useState } from 'react';
+import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { flushSync } from 'react-dom';
 
 import { Button } from '@/components/ui/button';
 import { Sheet } from '@/components/ui/sheet';
 import { SheetFormFooter } from '@/components/ui/sheet-form-footer';
+import { holdRepeat, useSureGrace } from '@/components/weights-check/sure-grace';
 import {
   APP_HOME_PATH,
   FOCUS_TARGET_CLASS,
@@ -63,11 +64,10 @@ import {
   needDaysText,
   startingOnDaysText,
 } from './move-copy';
-import { dropPicks, keepPicks, keptPicks } from './put-on-picks';
+import { dropPicks, dropSent, keepPicks, keptPicks, reopenPicks } from './put-on-picks';
 import { BuilderLink } from './route-link';
-import { holdRepeat, useSureGrace } from './sure-grace';
-import { DaysFieldset } from './week-editor/days-label-fields';
-import { useAttempt } from '@/components/ui/use-attempt';
+import { DaysFieldset, firstOpenDay } from './week-editor/days-label-fields';
+import { focusField, useAttempt } from '@/components/ui/use-attempt';
 
 const SHEET_ID = 'put-on';
 const FORM_ID = 'put-on-form';
@@ -76,10 +76,18 @@ type When = 'today' | 'tomorrow';
 
 const NONE: ReadonlySet<string> = new Set();
 
+const CHECK_WORDS = {
+  tickFirst: WEIGHTS_CHECK_COPY.tickFirst,
+  tooMany: WEIGHTS_CHECK_COPY.tooMany,
+  goBack: WEIGHTS_CHECK_COPY.goBack,
+  start: WEIGHTS_CHECK_COPY.startWith,
+  startPending: PUT_ON_COPY.startPending,
+};
+
 /** The weights the last Start was answered with; `key` is new for each answer (`focusKey`). */
 type Check = {
   /** Loaded with the first answer that has weights: most Starts never show the check. */
-  ui: typeof import('./weights-to-check');
+  ui: typeof import('@/components/weights-check/weights-to-check');
   key: number;
   weights: readonly CheckProgramWeight[];
   /** Rows changed since the list before, on a second answer; `null` on the first. */
@@ -122,6 +130,8 @@ function firstWorkoutDay(program: ProgramView, day: string, days: ReadonlySet<We
  * - **Starting:** two radios, Today or Tomorrow, with a line saying what that day changes, from the
  *   program's own week. A start today is undoable the same day _(maintainer, 2026-11-16)_.
  * - **Start** names its count, and is inactive until someone new is ticked; a tap then says why.
+ * - **While a start is sent, who, the days and the start day are locked**, keeping their values and
+ *   focus: the answer is about what was sent. Cancel, Escape and ✕ stay live.
  * - Its own refusals are said in the footer, seen and heard; the success line goes to the page's
  *   bar from `onReturned`, once focus is back (the bar is hidden while the sheet is open).
  *
@@ -211,7 +221,9 @@ export function PutOn({
   const fromDay = startedFrom
     ? addable.find((c) => c.profilePublicId === startedFrom && !c.on && !c.keeps.length)
     : undefined;
-  const ticked = program.candidates.filter((c) => picked.has(c.profilePublicId));
+  // Only who is offered: someone an earlier Start put on while the sheet was open again is done with,
+  // so they are neither counted nor sent a second time.
+  const ticked = addable.filter((c) => picked.has(c.profilePublicId));
   // Ticked and on it (taken off today): putting them on keeps them on, from today (C15).
   const back = ticked.filter((c) => c.on).map((c) => c.name);
   const fresh = ticked.filter((c) => !c.on).map((c) => c.name);
@@ -254,19 +266,25 @@ export function PutOn({
     !!dayFilter && !effectWorkouts.length && !!workoutsOn(program, from, null).length;
 
   // The check's first line: who hasn't started, after "The weights changed." on a second answer.
-  const checkLead = [check?.changed ? WEIGHTS_CHECK_COPY.changedSince : '', notStartedText(fresh)]
+  // Nothing about who when everyone new in it has started meanwhile: "Nobody has started" would be false.
+  const checkLead = [
+    check?.changed ? WEIGHTS_CHECK_COPY.changedSince : '',
+    fresh.length ? notStartedText(fresh) : '',
+  ]
     .filter(Boolean)
     .join(' ');
 
   function openDialog() {
     // Kept since a weight check: only athletes still offered, since a send may have landed.
-    const kept = keptPicks(program.programPublicId, program.today);
+    const kept = reopenPicks(program.programPublicId, program.today);
     const still = addable.filter((c) => kept?.picked.has(c.profilePublicId));
     if (kept && still.length) {
       setPicked(new Set(still.map((c) => c.profilePublicId)));
       setDays(kept.days);
       setWhen(kept.when);
     } else {
+      // Nobody left to keep (a late Start landed, or everyone was unticked): done with.
+      if (kept) dropPicks(program.programPublicId);
       setPicked(new Set(fromDay ? [fromDay.profilePublicId] : []));
       setDays(new Set());
       setWhen('today');
@@ -308,19 +326,39 @@ export function PutOn({
     startRef.current?.focus();
   }
 
+  /**
+   * Only Start starts: a browser submits a form on Enter in a box or a radio too, so choosing who or
+   * which days by keyboard started the program. While a start is sent, an arrow must not move focus
+   * to a radio that can't be picked either.
+   */
+  function onFormKeyDown(event: KeyboardEvent<HTMLFormElement>) {
+    const field = event.target;
+    if (field instanceof HTMLInputElement) {
+      const moves = pending && field.type === 'radio' && event.key.startsWith('Arrow');
+      if (event.key === 'Enter' || moves) event.preventDefault();
+      return;
+    }
+    holdRepeat(event);
+  }
+
   /** `keptWeights`: none from the form; from the check, exactly the weights it showed. */
   async function start(keptWeights: KeptProgramWeight[] = []) {
     if (pending) return;
+    // Everyone in the check has started meanwhile: the form shows them as on it.
+    if (check && !ticked.length) return goBack();
     if (!ticked.length) return setMessage(PUT_ON_COPY.pickSomeone);
     if (needsDays && !pickedDays.length) {
-      // Said with the days and in the footer, and focus goes to the first day (UX S3).
+      // Said with the days and in the footer, and focus goes to the first day (UX S3). Rendered
+      // first: the day is scrolled into view with the message in place, and is described by it.
       const need = needDaysText(daysName);
-      setDaysError(need);
-      setMessage(need);
-      daysRef.current?.querySelector<HTMLInputElement>('input:not([aria-disabled])')?.focus();
-      return;
+      flushSync(() => {
+        setDaysError(need);
+        setMessage(need);
+      });
+      return focusField(firstOpenDay(daysRef.current));
     }
     const mine = begin();
+    const sent = ticked.map((c) => c.profilePublicId);
     setPending(true);
     setMessage('');
     let result: Awaited<ReturnType<typeof putOn>>;
@@ -328,7 +366,7 @@ export function PutOn({
     try {
       result = await putOn({
         programPublicId: program.programPublicId,
-        profilePublicIds: ticked.map((c) => c.profilePublicId),
+        profilePublicIds: sent,
         from,
         // The picked days, Monday first. Otherwise every weekday: before Change days is wired
         // the action takes only all seven, and for someone back on the writer ignores them.
@@ -336,14 +374,18 @@ export function PutOn({
         keptWeights,
       });
       // Nobody has started: if this load drops, saying the start failed is true.
-      if (!result.ok && result.reason === CHECK_WEIGHTS) ui = await import('./weights-to-check');
+      if (!result.ok && result.reason === CHECK_WEIGHTS)
+        ui = await import('@/components/weights-check/weights-to-check');
     } catch {
       // A dropped connection is a retry, as the week editor's saves.
       result = { ok: false, reason: PROGRAM_REFUSAL.retry };
     }
-    // Even when the sheet was closed meanwhile: they are on it, so the picks are done with.
+    if (!isCurrent(mine)) {
+      // The sheet was closed meanwhile, and others may have been picked since: only who was sent.
+      if (result.ok) dropSent(program.programPublicId, sent);
+      return;
+    }
     if (result.ok) dropPicks(program.programPublicId);
-    if (!isCurrent(mine)) return;
     setPending(false);
     if (!result.ok) {
       if (ui && result.reason === CHECK_WEIGHTS) {
@@ -437,9 +479,9 @@ export function PutOn({
           said.current = null;
         }}
         focusKey={check?.key}
-        footerScrolls={!!check}
+        footerScrolls
         // Heard after the title: who hasn't started, and what the footer says about the weights.
-        status={check ? `${checkLead} ${check.ui.summaryOf(check.weights)}` : ''}
+        status={check ? `${checkLead} ${check.ui.summaryOf(check.weights)}`.trim() : ''}
         statusKey={check?.key}
         onEscapeKeyDown={(event) => {
           if (!check) return;
@@ -457,6 +499,7 @@ export function PutOn({
               grace={grace}
               onBack={goBack}
               onStart={() => void start(check.weights.map(keptProgramWeight))}
+              words={CHECK_WORDS}
             />
           ) : (
             <div onKeyDown={holdRepeat}>
@@ -496,7 +539,7 @@ export function PutOn({
       >
         {check ? (
           <div className="flex flex-col gap-4">
-            <p className={`text-sm ${NAME_WRAP_CLASS}`}>{checkLead}</p>
+            {checkLead ? <p className={`text-sm ${NAME_WRAP_CLASS}`}>{checkLead}</p> : null}
             <check.ui.WeightsToCheck weights={check.weights} changed={check.changed ?? NONE} />
             <p className="text-muted-foreground text-sm">{WEIGHTS_CHECK_COPY.toChange}</p>
             {check.ui.tooManyToKeep(check.weights) ? null : (
@@ -512,6 +555,7 @@ export function PutOn({
           <form
             id={FORM_ID}
             className="flex flex-col gap-4"
+            onKeyDown={onFormKeyDown}
             onSubmit={(event) => {
               event.preventDefault();
               if (grace.within(event.timeStamp)) return;
@@ -548,13 +592,13 @@ export function PutOn({
                       type="checkbox"
                       className="mt-1 size-4 shrink-0 aria-disabled:opacity-50"
                       checked={fixed || picked.has(c.profilePublicId)}
-                      aria-disabled={fixed || undefined}
+                      aria-disabled={fixed || pending || undefined}
                       // Its name is the person; what they keep is its description, read after.
                       aria-label={fixed ? candidateOnLabel(c.name, hint) : undefined}
                       aria-labelledby={fixed ? undefined : `${ids}-${c.profilePublicId}-name`}
                       aria-describedby={fixed ? undefined : `${ids}-${c.profilePublicId}`}
                       onChange={() => {
-                        if (fixed) return;
+                        if (fixed || pending) return;
                         const next = new Set(picked);
                         if (next.has(c.profilePublicId)) next.delete(c.profilePublicId);
                         else next.add(c.profilePublicId);
@@ -593,6 +637,7 @@ export function PutOn({
                   setMessage('');
                 }}
                 rest={restDays}
+                locked={pending}
                 dayLabel={(d) => dayWorkoutsLabel(d, workoutsOnWeekday(program, d))}
                 restLabel={dayRestLabel}
                 error={daysError}
@@ -619,9 +664,9 @@ export function PutOn({
                     type="button"
                     variant="outline"
                     className="h-auto min-h-11 self-start whitespace-normal"
-                    aria-disabled={allPicked || undefined}
+                    aria-disabled={allPicked || pending || undefined}
                     onClick={() => {
-                      if (allPicked) return;
+                      if (allPicked || pending) return;
                       setDays(new Set(programDays));
                       setDaysError(null);
                       setMessage('');
@@ -650,9 +695,12 @@ export function PutOn({
                       <input
                         type="radio"
                         name="put-on-from"
-                        className="size-4 shrink-0"
+                        className="size-4 shrink-0 aria-disabled:opacity-50"
                         checked={when === option}
-                        onChange={() => setWhen(option)}
+                        aria-disabled={pending || undefined}
+                        onChange={() => {
+                          if (!pending) setWhen(option);
+                        }}
                       />
                       {fromText(option, option === 'today' ? program.today : tomorrow)}
                     </label>

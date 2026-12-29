@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 /** What the page reads: whether Clerk has keys, who is signed in, the household and its athletes. */
@@ -62,7 +62,15 @@ import { setupHouseholdSchema } from '@mat-plan/shared/program/writes';
 import { NO_HOUSEHOLD_COPY, ONBOARDING_COPY } from '@/components/onboarding/onboarding-copy';
 import { SIGNED_IN_AS_EXAMPLE, SIGNED_IN_AS_ID } from '@/components/onboarding/signed-in-as-line';
 import { SIGN_OUT_CONSEQUENCE_ID } from '@/components/profiles/sign-out';
-import { ADD_ATHLETE_PATH, APP_HOME_PATH, PICKER_COPY, SIGN_OUT_COPY } from '@/lib/constants';
+import {
+  ADD_ATHLETE_PATH,
+  APP_HOME_PATH,
+  FOOTER_COPY,
+  opensInNewTab,
+  PICKER_COPY,
+  PRIVACY_PATH,
+  SIGN_OUT_COPY,
+} from '@/lib/constants';
 
 import ProfilePickerPage, { generateMetadata } from './page';
 
@@ -94,8 +102,10 @@ const page = () => document.body.textContent;
 /** The no-group block's paragraphs. */
 const NO_GROUP_LINES = [
   NO_HOUSEHOLD_COPY.what,
+  NO_HOUSEHOLD_COPY.checkAgainHint,
+  NO_HOUSEHOLD_COPY.checkAgain,
   NO_HOUSEHOLD_COPY.wrongAccount,
-  NO_HOUSEHOLD_COPY.next,
+  NO_HOUSEHOLD_COPY.nextBefore + NO_HOUSEHOLD_COPY.nextLink + NO_HOUSEHOLD_COPY.nextAfter,
 ];
 
 afterEach(() => {
@@ -169,6 +179,20 @@ describe('Home shows household setup only to an invited adult with no group', ()
     expect(line?.parentElement?.contains(signOut)).toBe(true);
     expect(describedBy).toBe(`${SIGNED_IN_AS_ID} ${SIGN_OUT_CONSEQUENCE_ID}`);
     expect((await generateMetadata()).title).toBe(ONBOARDING_COPY.setup.heading);
+  });
+
+  it('on setup the footer’s privacy notice opens in a new tab and says so; elsewhere it does not', async () => {
+    const notice = () =>
+      within(screen.getByRole('contentinfo')).getByRole('link', { name: /^Privacy notice/ });
+    await home({ address: LIVE_ADDRESS, eligible: true });
+    expect(notice().textContent).toBe(opensInNewTab(FOOTER_COPY.privacy));
+    expect(notice().getAttribute('target')).toBe('_blank');
+    expect(notice().getAttribute('rel')).toBe('noopener');
+    expect(notice().getAttribute('href')).toBe(PRIVACY_PATH);
+    cleanup();
+    await home({ address: LIVE_ADDRESS, eligible: false });
+    expect(notice().textContent).toBe(FOOTER_COPY.privacy);
+    expect(notice().hasAttribute('target')).toBe(false);
   });
 
   it('Create sends the page’s own clientId, the name and the ticked 13+ statement to the real action', async () => {

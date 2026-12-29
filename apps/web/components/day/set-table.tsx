@@ -19,17 +19,25 @@ import {
   useRef,
   useState,
   type Ref,
+  type RefObject,
 } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { isNowhere } from '@/lib/a11y/focus-handoff';
 import { cn } from '@/lib/utils';
 
 import { useDay } from './day-context';
 import { ChangeInput, hasRowStatus, RowStatus } from './change-parts';
 import { DAY_COPY } from './day-copy';
-import { copyNote, fieldsOf, fieldText, previousParts, type RowField } from './row-values';
+import {
+  copyNote,
+  fieldsOf,
+  fieldText,
+  previousParts,
+  spokenValues,
+  type RowField,
+} from './row-values';
 import { changeRowProps, inRow, useChange } from './use-change';
+import { focusName, useFieldGone, useGoneWithFocus } from './use-name-focus';
 import { useReports } from './use-reports';
 import { rowAccess, rowName, useRow, type ShownReport } from './use-row';
 import {
@@ -215,28 +223,45 @@ export function SetItem({
     addedFocus.current?.focus();
   }, [rows.length]);
 
-  // What the card holds after this commit, for `rowGone`'s microtask.
-  const latest = useRef({ readOnly: day.readOnly, name: item.name, announce: day.announce });
+  // What the card holds after this commit, for the microtasks of `rowGone` and `removeGone`.
+  const latest = useRef({ readOnly: day.readOnly, item, announce: day.announce });
   useLayoutEffect(() => {
-    latest.current = { readOnly: day.readOnly, name: item.name, announce: day.announce };
+    latest.current = { readOnly: day.readOnly, item, announce: day.announce };
   });
   /**
    * A row that held focus is going (`SetRow`'s unmount): once the commit is done, the exercise's name
    * takes focus, if the card is still there (`useCollapse`'s `cardRef` has the other case) and focus is
-   * nowhere (StrictMode's simulated unmount leaves it in the row). Said too, unless the row was
+   * nowhere (StrictMode's simulated unmount leaves it in the row; `focusName`). Said too, unless the row was
    * `saving` (its set may come back logged) or the day is now read-only (the closed notice says why
    * the rows went). A workout moved off this day is said: nothing else says it.
    */
   const rowGone = useCallback((set: number, saving: boolean) => {
     queueMicrotask(() => {
-      const target = nameRef.current;
-      if (!target || !isNowhere(document.activeElement, null)) return;
-      target.focus({ preventScroll: true });
-      const { readOnly, name, announce } = latest.current;
+      if (!focusName(nameRef)) return;
+      const { readOnly, item, announce } = latest.current;
       // `elsewhere`: often on the refresh this phone's own ✓ brought, whose sentence is read too.
-      if (!readOnly && !saving) announce(DAY_COPY.setCut(name, set), 'elsewhere');
+      if (!readOnly && !saving) announce(DAY_COPY.setCut(item.name, set), 'elsewhere');
     });
   }, []);
+  /**
+   * "Remove set n" went with focus on it and focus is nowhere (after its own press "+ Add set" has it): the
+   * program lists the set now, or another phone logged it or a later one. Says which, from the page's
+   * data; nothing when the data has neither (its own ✓ is saving).
+   */
+  const removeGone = (set: number) => {
+    queueMicrotask(() => {
+      if (!focusName(nameRef)) return;
+      const { readOnly, item, announce } = latest.current;
+      const row = item.rows.find((r) => r.set === set) ?? item.rows.at(-1);
+      if (readOnly || !row || row.set < set) return;
+      announce(
+        row.logged
+          ? DAY_COPY.announce.savedAs(rowName(item, row), spokenValues(row.logged.values))
+          : DAY_COPY.setListed(item.name, row.set),
+        'elsewhere',
+      );
+    });
+  };
 
   return (
     <li
@@ -299,6 +324,7 @@ export function SetItem({
               onRemovable={reportRemovable}
               onStored={reportStored}
               onGone={rowGone}
+              nameRef={nameRef}
               onReps={day.copiesReps && canLog ? reportReps : undefined}
               copy={copies.get(row.set) ?? null}
               copySource={repsOf}
@@ -318,20 +344,17 @@ export function SetItem({
       ))}
       {/* Two elements, keyed apart: focus moves to "+ Add set" (it is not the same button renamed). */}
       {removeSet !== null ? (
-        <Button
+        <RemoveSetButton
           key="remove-set"
-          type="button"
-          variant="ghost"
-          className={cn('mt-1 px-2', ON_TINT_BUTTON_FOCUS_CLASS)}
-          aria-label={DAY_COPY.removeSetLabel(item.name, removeSet)}
-          onClick={() => {
+          name={item.name}
+          set={removeSet}
+          onGone={() => removeGone(removeSet)}
+          onRemove={() => {
             focusAddSet.current = true;
             setKept(new Set([...kept].filter((set) => set !== removeSet)));
             day.announce(DAY_COPY.setRemoved(item.name, removeSet));
           }}
-        >
-          {DAY_COPY.removeSet(removeSet)}
-        </Button>
+        />
       ) : canAdd ? (
         <Button
           key="add-set"
@@ -350,6 +373,34 @@ export function SetItem({
         </Button>
       ) : null}
     </li>
+  );
+}
+
+/** "Remove set n". Its own component, so its unmount says when it went while it held focus. */
+function RemoveSetButton({
+  name,
+  set,
+  onGone,
+  onRemove,
+}: {
+  name: string;
+  set: number;
+  onGone: () => void;
+  onRemove: () => void;
+}) {
+  const ref = useRef<HTMLButtonElement>(null);
+  useGoneWithFocus(ref, onGone);
+  return (
+    <Button
+      ref={ref}
+      type="button"
+      variant="ghost"
+      className={cn('mt-1 px-2', ON_TINT_BUTTON_FOCUS_CLASS)}
+      aria-label={DAY_COPY.removeSetLabel(name, set)}
+      onClick={onRemove}
+    >
+      {DAY_COPY.removeSet(set)}
+    </Button>
   );
 }
 
@@ -419,6 +470,7 @@ function SetRow({
   onRemovable,
   onStored,
   onGone,
+  nameRef,
   onReps,
   copy,
   copySource,
@@ -442,6 +494,8 @@ function SetRow({
   onStored: (set: number, stored: StoredRow | undefined) => void;
   /** Called as this row unmounts holding focus; `saving`: with a write in flight or a tap kept. */
   onGone: (set: number, saving: boolean) => void;
+  /** The exercise's name: a field that goes while its row stays hands focus to it. */
+  nameRef: RefObject<HTMLHeadingElement | null>;
   /** Reports the reps this row shows logged (L4), so a later set copies them. */
   onReps?: (set: number, reps: RepsShown | undefined) => void;
   /** What this set's empty reps field copies (L4), `null` for none. */
@@ -460,6 +514,7 @@ function SetRow({
   const change = useChange(r, item, row, rowId, tickRef);
   const name = rowName(item, row);
   useFocusRefusedField(r, inputs, fields[0]);
+  const fieldGone = useFieldGone(r, name, nameRef);
   const hasMessage = r.error !== null;
   const status = hasRowStatus(r, change);
   const { set } = row;
@@ -590,6 +645,7 @@ function SetRow({
                   inputRef={(el) => {
                     inputs.current[field] = el;
                   }}
+                  onGone={fieldGone}
                   last={field === changeFields[changeFields.length - 1]}
                   noteId={changeNoteShown(field) ? `${noteBase}-${field}-note` : null}
                   className={cn(
@@ -645,6 +701,7 @@ function SetRow({
                   inputs.current[field] = el;
                   if (index === 0 && focusRef) focusRef.current = el;
                 }}
+                onGone={fieldGone}
                 last={index === fields.length - 1}
                 // `px-0.5`: a six-character load (`1012.5`) fits the load column (`fieldColumnClass`).
                 className="w-full px-0.5 text-center tabular-nums"
