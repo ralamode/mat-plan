@@ -91,6 +91,13 @@ const IN_USE = [['[dal/db] a database connection in use dropped']];
 /** The pool let go of every client: the drop was heard, and no place in the pool is lost. */
 const dropSeen = () => vi.waitFor(() => expect(db.$client.totalCount).toBe(0));
 
+/**
+ * Rejects, and not because the client was released twice: pg-pool throws "Release called on client
+ * which has already been released" then, and a test that took any rejection would pass on it.
+ */
+const rejectsWithTheDrop = (work: Promise<unknown>) =>
+  expect(work).rejects.not.toThrow(/already been released/);
+
 describe('a database connection that drops', () => {
   it('while idle: logs one fixed line and the next query opens a new connection', async () => {
     await db.execute(sql`select 1`);
@@ -111,7 +118,7 @@ describe('a database connection that drops', () => {
       dropAt = 'begin';
       dropWith = how;
       const body = vi.fn();
-      await expect(db.transaction(body)).rejects.toThrow();
+      await rejectsWithTheDrop(db.transaction(body));
       await dropSeen();
 
       expect(body).not.toHaveBeenCalled();
@@ -123,7 +130,7 @@ describe('a database connection that drops', () => {
 
   it('under a statement in a transaction: rejects it, and the pool carries on', async () => {
     dropAt = 'select 3';
-    await expect(db.transaction((tx) => tx.execute(sql`select 3`))).rejects.toThrow();
+    await rejectsWithTheDrop(db.transaction((tx) => tx.execute(sql`select 3`)));
     await dropSeen();
 
     expect(uncaught).toEqual([]);
@@ -133,7 +140,7 @@ describe('a database connection that drops', () => {
 
   it('under a query outside a transaction: rejects it, and the pool carries on', async () => {
     dropAt = 'select 9';
-    await expect(db.execute(sql`select 9`)).rejects.toThrow();
+    await rejectsWithTheDrop(db.execute(sql`select 9`));
     await dropSeen();
 
     expect(uncaught).toEqual([]);
@@ -143,7 +150,7 @@ describe('a database connection that drops', () => {
 
   it('between two statements of a transaction: rejects the second, and the pool carries on', async () => {
     const second = vi.fn();
-    await expect(
+    await rejectsWithTheDrop(
       db.transaction(async (tx) => {
         await tx.execute(sql`select 5`);
         const closed = Promise.all(
@@ -155,7 +162,7 @@ describe('a database connection that drops', () => {
         await new Promise((resolve) => setTimeout(resolve, 50));
         await tx.execute(sql`select 6`).then(second);
       }),
-    ).rejects.toThrow();
+    );
     await dropSeen();
 
     expect(second).not.toHaveBeenCalled();
