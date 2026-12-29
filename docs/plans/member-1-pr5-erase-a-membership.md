@@ -280,7 +280,8 @@ adult's athlete profile; how an account itself is deleted.
 4. **Is a hidden membership also erased whenever its sign-in account is deleted, without a separate request?**
    **Recommended: yes.** Undoing the removal would restore nothing, and afterwards nobody can confirm whose row it is.
    For an account that is already gone, recommended: the operator looks up each hidden membership's account at Clerk,
-   and erases a row whose account no longer exists, as the maintainer's request. Asking a group admin would give away
+   and erases a row whose account no longer exists, as the maintainer's request. Only a definite
+   "not found" from production Clerk counts: a failed call must never read as gone. Asking a group admin would give away
    the request, which question 2 avoids.
 
 ## Review-response log
@@ -321,7 +322,7 @@ correction writes production.
 ### Re-check of the fixes (2026-12-29, at `56f515bc2`)
 
 Each lens read the fixes to its own findings, and the privacy and correctness lenses also read those to Codex's. Every
-round 1 P1 is closed.
+round 1 P1 is closed. The privacy lens then read the fix to row 22, at `66cd1c537`, and left nothing open.
 
 | #      | Finding (short)                                                                                         | Verdict      | Resolution                               |
 | ------ | ------------------------------------------------------------------------------------------------------- | ------------ | ---------------------------------------- |
