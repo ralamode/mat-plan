@@ -427,7 +427,7 @@ point 3). An archived athlete's record still can't be deleted, so one put back s
 For the same reason a restore there never offers to replace a newer weigh-in (Amendment 3, point 2): it answers `slot_taken`.
 
 **2. Clear this day works on older days too, and removes training only.** Training is every set and every activity.
-Weigh-ins stay, and so do old check-ins that are not training, each with its own delete. This changes today's Clear, which removes them on `main`; the dialog's
+Weigh-ins stay, each with its own delete. Old check-ins that are not training stay too; no G2 screen shows them. This changes today's Clear, which removes them on `main`; the dialog's
 counts, its words and the notice change with it.
 
 **3. Who deleted a record is a link to that person's membership in the group, not a copy of their login** (Amendment 3,

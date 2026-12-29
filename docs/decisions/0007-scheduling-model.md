@@ -882,7 +882,8 @@ unless that workout is due that day in its own right.
 **3. The pick between two versions of a workout can change** (Amendment 8, point 7, and what it left open)
 until a set of the picked version is logged, for as long as a set can still be added to that day: seven days back. The pick is saved with that first set, on the day's session, and nothing
 else is stored _(maintainer, 2026-12-29)_. Until then a reload or another phone shows the choice again.
-A cleared day that is restored gets its pick back with its sets.
+A cleared day that is restored gets its pick back with its sets
+(the spec's Delta 3, item 8).
 
 **Signature.**
 
