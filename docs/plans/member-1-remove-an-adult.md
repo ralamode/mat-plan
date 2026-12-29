@@ -453,9 +453,11 @@ The maintainer took all five recommendations on 2026-12-29. Q1 to Q5 above point
    ask for the removal**, or by the maintainer if there is none.
 4. **How long the hidden membership is kept.** It is erased when that adult asks (PR 5, before
    widening); otherwise it stays until the group is deleted. It holds an account identifier and the 13+
-   statement. By then nothing else points at it, bar a row that crosses two groups (D4), which PR 5
+   statement. Once PRs 2 to 4 are in, nothing else points at it, bar a row that crosses two groups (D4), which PR 5
    checks for first, and `moved_by` clears itself, so it needs no migration. It does need notice
-   wording, an inventory line, and a ledger record of its own. _Not chosen:_ erasing it for everyone
+   wording, an inventory line, a ledger record of its own, and a line in the message to the removed adult
+   saying they can ask. It closes the [tech-debt.md](../tech-debt.md) row on keeping an adult's 13+
+   statement after they leave. _Not chosen:_ erasing it for everyone
    when the ledger entry goes, which ends undo then too.
 5. **The ledger entry.** D6's short record of a removal is kept for 7 days and 6 hours, and the privacy
    notice gets a line that says so. Without the record a restored database gives the adult access again.
@@ -549,4 +551,5 @@ wrong on `main`; it is filed as tech debt.
 
 All five recommendations were taken, so no decision changed. The open questions became
 [Decided](#decided), PR 5 is no longer conditional and owes its own plan, and the join plan's J9 now
-points at D3 in place of its first proposal.
+points at D3 in place of its first proposal. A privacy lens (opus) read that commit, `1f9049e27`: no P0
+or P1, and three wording P2s, all fixed in Q4 and its tech-debt row.
