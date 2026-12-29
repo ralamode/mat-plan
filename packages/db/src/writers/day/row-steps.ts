@@ -87,6 +87,27 @@ export async function openProfile(
 }
 
 /**
+ * `openProfile` for a write that **counts before it writes** (Add an extra and its Undo, against
+ * `MAX_DAY_EXTRAS`): the same row, `FOR NO KEY UPDATE`, so two of them for one athlete run one after
+ * the other. Under `openProfile`'s shared lock both would read the same count and both would write.
+ * It is taken first, never raised from the shared lock: two writers raising it would deadlock.
+ */
+export async function openProfileExclusive(
+  exec: Executor,
+  args: { scope: HouseholdScope; profilePublicId: string },
+): Promise<{ id: number; archivedAt: Date | null }> {
+  await setLocalLockTimeout(exec);
+  const [profile] = await exec
+    .select({ id: schema.profiles.id, archivedAt: schema.profiles.archivedAt })
+    .from(schema.profiles)
+    .where(isLiveProfile(args.profilePublicId, args.scope))
+    .limit(1)
+    .for('no key update');
+  if (!profile) refuse(ROW_REFUSAL.not_found);
+  return profile;
+}
+
+/**
  * What one stored row holds, with its origins, read the one way (`readStoredRows`). A program row
  * always has a set. Change reads the row it replaces through it (chunk 2 plan D2).
  */

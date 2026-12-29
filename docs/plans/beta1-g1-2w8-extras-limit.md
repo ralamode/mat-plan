@@ -75,15 +75,14 @@ extras in a day, and the refusal has its own message** _(maintainer, 2026-12-29)
 
 ### Words
 
-| Where                                     | Copy                                                                                                                       |
-| ----------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| Under "+ Add an extra", with 70 listed    | "No room for another extra: a day holds at most 70. Remove one first."                                                     |
-| In the sheet                              | "Not added: a day holds at most 70 extras. Close this and remove one first."                                               |
-| An Add refused after its sheet was closed | "{item} wasn’t added: a day holds at most 70 extras. Remove one, then add it again."                                       |
-| Undo, on today                            | "{item} isn’t back: a day holds at most 70 extras. To have it back, remove another, then add it again."                    |
-| Undo, on yesterday                        | "{item} isn’t back: a day holds at most 70 extras."                                                                        |
-| Restore all, some past the limit          | "Restored 12. 5 extras weren’t: a day holds at most 70. Remove some under Extras, then restore again."                     |
-| Restore all, nothing restored             | "Nothing was restored: the day already has 70 extras, the most it can hold. Remove some under Extras, then restore again." |
+| Where                                     | Copy                                                                                                                                                                                                                                                                                  |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Under "+ Add an extra", with 70 listed    | "No room for another extra: a day holds at most 70. Remove one first."                                                                                                                                                                                                                |
+| In the sheet                              | "Not added: a day holds at most 70 extras. Close this and remove one first."                                                                                                                                                                                                          |
+| An Add refused after its sheet was closed | "{item} wasn’t added: a day holds at most 70 extras. Remove one, then add it again."                                                                                                                                                                                                  |
+| Undo, while Add is offered                | "{item} isn’t back: a day holds at most 70 extras. To have it back, remove another, then add it again."                                                                                                                                                                               |
+| Undo, otherwise                           | "{item} isn’t back: a day holds at most 70 extras."                                                                                                                                                                                                                                   |
+| Restore all, some past the limit          | "Restored 12 entries. There was no room for 5 extras: a day holds at most 70. Remove some under Extras, then restore again." With none restored it opens "Nothing was restored." The existing sentences about replaced entries and an earlier clear follow the first when they apply. |
 
 The number is `MAX_DAY_EXTRAS`, never typed. None offers Reload: the page has already re-read. The words
 go to the maintainer; the recommended ones are built.
@@ -116,8 +115,9 @@ No migration, no new stored data, no new reader.
   program row and 2 extras: the row and the older extra come back, the other keeps its mark and token,
   and a second Restore all brings it back once there is room. Each call site's lock (Add, Undo, Restore
   all; not Remove) is pinned from source, as 2w4's are.
-- **`db:concurrency`:** at 69, an Add against each of a second Add, an Undo and a Restore all: 70 live
-  after each. The existing double-send now meets at the profile lock, so the later send answers from
+- **`db:concurrency`:** at 69, each write against another of its own kind (two Adds, two Undos, two
+  Restore alls of different clears): 70 live after each. Against itself on purpose: a write under the
+  shared lock still waits for one holding the exclusive lock, so a mixed pair could not fail. The existing double-send now meets at the profile lock, so the later send answers from
   step 3 and never reaches the insert's skip. **Two athletes'** Adds with one `clientId` share no lock
   and still do, so mutation 1079 is proved by that case instead: the loser answers `not_found`.
 - **Mutations** 1122 (Add has no cap), 1123 (Undo has none), 1124 (Restore all has none), 1125 (the
@@ -151,3 +151,12 @@ was checked against the code._
 | Security NIT: a list of `restoreHidden`'s callers                                                                                          | folded: pinned in `no-bare-unhide.test.ts`                                      |
 | Security, outside the diff: a day's clears are uncapped, and the page loads one row for each                                               | filed as tech debt, not fixed here                                              |
 | Ux, outside the diff: Undo is not described by its failure line                                                                            | filed as tech debt, not fixed here                                              |
+
+_Re-check (2026-12-29): each lens read the fixes to its own findings._
+
+| Finding                                                                                                                                    | Verdict                                             |
+| ------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------- |
+| Security 1, still open: an Undo or a Restore all raced against an Add passes under the shared lock                                         | holds; each now races its own kind                  |
+| Ux 3, still open: neither Restore all line covers replaced entries beside extras past the limit, and "12. 5" reads as 12.5                 | holds; one composed line                            |
+| Ux NITs: Undo's longer line by whether Add is offered; focus goes to the outcome when nothing came back, and stays on the button otherwise | folded                                              |
+| Privacy NIT: "already has 70 extras" is loose for a partial restore                                                                        | folded into the notice words sent to the maintainer |

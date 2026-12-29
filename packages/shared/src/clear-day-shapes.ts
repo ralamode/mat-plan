@@ -64,8 +64,10 @@ const dayClearRefusedSchema = z.object({ ok: z.literal(false), reason: dayClearR
  * - `restored`: entries back on the day.
  * - `keptHidden`: entries that stay hidden because the day has a newer one in their place
  *   (`slot_taken`).
+ * - `pastLimit`: extras still under the clear because the day has `MAX_DAY_EXTRAS`, so its banner
+ *   offers them again. Absent when there are none.
  *
- * **0 and 0 is "nothing left to restore"**, which is the answer when the clear has no entries left
+ * **0 and 0, with no `pastLimit`, is "nothing left to restore"**, which is the answer when the clear has no entries left
  * under it. That covers a retry after a lost response, a restore from another phone, every entry
  * since revived, an earlier Restore all whose entries all stayed hidden, and a token that never
  * existed. A restore erases the state that would tell these apart, so they get one answer that is
@@ -76,6 +78,7 @@ export const restoreClearResultSchema = z.discriminatedUnion('ok', [
     ok: z.literal(true),
     restored: z.number().int().nonnegative(),
     keptHidden: z.number().int().nonnegative(),
+    pastLimit: z.number().int().positive().optional(),
   }),
   dayClearRefusedSchema,
 ]);
