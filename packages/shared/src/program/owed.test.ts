@@ -96,15 +96,14 @@ describe('Moves, Change days and Put on’s weekdays: owed by PR 8 and chunk 2w'
 describe('The pending fixtures and the named results: owed by the contract owner, 2w and each Gate B', () => {
   // The contract owner's line (the day fake answers `ROW_RESULTS.replayed`) is a test since chunk 0
   // PR 13 (P81): `apps/web/app/design/program/fakes.test.ts`, "P81 `ROW_RESULTS.replayed`".
-  it.todo(
-    '2w: the day writer answers a replay of a ✓ as the fake does (PR 13, P79): `own_hidden` while the entry is hidden, `{ applied: false }` with the stored values while `entries.amended` is TRUE, else the identical first answer; the amend sets `amended` TRUE, the revive clears it to NULL in its own `.set` in `log-row.ts`, never in the shared `UNHIDE` (`hide.ts`) a re-tick also uses, so ✓ → amend → un-tick → re-tick → replay still answers `applied: false` (board#21); every accepted amend sets it, an unchanged value included; RG37’s `requires` names it as `amended-replay` in `register.ts` (chunk 2a), which this PR flips (spec § Delta 7, decision 1)',
-  );
+  // P79, a replay of a ✓ whose row was amended since: a proof since chunk 2w's 2w7, `db:verify`'s
+  // `verifyAmendedReplay` (`scripts/verify/day.ts`), its race in `scripts/concurrency/`, and RG37.
   // P80, the one origin and copy rule, is a proof since chunk 2c: `db:verify`'s
   // `verifyStoredOrigins` (vectors 11–20), RG07 and RG20; the shared half is
   // `value-origins.test.ts`, "rowCopy and the copied fill".
-  it.todo(
-    '2w: `copyStarter` names the cap behind its `limit_reached` in `copyStarterResultSchema`’s docblock; the preview’s starter fake answers it from an `atCap` seed with no cap named (PR 13, K3)',
-  );
+  // `copyStarter`'s `limit_reached` has no cap behind it today: `copyStarterResultSchema`'s docblock
+  // says so (chunk 2w 2w10), and `db:verify`'s `verifyStarter` proves a household at its item cap
+  // still copies.
   // P78, the day read's `unticked` by the fake's rule: a proof since chunk 2b, `db:verify`'s
   // `verifyUntickedRead` (`scripts/verify/day.ts`) and the pending `unticked-*` fixtures.
   it.todo(
@@ -150,9 +149,7 @@ describe('The register’s concurrency and page halves: owed by 2w, the admit co
 // Chunk 0's own later PRs (the plan's PR numbers), deferred from PR 1's review.
 describe('The day shape and the tolerant read: owed by the contract owner', () => {
   it.todo('valueOriginsSchema refuses a slot repeated in `quantities`, as the writers refuse one');
-  it.todo(
-    'addExtra’s writer: dayExtraSchema’s table per type, `duration` and `count` as one value with sets 1 (sequencing thread, 2026-12-01; the fake’s is in `fakes.test.ts`)',
-  );
+  // addExtra's per-type table is proved: `packages/db/scripts/verify/extras.ts` (2w8) and `extras.test.ts`.
   it.todo(
     'tolerantDayPlanSchema answers a payload nested deeper than a DayPlan without a RangeError',
   );

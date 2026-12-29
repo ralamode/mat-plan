@@ -163,6 +163,95 @@ test('setup before the page is ready: a tap on Create and Enter in the name lose
   await expect(statementBox(page)).toBeChecked();
 });
 
+/** The note for a page that is not ready yet, its ten seconds skipped: no script of the app's runs. */
+async function skipToLateNote(page: Page) {
+  const reload = page.getByRole('link', { name: COPY.reload, exact: true });
+  // The page may still be arriving: wait for Create, and for the stylesheet that hides the note.
+  await expect(page.getByRole('button', { name: COPY.create })).toBeVisible(RENDERED);
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          () =>
+            document
+              .getAnimations()
+              .filter((a) => (a as CSSAnimation).animationName === 'late-note').length,
+        ),
+      RENDERED,
+    )
+    .toBe(1);
+  // A font that lands between the two measurements would move Create by itself.
+  await page.evaluate(() => document.fonts.ready.then(() => null));
+  // Until then nobody meets it: not seen, not in the accessibility tree, and it takes no room.
+  await expect(reload).toHaveCount(0);
+  const before = await createTop(page);
+  const timing = await page.evaluate(() => {
+    const late = document
+      .getAnimations()
+      .find((a) => (a as CSSAnimation).animationName === 'late-note');
+    const effect = late!.effect as KeyframeEffect;
+    const height = (effect.target as HTMLElement).offsetHeight;
+    late!.finish();
+    return { delay: effect.getTiming().delay, height };
+  });
+  expect(timing).toEqual({ delay: 10_000, height: 0 });
+  await expect(page.getByText(COPY.notReady, { exact: true })).toBeVisible();
+  await expect(reload).toBeVisible();
+  expect(await createTop(page)).toBeCloseTo(before, 0);
+  return reload;
+}
+
+/** The app's scripts and not its stylesheets, which the build writes to the same folder. */
+const SCRIPTS = (url: URL) =>
+  url.pathname.startsWith('/_next/static/chunks/') && url.pathname.endsWith('.js');
+
+for (const text of ['100%', '200%']) {
+  test(`setup whose scripts never come, at ${text} text: a note below Create, and Reload works without them`, async ({
+    page,
+  }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.route(SCRIPTS, (route) => route.abort());
+    await page.goto(previewHref(SETUP));
+    await page.evaluate((size) => {
+      document.documentElement.style.fontSize = size;
+    }, text);
+    const reload = await skipToLateNote(page);
+    await expect(page.getByRole('button', { name: COPY.create })).toHaveAccessibleDescription(
+      COPY.notReady,
+    );
+    await check(page, `setup · ${text} · not ready`);
+    const load = page.waitForRequest((request) => request.isNavigationRequest());
+    await reload.click();
+    await load;
+  });
+}
+
+test('setup whose scripts come late: the note goes, and nothing below it moves under a finger', async ({
+  page,
+}) => {
+  let release = () => {};
+  const released = new Promise<void>((done) => (release = done));
+  await page.route(SCRIPTS, async (route) => {
+    await released;
+    await route.continue();
+  });
+  try {
+    await page.goto(previewHref(SETUP), { waitUntil: 'commit' });
+    const reload = await skipToLateNote(page);
+    const height = () => page.evaluate(() => document.querySelector('main')!.offsetHeight);
+    const before = await height();
+    await reload.focus();
+    release();
+    const create = page.getByRole('button', { name: COPY.create });
+    await expect(create).toBeEnabled(RENDERED);
+    await expect(create).toBeFocused();
+    await expect(reload).toHaveCount(0);
+    expect(await height()).toBe(before);
+  } finally {
+    release();
+  }
+});
+
 test('setup, Create at the bottom edge: the page scrolls only as far as the message and its scroll margin', async ({
   page,
 }) => {

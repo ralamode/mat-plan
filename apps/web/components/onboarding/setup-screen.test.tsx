@@ -136,7 +136,10 @@ describe('SetupScreen', () => {
     expect(stored).toContain(
       'your email address, name and profile picture from your Google account',
     );
-    expect(stored.toLowerCase()).not.toContain('moving a workout');
+    // The notice's "A workout moved to another day": the move, and a reason only if one is picked.
+    expect(stored).toContain(
+      'If a workout is moved to another day, the app keeps the move, and the reason if one is picked.',
+    );
     // The app's own record, said apart from what Clerk keeps.
     expect(stored).toContain('The app also keeps which version of the statement below you ticked');
   });
@@ -290,10 +293,10 @@ describe('SetupScreen', () => {
     expect(screen.queryByText(COPY.retry)).toBeNull();
   });
 
-  it('a rejected action (a lost response) behaves as retry', async () => {
+  it('a rejected action (a lost response) behaves as retry, and does not say it failed', async () => {
     mount(() => Promise.reject(new Error('network')));
     await sendAndSettle();
-    expect(document.activeElement).toBe(callout());
+    expect(document.activeElement).toBe(callout(COPY.unsure(1)));
     expect(replace).not.toHaveBeenCalled();
   });
 
@@ -897,6 +900,54 @@ describe('SetupScreen — before hydration', () => {
   });
 });
 
+describe('SetupScreen — the note for a page that is slow to be ready', () => {
+  const ui = () => (
+    <SetupScreen clientId={FIRST_ID} actions={{ setupHousehold: answering(SETUP_RESULTS.retry) }} />
+  );
+  /** The server's page, its note given `height` (jsdom lays nothing out; `late-note` is CSS). */
+  const served = (height: number) => {
+    const { container } = serverRender(ui());
+    const note = container.querySelector<HTMLElement>('.late-note')!;
+    Object.defineProperty(note, 'offsetHeight', { value: height });
+    return { container, note, reload: note.querySelector('a')! };
+  };
+  afterEach(resetHydrated);
+
+  it('is in the server’s HTML, below Create and describing it, with a plain link', () => {
+    const { container, note, reload } = served(0);
+    const create = container.querySelector('button[type="submit"]')!;
+    expect(create.nextElementSibling).toBe(note);
+    const sentence = note.querySelector('p')!;
+    expect(sentence.textContent).toBe(COPY.notReady);
+    expect(create.getAttribute('aria-describedby')).toBe(sentence.id);
+    expect(reload.getAttribute('href')).toBe(APP_HOME_PATH);
+    expect(reload.textContent).toBe(COPY.reload);
+  });
+
+  it('is gone once the page is ready, if it never showed', async () => {
+    const { container, note } = served(0);
+    expect(await hydrate(container, ui())).toEqual([]);
+    expect(note.isConnected).toBe(false);
+    expect(submit().getAttribute('aria-describedby')).toBeNull();
+  });
+
+  it('if it was showing, keeps its room unseen until the first send, and Reload’s focus goes to Create', async () => {
+    const { container, note, reload } = served(130);
+    reload.focus();
+    expect(document.activeElement).toBe(reload);
+    expect(await hydrate(container, ui())).toEqual([]);
+    expect(note.isConnected).toBe(true);
+    expect(note.className).toBe('invisible');
+    expect(document.activeElement).toBe(submit());
+    // Refused here, with no send: the room stays.
+    fireEvent.click(submit());
+    expect(screen.getByText(COPY.statementRequired)).toBeTruthy();
+    expect(note.isConnected).toBe(true);
+    await sendAndSettle();
+    expect(note.isConnected).toBe(false);
+  });
+});
+
 /** The group may exist under a name that was sent and never answered; the retry replays it. */
 describe('SetupScreen — a lost answer, then another name', () => {
   const lost = () => Promise.reject(new Error('network'));
@@ -906,7 +957,7 @@ describe('SetupScreen — a lost answer, then another name', () => {
     mount(lost);
     type('  Home team ');
     await sendAndSettle();
-    expect(callout()).toBeTruthy();
+    expect(callout(COPY.unsure(1))).toBeTruthy();
     type('The Smiths');
     const warned = COPY.mayExist(['Home team'], 1);
     expect(callout(warned)).toBeTruthy();
@@ -919,7 +970,7 @@ describe('SetupScreen — a lost answer, then another name', () => {
     expect(screen.getByRole('status').firstElementChild).toBe(said);
     // The same name, spaces aside, is the name that was sent.
     type('Home team ');
-    expect(callout()).toBeTruthy();
+    expect(callout(COPY.unsure(1))).toBeTruthy();
     expect(screen.queryByText(warned)).toBeNull();
   });
 
@@ -939,6 +990,31 @@ describe('SetupScreen — a lost answer, then another name', () => {
     // It may have been created, so the line under the name does not say it was not.
     expect(screen.getByText(COPY.seeMessage)).toBeTruthy();
     expect(screen.queryByText(COPY.retryAtName)).toBeNull();
+  });
+
+  it('the name unchanged: seen, under the field and spoken, no line says it was not created', async () => {
+    const sends: ReturnType<typeof deferred<SetupResult>>[] = [];
+    mount(() => {
+      const next = deferred<SetupResult>();
+      sends.push(next);
+      return next.promise;
+    });
+    fireEvent.click(box());
+    fireEvent.submit(field().closest('form')!);
+    field().focus();
+    // The first lost answer: the words are spoken in the same step that records the name.
+    await act(async () => sends[0]!.reject(new Error('network')));
+    expect(spoken()).toBe(COPY.unsure(1));
+    expect(callout(COPY.unsure(1))).toBeTruthy();
+    expect(screen.getByText(COPY.unsureAtName(1))).toBeTruthy();
+    // A later answer that is a typed `retry` says nothing about the send that was lost.
+    fireEvent.submit(field().closest('form')!);
+    field().blur();
+    field().focus();
+    await act(async () => sends[1]!.resolve(SETUP_RESULTS.retry));
+    expect(callout(COPY.unsure(2))).toBeTruthy();
+    expect(screen.getByText(COPY.unsureAtName(2))).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/Couldn’t (save|create)/);
   });
 
   it('lists the unanswered names that are not in the box', async () => {

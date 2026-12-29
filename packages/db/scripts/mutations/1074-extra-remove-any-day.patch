@@ -1,0 +1,11 @@
+diff --git a/packages/db/src/writers/day/extras.ts b/packages/db/src/writers/day/extras.ts
+--- a/packages/db/src/writers/day/extras.ts
++++ b/packages/db/src/writers/day/extras.ts
+@@ -224,7 +224,6 @@
+     scope: args.scope,
+     profilePublicId: input.profilePublicId,
+   });
+-  if (!rowDayOpen(input.day, args.today, profile.archivedAt)) refuse(ROW_REFUSAL.closed_day);
+   const extra = await extraNamed(exec, profile.id, input.day, input.entryPublicId);
+   if (!extra) refuse(ROW_REFUSAL.not_found);
+   return extra;

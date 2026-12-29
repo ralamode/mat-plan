@@ -547,6 +547,54 @@ describe('Put on with chosen days (Beta 1 spec P1)', () => {
     expect(vi.mocked(all.putOn!).mock.calls[0]![0].weekdays).toEqual([1, 3]);
   });
 
+  it('🔴 while a start is sent, nothing on the form changes, and focus stays', () => {
+    const all = page({ changeDays: vi.fn(), putOn: vi.fn(() => new Promise<never>(() => {})) });
+    openDialog();
+    fireEvent.click(box(adult.name));
+    fireEvent.click(monday());
+    fireEvent.click(start(1));
+    expect(all.putOn).toHaveBeenCalledTimes(1);
+    const radio = (name: RegExp) =>
+      within(dialog()).getByRole('radio', { name }) as HTMLInputElement;
+    const locked = [box(adult.name), monday(), wednesday(), radio(/^Today/), radio(/^Tomorrow/)];
+    const checked = () => locked.map((el) => (el as HTMLInputElement).checked);
+    const before = checked();
+    expect(before).toEqual([true, true, false, true, false]);
+    for (const el of [...locked, everyProgramDay()]) {
+      expect(el.getAttribute('aria-disabled')).toBe('true');
+      el.focus();
+      fireEvent.click(el);
+      expect(document.activeElement).toBe(el);
+      expect(checked()).toEqual(before);
+    }
+    // Still named and described as before the send: the lock is not "on it".
+    expect(box(adult.name).getAttribute('aria-label')).toBeNull();
+    // The browser moves focus with the arrow itself, whatever the radio's handler does.
+    expect(fireEvent.keyDown(radio(/^Today/), { key: 'ArrowDown' })).toBe(false);
+    fireEvent.click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('🔴 Enter on a name, a day or a start day does nothing; on a button it still works', () => {
+    daysPage();
+    openDialog();
+    fireEvent.click(box(adult.name));
+    fireEvent.click(monday());
+    // `false`: the browser's own submit is held back, which jsdom does not do from a box.
+    const enter = (el: Element, repeat = false) => fireEvent.keyDown(el, { key: 'Enter', repeat });
+    const today = within(dialog()).getByRole('radio', { name: /^Today/ });
+    for (const el of [box(adult.name), monday(), today]) {
+      expect(enter(el)).toBe(false);
+      expect(enter(el, true)).toBe(false);
+      expect(fireEvent.keyDown(el, { key: ' ' })).toBe(true);
+    }
+    expect(fireEvent.keyDown(today, { key: 'ArrowDown' })).toBe(true);
+    for (const el of [everyProgramDay(), start(1)]) {
+      expect(enter(el)).toBe(true);
+      expect(enter(el, true)).toBe(false);
+    }
+  });
+
   it('says which workouts the picked days leave out of their week', () => {
     daysPage();
     openDialog();

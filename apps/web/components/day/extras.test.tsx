@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import {
   addDays,
+  newId,
   ON_PROGRAM,
   ROW_REFUSAL,
   type DayActions,
@@ -20,8 +21,9 @@ import { pickerOptions } from '@/app/design/program/picker-options';
 import { SAVE_FAILED } from '@/lib/constants';
 
 import { athleteNameOf, DAY_COPY, EXTRA_COPY } from './day-copy';
-import { DayScreen } from './day-screen';
+import { DayScreen, type DayScreenProps } from './day-screen';
 import { describedTexts, held } from './day-test-utils';
+import { ITEMS_WAIT_MS } from './extras-section';
 
 /**
  * **Extras on the day page** (Beta 1 L11; chunk 3a L1-4): each control on both sides of its gate,
@@ -29,13 +31,16 @@ import { describedTexts, held } from './day-test-utils';
  * focus goes after each (the plan's focus table).
  */
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }));
+const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh }) }));
 
 // A sheet returns focus a task after it closes (Radix's FocusScope): let it land before the next
 // test mounts, or its fallback focuses that test's `main`.
 afterEach(async () => {
   await act(async () => new Promise((resolve) => setTimeout(resolve, 0)));
   cleanup();
+  // A test that ends with a sheet open leaves its history entry, which the next test's would restore.
+  window.history.replaceState(null, '');
 });
 
 type Name = 'extras-today' | 'extras-after-remove';
@@ -50,7 +55,7 @@ type ExtraWrites = Required<Pick<DayActions, 'addExtra' | 'removeExtra' | 'resto
 
 /**
  * The screen as the preview mounts it: the fake's change comes back as the plan. `wrap` replaces an
- * extras write; `bare` hands in main's shape (the row writes only) and no picker.
+ * extras write; `bare` hands in the row writes only and no `loadItems`; `loadItems: null` leaves only that out.
  */
 function mount(
   name: Name,
@@ -58,7 +63,7 @@ function mount(
     change?: (plan: DayPlan) => void;
     wrap?: (writes: ExtraWrites) => Partial<ExtraWrites>;
     bare?: boolean;
-    picker?: boolean;
+    loadItems?: DayScreenProps['loadItems'] | null;
   } = {},
 ) {
   const start = fixture(name);
@@ -88,10 +93,14 @@ function mount(
       spies.restoreExtra = vi.fn(writes.restoreExtra);
       return { logRow, untickRow, retickRow, ...spies } as DayActions;
     });
-    const picker = options.bare || options.picker === false ? undefined : PICKER;
+    const loadItems =
+      options.bare || options.loadItems === null
+        ? undefined
+        : (options.loadItems ?? (async () => PICKER));
     return (
       <main>
-        <DayScreen plan={plan} actions={actions} picker={picker} />
+        <DayScreen plan={plan} actions={actions} loadItems={loadItems} />
+        <button type="button">Elsewhere</button>
       </main>
     );
   }
@@ -128,7 +137,7 @@ async function click(button: HTMLElement) {
 /** Opens "Add an extra", picks `item` in the picker, and waits for the details sheet. */
 async function pick(item: string) {
   await click(opener());
-  // The sheets load apart from the page (`extras-section.tsx`'s `lazy`): wait for the picker.
+  // The sheets load apart from the page (`extras-section.tsx`'s `loadAdd`): wait for the picker.
   const search = await waitFor(() => within(dialog()).getByRole('searchbox'));
   act(() => void fireEvent.change(search, { target: { value: item } }));
   const row = within(dialog())
@@ -165,7 +174,7 @@ describe('the section and its gates', () => {
     );
   });
 
-  it('with main’s actions and no picker: the extras listed, nothing to add or remove', () => {
+  it('with the row writes only: the extras listed, nothing to add or remove', () => {
     mount('extras-today', { bare: true });
     expect(names()).toEqual([PUSH_UPS, CLIP]);
     expect(within(extras()).queryAllByRole('button')).toHaveLength(0);
@@ -173,13 +182,13 @@ describe('the section and its gates', () => {
     expect(within(extras()).queryByText(EXTRA_COPY.whyYesterday)).toBeNull();
   });
 
-  it('renders nothing on a day with no extras and nothing wired (the live page today)', () => {
+  it('renders nothing on a day with no extras and nothing wired', () => {
     mount('extras-today', { bare: true, change: (plan) => void delete plan.extras });
     expect(queryExtras()).toBeNull();
   });
 
-  it('offers Add only with the picker’s data handed in, and then says no why-line either', () => {
-    mount('extras-today', { picker: false });
+  it('offers Add only with `loadItems` handed in, and then says no why-line either', () => {
+    mount('extras-today', { loadItems: null });
     expect(screen.queryByRole('button', { name: EXTRA_COPY.add })).toBeNull();
     expect(within(extras()).queryByText(EXTRA_COPY.intro)).toBeNull();
     // Remove does not need the picker.
@@ -298,12 +307,12 @@ describe('Add an extra', () => {
     expect(spies.addExtra).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(field);
     expect(field.getAttribute('aria-invalid')).toBe('true');
-    expect(describedTexts(field)).toEqual([EXTRA_COPY.oneHint, EXTRA_COPY.err.howMany]);
+    expect(describedTexts(field)).toEqual([EXTRA_COPY.oneHint, EXTRA_COPY.err.howMany(1000)]);
     const live = within(dialog())
       .getAllByRole('status')
       .map((s) => s.textContent)
       .join(' ');
-    expect(live).toContain(EXTRA_COPY.err.howMany);
+    expect(live).toContain(EXTRA_COPY.err.howMany(1000));
   });
 
   it('a refusal shows in the sheet, which stays open; the retry resends the same attempt', async () => {
@@ -320,6 +329,79 @@ describe('Add an extra', () => {
     const [first, second] = spies.addExtra.mock.calls.map(([input]) => input.clientId);
     expect(second).toBe(first);
     await waitFor(() => expect(names()).toEqual([CLIP, PUSH_UPS]));
+  });
+
+  it('the same Add twice is two extras: an answered one never lends its id', async () => {
+    const { spies } = mount('extras-after-remove');
+    for (const _ of [1, 2]) {
+      await pick(PUSH_UPS);
+      await submit();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    }
+    await waitFor(() => expect(names()).toEqual([CLIP, PUSH_UPS, PUSH_UPS]));
+    const [a, b] = spies.addExtra.mock.calls.map(([input]) => input.clientId);
+    expect(a).not.toBe(b);
+  });
+
+  it('🔴 an Add whose answer was lost, then removed, is added when it is asked for again', async () => {
+    let lose = true;
+    const { spies } = mount('extras-after-remove', {
+      wrap: (w) => ({
+        addExtra: async (input) => {
+          const result = await w.addExtra(input);
+          if (!lose) return result;
+          lose = false;
+          throw new Error('offline');
+        },
+      }),
+    });
+    await pick(PUSH_UPS);
+    await submit();
+    await click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await click(removeOf(PUSH_UPS));
+    expect(names()).toEqual([CLIP]);
+    await pick(PUSH_UPS);
+    await submit();
+    await waitFor(() => expect(names()).toEqual([CLIP, PUSH_UPS]));
+    const ids = spies.addExtra.mock.calls.map(([input]) => input.clientId);
+    expect(ids).toHaveLength(3);
+    expect(ids[1]).toBe(ids[0]);
+    expect(ids[2]).not.toBe(ids[0]);
+  });
+
+  it('that second send goes out though the page was left before the first was answered', async () => {
+    let answer: (result: ExtraResult) => void = () => {};
+    const addExtra = vi.fn<NonNullable<DayActions['addExtra']>>(
+      () => new Promise<ExtraResult>((resolve) => (answer = resolve)),
+    );
+    mount('extras-after-remove', { wrap: () => ({ addExtra }) });
+    await pick(PUSH_UPS);
+    await submit();
+    cleanup();
+    await act(async () =>
+      answer({
+        ok: true,
+        entryPublicId: newId(),
+        sets: null,
+        amount: null,
+        unit: null,
+        hiddenAt: '2026-12-27 12:00:00+00',
+      }),
+    );
+    expect(addExtra).toHaveBeenCalledTimes(2);
+  });
+
+  it('Add, Remove and Undo each leave the re-read to the action’s own answer', async () => {
+    refresh.mockClear();
+    mount('extras-after-remove');
+    await pick(PUSH_UPS);
+    await submit();
+    await waitFor(() => expect(names()).toEqual([CLIP, PUSH_UPS]));
+    await click(removeOf(PUSH_UPS));
+    await click(within(extras()).getByRole('button', { name: EXTRA_COPY.undoLabel(PUSH_UPS) }));
+    expect(names()).toEqual([CLIP, PUSH_UPS]);
+    expect(refresh).not.toHaveBeenCalled();
   });
 
   it('Cancel sends nothing and puts focus back on the opener', async () => {
@@ -353,6 +435,225 @@ describe('Add an extra', () => {
   });
 });
 
+describe('Add an extra: loading the items (BETA1-G1 2w8)', () => {
+  it('the first tap says it is loading, holds focus, and opens the picker when they land', async () => {
+    const gate = held();
+    const load = vi.fn(() => gate.after(async () => PICKER));
+    mount('extras-after-remove', { loadItems: load });
+    const button = opener();
+    await click(button);
+    expect(button.textContent).toBe(EXTRA_COPY.loading);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect(document.activeElement).toBe(button);
+    expect(said()).toContain(EXTRA_COPY.loading);
+    await click(button);
+    expect(load).toHaveBeenCalledTimes(1);
+    await gate.resolve();
+    await waitFor(() => expect(dialog()).toBeTruthy());
+  });
+
+  it('a person who has moved on is told, and the sheet does not open over them', async () => {
+    const gate = held();
+    const load = vi.fn(() => gate.after(async () => PICKER));
+    mount('extras-after-remove', { loadItems: load });
+    await click(opener());
+    const elsewhere = screen.getByRole('button', { name: 'Elsewhere' });
+    fireEvent.pointerDown(elsewhere);
+    act(() => elsewhere.focus());
+    await gate.resolve();
+    await waitFor(() => expect(document.body.textContent).toContain(EXTRA_COPY.ready));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(elsewhere);
+    // The next tap opens at once, with nothing read again.
+    await click(opener());
+    expect(dialog()).toBeTruthy();
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('a failed read says so under the button, and the next tap reads again', async () => {
+    const load = vi.fn<NonNullable<DayScreenProps['loadItems']>>(async () => PICKER);
+    load.mockRejectedValueOnce(new Error('offline'));
+    mount('extras-after-remove', { loadItems: load });
+    await click(opener());
+    await waitFor(() => expect(describedTexts(opener())).toEqual([EXTRA_COPY.loadFailed]));
+    expect(said()).toContain(EXTRA_COPY.loadFailed);
+    await click(opener());
+    await waitFor(() => expect(dialog()).toBeTruthy());
+    // By text: the open sheet hides the page behind it from role queries.
+    expect(screen.queryByText(EXTRA_COPY.loadFailed, { selector: 'p' })).toBeNull();
+  });
+
+  it('a read refused for good (the route’s 404) offers Reload', async () => {
+    mount('extras-after-remove', { loadItems: async () => null });
+    await click(opener());
+    await waitFor(() => expect(within(extras()).getByText(EXTRA_COPY.loadGone)).toBeTruthy());
+    expect(within(extras()).getByRole('button', { name: DAY_COPY.reload })).toBeTruthy();
+  });
+
+  it('gives up after ITEMS_WAIT_MS, and ends the read', async () => {
+    vi.useFakeTimers();
+    try {
+      let signal: AbortSignal | undefined;
+      mount('extras-after-remove', {
+        loadItems: (s) => {
+          signal = s;
+          return new Promise(() => {});
+        },
+      });
+      await click(opener());
+      await act(() => vi.advanceTimersByTimeAsync(ITEMS_WAIT_MS - 1));
+      expect(signal!.aborted).toBe(false);
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(signal!.aborted).toBe(true);
+      expect(within(extras()).getByText(EXTRA_COPY.loadFailed)).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('an item refused as gone: the list is read again at the next opening', async () => {
+    const load = vi.fn(async () => PICKER);
+    const gone: ExtraResult = { ok: false, reason: ROW_REFUSAL.not_found };
+    mount('extras-after-remove', { loadItems: load, wrap: () => ({ addExtra: async () => gone }) });
+    await pick(PUSH_UPS);
+    await submit();
+    await click(within(dialog()).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await click(opener());
+    await waitFor(() => expect(load).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('Add an extra: an answer after the sheet is closed, and midnight (BETA1-G1 2w8)', () => {
+  /** Sends an Add that waits on `gate`, then closes the sheet with "Close". */
+  async function sendAndClose() {
+    await pick(PUSH_UPS);
+    await submit();
+    expect(within(dialog()).getByRole('button', { name: EXTRA_COPY.sending })).toBeTruthy();
+    expect(
+      within(dialog())
+        .getByRole('button', { name: EXTRA_COPY.changeItem })
+        .getAttribute('aria-disabled'),
+    ).toBe('true');
+    // The corner ✕ has the same name, and does the same.
+    await click(within(dialog()).getByText(EXTRA_COPY.closeSending, { selector: '[type=button]' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  }
+
+  it('closing does not stop it: the button names the item, then the extra lands without taking focus', async () => {
+    const gate = held();
+    mount('extras-after-remove', {
+      wrap: (w) => ({ addExtra: (input) => gate.after(() => w.addExtra(input)) }),
+    });
+    await sendAndClose();
+    const waiting = screen.getByRole('button', { name: EXTRA_COPY.sendingItem(PUSH_UPS) });
+    expect(waiting.getAttribute('aria-disabled')).toBe('true');
+    const elsewhere = screen.getByRole('button', { name: 'Elsewhere' });
+    act(() => elsewhere.focus());
+    await gate.resolve();
+    await waitFor(() => expect(names()).toEqual([CLIP, PUSH_UPS]));
+    expect(said()).toContain(EXTRA_COPY.added(PUSH_UPS, EXTRA_COPY.plain));
+    expect(document.activeElement).toBe(elsewhere);
+    expect(opener().getAttribute('aria-disabled')).toBeNull();
+  });
+
+  it('landing after a later Remove, it leaves that Undo and moves no focus from nowhere', async () => {
+    const gate = held();
+    mount('extras-today', {
+      wrap: (w) => ({ addExtra: (input) => gate.after(() => w.addExtra(input)) }),
+    });
+    await sendAndClose();
+    await click(removeOf(CLIP));
+    const undo = within(extras()).getByRole('button', { name: EXTRA_COPY.undoLabel(CLIP) });
+    // As a tap leaves it on iOS.
+    act(() => undo.blur());
+    await gate.resolve();
+    await waitFor(() => expect(names()).toEqual([PUSH_UPS, PUSH_UPS]));
+    expect(within(extras()).getByRole('button', { name: EXTRA_COPY.undoLabel(CLIP) })).toBe(undo);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('one that fails after the close says so under the button', async () => {
+    const gate = held();
+    mount('extras-after-remove', {
+      wrap: () => ({
+        addExtra: () =>
+          gate.after(async () => {
+            throw new Error('offline');
+          }),
+      }),
+    });
+    await sendAndClose();
+    await gate.resolve();
+    await waitFor(() =>
+      expect(describedTexts(opener())).toEqual([
+        `${EXTRA_COPY.notDone.add(PUSH_UPS)} ${EXTRA_COPY.tryAgain.connection}`,
+      ]),
+    );
+  });
+
+  it('an athlete off a program is named by their name, never the item’s', async () => {
+    const off: ExtraResult = { ok: false, reason: ROW_REFUSAL.not_scheduled };
+    const { plan } = mount('extras-after-remove', { wrap: () => ({ addExtra: async () => off }) });
+    await pick(PUSH_UPS);
+    await submit();
+    expect(within(dialog()).getByText(EXTRA_COPY.notOnProgram(athleteNameOf(plan)))).toBeTruthy();
+  });
+
+  it('midnight passed before the tap: no sheet, and yesterday’s line in Add’s place', async () => {
+    const load = vi.fn(async () => PICKER);
+    mount('extras-today', { loadItems: load });
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 86_400_000 });
+    try {
+      await click(opener());
+      expect(load).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: EXTRA_COPY.add })).toBeNull();
+      expect(within(extras()).getByText(EXTRA_COPY.whyYesterday)).toBeTruthy();
+      // Yesterday stays open: what was added can still come off.
+      expect(removeOf(PUSH_UPS)).toBeTruthy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('midnight passed while the items loaded: no sheet, and yesterday’s line', async () => {
+    const gate = held();
+    mount('extras-today', { loadItems: () => gate.after(async () => PICKER) });
+    await click(opener());
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 86_400_000 });
+    try {
+      await gate.resolve();
+      await waitFor(() => expect(within(extras()).getByText(EXTRA_COPY.whyYesterday)).toBeTruthy());
+      expect(screen.queryByRole('dialog')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('midnight passed while typing: the sheet closes and the line names what was not added', async () => {
+    const closed: ExtraResult = { ok: false, reason: ROW_REFUSAL.closed_day };
+    mount('extras-after-remove', { wrap: () => ({ addExtra: async () => closed }) });
+    await pick(PUSH_UPS);
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 86_400_000 });
+    try {
+      await submit();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() =>
+        expect(within(extras()).getByText(EXTRA_COPY.addedLate(PUSH_UPS))).toBeTruthy(),
+      );
+      await waitFor(() =>
+        expect(document.activeElement).toBe(
+          within(extras()).getByRole('heading', { level: 3, name: EXTRA_COPY.heading }),
+        ),
+      );
+      // Removed from yesterday, it can't be added again: each Remove says so.
+      expect(describedTexts(removeOf(CLIP))).toEqual([EXTRA_COPY.addedLate(PUSH_UPS)]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
 describe('Remove and Undo', () => {
   it('Remove holds focus while it sends, then hands it to Undo; Undo restores and focuses it', async () => {
     const gate = held();
@@ -362,6 +663,10 @@ describe('Remove and Undo', () => {
     const remove = removeOf(PUSH_UPS);
     await click(remove);
     expect(remove.getAttribute('aria-disabled')).toBe('true');
+    expect(remove.textContent).toBe(EXTRA_COPY.removing);
+    // The other card's Remove waits too: one extras write at a time.
+    expect(removeOf(CLIP).getAttribute('aria-disabled')).toBe('true');
+    expect(removeOf(CLIP).textContent).toBe(EXTRA_COPY.remove);
     expect(document.activeElement).toBe(remove);
     // A second tap while it sends is swallowed.
     await click(remove);
@@ -383,20 +688,52 @@ describe('Remove and Undo', () => {
     expect(names()).toEqual([PUSH_UPS, CLIP]);
     expect(document.activeElement).toBe(cardOf(PUSH_UPS));
     expect(within(extras()).queryByRole('button', { name: /^Undo/ })).toBeNull();
+    await waitFor(() => expect(said()).toContain(EXTRA_COPY.restored(PUSH_UPS)));
   });
 
   it('a refused Remove says so under its card, keeps focus and offers it again', async () => {
     const { spies, control } = mount('extras-today');
+    const line = `${EXTRA_COPY.notDone.remove(PUSH_UPS)} ${EXTRA_COPY.tryAgain.wait}`;
     control.failNext();
     const remove = removeOf(PUSH_UPS);
     await click(remove);
-    expect(within(cardOf(PUSH_UPS)).getByText(SAVE_FAILED)).toBeTruthy();
-    expect(describedTexts(remove)).toEqual([SAVE_FAILED]);
+    expect(within(cardOf(PUSH_UPS)).getByText(line)).toBeTruthy();
+    expect(describedTexts(remove)).toEqual([line]);
     expect(document.activeElement).toBe(remove);
-    expect(said()).toContain(SAVE_FAILED);
+    expect(said()).toContain(line);
     await click(remove);
     expect(spies.removeExtra).toHaveBeenCalledTimes(2);
     expect(names()).toEqual([CLIP]);
+  });
+
+  it('a Remove whose answer never comes names the connection, and brings the last Undo back', async () => {
+    const drop = { next: false };
+    const gate = held();
+    mount('extras-today', {
+      wrap: (w) => ({
+        removeExtra: (input) =>
+          drop.next
+            ? gate.after(async () => {
+                throw new Error('offline');
+              })
+            : w.removeExtra(input),
+      }),
+    });
+    await click(removeOf(PUSH_UPS));
+    const undo = () =>
+      within(extras()).queryByRole('button', { name: EXTRA_COPY.undoLabel(PUSH_UPS) });
+    expect(undo()).toBeTruthy();
+    drop.next = true;
+    await click(removeOf(CLIP));
+    // Off the screen while the second Remove saves, so a tap meant for its Undo cannot spend this one.
+    expect(undo()).toBeNull();
+    await gate.resolve();
+    expect(undo()).toBeTruthy();
+    expect(
+      within(cardOf(CLIP)).getByText(
+        `${EXTRA_COPY.notDone.remove(CLIP)} ${EXTRA_COPY.tryAgain.connection}`,
+      ),
+    ).toBeTruthy();
   });
 
   it('Undo lasts until the next extras write: another Remove replaces it, an Add withdraws it', async () => {
@@ -414,6 +751,20 @@ describe('Remove and Undo', () => {
     await waitFor(() => expect(document.activeElement).toBe(cardOf(PUSH_UPS)));
     expect(names()).toEqual([PUSH_UPS]);
     expect(within(extras()).queryByRole('button', { name: /^Undo/ })).toBeNull();
+  });
+
+  it('an Undo that did not get through keeps its button, and the next tap resends it', async () => {
+    const { control, spies } = mount('extras-today');
+    await click(removeOf(PUSH_UPS));
+    const undo = () =>
+      within(extras()).getByRole('button', { name: EXTRA_COPY.undoLabel(PUSH_UPS) });
+    control.failNext();
+    await click(undo());
+    await click(undo());
+    expect(names()).toEqual([PUSH_UPS, CLIP]);
+    const ids = spies.restoreExtra.mock.calls.map(([input]) => input.clientId);
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toBe(ids[1]);
   });
 
   it('an Undo refused for good leaves its line, drops the button and focuses the heading', async () => {

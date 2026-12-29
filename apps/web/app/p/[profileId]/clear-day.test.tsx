@@ -30,10 +30,11 @@ const PROFILE = '019826b4-0000-7000-8000-000000000001';
 const TODAY = '2026-11-19';
 const SUMMARY: ClearDaySummary = {
   workouts: [{ name: 'Heavy A', count: 3 }],
+  extras: 2,
   weighIns: 1,
   practices: 1,
   other: 0,
-  total: 5,
+  total: 7,
 };
 const TOKEN = '2026-11-19T18:04:05.123456Z';
 const OLDER: ClearEvent = { hiddenAt: '2026-11-19T09:00:00.000000Z', count: 4 };
@@ -111,6 +112,7 @@ describe('ClearDay (V1-9b B2-ii)', () => {
         'Athlete One',
         [
           CLEAR_DAY_COPY.summaryWorkout('Heavy A', 3),
+          CLEAR_DAY_COPY.summaryExtras(2),
           CLEAR_DAY_COPY.summaryWeighIns(1),
           CLEAR_DAY_COPY.summaryPractices(1),
         ],
@@ -121,7 +123,7 @@ describe('ClearDay (V1-9b B2-ii)', () => {
   });
 
   it('warns about a session note when the day holds an older session the page does not show', () => {
-    render(clearIsland({ workouts: [], weighIns: 0, practices: 0, other: 2, total: 2 }));
+    render(clearIsland({ workouts: [], extras: 0, weighIns: 0, practices: 0, other: 2, total: 2 }));
     fireEvent.click(trigger());
     expect(dialog().textContent).toContain(CLEAR_DAY_COPY.sessionStays);
   });

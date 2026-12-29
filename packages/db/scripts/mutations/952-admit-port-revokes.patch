@@ -1,8 +1,8 @@
-diff --git a/packages/db/scripts/corrections/clerk-invitations.ts b/packages/db/scripts/corrections/clerk-invitations.ts
-index 92395868..bce9211c 100644
---- a/packages/db/scripts/corrections/clerk-invitations.ts
-+++ b/packages/db/scripts/corrections/clerk-invitations.ts
-@@ -176,7 +176,7 @@ export function clerkInvitationsPort(
+diff --git a/packages/db/src/admit/clerk-port.ts b/packages/db/src/admit/clerk-port.ts
+index ee6bc702d..6a9014435 100644
+--- a/packages/db/src/admit/clerk-port.ts
++++ b/packages/db/src/admit/clerk-port.ts
+@@ -224,7 +224,7 @@ export function clerkInvitationsPortOver(clerk: ClerkBackendClient): ClerkInvita
        ),
      deleteInvitation: (id) =>
        clerkCall(async () => {

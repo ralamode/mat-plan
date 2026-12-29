@@ -163,10 +163,12 @@ export type SheetProps = {
    */
   focusKey?: number;
   /**
-   * Lets the footer scroll with the body, after it, **while it is taller than half the sheet**:
-   * at 200% text on a small phone a line and two stacked buttons covered the whole list they ask
-   * about. Measured, so it follows the text size and the wrapping; below half, the footer is pinned
-   * as ever. Default `false`: always pinned, except under the compact rule.
+   * Lets the footer scroll with the body, after it, **once it is taller than half the room under the
+   * title**: at 200% text on a small phone a line and two stacked buttons covered the whole list or
+   * form they are about. Measured, so it follows the text size and the wrapping; below half, the
+   * footer is pinned as ever. **Then it stays that way until the sheet closes**: a footer that grew
+   * shorter would come back over the row just tapped. Default `false`: always pinned, except under
+   * the compact rule.
    */
   footerScrolls?: boolean;
 };
@@ -309,21 +311,28 @@ function useFooterHeight(node: HTMLElement | null): void {
 }
 
 /**
- * Whether the footer is taller than half the sheet (`footerScrolls`). The footer's height must not
- * depend on the answer, or the two would flip each other: the render keeps its border either way.
+ * Whether the footer has been taller than half its scroller since the sheet opened
+ * (`footerScrolls`). The scroller, not the panel: a title at 200% text takes a third of a small
+ * phone. Neither height depends on the answer.
  */
-function useTallFooter(enabled: boolean, content: HTMLElement | null, footer: HTMLElement | null) {
+function useTallFooter(enabled: boolean, footer: HTMLElement | null) {
   const [tall, setTall] = useState(false);
   useEffect(() => {
-    if (!enabled || !content || !footer || typeof ResizeObserver === 'undefined') return;
-    const measure = () =>
-      setTall(footer.getBoundingClientRect().height > content.getBoundingClientRect().height / 2);
+    const scroller = footer?.parentElement;
+    if (!enabled || !footer || !scroller || typeof ResizeObserver === 'undefined') return;
+    const measure = () => {
+      if (footer.getBoundingClientRect().height > scroller.getBoundingClientRect().height / 2)
+        setTall(true);
+    };
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(content);
+    observer.observe(scroller);
     observer.observe(footer);
-    return () => observer.disconnect();
-  }, [enabled, content, footer]);
+    return () => {
+      observer.disconnect();
+      setTall(false);
+    };
+  }, [enabled, footer]);
   return enabled && tall;
 }
 
@@ -520,7 +529,7 @@ export function Sheet({
   // The footer's measured height, for the scroller's `scroll-padding-bottom` (see the render).
   const [footerNode, setFooterNode] = useState<HTMLDivElement | null>(null);
   useFooterHeight(footerNode);
-  const tallFooter = useTallFooter(open && footerScrolls, content, footerNode);
+  const tallFooter = useTallFooter(open && footerScrolls, footerNode);
   const pinned = !compact && !tallFooter;
   const scrollerRef = useRef<HTMLDivElement>(null);
   const lastFocusKey = useRef(focusKey);

@@ -8,6 +8,7 @@ import {
   PROFILE_KIND,
   TRACKING_TYPE,
   type MovementRenameResult,
+  WEEKDAYS,
 } from '@mat-plan/shared';
 import { CATALOG_FIXTURE } from '@mat-plan/shared/catalog/fixture';
 import { eq } from 'drizzle-orm';
@@ -44,9 +45,9 @@ import { inFlight, type RaceCase, type Session, waitUntilBlocked } from './harne
  * `FOR NO KEY UPDATE`, which a key share does not hold back.
  */
 
-type Write<T> = (exec: Executor, scope: HouseholdScope) => Promise<T>;
+export type Write<T> = (exec: Executor, scope: HouseholdScope) => Promise<T>;
 
-async function householdWith(on: Session, names: readonly string[]) {
+export async function householdWith(on: Session, names: readonly string[]) {
   const [row] = await on.db
     .insert(schema.households)
     .values({ publicId: newId(), name: 'The Rename Race' })
@@ -67,7 +68,7 @@ async function householdWith(on: Session, names: readonly string[]) {
   return { id: row!.id, scope, ids };
 }
 
-async function race<W, L>(
+export async function race<W, L>(
   ctx: Parameters<RaceCase['run']>[0],
   observer: Session,
   scope: HouseholdScope,
@@ -107,7 +108,7 @@ async function race<W, L>(
   return { won, lost: await losing.promise };
 }
 
-const renames =
+export const renames =
   (movementPublicId: string, seenName: string, name: string): Write<MovementRenameResult> =>
   (exec, scope) =>
     renameHouseholdMovement(exec, scope, { movementPublicId, name, seenName }, CATALOG_FIXTURE);
@@ -132,11 +133,11 @@ async function namesIn(on: Session, householdId: number): Promise<string[]> {
 }
 
 /** A Monday, the day {@link loggableItem}'s workout is on. */
-const DAY = '2026-11-16';
+export const DAY = '2026-11-16';
 const MONDAY = 1;
 
 /** A program with one workout holding `movementPublicId`, an athlete on it, and a ✓ on its set 1. */
-async function loggableItem(on: Session, householdId: number, movementPublicId: string) {
+export async function loggableItem(on: Session, householdId: number, movementPublicId: string) {
   const scope = householdScopeForScript(householdId);
   const blockClientId = newId();
   const athlete = newId();
@@ -175,35 +176,56 @@ async function loggableItem(on: Session, householdId: number, movementPublicId: 
     .insert(schema.profiles)
     .values({ publicId: athlete, name: 'Race athlete', kind: PROFILE_KIND.kid, householdId })
     .returning({ id: schema.profiles.id });
-  await on.db.insert(schema.programAssignments).values({
-    publicId: newId(),
-    profileId: profile!.id,
-    blockId,
-    idx: 0,
-    activeFrom: DAY,
-    activeTo: null,
-  });
+  const [assignment] = await on.db
+    .insert(schema.programAssignments)
+    .values({
+      publicId: newId(),
+      profileId: profile!.id,
+      blockId,
+      idx: 0,
+      activeFrom: DAY,
+      activeTo: null,
+    })
+    .returning({ id: schema.programAssignments.id });
+  // Its seven weekday rows, dated from its first day, as Put on writes them: the ✓ is refused
+  // `not_scheduled` on a weekday with no row in effect (Beta 1 chunk 2w 2w4).
+  await on.db
+    .insert(schema.programAssignmentWeekdays)
+    .values(
+      WEEKDAYS.map((weekday) => ({ assignmentId: assignment!.id, weekday, effectiveFrom: DAY })),
+    );
   const [activity] = await on.db
     .select({ id: schema.activityTypes.id })
     .from(schema.activityTypes)
     .where(eq(schema.activityTypes.key, ACTIVITY_TYPE_KEYS.workout_item));
-  const ticks: Write<Awaited<ReturnType<typeof logRow>>> = (exec, inScope) =>
+  /** A ✓ under its own `clientId`: a second call of one ✓ is a retry of it. */
+  const newTick = (): Write<Awaited<ReturnType<typeof logRow>>> => {
+    const clientId = newId();
     // The writer opens its own transaction; inside the race's it is a savepoint.
-    logRow(exec as Session['db'], {
-      scope: inScope,
-      today: DAY,
-      activityTypeId: activity!.id,
-      write: {
-        clientId: newId(),
-        profilePublicId: athlete,
-        day: DAY,
-        workoutPublicId: workout.publicId,
-        prescriptionPublicId,
-        set: 1,
-        values: { quantities: [] },
-      },
-    });
-  return { ticks, profileId: profile!.id };
+    return (exec, inScope) =>
+      logRow(exec as Session['db'], {
+        scope: inScope,
+        today: DAY,
+        activityTypeId: activity!.id,
+        write: {
+          clientId,
+          profilePublicId: athlete,
+          day: DAY,
+          workoutPublicId: workout.publicId,
+          prescriptionPublicId,
+          set: 1,
+          values: { quantities: [] },
+        },
+      });
+  };
+  return {
+    newTick,
+    athlete,
+    profilePublicId: athlete,
+    day: DAY,
+    activityTypeId: activity!.id,
+    profileId: profile!.id,
+  };
 }
 
 export const MOVEMENT_RENAME_RACE_CASES: readonly RaceCase[] = [
@@ -281,12 +303,12 @@ export const MOVEMENT_RENAME_RACE_CASES: readonly RaceCase[] = [
     async run(ctx) {
       const setup = await ctx.open('the setup');
       const { id, scope, ids } = await householdWith(setup, ['Yard One']);
-      const { ticks, profileId } = await loggableItem(setup, id, ids[0]!);
+      const { newTick, profileId } = await loggableItem(setup, id, ids[0]!);
       const { won, lost } = await race(
         ctx,
         setup,
         scope,
-        ticks,
+        newTick(),
         renames(ids[0]!, 'Yard One', 'Porch Jump'),
         'MOV-1 race: the rename waits for the set being logged',
       );

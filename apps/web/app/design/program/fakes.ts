@@ -38,7 +38,7 @@ import {
   weekRepeatsAWorkout,
   ON_PROGRAM,
   showsOnlyLogged,
-  TRACKING_TYPE,
+  extraAmountFits,
   type DayActions,
   type DayExtra,
   type DayItem,
@@ -56,6 +56,7 @@ import {
   type SaveWorkout,
   type SetupActions,
   type TrackingType,
+  type Unit,
   type SetupRefusal,
   type WorkoutDraft,
   isCurrentAudienceStatement,
@@ -167,7 +168,7 @@ function moveOn(facts: ScheduleFacts | undefined, input: MoveWorkout, today: str
 
 /**
  * What the starter's copy finds (P77): a copy made before, or `atCap`, the contract's
- * `limit_reached`. Which cap `copyStarter` checks is 2w's to name (`owed.test.ts`).
+ * `limit_reached`, which the real writer has no cap to answer today (`copyStarterResultSchema`).
  */
 export type FakeStarterState = { copiedBefore?: boolean; atCap?: boolean };
 
@@ -691,7 +692,7 @@ export function createFakeDayActions(
         }
         const item = seed?.items.find((i) => i.itemPublicId === add.itemPublicId);
         if (!item) return refuseExtra(ROW_REFUSAL.not_found);
-        if (add.amount !== undefined && !amountFits(item.trackingType, add.sets, add.amount)) {
+        if (add.amount !== undefined && !amountFits(item, add.sets, add.amount)) {
           return refuseExtra(ROW_REFUSAL.bad_value);
         }
         if (plan.onProgram !== ON_PROGRAM.yes) return refuseExtra(ROW_REFUSAL.not_scheduled);
@@ -760,18 +761,15 @@ const extraDone = (extra: DayExtra, hiddenAt?: string): ExtraResult => {
 };
 
 /**
- * Whether an extra's amount is one its item's type takes (`dayExtraSchema`'s table): none on a
- * `check`, a whole number of reps or a count, and one value (`sets: 1`) for a `duration` or a `count`.
+ * Whether an extra's amount is one its item's type takes: the shared rule, so the fake refuses what
+ * the writer refuses. `addExtraSchema` sends `sets` with every `amount`.
  */
-function amountFits(type: TrackingType, sets: number | undefined, amount: number) {
-  if (type === TRACKING_TYPE.check) return false;
-  const single = type === TRACKING_TYPE.duration || type === TRACKING_TYPE.count;
-  if (single && sets !== 1) return false;
-  const whole =
-    type === TRACKING_TYPE.reps ||
-    type === TRACKING_TYPE.weight_reps ||
-    type === TRACKING_TYPE.count;
-  return !whole || Number.isInteger(amount);
+function amountFits(
+  item: { trackingType: TrackingType; unit: Unit | null },
+  sets: number | undefined,
+  amount: number,
+) {
+  return sets !== undefined && extraAmountFits(item, sets, amount);
 }
 
 /** What the program builder's screens read, held by the fake between calls. */

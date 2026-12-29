@@ -84,3 +84,28 @@ const PUBLIC_SETUP_REFUSAL_OF = {
 export function publicSetupRefusal(reason: SetupRefusal): SetupPublicRefusal {
   return PUBLIC_SETUP_REFUSAL_OF[reason];
 }
+
+/**
+ * **Why a group's rename did not happen** (`GROUP-1` PR 1; plan `docs/plans/beta1-group-rename.md`
+ * § Contract). Zod-free, re-exported by `@mat-plan/shared/values` for Group settings' form, a client
+ * component; the schemas built on it are `renameHouseholdSchema` and `renameHouseholdResultSchema`
+ * (`./program/writes`). **Every one means nothing was written.**
+ *
+ * - `invalid`: the input refused (the name, or the seen name).
+ * - `not_found`: no session, no group, or a group erased meanwhile: one answer, which names no group.
+ * - `not_owner`: the caller's own group, but not its admin. Only an admin renames it (plan decision 1).
+ * - `stale`: the name changed since the form showed it; the answer carries the current one.
+ * - `retry`: over the rate limit, or a name that changed away and back around the write.
+ *
+ * `not_found` and `retry` are also the transport's (`TRANSPORT_REFUSALS`, `./program/actions`), held to
+ * this list by a `satisfies` beside the result schema.
+ */
+export const RENAME_HOUSEHOLD_REFUSALS = [
+  'invalid',
+  'not_found',
+  'not_owner',
+  'stale',
+  'retry',
+] as const;
+export type RenameHouseholdRefusal = (typeof RENAME_HOUSEHOLD_REFUSALS)[number];
+export const RENAME_HOUSEHOLD_REFUSAL = keyBySelf(RENAME_HOUSEHOLD_REFUSALS);

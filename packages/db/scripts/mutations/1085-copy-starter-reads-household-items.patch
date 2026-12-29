@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/program/copy-starter.ts b/packages/db/src/writers/program/copy-starter.ts
+index df4024e..bcf1f38 100644
+--- a/packages/db/src/writers/program/copy-starter.ts
++++ b/packages/db/src/writers/program/copy-starter.ts
+@@ -177,7 +177,6 @@ async function libraryItems(
+       and(
+         inArray(schema.movements.slug, slugs),
+         isNull(schema.movements.deletedAt),
+-        movementIsCatalog(),
+       ),
+     );
+   const items = new Map<string, WorldItem>();
