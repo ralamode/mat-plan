@@ -57,6 +57,13 @@ describe('resultOf: a success, refusal words, and what each word carries', () =>
     >();
   });
 
+  it('refuses, when built, data for a word it lacks and a name an HTTP error body takes', () => {
+    expect(() => resultOf({}, ['invalid'] as string[], CARRIES)).toThrow('not one of the words');
+    expect(() => resultOf({}, ['invalid', 'full'], { full: { status: z.string() } })).toThrow(
+      'HTTP',
+    );
+  });
+
   it('names the keys a log must not take, by word', () => {
     expect(carriedKeys(CARRIES)).toEqual({ full: ['limit'], taken: ['by'] });
   });

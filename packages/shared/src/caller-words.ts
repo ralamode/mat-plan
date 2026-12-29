@@ -12,7 +12,8 @@ export const NOT_OWNER = 'not_owner';
 export const CONFIRM_AGAIN = 'confirm_again';
 
 /**
- * Gate 2's writes that only an owner may make, by action name. Each can answer `not_owner`, and its
+ * Gate 2's writes that only an owner may make, by action name. Not here: the older ones (renaming the
+ * group, archiving an athlete, the full copy), whose answers are not `<action>ResultSchema`. Each can answer `not_owner`, and its
  * result is registered as `<action>ResultSchema` (`streak/shapes.test.ts` holds both). Each group's
  * shapes add theirs.
  */

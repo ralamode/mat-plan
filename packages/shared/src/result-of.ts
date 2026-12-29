@@ -1,5 +1,8 @@
 import { z } from 'zod';
 
+/** An error body's own names over HTTP, where what a word carries sits beside them (ADR 0010 §6). */
+const PROBLEM_KEYS = new Set(['type', 'title', 'status', 'detail', 'instance']);
+
 /** What each refusal word carries, by word. A word left out carries nothing. */
 type Carries<Word extends string> = { readonly [W in Word]?: z.ZodRawShape };
 // An empty shape is nothing at all: zod's own answer for one bars every key, `ok` included.
@@ -32,6 +35,12 @@ export function resultOf<
   const Word extends string,
   const C extends Carries<Word>,
 >(success: S, words: readonly Word[], carries: C): z.ZodType<ResultOf<S, Word, C>> {
+  for (const [word, shape] of Object.entries<z.ZodRawShape | undefined>(carries)) {
+    if (!(words as readonly string[]).includes(word))
+      throw new Error(`${word} carries data and is not one of the words`);
+    const taken = Object.keys(shape ?? {}).filter((key) => PROBLEM_KEYS.has(key));
+    if (taken.length > 0) throw new Error(`${word} carries a name HTTP takes: ${taken.join()}`);
+  }
   const carrying = words.filter((word) => carries[word] !== undefined);
   const plain = words.filter((word) => carries[word] === undefined);
   // Every write has a word that carries nothing: the transport's two.

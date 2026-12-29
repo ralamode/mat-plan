@@ -51,18 +51,7 @@ export const BECAUSE_OUTCOME = {
 } as const satisfies Record<string, DayOutcome>;
 export type DayBecause = keyof typeof BECAUSE_OUTCOME;
 export const DAY_BECAUSES = Object.keys(BECAUSE_OUTCOME) as DayBecause[];
-export const DAY_BECAUSE = keyBySelf([
-  'not_tracked',
-  'still_open',
-  'all_done',
-  'activity',
-  'excused',
-  'work_left',
-  'safety_withdrawal',
-  'moved_away',
-  'rest',
-  'nothing_done',
-] as const satisfies readonly DayBecause[]);
+export const DAY_BECAUSE = keyBySelf(DAY_BECAUSES);
 
 /** The two lines that end a streak. */
 export const ENDED_BECAUSES = [
@@ -82,9 +71,39 @@ export const STREAK_POLICY = keyBySelf(STREAK_POLICIES);
  * - `starts`: the zone is known and tracking has not begun.
  * - `hidden`: counters are hidden for this athlete. No number is sent.
  * - `tracked`: the numbers.
+ *
+ * Where two apply, `stopped` first, then this list's order.
  */
 export const STREAK_STATES = ['needs_zone', 'stopped', 'starts', 'hidden', 'tracked'] as const;
 export const STREAK_STATE = keyBySelf(STREAK_STATES);
+
+/**
+ * The group's time zone, whether or not it has an athlete yet. `needed`: an owner is asked. `stopped`:
+ * the group asked for its streak records to stop, so nobody is.
+ */
+export const GROUP_ZONES = ['needed', 'confirmed', 'stopped'] as const;
+export type GroupZone = (typeof GROUP_ZONES)[number];
+export const GROUP_ZONE = keyBySelf(GROUP_ZONES);
+
+/** Where a day is when it is judged: open twice over, closed and changeable, or final. */
+export const DAY_STAGES = ['today', 'yesterday', 'closed', 'settled'] as const;
+export type DayStage = (typeof DAY_STAGES)[number];
+export const DAY_STAGE = keyBySelf(DAY_STAGES);
+
+/** Whether an occurrence asks this day for its work, or sat on it and is on another now. */
+export const OCCURRENCE_PLACES = ['due', 'moved_away'] as const;
+export type OccurrencePlace = (typeof OCCURRENCE_PLACES)[number];
+export const OCCURRENCE_PLACE = keyBySelf(OCCURRENCE_PLACES);
+
+/** A practice standing in for a workout: only `completed`, its tick, is done. `logged` has minutes. */
+export const STAND_IN_PRACTICE_STATES = ['not_logged', 'logged', 'completed'] as const;
+export type StandInPracticeState = (typeof STAND_IN_PRACTICE_STATES)[number];
+export const STAND_IN_PRACTICE_STATE = keyBySelf(STAND_IN_PRACTICE_STATES);
+
+/** A mark in the month view: a workout moved onto the day, or off it. */
+export const MOVE_MARKS = ['moved_here', 'moved_away'] as const;
+export type MoveMark = (typeof MOVE_MARKS)[number];
+export const MOVE_MARK = keyBySelf(MOVE_MARKS);
 
 /** The longest excusal, both days counted, and the furthest ahead one may start. */
 export const EXCUSAL_MAX_DAYS = 31;

@@ -67,6 +67,7 @@ const BY_FIXTURE: Array<[string, z.ZodType, unknown]> = [
   ['streakForOwner', shapes.streakForSchema, fixtures.streakForOwner],
   ['streakForMember', shapes.streakForSchema, fixtures.streakForMember],
   ['streakNeedsZone', shapes.streakForSchema, fixtures.streakNeedsZone],
+  ['streakNoAthletes', shapes.streakForSchema, fixtures.streakNoAthletes],
   ['streakStartsTomorrow', shapes.streakForSchema, fixtures.streakStartsTomorrow],
   ['streakCalendarOwner', shapes.streakCalendarSchema, fixtures.streakCalendarOwner],
   ['streakCalendarMember', shapes.streakCalendarSchema, fixtures.streakCalendarMember],
@@ -145,6 +146,28 @@ describe('streakFor', () => {
     expect(read({ ...tracked, shown: 5, yesterday: { soFar: 'missed', workLeft: true } })).toBe(
       true,
     );
+  });
+
+  it('says the group’s zone with no athlete, and never one an athlete contradicts', () => {
+    expect(parses(shapes.streakForSchema, { ...fixtures.streakNoAthletes, zone: undefined })).toBe(
+      false,
+    );
+    for (const zone of ['confirmed', 'stopped'])
+      expect(parses(shapes.streakForSchema, { ...fixtures.streakNeedsZone, zone })).toBe(false);
+  });
+
+  it('takes the zone names the app’s one rule can, and no bare offset or abbreviation', () => {
+    const zone = (name: string) => parses(shapes.setTrainingZoneSchema, { clientId, zone: name });
+    for (const name of [
+      'America/New_York',
+      'America/Argentina/Buenos_Aires',
+      'Etc/GMT+5',
+      'UTC',
+      '+00:00',
+    ])
+      expect(zone(name), name).toBe(true);
+    for (const name of ['-0500', '+05', 'EST', 'GMT', 'America/', '', 'Mars Base/One'])
+      expect(zone(name), name).toBe(false);
   });
 
   it('shows the closed days and each open day already earned, exactly, and never above the longest', () => {
@@ -299,6 +322,23 @@ describe('dayFinal, on every save that can reach a final day (ST8)', () => {
  * so a shape added later is held with no edit here. It proves the name only: ST14's and LG7's
  * database proofs hold the value.
  */
+describe('a refusal that carries days', () => {
+  it('needs them, on every excusal write', () => {
+    for (const [schema, results] of [
+      [shapes.excuseDaysResultSchema, fixtures.EXCUSE_DAYS_RESULTS],
+      [shapes.changeExcusalResultSchema, fixtures.CHANGE_EXCUSAL_RESULTS],
+      [shapes.revokeExcusalResultSchema, fixtures.REVOKE_EXCUSAL_RESULTS],
+    ] as const) {
+      const refusals = Object.values(results).filter((result) => !result.ok);
+      expect(refusals.length).toBeGreaterThan(0);
+      for (const refusal of refusals) {
+        expect(schema.parse(refusal)).toEqual(refusal);
+        expect(parses(schema, { ok: false, reason: refusal.reason })).toBe(false);
+      }
+    }
+  });
+});
+
 describe('a private value has one place', () => {
   /** Who may name an excusal's reason: the two writes that take it, and the owner's own read. */
   const REASON_HOLDERS = ['changeExcusalSchema', 'excusalsOfSchema', 'excuseDaysSchema'];

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { ACTIVITY_TYPE_SEED_ROWS } from '../catalog-seed';
 import { isoDaySchema } from '../date';
 import { lowerCaseUuidSchema, setNumberSchema } from '../program/pieces';
-import { STREAK_POLICIES } from './words';
+import { DAY_STAGES, OCCURRENCE_PLACES, STAND_IN_PRACTICE_STATES, STREAK_POLICIES } from './words';
 
 /**
  * **What one day is judged on** (spec § The verdict): the input of S1's `judgeDay`, and of every row in
@@ -15,7 +15,7 @@ import { STREAK_POLICIES } from './words';
 
 /** One prescribed row, as the day asks for it. */
 const factRowSchema = z.strictObject({
-  /** How many sets it prescribes. */
+  /** How many sets it prescribes; 1 where the row says none. Done is each of 1 to this, not a count. */
   sets: setNumberSchema,
   /** The numbers of the sets confirmed, each once. Lighter or fewer reps still confirm a set. */
   setsConfirmed: z.array(setNumberSchema).refine((sets) => new Set(sets).size === sets.length, {
@@ -34,7 +34,7 @@ const replacementSchema = z.discriminatedUnion('kind', [
   z.strictObject({ kind: z.literal('workout'), rows: z.array(factRowSchema) }),
   z.strictObject({
     kind: z.literal('practice'),
-    state: z.enum(['not_logged', 'logged', 'completed']),
+    state: z.enum(STAND_IN_PRACTICE_STATES),
   }),
 ]);
 
@@ -45,7 +45,7 @@ const factOccurrenceSchema = z.strictObject({
   /** The workout's counting switch. A workout with no required row is not a commitment either way. */
   counts: z.boolean(),
   /** `moved_away`: it sat on this day and is on another now, the day it was first due or one between. */
-  place: z.enum(['due', 'moved_away']),
+  place: z.enum(OCCURRENCE_PLACES),
   /** Two occurrences of one workout with the same number ask for the same rows; different, not. */
   version: z.number().int().positive(),
   /** The athlete picked this one of two different versions. */
@@ -56,11 +56,16 @@ const factOccurrenceSchema = z.strictObject({
 
 /**
  * Something recorded on the day, of any type: a weigh-in is here too, and the rule leaves it out.
- * `ofUncountedWorkout`: a set of a workout whose counting switch is off, or of its replacement.
+ * **The only place "was there activity" is read from** (the table's `activity` line): a confirmed set
+ * of an occurrence is in its rows, for "was it all done", and its entry is here once as well.
  */
 const factActivitySchema = z.strictObject({
   type: z.enum(ACTIVITY_TYPE_SEED_ROWS.map((row) => row.key)),
-  ofUncountedWorkout: z.boolean(),
+  /**
+   * The counting switch of the workout it was done in, or of the one that workout or practice stood
+   * in for. `null`: outside any workout. What an "off" means for the day is the rule's.
+   */
+  workoutCounts: z.boolean().nullable(),
 });
 
 export const dayFactsSchema = z.strictObject({
@@ -68,7 +73,7 @@ export const dayFactsSchema = z.strictObject({
   /** False outside every tracking period, and for a date a zone change skipped. */
   tracked: z.boolean(),
   /** Where the day is: open twice over, closed and changeable, or final. */
-  stage: z.enum(['today', 'yesterday', 'closed', 'settled']),
+  stage: z.enum(DAY_STAGES),
   /** The policy in force on that day. */
   policy: z.enum(STREAK_POLICIES),
   /** R1: on a program that has a counting workout some day, and none regularly due on this one. */

@@ -21,6 +21,7 @@ import type {
  * preview, a fake and a read's proof. **All invented**, in the fixture world of
  * `../program/fixtures`: Athlete One is `a1`, today is Saturday 2026-11-14. Deep-frozen.
  *
+ * Each read is its own story: `streakFor` and the calendar do not describe one athlete's same days.
  * An owner's form and a member's are two fixtures wherever they differ.
  */
 
@@ -34,6 +35,7 @@ const TOMORROW = '2026-11-15';
 
 /** Today done and counted, beside one with yesterday unfinished and one whose numbers are hidden. */
 export const streakForOwner: StreakFor = deepFreeze({
+  zone: 'confirmed',
   canSetTrainingZone: true,
   athletes: [
     {
@@ -69,10 +71,18 @@ export const streakForMember: StreakFor = deepFreeze({
   canSetTrainingZone: false,
 });
 export const streakNeedsZone: StreakFor = deepFreeze({
+  zone: 'needed',
   canSetTrainingZone: true,
   athletes: [{ profilePublicId: ONE, streak: { state: 'needs_zone' } }],
 });
+/** Set up and "Not now", with no athlete yet: still asked on the next visit (TD5). */
+export const streakNoAthletes: StreakFor = deepFreeze({
+  zone: 'needed',
+  canSetTrainingZone: true,
+  athletes: [],
+});
 export const streakStartsTomorrow: StreakFor = deepFreeze({
+  zone: 'confirmed',
   canSetTrainingZone: true,
   athletes: [{ profilePublicId: ONE, streak: { state: 'starts', startsOn: TOMORROW } }],
 });
@@ -100,7 +110,7 @@ export const streakCalendarOwner: StreakCalendar = deepFreeze({
     },
     {
       day: '2026-11-10',
-      moves: [{ kind: 'moved_away', workoutName: 'Run', otherDay: '2026-11-11' }],
+      moves: [{ kind: 'moved_away', workoutName: 'Run', otherDay: '2026-11-12' }],
       verdict: {
         outcome: 'neutral',
         finality: 'provisional',
@@ -230,7 +240,7 @@ export const SET_HIDE_COUNTERS_RESULTS = deepFreeze({
 } satisfies Record<string, SetHideCountersResult>);
 export const EXCUSE_DAYS_RESULTS = deepFreeze({
   saved: { ok: true, excusalPublicId: EXCUSAL, fromDay: '2026-11-12', toDay: '2026-11-12' },
-  settled: { ok: false, reason: 'settled', firstAllowedDay: '2026-11-06' },
+  settled: { ok: false, reason: 'settled', firstAllowedDay: '2026-11-07' },
   overlaps: {
     ok: false,
     reason: 'overlaps',
@@ -241,10 +251,19 @@ export const EXCUSE_DAYS_RESULTS = deepFreeze({
 } satisfies Record<string, ExcuseDaysResult>);
 export const CHANGE_EXCUSAL_RESULTS = deepFreeze({
   saved: { ok: true, excusalPublicId: EXCUSAL, fromDay: '2026-11-12', toDay: '2026-11-13' },
+  changedSince: {
+    ok: true,
+    excusalPublicId: EXCUSAL,
+    fromDay: '2026-11-12',
+    toDay: '2026-11-12',
+    applied: false,
+  },
+  settled: EXCUSE_DAYS_RESULTS.settled,
+  overlaps: { ...EXCUSE_DAYS_RESULTS.overlaps, excusalPublicId: fixtureIds.excusal(3) },
 } satisfies Record<string, ChangeExcusalResult>);
 export const REVOKE_EXCUSAL_RESULTS = deepFreeze({
   revoked: { ok: true, excusalPublicId: EXCUSAL },
-  settled: { ok: false, reason: 'settled', firstAllowedDay: '2026-11-06' },
+  settled: { ok: false, reason: 'settled', firstAllowedDay: '2026-11-07' },
 } satisfies Record<string, RevokeExcusalResult>);
 
 const asked = {
@@ -269,9 +288,9 @@ export const dayFactsWorkLeft: DayFacts = deepFreeze({
       rows: [{ sets: 2, setsConfirmed: [1], optional: false, withdrawn: false }],
     },
   ],
-  activity: [{ type: ACTIVITY_TYPE_KEYS.workout_item, ofUncountedWorkout: false }],
+  activity: [{ type: ACTIVITY_TYPE_KEYS.workout_item, workoutCounts: true }],
 });
-/** A workout replaced by a practice that has its minutes and not its tick, on a day with its own Upper. */
+/** A workout replaced by a practice that has its minutes and not its tick, and nothing else. */
 export const dayFactsPracticeStandingIn: DayFacts = deepFreeze({
   ...structuredClone(dayFactsWorkLeft),
   occurrences: [
@@ -282,5 +301,5 @@ export const dayFactsPracticeStandingIn: DayFacts = deepFreeze({
       replacement: { kind: 'practice', state: 'logged' },
     },
   ],
-  activity: [{ type: ACTIVITY_TYPE_KEYS.wrestling_practice, ofUncountedWorkout: false }],
+  activity: [{ type: ACTIVITY_TYPE_KEYS.wrestling_practice, workoutCounts: true }],
 });

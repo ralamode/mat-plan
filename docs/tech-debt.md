@@ -48,6 +48,43 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   test per schema built on it.
 - **Severity:** low.
 
+### A revoked excusal can keep a reason no screen shows (added 2026-12-29, the streak shapes' review)
+
+- **What & why it's debt:** `excusalsOf` (`packages/shared/src/streak/shapes.ts`) leaves out a revoked
+  excusal that keeps no final day. Its row stays, so a repeated revoke is known, and its reason with it.
+- **Impact:** the reason stays stored where its owner cannot see it, except in a full copy. No writer exists yet.
+- **Proposed fix:** before S2's writer, decide: clear the reason when no final day is kept
+  (recommended), or list the excusal. Then add the answer to the data inventory.
+- **Severity:** medium, before S2.
+
+### The streak's lists have no page size, and today carries no date (added 2026-12-29, the streak shapes' review)
+
+- **What & why it's debt:** `excusalsOf.excusals` has no limit or cursor, which ADR 0010 §1 asks of a list.
+  `streakFor`'s `today` and `yesterday` do not say which day they mean, and no read gives the
+  group's zone by name without an athlete.
+- **Impact:** none on the web in S1. A cached read, or an athlete with their own zone (S2), could be misread.
+- **Proposed fix:** three additive keys, each added by the first slice that needs it.
+- **Severity:** low.
+
+### Streak word and fixture guards are lists kept by hand (added 2026-12-29, the streak shapes' review)
+
+- **What & why it's debt:** `streak/words.ts` and `caller-words.ts` are zod-free by convention: the guard in
+  `apps/web/test/client-routes-are-zod-free.test.ts` checks them only once a guarded route imports them. The
+  sign-in id scan in `streak/shapes.test.ts` reads the fixture modules it names. The proof of
+  `OWNER_ACTIONS` sits in the streak's test, and `DAY_FINAL` in `hide.ts`, though other groups use both.
+- **Impact:** a later group's fixtures could go unscanned, or zod could enter a words module, with no test failing.
+- **Proposed fix:** name the two words modules in the guard, find fixture modules by walking the
+  folder, and move the two shared pieces beside `result-of.ts` when the next group needs them.
+- **Severity:** low.
+
+### A day's facts allow two picked versions of one workout (added 2026-12-29, the streak shapes' review)
+
+- **What & why it's debt:** `dayFactsSchema` (`packages/shared/src/streak/facts.ts`) takes two versions both
+  marked `picked`, or one picked with no other version beside it.
+- **Impact:** a wrong builder would not be caught by the shape; the vectors judge only legal days.
+- **Proposed fix:** one refinement, with S1's builder.
+- **Severity:** low.
+
 ### A program can ask the athlete to note something, and the day page has nowhere to write it (added 2026-12-23, seen on a phone)
 
 - **What & why it's debt:** an item's instructions are free text, so a program can say "floor or

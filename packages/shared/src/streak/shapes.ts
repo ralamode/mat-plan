@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { CONFIRM_AGAIN, NOT_OWNER } from '../caller-words';
 import { isoDaySchema } from '../date';
 import { isoDayDiff } from '../iso-day-diff';
+import { TRANSPORT_REFUSALS } from '../program/actions';
 import { MISSED_MOVE_WINDOW_DAYS, MOVE_AHEAD_DAYS } from '../program/schedule';
 import { lowerCaseUuidSchema, moveReasonSchema, workoutNameSchema } from '../program/pieces';
 import { resultOf } from '../result-of';
@@ -15,6 +16,9 @@ import {
   DAY_OUTCOMES,
   ENDED_BECAUSES,
   EXCUSAL_MAX_DAYS,
+  GROUP_ZONE,
+  GROUP_ZONES,
+  MOVE_MARKS,
   STREAK_POLICIES,
   STREAK_REFUSAL,
   STREAK_STATE,
@@ -33,10 +37,17 @@ import {
  */
 
 const countSchema = z.number().int().nonnegative();
+/**
+ * The names the app's one zone rule can accept (`isIanaTimeZone`, `apps/web/lib/date.ts`): `UTC`, an
+ * `Area/Location`, or a zero offset. Never `-0500`: Postgres reads a bare offset with its sign reversed.
+ */
 const zoneNameSchema = z
   .string()
   .max(64)
-  .regex(/^[A-Za-z0-9_+\-/]+$/, 'a time zone is an IANA name');
+  .regex(
+    /^(?:UTC|[+-]00(?::?00)?|[A-Za-z0-9_+-]+(?:\/[A-Za-z0-9_+-]+)+)$/,
+    'a time zone is an IANA name',
+  );
 
 /** What an open day would be if it closed now. Never `pending`, and never `untracked`. */
 const soFarSchema = z.enum(DAY_OUTCOMES).exclude([DAY_OUTCOME.pending, DAY_OUTCOME.untracked]);
@@ -125,11 +136,23 @@ export const athleteStreakSchema = z.object({
 export type AthleteStreak = z.infer<typeof athleteStreakSchema>;
 
 /** `streakFor(profiles[])`: the caller's own athletes only. One read for the picker and for Today. */
-export const streakForSchema = z.object({
-  athletes: z.array(athleteStreakSchema),
-  /** Whether the viewer is asked for the time zone. Everyone else is told an Admin confirms it. */
-  canSetTrainingZone: z.boolean(),
-});
+export const streakForSchema = z
+  .object({
+    /** The group's own, so a group with no athlete yet is still asked. */
+    zone: z.enum(GROUP_ZONES),
+    athletes: z.array(athleteStreakSchema),
+    /** Whether the viewer is asked for the time zone. Everyone else is told an Admin confirms it. */
+    canSetTrainingZone: z.boolean(),
+  })
+  .refine(
+    ({ zone, athletes }) =>
+      athletes.every(
+        ({ streak }) =>
+          (streak.state !== STREAK_STATE.needs_zone || zone === GROUP_ZONE.needed) &&
+          (streak.state !== STREAK_STATE.stopped || zone === GROUP_ZONE.stopped),
+      ),
+    { message: 'an athlete waits for the zone, or is stopped, only when the group is' },
+  );
 export type StreakFor = z.infer<typeof streakForSchema>;
 
 /** A name as the day kept it. `null`: removed on request, so the screen says "a workout". */
@@ -147,10 +170,11 @@ const settlesInTime = (day: string, settlesOn: string) => {
 const calendarDaySchema = z
   .object({
     day: isoDaySchema,
-    /** Workouts moved onto the day, or off it (one it passed through is both), and the other day. */
+    /** Workouts moved onto the day, or off it (one it passed through is both), and the other day:
+     * the day it is on now for `moved_away`, as the day page's "Moved to"; the day it came from for `moved_here`. */
     moves: z.array(
       z.object({
-        kind: z.enum(['moved_here', 'moved_away']),
+        kind: z.enum(MOVE_MARKS),
         workoutName: keptNameSchema,
         otherDay: isoDaySchema,
       }),
@@ -257,14 +281,16 @@ export type ExcusalsOf = z.infer<typeof excusalsOfSchema>;
  * - `setTrainingZone`, `setStreakPolicy`, `excuseDays` (its id is on the row it made): nothing is written. The
  *   first answer again, or, when the thing has been changed or revoked since, what is stored now with
  *   `applied: false`, as a row write has it.
- * - `changeExcusal` (its id is kept beside the excusal): a repeat of the LAST change is a repeat. One older than
- *   that is not recognized and is a new change, so the last to arrive wins. Changing a revoked one answers `not_found`.
+ * - `changeExcusal` (its id is kept beside the excusal): a repeat of the LAST change is a repeat, and
+ *   answers what is stored with `applied: false` if it was revoked since. One older than
+ *   that is not recognized and is a new change, so the last to arrive wins. A new change to a revoked one answers `not_found`.
  * - `revokeExcusal`, `setHideCounters` (known by state): already so answers the same success. A late "hide" that
  *   arrives after someone chose "show" hides again: the setting is one tap to put back.
  */
 
 const APPLIED = { applied: z.literal(false).optional() };
 const COMMON = [STREAK_REFUSAL.invalid, STREAK_REFUSAL.not_found, STREAK_REFUSAL.retry] as const;
+TRANSPORT_REFUSALS satisfies Record<string, (typeof COMMON)[number]>;
 const OWNERS = [...COMMON, NOT_OWNER, CONFIRM_AGAIN] as const;
 
 /** What `settled` and `overlaps` bring, so a form can offer days that work. */
@@ -277,7 +303,7 @@ export const EXCUSAL_CARRIES = {
 
 /**
  * The household's zone. Strict, and it names no athlete: an athlete's own zone is S2's to add. **The
- * writer checks that the zone exists** and answers `invalid`; here it is only bounded. S1 takes a
+ * writer applies the app's one zone rule** and answers `invalid`; here its form is bounded. S1 takes a
  * first zone only, and answers `confirm_again` to any other.
  */
 export const setTrainingZoneSchema = z.strictObject({
@@ -361,7 +387,11 @@ export const excuseDaysResultSchema = resultOf(
   EXCUSAL_CARRIES,
 );
 export type ExcuseDaysResult = z.infer<typeof excuseDaysResultSchema>;
-export const changeExcusalResultSchema = resultOf(excusalSaved, EXCUSAL_WORDS, EXCUSAL_CARRIES);
+export const changeExcusalResultSchema = resultOf(
+  { ...excusalSaved, ...APPLIED },
+  EXCUSAL_WORDS,
+  EXCUSAL_CARRIES,
+);
 export type ChangeExcusalResult = z.infer<typeof changeExcusalResultSchema>;
 export const revokeExcusalResultSchema = resultOf(
   { excusalPublicId: lowerCaseUuidSchema },
