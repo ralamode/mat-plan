@@ -371,7 +371,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " is an exercise you add to today that is not in the athlete's program. The app stores the movement and,\nif you enter them, how many sets and the reps, time or count, and no weight. The app also records\nthat the reps, time or count was typed."
+              "text": " is an exercise you add to today that is not in the athlete's program. The app stores the movement and,\nif you enter them, how many sets and the reps, time, distance or count, and no weight. A distance is stored with the\nunit you pick. The app also records that the reps, time, distance or count was typed."
             }
           ]
         }
@@ -4003,6 +4003,19 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       {
         "k": "text",
         "text": " re-reviewed against moving a workout to another day: the app stores the move and a reason if one is picked. A move put back on its own day is the first thing about an athlete that the app deletes by itself.\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
+            "text": "2026-12-29:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " an extra can now record a distance, with the unit you pick.\n"
       },
       {
         "k": "strong",

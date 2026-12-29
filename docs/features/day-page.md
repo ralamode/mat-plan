@@ -600,9 +600,9 @@ look-ahead and the narrowed window. Each step adds its files and invariants here
     - **A write that succeeds asks for no second read:** the action's own `refresh()` brings the day
       back, as after a ✓, and a client refresh that fails becomes a full page load. `reload` is for
       the Reload buttons and an Add that met midnight.
-    - **What is typed:** a duration in minutes, stored in seconds; a distance whose item has no unit
-      has no field and logs a plain ✓ (its unit is an open question, board `feat-extras-1`); a count
-      with no unit is stored in `count` (`extraUnit`); a lift says its weight is not logged.
+    - **What is typed:** a duration in minutes, stored in seconds; a distance with its unit picked
+      beside it (none is preselected, which the privacy notice relies on; an empty Sets is one set); a
+      count is stored in `count`, whatever unit its item has (`extraUnit`); a lift says its weight is not logged.
     - **Two sheets, never at once:** the picker closes on a pick and the details sheet opens once
       the picker's history entry is gone (`afterSheetEntry`, at most 400 ms); "Change item" goes back
       the same way. Opening the second before the first's `history.back()` lands would let that pop

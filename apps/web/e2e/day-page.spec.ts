@@ -1225,6 +1225,8 @@ const READABLE_NAME_CH = 8;
 const EXTRAS_FIXTURE = 'extras-today';
 /** An extra with two fields (sets and reps) in the preview's picker. */
 const EXTRA_WITH_FIELDS = 'Push-ups';
+/** One with Distance and Unit side by side. */
+const EXTRA_WITH_UNIT = 'Sprints';
 const CLOSED_FIXTURE = 'closed-day-logged-only';
 /**
  * L4 (chunk 3a § L1-2): a weight × reps item with four unlogged sets (6 reps at 20 lb), where set 2
@@ -1556,6 +1558,31 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
         await expectSheetFits(page, details, `${size.name} · the extra's numbers`, size);
       });
 
+      await step('extras: a distance and its unit', async (tapUntil) => {
+        await openDayPreview(page, EXTRAS_FIXTURE, size.doubleText);
+        const sheet = page.getByRole('dialog');
+        await tapUntil(
+          page.getByRole('button', { name: EXTRA_COPY.add, exact: true }),
+          sheet.getByRole('searchbox'),
+        );
+        await sheet.getByRole('searchbox').fill(EXTRA_WITH_UNIT);
+        await sheet
+          .getByRole('button', { name: new RegExp(`^${escapeRegExp(EXTRA_WITH_UNIT)}\\b`) })
+          .first()
+          .click();
+        const distance = sheet.getByLabel(EXTRA_COPY.distance);
+        const unit = sheet.getByLabel(EXTRA_COPY.unit, { exact: true });
+        await distance.fill(WIDEST_LOAD);
+        // The longest label.
+        await unit.selectOption('cm');
+        await expectFieldsHoldWidest([distance]);
+        await expectFieldsHoldTheirText(sheet, `${size.name} · a distance`);
+        await expectSheetFits(page, sheet, `${size.name} · a distance`, size);
+        const [a, b] = [(await distance.boundingBox())!, (await unit.boundingBox())!];
+        expect(b.height, `${size.name}: Unit's height`).toBeGreaterThanOrEqual(MIN_TAP_TARGET_PX);
+        if (!size.doubleText) expect(Math.abs(a.y - b.y), `${size.name}: one row`).toBeLessThan(1);
+      });
+
       await step('extras: Remove, then Undo', async (tapUntil) => {
         await openDayPreview(page, EXTRAS_FIXTURE, size.doubleText);
         const main = page.getByRole('main');
@@ -1753,7 +1780,7 @@ async function tapUntilShown(
 /** No field in `root` clips the text it holds. */
 async function expectFieldsHoldTheirText(root: Locator, label: string): Promise<void> {
   const clipped = await root.evaluate((el) =>
-    [...el.querySelectorAll('input')]
+    [...el.querySelectorAll<HTMLInputElement | HTMLSelectElement>('input, select')]
       .filter((input) => input.offsetParent !== null && input.scrollWidth > input.clientWidth)
       .map(
         (input) =>

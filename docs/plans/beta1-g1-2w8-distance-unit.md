@@ -86,9 +86,9 @@ unit, so there is nothing to store a number in, and the sheet says "A distance c
 
 The numbers come from the constants. "This logs a plain ✓. A distance can’t be typed here yet." goes.
 
-**The privacy notice.** The approved distance passage replaces today's in, or just before, this PR, with
-the inventory's lines on what an extra stores (`data-inventory.md` § 1a). Both files are the notice
-owner's. **This PR does not merge before they do.**
+**The privacy notice** says it in this PR: "A distance is stored with the unit you pick", with the
+inventory's lines on what an extra stores (`data-inventory.md` § 1a). The words here and in the notice
+wait on the maintainer, so this PR does not merge before they are approved.
 
 ## Files
 
@@ -101,6 +101,7 @@ owner's. **This PR does not merge before they do.**
 | `apps/web/components/day/extra-values.ts`, `add-extra-sheet.tsx`, `day-copy.ts`       | the field, reading it, the words                                       |
 | `apps/web/app/design/program/fakes.ts`                                                | as the writer (#1331 edits this file too, in another function)         |
 | Guides: `day-page.md`, `program-contract.md`, `day-writers.md`, `strength-logging.md` | this change's sentences only                                           |
+| `docs/privacy/notice.md`, `notice-content.ts`, `data-inventory.md`                    | the distance passage only                                              |
 | The G1 spec's K9: the shape row and the refusal table                                 | dated                                                                  |
 
 No migration, no new reader. **New stored data:** a distance and its unit on an extra, in columns that
@@ -139,7 +140,7 @@ Round 1, on the draft: ux-reviewer (Opus) 1 BLOCKING · 7 SHOULD · 3 NIT; archi
 | Architecture B1, correctness S3: the fixtures hold a second copy of the rule         | **Taken:** it goes. The preview's Vest weight extra is then a `count`, and its pin changes on purpose. |
 | Architecture S1, S2, correctness N6: pin the signature; key it by slot               | **Taken:** decision 4.                                                                                 |
 | Architecture S3: a literal const, not a derived enum                                 | **Taken:** decision 1.                                                                                 |
-| Architecture S4, S5, correctness S7: files and spec rows missing                     | **Taken.** The inventory is the notice owner's, like the notice.                                       |
+| Architecture S4, S5, correctness S7: files and spec rows missing                     | **Taken.** The inventory and the notice change in this PR.                                             |
 | Architecture S6: say why decision 2 isn't breaking                                   | **Taken:** decision 2.                                                                                 |
 | Correctness S1: a mass-only check still lets a count store miles                     | **Taken further than drafted:** decision 5, a count is always `count`.                                 |
 | Correctness S2, S6: no proof fails on a fallback; two patches stop applying          | **Taken:** Proofs.                                                                                     |
