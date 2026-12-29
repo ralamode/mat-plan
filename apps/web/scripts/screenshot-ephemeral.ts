@@ -444,11 +444,12 @@ const STATES = {
   'sheet-add-extra': null,
   'day-extra-undo': null,
   // The limit of 70 extras a day, on the seeded athlete's Today: a full day (the line under "+ Add an
-  // extra"); an Undo refused for want of room (seeded one past the limit, so removing one leaves the day
-  // full); and Restore all with room for two of a clear's five extras.
+  // extra"); an Undo refused for want of room (seeded three past the limit, so the one each width removes
+  // leaves the day full); and Restore all with room for two of a clear's five extras. The first width
+  // takes that room, so the later ones show the line for none coming back.
   'day-extras-full': (dbUrl: string) => seedExtras(dbUrl, { live: MAX_DAY_EXTRAS, cleared: 0 }),
   'day-extras-full-undo': (dbUrl: string) =>
-    seedExtras(dbUrl, { live: MAX_DAY_EXTRAS + 1, cleared: 0 }),
+    seedExtras(dbUrl, { live: MAX_DAY_EXTRAS + 3, cleared: 0 }),
   'day-extras-past-limit': (dbUrl: string) =>
     seedExtras(dbUrl, { live: MAX_DAY_EXTRAS - 2, cleared: 5 }),
   // Beta 1 L4 (chunk 3a L1-2) — on the preview route (`/design/program?screen=day&fixture=today-two-programs`,
@@ -1351,6 +1352,7 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
     await page.locator(`#${RESTORE_ALL_ID}`).click();
     await page
       .getByText(CLEAR_DAY_COPY.restoredPastLimit(2, 0, 3, 0))
+      .or(page.getByText(CLEAR_DAY_COPY.restoredPastLimit(0, 0, 3, 0)))
       .first()
       .waitFor();
   },
