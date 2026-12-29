@@ -22,7 +22,7 @@ cannot bring it back unnoticed.
 - **Waits on:** `MEMBER-1` PRs 2 to 4, as the parent plan says. By then invites and deletion requests exist and a
   removal ends both, so nothing is left to block an erasure.
 - **Gates:** History's PR that first stores who deleted a record (S3's R9), and "Widen to 3–5". R9 waits for "the
-  account's erasure" to clear that link. E5's rule delivers it, if question 4 is answered yes: we delete no sign-in account while a membership of it is
+  account's erasure" to clear that link. E5's rule and Decided 4 deliver it: we delete no sign-in account while a membership of it is
   left, live or hidden.
 - **Roadmap alignment (2026-12-29):** checked against the public backlog and roadmap. It finishes `MEMBER-1`; the
   same adult in a second group is `ID-1`'s, and E2 leaves that place alone. This session did not open the private
@@ -142,7 +142,7 @@ database's own history reaches it, 6 hours.
 
 **Deleting a sign-in account erases its hidden memberships first,** in the same sitting, at each of the four places the
 runbook deletes one: a removed person's own request, a group's deletion (step 6), an adult athlete's, and a lost Google
-account. Otherwise the row outlives the only way to confirm whose it is. If an account is already gone, question 4 says what happens.
+account. Otherwise the row outlives the only way to confirm whose it is. If an account is already gone, Decided 4 says what happens.
 
 ### E6. The ledger, and a restored database
 
@@ -200,7 +200,7 @@ flowchart TD
 | `packages/db/src/schema.ts`                                 | EDIT   | Comments only: the three that say a membership goes only with its group                                                                                                                                                                      |
 | `packages/db/scripts/verify/`, `mutations/`, `concurrency/` | EDIT   | The proofs below                                                                                                                                                                                                                             |
 | `docs/runbooks.md`                                          | EDIT   | E5's steps; the four places an account is deleted; the three passages that say the row stays until the group goes; the ledger's grain and replay order; a column in "Every store"; an unknown outcome; the removal message says they can ask |
-| `docs/privacy/notice.md`, its generated page                | EDIT   | Question 3's words; a paragraph in "Deleting your data"; the mailbox row; the lists of what a copy and the short record hold; the dated review and "What changed"                                                                            |
+| `docs/privacy/notice.md`, its generated page                | EDIT   | Decided 3's words; a paragraph in "Deleting your data"; the mailbox row; the lists of what a copy and the short record hold; the dated review and "What changed"                                                                             |
 | `docs/privacy/data-inventory.md`                            | EDIT   | `household_members` in §1 and §5; §6's full copy; §7's mailbox; in §8 the account id, 13+, mailbox and ledger rows; the header's two notes                                                                                                   |
 | `docs/tech-debt.md`                                         | EDIT   | Closes the row on an adult's 13+ statement after they leave                                                                                                                                                                                  |
 
@@ -259,30 +259,31 @@ commit;** it isn't a required check.
 Asking or erasing in the app (gate 2, S7); erasing for an adult who neither asked nor had their account deleted; the
 adult's athlete profile; how an account itself is deleted.
 
-## Open questions, for the maintainer
+## Decided
 
-1. **Does one request cover every group they have left?** **Recommended: yes,** every one on the list they confirm. A
+The maintainer took all four recommendations on 2026-12-29. The log's "question" 1 to 4 are these.
+
+1. **Does one request cover every group they have left?** **Yes,** every one on the list they confirm. A
    group they are still in is not touched.
-2. **Are the group's admins told?** **Recommended: no.** They were told of the removal, and telling them again gives
+2. **Are the group's admins told?** **No.** They were told of the removal, and telling them again gives
    away the request. They may see that a deleted record or a move no longer says who did it, and the notice says so.
-3. **The notice's words.** Recommended:
+3. **The notice's words.**
    - In "How long we keep it", the 13+ statement's row becomes: "Until your group is deleted, or, once you have left
      it, until you ask us to erase it."
    - In "Who can see it", the sentence that starts "Removing someone hides their membership record", and the last
      clause about the hidden record, are replaced by the words below. "Only they can ask for it to be deleted, not the
      group on their behalf" stays. "Removing someone hides their membership record rather than erasing it.
      It keeps their account identifier and their 13+ statement until the group is deleted, or until they ask us to
-     erase it, which only they can. Before we delete their sign-in account at Clerk, we erase the hidden record." The last
-     sentence depends on question 4.
+     erase it, which only they can. Before we delete their sign-in account at Clerk, we erase the hidden record."
    - "Deleting your data" gains: "**If you have left a group, ask, and what we keep about your membership is
      erased.** We confirm it with you at the address you sign in with. It can't be undone. What the group logged stays with it. Where the app has recorded who moved a workout
      or deleted a record, it no longer says who. Your own athlete record is a separate request: make that one first."
 4. **Is a hidden membership also erased whenever its sign-in account is deleted, without a separate request?**
-   **Recommended: yes.** Undoing the removal would restore nothing, and afterwards nobody can confirm whose row it is.
-   For an account that is already gone, recommended: the operator looks up each hidden membership's account at Clerk,
+   **Yes.** Undoing the removal would restore nothing, and afterwards nobody can confirm whose row it is.
+   For an account that is already gone, the operator looks up each hidden membership's account at Clerk,
    and erases a row whose account no longer exists, as the maintainer's request. Only a definite
    "not found" from production Clerk counts: a failed call must never read as gone. Asking a group admin would give away
-   the request, which question 2 avoids.
+   the request, which 2 avoids.
 
 ## Review-response log
 
