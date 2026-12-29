@@ -1031,13 +1031,15 @@ household, and exported in the month's strength log with no workout name. Each o
 the origin `typed`, so extras are a third writer of origins beside the ✓ and Change. **A removed
 extra is hidden, not erased:** the page offers Undo for the last one removed, until
 the next Remove, an Add answered with its sheet open, or the page is left, and no screen lists a hidden one (the server would
-take it back only while its day is today or yesterday). It is left out of the export, and is kept until the athlete or the household is erased. Unlike an un-ticked
+take it back only while its day is today or yesterday and lists fewer than 70 extras:
+`MAX_DAY_EXTRAS`, which counts no removed one, so nothing caps how many hidden ones a day keeps). It is left out of the export, and is kept until the athlete or the household is erased. Unlike an un-ticked
 row, it is never reused, so each Remove leaves one more hidden row. The day page's
 "Add an extra", Remove and Undo write them, for any member of the household. The items to pick from come
 from a read of their own, `GET /programs/items`: the household's own items and the library, the list
 the builder's picker already shows the same members, never cached and nothing logged. **The notice
 says so since 2026-12-29:** what an extra stores, that the app records its reps, time or count was
-typed, and that Remove hides one, with a short Undo.
+typed, that Remove hides one, with a short Undo, and that a day already listing 70 extras takes none
+back.
 
 ### 1b. Reference data (no personal content)
 
@@ -1489,7 +1491,9 @@ rows included; a wake-up time is written as a time of day).
   cleared weigh-in (and from 3b-life-a a cleared practice) leaves the export, and the app offers no restore for it, so the full copy on request
   (which includes hidden rows) is the household's only way to get it back. **A cleared day (V1-9b
   B2)** leaves the export too, but **Restore all** brings it back in the app while the day is today
-  or yesterday; after that, the full copy is the way back
+  or yesterday, except an entry whose place has been taken since (it stays hidden and is not offered
+  again) and an extra that would put the day over 70 (it stays hidden, and the banner goes on offering
+  it); after that, the full copy is the way back
   ([ADR 0008](../decisions/0008-deletion.md), "a hide must never remove the export path").
 - **How a logged number was entered, and the never-copy mark (Beta 1 G1, migration `0033`):**
   `entry_sets.reps_origin`, `reps_origin_set`, and `entry_set_quantities.value_origin`, `origin_set`,

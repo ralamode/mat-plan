@@ -336,7 +336,8 @@ does not record who did. A cleared one is not removed from the database, and it 
 export** (ask for a full copy, below, and it is included). You can also **remove an extra** on
 today or yesterday. That hides it, and **Undo** puts it back only until you add or remove another
 extra, or leave or reload the page. After that the app does not offer to put it back, and one from
-yesterday cannot be added again. It stays hidden in the database, is **not in the export** (a full
+yesterday cannot be added again. **Undo** also can't put one back while the day already has 70 extras,
+the most a day can hold. It stays hidden in the database, is **not in the export** (a full
 copy includes it), and is deleted only when the athlete or the group is. Anyone signed in to your
 group can add or remove an extra for any athlete, and the app does not record who did. Apart from a workout move that was put back ("What gets logged", above), the only ways anything comes out of the database today are deleting a whole athlete
 or group, and asking for one program, workout or typed item to be removed. **Nothing else automatically removes a hidden row.** You should know that before you log
@@ -356,7 +357,8 @@ because nothing about it is held on your phone. Things worth saying plainly:
   archived. The app does not record who did either. ⚠️ Per-person sign-in is now the only way in,
   but the app records no author on an entry, so sign-in alone did not fix this.
 - **A restore sometimes cannot bring an entry back**, when something has since been logged in its
-  place; the app says so rather than failing quietly. And ticking a cleared workout row again writes
+  place, or, for an extra, when it would put the day over 70 extras; the app says so rather than
+  failing quietly. And ticking a cleared workout row again writes
   the new numbers over the cleared ones.
 - **Workout names, and any notes written with them, stay.** Clearing hides the day's entries, an
   entry's own note included. The workout's name, its superset names and any "how it felt" note stay
@@ -661,6 +663,8 @@ publicly visible. The engineering triggers are in [data-inventory.md](./data-inv
   you type for it, and it goes out in the export.
 - You can remove an extra, today or the day after. Removing hides it; it is deleted only when the
   athlete or the group is.
+- **A day holds at most 70 extras for each athlete.** While it is full, **Undo** and **Restore all**
+  cannot put another one back; it stays hidden. A removed one does not count.
 - **Your group can copy a ready-made program, Daily Five,** and change the copy. The app keeps
   which program is that copy. The export leaves out both the program and that mark; a full copy on
   request has them. Once an athlete logs its workout, the workout's name and targets go out with
