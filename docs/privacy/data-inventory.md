@@ -11,7 +11,7 @@ only way a notice about minors' health data is worth anything.
 > `program_blocks.starter_slug`. It writes one fixed program, The Daily Five, into a household as its
 > own, with nobody on it; the only value from a person's device is the program's `client_id`. **No page
 > passes the action until 2w11.** Nothing reads the slug back to a person (§4) and no export has it
-> (§6). ✅ **The notice says so since 2026-12-28**: a ready-made program can be copied in, and the app keeps
+> (§6). ✅ **The notice says so since 2026-12-29**: a ready-made program can be copied in, and the app keeps
 > which program is that copy.
 > 🔴 **§8 re-read 2026-12-23: a restore reads the deletion ledger in place** (`PRIV-3`). The runbook
 > had the operator export the whole ledger to a file for the restore; no export is made any more.

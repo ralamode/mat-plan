@@ -1,6 +1,6 @@
 # Privacy notice — mat-plan
 
-**Last updated: 2026-12-28. This is a beta.**
+**Last updated: 2026-12-29. This is a beta.**
 
 mat-plan is a training log for athletes 13 and older. It records what an athlete did in a session:
 the movements, the sets and reps, the weight lifted, and their bodyweight when they weigh in. Some
@@ -623,9 +623,9 @@ the fresh start, covering every re-review above.
 **2026-12-23:** re-reviewed against the setup screen asking for the 13+ statement: the setup screen now makes a group only with the tick, and which version was ticked, and when, is stored in the two fields that were already there for it. No new kind of information is stored.
 **2026-12-23:** re-reviewed against the setup screen going live: an invited adult now types the group's name, which no screen shows, the export leaves out and only we can change; and a refused setup, or a failed check with Clerk, sends Sentry a report with one fixed word.
 **2026-12-24:** re-reviewed against renaming a movement your group added: any signed-in member can do it, past days and new exports then use the new name, and the old name stays on what was already logged, where an admin can ask us to replace it. A refused rename can send Sentry that movement's id. No new kind of information is stored.
-**2026-12-28:** re-reviewed against extras going live: an exercise can be logged outside the program and
+**2026-12-29:** re-reviewed against extras going live: an exercise can be logged outside the program and
 removed. A removed one is hidden, with a short Undo. No new kind of information is stored.
-**2026-12-28:** re-reviewed against copying a ready-made program: anyone signed in to a group can copy Daily Five into it, and the app keeps which program is that copy. That mark says nothing about any athlete.
+**2026-12-29:** re-reviewed against copying a ready-made program: anyone signed in to a group can copy Daily Five into it, and the app keeps which program is that copy. That mark says nothing about any athlete.
 **Previously re-reviewed 2026-11-03** against the sign-in claims, after sign-in went live on
 1 November 2026 — one of the triggers this notice sets for itself below, which had fired and not been
 answered. **Re-reviewed again 2026-11-04** against the household-scope change: the app now works out
@@ -636,7 +636,7 @@ direction of understating what the app protects.
 changes, a new kind of information starts being stored, sign-in goes live, or anything is made
 publicly visible. The engineering triggers are in [data-inventory.md](./data-inventory.md).
 
-## What changed on 28 December 2026
+## What changed on 29 December 2026
 
 - You can log an **extra**, an exercise that is not in the program, for today. The app stores what
   you type for it, and it goes out in the export.
