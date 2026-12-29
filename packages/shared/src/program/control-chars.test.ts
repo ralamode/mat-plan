@@ -164,7 +164,7 @@ const readAsAValue: Array<[string, string, (text: string) => boolean]> = [
   ],
 ];
 
-describe('a text read as a number or a fixed word refuses a control character too', () => {
+describe('a text read as a number or a fixed word refuses a NUL and an ESC (a tab or line break at an end is trimmed)', () => {
   it.each(readAsAValue)('%s', (_name, accepted, accepts) => {
     expect(accepts(accepted)).toBe(true);
     for (const control of ['\u0000', '\u001b']) {
