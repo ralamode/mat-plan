@@ -29,7 +29,7 @@ export async function withThrowawayPostgres(
     if (tornDown) return;
     tornDown = true;
     await pg.stop().catch(() => {
-      // Already stopped, or never up: the directory is deleted either way.
+      // Already stopped: the directory is deleted either way.
     });
     await rm(dataDir, { recursive: true, force: true });
   };

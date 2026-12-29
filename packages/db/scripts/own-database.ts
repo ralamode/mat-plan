@@ -18,8 +18,9 @@ import { resolveSeedOptions, SEED_FIXTURES_ENV, seed } from '../src/seed';
 const migrationsFolder = fileURLToPath(new URL('../migrations', import.meta.url));
 
 /** What a database can be for: the word in its name. */
-export type OwnDatabaseKind = 'race';
-const OWN_DATABASE_NAME = /^mat_plan_(race)_[0-9a-f]{16}$/;
+const OWN_DATABASE_KINDS = ['race'] as const;
+export type OwnDatabaseKind = (typeof OWN_DATABASE_KINDS)[number];
+const OWN_DATABASE_NAME = new RegExp(`^mat_plan_(${OWN_DATABASE_KINDS.join('|')})_[0-9a-f]{16}$`);
 
 /** A fresh name for one run's database: the prefix and 16 random hex digits. */
 function ownDatabaseName(kind: OwnDatabaseKind): string {
