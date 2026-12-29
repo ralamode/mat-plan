@@ -768,10 +768,8 @@ export function dayPlan(world: World, athlete: string, day: string): DayPlan {
   };
 }
 
-/** An item an extra may be logged against (F80): its display fields, and the unit an amount of it is in. */
-export type ExtraItem = Pick<DayExtra, 'itemPublicId' | 'name' | 'trackingType' | 'supervision'> & {
-  unit: Unit | null;
-};
+/** An item an extra may be logged against (F80): its display fields. */
+export type ExtraItem = Pick<DayExtra, 'itemPublicId' | 'name' | 'trackingType' | 'supervision'>;
 
 /**
  * **What the day fake needs beyond its `DayPlan`** (chunk 0 plan P59, F80): the athlete's facts and
@@ -795,22 +793,6 @@ export type DayFakeSeed = {
     set: number;
   }>;
 };
-
-/** An extra's `unit` by its item's type (`dayExtraSchema`'s table); `undefined` when the world names none. */
-function extraUnit(world: ProtoWorld, key: FixtureItemKey): Unit | null | undefined {
-  const { type } = world.catalog[key];
-  const fields = TRACKING_TYPE_FIELDS[type];
-  if (fields.slot === null || type === TRACKING_TYPE.weight_reps) return null;
-  // A type measured only in time is in seconds, whatever unit it shows by default (dayExtraSchema's
-  // table). A count may be a time too, but takes its item's own unit, below.
-  const [only, ...more] = fields.dimensions;
-  if (only === UNIT_DIMENSION.time && more.length === 0) return 'sec';
-  // A distance or a count is in the item's own unit: the one a prescription of it names.
-  const named = world.programs
-    .flatMap((p) => p.workouts.flatMap((w) => w.items))
-    .find((item) => item.iid === key && item.unit !== undefined);
-  return named?.unit === undefined ? undefined : unitSchema.parse(named.unit);
-}
 
 /** The day fake's seed for one athlete's day of a G1 world (P59): built here, with the read it seeds. */
 export function dayFakeSeed(world: World, athlete: string, day: string): DayFakeSeed {
@@ -838,12 +820,10 @@ export function dayFakeSeed(world: World, athlete: string, day: string): DayFake
     ];
   });
   const keys = Object.keys(world.catalog) as FixtureItemKey[];
-  const items = keys.flatMap((key) => {
-    const unit = extraUnit(world, key);
-    if (unit === undefined) return [];
+  const items = keys.map((key) => {
     const { name, type } = world.catalog[key];
     const item = { itemPublicId: fixtureIds.item(key), name, trackingType: type };
-    return [{ ...item, ...supervisionOf(world, key), unit }];
+    return { ...item, ...supervisionOf(world, key) };
   });
   const hidden = (world.unticked ?? [])
     .filter((u) => u.ath === athlete && u.day === day)

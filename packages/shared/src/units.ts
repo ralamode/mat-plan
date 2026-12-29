@@ -273,6 +273,10 @@ export function quantityCeiling(unit: Unit): number | undefined {
 export const MASS_UNITS = ['lb', 'kg'] as const satisfies readonly Unit[];
 export type MassUnit = (typeof MASS_UNITS)[number];
 
+/** The units a distance is in: the `length` codes, as literals, in the order a unit field lists them. */
+export const LENGTH_UNITS = ['in', 'cm', 'ft', 'm', 'yd', 'mi'] as const satisfies readonly Unit[];
+export type LengthUnit = (typeof LENGTH_UNITS)[number];
+
 /** Is this unit a weight? The one spelling of the check for a UNIT (`set-display.ts` checks a stored
  *  dimension instead, so it has no unit to pass). */
 export function isMassUnit(unit: Unit): unit is MassUnit {
