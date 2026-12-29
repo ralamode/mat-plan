@@ -11,7 +11,12 @@ import {
 import { movementLabelSchema } from '../movements';
 import { athleteActionSchema, MAX_HOUSEHOLD_ATHLETES } from '../profiles';
 import { quantitySlotSchema } from '../quantity-slots';
-import { HOUSEHOLD_NAME_MAX, SETUP_PUBLIC_REFUSALS } from '../setup-shapes';
+import {
+  HOUSEHOLD_NAME_MAX,
+  RENAME_HOUSEHOLD_REFUSAL,
+  RENAME_HOUSEHOLD_REFUSALS,
+  SETUP_PUBLIC_REFUSALS,
+} from '../setup-shapes';
 import { MASS_UNITS } from '../units';
 import {
   CHANGE_DAYS_REFUSALS,
@@ -118,8 +123,8 @@ export type ExtraResult = z.infer<typeof extraResultSchema>;
  * **Copy the starter program into the household** (Beta 1 spec K11). `clientId` is the new
  * program's `client_id`: a retry answers with the copy it made. G1 has one starter, so the input
  * names none. The slug list and its schema ship here (`STARTER_SLUGS`, `starterSlugSchema`; migration
- * (e)'s CHECK reads the list); the starter's definition arrives in chunk 2w, and an optional slug
- * key on this input only if a second starter is ever offered.
+ * (e)'s CHECK reads the list); the starter's definition is `DAILY_FIVE` (`./starters`), and an
+ * optional slug key comes on this input only if a second starter is ever offered.
  */
 export const copyStarterSchema = z.object({ clientId: lowerCaseUuidSchema });
 export type CopyStarter = z.infer<typeof copyStarterSchema>;
@@ -132,6 +137,11 @@ export const starterSlugSchema = z.enum(STARTER_SLUGS);
  * by another attempt** (a second tap, another device), and `programPublicId` is that copy: no
  * second copy is made and it is not a refusal (chunk 0 plan P12, the `newItem` precedent). One
  * live starter copy per household is a G1 rule of this action, not of the model.
+ *
+ * **`limit_reached` has no cap behind it today, so the writer never answers it.** The copy uses the
+ * library's movements and makes no item, so `MAX_HOUSEHOLD_ITEMS` is never met, and no cap counts a
+ * household's programs. The reason stays for a starter that would pass one. `name_taken` means the
+ * household already named another program as the starter is named.
  */
 export const copyStarterResultSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(true), programPublicId: lowerCaseUuidSchema, existed: z.boolean() }),
@@ -203,6 +213,58 @@ export const setupResultSchema = z.discriminatedUnion('ok', [
   z.object({ ok: z.literal(false), reason: z.enum(SETUP_PUBLIC_REFUSALS) }),
 ]);
 export type SetupResult = z.infer<typeof setupResultSchema>;
+
+/**
+ * **Rename the caller's own group** (`GROUP-1` PR 1; plan `docs/plans/beta1-group-rename.md`
+ * § Contract). Two keys, both held to the one rule for a group's name (`householdNameSchema`, plan
+ * decision 7), so a rename stores nothing setup could not.
+ *
+ * - **No group id** (decision 2): the group is the caller's membership, as for every write. There is
+ *   no other group for a request to name.
+ * - **`seenName` is the name the form showed**, compared and never stored (decision 3): a rename from
+ *   an out-of-date name is `stale`. Every stored name was written through this rule, so the rule
+ *   bounds it too; one that breaks it (none can be written in the repo, but no CHECK forbids it) is
+ *   the operator's to fix.
+ * - **No `clientId`** (decision 4, an accepted exception to AGENTS.md's rule 6): the same rename sent
+ *   again finds the name stored and answers `ok`, so a replay is recognised by state (ADR 0010 §5).
+ *
+ * Checked against ADR 0010: household administration is web-only (§1), so no `/api/v1` route carries
+ * it; if one ever does, `not_owner` is §6's `forbidden` and `stale` a 409.
+ */
+export const renameHouseholdSchema = z.object({
+  name: householdNameSchema,
+  seenName: householdNameSchema,
+});
+export type RenameHousehold = z.infer<typeof renameHouseholdSchema>;
+
+/**
+ * What a group rename answers. `stale` carries the name stored now, which the form shows and a "Save
+ * anyway" sends back as `seenName`. **Every refusal means nothing was written.**
+ *
+ * ⚠️ **Nested on purpose:** two `ok: false` arms side by side in one `discriminatedUnion('ok')` throw
+ * at the first parse (a duplicate discriminator value), so the refusals are their own union on
+ * `reason`.
+ */
+export const renameHouseholdResultSchema = z.discriminatedUnion('ok', [
+  z.object({ ok: z.literal(true) }),
+  z.discriminatedUnion('reason', [
+    z.object({
+      ok: z.literal(false),
+      reason: z.literal(RENAME_HOUSEHOLD_REFUSAL.stale),
+      current: householdNameSchema,
+    }),
+    z.object({
+      ok: z.literal(false),
+      // Every other word: they carry nothing more.
+      reason: z.enum(RENAME_HOUSEHOLD_REFUSALS).exclude([RENAME_HOUSEHOLD_REFUSAL.stale]),
+    }),
+  ]),
+]);
+export type RenameHouseholdResult = z.infer<typeof renameHouseholdResultSchema>;
+
+// The transport's refusals must be words this result can carry, or `enterMutation`'s answer would not
+// type as one. Checked at compile time.
+TRANSPORT_REFUSALS satisfies Record<string, (typeof RENAME_HOUSEHOLD_REFUSALS)[number]>;
 
 /**
  * **Move one occurrence of a workout to another day** (Beta 1 spec K6, K14; chunk 0 plan, PR 5,

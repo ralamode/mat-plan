@@ -1,0 +1,11 @@
+diff --git a/packages/db/src/writers/day/extras.ts b/packages/db/src/writers/day/extras.ts
+--- a/packages/db/src/writers/day/extras.ts
++++ b/packages/db/src/writers/day/extras.ts
+@@ -137,7 +137,6 @@
+ 
+     // 6 — on a program that day.
+     const assignments = await dayAssignments(tx, scope, profile.id, { day: input.day, today });
+-    if (!assignments.some((a) => a.onDay)) refuse(ROW_REFUSAL.not_scheduled);
+ 
+     // 7 — the entry, then its sets (each number `typed`: the person sent it, chunk 2w plan D6).
+     const [entry] = await tx

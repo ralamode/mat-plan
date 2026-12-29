@@ -1,0 +1,11 @@
+diff --git a/packages/db/src/writers/day/extras.ts b/packages/db/src/writers/day/extras.ts
+--- a/packages/db/src/writers/day/extras.ts
++++ b/packages/db/src/writers/day/extras.ts
+@@ -159,7 +159,6 @@
+     if (!entry) {
+       // Another attempt with this `clientId` committed first: answer as its replay.
+       const again = await heldBy(tx, profile.id, input);
+-      if (again) return again;
+       throw new Error(`extra client_id ${input.clientId} neither inserted nor held`);
+     }
+     await insertEntrySetRows(tx, {

@@ -252,6 +252,27 @@ describe('the week editor (FAM-1 10)', () => {
     expect(document.activeElement?.textContent).toContain('Heavy B');
   });
 
+  it('the open label editor is a group named by its workout, with a label or without one', () => {
+    const week = emptyWeek();
+    week[6] = [
+      { workoutPublicId: HEAVY_A, label: 'Dawn' },
+      { workoutPublicId: HEAVY_B, label: null },
+    ];
+    page({}, { ...familyProgram, week });
+    const texts = within(day(6)).getAllByRole('button', {
+      name: new RegExp(`^${WEEK_COPY.editLabel}`),
+    });
+    const clock = tapClock();
+    for (const [index, name] of ['Heavy A', 'Heavy B'].entries()) {
+      clock.tap(texts[index]!);
+      // One editor is open at a time, in its own workout's row.
+      const box = within(day(6)).getByRole('group');
+      expect(box).toBe(within(texts[index]!.closest('li')!).getByRole('group', { name }));
+      expect(within(box).getByLabelText(/^Label/)).toBe(document.activeElement);
+      expect(within(box).getByRole('button', { name: BUILDER_COPY.save })).toBeDefined();
+    }
+  });
+
   it('a held Enter never opens the add form again after a successful add', () => {
     page();
     fireEvent.click(screen.getByRole('button', { name: addOnLabel(1) }));

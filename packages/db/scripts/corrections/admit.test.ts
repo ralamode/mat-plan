@@ -518,6 +518,41 @@ describe('the address and the modes', () => {
     },
   );
 
+  it('a plain admit refuses an address with no dot in its domain, calling Clerk nothing', async () => {
+    const message = await refusal(
+      deps({ env: { ...deps().env, email: 'parent@example' }, port: throwingPort }),
+    );
+    expect(message).toContain('domain needs a dot between two names');
+    expect(message).not.toContain('parent@example');
+    expect(await rows()).toHaveLength(0);
+  });
+
+  it('--remove still takes an address with no dot in its domain, stored before that rule', async () => {
+    await admission('parent@example', 7);
+    clerk.invite('parent@example', 'pending', NOW.getTime());
+    const lines = await runAdmit(
+      deps({ flags: [ADMIT_FLAG.remove], env: { ...deps().env, email: 'parent@example' } }),
+    );
+    expect(writes(lines)).toEqual([
+      'deleted 1 invitation(s) and 1 unused admission(s) for the address',
+    ]);
+    expect(await rows()).toHaveLength(0);
+  });
+
+  it.each([ADMIT_FLAG.fresh, ADMIT_FLAG.recover])(
+    '%s still replaces an expired admission for an address with no dot in its domain',
+    async (flag) => {
+      const old = 'parent@example';
+      await admission(old, -1);
+      if (flag === ADMIT_FLAG.recover) {
+        clerk.accounts.push({ primaryEmail: old, primaryVerified: true, addresses: [old] });
+      }
+      await runAdmit(deps({ flags: [flag], env: { ...deps().env, email: old } }));
+      const [row] = await rows();
+      expect(row!.expiresAt.getTime()).toBeGreaterThan(Date.now());
+    },
+  );
+
   it('compares the address trimmed and lower-cased', async () => {
     await runAdmit(deps({ env: { ...deps().env, email: `  ${EMAIL.toUpperCase()} ` } }));
     expect((await rows())[0]!.email).toBe(EMAIL);

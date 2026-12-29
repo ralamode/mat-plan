@@ -40,6 +40,7 @@ cat >"$nx/server/app-paths-manifest.json" <<'EOF'
   "/programs/[programId]/workouts/[workoutId]/page": "app/programs/[programId]/workouts/[workoutId]/page.js",
   "/programs/[programId]/workouts/new/page": "app/programs/[programId]/workouts/new/page.js",
   "/programs/how-to/[optionId]/route": "app/programs/how-to/[optionId]/route.js",
+  "/programs/items/route": "app/programs/items/route.js",
   "/programs/page": "app/programs/page.js",
   "/settings/page": "app/settings/page.js",
   "/sign-in/[[...rest]]/page": "app/sign-in/[[...rest]]/page.js"

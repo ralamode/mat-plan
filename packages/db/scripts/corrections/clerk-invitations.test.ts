@@ -4,7 +4,8 @@ import { fileURLToPath } from 'node:url';
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { ClerkCallFailed, clerkInvitationsPort, INVITATION_STATUSES } from './clerk-invitations';
+import { ClerkCallFailed, INVITATION_STATUSES } from '../../src/admit/clerk-port';
+import { clerkInvitationsPort } from './clerk-invitations';
 
 /**
  * The real Clerk port's own promises (chunk 2w plan D7, "Where the Clerk call lives"), against a
