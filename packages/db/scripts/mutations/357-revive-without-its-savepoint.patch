@@ -1,8 +1,8 @@
 diff --git a/packages/db/src/writers/day/log-row.ts b/packages/db/src/writers/day/log-row.ts
-index f2cd4fd8..5f6370cf 100644
+index 981730fd..19797578 100644
 --- a/packages/db/src/writers/day/log-row.ts
 +++ b/packages/db/src/writers/day/log-row.ts
-@@ -431,7 +431,7 @@ export async function logRow(
+@@ -521,7 +521,7 @@ export async function logRow(
        const pick = picked.entry;
        const held = picked.held ? (await readStoredRows(tx, [pick.id])).get(pick.id) : undefined;
        try {
@@ -10,8 +10,8 @@ index f2cd4fd8..5f6370cf 100644
 +        const revived = await (async (sp: typeof tx) => {
            const [row] = await sp
              .update(schema.entries)
-             .set({ ...UNHIDE, clientId: write.clientId, ...frozen, updatedAt: sql`now()` })
-@@ -449,7 +449,7 @@ export async function logRow(
+             .set({
+@@ -545,7 +545,7 @@ export async function logRow(
              .set({ deletedAt: sql`now()`, updatedAt: sql`now()` })
              .where(and(eq(schema.entrySets.entryId, row.id), isNull(schema.entrySets.deletedAt)));
            return row;

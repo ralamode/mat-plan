@@ -553,6 +553,9 @@ const STATES = {
   // MOV-1 — an Undo whose answer was lost, with that item's form opened after it: Undo can still be tapped (see
   // INTERACTIONS). The lost connection logs a console error, so run it with `--allow-console`.
   'items-undo-lost': seedOwnItems,
+  // MOV-1 — a rename saved, then another item's Save with no answer: the line stays, with no Undo. Run it with
+  // `--allow-console` too.
+  'items-save-lost': seedOwnItems,
 } as const;
 type StateName = keyof typeof STATES;
 
@@ -627,6 +630,8 @@ async function openItemPicker(page: Page) {
 /** MOV-1: the seeded item the captures rename, its corrected name, and a library name it cannot take. */
 const OWN_ITEM = 'Porch Jumpz';
 const OWN_ITEM_FIXED = 'Porch Jump';
+/** The other seeded item a capture opens. */
+const OTHER_OWN_ITEM = 'Squat jumps';
 const LIBRARY_ITEM = 'Squat jump';
 async function openRename(page: Page) {
   await page.getByRole('button', { name: RENAME_COPY.renameFor(OWN_ITEM), exact: true }).click();
@@ -824,6 +829,20 @@ const INTERACTIONS: Partial<Record<StateName, (page: Page) => Promise<void>>> = 
       .getByRole('button', { name: RENAME_COPY.renameFor(OWN_ITEM_FIXED), exact: true })
       .click();
     await page.getByLabel(RENAME_COPY.field, { exact: true }).waitFor();
+  },
+  'items-save-lost': async (page) => {
+    await INTERACTIONS['items-saved']!(page);
+    await page.route('**/*', (route) =>
+      route.request().method() === 'POST' && route.request().headers()['next-action']
+        ? route.abort()
+        : route.continue(),
+    );
+    await page
+      .getByRole('button', { name: RENAME_COPY.renameFor(OTHER_OWN_ITEM), exact: true })
+      .click();
+    await page.getByLabel(RENAME_COPY.field, { exact: true }).fill('Squat hops');
+    await page.getByRole('button', { name: RENAME_COPY.save, exact: true }).click();
+    await page.getByText(RENAME_COPY.lost, { exact: true }).waitFor();
   },
   // PROF-1 a-r. Whitespace-only rather than empty: `required` stops a blank submit in the browser, so
   // an empty field would never reach the server's refusal — which is the state being captured.
@@ -1872,7 +1891,7 @@ async function seedOwnItems(dbUrl: string): Promise<void> {
     const householdId = household.id;
     const names = [
       OWN_ITEM,
-      'Squat jumps',
+      OTHER_OWN_ITEM,
       'Slow Step Over With A Long Reach '.repeat(4).slice(0, 100).trim(),
     ];
     await db

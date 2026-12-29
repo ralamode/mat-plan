@@ -470,7 +470,8 @@ notice changes "in the same PR as the behaviour". The operator's tools come befo
   setup.
 - **PRs 4 and 5 merge only with `db:concurrency` green on their last commit.** It isn't a required
   check, and several of these proofs run only there.
-- **PR 6's merge gates:** PRs 4 and 5 on `main`; the join plan's PR 0 on `main` with its probes
+- **PR 6's merge gates:** PRs 4 and 5 on `main`; `MEMBER-1`'s PR 4 on `main`, so that removing an adult
+  cancels what they asked for ([its plan](./member-1-remove-an-adult.md)); the join plan's PR 0 on `main` with its probes
   answered, probe 2 included (whether an old session can refresh its own claim without Google); the
   alert rule created.
 - **Previews send nothing to Sentry,** so the alert is proven on production: the day PR 6 deploys,

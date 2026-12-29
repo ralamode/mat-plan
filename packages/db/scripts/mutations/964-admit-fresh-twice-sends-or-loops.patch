@@ -1,13 +1,13 @@
-diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
-index 4c5f0d07..b376a1f0 100644
---- a/packages/db/scripts/corrections/admit.ts
-+++ b/packages/db/scripts/corrections/admit.ts
-@@ -493,7 +493,7 @@
+diff --git a/packages/db/src/admit/core.ts b/packages/db/src/admit/core.ts
+index 3efdf566d..7387d788b 100644
+--- a/packages/db/src/admit/core.ts
++++ b/packages/db/src/admit/core.ts
+@@ -339,7 +339,7 @@ export async function decideAdmit(
        // RG50(a): confirmed usable, whoever made it; write the admission, send nothing. Under
        // `--fresh` this is how a run that sent and then failed to write is finished (V2): the
        // expired row is replaced against the invitation already sent, never a second email.
--      const r = await writeAdmission(exec, assertHeld, email, new Date(expiresAt), replaceExpired);
-+      const r = await writeAdmission(exec, assertHeld, email, new Date(expiresAt), false);
-       progress.admissionWritten = r === 'written';
-       return r === 'written'
-         ? [
+-      const r = await writeAdmission(hold, email, new Date(expiresAt), replaceExpired);
++      const r = await writeAdmission(hold, email, new Date(expiresAt), false);
+       return wroteOrAlready(hold, email, r, tally, { via: 'pending', replaced: replaceExpired });
+     }
+     if (mode !== 'fresh') return { kind: 'pending_too_old' };

@@ -249,3 +249,24 @@
     outline-offset: var(--forced-focus-offset);
   }
 }
+
+/*
+ * `late-note`: a note in the server's HTML that shows itself after ten seconds with no script, for a
+ * page whose scripts are slow or never came (the setup screen's, below Create). Until then it takes no
+ * room, and Tab and screen readers pass over it (text that describes a control is still read with it). It appears at once, with no motion, so it needs no
+ * reduced-motion rule: never put it behind `motion-safe:`, or those readers never see it.
+ */
+@utility late-note {
+  visibility: hidden;
+  height: 0;
+  overflow: hidden;
+  animation: late-note 0s linear 10s forwards;
+}
+
+@keyframes late-note {
+  to {
+    visibility: visible;
+    height: auto;
+    overflow: visible;
+  }
+}

@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/day/extras.ts b/packages/db/src/writers/day/extras.ts
+--- a/packages/db/src/writers/day/extras.ts
++++ b/packages/db/src/writers/day/extras.ts
+@@ -124,7 +124,7 @@
+         unit: schema.movements.unitDefault,
+       })
+       .from(schema.movements)
+-      .where(and(eq(schema.movements.publicId, input.itemPublicId), movementIsAvailableTo(scope)))
++      .where(and(eq(schema.movements.publicId, input.itemPublicId)))
+       .limit(1)
+       .for('key share');
+     if (!item) refuse(ROW_REFUSAL.not_found);

@@ -17,7 +17,7 @@ import { schema } from '../../client';
 import { liveQuantities, type PrescribedQuantity } from '../../queries/day/prescription-terms';
 import { readStoredRows } from '../../queries/day/stored-row-values';
 import type { HouseholdScope } from '../../scope';
-import type { Executor } from '../executor';
+import { setLocalLockTimeout, type Executor } from '../executor';
 import { isLiveProfile, movementIsAvailableTo } from '../ownership';
 
 /**
@@ -59,16 +59,29 @@ export async function rowTransaction(
  * Step 1: **the profile, by `public_id` inside the scope** (`isLiveProfile`), else `not_found`.
  * Returns its internal id and `archived_at`, which the window check reads. Split from the window
  * (11c, S1) because Change learns its day from the entry, after it has found it.
+ *
+ * 🔴 **The athlete's lock domain** (spec § Workout occurrences → Locks; Beta 1 chunk 2w 2w4). Every
+ * logging write (✓, un-tick, re-tick, Change) starts here, so this is where it takes the profile row
+ * `FOR SHARE`: first, before any entry lock (profile before entries, the erasure's order and
+ * `clearDay`'s), after `lock_timeout` (`setLocalLockTimeout`), so a ✓ behind a stuck profile writer
+ * (an erasure mid-flight) throws 55P03 after `LOCK_TIMEOUT` instead of hanging. A schedule write
+ * (`lockAthletes`, `FOR NO KEY UPDATE`) waits on it and it on the schedule write, so a ✓ never lands
+ * between a schedule write's check and its write; two logging writes share it, so neither waits on the
+ * other's profile lock (on the same entry they still can). ⚠️ The bound covers every later lock wait in the transaction too (an entry's `FOR UPDATE`
+ * behind another phone's un-tick), as it does for `clearDay`. `db:verify` pins the mode, the order and
+ * the timeout from this source (PGlite cannot show a wait).
  */
 export async function openProfile(
   exec: Executor,
   args: { scope: HouseholdScope; profilePublicId: string },
 ): Promise<{ id: number; archivedAt: Date | null }> {
+  await setLocalLockTimeout(exec);
   const [profile] = await exec
     .select({ id: schema.profiles.id, archivedAt: schema.profiles.archivedAt })
     .from(schema.profiles)
     .where(isLiveProfile(args.profilePublicId, args.scope))
-    .limit(1);
+    .limit(1)
+    .for('share');
   if (!profile) refuse(ROW_REFUSAL.not_found);
   return profile;
 }

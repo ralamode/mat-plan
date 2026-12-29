@@ -1,4 +1,4 @@
-import type { AccountFact, ClerkInvitationsPort, InvitationFact } from './clerk-invitations';
+import type { AccountFact, ClerkInvitationsPort, InvitationFact } from '../../src/admit/clerk-port';
 
 /**
  * **An in-memory Clerk for the admit correction** (Beta 1 G1 chunk 2w plan, 2w2): the port

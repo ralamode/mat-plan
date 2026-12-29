@@ -16,7 +16,7 @@ import type { VerifyTx } from './harness';
 type Assignments = ReadonlyMap<string, number>;
 
 /**
- * Replace an assignment's seven undated weekday rows with the periods the world gives that athlete
+ * Replace an assignment's seven weekday rows with the periods the world gives that athlete
  * and program. A pair the world names no weekdays for keeps the seven (F67).
  */
 export async function seedWeekdays(

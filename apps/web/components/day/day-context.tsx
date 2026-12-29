@@ -51,6 +51,11 @@ export type DayContextValue = {
   setRowStored(rowKey: string): void;
   /** The first `closed_day` turns the whole screen read-only. */
   closeDay(): void;
+  /**
+   * Pins the day shown in the URL, as before a write, and says whether the device's midnight has
+   * passed since the day was opened: "today" is then yesterday, and nothing can be added to it.
+   */
+  pinDay(): boolean;
   /** Re-reads the page's data, keeping every row's typed text. */
   reload(): void;
 };

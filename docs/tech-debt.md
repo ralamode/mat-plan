@@ -49,8 +49,9 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   the statement is that adult's own, and the plan neither sets the two against each other nor
   records it for the future removal writer.
 - **Impact:** an adult who leaves has no request that removes their statement.
-- **Proposed fix:** record the question for `DEL-1`'s removal writer, or ask the maintainer with
-  the plan's other open questions.
+- **Proposed fix:** decided _(maintainer, 2026-12-29)_: the hidden membership, statement included, is
+  erased when that adult asks. Built in [`MEMBER-1`](./plans/member-1-remove-an-adult.md) PR 5, which
+  closes this row.
 - **Severity:** low (no writer exists yet).
 
 ### The create-household correction's refusal does not say what it reads to know the tick has shipped (added 2026-12-17, the 13+ statement plan's re-check)
@@ -1663,7 +1664,7 @@ success.` Harmless there — nothing referenced the files yet.
 - **Impact:** low today. Reaching these actions takes a Clerk session with a household membership,
   re-checked inside each action (the gate cookie this line also named went at `1d`). The app is a single household on an unlisted URL. Since
   2026-11-19 the export is limited too, so nothing is left on the surfaces this entry counts (the
-  mutations and the export). Page reads and the how-to Route Handler were never in it. Annoying, not dangerous, and visible in the log.
+  mutations and the export). Page reads and the two program Route Handlers (`how-to`, and `items`, about 220 KB before compression) were never in it. Annoying, not dangerous, and visible in the log.
 - **Proposed fix:** ✅ **the mutations half shipped at `AUTH-1` 1c-3b**, keyed by Clerk user id through
   **`checkMutationLimit`** — a second instance of the same fail-open seam, with its own
   `mat-plan:mutate` prefix, not `checkRateLimit` itself — exactly as AGENTS.md's rate-limit line ("auth + mutations +

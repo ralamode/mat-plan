@@ -96,6 +96,8 @@ import {
   householdNameSchema,
   movementRenameResultSchema,
   movementRenameSchema,
+  renameHouseholdResultSchema,
+  renameHouseholdSchema,
   moveWorkoutResultSchema,
   moveWorkoutSchema,
   putOnResultSchema,
@@ -397,6 +399,12 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     class: 'input',
     example: { movementPublicId: AN_ITEM, name: 'Grip', seenName: 'Gripp' },
   },
+  {
+    name: 'renameHouseholdSchema',
+    schema: renameHouseholdSchema,
+    class: 'input',
+    example: { name: 'Mat Rats', seenName: HOUSEHOLD_DEFAULT_NAME },
+  },
 
   // Results
   {
@@ -452,6 +460,12 @@ export const CONTRACT_SCHEMAS: readonly ContractSchema[] = [
     schema: movementRenameResultSchema,
     class: 'result',
     example: { ok: true, publicId: AN_ITEM, name: 'Grip', previousName: 'Gripp' },
+  },
+  {
+    name: 'renameHouseholdResultSchema',
+    schema: renameHouseholdResultSchema,
+    class: 'result',
+    example: { ok: false, reason: 'stale', current: 'Mat Rats' },
   },
 
   // Pieces

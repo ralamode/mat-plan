@@ -58,6 +58,8 @@ function localDayOf(tz: string): (instant: Date) => string {
  *   programs, this one included. Both follow the day page's rule (`athletesOnPrograms`).
  *   `occurrences` is what Move day may move for that athlete, across all their programs, by the day
  *   page's own rules (`scheduleFacts`, `scheduleKeys`); one read for every athlete on the program.
+ *   `days` is the weekdays they train this program on, from the same facts (`scheduleKeys().days`,
+ *   Beta 1 chunk 2w 2w4): every row is all seven until Change days (2w9).
  * - **Workouts**: the live ones, in the order they were made, each with its live item count, the
  *   weekdays of its live slots (Monday first) and, for a copy, the source program's frozen name and
  *   the copy's day.
@@ -115,13 +117,18 @@ export async function readProgramView(
     // so this page's since and last day can never drift from the day page's.
     const placing = athlete.current.find((p) => p.blockId === program.id)!;
     const facts = factsById.get(athlete.id);
+    const keys = facts ? scheduleKeys(facts, today) : null;
+    // Beta 1 K7 (chunk 2w 2w4): the weekdays in effect from the day a Change days made now would apply
+    // (`changeDaysFrom`, inside `scheduleKeys`). Absent when none is in effect, so "not known yet".
+    const days = keys?.days[program.publicId];
     athletes.push({
       profilePublicId: athlete.publicId,
       name: athlete.name,
       since: placing.activeFrom,
       lastDay: placing.activeTo,
       alsoOn: athlete.current.filter((p) => p.blockId !== program.id).map((p) => p.name),
-      occurrences: facts ? scheduleKeys(facts, today).occurrences : [],
+      ...(days ? { days } : {}),
+      occurrences: keys ? keys.occurrences : [],
     });
   }
 

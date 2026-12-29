@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/queries/household-name.ts b/packages/db/src/queries/household-name.ts
+index 3b4d7dc78..d5a221a3f 100644
+--- a/packages/db/src/queries/household-name.ts
++++ b/packages/db/src/queries/household-name.ts
+@@ -25,6 +25,6 @@ export async function householdName(exec: Executor, scope: HouseholdScope): Prom
+   const rows = await exec
+     .select({ name: schema.households.name })
+     .from(schema.households)
+-    .where(and(householdRowIs(scope), isNull(schema.households.deletedAt)));
++    .where(and(isNull(schema.households.deletedAt)));
+   return rows[0]?.name ?? null;
+ }

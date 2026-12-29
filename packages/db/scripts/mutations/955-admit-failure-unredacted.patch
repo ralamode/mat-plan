@@ -1,8 +1,8 @@
 diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
-index 4c5f0d07..e28fe006 100644
+index 390e7191a..0cfcdb84c 100644
 --- a/packages/db/scripts/corrections/admit.ts
 +++ b/packages/db/scripts/corrections/admit.ts
-@@ -791,7 +791,7 @@
+@@ -675,7 +675,7 @@ export async function runAdmit(deps: AdmitDeps): Promise<CorrectionLine[]> {
      // V4: not `redactedFailure`'s "nothing committed": an invitation may have been sent or deleted,
      // and the purge may have committed addresses before this one. The counts say which.
      const { code, constraint } = redactedFields(err);

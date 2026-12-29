@@ -1449,6 +1449,16 @@ export const ATHLETE_FORM_COPY = {
 } as const;
 
 /**
+ * The way to the screen where a group renames an exercise it added (`SETTINGS_MOVEMENTS_PATH`): its
+ * name and the line under it. Here because Group settings and Programs both link there, and neither
+ * lane may import the other's file (`test/lane-imports.test.ts`).
+ */
+export const CUSTOM_ITEMS_LINK = {
+  title: 'Your custom items',
+  hint: 'Rename an exercise your group added',
+} as const;
+
+/**
  * Household settings' copy (PROF-1 b).
  *
  * 🔴 **`archiveHelp` is PERMANENT and sits under the Athletes heading**, not in the Archived
@@ -1628,6 +1638,7 @@ export const CLEAR_DAY_COPY = {
   sessionStays:
     'Workout names, and any notes written with them, stay with the day; only the entries are hidden.',
   summaryWorkout: (name: string, count: number) => `${name} (${entriesText(count)})`,
+  summaryExtras: (n: number) => plural(n, { one: '1 extra', other: `${n} extras` }),
   summaryWeighIns: (n: number) => plural(n, { one: 'bodyweight', other: `${n} weigh-ins` }),
   summaryPractices: (n: number) =>
     plural(n, { one: 'wrestling practice', other: `${n} wrestling practices` }),
