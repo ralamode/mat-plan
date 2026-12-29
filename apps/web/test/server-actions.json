@@ -46,11 +46,20 @@
         "@/lib/active-timezone",
         "@/lib/rate-limit",
         "@mat-plan/shared",
+        "@mat-plan/shared/program/writes",
         "@sentry/nextjs",
         "next/cache"
       ],
       "data": {
-        "@/lib/dal/day/day": ["amendDayRow", "logDayRow", "retickDayRow", "untickDayRow"],
+        "@/lib/dal/day/day": [
+          "addDayExtra",
+          "amendDayRow",
+          "logDayRow",
+          "removeDayExtra",
+          "restoreDayExtra",
+          "retickDayRow",
+          "untickDayRow"
+        ],
         "@/lib/dal/program/revalidate": ["refreshAssignment"],
         "@/lib/dal/program/writes": ["reorderHouseholdPrograms"]
       }
@@ -79,11 +88,13 @@
         "@/app/p/mutation-entry",
         "@/lib/active-timezone",
         "@mat-plan/shared",
+        "@mat-plan/shared/program/writes",
         "@sentry/nextjs"
       ],
       "data": {
         "@/lib/dal/program/revalidate": ["refreshAssignment", "refreshPrograms"],
         "@/lib/dal/program/writes": [
+          "copyHouseholdStarter",
           "copyHouseholdWorkout",
           "createHouseholdProgram",
           "newHouseholdItem",
@@ -93,6 +104,19 @@
           "saveHouseholdWorkout",
           "takeOffHouseholdProgram"
         ]
+      }
+    },
+    "apps/web/app/settings/actions.ts": {
+      "imports": [
+        "@/app/p/mutation-entry",
+        "@/lib/constants",
+        "@mat-plan/shared",
+        "@mat-plan/shared/program/writes",
+        "@sentry/nextjs",
+        "next/cache"
+      ],
+      "data": {
+        "@/lib/dal/household-settings": ["renameCallersHousehold"]
       }
     },
     "apps/web/app/settings/movements/actions.ts": {

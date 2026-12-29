@@ -1,11 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
 import { SUPERVISION_KIND } from '../catalog/vocabulary';
-import { TRACKING_TYPE } from '../movements';
+import { TRACKING_TYPE, TRACKING_TYPES } from '../movements';
 import { QUANTITY_SLOT } from '../quantity-slots';
 import { EXAMPLE } from '../test-support/contract-schemas';
+import { MAX_REPS_PER_SET, quantityCeiling, type Unit } from '../units';
 import { PROGRAM_REFUSAL, TRANSPORT_REFUSALS, type TransportRefusal } from './actions';
-import { dayExtraSchema, ROW_REFUSALS, rowResultSchema, rowUntickSchema } from './day-shapes';
+import {
+  dayExtraSchema,
+  extraAmountFits,
+  extraUnit,
+  ROW_REFUSALS,
+  rowResultSchema,
+  rowUntickSchema,
+} from './day-shapes';
 import { STARTER_SLUG } from './program-shapes';
 import {
   addExtraSchema,
@@ -36,6 +44,47 @@ const anExtra = {
 };
 const anUntick = { profilePublicId: A_PROFILE, day: A_DAY, entryPublicId: AN_ENTRY };
 const anExtraSuccess = { ok: true, entryPublicId: AN_ENTRY, sets: 3, amount: 10, unit: null };
+
+describe('extraAmountFits: which numbers an extra of each type takes (dayExtraSchema’s table)', () => {
+  /** Per type: the item's unit, a decimal, two sets, and the most one set takes. */
+  const TABLE = {
+    check: { unit: null, decimal: false, twoSets: false, most: null },
+    reps: { unit: null, decimal: false, twoSets: true, most: MAX_REPS_PER_SET },
+    weight_reps: { unit: 'lb', decimal: false, twoSets: true, most: MAX_REPS_PER_SET },
+    time_sets: { unit: 'sec', decimal: true, twoSets: true, most: quantityCeiling('sec')! },
+    distance: { unit: 'mi', decimal: true, twoSets: true, most: quantityCeiling('mi')! },
+    // An extra's duration is in seconds, whatever unit the item logs in.
+    duration: { unit: 'min', decimal: true, twoSets: false, most: quantityCeiling('sec')! },
+    count: { unit: 'count', decimal: false, twoSets: false, most: quantityCeiling('count')! },
+  } satisfies Record<
+    (typeof TRACKING_TYPES)[number],
+    { unit: Unit | null; decimal: boolean; twoSets: boolean; most: number | null }
+  >;
+
+  it.each(TRACKING_TYPES)('%s', (type) => {
+    const { unit, decimal, twoSets, most } = TABLE[type];
+    const fits = (sets: number, amount: number) =>
+      extraAmountFits({ trackingType: type, unit }, sets, amount);
+    expect(fits(1, 12)).toBe(most !== null);
+    expect(fits(1, 12.5)).toBe(decimal);
+    expect(fits(1, 12.125)).toBe(decimal);
+    expect(fits(2, 12)).toBe(twoSets);
+    if (most !== null) {
+      expect(fits(1, most), 'the most').toBe(true);
+      expect(fits(1, most + 1), 'past the most').toBe(false);
+    }
+    // No type takes zero, a negative, or more decimals than the column keeps (0.0004 is stored as 0).
+    for (const amount of [0, -1, 0.0004, 1.0005])
+      expect(fits(1, amount), String(amount)).toBe(false);
+  });
+
+  it('an item with no unit: a distance takes no amount, a count is counted in `count`', () => {
+    expect(extraAmountFits({ trackingType: 'distance', unit: null }, 1, 12)).toBe(false);
+    expect(extraAmountFits({ trackingType: 'count', unit: null }, 1, 12)).toBe(true);
+    expect(extraUnit({ trackingType: 'count', unit: null })).toBe('count');
+    expect(extraUnit({ trackingType: 'distance', unit: null })).toBeNull();
+  });
+});
 
 describe('addExtra', () => {
   it('takes sets and an amount together, or neither, and refuses one alone', () => {

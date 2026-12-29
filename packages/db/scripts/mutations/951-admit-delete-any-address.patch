@@ -1,13 +1,13 @@
-diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
-index 4c5f0d07..ae30392c 100644
---- a/packages/db/scripts/corrections/admit.ts
-+++ b/packages/db/scripts/corrections/admit.ts
-@@ -297,7 +297,7 @@
-   progress: AdmitProgress,
- ): Promise<number> {
+diff --git a/packages/db/src/admit/core.ts b/packages/db/src/admit/core.ts
+index 3efdf566d..557084fcb 100644
+--- a/packages/db/src/admit/core.ts
++++ b/packages/db/src/admit/core.ts
+@@ -165,7 +165,7 @@ export async function deleteInvitationsOf(
+   tally: Pick<AdmitTally, 'invitationsDeleted'>,
+ ): Promise<number | 'no_id'> {
    // D7: `query` is a search and can return other addresses; a delete matches exactly, here.
 -  const mine = (await port.listInvitations(email)).filter((fact) => isForAddress(fact, email));
 +  const mine = await port.listInvitations(email);
    const ids = mine.map((fact) => fact.id);
-   if (ids.some((id) => typeof id !== 'string' || id === '')) {
-     throw new CorrectionRefusal(
+   if (ids.some((id) => typeof id !== 'string' || id === '')) return 'no_id';
+   let deleted = 0;

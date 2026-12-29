@@ -1663,7 +1663,7 @@ success.` Harmless there — nothing referenced the files yet.
 - **Impact:** low today. Reaching these actions takes a Clerk session with a household membership,
   re-checked inside each action (the gate cookie this line also named went at `1d`). The app is a single household on an unlisted URL. Since
   2026-11-19 the export is limited too, so nothing is left on the surfaces this entry counts (the
-  mutations and the export). Page reads and the how-to Route Handler were never in it. Annoying, not dangerous, and visible in the log.
+  mutations and the export). Page reads and the two program Route Handlers (`how-to`, and `items`, about 220 KB before compression) were never in it. Annoying, not dangerous, and visible in the log.
 - **Proposed fix:** ✅ **the mutations half shipped at `AUTH-1` 1c-3b**, keyed by Clerk user id through
   **`checkMutationLimit`** — a second instance of the same fail-open seam, with its own
   `mat-plan:mutate` prefix, not `checkRateLimit` itself — exactly as AGENTS.md's rate-limit line ("auth + mutations +

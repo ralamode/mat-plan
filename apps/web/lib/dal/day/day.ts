@@ -1,12 +1,25 @@
 import 'server-only';
 
-import { amendRow, logRow, resolveDayPlan, retickRow, untickRow } from '@mat-plan/db';
+import {
+  addExtra,
+  amendRow,
+  logRow,
+  removeExtra,
+  resolveDayPlan,
+  restoreExtra,
+  retickRow,
+  untickRow,
+} from '@mat-plan/db';
 import {
   ACTIVITY_TYPE_KEYS,
   ROW_REFUSAL,
   isoDaySchema,
   uuidSchema,
+  type AddExtra,
   type DayPlan,
+  type ExtraResult,
+  type RemoveExtra,
+  type RestoreExtra,
   type RowAmend,
   type RowResult,
   type RowRetick,
@@ -25,7 +38,8 @@ import { rowScope } from './row-scope';
 
 /**
  * The day page's data access (FAM-1 steps 12b and 12d; [guide](../../../../../docs/features/day-page.md)):
- * the athlete's `DayPlan`, and the four row writes the day screen makes.
+ * the athlete's `DayPlan`, the four row writes the day screen makes, and the three extras writes (Beta 1
+ * G1 chunk 2w 2w8; the day screen is not passed them yet).
  *
  * - 🔴 **`today` is an argument, never read here.** The action (or, at 12c, the page) reads the
  *   time zone and passes its active-zone day. Nothing at or below this file reads a cookie or a
@@ -132,4 +146,33 @@ export async function retickDayRow(input: RowRetick, today: string): Promise<Row
   const scope = await rowScope(input.profilePublicId);
   if (!scope) return NOT_FOUND;
   return quietDbErrors('retickRow', () => retickRow(db, { scope, today, input }));
+}
+
+/**
+ * **Log an extra** (Beta 1 K9; chunk 2w 2w8): one item today, outside any program. The scope and the
+ * activity type are read together, as a ✓'s are. The writer checks the item, the amount and the day;
+ * its `not_found` is answered and not reported: `reportRowMiss` reads a program row's ids, and an
+ * extra has none.
+ */
+export async function addDayExtra(input: AddExtra, today: string): Promise<ExtraResult> {
+  const [scope, activityTypeId] = await Promise.all([
+    rowScope(input.profilePublicId),
+    getActivityTypeIdByKey(ACTIVITY_TYPE_KEYS.workout_item),
+  ]);
+  if (!scope) return NOT_FOUND;
+  return quietDbErrors('addExtra', () => addExtra(db, { scope, today, activityTypeId, input }));
+}
+
+/** Remove an extra. A writer's `not_found` is answered and not reported, as un-tick's is. */
+export async function removeDayExtra(input: RemoveExtra, today: string): Promise<ExtraResult> {
+  const scope = await rowScope(input.profilePublicId);
+  if (!scope) return NOT_FOUND;
+  return quietDbErrors('removeExtra', () => removeExtra(db, { scope, today, input }));
+}
+
+/** Undo a Remove. A writer's `not_found` is answered and not reported, as un-tick's is. */
+export async function restoreDayExtra(input: RestoreExtra, today: string): Promise<ExtraResult> {
+  const scope = await rowScope(input.profilePublicId);
+  if (!scope) return NOT_FOUND;
+  return quietDbErrors('restoreExtra', () => restoreExtra(db, { scope, today, input }));
 }

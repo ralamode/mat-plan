@@ -149,7 +149,7 @@ function expectedData({ screen: name, fixture }: PreviewSelection): Record<strin
       // `copiesReps` (L4): the fake copies the set before, so the screen shows what it stores.
       return {
         plan: of(DAYS),
-        picker: { options: pickerOptions },
+        loadItems: expect.any(Function),
         howTo: previewHowTo,
         copiesReps: true,
       };
@@ -212,6 +212,10 @@ describe('the preview harness', () => {
         Object.entries(props).filter(([key]) => !WRITES.includes(key)),
       );
       expect(data).toEqual(expectedData(entry));
+      if (entry.screen === 'day') {
+        const load = props.loadItems as (signal: AbortSignal) => Promise<unknown>;
+        expect(await load(new AbortController().signal)).toEqual({ options: pickerOptions });
+      }
 
       expect(Object.keys(actions).sort()).toEqual([...membersOf(entry.screen)].sort());
       expect(Object.values(actions).every((member) => typeof member === 'function')).toBe(true);
