@@ -872,8 +872,8 @@ describe('Sheet — a swap while open', () => {
   });
 });
 
-describe('Sheet — a footer taller than half the sheet', () => {
-  /** jsdom has no layout: the panel is 600px tall, and the footer as tall as each test says. */
+describe('Sheet — a footer taller than half its scroller', () => {
+  /** jsdom has no layout: a 900px panel, a 600px scroller, and the footer as tall as each test says. */
   let footerHeight = 0;
   let resized: (() => void)[] = [];
   beforeEach(() => {
@@ -891,7 +891,9 @@ describe('Sheet — a footer taller than half the sheet', () => {
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
       this: HTMLElement,
     ) {
-      return { height: this.getAttribute('role') === 'dialog' ? 600 : footerHeight } as DOMRect;
+      const panel = this.getAttribute('role') === 'dialog';
+      const height = panel ? 900 : this.classList.contains('overflow-y-auto') ? 600 : footerHeight;
+      return { height } as DOMRect;
     });
   });
   afterEach(() => {
@@ -900,10 +902,10 @@ describe('Sheet — a footer taller than half the sheet', () => {
   });
   const sheet = (footerScrolls?: boolean) => {
     const trigger = createRef<HTMLButtonElement>();
-    render(
+    const at = (open: boolean) => (
       <Sheet
         id="tall"
-        open
+        open={open}
         onOpenChange={() => {}}
         title="Tall"
         returnFocusTo={trigger}
@@ -911,35 +913,50 @@ describe('Sheet — a footer taller than half the sheet', () => {
         footer={<button type="button">Start</button>}
       >
         <p>Body</p>
-      </Sheet>,
+      </Sheet>
     );
+    const { rerender } = render(at(true));
+    setOpen = (open) => rerender(at(open));
     return screen.getByRole('button', { name: 'Start' });
   };
+  /** Closes and opens the same mounted sheet, as a page that keeps one does. */
+  let setOpen: (open: boolean) => void;
 
-  it('scrolls with the body when asked to, follows the height, and keeps the button mounted', () => {
-    footerHeight = 301;
-    const button = sheet(true);
-    expect(scrollsWithBody(button)).toBe(true);
-    button.focus();
-    footerHeight = 300;
+  const resizeTo = (height: number) => {
+    footerHeight = height;
     act(() => resized.forEach((run) => run()));
+  };
+
+  it('scrolls with the body once it is taller, and keeps the button mounted', () => {
+    footerHeight = 300;
+    const button = sheet(true);
     expect(scrollsWithBody(button)).toBe(false);
+    button.focus();
+    resizeTo(301);
+    expect(scrollsWithBody(button)).toBe(true);
     expect(document.activeElement).toBe(button);
   });
 
-  it('unpinned, it keeps its top border and drops the scroll padding; pinned, it has both', () => {
+  it('🔴 never comes back over the row just tapped: it scrolls until the sheet closes', () => {
     footerHeight = 301;
+    const button = sheet(true);
+    resizeTo(100);
+    expect(scrollsWithBody(button)).toBe(true);
+    setOpen(false);
+    setOpen(true);
+    expect(scrollsWithBody(screen.getByRole('button', { name: 'Start' }))).toBe(false);
+  });
+
+  it('pinned, it has its top border and the scroll padding; unpinned, only the border', () => {
+    footerHeight = 300;
     const footer = sheet(true).parentElement!;
     const scroller = footer.parentElement!;
     const padded = () => scroller.className.includes('scroll-pb-');
-    // The border counts in the height that decides. Dropped here, a footer just over the limit
-    // would fit again, pin, get its border back and be too tall: on and off while the sheet is open.
-    expect(footer.classList.contains('border-t')).toBe(true);
-    expect(padded()).toBe(false);
-    footerHeight = 300;
-    act(() => resized.forEach((run) => run()));
     expect(footer.classList.contains('border-t')).toBe(true);
     expect(padded()).toBe(true);
+    resizeTo(301);
+    expect(footer.classList.contains('border-t')).toBe(true);
+    expect(padded()).toBe(false);
   });
 
   it('off by default: however tall, the footer stays pinned', () => {

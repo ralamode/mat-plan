@@ -1638,6 +1638,7 @@ export const CLEAR_DAY_COPY = {
   sessionStays:
     'Workout names, and any notes written with them, stay with the day; only the entries are hidden.',
   summaryWorkout: (name: string, count: number) => `${name} (${entriesText(count)})`,
+  summaryExtras: (n: number) => plural(n, { one: '1 extra', other: `${n} extras` }),
   summaryWeighIns: (n: number) => plural(n, { one: 'bodyweight', other: `${n} weigh-ins` }),
   summaryPractices: (n: number) =>
     plural(n, { one: 'wrestling practice', other: `${n} wrestling practices` }),

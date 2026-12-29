@@ -55,7 +55,7 @@ import {
 import { CATALOG_FIXTURE } from '@mat-plan/shared/catalog/fixture';
 import { inMoveHorizon } from '@mat-plan/shared/program/dueness';
 import { scheduleKeys } from '@mat-plan/shared/program/schedule-rules';
-import { and, eq, inArray, isNotNull, isNull, ne } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 
 import { schema } from '../../src/client';
 import {
@@ -66,6 +66,7 @@ import {
 import { prescriptionLiveIn } from '../../src/queries/day/prescription-live-in';
 import { scheduleFacts } from '../../src/queries/program/schedule-facts';
 import type { HouseholdScope } from '../../src/scope';
+import { addExtra } from '../../src/writers/day/extras';
 import { logRow, untickRow } from '../../src/writers/day/log-row';
 import { hideEntries } from '../../src/writers/hide';
 import { householdScopeForScript } from '../../src/writers/household-scope-script';
@@ -102,7 +103,7 @@ import { valueKeys, withoutPaths } from '../../../shared/src/test-support/deep-k
  *
  * - **Programs, workouts, the week, prescriptions, quantities and assignments by direct insert, in
  *   REVERSE order**, so no internal id matches an `idx` and an order taken from ids goes red. Each
- *   assignment gets its seven weekday rows, as a put-on writes them. ⚠️ A world's `assign.to` is the
+ *   assignment gets its seven weekday rows, dated from its first day, as a put-on writes them. ⚠️ A world's `assign.to` is the
  *   first day OFF; `active_to` is the inclusive last day, so `to − 1`. The inserts stay direct
  *   because ids must run opposite to `idx`, which `saveWorkout` cannot write; 12a-ii's calibration
  *   save keeps them honest (`docs/tech-debt.md`).
@@ -135,6 +136,8 @@ export async function verifyDayPlan(): Promise<void> {
   await verifyPendingOrigins();
   await verifyMoves();
   await verifyMoveRules();
+  // Chunk 2w 2w4's, last, so a patch to the read the proofs above share still fails on its own first.
+  await verifyDatedWeekdays();
 }
 
 // ── Helpers ───────────────────────────────────────────────────────────────────────────────────────
@@ -385,6 +388,26 @@ async function seedWorld(tx: VerifyTx, world: World, label: string, activityType
     );
     await plantOrigins(tx, r.entryPublicId, u.origins);
   }
+  // Chunk 2w 2w8: a G1 world's extras, through the real writer, in the order they were logged, so
+  // the resolver's list is the writer's and the fake's fixture is compared with both. Before the
+  // archived athletes below: an extra is logged while its athlete may still log.
+  for (const x of world.g1 ? [...(world.extras ?? [])].sort((a, b) => a.n - b.n) : []) {
+    const r = await addExtra(asDb(tx), {
+      scope: SEEDED_SCOPE,
+      today: x.day,
+      activityTypeId,
+      input: {
+        clientId: newId(),
+        profilePublicId: profiles.get(x.ath)!.publicId,
+        day: x.day,
+        itemPublicId: ids.get(fixtureIds.item(x.iid))!,
+        ...(x.sets === undefined ? {} : { sets: x.sets }),
+        ...(x.amount === undefined ? {} : { amount: x.amount }),
+      },
+    });
+    assert.ok(r.ok, `G1 2w8 ${label}: the seeder adds extra e${x.n} (got ${JSON.stringify(r)})`);
+    ids.set(fixtureIds.entry(x.n), r.entryPublicId);
+  }
   // Chunk 2w 2w5: a G1 world's weekday periods, its moves and its archived athletes, last, so every
   // ✓ above lands on a day the workout is due at home.
   if (world.g1) {
@@ -424,7 +447,7 @@ async function seedWorld(tx: VerifyTx, world: World, label: string, activityType
   };
 }
 
-/** One assignment row and its seven weekday rows, as a put-on writes them. */
+/** One assignment row and its seven weekday rows, dated from its first day, as a put-on writes them. */
 async function assignTo(
   tx: VerifyTx,
   a: {
@@ -441,7 +464,9 @@ async function assignTo(
     .returning({ id: schema.programAssignments.id });
   await tx
     .insert(schema.programAssignmentWeekdays)
-    .values(WEEKDAYS.map((weekday) => ({ assignmentId: row.id, weekday })));
+    .values(
+      WEEKDAYS.map((weekday) => ({ assignmentId: row.id, weekday, effectiveFrom: a.activeFrom })),
+    );
   return row.id;
 }
 
@@ -494,6 +519,8 @@ function expectedPlan(
     translate(
       {
         ...fixture,
+        // Beta 1 G1 2w8: a FAM-1 world logs no extras, and the resolver lists `extras` on every day.
+        extras: [],
         movedAway: keys.movedAway ?? [],
         ...(listed ? { occurrences: keys.occurrences } : {}),
       },
@@ -667,11 +694,12 @@ const ORIGIN_FIXTURES = [
 ] as const;
 
 /**
- * The one G1 key of a day no producer emits yet, removed from both sides (P48's paths): extras are
- * chunk 2w's 2w8. `noCopy` is compared: no writer stores it until G1b, but the read hands back a planted
- * one, and `origins-and-marked-weight` plants it.
+ * The G1 keys of a day no producer emits yet, removed from both sides (P48's paths): none since
+ * chunk 2w's 2w8 produced `extras`, which `seedWorld` adds through the real writer. Kept as the one
+ * place a later key is listed. `noCopy` is compared: no writer stores it until G1b, but the read
+ * hands back a planted one, and `origins-and-marked-weight` plants it.
  */
-const NOT_PRODUCED_YET = ['extras'];
+const NOT_PRODUCED_YET: string[] = [];
 
 /**
  * **Chunk 2b's read against its pending fixtures** (plan § 2b): each one's G1 world seeded, its
@@ -693,7 +721,7 @@ async function verifyPendingOrigins(): Promise<void> {
         asJson(translate(withoutPaths(fixture, NOT_PRODUCED_YET), seeded.ids, name)),
         `G1 2b: the resolver, on the planted state, deep-equals pending ${name}`,
       );
-      console.log(`✓ G1 2b: the resolver deep-equals pending ${name}, less extras`);
+      console.log(`✓ G1 2b: the resolver deep-equals pending ${name}`);
     });
   }
 }
@@ -733,7 +761,7 @@ async function verifyMoves(): Promise<void> {
     'G1 2w5: the pending days hold a workout moved in, one moved away and a movable one',
   );
   console.log(
-    `✓ G1 2w5: the resolver deep-equals ${names.length} pending days with seeded moves, less extras`,
+    `✓ G1 2w5: the resolver deep-equals ${names.length} pending days with seeded moves and extras`,
   );
 }
 
@@ -2857,5 +2885,191 @@ async function verifyReplayRules(): Promise<void> {
   });
   console.log(
     '✓ FAM-1 12a-ii R4: a removed prescription is its own item, by prescription, headed by its lowest set; one movement twice',
+  );
+}
+
+// ── Beta 1 chunk 2w 2w4 — the day lists a program's workouts only on a weekday in effect ─────────────
+
+/**
+ * **The day's list follows the dated weekday rows** (plan § 2w4; spec P1). One athlete on the Family
+ * program (`p1`: Friday holds w1 and w2, Saturday w1, w3 and w4), every weekday dated from its first
+ * day. Each day is read as its own today, except the last case, which reads both days from one later
+ * today, so a read that asked about today instead of the day would show. A
+ * weekday whose row has not started or has ended lists none of the program's workouts, while the
+ * program stays on the day (`programs`, `onProgram`); and a later dated row, as Change days will
+ * write one, leaves the day before it as it was (P1's last line).
+ */
+async function verifyDatedWeekdays(): Promise<void> {
+  await rolledBack(async (tx) => {
+    const activityTypeId = await workoutItemTypeId(tx);
+    const H = await seedWorld(
+      tx,
+      DAY_PLAN_FIXTURE_SOURCES['today-two-programs'].world as World,
+      'dated',
+      activityTypeId,
+    );
+    const [athlete] = await tx
+      .insert(schema.profiles)
+      .values({
+        publicId: newId(),
+        name: 'Verify 2w4 dated weekdays',
+        kind: PROFILE_KIND.kid,
+        householdId: H.householdId,
+      })
+      .returning({ id: schema.profiles.id, publicId: schema.profiles.publicId });
+    H.profiles.set('dated', athlete);
+    const p1 = H.ids.get(fixtureIds.program('p1'))!;
+    const assignmentId = await assignTo(tx, {
+      profileId: athlete.id,
+      blockId: H.blocks.get('p1')!,
+      idx: 0,
+      activeFrom: '2026-11-01',
+      activeTo: null,
+    });
+    const workoutIds = (wids: string[]) => wids.map((wid) => H.ids.get(fixtureIds.workout(wid))!);
+    const read = async (sp: VerifyTx, day: string, today = day) => {
+      const plan = await resolve(sp, H, 'dated', day, today);
+      return {
+        onProgram: plan.onProgram,
+        programs: plan.programs.map((p) => p.programPublicId),
+        workouts: plan.workouts
+          .filter((w) => w.scheduled && w.programPublicId === p1)
+          .map((w) => w.workoutPublicId),
+      };
+    };
+    const listed = (wids: string[]) => ({
+      onProgram: ON_PROGRAM.yes,
+      programs: [p1],
+      workouts: workoutIds(wids),
+    });
+    const nothingDue = listed([]);
+    const w = schema.programAssignmentWeekdays;
+    const ofWeekday = (weekday: number) =>
+      and(eq(w.assignmentId, assignmentId), eq(w.weekday, weekday));
+    const SATURDAY = FIXTURE_TODAY; // 2026-11-14
+    const FRIDAY = addDays(SATURDAY, -1);
+    assert.deepEqual(
+      [localWeekday(FRIDAY), localWeekday(SATURDAY)],
+      [5, 6],
+      'chunk 2w 2w4 calibration: the proof’s Friday and Saturday',
+    );
+    const FRIDAY_LIST = ['w1', 'w2'];
+    const SATURDAY_LIST = ['w1', 'w3', 'w4'];
+    assert.deepEqual(
+      [await read(tx, FRIDAY), await read(tx, SATURDAY)],
+      [listed(FRIDAY_LIST), listed(SATURDAY_LIST)],
+      'chunk 2w 2w4 calibration: with every weekday in effect, Friday and Saturday list the program’s workouts',
+    );
+
+    // A Saturday row that starts a week later: this Saturday lists none, the next one lists them.
+    await inSavepoint(tx, async (sp) => {
+      await sp
+        .update(w)
+        .set({ effectiveFrom: addDays(SATURDAY, 7) })
+        .where(ofWeekday(6));
+      assert.deepEqual(
+        await read(sp, SATURDAY),
+        nothingDue,
+        'chunk 2w 2w4: on a weekday whose row has not started, the day lists the program but none of its workouts',
+      );
+      assert.deepEqual(
+        await read(sp, addDays(SATURDAY, 7)),
+        listed(SATURDAY_LIST),
+        'chunk 2w 2w4: from the row’s first day, the weekday lists the program’s workouts again',
+      );
+    });
+
+    // A Saturday row that ended last Saturday: due on its last day, nothing due this Saturday.
+    await inSavepoint(tx, async (sp) => {
+      await sp
+        .update(w)
+        .set({ effectiveTo: addDays(SATURDAY, -7) })
+        .where(ofWeekday(6));
+      assert.deepEqual(
+        await read(sp, addDays(SATURDAY, -7)),
+        listed(SATURDAY_LIST),
+        'chunk 2w 2w4: a weekday row lists the program’s workouts on its last day (inclusive)',
+      );
+      assert.deepEqual(
+        await read(sp, SATURDAY),
+        nothingDue,
+        'chunk 2w 2w4: on a weekday whose row has ended, the day lists the program but none of its workouts',
+      );
+    });
+
+    // P1's last line: from day X (Saturday) Friday is dropped. The day before X keeps the weekdays in
+    // effect on it; X and after follow the new rows. Every open row closes and each kept weekday
+    // reopens from X, so a kept weekday's two periods meet at X. Change days itself will write less:
+    // it closes and opens only the weekdays that change (`decideChangeDays`).
+    // 🔴 The first Friday is also read from the Friday after the change: read as its own today, it could
+    // not tell "due on the day" from "due today". By then it is closed and shows only what was logged,
+    // so one set of w1 is logged on it; the workout stays due (`scheduled`) rather than one that left.
+    await inSavepoint(tx, async (sp) => {
+      const NEXT_FRIDAY = addDays(FRIDAY, 7);
+      const fridayBefore = await read(sp, FRIDAY);
+      const w1 = (await resolve(sp, H, 'dated', FRIDAY, FRIDAY)).workouts.find(
+        (x) => x.workoutPublicId === workoutIds(['w1'])[0],
+      )!;
+      expectOk(
+        await logRow(asDb(sp), {
+          scope: H.scope,
+          today: FRIDAY,
+          activityTypeId,
+          write: {
+            clientId: newId(),
+            profilePublicId: athlete.publicId,
+            day: FRIDAY,
+            workoutPublicId: w1.workoutPublicId!,
+            prescriptionPublicId: w1.items[0].prescriptionPublicId!,
+            set: 1,
+            values: { quantities: [] },
+          },
+        }),
+        'chunk 2w 2w4: the proof logs a set of w1 on the Friday',
+      );
+      assert.deepEqual(
+        await read(sp, FRIDAY, NEXT_FRIDAY),
+        listed(['w1']),
+        'chunk 2w 2w4 calibration: a week later, last Friday lists the workout logged on it, still due that day',
+      );
+      // An ended row beside an open one of the same weekday is legal once migration (h) replaces this
+      // unique key with one that holds `effective_from`; dropped here as (h) will, as `seedWeekdays`
+      // does. The savepoint rolls it back.
+      await sp.execute(sql`drop index uq_program_assignment_weekdays_assignment_weekday`);
+      await sp
+        .update(w)
+        .set({ effectiveTo: FRIDAY })
+        .where(and(eq(w.assignmentId, assignmentId), isNull(w.effectiveTo)));
+      await sp.insert(w).values(
+        WEEKDAYS.filter((weekday) => weekday !== 5).map((weekday) => ({
+          assignmentId,
+          weekday,
+          effectiveFrom: SATURDAY,
+        })),
+      );
+      assert.deepEqual(
+        await read(sp, FRIDAY),
+        fridayBefore,
+        'chunk 2w 2w4: a past day’s list is unchanged after a later dated row (P1): the Friday before the change still lists Friday’s workouts',
+      );
+      assert.deepEqual(
+        await read(sp, FRIDAY, NEXT_FRIDAY),
+        listed(['w1']),
+        'chunk 2w 2w4: read from a Friday after the change, the logged workout on the Friday before it is still due that day',
+      );
+      assert.deepEqual(
+        await read(sp, SATURDAY),
+        listed(SATURDAY_LIST),
+        'chunk 2w 2w4: from the change’s first day, a weekday it kept lists the program’s workouts from the new row',
+      );
+      assert.deepEqual(
+        await read(sp, NEXT_FRIDAY),
+        nothingDue,
+        'chunk 2w 2w4: a Friday after a change that dropped Friday lists the program but none of its workouts',
+      );
+    });
+  });
+  console.log(
+    '✓ chunk 2w 2w4: the day lists a program’s workouts only on a weekday whose row is in effect that day, keeps the program on the day, and a later dated row leaves an earlier day as it was',
   );
 }
