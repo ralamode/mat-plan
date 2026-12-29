@@ -591,7 +591,8 @@ The shapes those lanes agree on, the fakes and the preview route are
    🔴 **Every id is lower-cased by the parse** (`uuidSchema`, `packages/shared/src/id.ts`), because
    the `uuid` column compares without regard to case and a JS `Set` or `===` does not: two schemas
    shipped the gap (a check-in submit, a strength session that dropped a movement's sets), and the
-   hide and restore schemas held it with no caller yet. A reader of the RAW body after the parse must fold for itself. A route segment is checked, never parsed, so a page takes identity from
+   hide and restore schemas held it with no caller yet. A reader of the RAW body after the parse must fold for itself. `editRoutineAction` has no body
+   schema (its routine is checked by `validateRoutineForWrite`), so it parses its `profileId` with `uuidSchema` directly: the one action that does. A new mutation takes a body schema (AGENTS.md → Server conventions → Contract). A route segment is checked, never parsed, so a page takes identity from
    its DTO (`profile.id`), not from the URL. `id.test.ts` fails on a second uuid validator in the source (zod's uuid builders, the `uuid` package's `validate` by name, namespace or `require`, and a uuid-shaped regex whatever its name, with three allowed files that parse no input).
 
 6. ✅ **No `client_id` unique is partial any more — `V1-9b` B0 was the change.** All five
@@ -1113,7 +1114,12 @@ flowchart is [architecture.md §4](../architecture.md)). What a change to it mus
   while the field keeps stale typing, and the next Save would overwrite with no refusal. While the
   refusal shows (it is LATCHED: kept across a field error or a page-level refusal, cleared only by `ok`
   or `duplicate`), `seenName` rides on the submitter: Save anyway carries the stored name, and the
-  sentinel carries an EMPTY one, which no stored name equals, so every Enter re-refuses. ⚠️ The rename
+  sentinel carries an EMPTY one, which no stored name equals, so every Enter re-refuses. **The latch
+  holds only once the page has loaded.** Before that every answer mounts the form afresh, so the next
+  refusal drops this one and brings the plain Save back. After a field error it carries the `seenName`
+  last submitted: the empty one after Enter, which can never overwrite, or the stored name after Save anyway, which the parent
+  already chose to overwrite. After a page-level refusal the field starts from the stored name too.
+  ⚠️ The rename
   envelope carries **no `atCap`** — a rename creates nothing, so the quota is never consulted and the
   field would always be `false`; it is optional in `ActionState` for exactly that reason.
 

@@ -2101,8 +2101,12 @@ Rows the beta milestone needs that had no home. Order and exit criteria live in 
   `RETIRE-1`, `TGT-1` and the roles half of `INVITE-1`. Chunk F0's plan (the contract and the prototype):
   [docs/plans/beta1-g2-f0-contract.md](./plans/beta1-g2-f0-contract.md). Chunk S1's plans, twenty pull requests:
   [each day's plan is kept](./plans/beta1-g2-s1a-days-kept.md), then
-  [a number on Today](./plans/beta1-g2-s1b-number-on-today.md). [Chunk S4's plan](./plans/beta1-g2-s4-progress.md)
-  (Progress and the export) and [S5's](./plans/beta1-g2-s5-last-time.md) (Last time and the note).
+  [a number on Today](./plans/beta1-g2-s1b-number-on-today.md).
+  Chunk S3's plans, twenty-four pull requests:
+  [deleting, restoring and erasing](./plans/beta1-g2-s3a-delete-and-restore.md), then
+  [History and what was forgotten](./plans/beta1-g2-s3b-history-and-old-days.md).
+  [Chunk S4's plan](./plans/beta1-g2-s4-progress.md) (Progress and the export) and
+  [S5's](./plans/beta1-g2-s5-last-time.md) (Last time and the note).
 
 <a id="invite-1"></a>
 
@@ -2924,12 +2928,13 @@ movements_global_row_has_pattern` — **Squawk requires `NOT VALID` and `VALIDAT
 - **MEMBER-1 — a correction that removes an adult from a group.** _(maintainer, 2026-12-23: its own
   row, built before inviting is turned on.)_ Today no correction removes a membership (`MANUAL-1` row
   A4). Run by hand, dry run first, when an admin asks for another adult to be removed or an adult asks
-  to leave. No plan yet; what it must do is in
+  to leave. **Plan:** [member-1-remove-an-adult.md](./plans/member-1-remove-an-adult.md), from
   [the join plan](./plans/beta1-join.md) § J9.
   - **Acceptance:** the adult loses access at once; every invite they sent ends, here and at Clerk; a
     deletion request they made is cancelled; the group's data stays; there is a written rule for two
     admins who each ask to remove the other.
-  - **Gates:** `JOIN-1`'s last PR, and "Widen to 3–5".
+  - **Gates:** `JOIN-1`'s last PR needs this row's PRs 1 to 3; `DEL-1`'s PR 6 needs its PR 4; "Widen to
+    3–5" needs the whole row.
   - **Not here:** removing or leaving in the app (gate 2).
 
 <a id="del-1"></a>
