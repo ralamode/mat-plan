@@ -2244,7 +2244,8 @@ an export, since 2026-11-19). An adult who is not an owner may ask for the full 
 data, at the address their sign-in account uses; an under-18 athlete's copy goes only to an owner's channel.
 
 ⚠️ **That export is a partial copy** — no readiness colours, no "how it felt" notes (check-ins are in
-it since FAM-1 14b), no per-athlete prescribed targets
+it since FAM-1 14b), no per-athlete prescribed targets, no workout moves (`workout_moves` has no
+`deleted_at`: copy every row, superseded ones included)
 ([data-inventory.md](./privacy/data-inventory.md) §6). The notice promises a full copy on request, so
 **ask whether they want one**, and if they do, produce it by hand **before step 4**, **including
 hidden rows** (`deleted_at IS NOT NULL`: a cleared weigh-in is one, and it is in no export). An
