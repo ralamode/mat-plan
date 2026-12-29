@@ -660,7 +660,7 @@ const DB_IMPORTERS: Record<string, Record<string, string>> = {
   // seed. Edges inside lane P are exempt (dbImporters).
   [`${LP_Q}index.ts`]: { [DB_INDEX]: 'star' },
   // scheduleFacts, a read: the day resolver takes the same facts as the program page (chunk 2w 2w5).
-  // The day writers' check takes the row rule a move is judged by, `isActiveMoveRow` (2w6).
+  // The day writers' check takes the same facts, and `isActiveMoveRow`, the rule for a live move (2w6).
   [`${LP_Q}schedule-facts.ts`]: {
     'packages/db/src/queries/day/day-plan.ts': 'static',
     'packages/db/src/queries/day/scheduled.ts': 'static',
