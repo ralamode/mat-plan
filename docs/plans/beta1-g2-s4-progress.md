@@ -1,6 +1,6 @@
 # Beta 1, gate 2, S4: Progress, and an export that asks first
 
-> **Status: reviewed, and its six questions answered** _(maintainer, 2026-12-24)_; § Decisions has them. Six lenses read it; § Review-response log has each verdict. Spec: [beta-1-g2-three-to-five-groups.md](../specs/beta-1-g2-three-to-five-groups.md) with its Delta 1. Shapes: [F0's plan](./beta1-g2-f0-contract.md), PRs 8 and 10.
+> **Status: reviewed, and its six questions answered** _(maintainer, 2026-12-24)_; § Decisions has them. Six lenses read it; § Review-response log has each verdict. Spec: [beta-1-g2-three-to-five-groups.md](../specs/beta-1-g2-three-to-five-groups.md) with its Deltas 1 and 2. Screens: gate 2's prototype, `docs/prototypes/beta-1/g2/feel-first.html` (#1235), signed off _(maintainer, 2026-12-29)_; the earlier page in #1225 is a record. Shapes: [F0's plan](./beta1-g2-f0-contract.md), PRs 8 and 10.
 > Backlog: `V1-16`. Its link in `plan.md` follows when the PRs that have that file open have landed. No code ships with this plan.
 
 ## Goal
@@ -12,7 +12,7 @@ breaks shows as failed, and the file gains a report of which days counted.
 ## Where this sits
 
 - **Pillar:** Beta 1. **Milestone:** [beta-1.md](../milestones/beta-1.md), bar `gs4`.
-- **Building starts** with the rest of G2: after the invited family's two weeks and the decision to widen. PR 1 is the exception, below.
+- **Building starts** with the rest of G2, now that gate 2's prototype has its yes _(maintainer, 2026-12-29)_. PR 1 is the exception, below.
 - **Next:** X, the drills and measurements.
 - _Roadmap alignment (2026-12-24): advances `V1-16`, whose wider charts stay with Insight v1; `CSV-1`'s files do not change; `ID-1`'s six items are
   answered in the log. Checked against the public rows only._
@@ -38,21 +38,21 @@ Read at `2557a7919`.
 
 Thirteen, and one more if the measurement asks for an index. The spec's estimate was 8 to 11. The extra two are the test that must come first and the purge.
 
-| #   | PR                                               | Holds                                                                                   | Waits for                                                                                                                                   |
-| --- | ------------------------------------------------ | --------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | A golden of today's export                       | Every file of an invented athlete, byte for byte, and the zip's hash. A test only       | Nothing. **Merges before G2's first change**                                                                                                |
-| 2   | Five years of invented history, and a timing run | The fixture and the harness, for S3 and S5 too. No read yet                             | PR 1                                                                                                                                        |
-| 3   | Reads: which movements, and every set of one     | `movementHistory`, and the list the page starts from. Times both, and decides the index | F0 8; PR 2                                                                                                                                  |
-| 4   | The Progress page and a movement's history       | Lane R's first files, its guide, the way in                                             | PR 3; the prototype's yes                                                                                                                   |
-| 5   | The rule for a best, and its read                | `bestsOf`, pure, with vectors; `bests`, timed                                           | F0 8; PR 2; G1b's 7(b), 7(c), its reviewed movement map, and its Delta on weights that say nothing                                          |
-| 6   | Bests on a movement's page                       |                                                                                         | PRs 4, 5; G1b's chunk 9 in production                                                                                                       |
-| 7   | Weigh-ins: the read                              | `weightSeries`, timed                                                                   | F0 8; PR 2                                                                                                                                  |
-| 8   | Weigh-ins: the page, its chart and table         | The one chart                                                                           | PRs 4, 7; the prototype's yes; **the notice**                                                                                               |
-| 9   | The export is built and sent a file at a time    | Same bytes, same link, no whole zip in memory                                           | PRs 1, 2; **the three answers from a preview**, below                                                                                       |
-| 10  | Migration: export requests                       | `export_requests`, its erasure edges and inventory row                                  | F0 10; the queue                                                                                                                            |
-| 11  | The purge of export requests                     | One more delete on S2's scheduled run and its pinned list                               | PR 10 applied; S2's first scheduled run                                                                                                     |
-| 12  | Asking for an export                             | `askForExport`, the export page, the release; both links replaced                       | PRs 9, 11; S1's role check inside a transaction; S2's audit and confirm step; the recent sign-in check; the prototype's yes; **the notice** |
-| 13  | The report of days                               | The report's file, one a month                                                          | PR 9; S2's calendar; its own columns reviewed; **the notice**                                                                               |
+| #   | PR                                               | Holds                                                                                   | Waits for                                                                                                                                                                                                  |
+| --- | ------------------------------------------------ | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | A golden of today's export                       | Every file of an invented athlete, byte for byte, and the zip's hash. A test only       | Nothing. **Merges before G2's first change**                                                                                                                                                               |
+| 2   | Five years of invented history, and a timing run | The fixture and the harness, for S3 and S5 too. No read yet                             | PR 1                                                                                                                                                                                                       |
+| 3   | Reads: which movements, and every set of one     | `movementHistory`, and the list the page starts from. Times both, and decides the index | F0 8; PR 2                                                                                                                                                                                                 |
+| 4   | The Progress page and a movement's history       | Lane R's first files, its guide, the way in                                             | PR 3; the prototype's yes                                                                                                                                                                                  |
+| 5   | The rule for a best, and its read                | `bestsOf`, pure, with vectors; `bests`, timed                                           | F0 8; PR 2; G1b's 7(b), 7(c), its reviewed movement map, and its Delta on weights that say nothing                                                                                                         |
+| 6   | Bests on a movement's page                       |                                                                                         | PRs 4, 5; G1b's chunk 9 in production                                                                                                                                                                      |
+| 7   | Weigh-ins: the read                              | `weightSeries`, timed                                                                   | F0 8; PR 2                                                                                                                                                                                                 |
+| 8   | Weigh-ins: the page, its chart and table         | The one chart                                                                           | PRs 4, 7; the prototype's yes; **the notice**                                                                                                                                                              |
+| 9   | The export is built and sent a file at a time    | Same bytes, same link, no whole zip in memory                                           | PRs 1, 2; **the three answers from a preview**, below                                                                                                                                                      |
+| 10  | Migration: export requests                       | `export_requests`, its erasure edges and inventory row                                  | F0 10; the queue                                                                                                                                                                                           |
+| 11  | The purge of export requests                     | One more delete on the purge's scheduled run and its pinned list                        | PR 10 applied; the scheduler (spec, Assumption 5), whichever slice builds it                                                                                                                               |
+| 12  | Asking for an export                             | `askForExport`, the export page, the release; both links replaced                       | PRs 9, 11; S1's role check inside a transaction; S2's audit and confirm step; the recent sign-in check; its own drawn page, UX pass and yes, since gate 2's prototype draws no export page; **the notice** |
+| 13  | The report of days                               | The report's file, one a month                                                          | PR 9; S2's calendar; its own columns reviewed; **the notice**                                                                                                                                              |
 
 **Order.** Three lines that share no file: 3 to 8, 9 to 12, and 13 after 9. Within the first, 3, 5 and 7 are the contract owner's, 4, 6 and 8 are
 lane R's. **The report is planned here only by place and by what it waits for.** Its columns come in its own PR's plan, with a privacy pass before code.
@@ -77,8 +77,7 @@ fell short is listed, and says so. Hiding a set takes it out of both reads, and 
 
 ### The page needs a list that the spec does not name
 
-`movementHistory` takes a movement, and nothing says which ones this athlete has. PR 3 adds `movementsLogged(profile)`: public id, name and last day,
-newest first and then by name, 50 at a time, with a search by name. It is a new read, so it is a change to the spec that the contract owner makes in F0's
+`movementHistory` takes a movement, and nothing says which ones this athlete has. PR 3 adds `movementsLogged(profile)`: public id, name and last day, by name as the signed-off prototype lists them, 50 at a time, with a search by name. The page shows six, then "Show all" with the count. It is a new read, so it is a change to the spec that the contract owner makes in F0's
 PR 8. An athlete with weigh-ins and no sets still gets the link to weigh-ins.
 
 ### What a best is
@@ -108,19 +107,19 @@ builder approves. The first line that fits decides, so each set gives one measur
 - **Longest is only for holds.** The library times sprints and shuttle runs too, where the longest is the worst. A group's own movement has no class, so no Longest. Nor have stretches and other timed skills, and the page says that.
 - **The list where help is given** names the library's one machine-assisted and four band-assisted movements, and a test holds that each exists. A group's own
   movement with "assist" in its name is treated the same. One that helps and does not say so is a limit the page states.
-- **Nothing is converted,** and a tie goes to the earliest day, then to the order within the day. The group logged most recently comes first.
+- **Nothing is converted.** At the heaviest weight, the most reps wins. A tie on both goes to the earliest day, then to the order within the day. The group logged most recently comes first.
 - **A best stays on Progress (HP8).** A source test lets the Progress route alone import `bests` or `bestsOf`, and the day's read has no key for either.
 
 ## Weigh-ins
 
 - **Each name is its own series.** An empty name is the morning one. Two names are never joined or averaged.
 - **The read returns live weigh-ins only:** day, value, unit and name. Weigh-ins carry notes, and those are never selected.
-- **Three ranges and no date fields:** 3 months, 6 months, 1 year, as links, each with older and newer. The one in use is marked as current, and a tap announces the new range and how many readings it holds. The address holds the range; the data layer checks it and answers
+- **Two ranges and no date fields:** 3 months and 1 year, as links, each with older and newer. The one in use is marked as current, and a tap announces the new range and how many readings it holds. The address holds the range; the data layer checks it and answers
   a bad one with the first range. The route passes the athlete's day, and the read reads no clock. A free range would let someone pick the start of a cut and read off the total.
 - **No difference between two ends is shown.** HP5 says when one may be, not that one must. The day page has the plain change since the last weigh-in. So none is shown, to anyone: **decision 4.**
 - **No goal, average, arrow, colour or praise,** and every line on the page, the chart's words included, joins G1's L17 test, which holds a 13–17's weigh-in lines
   to a list of words.
-- **A range with two units has its table and no chart,** and says why. One with a single reading has no chart. An empty one links to the last that holds something.
+- **One unit to a chart: the last weigh-in's.** The table has them all, and a line under the chart says how many weigh-ins are only in the table. One with a single reading has no chart. An empty one links to the last that holds something.
 - **Weights are not on the first Progress screen.** It links to them. They are the most sensitive number here, and a phone is often read over a shoulder.
 - **Every signed-in adult of the group sees them,** as on the day page. `V1-16` calls this trend "parent-gated", and that row changes: **decision 5.**
 
@@ -135,8 +134,7 @@ name Recharts, in `AGENTS.md` and `docs/design.md`, to say that Insight v1 decid
 
 - Each reading is a dot, joined by a line. Its colour is pinned by a test at 3:1 or more in both themes, since only one of the five chart tokens passes in both, and it shows in forced colours.
 - Axis words are page text beside the drawing, so 200% text enlarges them. The heading names the series and the range.
-- **The table is one labelled tap away** (HP6), in a native disclosure for each series: "Show all 365 morning weigh-ins". Always open, a year of mornings would push the next series
-  some 17 phone screens down. The newest reading is always in view. At 320px and 200% text a row is wider than the screen (about 350px against 288), so there it stacks, and stacked rows keep their table roles and each value its label. The drawing is hidden from a screen reader, which gets the heading and the disclosure.
+- **The table is in view with its newest five rows** (HP6), for each series, and the rest are one labelled tap away: "Show all 365". All open, a year of mornings would push the next series some 17 phone screens down. Its columns are the day, the weight, and "From the one before", the difference from the weigh-in just before, in plain words. That is not a change over the range (HP5). At 320px and 200% text a row is wider than the screen (about 350px against 288), so there it stacks, and stacked rows keep their table roles and each value its label. The drawing is hidden from a screen reader, which gets the heading and the table.
 - **The axis has a smallest span,** a named constant the prototype settles, so a pound of ordinary change does not fill the whole height. Its ends are labelled.
 - The drawing is JSX elements with numbers in them, never markup built from text. `SECURITY.md` lists SVG as absent, and PR 8 updates that line.
 
@@ -201,13 +199,13 @@ The request's id is in the download's address only, never the page's.
 
 **An old tab's link has no id and answers 404** until the page is reloaded. **Going back past PR 12 brings back a download with no confirmation, no single use and no record of it,** so PR 12 is fixed forward. **Decision 6.**
 
-**The purge.** `PURGE-1`'s own job deletes nothing, so PR 11 adds this delete to the scheduled run that S2 builds, on its pinned list. It takes rows more than 24 hours old, so a request is gone within 24 hours plus the time between runs: 48 for a daily run, when every run succeeds.
+**The purge.** `PURGE-1`'s own job deletes nothing, so PR 11 adds this delete to the purge's scheduled run, on its pinned list. Delta 2 took away S2's nightly job, so whichever slice first needs the scheduler builds it (spec, Assumption 5). It takes rows more than 24 hours old, so a request is gone within 24 hours plus the time between runs: 48 for a daily run, when every run succeeds.
 The spec says 24 (Delta 1, item 19), and no run frequency meets that exactly. So **the contract owner changes the spec to 48 in F0's PR 10, or this purge takes rows sooner,** since a request is dead after 10 minutes. The notice says the number that is true. No request is stored until this runs in production.
 
 ### PR 13, and files that other slices add
 
 **The PR that first stores something adds its file,** because the spec wants its place in the export before the first row. So S3 adds unplanned work and
-activities, S5 item notes, S6 replacements and typed targets. PR 9 gives them one list of file builders to add to. Each of them owes four things:
+activities, S5 item notes, S6 replacements (practices, and those taken off or put back, included) and typed targets. A practice stays in the activities file with its "completed" tick, whether or not it stands in for a workout; the replacements file only names it. PR 9 gives them one list of file builders to add to. Each of them owes four things:
 
 - **Today's month reads leave the new rows out,** in the same PR, so each entry is in exactly one file and today's files do not change.
 - **One such row in the golden's fixture,** with today's bytes unchanged. Without it, nothing would notice a leak.
@@ -216,7 +214,7 @@ activities, S5 item notes, S6 replacements and typed targets. PR 9 gives them on
 
 **The report** is built from the calendar's own read, a month at a time, so the two cannot disagree by having two rules; EX2 still compares them on every fixture day.
 It has its version in its path. It covers a month with no log, which today's files skip, and it is there whether or not counters are hidden, since only an Admin downloads it.
-**It never holds** an excusal's reason, a note, a login, or who did something. It does hold moves, days excused, and the names of workouts as they were.
+**It never holds** an excusal's reason, a note, a login, or who did something. It does hold moves, days excused, the names of workouts as they were, and the targets as written.
 
 ## Data and privacy
 
@@ -246,13 +244,13 @@ It has its version in its path. It covers a month with no log, which today's fil
 | Criterion | Where it is proved                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | --------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | EX1       | PR 1, in the app's case-table runner, calling the real `buildExportZip` over PGlite, so that `lib/dal/export.ts` itself is under test. Its fixture has a program row, an old strength entry with and without its frozen target, a skipped movement, a set that fell short, kilograms, a band, a worn weight, a check-in, a weigh-in, a hidden row, a formula-like note. Dropping one column in the DAL turns it red. A G1b PR that adds a column re-records it and says why |
-| HP2, HP3  | `bestsOf`'s vectors: each line of the table, each pair of lines that both fit, a banded set on a band-assisted movement, zero, labelled and unlabelled together, a set that fell short, a tie on two days and in one day, a shuttle run                                                                                                                                                                                                                                     |
+| HP2, HP3  | `bestsOf`'s vectors: each line of the table, each pair of lines that both fit, a banded set on a band-assisted movement, zero, labelled and unlabelled together, a set that fell short, a tie on weight with more reps on the later day, a tie on both on two days and in one day, a shuttle run                                                                                                                                                                            |
 | HP4       | `db:verify`: correct, hide and restore the best set, reading after each                                                                                                                                                                                                                                                                                                                                                                                                     |
-| HP5, HP6  | Two names on one day; a unit that changes mid-range; a cleared weigh-in; one reading; a nearly flat series; the drawing's points equal the table's rows; no change over the range in the response or on the page, for a teenager and for an adult                                                                                                                                                                                                                           |
+| HP5, HP6  | Two names on one day; a unit that changes mid-range, where the chart draws the last weigh-in's unit, the table holds every row and the line gives the count left out; a cleared weigh-in; one reading; a nearly flat series; the drawing's points equal the table's rows; no change over the range in the response or on the page, for a teenager and for an adult                                                                                                          |
 | HP7       | PRs 3, 5 and 7, on PR 2's harness: 100 warm runs, 5 ms added to each statement as the ledger's lab does, on Postgres with nine other groups on the same library movements. The row goes in the ledger as lab context                                                                                                                                                                                                                                                        |
 | HP7, HP8  | No chart or Progress module in Today's import graph                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | LT6       | One unique note on a set, an entry and a weigh-in, looked for in every Progress response and in a failed one                                                                                                                                                                                                                                                                                                                                                                |
-| ST15      | The Progress route imports no streak read                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ST15      | While hide counters is on, Progress shows no streak number or outcome mark, in text or in an accessible name; otherwise it opens with Now and Longest, from S2's `streakCalendar`                                                                                                                                                                                                                                                                                           |
 | EX2       | PR 13, on every fixture day                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | EX3       | `db:concurrency`: release against removal, both orders, and against an athlete's erasure; a mutation drops the lock. No loop of dead links, of a demoted Admin's open links, or of a link opened from the login's other session holds up a removal                                                                                                                                                                                                                          |
 | EX4       | PR 9: a slow reader never has more than one file built ahead of it; a read that throws half-way ends in an error; an athlete erased half-way does too; five years stays under 256 MB, with the database in another process. The first is the one that fails on today's code                                                                                                                                                                                                 |
@@ -267,15 +265,15 @@ It has its version in its path. It covers a month with no log, which today's fil
 
 ## What to check again
 
-| When this lands                              | Check                                                                                                                                                                                                                           |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| F0 PR 8                                      | The list of movements and its search; **that a best carries its whole set, whether it fell short, and what was left out and why**; the kind of an added weight; that a weigh-in's name is a word, not a label                   |
-| F0 PR 10                                     | The ask's result words; the audit's two event names; that a request names its athlete; 24 hours or 48, in both places the spec says 24                                                                                          |
-| The Progress prototype                       | The way in from a phone; what the first screen holds; the words for sets left out; the range links; the chart and its smallest span at 320px                                                                                    |
-| The export's confirm step, in S2's prototype | That it is drawn as a page, with its state after the tap and Ask again                                                                                                                                                          |
-| G1b's 7(b) and chunk 9                       | The basis column's name and words; the new weight slots; whether the export's golden was re-recorded                                                                                                                            |
-| S2                                           | The calendar read's month; what it shows for today and for days before the start                                                                                                                                                |
-| PR 12, before it merges                      | Whether a signed-in request can still reach an older deployment, on the production host or at its own URL: is Skew Protection on, for how long, and can an old URL sign in. If either can, the PR says how that is closed first |
+| When this lands                          | Check                                                                                                                                                                                                                           |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F0 PR 8                                  | The list of movements and its search; **that a best carries its whole set, whether it fell short, and what was left out and why**; the kind of an added weight; that a weigh-in's name is a word, not a label                   |
+| F0 PR 10                                 | The ask's result words; the audit's two event names; that a request names its athlete; 24 hours or 48, in both places the spec says 24                                                                                          |
+| The signed-off prototype                 | It settles the way in, the first screen (the streak, movements, weigh-ins), the ranges, the words for sets left out and the chart's span. The chart at 320px is checked again when it is built                                  |
+| The export's confirm step, not drawn yet | That it is drawn as a page, with its state after the tap and Ask again                                                                                                                                                          |
+| G1b's 7(b) and chunk 9                   | The basis column's name and words; the new weight slots; whether the export's golden was re-recorded                                                                                                                            |
+| S2                                       | The calendar read's month; what it shows for today and for days before the start                                                                                                                                                |
+| PR 12, before it merges                  | Whether a signed-in request can still reach an older deployment, on the production host or at its own URL: is Skew Protection on, for how long, and can an old URL sign in. If either can, the PR says how that is closed first |
 
 ## Rollout
 
@@ -372,3 +370,22 @@ previous deployment; and a way to make a download fail on a preview. Round 3 rea
 Round 2's last fixes and the recorded answers. No blocking or should-fix finding. Nine small ones, all **accepted** and fixed in a line or so: the look before a release names the login and session; an older deployment's own URL;
 no rollback past PR 12; what the preview must run to answer its second and third questions; the purge's true bound; which reason wins in line 1; a test that no change over a range is shown; a stacked table keeps its roles;
 and the 24 or 48 hours on the list of what to check again. The author checked these.
+
+### Checked against the signed-off prototype and Delta 2, 2026-12-29
+
+One lens, correctness, read the plan against `feel-first.html` at `2f4cdddba`, the spec with Delta 2, and `main`. No P0, four P1, eight P2. All **hold** and are fixed.
+
+| #    | Finding                                                                                                          | Fix                                                           |
+| ---- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| P1-1 | ST15's test said Progress reads no streak; the prototype opens Progress with it, and the spec's route R reads it | Hidden only while hide counters is on                         |
+| P1-2 | Ranges of 3 months, 6 months and 1 year; the prototype has two                                                   | 3 months and 1 year                                           |
+| P1-3 | A range with two units had no chart; the prototype draws the last weigh-in's unit                                | One unit to a chart, and a count of the rest                  |
+| P1-4 | A tie on weight went to the earliest day, so 55 lb × 5 beat a later 55 lb × 8                                    | The most reps wins, then the earliest                         |
+| P2-1 | The movements' order                                                                                             | By name, as signed off; the earlier page had the newest first |
+| P2-2 | "S2's first scheduled run", which Delta 2 took away                                                              | Whichever slice first needs it                                |
+| P2-3 | The weigh-in table behind a tap                                                                                  | In view, five rows, with "From the one before"                |
+| P2-4 | Building waited for two weeks of use                                                                             | It waits for the prototype's yes, given                       |
+| P2-5 | The prototype's yes was taken to cover PR 12, whose page isn't drawn                                             | PR 12 waits for its own page, UX pass and yes                 |
+| P2-6 | Practices as replacements, and those taken off or put back, had no file                                          | Named, one file each                                          |
+| P2-7 | The report left out the targets as written                                                                       | Added                                                         |
+| P2-8 | The header cited Delta 1 only, and asked questions the prototype answers                                         | Both updated                                                  |
