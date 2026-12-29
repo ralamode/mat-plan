@@ -1,11 +1,12 @@
 diff --git a/packages/db/src/queries/program-assignments.ts b/packages/db/src/queries/program-assignments.ts
+index a687718c1..4a23d87de 100644
 --- a/packages/db/src/queries/program-assignments.ts
 +++ b/packages/db/src/queries/program-assignments.ts
-@@ -54,6 +54,6 @@
+@@ -62,6 +62,6 @@ export function assignmentDueOn(day: string) {
    const w = schema.programAssignmentWeekdays;
    return and(
      assignmentOnDay(day),
--    sql`exists (select 1 from ${w} where ${w.assignmentId} = ${a.id} and ${w.weekday} = ${localWeekday(day)} and ${w.deletedAt} is null)`,
-+    sql`exists (select 1 from ${w} where ${w.assignmentId} = ${a.id} and ${w.weekday} = ${localWeekday(day)})`,
+-    sql`exists (select 1 from ${w} where ${w.assignmentId} = ${a.id} and ${w.weekday} = ${localWeekday(day)} and ${w.deletedAt} is null and coalesce(${w.effectiveFrom}, ${a.activeFrom}) <= ${day} and (${w.effectiveTo} is null or ${w.effectiveTo} >= ${day}))`,
++    sql`exists (select 1 from ${w} where ${w.assignmentId} = ${a.id} and ${w.weekday} = ${localWeekday(day)} and coalesce(${w.effectiveFrom}, ${a.activeFrom}) <= ${day} and (${w.effectiveTo} is null or ${w.effectiveTo} >= ${day}))`,
    );
  }

@@ -42,6 +42,7 @@ import { openFolded } from '@/components/day/day-test-utils';
 import { WEIGH_IN_COPY } from '@/components/day/weigh-in-copy';
 
 import { editBodyweightAction, logBodyweightAction } from './actions';
+import { announceWeighIn } from './bodyweight-change';
 import { BodyweightSection } from './bodyweight-section';
 
 // COMPONENT TIER (RTL/jsdom). V1-24 PR 1a, and the prototype's row since 3b-bw (plan W1–W6). Every
@@ -88,8 +89,9 @@ const field = () => screen.getByLabelText(BODYWEIGHT_COPY.weightLabel) as HTMLIn
 // behind Tailwind (`border-[thin]`, `border-[calc(…)]`, `[padding-inline:4px]` were all missed by
 // one). Variants are dropped first, at the last `:` outside a `[…]` or `(…)`, so a typed value like
 // px-[length:4px] stays whole and the app's own variants (narrow:) need no stylesheet. A child or
-// placeholder variant (`*:px-2`, `placeholder:px-2`) is counted too: stricter, never looser. Core Tailwind's theme only: an app spacing token or
-// @utility in globals.css would compile to nothing here.
+// placeholder variant (`*:px-2`, `placeholder:px-2`) is counted too: stricter, never looser. It
+// compiles the app's own app/globals.css, its imports resolved as the build resolves them, so a
+// class built from an app token (`bg-brand`) or an app @utility counts as core Tailwind's do.
 const utility = (cls: string) => {
   let depth = 0;
   let start = 0;
@@ -100,31 +102,56 @@ const utility = (cls: string) => {
   }
   return cls.slice(start);
 };
-// The app's own tailwindcss (apps/web/node_modules), the version that builds its CSS.
-const TAILWIND_CSS = join(
-  dirname(fileURLToPath(import.meta.url)),
-  '../../../node_modules/tailwindcss/index.css',
-);
-const TAILWIND_SOURCE = readFileSync(TAILWIND_CSS, 'utf8');
-/** The properties a class's utility sets. A fresh compile per class: `build` accumulates. */
-const propertiesOf = async (cls: string) => {
-  const tailwind = await compile("@import 'tailwindcss';", {
-    base: dirname(TAILWIND_CSS),
-    loadStylesheet: async () => ({
-      path: TAILWIND_CSS,
-      base: dirname(TAILWIND_CSS),
-      content: TAILWIND_SOURCE,
-    }),
+const WEB = join(dirname(fileURLToPath(import.meta.url)), '../../..');
+const GLOBALS_CSS = join(WEB, 'app/globals.css');
+const GLOBALS_SOURCE = readFileSync(GLOBALS_CSS, 'utf8');
+/**
+ * A package stylesheet `@import` (`tailwindcss`, `tw-animate-css`, `shadcn/tailwind.css`), from the
+ * app's own node_modules (the versions that build its CSS), by the package's `exports` and its
+ * `style` condition, as the build's resolver reads them. Read from the file, since a package's
+ * `exports` may not list its package.json. A relative import resolves against its sheet.
+ */
+const stylesheetPath = (id: string, base: string) => {
+  if (id.startsWith('.')) return join(base, id);
+  const parts = id.split('/');
+  const name = id.startsWith('@') ? parts.slice(0, 2).join('/') : parts[0]!;
+  const manifest = JSON.parse(
+    readFileSync(join(WEB, 'node_modules', name, 'package.json'), 'utf8'),
+  );
+  const entry: string | { style: string } = manifest.exports[`.${id.slice(name.length)}`];
+  return join(WEB, 'node_modules', name, typeof entry === 'string' ? entry : entry.style);
+};
+/**
+ * The properties a class's utility sets, compiled with the app's globals.css (and `extra`, a test's
+ * planted rule after it). A fresh compile per class: `build` accumulates.
+ */
+const propertiesOf = async (cls: string, extra = '') => {
+  const tailwind = await compile(GLOBALS_SOURCE + extra, {
+    base: dirname(GLOBALS_CSS),
+    loadStylesheet: async (id, base) => {
+      const path = stylesheetPath(id, base);
+      return { path, base: dirname(path), content: readFileSync(path, 'utf8') };
+    },
   });
-  // Only the utilities layer: preflight above it sets padding on every element.
-  const utilities = tailwind.build([utility(cls)]).split('@layer utilities')[1] ?? '';
+  // Only the utilities layer's block: preflight and globals.css's base layer above it, and its
+  // unlayered rules after it, set padding and borders on elements no class names.
+  const css = tailwind.build([utility(cls)]);
+  const start = css.indexOf('@layer utilities {');
+  let end = start;
+  for (let depth = 0; start >= 0 && end < css.length; end++) {
+    if (css[end] === '{') depth++;
+    else if (css[end] === '}' && --depth === 0) break;
+  }
+  const utilities = start < 0 ? '' : css.slice(start, end);
   return [...utilities.matchAll(/^\s*([a-z-]+):/gm)].map((match) => match[1]);
 };
 const PADDING = /^padding/;
 const BORDER_WIDTH = /^border(-(top|right|bottom|left|inline|block)(-(start|end))?)?(-width)?$/;
-const setting = async (classes: string[], property: RegExp) => {
+const setting = async (classes: string[], property: RegExp, extra = '') => {
   const sets = await Promise.all(
-    classes.map(async (cls) => (await propertiesOf(cls)).some((name) => property.test(name))),
+    classes.map(async (cls) =>
+      (await propertiesOf(cls, extra)).some((name) => property.test(name)),
+    ),
   );
   return classes.filter((_, i) => sets[i]);
 };
@@ -190,6 +217,25 @@ describe('BodyweightSection — its states', () => {
     expect(wrapperClasses).toContain(`narrow:min-w-[calc(${widestChars}ch+1.5rem+2px)]`);
   });
 
+  it('at narrow: Change’s minimum width counts its field’s padding and border in the units they are set in', async () => {
+    // `single-value-amend.tsx`'s minimum is typed by hand: 5.875rem for the text, which only the
+    // e2e's widths can check, plus 26px for the field's padding and border. This ties the 26px to them:
+    // padding back in rem at narrow: (px-3 alone) would leave the minimum short at large text.
+    render(section({ logged: [weight(84.5)] }));
+    fireEvent.click(screen.getByRole('button', { expanded: false }));
+    fireEvent.click(screen.getByRole('button', { name: /^Change/ }));
+    const input = screen.getByLabelText(AMEND_COPY.valueLabel(DEFAULT_BODYWEIGHT_UNIT));
+    const inputClasses = input.className.split(' ');
+    expect(await setting(inputClasses, PADDING), '12px a side at narrow:').toEqual([
+      'px-3',
+      'narrow:px-[12px]',
+    ]);
+    expect(await setting(inputClasses, BORDER_WIDTH), '1px a side').toEqual(['border']);
+    expect(input.parentElement!.className.split(' ')).toContain(
+      `narrow:min-w-[min(100%,calc(5.875rem+${2 * 12 + 2 * 1}px))]`,
+    );
+  });
+
   it('the padding and border-width filter above sees what Tailwind compiles, variants dropped', async () => {
     // The case above is only as strict as its filter. One row per way it could go blind: a variant
     // left on (Tailwind alone does not know narrow:), a `:` inside brackets taken for a variant, the
@@ -228,6 +274,25 @@ describe('BodyweightSection — its states', () => {
     const all = [...padding, ...borderWidth, ...neither];
     expect(await setting(all, PADDING)).toEqual(padding);
     expect(await setting(all, BORDER_WIDTH)).toEqual(borderWidth);
+  });
+
+  it('the filter compiles the app’s own globals.css: an app token or @utility counts as core Tailwind’s do', async () => {
+    // The compile is the app's stylesheet, not core Tailwind alone: `bg-brand` exists only through
+    // globals.css's theme (--color-brand), and core Tailwind compiles it to nothing.
+    expect(await propertiesOf('bg-brand')).toContain('background-color');
+    // A spacing token and an @utility globals.css may add later, planted after it: each sets
+    // padding or a border width, so the narrow: minimum above would count it.
+    const planted = `
+      @theme { --spacing-gutter: 1rem; }
+      @utility field-edge { border-inline-width: 3px; }
+      @utility field-room { padding-inline: 0.5rem; }`;
+    const app = ['px-gutter', 'narrow:px-gutter', 'field-room', 'field-edge', 'border-brand'];
+    expect(await setting(app, PADDING, planted)).toEqual([
+      'px-gutter',
+      'narrow:px-gutter',
+      'field-room',
+    ]);
+    expect(await setting(app, BORDER_WIDTH, planted)).toEqual(['field-edge']);
   });
 
   it('the ✓ fills while a weight waits to be sent, and goes back to outline when emptied (3b-life-b B3)', () => {
@@ -282,7 +347,7 @@ describe('BodyweightSection — its states', () => {
     expect(screen.getByText(BODYWEIGHT_COPY.several(rows.map(shown)))).toBeTruthy();
   });
 
-  it('duplicates → one "ask the group’s admin" line, and NO Change control', () => {
+  it('duplicates → one "ask a group admin" line, and NO Change control', () => {
     for (const writable of [true, false]) {
       for (const rows of [
         [weight(84.5, 'a'), weight(84.5, 'b')], // the double submit
@@ -804,7 +869,7 @@ describe('BodyweightSection — the change since the weigh-in before (BETA1-G1 3
     expect(folded.textContent).not.toContain(WEIGH_IN_COPY.first);
   });
 
-  it('the ✓ announces the weight and the same line the logged row then shows (A-05)', async () => {
+  it('the ✓ announces the weight and the difference the logged row then shows, once and in words (A-05)', async () => {
     const { rerender } = render(section({ last: PRIOR }));
     fireEvent.change(field(), { target: { value: '70.9' } });
     await act(async () => {
@@ -813,7 +878,7 @@ describe('BodyweightSection — the change since the weigh-in before (BETA1-G1 3
     rerender(section({ logged: [weight(70.9)], prior: prior() }));
     const line = changeLine()!.textContent!;
     expect(line).toBe(WEIGH_IN_COPY.since('Tue', '+0.4 lb', WEIGH_IN_COPY.more('0.4 lb')));
-    expect(statusText()).toBe(WEIGH_IN_COPY.announce(WEIGH_IN_COPY.logged('70.9 lb'), [line]));
+    expect(statusText()).toBe('Bodyweight logged: 70.9 lb. Since Tuesday: 0.4 lb more');
   });
 
   it('typed in kg against an lb weigh-in, the ✓ says "another unit" too', async () => {
@@ -827,9 +892,55 @@ describe('BodyweightSection — the change since the weigh-in before (BETA1-G1 3
     });
     expect(statusText()).toBe(
       WEIGH_IN_COPY.announce(WEIGH_IN_COPY.logged('32 kg'), [
-        WEIGH_IN_COPY.sinceOther('Tue', '70.5 lb'),
+        WEIGH_IN_COPY.saidOther('Tuesday', '70.5 lb'),
       ]),
     );
+  });
+
+  describe('a Change', () => {
+    /** Change the logged 70.9 to `to`, and let the saved value arrive. */
+    const changeTo = async (to: number, before?: ReturnType<typeof prior>) => {
+      const { rerender } = render(section({ logged: [weight(70.9, 'entry-a')], prior: before }));
+      openFolded();
+      fireEvent.click(
+        screen.getByRole('button', {
+          name: changeLabel(BODYWEIGHT_COPY.changeSubject, shown(weight(70.9))),
+        }),
+      );
+      fireEvent.change(screen.getByLabelText(AMEND_COPY.valueLabel('lb')), {
+        target: { value: String(to) },
+      });
+      await act(async () => {
+        fireEvent.click(screen.getByRole('button', { name: BODYWEIGHT_COPY.saveLabel }));
+      });
+      rerender(section({ logged: [weight(to, 'entry-a')], prior: before }));
+    };
+
+    it('counts back from the logged day', async () => {
+      await changeTo(70.1, prior({ ...PRIOR, day: '2026-09-20' }));
+      expect(statusText()).toBe('Bodyweight changed to 70.1 lb. Since September 20: 0.4 lb less');
+    });
+
+    it('announces the new weight and its difference, as the ✓ does', async () => {
+      await changeTo(70.1, prior());
+      expect(statusText()).toBe('Bodyweight changed to 70.1 lb. Since Tuesday: 0.4 lb less');
+      expect(changeLine()?.textContent).toBe('Since Tue: \u22120.4 lb (0.4 lb less)');
+    });
+
+    it('against another unit, names the earlier weigh-in and subtracts nothing', async () => {
+      await changeTo(70.1, prior({ value: 32, unit: 'kg', day: PRIOR.day }));
+      expect(statusText()).toBe(
+        'Bodyweight changed to 70.1 lb. Weigh-in on Tuesday: 32 kg, another unit',
+      );
+    });
+
+    it('says only the new weight with none before, or when it was not read', async () => {
+      for (const before of [prior(null), undefined]) {
+        await changeTo(70.1, before);
+        expect(statusText()).toBe(BODYWEIGHT_COPY.announcedChanged('70.1 lb'));
+        cleanup();
+      }
+    });
   });
 
   it('a stored ✓ on text the field cannot read says only "Bodyweight logged", no number or line', async () => {
@@ -903,11 +1014,14 @@ describe('BodyweightSection — Change, Save and Clear (plan W5, W6)', () => {
     // visible above the editor.
     const buttons = screen.getAllByRole('button').map((b) => b.getAttribute('aria-label'));
     expect(buttons).toEqual([SAVE, CANCEL]);
-    expect(input.parentElement!.contains(screen.getByRole('button', { name: CANCEL }))).toBe(true);
+    // The line holds the pair (the field and its unit) and the ✓ ✕, so it is the field's grandparent.
+    expect(
+      input.parentElement!.parentElement!.contains(screen.getByRole('button', { name: CANCEL })),
+    ).toBe(true);
     expect(screen.getByText(shown(W), { exact: false })).toBeTruthy();
   });
 
-  it('the hint is always there, and the ✓ is named Clear while the field is empty', () => {
+  it('the hint is there on opening, and the ✓ is named Clear while the field is empty', () => {
     render(section({ logged: [W] }));
     open();
     const hint = screen.getByText(BODYWEIGHT_COPY.clearHint);
@@ -1229,6 +1343,26 @@ describe('BodyweightSection — the far weigh-in note on Change (BETA1-G1 3a L2-
     expect(fix!.getAttribute('type')).toBe('button');
   });
 
+  it('takes the place of the clear hint while it stands, and gives it back', async () => {
+    render(changed());
+    open();
+    const hint = () => screen.queryByText(BODYWEIGHT_COPY.clearHint);
+    const describedIds = () => amendInput()!.getAttribute('aria-describedby')!.split(' ');
+    const hintId = hint()!.id;
+    await tick(FAR.typed);
+    expect(note()).not.toBeNull();
+    expect(hint()).toBeNull();
+    expect(describedIds()).not.toContain(hintId);
+    // Fix ends the question; so does emptying the field, before a blank ✓ could clear.
+    fireEvent.click(fixButton());
+    expect(describedIds()).toContain(hint()!.id);
+    now += SURE_GRACE_MS;
+    await tick(FAR.typed);
+    expect(hint()).toBeNull();
+    fireEvent.change(amendInput()!, { target: { value: '' } });
+    expect(hint()).not.toBeNull();
+  });
+
   it('never suggests the other unit: Change has no unit picker to switch', async () => {
     render(changed());
     open();
@@ -1281,7 +1415,9 @@ describe('BodyweightSection — the far weigh-in note on Change (BETA1-G1 3a L2-
     rerender(changed(after));
     expect(note()).toBeNull();
     expect(amendInput()).toBeNull();
-    expect(statusText()).toBe(BODYWEIGHT_COPY.announcedChanged(shown(after)));
+    expect(statusText()).toBe(
+      announceWeighIn(BODYWEIGHT_COPY.announcedChanged(shown(after)), after, PRIOR, DAY),
+    );
     expect(document.activeElement).toBe(changeButton(after));
   });
 
@@ -1367,6 +1503,8 @@ describe('BodyweightSection — the far weigh-in note on Change (BETA1-G1 3a L2-
     // The editor's own rule: a save of the stored value closes at once.
     expect(amendInput()).toBeNull();
     expect(document.activeElement).toBe(changeButton(stored));
+    // Nothing changed, so there is no difference to announce, though there is a weigh-in before.
+    expect(statusText()).toBe(BODYWEIGHT_COPY.announcedChanged(shown(stored)));
   });
 
   it('Escape from the note cancels to Change, and a reopen does not bring it back', async () => {
@@ -1537,15 +1675,15 @@ describe('BodyweightSection — one weight folds to one line (FAM-1 12c-iii)', (
 describe('BODYWEIGHT_COPY.duplicates — its wording per case', () => {
   it('the same value repeated: "twice"/"N times", the extra(s) can’t be removed in the app yet', () => {
     expect(BODYWEIGHT_COPY.duplicates(['84.5 lb', '84.5 lb'])).toBe(
-      'Logged twice — the extra can’t be removed in the app yet; ask the group’s admin, or write to us (Group settings → Help).',
+      'Logged twice — the extra can’t be removed in the app yet; ask a group admin, or write to us (Group settings → Help).',
     );
     expect(BODYWEIGHT_COPY.duplicates(['84.5 lb', '84.5 lb', '84.5 lb'])).toBe(
-      'Logged 3 times — the extras can’t be removed in the app yet; ask the group’s admin, or write to us (Group settings → Help).',
+      'Logged 3 times — the extras can’t be removed in the app yet; ask a group admin, or write to us (Group settings → Help).',
     );
   });
   it('different values: asks which is right, never "remove the extra"', () => {
     const differ =
-      'The weights differ — ask the group’s admin which is right, or write to us (Group settings → Help); it can’t be fixed in the app yet.';
+      'The weights differ — ask a group admin which is right, or write to us (Group settings → Help); it can’t be fixed in the app yet.';
     expect(BODYWEIGHT_COPY.duplicates(['84.5 lb', '845 lb'])).toBe(differ);
     expect(BODYWEIGHT_COPY.duplicates(['84.5 lb', '84.5 lb', '845 lb'])).toBe(differ);
   });

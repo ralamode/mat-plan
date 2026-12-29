@@ -153,6 +153,9 @@ export type RenameAthleteInput = z.infer<typeof renameAthleteSchema>;
  * `HouseholdScope`). A second schema would imply the two bodies could diverge, which is precisely the
  * drift a shared contract exists to prevent.
  *
+ * **Restore alone may also send the weights kept** (chunk 9 plan R20): `restoreAthleteSchema`
+ * (`./program/writes`) extends this one, so the shared body still has one definition.
+ *
  * ⚠️ No `.strict()`, for the reason `renameAthleteSchema` gives: `FormData` arrives with React's own
  * fields on it.
  */

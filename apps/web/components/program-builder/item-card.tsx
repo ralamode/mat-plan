@@ -13,9 +13,10 @@ import {
 } from '@mat-plan/shared';
 
 import { Link2, Unlink2 } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { Button } from '@/components/ui/button';
-import { FOCUS_TARGET_CLASS, NAME_WRAP_CLASS } from '@/lib/constants';
+import { FOCUS_TARGET_CLASS, NAME_WRAP_CLASS, WRAP_BUTTON_CLASS } from '@/lib/constants';
 import { cn } from '@/lib/utils';
 
 import {
@@ -43,6 +44,7 @@ import {
 } from './editor-draft';
 import { FieldLabel } from '@/components/ui/field-label';
 import { FIELD_CLASS, NameField } from '@/components/ui/name-field';
+import { holdRepeat } from '@/components/weights-check/sure-grace';
 
 /** A card's controls the screen refocuses after a move or a remove. */
 export type CardControl = MoveDirection | 'remove' | 'link';
@@ -79,7 +81,8 @@ const unitOptions = (units: readonly Unit[]) =>
  *
  * - **The fields sit two to a row on a phone.** At 360px a card's content box is about 300px: four
  *   fields in one row leave 43px of text, so a weight and its unit select don't fit (guide
- *   invariant 14). From `sm` they sit in one row, as the prototype's.
+ *   invariant 14). From `sm` they sit in one row, as the prototype's. Below a 16rem grid, which only
+ *   enlarged text or page zoom reaches, they sit one to a row, so a weight and its unit show whole.
  * - The item's fields are one group named by its heading, so five "Instructions" fields are told
  *   apart.
  * - The ends are `aria-disabled`, never `disabled`, so focus stays on the button (the routine
@@ -102,6 +105,8 @@ export function ItemCard({
   onLink,
   restLetter,
   onRest,
+  weightNotes = null,
+  weightNoteTextIds = [],
 }: {
   card: EditorCard;
   /** The superset letter (A1), or `null`. */
@@ -126,6 +131,12 @@ export function ItemCard({
   /** The superset's letter when this card is its last, where the group's rest is edited. */
   restLetter: string | null;
   onRest: (value: string) => void;
+  /**
+   * The notes about a weight the save asked about (chunk 9 plan P8, `far-weight-note.tsx`), shown
+   * where the card's refusals are, and their text's ids, which describe the weight field.
+   */
+  weightNotes?: ReactNode;
+  weightNoteTextIds?: readonly string[];
 }) {
   const { item } = card;
   const id = item.prescriptionClientId;
@@ -140,6 +151,7 @@ export function ItemCard({
     [
       errorOf(field) ? errorId(field) : null,
       card.dropped && (field === 'value' || field === 'unit') ? droppedId : null,
+      ...(field === 'value' ? weightNoteTextIds : []),
     ]
       .filter(Boolean)
       .join(' ') || undefined;
@@ -171,10 +183,23 @@ export function ItemCard({
     </div>
   );
 
-  const shownErrors = (['sets', 'reps', 'value', 'unit'] as const).flatMap((field) => {
+  /**
+   * A number field's refusal, in the grid straight after its field. With two or four to a row it
+   * spans the row and comes after every field (`order`), as the dropped line before it; one to a
+   * row, it sits under its own field, which can be a screen away from the grid's end at 200% text.
+   * Text only, never focusable, so moving it leaves the Tab order as it was.
+   */
+  const refusal = (field: 'sets' | 'reps' | 'value' | 'unit') => {
     const error = errorOf(field);
-    return error ? [{ field, message: error.message }] : [];
-  });
+    return error ? (
+      <p
+        id={errorId(field)}
+        className="text-destructive col-span-full order-2 text-sm @max-3xs:order-none"
+      >
+        {error.message}
+      </p>
+    ) : null;
+  };
 
   return (
     <li
@@ -182,7 +207,7 @@ export function ItemCard({
         'flex flex-col gap-3 rounded-lg border p-3',
         // The 4px rule takes 3px more than a plain border: the padding gives them back, so the
         // fields do not shift sideways on a link.
-        label && 'border-l-primary border-l-4 pl-[9px]',
+        label && 'border-l-primary border-l-4 pl-[calc(0.75rem-3px)]',
       )}
     >
       <div className="flex flex-wrap items-baseline gap-x-2">
@@ -207,11 +232,14 @@ export function ItemCard({
 
       <div role="group" aria-labelledby={headingId} className="flex flex-col gap-3">
         {fields.sets || fields.reps || quantity ? (
-          <div className="flex flex-col gap-2">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="@container flex flex-col gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 @max-3xs:grid-cols-1">
               {fields.sets ? numberField('sets', card.sets, EDITOR_COPY.sets, false) : null}
+              {refusal('sets')}
               {fields.reps ? numberField('reps', card.reps, EDITOR_COPY.reps, true) : null}
+              {refusal('reps')}
               {quantity ? numberField('value', card.value, quantity, true) : null}
+              {refusal('value')}
               {groups.length ? (
                 <div className="flex min-w-0 flex-col gap-1">
                   <FieldLabel htmlFor={unitFieldId(id)}>{EDITOR_COPY.unit}</FieldLabel>
@@ -241,17 +269,21 @@ export function ItemCard({
                   </select>
                 </div>
               ) : null}
+              {refusal('unit')}
+              {/* Before the refusals with two or four to a row; one to a row, after Unit, the last
+              field it is about. */}
+              {card.dropped && quantity ? (
+                <p
+                  id={droppedId}
+                  className="text-muted-foreground col-span-full order-1 text-sm @max-3xs:order-none"
+                >
+                  {droppedText(card.dropped, TRACKING_TYPE_FIELDS[card.item.trackingType].unit)}
+                </p>
+              ) : null}
             </div>
-            {card.dropped && quantity ? (
-              <p id={droppedId} className="text-muted-foreground text-sm">
-                {droppedText(card.dropped, TRACKING_TYPE_FIELDS[card.item.trackingType].unit)}
-              </p>
-            ) : null}
-            {shownErrors.map(({ field, message }) => (
-              <p key={field} id={errorId(field)} className="text-destructive text-sm">
-                {message}
-              </p>
-            ))}
+            {/* After the grid at every width: under Weight, at 200% text a note would split the
+            weight from its unit, and the note rests at its own top anyway (`focusNote`). */}
+            {weightNotes}
           </div>
         ) : (
           <p className="text-muted-foreground text-sm">{EDITOR_COPY.checkHint}</p>
@@ -295,9 +327,7 @@ export function ItemCard({
           aria-label={removeLabel(item.itemName)}
           // A held Enter repeats the click on the next card's Remove, which takes focus. Other
           // held keys (Tab, arrows) pass.
-          onKeyDown={(event) => {
-            if (event.repeat && event.key === 'Enter') event.preventDefault();
-          }}
+          onKeyDown={holdRepeat}
           onClick={(event) => onRemove(event.timeStamp)}
         >
           {EDITOR_COPY.remove}
@@ -314,11 +344,9 @@ export function ItemCard({
                 ref={(node) => controlRef('link', node)}
                 type="button"
                 variant="ghost"
-                className="min-w-11"
+                className={`max-w-full min-w-11 text-left ${WRAP_BUTTON_CLASS}`}
                 aria-label={linkLabel(linkText(link), item.itemName, link.next)}
-                onKeyDown={(event) => {
-                  if (event.repeat && event.key === 'Enter') event.preventDefault();
-                }}
+                onKeyDown={holdRepeat}
                 onClick={(event) => onLink(event.timeStamp)}
               >
                 {link.linked ? <Unlink2 aria-hidden /> : <Link2 aria-hidden />}

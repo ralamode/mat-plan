@@ -48,11 +48,11 @@ export type WeighInReference = {
    * in the unit typed, as the prototype's `inUnit` does.
    */
   inUnit: Record<BodyweightUnit, number>;
-  /** Its day as the note says it, `noteWhen`'s: "Tuesday", or "Nov 3" from a week back. */
+  /** Its day as the note says it, `noteWhen`'s: "Tuesday’s", "Nov 3’s" or "the Nov 3, 2025". */
   when: string;
   /**
-   * Its day (`YYYY-MM-DD`), which the ✓'s announcement measures the change line from (L2-1,
-   * `weighInChange`), the same weigh-in the logged row then shows it against.
+   * Its day (`YYYY-MM-DD`), which the announcement of a ✓ or a Change names (L2-1,
+   * `announceWeighIn`), the same weigh-in the logged row then shows it against.
    */
   day: string;
 };

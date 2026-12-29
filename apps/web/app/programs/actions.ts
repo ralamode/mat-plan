@@ -17,11 +17,13 @@ import {
   weekExceedsDaySlots,
   weekRepeatsAWorkout,
 } from '@mat-plan/shared';
+import { copyStarterSchema } from '@mat-plan/shared/program/writes';
 
 import { enterMutation } from '@/app/p/mutation-entry';
 import { getActiveLocalDay } from '@/lib/active-timezone';
 import { refreshAssignment, refreshPrograms } from '@/lib/dal/program/revalidate';
 import {
+  copyHouseholdStarter,
   copyHouseholdWorkout,
   createHouseholdProgram,
   newHouseholdItem,
@@ -52,6 +54,9 @@ import {
  *    client by accident.
  *
  * Since 7b-i the program pages import `PROGRAM_ACTIONS`, so every action id is served.
+ *
+ * `copyStarterAction` (chunk 2w 2w10) is the one action here no page passes yet: the starter screen
+ * is pending until 2w11, which wires it into `PROGRAM_ACTIONS` and `dayActions`.
  */
 
 const INVALID = { ok: false, reason: PROGRAM_REFUSAL.invalid } as const;
@@ -201,7 +206,13 @@ export async function putOnAction(draft: unknown): Promise<ProgramAnswer<'putOn'
       if (!parsed.success) return INVALID;
       if (parsed.data.weekdays.length !== WEEKDAYS.length) return INVALID;
       const result = await putOnHouseholdProgram(parsed.data, await getActiveLocalDay());
-      if (!result.ok) return { ok: false, reason: result.reason };
+      if (!result.ok) {
+        // Nobody was put on, and the weights to look at come with the word (chunk 9 plan R20).
+        if (result.reason === CHECK_WEIGHTS) {
+          return { ok: false, reason: result.reason, weights: result.weights };
+        }
+        return { ok: false, reason: result.reason };
+      }
       refreshAssignment(parsed.data.profilePublicIds);
       return { ok: true };
     },
@@ -225,6 +236,27 @@ export async function takeOffAction(input: unknown): Promise<ProgramAnswer<'take
       if (!result.ok) return { ok: false, reason: result.reason };
       refreshAssignment([parsed.data.profilePublicId]);
       return { ok: true, lastDay: result.lastDay };
+    },
+  );
+}
+
+/**
+ * "Make an editable copy" of the starter (spec K11, O2; chunk 2w 2w10). **Not wired**: no page
+ * passes it until 2w11. A second copy, from any tap, answers the household's copy with `existed:
+ * true`, which is a success (K11), so the pages are revalidated on every success.
+ */
+export async function copyStarterAction(input: unknown): Promise<ProgramAnswer<'copyStarter'>> {
+  return await Sentry.withServerActionInstrumentation(
+    'copyStarterAction',
+    async (): Promise<ProgramAnswer<'copyStarter'>> => {
+      const entry = await enterMutation(TRANSPORT_REFUSALS);
+      if (!entry.ok) return entry;
+      const parsed = copyStarterSchema.safeParse(input);
+      if (!parsed.success) return INVALID;
+      const result = await copyHouseholdStarter(parsed.data);
+      if (!result.ok) return { ok: false, reason: result.reason };
+      refreshPrograms();
+      return { ok: true, programPublicId: result.programPublicId, existed: result.existed };
     },
   );
 }

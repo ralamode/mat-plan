@@ -6,13 +6,16 @@ import {
   formatDayLong,
   lastDayText,
   isIanaTimeZone,
+  keptDaySaid,
   localDayIso,
   localMinutesSinceMidnight,
   localWeekStartIso,
   minutesToClock,
   onDaySaid,
   onDayText,
+  pastDayShort,
   type SaidDay,
+  unbrokenPastDay,
   weekdayName,
 } from './date';
 
@@ -196,6 +199,7 @@ describe('onDayText', () => {
     expect(onDayText('2026-11-14', '2026-11-14')).toBe('today');
     // 2026-11-10 is a Tuesday; the runtime's zone never enters (UTC-anchored).
     expect(onDayText('2026-11-10', '2026-11-14')).toBe('on Tue, Nov 10');
+    expect(onDayText('2025-11-09', '2026-11-14')).toBe('on Sun, Nov 9, 2025');
   });
 });
 
@@ -205,11 +209,19 @@ describe('daySaid and onDaySaid', () => {
   it.each([
     ['today', '2026-12-31', 'today', 'today'],
     ['tomorrow', '2027-01-01', 'tomorrow', 'tomorrow'],
-    ['yesterday', '2026-12-30', 'Wed, Dec 30', 'on Wed, Dec 30'],
+    ['yesterday', '2026-12-30', 'yesterday', 'yesterday'],
+    ['two days back', '2026-12-29', 'Tue, Dec 29', 'on Tue, Dec 29'],
     ['two days ahead', '2027-01-02', 'Sat, Jan 2', 'on Sat, Jan 2'],
   ])('%s: "on" goes before a date only', (_when, day, said, onSaid) => {
     expect(daySaid(day, today)).toBe(said);
     expect(onDaySaid(daySaid(day, today))).toBe(onSaid);
+  });
+
+  it('keptDaySaid: "set for" today or later, "on" a day that has passed', () => {
+    expect(keptDaySaid(today, today)).toBe('set for today');
+    expect(keptDaySaid('2027-01-02', today)).toBe('set for Sat, Jan 2');
+    expect(keptDaySaid('2026-12-30', today)).toBe('on yesterday');
+    expect(keptDaySaid('2026-12-29', today)).toBe('on Tue, Dec 29');
   });
 
   // `tsc` checks this one: "Today" or a plain string is refused, not turned into "on Today".
@@ -222,10 +234,22 @@ describe('daySaid and onDaySaid', () => {
   });
 
   // `daySaid` asserts the type for a date, so its shape is pinned here for every weekday.
-  it.each([1, 2, 3, 4, 5, 6, 7])('a date %i days back has the shape SaidDay names', (back) => {
+  it.each([2, 3, 4, 5, 6, 7, 8])('a date %i days back has the shape SaidDay names', (back) => {
     expect(daySaid(addDays(today, -back), today)).toMatch(
       /^(Sun|Mon|Tue|Wed|Thu|Fri|Sat), \S+ \d+$/,
     );
+  });
+});
+
+describe('pastDayShort and unbrokenPastDay', () => {
+  it('say the year from 300 days back, counted in days', () => {
+    const day = '2026-01-02';
+    expect(pastDayShort(day, addDays(day, 299))).toBe('Fri, Jan 2');
+    expect(pastDayShort(day, addDays(day, 300))).toBe('Fri, Jan 2, 2026');
+    // Another calendar year, but days ago: no year. A day to come never carries one.
+    expect(pastDayShort('2025-12-28', '2026-01-04')).toBe('Sun, Dec 28');
+    expect(pastDayShort('2027-01-02', day)).toBe('Sat, Jan 2');
+    expect(unbrokenPastDay(day, addDays(day, 300))).toBe('Fri,\u00a0Jan\u00a02, 2026');
   });
 });
 

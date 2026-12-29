@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/program/household-items.ts b/packages/db/src/writers/program/household-items.ts
+index 77bdd9430..2582df0e2 100644
+--- a/packages/db/src/writers/program/household-items.ts
++++ b/packages/db/src/writers/program/household-items.ts
+@@ -71,7 +71,6 @@ export async function itemAlreadyNamed(
+     .where(
+       and(
+         eq(schema.movements.slug, movementSlug(name)),
+-        movementIsAvailableTo(scope),
+         ne(schema.movements.publicId, exceptPublicId),
+       ),
+     )
