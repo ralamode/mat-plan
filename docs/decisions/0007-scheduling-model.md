@@ -1,7 +1,7 @@
 # ADR 0007 — The scheduling model
 
-**Status:** **Accepted** with Amendments 1 and 2, signed by the maintainer by merging PR #402 (2026-11-14); **Amendment 3** proposed by the FAM-1 plan (d2) and signed by merging it; **Amendment 4** signed by the maintainer on 2026-11-16; **Amendment 5** decided by the maintainer on 2026-11-18; **Amendment 6** proposed by BETA1-G1 chunk 0 and signed by the maintainer by merging PR #866 (2026-12-01); **Amendment 7** proposed by BETA1-G2 chunk F0 and signed by the maintainer by merging PR #1206 (2026-12-24); **Amendment 8** proposed by the BETA1-G2 spec's Delta 2 in PR #1265, signed by the maintainer's merge of it ·
-**Date:** 2026-10-07, amended 2026-11-13, 2026-11-14, 2026-11-15, 2026-11-16, 2026-11-18, 2026-11-30, 2026-12-23 and 2026-12-24 · **Scope:** Beta 0's last milestone (FAM-1) and later ·
+**Status:** **Accepted** with Amendments 1 and 2, signed by the maintainer by merging PR #402 (2026-11-14); **Amendment 3** proposed by the FAM-1 plan (d2) and signed by merging it; **Amendment 4** signed by the maintainer on 2026-11-16; **Amendment 5** decided by the maintainer on 2026-11-18; **Amendment 6** proposed by BETA1-G1 chunk 0 and signed by the maintainer by merging PR #866 (2026-12-01); **Amendment 7** proposed by BETA1-G2 chunk F0 and signed by the maintainer by merging PR #1206 (2026-12-24); **Amendment 8** proposed by the BETA1-G2 spec's Delta 2 and signed by the maintainer by merging PR #1265 (2026-12-29); **Amendment 9** proposed by that spec's Delta 3, signed by the maintainer's merge of it ·
+**Date:** 2026-10-07, amended 2026-11-13, 2026-11-14, 2026-11-15, 2026-11-16, 2026-11-18, 2026-11-30, 2026-12-23, 2026-12-24 and 2026-12-29 · **Scope:** Beta 0's last milestone (FAM-1) and later ·
 **Continues:** [ADR 0005](./0005-programming-model.md), whose "What this does not settle" is this
 document's charter · **Relates:** [ADR 0002](./0002-calisthenics-ramp-targets.md) (the one
 materialized-plan table this repo already has)
@@ -379,6 +379,7 @@ days do.
   `effective_to >= effective_from`.
 - **Change days applies from today,** unless a set of that program is already logged today for that
   athlete, when it applies from tomorrow. That day is the change's effective day.
+  ⚠️ _Amendment 9 (point 1): another workout picked for today does the same._
 - **Adding a weekday opens a new row from the effective day.** It never revives a closed or
   soft-deleted row, so the change that closed a row keeps its stamp on it (point 7).
 - **Dropping a weekday closes its row on the day before the effective day.** A row that has not
@@ -626,6 +627,7 @@ that decision kept.
   old week is not asked for twice; if that slot was removed, the next surviving one in the old order. A
   today with anything logged keeps its slot: the same write first anchors today on the slot it had. A
   removed slot keeps its row while an anchor names it.
+  ⚠️ _Amendment 9 (point 1): another workout picked for today keeps it too._
 - **An empty list schedules nothing,** and saving one is refused as `invalid`.
 - **Two slots with the same workout, or two assignments, are two occurrences.** Amendment 6's
   occurrence key is unchanged. After a list or weekday edit, a pending move whose first due day no
@@ -823,7 +825,7 @@ when nothing counting is due": logged on its own, a practice still earns only wh
 item 5). Choosing one stays today or yesterday. Taking it off is allowed until the day is official, even once its sets
 are confirmed; its confirmed work stays as activity, and the original is owed again. Putting the same one back, on the
 day the original still sits on and with nothing ticked on the original since, is a new record that names the ended
-one, and is allowed until the day is official. So:
+one, and is allowed until the day is official. ⚠️ _Amendment 9 (point 2) adds a condition._ So:
 
 - **"`settled` is the excusals' word only" is withdrawn.** Taking off and putting back answer it once the day is
   official.
@@ -853,13 +855,36 @@ or a practice (point 4). "Excused days: … neutral" becomes the outcome `excuse
 streak.
 
 **What this amendment does not decide:** where the pick between two versions is kept, and whether it can change before
-a set is logged (owed to a write-spec before F0's programs shapes); the lock order between an edit and a first ✓ (F0);
+a set is logged (⚠️ _Amendment 9, point 3, says when_); the lock order between an edit and a first ✓ (F0);
 the action and refusal names (F0's shape PRs). Delta 2's items 12 and 13, a switched-off workout and its replacement
 earning nothing and an empty save asking first, change no outcome this record decides.
 
 **Signature.**
 
-_Proposed by PR #1265; signed by the maintainer by merging it._
+_Signed: the maintainer, 2026-12-29 (by merging PR #1265)._
+
+### Amendment 9 (2026-12-29): what the sign-off settled
+
+Proposed by the [G2 spec's Delta 3](../specs/beta-1-g2-three-to-five-groups.md#delta-3-2026-12-29-what-the-prototypes-sign-off-settled),
+which records the maintainer's answers of 2026-12-27 and the prototype they signed off on 2026-12-29. It says nothing
+the spec does not (PG3, PG16 and PG22 to PG25), and nothing is stored by it. **Where it and an earlier amendment
+disagree, this one wins.**
+
+**1. Another workout, or a practice, picked for today keeps today as it is** (Amendment 6, point 1; Amendment 7,
+point 1). Both let a change of days, order or mode reach today until a set is logged. A live replacement picked for
+today now holds it as a logged set does, and the change applies from tomorrow for that athlete. Otherwise the replacement would stand in for a
+workout that is no longer due. One that was taken off doesn't hold it, even with sets in it.
+
+**2. Putting a replacement back needs something still logged in it** (Amendment 8, point 5). With nothing logged, the
+person picks it again, today or yesterday. After one is taken off, its unlogged sets take no ✓ and no forgotten set,
+unless that workout is due that day in its own right.
+
+**3. The pick between two versions of a workout can change** (Amendment 8, point 7, and what it left open): today or
+yesterday, until a set of the picked version is logged. Where the pick is kept is F0's programs shapes' to say.
+
+**Signature.**
+
+_Proposed by the pull request that adds Delta 3; signed by the maintainer by merging it._
 
 ### Signature
 
@@ -869,7 +894,7 @@ may now be planned and built against them.
 **Amendment 4 was signed by the maintainer on 2026-11-16**, having read its three points as written
 above.
 
-**Amendments 6, 7 and 8 each carry their own signature line,** at their end.
+**Amendments 6 to 9 each carry their own signature line,** at their end.
 
 > **This is the second draft.** The first decided the same five questions and then **authorized five
 > new tables and a `DROP COLUMN` on live data** on the strength of them. A five-lens panel found that
