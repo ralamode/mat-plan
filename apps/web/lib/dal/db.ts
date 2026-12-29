@@ -19,9 +19,38 @@ const globalForDb = globalThis as unknown as {
   __mpDb?: Database;
 };
 
+/**
+ * Handles a connection that drops. pg emits 'error' on its client, and an 'error' nobody listens to
+ * is an uncaught exception; `attachDatabasePool` adds no listener.
+ *
+ * pg-pool passes on an idle client's error and drops the client itself. For a client in use it does
+ * neither, and drizzle awaits BEGIN before the `try` whose `finally` releases, so a drop at BEGIN
+ * would keep one of the pool's DB_POOL_MAX places for good. So a client in use is released here, and
+ * its `release` becomes a no-op, because pg-pool throws when the holder releases it again. The
+ * holder's query rejects as usual.
+ *
+ * Fixed lines only, never the error: pg-pool hangs the client, with its connection details, on it.
+ */
+function handleDroppedConnections(pool: ReturnType<typeof createDbPool>) {
+  const inUse = new WeakSet<object>();
+  pool.on('acquire', (client) => inUse.add(client));
+  pool.on('release', (_error, client) => inUse.delete(client));
+  pool.on('error', () => console.warn('[dal/db] an idle database connection dropped'));
+  pool.on('connect', (client) =>
+    client.on('error', () => {
+      if (!inUse.has(client)) return;
+      console.warn('[dal/db] a database connection in use dropped');
+      const release = client.release;
+      client.release = () => undefined;
+      release(true);
+    }),
+  );
+}
+
 const pool = globalForDb.__mpPool ?? createDbPool(env.DATABASE_URL);
 if (!globalForDb.__mpPool) {
   globalForDb.__mpPool = pool;
+  handleDroppedConnections(pool);
   try {
     // Registers a pool 'release' listener so Vercel Fluid drains idle connections
     // on suspend. Off Vercel it's a safe no-op (guarded on VERCEL_URL internally),
