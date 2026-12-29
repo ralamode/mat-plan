@@ -4,8 +4,9 @@ import { newId, ROW_REFUSAL, type DayExtra, type ExtraResult } from '@mat-plan/s
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 
 import { isNowhere } from '@/lib/a11y/focus-handoff';
+import { ANNOUNCE_AFTER_FOCUS_MS } from '@/lib/constants';
 
-import { EXTRA_COPY, extraRefusalCopy, type RefusalCopy } from './day-copy';
+import { EXTRA_COPY, extraNotDone, type RefusalCopy } from './day-copy';
 import { useDay } from './day-context';
 import { extraText } from './extra-values';
 
@@ -19,6 +20,8 @@ export const EXTRAS_UNDO_ATTR = 'data-extras-undo';
  *
  * - **Remove** keeps focus on its button for the round trip (`aria-disabled`, never `disabled`),
  *   then hands it to Undo, the list's last `<li>`.
+ * - **One write at a time**: while a Remove or an Undo saves, every Remove waits, and an earlier
+ *   Undo is off the screen, so a tap meant for this Remove's Undo cannot spend the last one's.
  * - **Undo** is offered for the last extra removed, until the next extras write on the day (an Add
  *   or another Remove) or the page is left: `DayBody` is keyed by athlete and day, so this state goes
  *   with it. It restores through `restoreExtra` with one `clientId`, which a retry resends.
@@ -30,7 +33,10 @@ export const EXTRAS_UNDO_ATTR = 'data-extras-undo';
 type Gone = { extra: DayExtra; clientId: string; dead: boolean };
 
 /** Where focus goes next, once the target is on screen (the focus table). */
-type ExtrasFocus = { to: 'extra'; id: string } | { to: 'undo' } | { to: 'heading' };
+type ExtrasFocus = ({ to: 'extra'; id: string } | { to: 'undo' } | { to: 'heading' }) & {
+  /** Said once focus has landed: a sentence in the same tick is often dropped (`lib/constants`). */
+  say?: string;
+};
 
 /** A refusal shown in place: under the card (`at` its entry) or on the Undo line. */
 type Failure = { at: string; copy: RefusalCopy };
@@ -40,15 +46,18 @@ export const UNDO_AT = 'undo';
 
 /**
  * What the section lists is the plan's `extras`, as it is: each write's action re-reads the day in
- * its own answer, as the row writes do, and `reload` asks again. Nothing is hidden or added here
+ * its own answer, as the row writes do. A success never also calls `reload`: that would read the day
+ * twice, and a refresh that fails becomes a full page load. Nothing is hidden or added here
  * ahead of a read, so the list never says what the database does not.
  */
 export function useExtras(section: RefObject<HTMLElement | null>) {
-  const { actions, announce, reload, closeDay, profilePublicId, day } = useDay();
+  const { actions, announce, reload, closeDay, pinDay, profilePublicId, day } = useDay();
   const [gone, setGone] = useState<Gone | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [failure, setFailure] = useState<Failure | null>(null);
+  /** Why Add has gone, once midnight took it: the line the section shows in its place. */
+  const [late, setLate] = useState<string | null>(null);
   // Set by an event; each commit after it looks for the target (a new extra waits for its read).
   const focus = useRef<ExtrasFocus | null>(null);
 
@@ -65,15 +74,20 @@ export function useExtras(section: RefObject<HTMLElement | null>) {
     if (!target) return;
     focus.current = null;
     const active = document.activeElement;
-    if (!isNowhere(active, null) && !root.contains(active)) return;
+    const { say } = want;
+    if (!isNowhere(active, null) && !root.contains(active)) {
+      if (say) announce(say);
+      return;
+    }
     target.focus();
+    if (say) setTimeout(() => announce(say), ANNOUNCE_AFTER_FOCUS_MS);
   });
 
   /** Remove one extra (L11). Refusals show under its card; `closed_day` closes the day. */
   const remove = useCallback(
     async (extra: DayExtra) => {
       const write = actions.removeExtra;
-      if (!write || removing !== null) return;
+      if (!write || removing !== null || undoing) return;
       setRemoving(extra.entryPublicId);
       setFailure(null);
       const result = await settle(
@@ -87,16 +101,15 @@ export function useExtras(section: RefObject<HTMLElement | null>) {
           announce(EXTRA_COPY.removed(extra.name));
           focus.current = { to: 'heading' };
         }
-        reload();
         return;
       }
       if (result.reason === ROW_REFUSAL.closed_day) return closeDay();
-      const copy = extraRefusalCopy(result.reason, extra.name);
+      const copy = extraNotDone('remove', extra.name, result);
       setFailure({ at: extra.entryPublicId, copy });
       // Focus stays on Remove, so its new description is not read: the sentence is said.
       announce(copy.message);
     },
-    [actions, removing, profilePublicId, day, announce, reload, closeDay],
+    [actions, removing, undoing, profilePublicId, day, announce, closeDay],
   );
 
   /** Undo of the last Remove: restores it, and focus goes to it once it is listed again. */
@@ -117,8 +130,11 @@ export function useExtras(section: RefObject<HTMLElement | null>) {
     setUndoing(false);
     if (result.ok) {
       setGone(null);
-      focus.current = { to: 'extra', id: now.extra.entryPublicId };
-      reload();
+      focus.current = {
+        to: 'extra',
+        id: now.extra.entryPublicId,
+        say: EXTRA_COPY.restored(now.extra.name),
+      };
       return;
     }
     if (result.reason === ROW_REFUSAL.closed_day) {
@@ -127,7 +143,7 @@ export function useExtras(section: RefObject<HTMLElement | null>) {
       setGone({ ...now, dead: true });
       return closeDay();
     }
-    const copy = extraRefusalCopy(result.reason, now.extra.name);
+    const copy = extraNotDone('restore', now.extra.name, result);
     // A retry keeps Undo (and its `clientId`); any other refusal leaves nothing to undo.
     // Undo's button goes with it, so focus goes to the Extras heading (the focus table).
     if (result.reason !== ROW_REFUSAL.retry && result.reason !== ROW_REFUSAL.own_hidden) {
@@ -136,24 +152,44 @@ export function useExtras(section: RefObject<HTMLElement | null>) {
     }
     setFailure({ at: UNDO_AT, copy });
     announce(copy.message);
-  }, [actions, gone, undoing, profilePublicId, day, announce, reload, closeDay]);
+  }, [actions, gone, undoing, profilePublicId, day, announce, closeDay]);
 
   /**
    * An Add landed (the sheet's `onReturned`, focus back on its opener): it is the next extras write,
    * so Undo is withdrawn; the result is said, and focus goes to the new extra once it is listed.
+   * `away`: the sheet was closed before the answer, so focus stays where the person has gone, and an
+   * Undo stays: its Remove may have come after this Add was sent.
    */
   const added = useCallback(
     (
       name: string,
       result: Extract<ExtraResult, { ok: true }>,
       trackingType: DayExtra['trackingType'],
+      away: boolean,
     ) => {
+      announce(EXTRA_COPY.added(name, extraText({ ...result, trackingType })));
+      if (away) return;
       setGone(null);
       setFailure(null);
-      announce(EXTRA_COPY.added(name, extraText({ ...result, trackingType })));
       focus.current = { to: 'extra', id: result.entryPublicId };
     },
     [announce],
+  );
+
+  /**
+   * Nothing more can be added to this day: midnight has passed, or it closed another way. At
+   * midnight only Add goes (yesterday's extras keep Remove and Undo), and the line in its place
+   * names the `item` that was not added; any other close is the whole day's.
+   */
+  const addClosed = useCallback(
+    (item: string | null) => {
+      if (!pinDay()) return closeDay();
+      const line = item === null ? EXTRA_COPY.whyYesterday : EXTRA_COPY.addedLate(item);
+      setLate(line);
+      focus.current = { to: 'heading', say: line };
+      reload();
+    },
+    [pinDay, closeDay, reload],
   );
 
   return {
@@ -161,18 +197,25 @@ export function useExtras(section: RefObject<HTMLElement | null>) {
     removing,
     undoing,
     failure,
+    late,
     remove,
     undo,
     added,
+    addClosed,
     reload,
   };
 }
 
+/** An extras write's answer, and whether none came at all (`dropped`), which its words tell apart. */
+export type SettledExtra =
+  Extract<ExtraResult, { ok: true }> | (Extract<ExtraResult, { ok: false }> & { dropped: boolean });
+
 /** A write's answer; a rejection (a dropped connection) is a `retry`, as the row writes treat it. */
-async function settle(write: Promise<ExtraResult>): Promise<ExtraResult> {
+export async function settle(write: Promise<ExtraResult>): Promise<SettledExtra> {
   try {
-    return await write;
+    const result = await write;
+    return result.ok ? result : { ...result, dropped: false };
   } catch {
-    return { ok: false, reason: ROW_REFUSAL.retry };
+    return { ok: false, reason: ROW_REFUSAL.retry, dropped: true };
   }
 }

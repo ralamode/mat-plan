@@ -1,0 +1,15 @@
+diff --git a/packages/db/src/writers/day/amend-row.ts b/packages/db/src/writers/day/amend-row.ts
+index fdf70373..659aacd1 100644
+--- a/packages/db/src/writers/day/amend-row.ts
++++ b/packages/db/src/writers/day/amend-row.ts
+@@ -111,10 +111,6 @@ export async function amendRow(
+     //     And the entry says it was amended (2w7, P79; spec § Delta 7), so a late retry of its ✓
+     //     answers `applied: false`: every accepted Change sets it, one to the same numbers included.
+     const origins = rowOrigins(trackingType, values, input.values, stored) ?? null;
+-    await tx
+-      .update(schema.entries)
+-      .set({ amended: true })
+-      .where(and(eq(schema.entries.id, entry.id), eq(schema.entries.profileId, profile.id)));
+     await updateEntrySetRows(tx, { entryId: entry.id, set: { ...values, origins } });
+ 
+     // 9 — answered from the stored row, read the one way a ✓'s replay reads it.

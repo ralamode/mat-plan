@@ -1,13 +1,13 @@
-diff --git a/packages/db/scripts/corrections/admit.ts b/packages/db/scripts/corrections/admit.ts
-index af451d6e..725ea7ce 100644
---- a/packages/db/scripts/corrections/admit.ts
-+++ b/packages/db/scripts/corrections/admit.ts
-@@ -378,7 +378,7 @@ async function admitApply(
-       'K13: an accepted invitation for this address, with no account behind it; fails closed, nothing written',
-     );
-   }
+diff --git a/packages/db/src/admit/core.ts b/packages/db/src/admit/core.ts
+index 3efdf566d..a8bf15da8 100644
+--- a/packages/db/src/admit/core.ts
++++ b/packages/db/src/admit/core.ts
+@@ -330,7 +330,7 @@ export async function decideAdmit(
+   const invitations = await invitationsFor(port, email);
+   if (invitations === 'unreadable') return { kind: 'unreadable_invitation' };
+   if (invitations.some((i) => i.status === 'accepted')) return { kind: 'accepted' };
 -  const pending = invitations.filter((i) => i.status === 'pending' && !i.revoked);
 +  const pending = invitations.filter((i) => i.status === 'pending');
-   if (pending.length > 1) {
-     throw new CorrectionRefusal(
-       `K13: ${pending.length} pending invitations for this address; fails closed, nothing written`,
+   if (pending.length > 1) return { kind: 'several_pending', pending: pending.length };
+   const onlyPending = pending[0];
+   if (onlyPending) {

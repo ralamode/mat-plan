@@ -3,7 +3,11 @@ import assert from 'node:assert/strict';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { Pool } from 'pg';
 
+import { admitAddress, type AdmitAnswer } from '../../src/admit/core';
+import { withAdmitLockTx } from '../../src/admit/lock';
 import { createDb, schema, type Database } from '../../src/client';
+import { rowsOf } from '../../src/writers/executor';
+import { ADVISORY_LOCK } from '../../src/writers/locks';
 import { ADMIT_DAYS, admitLockOn, runAdmit, type AdmitDeps } from '../corrections/admit';
 import { FakeClerk } from '../corrections/fake-clerk';
 import { isNote } from '../corrections/summary';
@@ -19,6 +23,13 @@ import { inFlight, type RaceCase, type Session, waitUntilBlocked } from './harne
  * - **The backstop:** a writer that holds no lock (a live create row another session has not yet
  *   committed) makes the run's insert wait on `uq_admissions_live_create_email`, then answer
  *   RG50(b)'s line once that row commits, never a throw.
+ * - **The app's holder transaction and the correction's session lock exclude each other** (the
+ *   operator Admit screen plan, D1), in both directions: while one holds the key, the other answers
+ *   `busy` or refuses, calling Clerk nothing.
+ * - **A holder whose connection is ended mid-run** (`pg_terminate_backend` while it waits on Clerk)
+ *   answers `unsure`, writes nothing, calls Clerk no more, and the process keeps running: its own `error` listener takes
+ *   the event a pooled client would otherwise throw as uncaught.
+ * - **The admission is written on the holder's own connection**, so losing the lock loses the write.
  */
 
 const EMAIL = 'race-admit@example.test';
@@ -193,4 +204,188 @@ export const admitUniqueBackstop: RaceCase = {
   },
 };
 
-export const ADMIT_RACE_CASES: readonly RaceCase[] = [admitTwoRuns, admitUniqueBackstop];
+/** The app's plain admit through the real holder transaction on `db`. */
+const appAdmit = (db: Database, clerk: FakeClerk): Promise<AdmitAnswer> =>
+  admitAddress({
+    lock: (port, fn) => withAdmitLockTx(db, port, fn),
+    port: clerk,
+    email: EMAIL,
+  });
+
+/** A gate, and a promise that settles when a held call has entered. */
+function heldClerk(): { clerk: HeldClerk; release: () => void; inside: Promise<void> } {
+  let release!: () => void;
+  const gate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let entered!: () => void;
+  const inside = new Promise<void>((resolve) => {
+    entered = resolve;
+  });
+  return { clerk: new HeldClerk(gate, entered), release, inside };
+}
+
+/** The backend holding the admit key as a transaction lock, by `pg_locks`. */
+async function xactHolderPid(observer: Session): Promise<number | undefined> {
+  const res = await observer.client.query<{ pid: number }>(
+    `SELECT pid FROM pg_locks WHERE locktype = 'advisory' AND classid = $1 AND objid = 0
+       AND objsubid = 2 AND granted AND pid <> pg_backend_pid()`,
+    [ADVISORY_LOCK.admitCorrection],
+  );
+  return res.rows[0]?.pid;
+}
+
+export const admitTxRefusesSession: RaceCase = {
+  name: 'admit: the app’s holder transaction makes the correction refuse, calling Clerk nothing (D1)',
+  async run(ctx) {
+    const observer = await ctx.open('the observer');
+    await observer.db.delete(schema.admissions).where(eq(schema.admissions.email, EMAIL));
+    const app = poolLike(observer);
+    const cli = poolLike(observer);
+    try {
+      const held = heldClerk();
+      const running = inFlight(appAdmit(app.db, held.clerk));
+      await Promise.race([
+        held.inside,
+        running.promise.then(() =>
+          assert.fail('admit exclusion: the app’s run ended before Clerk'),
+        ),
+      ]);
+      const other = new FakeClerk();
+      const refused = await errorOf(runAdmit(deps(cli.db, other)));
+      held.release();
+      const answer = await running.promise;
+      assert.ok(
+        refused?.message.includes('holds the lock') === true && other.calls.length === 0,
+        'admit exclusion: while the app’s holder transaction holds the key, the correction refuses and calls Clerk nothing',
+      );
+      assert.ok(
+        answer.kind === 'written' && (await unusedCount(observer)) === 1,
+        'admit exclusion: the app’s run that held the key sends and writes one admission',
+      );
+    } finally {
+      await app.pool.end();
+      await cli.pool.end();
+    }
+  },
+};
+
+export const admitSessionRefusesTx: RaceCase = {
+  name: 'admit: the correction’s session lock makes the app answer busy, calling Clerk nothing (D1)',
+  async run(ctx) {
+    const observer = await ctx.open('the observer');
+    await observer.db.delete(schema.admissions).where(eq(schema.admissions.email, EMAIL));
+    const app = poolLike(observer);
+    const cli = poolLike(observer);
+    try {
+      const held = heldClerk();
+      const running = inFlight(runAdmit(deps(cli.db, held.clerk)));
+      await Promise.race([
+        held.inside,
+        running.promise.then(() =>
+          assert.fail('admit exclusion: the correction ended before Clerk'),
+        ),
+      ]);
+      const other = new FakeClerk();
+      const answer = await appAdmit(app.db, other);
+      held.release();
+      await running.promise;
+      assert.ok(
+        answer.kind === 'busy' && other.calls.length === 0,
+        'admit exclusion: while the correction holds the key, the app answers busy and calls Clerk nothing',
+      );
+      assert.equal(await unusedCount(observer), 1, 'admit exclusion: one admission stands');
+    } finally {
+      await app.pool.end();
+      await cli.pool.end();
+    }
+  },
+};
+
+export const admitHolderTerminated: RaceCase = {
+  name: 'admit: a holder ended during the Clerk calls answers unsure, writes nothing, and the process survives (D1)',
+  async run(ctx) {
+    const observer = await ctx.open('the observer');
+    await observer.db.delete(schema.admissions).where(eq(schema.admissions.email, EMAIL));
+    const app = poolLike(observer);
+    const uncaught: unknown[] = [];
+    const record = (err: unknown) => uncaught.push(err);
+    process.on('uncaughtException', record);
+    try {
+      const held = heldClerk();
+      const running = inFlight(appAdmit(app.db, held.clerk));
+      await held.inside;
+      const pid = await xactHolderPid(observer);
+      assert.ok(
+        pid !== undefined,
+        'admit terminated: the app’s run holds the key as a transaction lock',
+      );
+      await observer.client.query('SELECT pg_terminate_backend($1)', [pid]);
+      // Let the server's goodbye reach the holder's client before Clerk answers.
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      held.release();
+      const answer = await running.promise;
+      assert.ok(
+        answer.kind === 'unsure' && (await unusedCount(observer)) === 0,
+        'admit terminated: a holder ended during the Clerk calls answers unsure and writes nothing',
+      );
+      assert.deepEqual(
+        uncaught.length,
+        0,
+        'admit terminated: the ended connection raised no uncaught exception',
+      );
+      assert.deepEqual(
+        held.clerk.ops(),
+        ['findAccounts'],
+        'admit terminated: once the holder is lost, no further Clerk call starts',
+      );
+    } finally {
+      process.off('uncaughtException', record);
+      await app.pool.end();
+    }
+  },
+};
+
+export const admitWritesOnTheHolder: RaceCase = {
+  name: 'admit: the admission is written on the connection that holds the key, which may not sit idle for long (D1)',
+  async run(ctx) {
+    const observer = await ctx.open('the observer');
+    const app = poolLike(observer);
+    try {
+      const run = await withAdmitLockTx(app.db, new FakeClerk(), async (held) => ({
+        lockPid: await xactHolderPid(observer),
+        writer: await held.write(
+          async (tx) =>
+            rowsOf<{ pid: number; idle: string }>(
+              await tx.execute(
+                sql`SELECT pg_backend_pid() AS pid,
+                      current_setting('idle_in_transaction_session_timeout') AS idle`,
+              ),
+            )[0]!,
+        ),
+      }));
+      assert.ok(run.held, 'admit holder: the key was free');
+      assert.equal(
+        run.value.writer.pid,
+        run.value.lockPid,
+        'admit holder: the admission is written on the connection that holds the key',
+      );
+      assert.equal(
+        run.value.writer.idle,
+        '1min',
+        'admit holder: the server ends a holder left idle for a minute',
+      );
+    } finally {
+      await app.pool.end();
+    }
+  },
+};
+
+export const ADMIT_RACE_CASES: readonly RaceCase[] = [
+  admitTwoRuns,
+  admitUniqueBackstop,
+  admitTxRefusesSession,
+  admitSessionRefusesTx,
+  admitHolderTerminated,
+  admitWritesOnTheHolder,
+];

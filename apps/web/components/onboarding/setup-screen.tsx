@@ -138,6 +138,13 @@ function revealMessage(
  *   mount effect below, in one batch with what was typed, so Create never sends the default name in
  *   its place. `autoComplete="off"` on it, because Firefox restores a button's
  *   disabled state on a reload.
+ * - **If the page is still not ready after ten seconds, a note below Create says so**, with a Reload
+ *   that is a plain link: the scripts may never come, so the server's HTML holds it and CSS alone
+ *   shows it (`late-note`, `globals.css`). Until then it has no height and is not on screen; a
+ *   screen reader meets its sentence only as Create's description, from the start. 🔴 If it was
+ *   showing when the page became ready, it turns invisible but keeps its height until the first
+ *   send, or the links below it would move up under a finger reaching for Reload; focus on Reload
+ *   goes to Create.
  * - **One request per tap**: a ref, not state, guards the send, so a double tap in one frame sends
  *   once. The button stays pending after a success or a load, until the route changes.
  * - The name is prefilled with `HOUSEHOLD_DEFAULT_NAME`, so a parent who does not care types nothing
@@ -166,12 +173,14 @@ function revealMessage(
  *   its words change each time.
  * - **Someone who moved on still sees it.** Not typing: the page scrolls to the message if Create is
  *   on screen (`revealMessage`). Typing in the name: nothing scrolls, and a line under the field says
- *   the group was not created, because a phone's keyboard can cover the message. 🔴 That line lasts
+ *   it too, about the group, because a phone's keyboard can cover the message. 🔴 That line lasts
  *   as long as the failure, never only while the field has focus: tapping Create blurs the field, and
  *   a line that left then would move Create out from under the tap (its arrival moves Create down
  *   once). It has no role and the field is not marked invalid: the live region speaks, and the name
  *   is not what failed.
- * - **After a lost answer the group may exist under the name that was sent**, and a retry replays that
+ * - **After a lost answer the group may exist**, so from then on no message says it was not created,
+ *   a later typed `retry`'s included (one lost while the page is out of date is not counted).
+ * - **It may exist under the name that was sent**, and a retry replays that
  *   first result, whatever name it sends. So the name stays editable, and while it differs from one
  *   sent with no answer, the message below Create says the group may keep that one. The replay takes
  *   whichever send landed, so every unanswered name but the one in the box is listed. The line under
@@ -196,6 +205,7 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
   const statementErrorId = `${id}-statement-error`;
   const privacyHeadingId = `${id}-privacy`;
   const failureId = `${id}-failure`;
+  const notReadyId = `${id}-not-ready`;
   const sentId = useRef(clientId);
   const sending = useRef(false);
   const { begin, isCurrent } = useAttempt();
@@ -211,6 +221,10 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
   const failedAt = useRef<number | undefined>(undefined);
   // False until hydration: Create is not usable before then (docblock).
   const [ready, setReady] = useState(false);
+  // Whether the "not finished loading" note was on screen when the page became ready (docblock).
+  const [noteHeld, setNoteHeld] = useState(false);
+  const noteRef = useRef<HTMLDivElement>(null);
+  const reloadHadFocus = useRef(false);
   const [name, setName] = useState<string>(HOUSEHOLD_DEFAULT_NAME);
   const [error, setError] = useState<string | null>(null);
   const [ticked, setTicked] = useState(false);
@@ -228,8 +242,15 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
     if (typed !== undefined) setName((current) => (typed === current ? current : typed));
     const tickedBefore = statementRef.current?.checked;
     if (tickedBefore) setTicked(true);
+    const note = noteRef.current;
+    setNoteHeld(note !== null && note.offsetHeight > 0);
+    reloadHadFocus.current = note?.contains(document.activeElement) ?? false;
     setReady(true);
   }, []);
+  // Once Create is enabled, or it could not take the focus its hidden Reload is losing.
+  useEffect(() => {
+    if (ready && reloadHadFocus.current) createRef.current?.focus({ preventScroll: true });
+  }, [ready]);
 
   // A refusal here is the problem now, not the last save. An out-of-date page still is one, and its
   // Reload is the only way on, so that failure stays.
@@ -241,17 +262,21 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
   const otherNames = (names: readonly string[], inBox: string) =>
     names.filter((sent) => sent !== inBox.trim());
   const mayKeep = otherNames(unanswered, name);
-  const textFor = (failed: Failure | null, names: readonly string[]) => {
+  // `sent`: every unanswered name, passed in because the send that adds one speaks before state has it.
+  const textFor = (failed: Failure | null, sent: readonly string[], inBox: string) => {
     if (failed?.outOfDate) return COPY.outOfDate;
-    if (names.length > 0) return COPY.mayExist(names, failed?.tries ?? 0);
+    const others = otherNames(sent, inBox);
+    if (others.length > 0) return COPY.mayExist(others, failed?.tries ?? 0);
     if (!failed) return '';
+    if (sent.length > 0) return COPY.unsure(failed.tries);
     return failed.tries === 1 ? COPY.retry : COPY.retryAgain(failed.tries);
   };
-  const messageText = textFor(failure, mayKeep);
+  const messageText = textFor(failure, unanswered, name);
   const textAtName = () => {
     if (mayKeep.length > 0) return COPY.seeMessage;
     if (!failure?.atName) return null;
     if (failure.outOfDate) return COPY.seeMessage;
+    if (unanswered.length > 0) return COPY.unsureAtName(failure.tries);
     return failure.tries === 1 ? COPY.retryAtName : COPY.retryAgainAtName(failure.tries);
   };
   const atNameText = textAtName();
@@ -292,6 +317,7 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
     edited.current = false;
     const from = document.activeElement;
     setPending(true);
+    setNoteHeld(false);
     const mine = begin();
     let result: SetupResult;
     let outOfDate = false;
@@ -304,7 +330,8 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
       });
     } catch (error) {
       // Out of date until the server answers: a send lost meanwhile is taken as not run. After a
-      // rollback it may have, which only leaves out the note.
+      // rollback it may have, which leaves out the note and says
+      // "couldn't save" of a later typed `retry`.
       outOfDate = failure?.outOfDate || unstable_isUnrecognizedActionError(error);
       // An unknown action never ran; any other lost answer may have made the group with this name.
       if (!outOfDate && !names.includes(trimmed)) names = [...names, trimmed];
@@ -336,8 +363,8 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
         const atName = typing || (failure?.atName ?? false);
         const failed: Failure = { tries, atName, outOfDate };
         // The field's own value: the person may have typed since the send.
-        const others = otherNames(names, fieldRef.current?.value ?? trimmed);
-        noteSaid.current = outOfDate || others.length > 0;
+        const inBox = fieldRef.current?.value ?? trimmed;
+        noteSaid.current = outOfDate || otherNames(names, inBox).length > 0;
         // Before the render: the message moves everything below Create down.
         const keepFocus = focusOnScreen();
         // Rendered at once, so the callout exists to focus and no keystroke lands between the
@@ -346,7 +373,7 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
           setPending(false);
           setFailure(failed);
           setUnanswered(names);
-          if (speak) say(textFor(failed, others));
+          if (speak) say(textFor(failed, names, inBox));
         });
         failedAt.current = performance.now();
         if (!speak) {
@@ -452,19 +479,32 @@ export function SetupScreen({ clientId, actions }: SetupScreenProps) {
             </p>
           ) : null}
         </div>
-        {/* `aria-disabled`, not `disabled`: a disabled button drops focus to <body> mid-save. */}
-        <Button
-          ref={createRef}
-          type="submit"
-          disabled={!ready}
-          // Spread: React passes it on, but its types know it on inputs only (docblock: Firefox).
-          {...{ autoComplete: 'off' }}
-          aria-disabled={pending || undefined}
-          aria-describedby={messageText && !pending ? failureId : undefined}
-          className={CTA_CLASS}
-        >
-          {pending ? COPY.creating : COPY.create}
-        </Button>
+        <div className="flex flex-col">
+          {/* `aria-disabled`, not `disabled`: a disabled button drops focus to <body> mid-save. */}
+          <Button
+            ref={createRef}
+            type="submit"
+            disabled={!ready}
+            // Spread: React passes it on, but its types know it on inputs only (docblock: Firefox).
+            {...{ autoComplete: 'off' }}
+            aria-disabled={pending || undefined}
+            aria-describedby={!ready ? notReadyId : messageText && !pending ? failureId : undefined}
+            className={CTA_CLASS}
+          >
+            {pending ? COPY.creating : COPY.create}
+          </Button>
+          {!ready || noteHeld ? (
+            <div ref={noteRef} className={ready ? 'invisible' : 'late-note'}>
+              <p id={notReadyId} className="pt-3 text-sm">
+                {COPY.notReady}
+              </p>
+              {/* Not `next/link`: this is for a page whose scripts have not run. */}
+              <a href={APP_HOME_PATH} className={INLINE_LINK_CLASS}>
+                {COPY.reload}
+              </a>
+            </div>
+          ) : null}
+        </div>
         {messageText ? (
           <Callout
             ref={calloutRef}
