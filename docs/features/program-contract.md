@@ -925,7 +925,7 @@ an optional `joined` that no G1 writer sets (spec § Delta 4).
     the shapes hold: today's "so far" is never `missed`, and a `because` word comes only with its own outcome.
 48. 🔴 **An excusal's reason has one key, `excusalReason`, in three schemas:** the two writes that take it and
     `excusalsOf`, an owner's read. `streak/shapes.test.ts` walks the whole registry for the key, for any
-    other place typed as the whole five reasons, for a key that names a sign-in, an address or a deleter, and reads every fixture's
+    other place typed as the whole five reasons, for a key that names a sign-in, an address or a deleter, and reads the named fixtures'
     values for a sign-in provider's id. The walk proves names; a slice's database proof holds values. What a refusal
     carries is as private as a read: only `reason` is logged.
 49. **`dayFinal: true` on a save means its day's streak result is final and did not change** (ST8). On a

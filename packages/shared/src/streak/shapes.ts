@@ -139,19 +139,22 @@ export type AthleteStreak = z.infer<typeof athleteStreakSchema>;
 export const streakForSchema = z
   .object({
     /** The group's own, so a group with no athlete yet is still asked. */
-    zone: z.enum(GROUP_ZONES),
+    zoneState: z.enum(GROUP_ZONES),
     athletes: z.array(athleteStreakSchema),
     /** Whether the viewer is asked for the time zone. Everyone else is told an Admin confirms it. */
     canSetTrainingZone: z.boolean(),
   })
   .refine(
-    ({ zone, athletes }) =>
+    ({ zoneState, athletes }) =>
       athletes.every(
         ({ streak }) =>
-          (streak.state !== STREAK_STATE.needs_zone || zone === GROUP_ZONE.needed) &&
-          (streak.state !== STREAK_STATE.stopped || zone === GROUP_ZONE.stopped),
+          (streak.state !== STREAK_STATE.needs_zone || zoneState === GROUP_ZONE.needed) &&
+          (streak.state === STREAK_STATE.stopped) === (zoneState === GROUP_ZONE.stopped),
       ),
-    { message: 'an athlete waits for the zone, or is stopped, only when the group is' },
+    {
+      message:
+        'an athlete waits for the zone only when the group does, and all are stopped or none',
+    },
   );
 export type StreakFor = z.infer<typeof streakForSchema>;
 

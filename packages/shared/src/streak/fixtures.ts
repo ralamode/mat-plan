@@ -35,7 +35,7 @@ const TOMORROW = '2026-11-15';
 
 /** Today done and counted, beside one with yesterday unfinished and one whose numbers are hidden. */
 export const streakForOwner: StreakFor = deepFreeze({
-  zone: 'confirmed',
+  zoneState: 'confirmed',
   canSetTrainingZone: true,
   athletes: [
     {
@@ -71,18 +71,18 @@ export const streakForMember: StreakFor = deepFreeze({
   canSetTrainingZone: false,
 });
 export const streakNeedsZone: StreakFor = deepFreeze({
-  zone: 'needed',
+  zoneState: 'needed',
   canSetTrainingZone: true,
   athletes: [{ profilePublicId: ONE, streak: { state: 'needs_zone' } }],
 });
 /** Set up and "Not now", with no athlete yet: still asked on the next visit (TD5). */
 export const streakNoAthletes: StreakFor = deepFreeze({
-  zone: 'needed',
+  zoneState: 'needed',
   canSetTrainingZone: true,
   athletes: [],
 });
 export const streakStartsTomorrow: StreakFor = deepFreeze({
-  zone: 'confirmed',
+  zoneState: 'confirmed',
   canSetTrainingZone: true,
   athletes: [{ profilePublicId: ONE, streak: { state: 'starts', startsOn: TOMORROW } }],
 });

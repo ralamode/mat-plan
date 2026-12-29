@@ -149,11 +149,20 @@ describe('streakFor', () => {
   });
 
   it('says the group’s zone with no athlete, and never one an athlete contradicts', () => {
-    expect(parses(shapes.streakForSchema, { ...fixtures.streakNoAthletes, zone: undefined })).toBe(
-      false,
-    );
-    for (const zone of ['confirmed', 'stopped'])
-      expect(parses(shapes.streakForSchema, { ...fixtures.streakNeedsZone, zone })).toBe(false);
+    expect(
+      parses(shapes.streakForSchema, { ...fixtures.streakNoAthletes, zoneState: undefined }),
+    ).toBe(false);
+    for (const zoneState of ['confirmed', 'stopped'])
+      expect(parses(shapes.streakForSchema, { ...fixtures.streakNeedsZone, zoneState })).toBe(
+        false,
+      );
+  });
+
+  it('🔴 sends no number for a group that stopped', () => {
+    const stopped = { ...fixtures.streakForOwner, zoneState: 'stopped' };
+    expect(parses(shapes.streakForSchema, stopped)).toBe(false);
+    const athletes = [{ profilePublicId: profile, streak: { state: 'stopped' } }];
+    expect(parses(shapes.streakForSchema, { ...stopped, athletes })).toBe(true);
   });
 
   it('takes the zone names the app’s one rule can, and no bare offset or abbreviation', () => {
