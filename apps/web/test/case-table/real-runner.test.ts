@@ -482,7 +482,7 @@ describe("the runner's day object is the day page's (E6)", () => {
  */
 describe("today's export, byte for byte (S4 PR 1)", () => {
   const GOLDEN = join(WEB_DIR, 'lib/csv/export-golden');
-  const ZIP_SHA256 = '5b55a54e696d74882176586e3b5785f95a77f7ed99680538e48a38da71547ca2';
+  const ZIP_SHA256 = 'd459cefc8ab236b5aa24f5376225a25f071ef22b76fd82ca6d2b9377576020f1';
 
   /** The zip's files, by its central directory: every file is stored, never compressed. */
   function filesIn(zip: Uint8Array): Map<string, string> {

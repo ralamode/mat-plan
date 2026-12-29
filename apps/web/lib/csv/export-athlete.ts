@@ -2,8 +2,8 @@ import { HOUSEHOLD_ROLE, PROFILE_KIND, type Unit } from '@mat-plan/shared';
 import { type SQL, sql } from 'drizzle-orm';
 
 /**
- * **The export golden's athlete** (Beta 1 gate 2, S4 PR 1): one invented athlete with one row of every
- * shape today's export writes, for `test/case-table/real-runner.test.ts`'s
+ * **The export golden's athlete** (Beta 1 gate 2, S4 PR 1): one invented athlete with a row of each
+ * kind today's export writes, for `test/case-table/real-runner.test.ts`'s
  * "today's export, byte for byte".
  *
  * - **Everything here is made up.** 🔴 Never add a row taken from a real export.
@@ -82,6 +82,8 @@ export async function seedExportAthlete(db: Db): Promise<void> {
   const athlete = await profile(sql`${EXPORT_ATHLETE}`, 'Golden Athlete');
   const teammate = await profile(sql`gen_random_uuid()`, 'Golden Teammate');
 
+  // The files write a movement's slug. Its name, and the name an entry froze, differ so neither can
+  // stand in for it.
   const movements: Record<string, number> = {};
   for (const slug of [
     'golden_squat',
@@ -94,7 +96,7 @@ export async function seedExportAthlete(db: Db): Promise<void> {
   ]) {
     movements[slug] = await insert(sql`
       insert into movements (public_id, slug, name, household_id)
-      values (gen_random_uuid(), ${slug}, ${slug}, ${household}) returning id`);
+      values (gen_random_uuid(), ${slug}, ${`Shown as ${slug}`}, ${household}) returning id`);
   }
 
   const session = (row: {
@@ -124,7 +126,7 @@ export async function seedExportAthlete(db: Db): Promise<void> {
       values
         (gen_random_uuid(), gen_random_uuid(), ${row.profile ?? athlete}, ${row.day},
          (select id from activity_types where key = ${row.activity}), ${row.unit ?? 'lb'},
-         ${row.movement ? movements[row.movement]! : null}, ${row.movement ?? null}, ${row.metric ?? null},
+         ${row.movement ? movements[row.movement]! : null}, ${row.movement ? `Logged as ${row.movement}` : null}, ${row.metric ?? null},
          ${row.value ?? null}, ${row.text ?? null}, ${row.context ?? null}, ${row.notes ?? null},
          ${row.status ?? 'done'}, ${row.session ?? null}, ${row.prescribed ?? null},
          ${row.prescription ?? null}, ${row.prescriptionSet ?? null},
@@ -178,7 +180,8 @@ export async function seedExportAthlete(db: Db): Promise<void> {
       values (gen_random_uuid(), ${legacy}, 'strength_a', ${movements[movement]!}, ${idx}, 3, '5') returning id`);
     await insert(sql`
       insert into prescription_targets (public_id, prescription_id, profile_id, load, reps)
-      values (gen_random_uuid(), ${id}, ${athlete}, ${load}, ${reps}) returning id`);
+      values (gen_random_uuid(), ${id}, ${athlete}, ${load}, ${reps}),
+             (gen_random_uuid(), ${id}, ${teammate}, '999', '99') returning id`);
   };
   await oldPlan(0, 'golden_squat', '65', '8');
   // The same movement twice on one day: the old plan can't say which, so the cell stays empty.
@@ -417,6 +420,50 @@ export async function seedExportAthlete(db: Db): Promise<void> {
     text: 'HIDDEN',
   });
   await entry({ activity: 'splits', day, unit: 'bool', value: 999, notes: 'HIDDEN', hidden: true });
+
+  // ── Logged late: the files go by day, then session, never by when a row was stored ──
+  // The first of a month, for each file: in that month and in no other.
+  await entry({
+    ...lift,
+    day: '2025-12-01',
+    movement: 'golden_squat',
+    sets: [{ reps: 5, quantities: [lb(70)] }],
+  });
+  await entry({ activity: 'rice_bucket', day: '2025-12-01', unit: 'bool', value: 1 });
+  // Not ASCII: the zip counts bytes, never characters.
+  await entry({
+    activity: 'rice_bucket',
+    day: '2026-03-01',
+    unit: 'bool',
+    value: 1,
+    notes: 'Good form — café',
+  });
+  await entry({ ...weigh, day: '2025-12-10', value: 100 });
+  // A second session on an old day comes after the first, and an entry with no session after both,
+  // though each was logged before the first session's rows.
+  const secondSession = await session({ day: '2025-11-03', type: 'pull' });
+  await entry({
+    ...lift,
+    day: '2025-11-03',
+    minute: 0,
+    movement: 'golden_jacks',
+    sets: (['in', 'cm', 'm', 'yd'] as const).map((unit) => ({
+      quantities: [['primary', unit, 30]] as const,
+    })),
+  });
+  await entry({
+    ...lift,
+    day: '2025-11-03',
+    minute: 0,
+    session: secondSession,
+    movement: 'golden_pull_up',
+    sets: [{ reps: 1, bodyweight: true, quantities: [lb(20)] }],
+  });
+  await entry({
+    ...pull,
+    movement: 'golden_carry',
+    sets: [{ quantities: [['distance', 'ft', 40]] }],
+  });
 
   // ── A teammate in the same group: none of this is the athlete's ──
   for (const theirs of [
