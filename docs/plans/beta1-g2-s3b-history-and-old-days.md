@@ -1,6 +1,6 @@
 # Beta 1, gate 2, S3 part 2: a History page, and logging what was forgotten or done outside a program
 
-> **Status: draft, for the panel.** Spec: [beta-1-g2-three-to-five-groups.md](../specs/beta-1-g2-three-to-five-groups.md) with its Deltas 1 and 2. Part 1, the rules for deleting and erasing, and **the table of what waits for S2**: [beta1-g2-s3a-delete-and-restore.md](./beta1-g2-s3a-delete-and-restore.md). No code ships with it.
+> **Status: reviewed by its panel, for the maintainer.** Spec: [beta-1-g2-three-to-five-groups.md](../specs/beta-1-g2-three-to-five-groups.md) with its Deltas 1 and 2. Part 1, the rules for deleting and erasing, and **the table of what waits for S2**: [beta1-g2-s3a-delete-and-restore.md](./beta1-g2-s3a-delete-and-restore.md). No code ships with it.
 
 ## Goal
 
@@ -25,24 +25,30 @@ Read at `c8ad6fad1`.
 - **An untimed activity cannot be stored as a number-less row.** `entries_shape_check` refuses a row with no value, no movement and no `kind`. A bare habit is stored as unit `bool`, value 1, no metric (`writers/checkin.ts`), which the check allows.
 - **Practice** is the only activity anyone can log. `conditioning` has a type and no writer. Walk, mobility and competition have no type.
 - **The practice form already sends one id per opened form** (`life-form.tsx`), and `uq_entries_client_id` covers deleted rows too. **So the "practice key" the spec queues as a migration already exists.** Only dropping the old index is left, and one place in the migration queue is handed back.
+- **The writers know a practice by its metric,** not its type: the slot, the repeat check, the amend and the restore. The page's reads already go by type.
+- **Most ended days have no saved copy of the plan.** One is made only when something is about to change it, so a group that never edits its program has none.
 - **`checkins.csv` takes every live entry with no movement** except weigh-ins. A new activity would change a file whose bytes EX1 freezes. `strength-log` takes every live entry with a movement, so a set outside a program would land there.
 
 ## The PRs
 
-| #   | PR                                        | Holds                                                                                                  | Owner                       | Waits for                                  |
-| --- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------ | --------------------------- | ------------------------------------------ |
-| H1  | The History read                          | `historyPage(profile, cursor)`, its DAL function and timing                                            | Contract owner              | F0's PR 8; S1's A7                         |
-| H2  | The History page                          | The route, the cards, **Show older**; the link beside "All athletes"; `docs/features/history.md`       | H; the link: contract owner | H1; both spec guards know lane H           |
-| H3  | Forgotten sets, the write                 | `addForgottenSets`; the late mark; `canAddForgotten` on the day read                                   | Contract owner              | S1's A8 and A12; R1, R3                    |
-| H4  | Forgotten sets, the screen                | The step on an old day; "Forgot to log something?" on History                                          | L, then H                   | H2, H3                                     |
-| H5  | Training outside a program, the write     | `logUnplannedSet`, `amendUnplannedSet`; the day read's session id; its export file                     | Contract owner              | R3; the export's list of files (S4's PR 9) |
-| H6  | Activities, the write                     | Three new types; `logActivity`, `amendActivity`; practice moved onto them; the export file             | Contract owner              | H5                                         |
-| H7  | Both, on Today                            | "Log something else": a workout with no program, a practice, an activity                               | L                           | H5, H6; its turn on Today                  |
-| H8  | Migration: the one-practice index is gone | The index dropped; `day_taken` retired                                                                 | A                           | H6 in production one deploy; the queue     |
-| H9  | Old days can be changed                   | Change, Delete, Clear and Put back on any day; the same on Weigh-ins, with several a day; `canCorrect` | L                           | **R8**                                     |
-| H10 | Deleted records, for owners               | `deletedRecords(cursor)`; its page in the group's settings; Restore                                    | O; the read: contract owner | **R9**                                     |
+| #   | PR                                        | Holds                                                                                                                                                       | Owner                       | Waits for                                                                |
+| --- | ----------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------- | ------------------------------------------------------------------------ |
+| H1  | The History read                          | `historyPage(profile, cursor)`, its DAL function and timing                                                                                                 | Contract owner              | F0's PR 8; S1's A7; the five-year fixture (S4's PR 2, or built here)     |
+| H2  | The History page                          | The route, the cards, **Show older**, `docs/features/history.md`; then the link beside "All athletes", in a PR of the contract owner's                      | H; the link: contract owner | H1; both spec guards know lane H                                         |
+| H3a | A program set can be fixed for seven days | `openOldDay`; Change and un-tick on a program row two to seven days back                                                                                    | Contract owner              | S1's A8 and A12; R3a                                                     |
+| H3b | Forgotten sets, the write                 | `addForgottenSets`; the late mark; `canAddForgotten`; the list of days with something missing                                                               | Contract owner              | H3a; R1                                                                  |
+| H4  | Forgotten sets, the screen                | The step on an old day, with Change and un-tick; the old day's notice; then "Forgot to log something?" on History, in lane H's own PR                       | L, then H                   | H2, H3b                                                                  |
+| H5  | Training outside a program, the write     | `logUnplannedSet`, `amendUnplannedSet`, **remove and Undo**; the day read's session id; its export file                                                     | Contract owner              | R3a; the export's list of files (S4's PR 9, or today's `buildExportZip`) |
+| H6  | Activities, the write                     | `logActivity`, `amendActivity`, **remove and Undo**; practice moved onto them; the export file. The three types and the metric are seeded in a PR before it | Contract owner              | H5                                                                       |
+| H7  | Both, on Today                            | "Log something else", with each row's Remove and Undo; the notice says so. **Its own UX pass first**                                                        | L                           | H5, H6; its turn on Today                                                |
+| H8a | Nothing depends on the one-practice index | The proofs stop naming it; the writers accept it there or gone                                                                                              | Contract owner              | H6 in production longer than an old page can still write                 |
+| H8b | Migration: the index is dropped           | The drop; `day_taken` retired; **practice may be untimed**                                                                                                  | A                           | H8a in production one deploy; the queue                                  |
+| H9  | Old days can be changed                   | Change, Delete, Clear and Put back on any day; the same on Weigh-ins, with several a day; `canCorrect`                                                      | L                           | **R8**                                                                   |
+| H10 | Deleted records, for owners               | `deletedRecords(cursor)`; its page in the group's settings; Restore                                                                                         | O; the read: contract owner | **R9**                                                                   |
 
-**H1 to H8 can ship before S2.** H1 and H2 come first. H3 and H5 need R3, because each can add to a workout whose sets were deleted.
+**H1 to H8b can ship before S2.** H1 and H2 come first.
+
+**Nothing can be added that can't be taken back.** H3a comes before H3b, and H5 and H6 each bring their own remove. Before the panel, a mistyped weight or a walk on the wrong athlete would have stayed for weeks.
 
 ## The hard parts
 
@@ -50,61 +56,96 @@ Read at `c8ad6fad1`.
 
 **One card for each recorded workout, each activity, and one for a day's extras.** None for an empty day, and none for a weigh-in (HP1). Extras have no session, and a card each would bury the workouts.
 
-- **A card holds** the day, the name as it was logged, the program's name, "N of M sets", and an activity's minutes or "Not timed". It holds no weight, no note and nothing deleted.
-- **M comes from the captured day.** With no capture, from S1's facts for the range. Where neither knows, before a group's zone was set, the card says "N sets". It never counts against today's program.
-- **The cursor.** The spec says (day, session id), but activities and extras have no session. So it is the day, the record's creation time as Postgres prints it, and its public id. The text keeps the microseconds a JavaScript date drops, and without them a card could repeat or go missing. The cursor carries no internal id. A cursor that doesn't parse shows the first page. F0's PR 8 takes this into the shape.
-- **A page is 30 cards and two queries:** one finds the cards, one reads their sets and captured counts.
-- **300 ms at p95 with five years of history** (HP7), on S4's fixture. If it is over, one index in a PR of its own, measured again.
+- **"Recorded" means at least one live set,** never that the session is live. `main` leaves live sessions behind with every set cleared.
+- **A card holds** the day with its year, the name as it was logged, the program's name, the movements done, "N of M sets", how many were added late, and an activity's minutes or "Not timed". It holds no weight, no deleted record, and nothing of a note but "With a note" (from S5). F0's PR 8 takes the movements and the late count into the shape.
+- **Old records without a workout or a name** read "Workout"; an old set with no session joins its day's extras card.
+- **M is the required sets that day asked for,** from the saved copy, or from S1's dated facts, which is the usual case. Where neither knows, before a group's zone was set, the card says "N sets". It never counts against today's program.
+- **The cursor** is the day, the record's creation time and its public id. The spec says (day, session id), but activities and extras have no session. The time is written by the hide token's own function (`tokenTextOf`) and checked by its schema, so it keeps its microseconds and never fails a cast. **The extras card has a fixed place, last in its day,** since the extras in it can change. One shared schema for both cursors in this plan; a bad one shows the first page. It is only ever compared inside the group's own query, never looked up.
+- **A page is 30 cards.** Four queries at most: the cards, their sets, the saved copies, and the dated facts for the days without one, asked only for the days on the page.
+- **300 ms at p95 with five years of history** (HP7), on three fixtures: every day saved, none saved, and 30 cards spread over five years. If it is over, one index in a PR of its own, measured again.
 
 ### Forgotten sets
 
-- **Which days:** from two to seven days back. Today and yesterday have the ordinary ✓, so there `addForgottenSets` answers `closed_day`, as it does from day 8. That keeps ST18 simple: this write always calls `bringUpToDate`, and today's never does.
-- **Which workout:** one that was due that day after any move, or one with a live recorded set that day. Otherwise `not_started`. Both are read from the captured rows, after `openOldDay`.
-- **Each set has its own `clientId` and its own answer.** One bad set never loses the others. A repeat answers as the first time. A place already held answers `slot_taken`.
-- **It is dated that day and marked late.** The mark is on the set, and on the session if this write made it.
-- **The numbers** come from the person. An empty ✓ logs what the box shows: the set before it, then the plan as it was captured, then last time. It is the order Today uses. Nothing is worked out for them.
-- **A settled day inside the open window is a defect,** so the write rolls back, answers `retry` and reports it without a name.
-- **What it does to the streak is said** after saving, from S1's read: the day counts now, or what is still owed.
+- **Which days:** from two to seven days back, judged after the lock. Today and yesterday have the ordinary ✓, so there `addForgottenSets` answers `closed_day`, as it does from day 8. That keeps ST18 simple: this write always calls `bringUpToDate`, and today's never does.
+- **Which workout:** one that was due that day after any move, or one with a live recorded set that day. Otherwise `not_started`. The recorded set is read from the log itself.
+- **What was due** comes from the saved copy. **Where there is none,** because the group has no zone or set it since, it comes from the dated facts, as A12's page does.
+- **The numbers** come from the person. An empty ✓ logs what the box shows: the set before it, then the plan as it was saved, then last time as of that day. **With no saved copy it fills only from the set before it,** and otherwise asks for the number. The program may have changed since, and today's target must not be stored as done then.
+- **One transaction, a savepoint for each set.** The session is found or made outside them, and goes if no set was saved. So one bad set never loses the others, and each has its own `clientId` and answer. A repeat answers as the first time. A place already held answers `slot_taken`. A `retry` is for the whole call and says no set was saved. The number of sets in a call has a named limit.
+- **It is dated that day and marked late,** on the set, and on the session if this write made it. The set's row says "added late".
+- **Fixing one (H3a)** is the old-day Change and un-tick of a program row, for any set of the program on those days. They need neither S2 nor `dayFinal`: no such day has settled. A set un-ticked by mistake is ticked again in the same step. _Reading: this is neither a Delete nor a restore, which the amendment holds until the notice changes. The notice's owner confirms it, and H4 waits for that._
+- **A settled day inside the open window is a defect,** so the write rolls back, answers `retry` and reports a fixed message with no id and no day.
+- **What it does to the streak is said** after saving, from S1's read: the day counts now, or what is still owed. For a group with no streak yet, or with streaks hidden, it says only that the sets are saved.
 
 ### Training outside a program
 
-- **The first set makes the session.** It has no workout and no name; `session_type` is `workout`, which the check allows. **Unplanned means all three:** no workout id, no frozen name, not deleted. A workout that was removed on request keeps its frozen name, so the two can't be confused. One predicate says it.
+- **The first set makes the session.** It has no workout and no name; `session_type` is `workout`. **Unplanned means all three:** that type, no workout id, no frozen name. A workout that was removed on request keeps its frozen name, and older sessions have another type, so none can be confused.
+- **Deleted or live is not part of what it is.** If its only set is removed, the next set brings the same session back, by part 1's one lookup.
 - **Two ids can name it:** the phone's `sessionClientId` until an answer comes back, then the session's public id. Either works only for an unplanned session of that athlete on that day. Anything else is `not_found`.
-- **Two first sets at once** meet `uq_sessions_client_id`. The second waits, finds the session and joins it, by R3's lock.
+- **This is the first session id a caller chooses, on an index that covers every group.** So the search before the insert and the one after a conflict are the same function, with the athlete and the day in it. `db:verify` tries another group's id, another athlete's, another day's and a planned session's, and checks the answer and the entry's session, not only that no row was added. One mutation for each condition.
+- **Each set is an entry with a movement, a session, and no prescription or prescription set.** Its number is its place among that movement's sets in the session, deleted ones included. One predicate, `unplannedSetOf`, sits beside `extraOf` and `programRow`, and a case holds that every set matches exactly one.
+- **Last time reads them** (LT1). The weight an empty ✓ fills in on a program row does not, in S3.
 - **Today and yesterday only,** with or without a program. **It isn't an extra:** `addExtra` stays as it is.
-- **It earns its day by S1's rule,** which already reads activity. H5 adds a fixture for a rest day, and one with a workout still owed (ST2). The answer after saving says the workout is still owed.
+- **It earns its day by S1's rule,** which already reads activity. H5 adds a fixture for a rest day, and one with a workout still owed (ST2). The page's own read after saving says the workout is still owed, so today's write reads no schedule.
 
 ### Activities, and a second practice
 
-- **A fixed list in `packages/shared`:** practice, competition, conditioning, walk, mobility. Three types are new rows in the seed. The write takes the name from this list, never any key.
-- **Stored like this:** with minutes, a metric and `min`; without, unit `bool`, value 1 and no metric. Practice keeps `practice_minutes`, conditioning keeps `aerobic_minutes`, and the rest share one new metric, `activity_minutes`. Changing "not timed" to 30 minutes changes the metric, unit and value in one UPDATE, and keeps the row and its id.
-- **So the type says what a record is, never the metric.** Every read of "practices on this day" moves from the metric to the type, or an untimed practice would be missed. The metric stays the old index's key only.
+- **A fixed list in `packages/shared`:** practice, competition, conditioning, walk, mobility. The write takes the name from this list, never any key.
+- **Stored like this:** with minutes, a metric and `min`; without, unit `bool`, value 1 and no metric. Practice keeps `practice_minutes`, and the rest share one new metric, `activity_minutes`. Conditioning uses it too, so an old conditioning row is never mistaken for a new one. Changing "not timed" to 30 minutes changes the metric, unit and value in one UPDATE, and keeps the row and its id.
+- **So the type says what a record is.** H6 moves each place that goes by the metric: the practice slot and repeat check in `checkin.ts`, the lookups in `single-value.ts` and `practice.ts`, the restore in `hide.ts`, and the form in `life-section.tsx`. A repeat is known by its athlete, day and type, so one sent late, after someone added the minutes, still answers as saved. A source pin then keeps the metric in the index's module only.
 - **Limits:** practice 10 to 300 minutes, the others 1 to 300.
-- **Blank means "not timed", and never deletes.** An old page still sends the old form, and its blank still deletes, as that page says. The old action stays one deploy longer.
-- **A second practice, in the spec's three steps.** The id is there already. H6 moves the write and the restore onto it, and while the index stands a second timed practice answers `day_taken`. **An untimed one isn't in the index,** so until H8 the write looks for any practice by type, with the athlete `FOR NO KEY UPDATE`, and gives the same answer. H8 drops the index and that check together.
-- **The same tap twice makes one** (LG1), by its id. Two phones logging one practice make two, and either can be deleted.
-- **After H8 the older app can't guard a double tap.** The spec accepts that. Before H8, one deploy back is safe.
+- **Until H8b, a practice needs its minutes.** The old index covers only timed ones, so an old page could put a timed practice beside an untimed one. With minutes required, the index guards every practice against every writer, old or new, and a second answers `day_taken`. The other activities can be untimed from the start.
+- **Blank never deletes from H6 on.** On a practice it asks for the minutes until H8b, and means "not timed" after. Removing is its own button, which ships with it. An old page still sends the old form, and its blank still deletes, as that page says. The old action stays one deploy longer.
+- **The same tap twice makes one** (LG1), by its id. Two phones logging one practice make two after H8b, and either can be removed.
+- **H8b's code goes live only after its migration is seen applied,** or a second practice would meet an index the app no longer answers for. After H8b the older app can't guard a double tap, which the spec accepts.
+
+### Actions and their limits
+
+| Action                                                 | Rate limit             | In one call                 |
+| ------------------------------------------------------ | ---------------------- | --------------------------- |
+| `addForgottenSets`                                     | `ROW_WRITE_RATE_LIMIT` | A named maximum in `shared` |
+| `logUnplannedSet`, `logActivity`                       | `ROW_WRITE_RATE_LIMIT` | One                         |
+| `amendUnplannedSet`, `amendActivity`, remove, Put back | `MUTATION_RATE_LIMIT`  | `HIDE_ROW_MAX` for a list   |
+
+Each joins `test/action-matrix.ts`, and SECURITY.md's list of what is limited changes in the same PR.
 
 ### The export
 
-**Two new files, each in the PR that first stores something:** `unplanned/<athlete>/<month>.csv` (H5) and `activities/<athlete>/<month>.csv` (H6). They join S4's one list of files.
+**Two new files, each in the PR that first stores something:** `unplanned/<athlete>/<month>.csv` (H5) and `activities/<athlete>/<month>.csv` (H6). They join S4's one list of files, or today's `buildExportZip` if S4 isn't there yet.
 
-- **`strength-log` leaves out unplanned sets, and `checkins` leaves out new activities,** by the same predicates the new files use, so each record is in exactly one file.
+- **`strength-log` leaves out unplanned sets, and `checkins` leaves out new activities,** by the same predicates the new files use. A new activity is a type on the list **and** either its own minutes metric or none with unit `bool`. So old conditioning rows, some of which hold a count and not minutes, stay where they are.
 - **Practice stays in `checkins.csv`.** A practice with minutes writes the bytes it writes today, a second one adds a row, and an untimed one says `bool` and 1. So the frozen bytes hold (EX1). _S4's plan puts practice in the activities file. The two plans must say one thing: **recommended, both files,** the old one because it is frozen and the new one because it is complete, with the README in the zip saying so. That makes practice the one exception to "exactly one file"._
-- **The golden's fixture gains one unplanned set and one walk,** and today's bytes don't move.
+- **Before H5, the golden's fixture gains** an old session with no workout and both kinds of old conditioning row. Then H5 and H6 add an unplanned set and a walk, and today's bytes don't move.
 - **Exercise names go through `csvRow`,** with the formula test.
 
 ### Old days
 
-H9 is the first time a past day can be changed, so its words matter more than its controls.
+H9 is the first time every past day can be changed, so its words matter more than its controls.
 
-- **Each set, activity and weigh-in opens a sheet** with its numbers, **Save** and **Delete**. Before R8 the rows don't open.
-- **The delete sheet says what will happen first:** the numbers go, until which date they can be put back, and what the day's streak result becomes, or that it is final. If it is the last set, that the workout and its notes leave History.
-- **A deleted record keeps its place:** "Set 3 · Deleted", with **Put back** for every adult. No number, and not who.
-- **Put back never overwrites.** On `slot_taken` it says another set is there and to delete that one first. For a weigh-in it offers the choice, as the writer does.
-- **Clear this day** asks for the word `clear`, removes training only, and leaves a line with the count, the date and **Restore all**. Where some can't come back, it says how many did and which didn't.
-- **Several weigh-ins a day** (Detailed) each have their own row, Delete and Put back. The prototype doesn't draw this, so H9's UX pass does.
-- **Archived athletes:** their old days stay closed, with a line saying so. Nothing opens a sheet.
+- **Each set, activity and weigh-in opens a sheet** with its numbers, **Save** and **Delete**. Before R8 only H4's rows open.
+- **The delete sheet** is a step in the sheet already open:
+  - "Delete set 3 of Goblet squat?", then whose, which day and the numbers;
+  - the streak. While the day is open: "Tue, Jan 5 will count as missed. The streak goes from 12 days to 3. Put it back by the end of Tue, Jan 12 for the day to count again." Once settled: "This day's streak result is final, so this doesn't change it." **That date is the server's, never the day plus seven,** and is not the 30-day one;
+  - "Any adult in the group can put it back until Mon, Feb 8. Then it is erased."
+  - for a last set, that the workout and its notes leave History and come back with it;
+  - from R9 on, "Admins can see whose sign-in deleted it.";
+  - **Delete** and **Keep it**.
+- **A deleted record keeps its place:** "Set 3 · Deleted", with **Put back** for every adult. No number, and not who. An un-ticked set on today or yesterday stays a plain row to tick, as now.
+- **Put back never overwrites, for any kind.** On `slot_taken` it says another is there and to delete that one first. The panel dropped the choice for weigh-ins: a deleted row shows no number, so nobody could choose.
+- **A cleared day is one line,** with the count, the date and **Restore all**, and no row for each record. It asks for the word `clear`, removes training only, and says how many weigh-ins stay. Where some can't come back, it says how many did and which didn't.
+- **Weigh-ins have one row for each slot,** always in the order Weight, Before practice, After practice, Before bed. A live one has its value and **Change**; a deleted one says so in its place, with **Put back**. Deleting either practice weigh-in removes the Practice difference line.
+- **Empty never deletes in a sheet.** An empty weigh-in is refused: "Type a weight, or use Delete." Minutes are marked optional: "Leave it empty if nobody timed it. To remove this practice, use Delete." Today's inline weigh-in keeps its blank ✓.
+- **Archived athletes:** older days stay closed, with a line saying so, and no Put back. Changing a weigh-in's or practice's number today or yesterday stays, as on `main`.
+
+### Deleted records
+
+- **Owners only, checked in the read itself:** it takes `OwnerScope`, and its query carries the owner condition, with a mutation. A Member gets nothing and no link, and the page answers as one that isn't there.
+- **Each row:** the athlete, the day, the kind, the movement or activity, who deleted it, when it goes, and **Restore**. No number and no note. A cleared day is one row, "Whole day, 20 records", with **Restore all**. F0's PR 8 takes that into the shape.
+- **A record past its end and not yet erased stays on the list,** as "Being erased", with no Restore. If the purge fails, owners can see what is still held.
+- **Who** is "Signed in: Admin, joined Dec 3", "Someone no longer in the group", or "Not recorded". The read makes those words, and a test searches the page's payload for the login, a value and a note.
+- **Soonest to go first, 50 a page,** with **Show more**. The cursor is the delete's token and the public id.
+- **Restoring from here** uses the day page's action, with that record's day. The row stays, its button becomes the result, and focus goes to that text, so a repeated Enter never restores the next person's record.
+- **An archived athlete's record** can be put back here (part 1, open question 1). The row says "Athlete One (archived)". Afterwards: "Restored to Tue, Mar 3. They are archived, so to change or delete it, restore them in Group settings." If its place is taken, it says that and links to the same setting.
+- **What an operator's correction hid** shows as "Not recorded" with Restore, since nothing marks it. A correction that must not be undone has to erase.
 
 ### Deleted records
 
@@ -116,18 +157,27 @@ H9 is the first time a past day can be changed, so its words matter more than it
 
 ## Screens and access
 
-| Screen          | Route                        | At 360px                                                                                                                                                                   |
-| --------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| History         | `/p/[profileId]/history`     | A list of full-width cards, each one link to its day. **Show older** keeps the page's cards and moves focus to the first new one. Coming back lands on the same card (AX6) |
-| Forgotten sets  | A step on the old day's page | Entered and left by a button; the ✓ column stays 44px                                                                                                                      |
-| Log something   | A sheet on Today             | One choice, then its form; minutes `inputmode="numeric"` and marked optional                                                                                               |
-| An old day      | `/p/[profileId]?d=`          | Rows are buttons of at least 44px; Save and Delete are apart                                                                                                               |
-| Deleted records | In the group's settings      | Each record stacks: what, when it goes, then a full-width **Restore**                                                                                                      |
+| Screen          | Route                        | At 360px                                                                                                                                      |
+| --------------- | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| History         | `/p/[profileId]/history`     | Month headings, then full-width cards, each one link to its day. The athlete switcher stays. **Show older** moves focus to the first new card |
+| Forgotten sets  | A step on the old day's page | Entered and left by a button; four columns take 204 of 302px and leave 98 for Previous; the ✓ is about 50px                                   |
+| Log something   | A sheet on Today             | One choice, then its form; minutes `inputmode="numeric"`                                                                                      |
+| An old day      | `/p/[profileId]?d=`          | Rows are buttons of at least 44px; Save and Delete are apart; "added late" may push Change to a second line                                   |
+| Deleted records | In the group's settings      | Each record stacks: what, when it goes, then a full-width **Restore**. The link shows the count                                               |
 
-- **No date is a link's only name.** A card's link reads "Upper A, Tuesday 3 March, 8 of 9 sets".
+- **Coming back lands on the same card** (AX6). The address holds how many pages are shown, up to a limit, and the card. If the card is gone, focus goes to the next one and says so. Each request still reads one page at a time.
+- **"Forgot to log something?"** lists each workout of the last seven days with sets missing, linked to its day. History alone can't: a day with nothing logged has no card. H3b's read supplies it.
+- **The old day's notice** changes with H4: "Sets done on this day but not logged can be added until Tue, Jan 12." H9 replaces it again.
+- **The adding step says** "✓ with the boxes empty saves the numbers shown in them, so type over them if it was different. Each set keeps that date and is marked added late." Each ✓ saves by itself; **Done adding** only leaves. The question about a weight far above usual applies.
+- **"Log something else":**
+  - Practice stays its own button on Today, one tap away as it is now.
+  - Strength is "Strength, not in a program" everywhere, and is hidden while a workout is due, with a pointer to Extras, as the prototype has it.
+  - H7's UX pass draws what isn't drawn: an exercise picked and nothing logged, a second exercise, and coming back tomorrow. Nothing is saved until the first ✓.
+- **No date is a link's only name.** A card's link reads "Upper A, Tuesday 3 March 2026, 8 of 9 sets".
 - **Empty states:** a new athlete's History says what will appear and links to Today. Deleted records says nothing is waiting.
 - **After a save that is interrupted, nothing shows as saved** (LG6). The form keeps what was typed and its id, and sends the same id again.
 - **History and Deleted records are dynamic and never cached** across people.
+- **What axe doesn't check,** listed in each screen's PR: 44px on the links, the keyboard order, focus after Save, Delete and Put back, and an announcement region that is there before its text changes.
 
 ## Data and privacy
 
@@ -138,29 +188,30 @@ H9 is the first time a past day can be changed, so its words matter more than it
 
 - **History stores nothing.** It does put years of an athlete's training one tap away from every adult in the group, and from anyone holding a signed-in phone. Each day can be opened today, one at a time. H2 adds the view to the inventory.
 - **No free text is added.** An activity is a type and minutes, with no name and no note.
-- **The inventory rows and the notice's list of what can be logged** change in H5's and H6's PRs, before the first row.
+- **The inventory rows and the notice's list of what can be logged** change in H5's and H6's PRs, before the first row. H7's says these can be removed, with an Undo, on the same day or the next, and stay in the database until part 1's switch.
 - **Erasure:** no new table. Both kinds sit in `sessions` and `entries`, which the graph has.
 
 ## Tests
 
-| Criterion          | Where it is proved                                                                                                                                                                       |
-| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| LG1                | `db:verify`: every program archived, then a set, two practices, today and yesterday; one id twice. `db:concurrency`: two first sets of one session; two practices while the index stands |
-| LG2, ST7           | Seven and eight days back in the group's zone, for each of ST21's fixtures; nothing logged, one set logged, nothing due; the late mark                                                   |
-| LG6                | The action's test, and one browser test: the answer is lost, the same form is sent again, one record                                                                                     |
-| HP1, HP7           | Each kind of day; 31 records with one creation time across a page's edge; the timing run                                                                                                 |
-| ST2                | An activity with a workout still owed: the day is missed, and the answer says so                                                                                                         |
-| LG7                | `deletedRecords` as an owner, a Member, a removed owner and another group's owner; the payload holds no login                                                                            |
-| EX1                | The golden, with the two new kinds in the fixture; every live record in exactly one file, practice excepted                                                                              |
-| GR1                | Another group's athlete, session and record ids on each route and action                                                                                                                 |
-| AX1, AX2, AX3, AX6 | axe in both themes at 360px, and at 320px with 200% text; the keyboard path of each flow; what was typed survives a trip to sign in                                                      |
-| CD5                | The last deploy's writers against H8                                                                                                                                                     |
+| Criterion          | Where it is proved                                                                                                                                                                                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| LG1                | H5 and H6: every program archived, then a set and a practice, today and yesterday; one id twice. **The second practice is H8b's.** `db:concurrency`: two first sets of one session; removing the last unplanned set against a new one; two untimed practices after H8b   |
+| LG2, ST7           | Seven and eight days back in the group's zone, for each of ST21's fixtures, **and with no zone, and one set inside the week**; nothing logged, one set logged, nothing due; the late mark. Three sets with the middle one refused, sent twice; a `retry` that saves none |
+| LG3                | H3a: changed and un-ticked at 2 and 7 days back, refused at 8; the program edited in between                                                                                                                                                                             |
+| LG6                | For each kind of id, in `db:verify`: the answer is lost and the same form is sent again; a second unplanned set sent before the first answer. One browser test                                                                                                           |
+| HP1, HP7           | Each kind of day, with an all-un-ticked workout, an old session and an old set; 31 records with one creation time across a page's edge, and an extras card on that edge; the three timing runs                                                                           |
+| ST2                | An activity with a workout still owed: the day is missed, and the page says so                                                                                                                                                                                           |
+| LG7                | `deletedRecords` as an owner, a Member, a removed owner, an ended owner row beside a live member row, and another group's owner; before its end, after it with the purge held, and once erased; the payload                                                              |
+| EX1                | The golden, with the old and new kinds in the fixture; every live record in exactly one file, practice excepted                                                                                                                                                          |
+| GR1                | Another group's athlete, session and record ids on each route and action, answered as a random id is; a cursor naming another group's record gives the same bytes as a made-up one                                                                                       |
+| AX1, AX2, AX3, AX6 | axe in both themes at 360px, and at 320px with 200% text; the keyboard path of each flow; what was typed survives a trip to sign in; coming back to a card on page 3, and to one that is gone                                                                            |
+| CD5                | The last deploy's writers and proofs against H8b. Part 1 says what CD5 still lacks                                                                                                                                                                                       |
 
 **One browser test for each flow a person would miss:** look back and open a day; add a forgotten set; delete, put back; log a walk. The rest are unit and `db:verify` tests.
 
 ## Rollout
 
-- **H1 to H4** need no switch. The late mark is stored from H3, so its inventory row (R1) is there first.
+- **H1 to H8b** need no switch. The late mark is stored from H3b, so its inventory row (R1) is there first.
 - **Once an unplanned set or a new activity is logged, going back past H5 or H6 hides it** from that day's page. Nothing is lost. The spec's answer is to fix forward.
 - **H9 comes after R8, and H10 after R9.**
 
@@ -168,14 +219,40 @@ H9 is the first time a past day can be changed, so its words matter more than it
 
 - A practice standing in for a workout, and its "completed" tick: S6.
 - A group's own activities: `ACT-1`.
-- Search or filters in History; the week strip the first prototype drew.
+- Search, filters or "jump to a month" in History; the week strip the first prototype drew.
 - Planning a future day.
 
 ## Open questions
 
-1. **One History card for a day's extras?** **Recommended: yes.** The spec has one card for each workout or activity and doesn't name extras.
+1. **One History card for a day's extras?** **Recommended: yes,** called "Extras", with its count and movements. The spec has one card for each workout or activity and doesn't name extras.
 2. **Practice in both files?** See The export. It is S4's question too, so the spec's owner answers once.
 
 ## Review-response log
 
 **Lenses:** `security-reviewer`, `privacy-reviewer`, `correctness-reviewer`, and `ux-reviewer` once, all three sub-lenses: the screens had their full panel on the prototype. One external read covers both parts.
+
+`ID-1`'s six items are answered in part 1's log, for both parts.
+
+### Panel, round 1 (2026-12-29, at `8a1ffa36e`)
+
+> Panel cost: correctness 319k · 13m, security 227k · 9m and privacy 186k · 7m (both parts), ux 226k · 4m.
+> Models: high-stakes access and stored data · correctness: fable, security: fable, privacy: fable, ux: opus.
+
+| #      | Finding (short)                                                                                         | Verdict             | Resolution                                                                  |
+| ------ | ------------------------------------------------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------- |
+| B1, P0 | A forgotten set, a walk or a practice could be added weeks before it could be removed (ux, correctness) | **accepted**        | H3a before H3b; H5 and H6 bring remove and Undo                             |
+| B2, P0 | An untimed practice slips past the old index (Codex, correctness)                                       | **accepted**        | A practice needs its minutes until H8b, so no second guard is needed        |
+| B3     | H3 used a helper that shipped after S2 (Codex)                                                          | **accepted**        | H3a builds `openOldDay`                                                     |
+| B4     | Forgotten sets assumed a saved copy of the plan (Codex, correctness)                                    | **accepted**        | Dated facts; an empty ✓ never fills a target that may have changed          |
+| B5     | An unplanned session's rules disagreed once deleted; no row shape (correctness, security)               | **accepted**        | One lookup; `unplannedSetOf`                                                |
+| B6     | A caller's session id on an index across groups (security)                                              | **accepted**        | One scoped search, used twice, with proofs                                  |
+| B7     | "Metric to type" named no place (correctness)                                                           | **accepted**        | Listed, with a source pin                                                   |
+| B8     | History's common path wasn't timed; empty workouts got a card (correctness, privacy)                    | **accepted**        | "At least one live set"; three fixtures                                     |
+| B9     | The proofs name the index the migration drops (correctness)                                             | **accepted**        | H8a, then H8b                                                               |
+| B10    | One bad set rolls back the rest (correctness)                                                           | **accepted**        | A savepoint for each set                                                    |
+| B11    | Expired records missing from the owners' list (Codex, privacy)                                          | **accepted**        | "Being erased", with no Restore                                             |
+| B12    | Two dates in the delete sheet; weigh-in rows; a cleared day as one item (ux)                            | **accepted**        | § Old days                                                                  |
+| B13    | "Log something else"; the forgotten list's data; the card; coming back; focus (ux)                      | **accepted**        | § Screens and access. H7 has its own UX pass                                |
+| B14    | Export predicates, cursors, limits (correctness, db, security)                                          | **accepted**, at P2 | In each section                                                             |
+| B15    | Ask "2 minutes, or 2 hours?" for 1 to 5 minutes (ux)                                                    | **rejected**        | A question on every short record to catch a rare slip that one Change fixes |
+| B16    | "Jump to a month" (ux)                                                                                  | **filed**           | Tech debt. Month headings come first                                        |

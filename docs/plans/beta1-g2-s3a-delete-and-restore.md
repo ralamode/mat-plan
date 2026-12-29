@@ -1,6 +1,6 @@
 # Beta 1, gate 2, S3 part 1: anything logged can be fixed or deleted, and a deleted record is erased after 30 days
 
-> **Status: draft, for the panel.** Spec: [beta-1-g2-three-to-five-groups.md](../specs/beta-1-g2-three-to-five-groups.md) with its Deltas 1 and 2. The delete rules: [ADR 0008, Amendment 3](../decisions/0008-deletion.md#amendment-3-2026-12-24-corrections-and-deletes-at-any-age).
+> **Status: reviewed by its panel, for the maintainer.** Spec: [beta-1-g2-three-to-five-groups.md](../specs/beta-1-g2-three-to-five-groups.md) with its Deltas 1 and 2. The delete rules: [ADR 0008, Amendment 3](../decisions/0008-deletion.md#amendment-3-2026-12-24-corrections-and-deletes-at-any-age).
 > Part 2, History and what can be added: [beta1-g2-s3b-history-and-old-days.md](./beta1-g2-s3b-history-and-old-days.md). No code ships with it.
 
 ## Goal
@@ -11,29 +11,29 @@ A set, a practice or a weigh-in can be put right, deleted or put back whatever i
 **Why two plans.** S3 touches stored data, access and screens, which owe more reviewers than one plan may have. Part 1 is the
 stored data and the writers. Part 2 is the reads, what can be added, and the screens.
 
-**The size.** Ten PRs here and ten in part 2, the top of the spec's 15 to 20.
+**The size.** Twelve PRs here and twelve in part 2, above the spec's 15 to 20. The panel split four of them so that one deploy back stays safe, and gave the notice a PR of its own.
 
 ## What waits for S2's stored verdicts
 
 S2 stores each settled day's streak result. Before that, changing an old day would change a result people were told is final. So:
 
-| Part of S3                                                           | Waits for S2? | Why                                                                                                                                                                              |
-| -------------------------------------------------------------------- | ------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| The History page (H1, H2)                                            | No            | It only reads                                                                                                                                                                    |
-| Training outside a program, activities, a second practice (H5 to H8) | No            | Today and yesterday only, which are never settled                                                                                                                                |
-| The rules, session and purge code (R1 to R3, R6, R7)                 | No            | Nothing here reaches an older day, and the purge isn't switched on                                                                                                               |
-| Forgotten sets (H3, H4)                                              | No            | They stop at seven days back, and no day settles before the eighth. They need S1's `bringUpToDate`. This departs from the spec's "After S2" row, so the spec's owner confirms it |
-| Changing, deleting and restoring older days (R4, R5, H9)             | **Yes**       | They reach settled days. `dayFinal` is S2's fact                                                                                                                                 |
-| Switching the purge on (R8)                                          | **Yes**       | It ships with the 30-day restore, which reaches settled days                                                                                                                     |
-| Storing who deleted a record, and the owners' list (R9, H10)         | **Yes**       | Neither comes before the purge runs in production                                                                                                                                |
+| Part of S3                                                                       | Waits for S2? | Why                                                                                                                                            |
+| -------------------------------------------------------------------------------- | ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| The History page (H1, H2)                                                        | No            | It only reads                                                                                                                                  |
+| Training outside a program, activities, a second practice (H5 to H8)             | No            | Today and yesterday only, which are never settled. Each kind arrives with its own remove and Undo                                              |
+| The rules, session and purge code (R1 to R3b, R6, R7)                            | No            | Nothing here reaches an older day, and the purge refuses to erase until R8                                                                     |
+| Forgotten sets, and fixing a program set two to seven days back (H3, H4)         | No            | No day settles before the eighth. They need S1's `bringUpToDate`. This departs from the spec's "After S2" row, so the spec's owner confirms it |
+| Changing, deleting and restoring anything older, or of another kind (R4, R5, H9) | **Yes**       | They reach settled days. `dayFinal` is S2's fact                                                                                               |
+| Switching the purge on (R8)                                                      | **Yes**       | It ships with the 30-day restore, which reaches settled days                                                                                   |
+| Storing who deleted a record, and the owners' list (R9, H10)                     | **Yes**       | Neither comes before the purge runs in production                                                                                              |
 
-"Waits" means S2's settling writers are **in production**, not merged. S5's note waits for R3 and R8 in turn.
+"Waits" means S2's settling writers are **in production**, not merged. S5's note waits for R3a, R3b and R8 in turn.
 
 ## Where this sits
 
 - **Pillar:** Beta 1. **Milestone:** [beta-1.md](../milestones/beta-1.md), bar `gs3`.
 - **Waits for:** F0's shapes; S1's `bringUpToDate` (its A8); S2, for the rows above.
-- **Next:** S5's note, once R3 and R8 are in production. S4's PR 11 adds its own delete to R7's scheduled run.
+- **Next:** S5's note, once R3b and R8 are in production. S4's PR 11 adds its own delete to R7's scheduled run.
 - _Roadmap alignment (2026-12-29): finishes [`V1-24`](../plan.md)'s corrections and [`PRIV-3`](./priv-3-guarded-deletion.md)'s PR 4; reuses [`PURGE-1`](../plan.md#purge-1)'s scheduler; `ID-1`'s six items are answered in the log._
 
 ## What `main` has today
@@ -41,9 +41,11 @@ S2 stores each settled day's streak result. Before that, changing an old day wou
 Read at `c8ad6fad1`.
 
 - **One un-hide, one hide core.** `UNHIDE`, `hideRows` and `restoreOne` are in `packages/db/src/writers/hide.ts`. The restore's swap hides the other weigh-in with **an UPDATE of its own**, so a login added to `hideRows` alone would miss it.
-- **No writer checks an age.** The window is checked above them: `rowDayOpen` for program rows and extras, `declared-day.ts` and `clear-day-actions.ts` for the rest.
+- **The window is checked in two places.** `rowDayOpen` inside the writers for program rows and extras (`log-row.ts`, `amend-row.ts`, `extras.ts`); `declared-day.ts` and `clear-day-actions.ts`, above the writers, for the rest. So lifting one constant in an action would not open an old day.
 - **A Change or an un-tick is refused once the program has moved on** (`not_scheduled`, `program_changed`), whatever the day.
-- **Nothing hides a session.** `logRow` looks for a live one only, so if one were hidden, the next ✓ would make a second (`writers/day/log-row.ts`).
+- **Nothing hides a session,** so a cleared day leaves a live workout with no live set. `logRow` looks for a live one only, and the unique index covers live ones only. If one were hidden, the next ✓ would make a second.
+- **The held numbers of an un-ticked set are read through a live session** (`heldEntriesOnDay`).
+- **Nothing erases one account.** Only a group's or an athlete's erasure exists, and no plan yet says who builds the account's.
 - **An un-tick or a clear takes the entries' locks and no session lock.** Nothing needs one yet.
 - **Clear this day hides everything,** weigh-ins included, today only.
 - **`bodyweightSlot` finds only the default weigh-in slot.** Restoring one from another slot finds no holder, and is caught by the index with no choice offered.
@@ -54,152 +56,186 @@ Read at `c8ad6fad1`.
 
 ## The PRs
 
-| #   | PR                                          | Holds                                                                                                                                                                                                                                                        | Waits for                                            |
-| --- | ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------- |
-| R1  | Migration: late mark, login, purge index    | `entries` and `sessions` gain `added_late` and `deleted_by`; the check that a live row carries no login, `NOT VALID`; a partial index on `deleted_at` where it is set, on each. Its inventory rows and the account deletion's clear. **No writer uses them** | The queue                                            |
-| R2  | One rule for "30 days"                      | `packages/shared/src/records-kept.ts` and its SQL twin, held to one table of cases; `expired` in the restore's answers, in the amendment's order, **not reachable from any screen yet**                                                                      | F0's shapes                                          |
-| R3  | A session goes and comes back with its sets | Every hide, un-hide and ✓ keeps the session in step; the lock order below; race cases                                                                                                                                                                        | R1 applied                                           |
-| R4  | Changes at any age                          | One opening step for an old day; Change on a program row, a weigh-in, a practice and an extra; `dayFinal`                                                                                                                                                    | R3; S2 in production                                 |
-| R5  | Deletes and restores at any age             | `hideEntriesSchema` and `restoreHiddenSchema` for every kind; Clear this day on an older day, training only; each weigh-in slot                                                                                                                              | R4                                                   |
-| R6  | The purge, and its dry run                  | `packages/db/src/purge/`; the operator's command, a dry run unless told otherwise; the pin on links                                                                                                                                                          | R2, R3                                               |
-| R7  | The scheduled run                           | The route, guard and Sentry check-in. **No cron entry, so nothing calls it**                                                                                                                                                                                 | R6; `PURGE-1` PR 1 if it is on `main`                |
-| R8  | **The switch**                              | The cron entry; restores open for 30 days; the dated text; the notice                                                                                                                                                                                        | R4 to R7 in production; the notice told; the dry run |
-| R9  | Who deleted it                              | Every hide stores the login, every un-hide clears it                                                                                                                                                                                                         | R8's first good run; adults told                     |
-| R10 | Migration: the check is validated           | `VALIDATE` for R1's checks                                                                                                                                                                                                                                   | R1 applied; its queue turn                           |
+| #   | PR                                   | Holds                                                                                                                                                                                                           | Waits for                                                                  |
+| --- | ------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------- |
+| R1  | Migration: late mark and who deleted | `entries` and `sessions` gain `added_late` and `deleted_by`; the check that a live row carries no `deleted_by`, `NOT VALID`. Its inventory rows. **No writer uses them**                                        | The queue                                                                  |
+| R2  | One rule for "30 days"               | `packages/shared/src/records-kept.ts` and its SQL twin, held to one table of cases; `expired` in the restore's answers, **not reachable from any screen yet**                                                   | F0's shapes                                                                |
+| R3a | A deleted session can come back      | Every ✓, re-tick and restore finds a deleted session and brings it back; the locks below; the membership check; `UNHIDE` clears `deleted_by`; held numbers read through either. **Nothing hides a session yet** | R1 applied; S1's A5, A6 and its membership check                           |
+| R3b | The last record takes its session    | Every hide does it; race cases                                                                                                                                                                                  | R3a in production longer than an old page or deployment can still write    |
+| R4  | Changes at any age                   | Change on a program row past seven days, a weigh-in, an activity, an extra and an unplanned set; `dayFinal`                                                                                                     | R3b; H3a's `openOldDay`; H5, H6; S2 in production                          |
+| R5  | Deletes and restores at any age      | `hideEntriesSchema` and `restoreHiddenSchema` for every kind; Clear this day on an older day, training only; each weigh-in slot                                                                                 | R4                                                                         |
+| R6  | The purge, and its dry run           | `packages/db/src/purge/`; the operator's command; the pin on links; **the purge's own switch, off**                                                                                                             | R2, R3b; the spec owner's answer on [its authority](#the-purges-authority) |
+| R7  | The scheduled run                    | The route, guard and Sentry check-in. While the switch is off it can only do a dry run. No cron entry                                                                                                           | R6; `PURGE-1` PR 1 if it is on `main`                                      |
+| R8a | The notice                           | Dated words for the 30 days, the first clean-up and who deleted; adults told                                                                                                                                    | The date is agreed                                                         |
+| R8  | **The switch**                       | The purge's switch on; the cron entry; restores open for 30 days; the dated text. The text gets a UX pass                                                                                                       | R4 to R7 in production; R8a at least 7 days old; the dry run               |
+| R9  | Who deleted it                       | Every hide **stores** it. Clearing it shipped in R3a                                                                                                                                                            | R8's first good run; the account's erasure clears it                       |
+| R10 | Migration: the check is validated    | `VALIDATE` for R1's checks                                                                                                                                                                                      | R1 applied; its queue turn                                                 |
 
-R4 and R5 are merged dark: their actions keep today's window until R8 lifts it, in one constant. **Three migrations in all:** R1, R10 and H8.
+R4 and R5 are merged dark: the old-day writers refuse until R8. That is one constant, and not the one a ✓ reads. **Three migrations in all:** R1, R10 and H8b.
+
+**R1 is not harmless to deploy.** The app names every column when it inserts, so between R1's deploy and its migration every ✓, weigh-in and practice would fail. R1 follows `0033`'s header: one `LOCK TABLE "sessions", "entries"` first, in the order `logRow` writes them, a 2-second `lock_timeout`, merged outside logging hours behind the manual promotion gate, and a line in the runbook's list. **It adds no purge index.** `entries` has fifteen already; R6 measures the daily search, and R10 adds one only if it needs it.
 
 ## The hard parts
 
 ### Opening an old day
 
-Every write to a day before yesterday starts the same way, in one helper, `openOldDay`:
+**Each kind has two writers, and one never turns into the other.** Today's writer serves today and yesterday, is on S1's exempt list, and refuses older days. The old-day writer is guarded and calls `bringUpToDate`. The action reads the athlete's day and picks one. If today's writer finds after its lock that midnight has passed, the action runs the old-day writer in a new transaction. Nothing strengthens a lock it already holds.
 
-1. the athlete, found in the caller's group, `FOR NO KEY UPDATE`;
-2. the caller's membership, read again (S7's in-transaction check, or the same helper made here if S3 is first);
-3. `bringUpToDate`, which settles and copies what is owed. Over its limit, it works off batches first and may answer `retry`;
-4. then the record, its session and the write.
+The old-day writer starts in one helper, `openOldDay`, built by H3a with captures only:
 
-- **The stronger lock is only for old days.** A ✓ today still takes `FOR SHARE`, so two phones logging today don't wait for each other. They do wait for a correction by a third.
-- **If `bringUpToDate` throws, nothing is written.** Today's and yesterday's writes don't call it (ST18), and stay on S1's exempt list, each with its test that it refuses an older day.
+1. it checks the caller, the target and a repeat, and counts what is owed. **Above S1's limit it works off batches here, before any lock of its own.** A batch started later would wait for its own caller;
+2. then one transaction: the caller's membership, `FOR SHARE`, by S1's function in the scope module;
+3. the athlete, `FOR NO KEY UPDATE`, and the athlete's day read after the lock with `clock_timestamp()`. The window is judged on that day;
+4. `bringUpToDate` for what is left, or `retry`;
+5. the record, its session and the write.
+
+- **If `bringUpToDate` throws, nothing is written.** Today's and yesterday's writes don't call it (ST18).
 - **A correction is checked against the record as it was logged:** its own item, measure and snapshot. It never asks whether the workout is still scheduled. A removed prescription changes nothing.
 - **`dayFinal: true` rides on every success on a settled day,** and is absent otherwise. No write is refused for the day's age.
 - **A corrected number is still asked about once** when it is far above the athlete's own, as on today's page. A correction never fills in a load.
 
 ### A session goes and comes back with its sets
 
-**The rule: at most one session, live or deleted, for one occurrence.** Three things follow.
+**The rule: at most one session, live or deleted, for one occurrence.**
 
-- **A ✓ looks for a deleted session too, and brings that one back.** The lookup is one function, on the key `logRow` uses now. When S6 lets one workout sit on a day twice, it widens that function and nothing else.
+- **One lookup, three keys, live or deleted:** the athlete, day and workout for a program row; the session's own id for unplanned work; the entry's `session_id` for a restore. When S6 lets one workout sit on a day twice, it widens this function and nothing else.
 - **The last live record takes its session with it,** by a delete, an un-tick, a clear or a restore's swap.
 - **The first one back brings it back,** by a restore, a re-tick, a new ✓, a forgotten set or an unplanned set.
+- **After the last un-tick, a reload still shows the held numbers.** The read accepts a deleted session, so the box and an empty ✓ agree.
 
-**The race.** One person un-ticks the last set while another ticks the next. Without a lock, the first counts no live sets, the second adds one, and a live set ends up in a deleted session, out of every read. So:
+**Two deploys, because the app before R3a would make a twin.** Its ✓ meets a hidden session, sees no conflict and inserts a second. So R3a teaches every writer to find one, and R3b starts hiding them once no older writer is left. The runbook gains two lines: no rollback past R3a once R3b has run, and none past R3a once R9 has.
 
-- **Lock order: athlete, sessions in id order, entries in id order.** An entry never changes session, so a delete can read the session ids first, lock them, then lock the entries. A source pin holds that no writer updates `session_id`.
-- **Whoever adds to a session holds it `FOR SHARE` and checks it is live after the lock.** Whoever may delete or restore one takes it `FOR NO KEY UPDATE`, and counts live sets in a statement after the lock.
-- **`logRow` classifies a repeat by locking the entry first.** A pure repeat ends there. Where it goes on to bring an entry back, R3 moves the session's lock before the entry's and classifies again.
-- **Restore sorts by public id today,** and changes to internal id, so every path locks entries in one order.
+**The locks: one athlete, one queue.** One person un-ticks the last set while another ticks the next. Without a lock, a live set could end up in a deleted session, out of every read. So:
 
-**`db:concurrency` gains the cases** the suite lacks: un-tick the last set against a new ✓; two un-ticks of the last two sets; clear against a ✓; restore against a clear; two restores of one day; a swap against a new weigh-in. After each, every record exists exactly once and every live set has a live session.
+- **Whoever hides, un-hides or purges takes the athlete `FOR NO KEY UPDATE`, for any day, as its first record lock.** Whoever adds or changes keeps `FOR SHARE`. So two phones logging still don't wait for each other, and an un-tick waits for the ✓s in flight.
+- **A ✓ that finds a deleted session** brings it back with one guarded `UPDATE … WHERE deleted_at IS NOT NULL`. Two at once are safe: the second finds it live.
+- **Order: membership, athlete, then anything else.** No writer takes a session lock. A swap may lock two entries in any order, since nobody else is hiding or restoring for that athlete.
+- **`40P01`, a deadlock, answers `retry`** in the shared transaction wrapper, as a backstop.
 
-**A generated test does the same without the races:** any order of ✓, un-tick, delete, clear, restore, restore all and purge, checked after each step. The prototype's serious bugs were all in restoring over a changed day.
+**Every hide and un-hide reads the membership again, on any day,** as the amendment asks. The helper that returns the columns to set takes that check's result as an argument, so a writer that skips it doesn't compile.
+
+**`db:concurrency` gains the cases** the suite lacks: un-tick the last set against one ✓, and against two; two un-ticks of the last two sets; clear against a ✓; restore against a clear; two restores of one day; a swap against a new weigh-in; two corrections of one old day; a delete against its own membership ending. After each, every record exists once, every live set has a live session, and every session with records has a live one or is deleted.
+
+**A generated test does the same without the races:** any order of ✓, un-tick, delete, clear, restore, restore all and purge, checked after each step. It moves time by planting the delete's day, and fails if no sequence erased anything. The prototype's serious bugs were all in restoring over a changed day.
 
 ### What "30 days" means
 
 A pure rule and its SQL twin, from the amendment: whole UTC days, the delete's day is day 0, `ok` on day 30, `expired` on day 31.
 
-- **Purgeable is** `deleted_at` before the start of today (UTC) less 30 days, on the database's clock. **`expired` is** the same comparison on the token's day. One case table runs both, across midnight UTC and for a phone at −11 and at +14.
-- **The order of answers for one record:** live again → `ok`; a newer token → `changed`; then `expired`; then `slot_taken`. A cleared day past its end answers `expired`, whatever became of its records.
-- **A token whose record is already erased** answers `expired` from the token's day. Inside 30 days, a record that isn't there is `not_found`. A made-up old token learns only that it is old, never whether a record existed.
+- **Purgeable is** `deleted_at` before the start of today (UTC) less 30 days. **`expired` is** the same comparison on the token's day. **Both use the database's clock, read after the athlete's lock,** and the restore's `UPDATE` tests the end again. One case table drives the SQL that production runs, with the clock as an argument and the session's time zone set to −11 and +14.
+- **The order of answers for one record:** live again → `ok`; a newer token still inside its own 30 days → `changed`; then `expired`; then `slot_taken`. A newer token that has run out answers `expired`, or the answer would change when the purge ran. A cleared day past its end answers `expired`, whatever became of its records.
+- **A token whose record is already erased** answers `expired` from the token's day. Inside 30 days, a record that isn't there is `not_found`. Another group's id and a made-up one get the same answer at every age.
+- **Older days restore only through `restoreHiddenSchema`,** which carries the token. `restoreExtra` carries none, so it stays on today's window.
 - **On screen** the date is the last full local day before the end, which can be the 29th. No text says "30 days at most".
 
 ### The purge
 
-One function, `purgeDeletedRecords`, called by the scheduled run and by the operator's command. For each athlete with something due, in a transaction of its own:
+One function, `purgeDeletedRecords`, called by the scheduled run and by the operator's command. For each athlete with something due, archived and hidden ones included, in a transaction of its own:
 
-1. the athlete `FOR NO KEY UPDATE`, then `bringUpToDate`;
-2. entries that are **still** deleted and past their end, tested again in the `DELETE` itself. Sets and quantities cascade;
-3. old numbers under a live record: deleted `entry_sets` past their own end, and their quantities;
-4. supersets left with no entry, in a deleted session;
-5. deleted sessions with no entry left at all.
+1. the athlete `FOR NO KEY UPDATE`;
+2. **workouts emptied earlier.** A live session that has records and no live one is hidden, dated by its newest record's delete, with nobody recorded. `main` leaves these behind today, and nothing else would ever erase them;
+3. entries that are **still** deleted and past their end. Sets and quantities cascade;
+4. old numbers under a live record: deleted `entry_sets` past their own end, and their quantities;
+5. supersets with no entry left, whatever their session;
+6. deleted sessions with no entry left.
 
-- **A restore that commits first wins:** the `DELETE` waits for the row and finds it live. A race case shows it.
-- **Twice, or half-way and again, gives the same result** (LG5). Each athlete commits alone, so a failure keeps the ones before it. The next run starts from what is still due.
-- **A run has a time limit.** It takes the oldest deletes first, and **reports success only when nothing due is left.** So a backlog shows as a failed run rather than a quiet one.
-- **It takes nothing from the request.** What is due comes from the database and its clock, `PURGE-1`'s rule for a job that deletes.
-- **It says counts, never whose.** No id, name or day in the log, the error or the check-in.
-- **What it never touches:** a hidden athlete, group, membership, program, workout or exercise. None is a logged record; each goes with an erasure. This answers requirement 3 of `PRIV-3` PR 4, memberships included. A deleted record of an archived or hidden athlete **is** purged: its 30 days were promised too.
+- **It is off until R8.** The switch is a constant inside this function, so the route and the command can both only count. A test calls each with the switch off and finds nothing erased. Restores have a constant of their own; R8 turns on both.
+- **Finding and erasing are two steps.** The `DELETE` takes the ids found and tests again, on the row itself, that each is deleted and past its end. `db:verify` restores one in between, so removing the second test goes red.
+- **Twice, or half-way and again, gives the same result** (LG5). Each athlete commits alone. The next run starts from what is still due. Two runs at once are safe: the second waits, or skips the athlete.
+- **A run has a time limit.** It takes the oldest deletes first, and **reports success only when nothing due is left,** a skipped athlete included.
+- **It takes a time limit and nothing else.** No date, group or athlete can be passed, and a test pins the signature. What is due comes from the database, `PURGE-1`'s rule for a job that deletes.
+- **Counts appear only in the operator's terminal.** The scheduled run sends a status and one fixed error category, as `PURGE-1` § D4 decided: with a handful of groups, a count is close to a name.
+- **The operator's command** is a registered standing correction: a dry run by default, through the erasure's own check of the production target, and `--apply` takes the dry run's total and refuses if it has changed.
 - **A pin on links.** A test lists every link into `entries`, `entry_sets`, `supersets` and `sessions`, and fails on a new one until this function says what happens to it. S5's notes and S6's replacements both add one.
-- **`OPS-3`:** a group restored from a backup brings purged records back. They are still past their end, so the next run erases them, and the restore procedure runs the command before the app is reopened.
+- **A restored backup** brings purged records back, for one group (`OPS-3`) or the whole database. The next run erases them again. The procedure says that a record put back after the backup was taken shows as deleted again, so the operator checks before running it by hand.
+
+**What it never touches.** Only logged records are erased. R6 adds one table of every table with a `deleted_at`, each purged or not and why: athletes, groups, memberships, programs, workouts, exercises, assignments, targets and readiness are not. That finishes `PRIV-3` PR 4 for logged records only, and the rest is a tech-debt row.
+
+#### The purge's authority
+
+It crosses groups with nobody signed in. The spec gave S2 the scheduler's scope, and Delta 2 removed S2's job. So S3 takes both:
+
+- **It is a named job, not a scoped read.** It has an entry with its reason in the list of unscoped functions, and an import pin: only the route and the command may call it.
+- **Recommended: it doesn't call `bringUpToDate`.** It touches only records already deleted, and a verdict reads only live ones, so nothing it does can change one. A `db:verify` case judges the same days before and after. Then a job with nobody signed in never copies a target or settles a day, which keeps "no nightly job" true. **The spec says otherwise** (§ Capture and settle lists the purge, and ST17 allows no such exemption), so its owner answers before R6.
+- **If the answer is no,** R6 adds a scope made from the athlete's own row, inside `packages/db` only, and runs S1's batches before each athlete's lock.
+- S1's scanner reads `src/purge/**` too, either way.
 
 **A deleted note cannot be written again by a late copy of its save,** which the amendment leaves to this plan. S5's save names the version it saw, so a late change to a removed note answers `stale`. A note on a deleted session answers `not_started`, and on a purged one `not_found`. **The limit S5 already records stays:** a first save whose answer was lost, sent again by hand after someone removed the note, stores it again.
 
 ### Who runs it, and who hears when it fails
 
-**S3 builds the first scheduled run if `PURGE-1` PR 1 isn't on `main`.** The spec gives that to S2 (Assumption 5), whose nightly job Delta 2 removed. S4's plan asks who does it. R7 builds `PURGE-1` § D1's guard and check-in as written there, and `PURGE-1` PR 1 then adds its own route. If `PURGE-1` lands first, R7 adds only a route. The spec's owner changes Assumption 5.
+**S3 builds the first scheduled run if `PURGE-1` PR 1 isn't on `main`.** The spec gives that to S2 (Assumption 5), whose nightly job Delta 2 removed. S4's plan asks who does it. R7 builds `PURGE-1`'s guard (§ D3), check-in (§ D4) and rules for a job that deletes (§ D5) as written there, and `PURGE-1` PR 1 then adds its own route. If `PURGE-1` lands first, R7 adds only a route. The spec's owner changes Assumption 5.
 
-- **One run a day.** So a record goes one day, at most two, after its 30 days when runs succeed. The notice says "within a couple of days", not a number of hours.
-- **"Opens an issue" (LG5) is an issue in Sentry,** which emails the operator. It is not a GitHub issue: this repo is public, and "the erasing of deleted records has failed" is not for it. A missed run, a failed run and a run that times out each open one. _Unverified:_ that the monitor's allowed lateness reaches 12 hours after a daily run, which makes the 36. R7 checks the setting before it merges, and drills one missed run.
-- **R7 rewrites `CRON_SECRET`'s entry in SECURITY.md.** With the secret, a stranger could make the purge run early in the day. They could not choose what it erases.
+- **One run a day,** not at 00:00 UTC, when the day turns. So a record goes one day, at most two, after its 30 days when runs succeed. The notice says "within a couple of days", not a number of hours.
+- **"Opens an issue" (LG5) is an issue in Sentry,** which emails the operator. It is not a GitHub issue: this repo is public, and "the erasing of deleted records has failed" is not for it. A missed run, a failed run and a run that times out each open one. The allowed lateness is a named constant sent with the check-in, and a test holds that the schedule plus it is at most 36 hours. _Unverified:_ that Sentry accepts 12 hours. R7 checks first.
+- **The route is the first that changes data on a `GET`.** It is safe because it trusts only a bearer header, which another site can't send, reads no cookie, and ignores the query, body and other headers. R7 tests each, adds the exception and `CRON_SECRET` to SECURITY.md, and says why it has no rate limit.
+- **R7 owes the inventory** what `PURGE-1` § D6 lists: the route, Sentry's check-in and Vercel's record of each run, worded for a job that deletes.
 
 ### The switch
 
 In this order, and each is checked before the next:
 
 1. **S2 settles days in production,** and R1 to R7 are deployed longer than an old page or deployment can still write.
-2. **The notice changes, and each adult is told,** with the date recorded.
-3. **The dry run in production** counts, by table, what the first run will erase, records hidden before this shipped included. The maintainer says yes to the count.
-4. **R8 merges:** the cron entry, the 30-day restore and its text. One PR, so there is no day on which the app offers 30 days and nothing ends them.
-5. **The first run succeeds,** and a second finds nothing.
-6. **R9 merges:** the login is stored from here on.
+2. **R8a changes the notice, and each adult is told,** by the notice's dated "What changed" and by email from the operator. The date is recorded in the runbook, with no address. **At least seven days pass,** so anyone can ask for a full copy first.
+3. **The dry run in production** counts, by table, what the first run will erase: records hidden before this shipped, and emptied workouts and supersets. The maintainer says yes to the count.
+4. **R8 merges:** the purge's switch, the cron entry, the 30-day restore and its text. One PR, so there is no day on which the app offers 30 days and nothing ends them. It also removes the notice's older sentences.
+5. **The first run succeeds,** and a second finds nothing. One missed run is drilled now, when the real monitor exists, and its date recorded.
+6. **R9 merges:** who deleted a record is stored from here on.
 
-**To go back:** remove the cron entry, and nothing more is erased. The restore window stays, so nobody loses a promise. What was erased stays erased.
+**To go back:** turn the purge's switch off and remove the cron entry, and nothing more is erased. The restore window stays, so nobody loses a promise. What was erased stays erased.
 
 ### Who deleted it
 
+- **`deleted_by` is a link to the person's row in the group** (`household_members`), as `workout_moves.moved_by` is, and not a copy of the sign-in's id. It gives the role and the joined day directly, and "no longer in the group" is that row's ended state. It may be empty, clears itself if that row is erased (`ON DELETE SET NULL`), and has a small index covering only rows that hold one. The amendment says "which login"; this is a reading of it for the maintainer.
 - **Written by the statement that hides,** in all of these: delete, un-tick, clear, a blank weigh-in or practice, a deleted extra, the swap, and the session with its last record. One helper returns the columns to set, and `no-bare-unhide.test.ts` gains its twin: no other place may set `deleted_at` on an entry or a session.
-- **A repeat keeps the first login and the first 30 days.** Every un-hide clears it, through `UNHIDE`. The check holds it.
-- **An operator's correction stores none,** and shows as "Not recorded".
-- **The old page.** For one deploy, the older app hides without a login. That record says "Not recorded", which is true.
-- **Deleting an account** clears it from both tables, deleted athletes' records included. A planted login must turn GR10's proof red.
-- **Nothing else reads it.** One module selects the column, and a test lists who may import it: the owners' list (H10) and the full copy.
+- **A repeat keeps the first name and the first 30 days.** Every un-hide clears it, through `UNHIDE`, **from R3a on.** If storing and clearing shipped together, the app one deploy back would un-hide without clearing, and the check would refuse the ✓.
+- **An operator's correction stores none,** and shows as "Not recorded". So does a record the older app hides during R9's deploy.
+- **Deleting an account must clear it, and nothing does that today.** R9 waits for whoever builds it, S7 or `DEL-1`; the spec's owner says which. It takes the affected athletes in id order, then clears, so it can't deadlock with a purge. The membership check is `FOR SHARE`, so a delete in flight finishes first and is cleared too. Its proof plants one in every group the person was in, ended memberships included, and it runs again after a restored backup.
+- **Nothing else reads it.** One module selects the column, and a test lists who may import it: the owners' list (H10) and the full copy. Another test refuses a bare `select()` or `returning()` on either table. Every new write and read runs under `quietDbErrors`, and a forced failure shows no id in the error.
 
 ## Data, export, erasure and privacy
 
-| Data                        | Who sees it                                       | Kept                                                                           | Leaves in                                                                |
-| --------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------ |
-| Late mark                   | The group                                         | As the record                                                                  | The full copy                                                            |
-| Which login deleted it      | Owners, as a role and joined day, never the login | Until put back, or erased with the record; cleared when the account is deleted | An owner's full copy; that adult's own, with day and kind and no athlete |
-| A deleted record, unchanged | The group on its day; owners in the list          | **30 days, then erased at the next run**, not "until the group is deleted"     | The full copy on request until then. Never the in-app export             |
+| Data                        | Who sees it                                       | Kept                                                                           | Leaves in                                                                                                                   |
+| --------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- |
+| Late mark                   | The group                                         | As the record                                                                  | The full copy                                                                                                               |
+| Who deleted it              | Owners, as a role and joined day, never the login | Until put back, or erased with the record; cleared when the account is deleted | An owner's full copy; that adult's own, with day and kind and no athlete. Neither covers another athlete who is 18 or older |
+| A deleted record, unchanged | The group on its day; owners in the list          | **30 days, then erased at the next run**, not "until the group is deleted"     | The full copy on request until then. Never the in-app export                                                                |
 
-- **The inventory rows ride with R1** (late mark, login), **and R8** (how long a deleted record is kept). The owner of `docs/privacy/` agrees to each.
+- **The inventory rows ride with R1** (late mark, who deleted), **and R8** (how long a deleted record is kept). The owner of `docs/privacy/` agrees to each.
 - **The full-copy procedure** in the runbook gains the columns in R1's PR and the role rule in R9's.
 - **A backup keeps an erased record for up to 7 days,** as the notice says of every deletion.
 
-**Words proposed for the notice, for its owner and the maintainer:**
+**Words proposed for the notice,** for its owner and the maintainer. They are dated, so each is true on the day R8a publishes it:
 
-> When you delete something that was logged, it leaves the app and the download at once. Anyone in your group can put it back for 30 days. After that we erase it, usually within a couple of days, and nobody can bring it back. A database backup can hold it for up to 7 more days.
+> **From [date],** when you delete something that was logged, its numbers leave the app and the download at once. The day still shows that something was deleted there, and admins have a list of what is waiting to be erased. Anyone in your group can put it back for 30 days. After that we erase it, usually within a couple of days. A database backup can hold it for up to 7 more days, and so can a full copy someone asked for before then.
 >
-> We keep which adult deleted it until it is put back or erased. Admins can see it, as that person's role and the day they joined. It is never shown as an email address.
+> **From [later date],** we also keep which sign-in deleted it, until it is put back or erased. Admins see that person's role and the day they joined, never an email address. Someone using a signed-in phone counts as that sign-in.
 >
-> **What changed:** until now a deleted record stayed in our database until the athlete or the group was deleted. Records deleted before this change are erased in the first clean-up, on or after [date].
+> **What changed:** until now a deleted record stayed in our database until the athlete or the group was deleted. In the first clean-up, on or after [date], we erase the ones deleted more than 30 days before it. Newer ones can be put back until their 30 days end, a cleared weigh-in or practice included.
+
+- **An emailed full copy** can hold an erased record for longer than 7 days, in the operator's mailbox as well as the reader's. R8a adds sent copies to the weekly mailbox clean-up, or says plainly how long they stay.
+- **The sentence that workout names and notes stay until the athlete or group is deleted** goes with R8.
 
 ## Tests
 
-| Criterion        | Where it is proved                                                                                                                                                                 |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| LG3              | `db:verify`, for each kind: changed and deleted at 2, 8 and 400 days back; the day, id and snapshot are the same; the program edited, taken off and its workout removed in between |
-| LG4              | The case table; `db:verify` with the delete's time planted 30 and 31 days back; `slot_taken` for a set, a practice while its index stands, and each weigh-in slot                  |
-| LG5              | The purge twice; stopped after the first athlete and run again; a run with work left reports failure; the monitor drill                                                            |
-| LG7              | Each way of hiding stores the login, listed from one const so a new way fails; a repeat by a second person; every un-hide clears it                                                |
-| LT7              | The session half here: by a delete, an un-tick and a clear, back by a restore and by a new ✓, and erased. The note half is S5's                                                    |
-| ST8              | A settled day's stored verdict is byte-equal after a change, a delete, a restore and a purge; `dayFinal` on the first three                                                        |
-| ST11, ST17, ST18 | The settle race on two connections; every R writer on S1's guard, the purge included; a ✓ today while `bringUpToDate` throws                                                       |
-| GR1, GR4, GR10   | Another group's ids on each action; a membership ended between the request and the write; a planted login after each erasure                                                       |
-| CD5              | The last deploy's writers against R1 and R10                                                                                                                                       |
+| Criterion  | Where it is proved                                                                                                                                                                                                                 |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| LG3        | `db:verify`, for each kind: changed and deleted at 2, 8 and 400 days back; the day, id and snapshot are the same; the program edited, taken off and its workout removed in between                                                 |
+| LG4        | The case table; `db:verify` with the delete's time planted 30 and 31 days back, before and after the purge, and with a second delete in between; `slot_taken` for a set, a practice while its index stands, and each weigh-in slot |
+| LG5        | The purge twice; stopped after the first athlete and run again; a run with work left reports failure; two at once; the lateness test, and the drill in the switch                                                                  |
+| LG7        | Each way of hiding stores who, listed from one const so a new way fails; a repeat by a second person; every un-hide clears it; an ended owner row beside a live member row                                                         |
+| LT7        | The session half: by a delete, an un-tick and a clear, back by a restore and by a new ✓, and erased. A workout emptied before R3b is erased too. The note half is S5's                                                             |
+| ST8        | In R5: a day **whose date has come and has no stored verdict** is read, then changed, deleted and restored. The result is the same, and removing `bringUpToDate` turns it red. R6 adds the purge, or R8 if S2 is later             |
+| ST11, ST17 | The settle race on two connections; every R writer on S1's guard; today's writer refuses an older day; one held past midnight goes to the old-day writer, for a zone override too                                                  |
+| ST18       | Change, un-tick, delete, restore and clear, today and yesterday, while `bringUpToDate` throws                                                                                                                                      |
+| ST22       | A correction for an athlete 400 days behind finishes, and another athlete's ✓ doesn't wait                                                                                                                                         |
+| GR1        | On each action and at each token age, another group's id answers exactly as a random one                                                                                                                                           |
+| GR4, GR10  | A membership ended between the request and the write, for today's un-tick, delete and restore as well as an old day's; a planted `deleted_by` after each erasure                                                                   |
+| CD5        | The last deploy's writers **and proofs** against R1 and R10. Also the last deploy's ✓, re-tick and restore against what the new one leaves: a hidden session, and a hidden record with `deleted_by`                                |
 
-**Mutations, each of which must go red:** the re-test in the purge's `DELETE`; `>` for `>=` on day 30; the session lock; the live check after it; `bringUpToDate` in `openOldDay`; the login in the swap; the clear in `UNHIDE`; one planted link the purge doesn't know.
+**CD5 has nothing to run it.** No job runs one deploy's proofs against the next one's schema. S1's migrations need it before S3's do, so the spec's owner says who builds it. R1 waits for it.
+
+**Mutations, each of which must go red:** the second test in the purge's `DELETE`; the end of day 30, in the purge and in the restore; `AT TIME ZONE 'UTC'`; the purge's switch; the athlete's lock on a hide; the lookup of a deleted session; `bringUpToDate` in `openOldDay`; the membership check in today's hide; `deleted_by` in the swap; the clear in `UNHIDE`; one planted link the purge doesn't know.
 
 ## Out of scope
 
@@ -210,9 +246,49 @@ In this order, and each is checked before the next:
 
 ## Open questions
 
-1. **May an owner put back an archived athlete's record from the list?** **Recommended: yes.** Restoring isn't logging, the athlete's day stays closed to everything else, and otherwise the record is erased while its Restore button refuses. Their tracking period is closed, so no streak changes.
-2. **Does Clear this day reach older days?** **Recommended: yes, for training only,** with the word `clear` typed, as the approved prototype has it. A weigh-in has a Delete of its own. The change from "everything" to "training" also applies to today's Clear.
-3. **Forgotten sets before S2?** See the table. **Recommended: yes.** They can go out weeks sooner and touch no settled day.
+**For the maintainer:**
+
+1. **Who may put back an archived athlete's record?** The owners' list has to offer it. **Recommended: any adult,** as the amendment says of every restore. The writer opens that one thing on an archived athlete and still refuses the rest. Only the list shows the button.
+2. **Does Clear this day reach older days?** **Recommended: yes, for training only,** with the word `clear` typed, as the approved prototype has it. A weigh-in has a Delete of its own. Today's Clear changes from "everything" to "training" with it, at R8.
+3. **`deleted_by` as a link to the person's row in the group.** **Recommended: yes.** It avoids a second copy of a sign-in's id on every deleted record.
+
+**For the spec's owner:**
+
+4. **Forgotten sets before S2?** **Recommended: yes,** now that a wrong one can be fixed or un-ticked in the same seven days. Without H3a the answer would be no: a mistyped weight would stay for weeks and be offered again as last time's.
+5. **May the purge skip `bringUpToDate`?** **Recommended: yes.** See its authority.
+6. **Who builds** the first scheduled run (recommended: S3), the account's erasure, and CD5's run?
+
+## Review-response log
+
+**Lenses:** `db-safety-reviewer`, `privacy-reviewer`, `correctness-reviewer`. Part 2 has `security-reviewer`, `privacy-reviewer`, `correctness-reviewer` and the UX pass. Security also read this part's purge and restore. One external read (Codex) covers both.
+
+### Panel, round 1 (2026-12-29, at `8a1ffa36e`)
+
+> Panel cost: db-safety 268k · 12m, privacy 186k · 7m, correctness 277k · 13m, security 227k · 9m.
+> Models: high-stakes stored data, access and erasure · db-safety: fable, privacy: fable, correctness: fable, security: fable.
+
+| #      | Finding (short)                                                                               | Verdict             | Resolution                                                                                  |
+| ------ | --------------------------------------------------------------------------------------------- | ------------------- | ------------------------------------------------------------------------------------------- |
+| A1, P0 | Hiding a session in the deploy that learns to find one makes twins (db, correctness, Codex)   | **accepted**        | R3a, then R3b. Codex's wider unique index is not needed once no older writer is left        |
+| A2, P0 | Storing and clearing who deleted in one deploy makes the older app's ✓ fail (db, correctness) | **accepted**        | The clear ships in R3a                                                                      |
+| A3, P0 | Workouts emptied before this ships are never erased (all but security)                        | **accepted**        | The purge's step 2; the dry run counts them                                                 |
+| A4, P0 | The purge can run before the switch (Codex, security, correctness)                            | **accepted**        | A switch inside the function                                                                |
+| A5     | Lock upgrades and the swap's order can deadlock (db, correctness, Codex)                      | **accepted**        | db-safety's simpler scheme: the athlete's lock for every hide and un-hide; no session locks |
+| A6     | Batches after the athlete's lock wait for themselves; midnight (correctness, Codex)           | **accepted**        | Two writers for each kind; batches first; the day read after the lock                       |
+| A7     | Held numbers vanish after the last un-tick and a reload (Codex)                               | **accepted**        | R3a widens the read                                                                         |
+| A8     | Membership is read again only for old days (security, db)                                     | **accepted**        | Every hide and un-hide, `FOR SHARE`, before the athlete                                     |
+| A9     | The purge has no stated authority (security)                                                  | **accepted**        | Its own section, with a question for the spec's owner                                       |
+| A10    | No procedure erases one account (privacy)                                                     | **accepted**        | R9 waits for it                                                                             |
+| A11    | What `deleted_by` holds; the clear's locks (privacy, db)                                      | **accepted**        | A link to the membership; athletes first, in id order                                       |
+| A12    | The notice's PR is missing, and its words are untrue in five cases (privacy)                  | **accepted**        | R8a, and dated words                                                                        |
+| A13    | Counts would reach Sentry; R7 owes the inventory (privacy)                                    | **accepted**        | Counts in the terminal only                                                                 |
+| A14    | R1's and the index drop's deploy window (db)                                                  | **accepted**        | R1 follows `0033`; no purge index                                                           |
+| A15    | Three holes in the order of answers (correctness)                                             | **accepted**        | § What "30 days" means                                                                      |
+| A16    | Five proofs that could not fail (correctness)                                                 | **accepted**        | § Tests, rewritten                                                                          |
+| A17    | The scanner misses `src/purge` (Codex)                                                        | **accepted**        | Added to its folders                                                                        |
+| A18    | Who may restore an archived athlete's record (security)                                       | **accepted**        | Any adult; open question 1                                                                  |
+| A19    | CD5 has no harness (correctness)                                                              | **accepted**        | R1 waits for it; the spec's owner names a builder                                           |
+| A20    | Who deleted should be shown as "Admins can see whose sign-in" before R9 (privacy)             | **accepted**, at P2 | Part 2's delete sheet says it from R9 on                                                    |
 
 ## Review-response log
 
@@ -220,11 +296,11 @@ In this order, and each is checked before the next:
 
 ### `ID-1`'s six keep-open items
 
-| #   | Item                                | Answer                                                                                                                                                                                 |
-| --- | ----------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | The principal is a login            | Holds. `deleted_by` names a login on a record, not on an athlete                                                                                                                       |
-| 2   | Access goes through the scope       | Holds. Every read and write takes `HouseholdScope`; the membership re-read is inside it                                                                                                |
-| 3   | One group per person is not assumed | Holds. "No longer in the group" is asked of this group's memberships                                                                                                                   |
-| 4   | Nothing pins an athlete to a group  | Holds. No new column, index or cursor holds a group id beside an athlete. **A login on a record would travel with an athlete who moves**, so that move must clear it: noted for `ID-1` |
-| 5   | No rule by age                      | Holds here. The full copy's 18-or-older rule is the spec's, and the operator applies it by hand                                                                                        |
-| 6   | Roles stay one shared list          | Holds. Owner-only is the existing role check                                                                                                                                           |
+| #   | Item                                | Answer                                                                                                                                                 |
+| --- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 1   | The principal is a login            | Holds. `deleted_by` names a member on a record, not on an athlete                                                                                      |
+| 2   | Access goes through the scope       | Holds for every request. **Two jobs cross groups with nobody signed in:** the purge and the account's clear. Each is a named exception with its reason |
+| 3   | One group per person is not assumed | Holds. "No longer in the group" is asked of this group's memberships                                                                                   |
+| 4   | Nothing pins an athlete to a group  | Holds, with one thing to hand on: `deleted_by` links to a member of one group, so moving an athlete must clear it. No index or cursor holds a group id |
+| 5   | No rule by age                      | Holds here. The full copy's 18-or-older rule is the spec's, and the operator applies it by hand                                                        |
+| 6   | Roles stay one shared list          | Holds. Owner-only is the existing role check                                                                                                           |
