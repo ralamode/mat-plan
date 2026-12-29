@@ -4021,7 +4021,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " re-reviewed against removing an adult from a group: a short record of the removal and the emails about it are kept, for the times in \"How long we keep it\". The script that removes one is not built yet.\n"
+        "text": " re-reviewed against removing an adult from a group: a short record of the removal and the emails about it are kept, for the times in \"How long we keep it\". The script that removes an adult is not built yet, and no such record is written until it is.\n"
       },
       {
         "k": "strong",
@@ -4205,7 +4205,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " for 7 days and 6 hours,\nand the emails about it for as long. \"How long we keep it\" says what the record holds."
+              "text": " for 7 days and 6 hours,\nand the emails about it until that record is deleted. \"How long we keep it\" says what the record holds."
             }
           ]
         }

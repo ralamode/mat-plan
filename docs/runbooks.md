@@ -1689,8 +1689,9 @@ production's was at the cut, and nothing has migrated since. Check it after the 
 
 🔴 **Before re-enabling the app, re-apply every removal made after the cut.** A restore brings back
 any household, athlete, program or item removed after the branch was cut, which a family was told
-had gone, and gives an adult removed from a group their access again. List the ledger entries whose apply date is **on or after the cut's date**, because a date alone cannot
-order a same-day entry, **and every `member` entry still `pending`, dated or not**. Read each one's target line
+had gone, and gives an adult removed from a group their access again. List the ledger entries whose apply date, or any `cleared:` date, is **on or after the cut's date**, because a date alone cannot
+order a same-day entry (compare both in UTC; where an entry's timezone is not clear, take the day before the
+cut too), **and every `member` entry still `pending`, dated or not**. Read each one's target line
 (§ "The deletion ledger" → "How an entry is written"): a `removed`, `renamed` or `reversing` target
 is run again from its dry run (a `reversing` one fails closed: a restore never read back is undone,
 and can be restored again); a `reversed` one is skipped; a `pending` one with an apply date (an
@@ -1699,8 +1700,11 @@ and can be restored again); a `reversed` one is skipped; a `pending` one with an
 by its hand procedure ("Remove one program, workout or typed item on request"). **A `member` line is
 re-applied by `remove-member --replay`** (`MEMBER-1` PR 2, not built yet: until it is, no such line is
 written). One still `pending` is an `unknown` outcome whether or not it has an apply date, because it is
-written just before the apply. An entry whose target the dry run shows already gone was applied before the
-cut and needs nothing. A fresh-start erasure's entry predates the target line; its retention has passed, so it is deleted, not backfilled. If any entry after the cut cannot be
+written just before the apply. **Always run a `removed` `member` line through
+`--replay`**, even when its dry run shows the membership hidden or not there: an invite that adult used may
+be open again. Any other entry needs nothing more only when its dry run, with the ids checked against the
+ledger, says `NOT FOUND` (for an athlete, with `elsewhere: no`; `elsewhere: yes` goes to the maintainer) and
+it has no `cleared:` date on or after the cut's date. A fresh-start erasure's entry predates the target line; its retention has passed, so it is deleted, not backfilled. If any entry after the cut cannot be
 re-applied, **stop**: leave the app disabled and decide with the maintainer.
 
 🔴 **After the fresh start's step 7, never restore to a point before its step 3** (§ "The fresh start").
@@ -2923,9 +2927,9 @@ an athlete, program, workout, item or member line.
   database can take their access away again ([plan](./plans/member-1-remove-an-adult.md) → D6). ⚠️ **None
   is written until `remove-member` exists** (`MEMBER-1` PR 2). It holds the request date, the
   household's `public_id`, `Requester:` (`owner` for another admin of the group, `self` for the adult
-  who is leaving, or `maintainer`), the apply date, and `target: member <public_id> <state>`, the
+  who is leaving, or `maintainer`), the apply date (UTC), and `target: member <public_id> <state>`, the
   membership's own id. From `MEMBER-1` PR 4 it also lists the deletion requests the removal cancelled,
-  each struck out once everyone is told. **Never an address, an account id or a name.** Its state is
+  each deleted from the entry once everyone is told. **Never an address, an account id or a name.** Its state is
   `pending`, written with the apply date just before the apply, then `removed` once a dry run shows the
   adult is out; never `renamed`, which the reader does not refuse here. It does not stop the
   restore of one household, which copies no membership. A `member` line holding the id of something that
@@ -2994,7 +2998,8 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
 after the (d) repoint` entry is deleted 6 hours after its restore branch's recorded expiry (7 days after the last repoint pair's `COMMIT`).
   **A `member` entry** is deleted 7 days and 6 hours after its apply like the rest, and at once if the
   removal is undone (a replay would otherwise remove that adult again), or if the apply refused or never
-  ran and a dry run shows the adult is still in. **Delete the emails about the removal by hand**, sent,
+  ran and a dry run shows the adult is still in (never on a database restored since the entry was written, or
+  while the outcome is `unknown`: that goes to the maintainer). **Delete the emails about the removal by hand**, sent,
   received and in the trash: with the entry, or at once if the request is refused or withdrawn. ⚠️ By
   hand: nothing enforces it.
   Keep only a dateless count if you want to know how many deletions have been run.
