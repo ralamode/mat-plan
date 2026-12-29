@@ -94,7 +94,8 @@ minutes.
   again after a Restore archives again. Accepted _(maintainer, 2026-12-24)_. A program does so only if
   the list sent still matches, and otherwise answers `in_use`. No history is lost. Restore is one tap,
   and anyone put back on in between is put on again. Removing a note is the exception: a
-  newer note there answers `stale` and stays.
+  newer note there answers `stale` and stays. For `cancelReplacement` after a put-back, F0's programs shapes
+  settle it, by what the call names.
 - **So is a repeat known by its last save, after another save replaced it.** A target is written
   again, and a change to an excusal is judged as a new one. A workout, a rotation or a note is not: the
   version sent no longer matches, so the answer is `stale`. One case the version alone
@@ -115,7 +116,8 @@ minutes.
 - **† A later program edit does not drop it.** The ended day was captured before that edit, and the
   capture still lists the row. This keeps § Delta 2026-11-30's third rule for an ended day, against
   a program edit. A move is not captured, so one that arrived first can leave the set with no
-  workout that day (`not_scheduled` for a ✓, `not_started` for a forgotten set). That case, and today, stay `API-1`'s decision.
+  workout that day (`not_scheduled` for a ✓, `not_started` for a forgotten set). That case, and a workout not yet
+  started today, stay `API-1`'s decision. One already started today is captured by the edit (Delta 2, item 10).
 - **† A correction, a delete or a restore is never refused because the day is old.** On a settled day
   its success carries `dayFinal: true`. A restore after the 30 days answers `expired`, judged from the
   day in the token.
@@ -139,7 +141,7 @@ minutes.
 
 | `reason`                                                                                                | Carries                                                                                                                                                       |
 | ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `settled`                                                                                               | From the excusal writes, `firstAllowedDay`; from `cancelReplacement` and `putBackReplacement`, what F0's programs shapes give it                              |
+| `settled`                                                                                               | From the excusal writes, `firstAllowedDay`; from `cancelReplacement` and `putBackReplacement`, nothing the spec names; F0's programs shapes may add it        |
 | The question before a save empties a replacement (Delta 2, item 13; F0's programs shapes name the word) | The replacement that would have nothing left to do                                                                                                            |
 | `overlaps`                                                                                              | The public id and the two days of the excusal in the way, never its reason                                                                                    |
 | `in_use`                                                                                                | The people on the program now, in the archive panel's row shape                                                                                               |
