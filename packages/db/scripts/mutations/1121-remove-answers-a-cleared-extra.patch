@@ -1,0 +1,11 @@
+diff --git a/packages/db/src/writers/day/extras.ts b/packages/db/src/writers/day/extras.ts
+--- a/packages/db/src/writers/day/extras.ts
++++ b/packages/db/src/writers/day/extras.ts
+@@ -243,7 +243,6 @@ export async function removeExtra(
+   return extraTransaction(db, async (tx) => {
+     const extra = await openExtra(tx, args);
+     // Cleared with its day by another phone: its Undo would be refused (`restoreExtra`), so no token.
+-    if (extra.clearedWithDay) refuse(ROW_REFUSAL.not_found);
+     if (extra.hiddenAt !== null) return answer(extra);
+     const hidden = await hideEntries(tx, {
+       profilePublicId: input.profilePublicId,

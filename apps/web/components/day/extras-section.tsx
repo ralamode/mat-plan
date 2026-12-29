@@ -1,12 +1,14 @@
 'use client';
 
 import { ON_PROGRAM, SUPERVISION_LABELS, type DayExtra, type DayPlan } from '@mat-plan/shared';
-import { lazy, Suspense, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 
 import type { MovementPickerProps } from '@/components/movements/movement-picker';
 import { Button } from '@/components/ui/button';
 import { PENDING_CLASS } from '@/components/ui/pending-class';
+import { useAttempt } from '@/components/ui/use-attempt';
 import { UndoLine } from '@/components/undo-line';
+import { isNowhere } from '@/lib/a11y/focus-handoff';
 import { FOCUS_TARGET_CLASS, NAME_WRAP_CLASS } from '@/lib/constants';
 import type { MovementPickerData } from '@/lib/movements/movement-option';
 import { cn } from '@/lib/utils';
@@ -27,16 +29,18 @@ import { EXTRAS_UNDO_ATTR, UNDO_AT, useExtras } from './use-extras';
  *
  * | Shown                | Only when                                                                         |
  * | -------------------- | --------------------------------------------------------------------------------- |
- * | "Add an extra"       | `addExtra` and the picker's data are handed in, the day is today and writable,     |
+ * | "Add an extra"       | `addExtra` and `loadItems` are handed in, the day is today and writable,           |
  * |                      | and the athlete is on a program today (`onProgram` is `yes`; K9's `not_scheduled`) |
- * | The why-line         | `addExtra` and the picker are handed in, and Add is not offered on a day that is   |
- * |                      | open or coming: yesterday, a future day, or today off a program (I-07)             |
+ * | The why-line         | `addExtra` and `loadItems` are handed in, and Add is not offered on a day that is  |
+ * |                      | open or coming: yesterday, a future day, or today off a program (I-07); and once   |
+ * |                      | midnight has passed since the day was opened                                       |
  * | Remove               | `removeExtra` is handed in and the day is writable                                |
  * | Undo                 | `restoreExtra` is handed in, after a Remove, while the day is writable and the    |
- * |                      | Remove is still undoable; otherwise its "removed" line stays, with no button      |
+ * |                      | Remove is still undoable; otherwise its "removed" line stays, with no button. Off  |
+ * |                      | the screen while another Remove saves                                              |
  *
- * So the live page, which hands in none of the three until 2w8's second PR, renders nothing here
- * for a day with no extras. Headings: the day's section is an `h2`, so Extras is an `h3`, as a workout is, and
+ * The live page hands in all of it (`LiveDayScreen`, BETA1-G1 2w8). Headings: the day's section is an
+ * `h2`, so Extras is an `h3`, as a workout is, and
  * each extra an `h4`, as an item is.
  *
  * **Yesterday's limit is said at each Remove** (Q8; panel U3-S1'): where `whyYesterday` is the line
@@ -45,11 +49,11 @@ import { EXTRAS_UNDO_ATTR, UNDO_AT, useExtras } from './use-extras';
  */
 export function ExtrasSection({
   plan,
-  picker,
+  loadItems,
   howTo,
 }: {
   plan: DayPlan;
-  picker?: MovementPickerData;
+  loadItems?: LoadItems;
   howTo?: MovementPickerProps['howTo'];
 }) {
   const { actions, readOnly } = useDay();
@@ -59,13 +63,15 @@ export function ExtrasSection({
 
   const listed = plan.extras ?? [];
   const isToday = plan.day === plan.today;
-  const addWired = Boolean(actions.addExtra && picker);
-  const canAdd = addWired && !readOnly && isToday && plan.onProgram === ON_PROGRAM.yes;
+  const addWired = Boolean(actions.addExtra && loadItems);
+  const canAdd =
+    addWired && !readOnly && isToday && plan.onProgram === ON_PROGRAM.yes && !extras.late;
   const name = athleteNameOf(plan);
-  const why = !addWired || canAdd ? null : whyLine(plan, readOnly, name);
+  const why =
+    !addWired || canAdd ? null : (!readOnly && extras.late) || whyLine(plan, readOnly, name);
   const removable = Boolean(actions.removeExtra) && !readOnly;
   const { gone } = extras;
-  const undoShown = Boolean(gone && actions.restoreExtra);
+  const undoShown = Boolean(gone && actions.restoreExtra && extras.removing === null);
   // A day that closed (`closeDay()`, or a read that came back not writable) takes Undo with it, as
   // it takes Remove: `restoreExtra` would only answer `closed_day` (the Move line's `backDay` rule).
   const undoable = Boolean(gone && !gone.dead && !readOnly);
@@ -73,7 +79,8 @@ export function ExtrasSection({
 
   const headingId = `${base}-heading`;
   const whyId = `${base}-why`;
-  const describedByWhy = why === EXTRA_COPY.whyYesterday ? whyId : undefined;
+  const describedByWhy =
+    why !== null && (why === EXTRA_COPY.whyYesterday || why === extras.late) ? whyId : undefined;
   const intro = canAdd
     ? EXTRA_COPY.intro
     : !listed.length && !undoShown
@@ -107,6 +114,7 @@ export function ExtrasSection({
               errorId={`${base}-${extra.entryPublicId}-error`}
               removable={removable}
               removing={extras.removing === extra.entryPublicId}
+              held={extras.removing !== null || extras.undoing}
               describedBy={describedByWhy}
               failure={failureAt(extra.entryPublicId)}
               onRemove={() => void extras.remove(extra)}
@@ -133,15 +141,16 @@ export function ExtrasSection({
           ) : null}
         </ul>
       ) : null}
-      {canAdd && picker ? (
+      {canAdd && loadItems ? (
         <AddExtra
           athlete={name}
           today={plan.today}
-          picker={picker}
+          loadItems={loadItems}
           howTo={howTo}
-          onAdded={({ name: item, result, trackingType }) =>
-            extras.added(item, result, trackingType)
+          onAdded={({ name: item, result, trackingType, away }) =>
+            extras.added(item, result, trackingType, away)
           }
+          onClosedDay={extras.addClosed}
         />
       ) : null}
     </section>
@@ -149,70 +158,194 @@ export function ExtrasSection({
 }
 
 /**
- * The add sheets' module (`add-extra-sheet.tsx`), fetched apart from the day page's own code: it
- * carries the shared picker, which the page otherwise never loads (PERF-1's per-route budget).
- * One loader, so the preload and `lazy` share one request.
+ * Reads the items to pick from, or `null` when only a fresh page can (signed out, no household).
+ * `signal` ends it once the wait is over.
  */
-const loadSheets = () => import('./add-extra-sheet');
-const AddExtraSheets = lazy(() => loadSheets().then((m) => ({ default: m.AddExtraSheets })));
+export type LoadItems = (signal: AbortSignal) => Promise<MovementPickerData | null>;
 
 /**
- * **"Add an extra"'s opener**, rendered with the page, and its two sheets, mounted at the first tap
- * (`AddExtraSheets`). The sheets' code is fetched as soon as Add is on screen, so a tap rarely waits
- * on the network; until it lands the tap shows nothing more, and the sheet opens when it does.
+ * The add sheets' module (`add-extra-sheet.tsx`), fetched apart from the day page's own code: it
+ * carries the shared picker, which the page otherwise never loads (PERF-1's per-route budget).
+ */
+const loadSheets = () => import('./add-extra-sheet');
+
+/** How long a tap on Add waits for the items and the sheets before it says they did not load. */
+export const ITEMS_WAIT_MS = 10_000;
+
+/** What the sheets need: their code, and the items to pick from. */
+type Ready = {
+  Sheets: Awaited<ReturnType<typeof loadSheets>>['AddExtraSheets'];
+  picker: MovementPickerData;
+};
+
+/** Both reads together, within `ITEMS_WAIT_MS`; a failure of either, or the time running out, rejects. */
+async function loadAdd(loadItems: LoadItems): Promise<Ready | null> {
+  const wait = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      wait.abort();
+      reject(new Error('items: no answer in time'));
+    }, ITEMS_WAIT_MS);
+  });
+  try {
+    const both = Promise.all([loadItems(wait.signal), loadSheets()]);
+    const [picker, sheets] = await Promise.race([both, late]);
+    return picker && { Sheets: sheets.AddExtraSheets, picker };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Watches for the person moving on from `opener`: a tap anywhere else, or focus going anywhere
+ * else. Both, because iOS Safari does not focus a tapped button. Returns the answer, and stops.
+ */
+function watchForMoveOn(opener: HTMLElement | null): () => boolean {
+  let moved = false;
+  const onTap = (event: Event) => {
+    if (!(event.target instanceof Node && opener?.contains(event.target))) moved = true;
+  };
+  const onFocus = (event: Event) => {
+    if (!isNowhere(event.target instanceof Element ? event.target : null, opener)) moved = true;
+  };
+  document.addEventListener('pointerdown', onTap, true);
+  document.addEventListener('focusin', onFocus, true);
+  return () => {
+    document.removeEventListener('pointerdown', onTap, true);
+    document.removeEventListener('focusin', onFocus, true);
+    return moved;
+  };
+}
+
+/**
+ * **"Add an extra"'s opener**, rendered with the page, and its two sheets (`AddExtraSheets`).
+ *
+ * - **The first tap loads the items** (`loadItems`) with the sheets' code, whose own fetch starts
+ *   as soon as Add is on screen. The button keeps focus and says "Loading items…"; the picker opens
+ *   by itself only if the person has not moved on (`watchForMoveOn`), else the announcer says the
+ *   items are ready. A failure of either is one line under the button, never the page's error
+ *   screen, and the next tap tries both again. Loaded once, kept for the visit; read again after an
+ *   Add was refused for an item that is gone.
+ * - **The tap checks midnight first**, and again once the items load, before anyone picks and types
+ *   for a day that has ended.
+ * - **An Add still sending when its sheet is closed** is answered here: the button names the item
+ *   until the answer, and a failure shows under it.
  */
 function AddExtra({
   athlete,
   today,
-  picker,
+  loadItems,
   howTo,
   onAdded,
+  onClosedDay,
 }: {
   athlete: string;
   today: string;
-  picker: MovementPickerData;
+  loadItems: LoadItems;
   howTo?: MovementPickerProps['howTo'];
   onAdded: (added: Added) => void;
+  /** The day no longer takes extras; `item`, when an Add met that. */
+  onClosedDay: (item: string | null) => void;
 }) {
+  const { announce, pinDay, reload } = useDay();
+  const problemId = useId();
   const opener = useRef<HTMLButtonElement>(null);
   const [step, setStep] = useState<AddStep>('closed');
   const next = useRef<AddNext>(null);
-  const [opened, setOpened] = useState(false);
+  const [ready, setReady] = useState<Ready | null>(null);
+  const stale = useRef(false);
+  const [loading, setLoading] = useState(false);
+  const [sending, setSending] = useState<string | null>(null);
+  const [problem, setProblem] = useState<RefusalCopy | null>(null);
+  // Leaving the screen ends the wait, so a list that lands later opens nothing.
+  const { begin, isCurrent } = useAttempt();
   useEffect(() => {
-    // A failed preload is not an error here: the tap's own `lazy` load tries again.
+    // A failed preload is not an error here: the tap's own load tries again.
     loadSheets().catch(() => undefined);
   }, []);
+
+  const inert = loading || sending !== null;
+
+  function show() {
+    next.current = null;
+    setStep('picking');
+  }
+
+  function fail(copy: RefusalCopy) {
+    setProblem(copy);
+    announce(copy.message);
+  }
+
+  async function open() {
+    if (inert) return;
+    if (pinDay()) return onClosedDay(null);
+    setProblem(null);
+    if (ready && !stale.current) return show();
+    const n = begin();
+    const movedOn = watchForMoveOn(opener.current);
+    setLoading(true);
+    announce(EXTRA_COPY.loading);
+    // `undefined` is a failure, said below; `null` is the route's 404.
+    const loaded = await loadAdd(loadItems).catch(() => {
+      // Offline, too slow or a stale build: one line for all three, and the next tap tries again.
+      return undefined;
+    });
+    const moved = movedOn();
+    if (!isCurrent(n)) return;
+    setLoading(false);
+    if (pinDay()) return onClosedDay(null);
+    if (loaded === undefined) return fail({ message: EXTRA_COPY.loadFailed, reload: false });
+    if (loaded === null) return fail({ message: EXTRA_COPY.loadGone, reload: true });
+    stale.current = false;
+    setReady(loaded);
+    if (moved) announce(EXTRA_COPY.ready);
+    else show();
+  }
+
   return (
-    <div>
+    <div className="flex flex-col gap-2">
       <Button
         ref={opener}
         type="button"
         variant="outline"
         size="lg"
-        className="w-full text-base"
+        className={cn(
+          'h-auto min-h-11 w-full text-base whitespace-normal',
+          NAME_WRAP_CLASS,
+          PENDING_CLASS,
+        )}
         aria-haspopup="dialog"
-        onClick={() => {
-          next.current = null;
-          setOpened(true);
-          setStep('picking');
-        }}
+        aria-describedby={problem ? problemId : undefined}
+        // `aria-disabled`, never `disabled`: focus stays on it while it waits.
+        aria-disabled={inert || undefined}
+        onClick={() => void open()}
       >
-        {EXTRA_COPY.add}
+        {loading
+          ? EXTRA_COPY.loading
+          : sending !== null
+            ? EXTRA_COPY.sendingItem(sending)
+            : EXTRA_COPY.add}
       </Button>
-      {opened ? (
-        <Suspense fallback={null}>
-          <AddExtraSheets
-            athlete={athlete}
-            today={today}
-            picker={picker}
-            howTo={howTo}
-            onAdded={onAdded}
-            step={step}
-            setStep={setStep}
-            nextRef={next}
-            openerRef={opener}
-          />
-        </Suspense>
+      <FailureLine copy={problem} id={problemId} onReload={reload} />
+      {ready ? (
+        <ready.Sheets
+          athlete={athlete}
+          today={today}
+          picker={ready.picker}
+          howTo={howTo}
+          onAdded={onAdded}
+          onClosedDay={onClosedDay}
+          onSending={setSending}
+          onFailedAway={fail}
+          onStaleItems={() => {
+            stale.current = true;
+          }}
+          step={step}
+          setStep={setStep}
+          nextRef={next}
+          openerRef={opener}
+        />
       ) : null}
     </div>
   );
@@ -233,6 +366,7 @@ function ExtraCard({
   errorId,
   removable,
   removing,
+  held,
   describedBy,
   failure,
   onRemove,
@@ -242,6 +376,8 @@ function ExtraCard({
   errorId: string;
   removable: boolean;
   removing: boolean;
+  /** Any extras write is saving, this card's or another's: Remove waits for it. */
+  held: boolean;
   describedBy?: string;
   failure: RefusalCopy | null;
   onRemove: () => void;
@@ -281,12 +417,12 @@ function ExtraCard({
           aria-label={EXTRA_COPY.removeLabel(extra.name)}
           aria-describedby={described || undefined}
           // `aria-disabled`, never `disabled`: focus stays on it for the round trip.
-          aria-disabled={removing || undefined}
+          aria-disabled={held || undefined}
           onClick={() => {
-            if (!removing) onRemove();
+            if (!held) onRemove();
           }}
         >
-          {EXTRA_COPY.remove}
+          {removing ? EXTRA_COPY.removing : EXTRA_COPY.remove}
         </Button>
       ) : null}
       <FailureLine copy={failure} id={errorId} onReload={onReload} />
@@ -307,7 +443,7 @@ function FailureLine({
   if (!copy) return null;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <p id={id} className="text-destructive text-sm">
+      <p id={id} className={cn('text-destructive text-sm', NAME_WRAP_CLASS)}>
         {copy.message}
       </p>
       {copy.reload ? (

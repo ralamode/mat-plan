@@ -26,7 +26,13 @@ describe('extraFields', () => {
       sets: true,
       amountLabel: EXTRA_COPY.distanceIn('m'),
     });
-    expect(extraFields(TRACKING_TYPE.duration, 'sec')).toMatchObject({ sets: false });
+    // No unit: nothing to store the number in, so no field.
+    expect(extraFields(TRACKING_TYPE.distance, null)).toBeNull();
+    expect(extraFields(TRACKING_TYPE.duration, 'sec')).toEqual({
+      sets: false,
+      amountLabel: EXTRA_COPY.minutes,
+      whole: false,
+    });
     expect(extraFields(TRACKING_TYPE.count, 'count')).toMatchObject({ sets: false, whole: true });
   });
 });
@@ -55,7 +61,7 @@ describe('readExtra', () => {
       readExtra(TRACKING_TYPE.reps, null, text(String(MAX_SETS_PER_MOVEMENT + 1), '5')),
     ).toMatchObject({ errors: { sets } });
     expect(readExtra(TRACKING_TYPE.reps, null, text('3', '10.5'))).toMatchObject({
-      errors: { amount: EXTRA_COPY.err.reps },
+      errors: { amount: EXTRA_COPY.err.reps(MAX_REPS_PER_SET) },
     });
     expect(readExtra(TRACKING_TYPE.time_sets, 'sec', text('3', '0'))).toMatchObject({
       errors: { amount: EXTRA_COPY.err.seconds },
@@ -64,7 +70,7 @@ describe('readExtra', () => {
       readExtra(TRACKING_TYPE.distance, 'm', text('1', String(MAX_STORABLE_QUANTITY + 1))),
     ).toMatchObject({ errors: { amount: EXTRA_COPY.err.distance } });
     expect(readExtra(TRACKING_TYPE.count, 'count', text('', '2.5'))).toMatchObject({
-      errors: { amount: EXTRA_COPY.err.howMany },
+      errors: { amount: EXTRA_COPY.err.howMany(MAX_REPS_PER_SET) },
     });
   });
 
@@ -75,17 +81,31 @@ describe('readExtra', () => {
       });
       expect(readExtra(type, null, text('3', String(MAX_REPS_PER_SET + 1)))).toEqual({
         ok: false,
-        errors: { amount: EXTRA_COPY.err.reps },
+        errors: { amount: EXTRA_COPY.err.reps(MAX_REPS_PER_SET) },
       });
     }
   });
 
-  it('a duration or a count is one value, sent with one set', () => {
-    expect(readExtra(TRACKING_TYPE.duration, 'sec', text('9', '45'))).toEqual({
-      ok: true,
-      sets: 1,
-      amount: 45,
+  it('a duration is typed in minutes and sent in seconds, one value with one set', () => {
+    for (const [typed, amount] of [
+      ['45', 2700],
+      ['22.5', 1350],
+      ['0.333', 19.98],
+      ['1440', 86_400],
+    ] as const) {
+      expect(readExtra(TRACKING_TYPE.duration, 'sec', text('9', typed)), typed).toEqual({
+        ok: true,
+        sets: 1,
+        amount,
+      });
+    }
+    expect(readExtra(TRACKING_TYPE.duration, 'sec', text('', '1441'))).toEqual({
+      ok: false,
+      errors: { amount: EXTRA_COPY.err.minutes },
     });
+  });
+
+  it('a count is one value, sent with one set', () => {
     expect(readExtra(TRACKING_TYPE.count, 'count', text('', '12'))).toEqual({
       ok: true,
       sets: 1,
@@ -93,11 +113,11 @@ describe('readExtra', () => {
     });
   });
 
-  it('refuses a distance past its unit’s ceiling, or on an item with no unit, as the writer does', () => {
+  it('refuses a distance past its unit’s ceiling; with no unit it is a plain ✓', () => {
     const error = { ok: false, errors: { amount: EXTRA_COPY.err.distance } };
     expect(readExtra(TRACKING_TYPE.distance, 'mi', text('1', '100'))).toMatchObject({ ok: true });
     expect(readExtra(TRACKING_TYPE.distance, 'mi', text('1', '101'))).toEqual(error);
-    expect(readExtra(TRACKING_TYPE.distance, null, text('1', '100'))).toEqual(error);
+    expect(readExtra(TRACKING_TYPE.distance, null, text('1', '100'))).toEqual({ ok: true });
   });
 
   it('whatever it accepts, `addExtra`’s own schema accepts too, for every type', () => {
@@ -137,8 +157,10 @@ describe('extraText', () => {
       '3 × 100 m',
     );
     expect(
-      extraText(extra({ trackingType: TRACKING_TYPE.duration, sets: 1, amount: 45, unit: 'sec' })),
-    ).toBe('45 s');
+      extraText(
+        extra({ trackingType: TRACKING_TYPE.duration, sets: 1, amount: 1350, unit: 'sec' }),
+      ),
+    ).toBe('22.5 min');
     expect(extraText(extra({ sets: null, amount: null }))).toBe(EXTRA_COPY.plain);
   });
 });

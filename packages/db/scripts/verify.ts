@@ -184,6 +184,7 @@ function isFixtureLibraryRow(m: {
 }
 import { ADVISORY_LOCK } from '../src/writers/locks';
 import { migratePglite } from './verify/pglite';
+import { verifyExtrasOnAClearedDay } from './verify/extras';
 import { verifyHouseholdRename } from './verify/household';
 import { verifyMovementRename } from './verify/movement-rename';
 import { verifyStarter } from './verify/starter';
@@ -9306,5 +9307,8 @@ await verifyHouseholdRename();
   assert.deepEqual(after, before, 'GROUP-1: and a forged member scope renames nothing');
   console.log('✓ GROUP-1: a forged OwnerScope carrying role=member renames no group');
 }
+
+// Beta 1 G1 chunk 2w (2w8): extras and Clear this day, after Restore all's own proofs (B2-0). LAST.
+await verifyExtrasOnAClearedDay();
 
 console.log('✓ verify passed');

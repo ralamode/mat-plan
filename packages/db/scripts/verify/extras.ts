@@ -19,7 +19,7 @@ import { resolveDayPlan } from '../../src/queries/day/day-plan';
 import { foldStrengthMonth, strengthMonthRows } from '../../src/queries/export-month';
 import { resolvePrescribed } from '../../src/queries/export-prescribed';
 import { addExtra, removeExtra, restoreExtra } from '../../src/writers/day/extras';
-import { clearDay } from '../../src/writers/hide';
+import { clearDay, restoreClear } from '../../src/writers/hide';
 import { insertMovementOwnedBy } from '../../src/writers/ownership';
 import {
   expectOk,
@@ -33,8 +33,8 @@ import { asDb, asTx, rolledBack, type VerifyTx } from './harness';
  * **Beta 1 G1 chunk 2w, 2w8 — extras are saved** (spec K9, L11;
  * [plan](../../../../docs/plans/beta1-g1-chunk-2w-writers.md) § 2w8). `addExtra`, `removeExtra` and
  * `restoreExtra` against FAM-1 11b's fixture, the day resolver listing what they wrote, and the
- * export carrying an extra. Each refusal is proved in the fake's order, so mutations 1070–1079 each
- * fail on a named assertion.
+ * export carrying an extra. Each refusal is proved in the fake's order, so mutations
+ * 1070–1079 each fail on a named assertion; 1120 and 1121 do in `verifyExtrasOnAClearedDay`.
  */
 export async function verifyExtras(): Promise<void> {
   await verifyAddEachType();
@@ -63,14 +63,15 @@ type Fixture = ProgramRowFixture & {
 /** 11b's fixture, its movements given the units an extra of them stores, and the three writes. */
 async function extrasFixture(tx: VerifyTx): Promise<Fixture> {
   const f = await programRowFixture(tx);
-  // A distance and a count are stored in their item's own unit (`movements.unit_default`).
+  // A distance is stored in its item's own unit (`movements.unit_default`). A count's item has none
+  // here, as in the library: it is stored in `count` (`extraUnit`).
   await tx
     .update(schema.movements)
     .set({ unitDefault: 'm' })
     .where(eq(schema.movements.id, f.moves.distance));
   await tx
     .update(schema.movements)
-    .set({ unitDefault: 'count' })
+    .set({ unitDefault: null })
     .where(eq(schema.movements.id, f.moves.count));
   const rows = await tx
     .select({ id: schema.movements.id, publicId: schema.movements.publicId })
@@ -408,6 +409,19 @@ async function verifyAddReplay(): Promise<void> {
       '2w8 3: a retry answers the stored extra',
     );
     assert.equal((await f.listed())?.length, 1, '2w8 3: a retry stores no second extra');
+    // Still so once the item is gone: the replay is looked up before the item and the program.
+    const setItemDeleted = (deletedAt: Date | null) =>
+      f.exec
+        .update(schema.movements)
+        .set({ deletedAt })
+        .where(eq(schema.movements.id, f.moves.reps));
+    await setItemDeleted(new Date());
+    assert.deepEqual(
+      await f.add({ clientId, itemPublicId: f.item.reps, sets: 3, amount: 10 }),
+      first,
+      '2w8 3: a retry answers the stored extra though its item is gone',
+    );
+    await setItemDeleted(null);
     // A retry after a Remove answers the extra with its token.
     const removed = ok(await f.remove(first.entryPublicId), '2w8 3: remove');
     assert.deepEqual(
@@ -527,15 +541,50 @@ async function verifyRemoveAndRestore(): Promise<void> {
       .update(schema.profiles)
       .set({ archivedAt: null })
       .where(eq(schema.profiles.id, f.athlete.id));
+  });
+}
 
-    // Clear this day hides the extras with the rest, and its own Undo is the one that brings them back.
-    const cleared = await clearDay(asTx(tx), {
-      profilePublicId: f.athlete.publicId,
-      scope: f.H_SCOPE,
-      day: DAY,
-    });
+/**
+ * Clear this day hides the extras with the rest, and only its own Restore all brings them back.
+ * `verify.ts` runs it after `verifySingleValues`, not from `verifyExtras`: it calls `restoreClear`,
+ * whose own proofs are there, and mutations 155, 162 and 163 must fail on those first.
+ */
+export async function verifyExtrasOnAClearedDay(): Promise<void> {
+  await extrasProof('4: a cleared day and its extras', async (f, tx) => {
+    const kept = ok(await f.add({ itemPublicId: f.item.reps, sets: 3, amount: 10 }), '2w8 4: kept');
+    const gone = ok(await f.add({ itemPublicId: f.item.check }), '2w8 4: gone');
+    // Removed and put back on one device, so another may still show the Undo of that Remove.
+    ok(await f.remove(kept.entryPublicId), '2w8 4: remove the kept one');
+    ok(await f.restore(kept.entryPublicId), '2w8 4: put it back');
+    const removed = ok(await f.remove(gone.entryPublicId), '2w8 4: remove the other');
+    const theDay = { profilePublicId: f.athlete.publicId, scope: f.H_SCOPE, day: DAY };
+    const cleared = await clearDay(asTx(tx), theDay);
     assert.ok('hiddenAt' in cleared, '2w8 4: Clear this day');
     assert.deepEqual(await f.listed(), [], '2w8 4: Clear this day hides the extras');
+    refused(
+      await f.restore(kept.entryPublicId),
+      ROW_REFUSAL.not_found,
+      '2w8 4: an old Undo does not bring back an extra cleared with its day',
+    );
+    assert.deepEqual(await f.listed(), [], '2w8 4: the refused Undo changed nothing');
+    refused(
+      await f.remove(kept.entryPublicId),
+      ROW_REFUSAL.not_found,
+      '2w8 4: Remove, from a page that has not seen the clear, offers no Undo it would refuse',
+    );
+    const back = await restoreClear(asTx(tx), { ...theDay, hiddenAt: cleared.hiddenAt });
+    assert.ok('items' in back, '2w8 4: Restore all');
+    assert.deepEqual(
+      (await f.listed())?.map((x) => x.entryPublicId),
+      [kept.entryPublicId],
+      '2w8 4: Restore all brings back what the clear hid, not an extra removed before it',
+    );
+    assert.deepEqual(
+      await f.remove(gone.entryPublicId),
+      removed,
+      '2w8 4: the one removed before the clear keeps its own token',
+    );
+    ok(await f.restore(gone.entryPublicId), '2w8 4: and its own Undo still brings it back');
   });
 }
 

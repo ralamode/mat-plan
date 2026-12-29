@@ -9,12 +9,14 @@ import { isPracticeEntry, loggedBodyweight } from './activity-totals';
  *
  * - `workouts`: each workout with logged rows on the day, by the name the page shows, with how many
  *   of its rows are logged (sets and checks together, one count: FAM-1 plan § B2).
+ * - `extras`: the day's extras, items logged outside any program (BETA1-G1 2w8).
  * - `weighIns`, `practices`: the Bodyweight and Life sections' rows.
  * - `other`: every live entry the page does not show (an older strength session, a check-in).
  * - `total`: every live entry, the sum of the above.
  */
 export type ClearDaySummary = {
   workouts: { name: string; count: number }[];
+  extras: number;
   weighIns: number;
   practices: number;
   other: number;
@@ -52,9 +54,16 @@ export function clearDaySummary(plan: DayPlan, entries: readonly EntryDTO[]): Cl
     if (count > 0) workouts.push({ name: workout.name, count });
   }
 
+  let extras = 0;
+  for (const { entryPublicId: id } of plan.extras ?? []) {
+    if (!live.has(id) || named.has(id)) continue;
+    named.add(id);
+    extras += 1;
+  }
+
   const rest = entries.filter((e) => !named.has(e.id));
   const weighIns = new Set(loggedBodyweight(rest).map((b) => b.entryId));
   const practices = rest.filter((e) => !weighIns.has(e.id) && isPracticeEntry(e)).length;
   const other = rest.length - weighIns.size - practices;
-  return { workouts, weighIns: weighIns.size, practices, other, total: entries.length };
+  return { workouts, extras, weighIns: weighIns.size, practices, other, total: entries.length };
 }

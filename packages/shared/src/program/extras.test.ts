@@ -9,6 +9,7 @@ import { PROGRAM_REFUSAL, TRANSPORT_REFUSALS, type TransportRefusal } from './ac
 import {
   dayExtraSchema,
   extraAmountFits,
+  extraUnit,
   ROW_REFUSALS,
   rowResultSchema,
   rowUntickSchema,
@@ -77,8 +78,11 @@ describe('extraAmountFits: which numbers an extra of each type takes (dayExtraSc
       expect(fits(1, amount), String(amount)).toBe(false);
   });
 
-  it.each(['distance', 'count'] as const)('a %s whose item has no unit takes no amount', (type) => {
-    expect(extraAmountFits({ trackingType: type, unit: null }, 1, 12)).toBe(false);
+  it('an item with no unit: a distance takes no amount, a count is counted in `count`', () => {
+    expect(extraAmountFits({ trackingType: 'distance', unit: null }, 1, 12)).toBe(false);
+    expect(extraAmountFits({ trackingType: 'count', unit: null }, 1, 12)).toBe(true);
+    expect(extraUnit({ trackingType: 'count', unit: null })).toBe('count');
+    expect(extraUnit({ trackingType: 'distance', unit: null })).toBeNull();
   });
 });
 

@@ -462,7 +462,8 @@ flowchart TD
     - **"How to"** (`getHowTo`, `lib/dal/program/picker.ts`, 7b): one option's steps, resolved
       among the caller's own options (one cached `householdMovementRows` read, shared with the
       picker's data), or `null`; served by `app/programs/how-to/[optionId]/route.ts`.
-    - **The item picker's data** (`lib/dal/program/picker.ts`, CAT-3 P11-i): the household's own
+    - **The item picker's data** (`lib/dal/program/picker.ts`, CAT-3 P11-i; also served by
+      `app/programs/items/route.ts` for the day page's "Add an extra"): the household's own
       items and every library row (since CAT-3 PR 2 the catalog arm is `movementIsCatalog()` alone;
       production holds no old built-in since the
       fresh start, and the persistent preview none once it is reset). Lane P's read builds each one

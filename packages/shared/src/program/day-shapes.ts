@@ -219,7 +219,7 @@ export const SETS_WITH_AMOUNT = {
  * on a `check`; whole reps, 1 to `MAX_REPS_PER_SET`; a whole count; one value (`sets: 1`) for a
  * `duration` or a `count`; and a quantity within its unit's `quantityCeiling`, the bound a program
  * row's has (`fillRowValues`), in at most the `QUANTITY_DECIMALS` places the column keeps (a smaller
- * amount would be stored as 0). A unit with no ceiling, or an item with no unit, refuses. `false` is
+ * amount would be stored as 0). A unit with no ceiling, or a distance whose item has no unit, refuses. `false` is
  * the writer's `bad_value`.
  *
  * For an extra with both numbers. One with neither is a plain ✓, which every type takes. `sets`
@@ -253,8 +253,10 @@ export function extraUnit(item: ExtraItem): Unit | null {
     case TRACKING_TYPE.duration:
       return 'sec';
     case TRACKING_TYPE.distance:
-    case TRACKING_TYPE.count:
       return item.unit;
+    case TRACKING_TYPE.count:
+      // A count of something needs no unit to be one: `count` is the only sense it can have.
+      return item.unit ?? 'count';
     default:
       return null;
   }

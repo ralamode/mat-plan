@@ -170,7 +170,7 @@ function named<T>(fixtures: Record<string, T>, name: string): T {
 }
 
 /** What the day screen's picker lists: the builder's picker fixture (crossing 3; chunk 3a's R3). */
-const DAY_PICKER = { options: pickerOptions } as const;
+const loadDayItems = async () => ({ options: pickerOptions });
 
 /** What every builder screen's fake starts from: the prototype's Programs list and its catalog. */
 const BUILDER: FakeProgramState = {
@@ -325,7 +325,7 @@ function DayPreview({ selection }: { selection: PreviewSelection }) {
       <DayScreen
         plan={plan}
         actions={fake.actions}
-        picker={DAY_PICKER}
+        loadItems={loadDayItems}
         howTo={previewHowTo}
         copiesReps
       />

@@ -768,7 +768,11 @@ test.describe('Copied reps and held numbers on real data', () => {
  * day, the program (td-day-section-bands).
  */
 const workoutRegions = (page: Page) =>
-  page.getByRole('region', { name: DAY_COPY.heading, exact: true }).getByRole('region');
+  page
+    .getByRole('region', { name: DAY_COPY.heading, exact: true })
+    .getByRole('region')
+    // The day's extras are a section here too, and not a workout.
+    .filter({ hasNot: page.getByRole('heading', { name: EXTRA_COPY.heading, exact: true }) });
 /**
  * The programs line ("Programs:" then "A ›", "B ›"), whose names are links to their program pages
  * (D49): the label's container, which holds the list of links.
@@ -1528,17 +1532,7 @@ test.describe('the day page at every width, and at 320px with 200% text (L16)', 
         expect(item, 'the extra Remove names').not.toBe('');
         const remove = main.getByRole('button', { name: label, exact: true });
         const undo = main.getByRole('button', { name: EXTRA_COPY.undoLabel(item), exact: true });
-        // Undo waits for the refresh Remove starts. Tapped while it runs, the day page sometimes
-        // reloads itself, and that reload aborts the next state's page load. The app bug has its own
-        // row: Tech-Debt "The day page can reload itself when an extra is removed and put back quickly
-        // after midnight" (row 1133). Its fix can take this wait out.
-        const refreshed = page
-          .waitForResponse((response) => {
-            const headers = response.request().headers();
-            return 'rsc' in headers && !('next-router-prefetch' in headers);
-          })
-          .then((response) => response.finished());
-        await Promise.all([refreshed, tapUntil(remove, undo)]);
+        await tapUntil(remove, undo);
         await measure('an extra removed, with Undo');
         await tapUntil(undo, remove);
         await measure('an extra put back');

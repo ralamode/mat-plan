@@ -513,14 +513,18 @@ same way, except:
     - **The refusal order is the fake's:** athlete, day (today only for Add; today or yesterday for
       Remove and Undo), replay, item, amount, on a program that day.
     - **What a type takes is `extraAmountFits`** (`packages/shared`), which holds a quantity to its
-      unit's ceiling as a ✓ is. A distance or a count is in the item's own unit, and **such an
-      item with no unit takes a plain ✓ only**. No library item measured by distance has a unit today, so 2w8's
-      second PR needs an answer to where the unit comes from before its form asks for a distance.
+      unit's ceiling as a ✓ is. A distance or a count is in the item's own unit;
+      a count whose item has none is in `count`, and **a distance whose item has none takes a plain ✓
+      only**. No library item measured by distance has a unit today, so the sheet shows no distance
+      field until the maintainer says where the unit comes from (board `feat-extras-1`).
     - **Two sends of one `clientId` at once** store one extra and both answer it: proved on two
       connections in `scripts/concurrency/extras.ts` (mutation 1079). The rest is in
       `verify/extras.ts` (mutations 1071–1075, 1077 and 1078; 1070 fails
       first in `verify/day-plan.ts`, 1076 in `verify/day.ts`'s lock proof).
     - **A removed extra stays hidden** and is not reused by a later Add.
+    - **An extra cleared with its day is not Undo's to restore** (`not_found`, to a Remove too): only
+      that clear's own Restore all brings it back, so an old Undo on another phone cannot undo part
+      of a clear. Proved in `verifyExtrasOnAClearedDay` (mutations 1120 and 1121).
 
 ## Changing it
 

@@ -73,9 +73,12 @@ vi.mock('next/cache', () => boundaries.nextCache());
 import { auth } from '@clerk/nextjs/server';
 
 import {
+  addExtraAction,
   amendRowAction,
   logRowAction,
+  removeExtraAction,
   reorderProgramsAction,
+  restoreExtraAction,
   retickRowAction,
   untickRowAction,
 } from '@/app/p/[profileId]/row-actions';
@@ -124,6 +127,9 @@ const DAY_ACTIONS = {
   retickRow: retickRowAction,
   amendRow: amendRowAction,
   reorderPrograms: reorderProgramsAction,
+  addExtra: addExtraAction,
+  removeExtra: removeExtraAction,
+  restoreExtra: restoreExtraAction,
 };
 
 /** The setup screen's object (chunk 2w 2w1), member for member: its one write. */
