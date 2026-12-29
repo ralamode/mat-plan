@@ -7,6 +7,7 @@ import { StyleNonce } from '@/components/layout/style-nonce';
 import { ThemeProvider } from '@/components/theme/theme-provider';
 import { APP_LOCALE } from '@/lib/i18n/locale';
 import { APP_NAME, NONCE_HEADER } from '@/lib/constants';
+import { EARLY_TAP_SCRIPT } from '@/lib/early-tap';
 
 import './globals.css';
 
@@ -81,6 +82,12 @@ export default async function RootLayout({
         {/* No `<ClerkProvider>` here (the Clerk-off-public-pages fix): every non-public segment renders
             `ClerkRoot` in its own layout, so `/` and `/privacy` load no Clerk code. The rule and its
             guard: `components/layout/clerk-root.tsx`, `app/pages-need-a-session.test.ts`. */}
+        {/* Keeps a day-page ✓ tapped before hydration (`lib/early-tap.ts`). In the root layout because a
+            script tag React renders in the browser never runs. The browser hides a nonce from the
+            DOM, hence the suppressed warning. */}
+        <script nonce={nonce} suppressHydrationWarning>
+          {EARLY_TAP_SCRIPT}
+        </script>
         <ThemeProvider nonce={nonce}>{children}</ThemeProvider>
         {/* The sheet scroll lock's `<style>` needs the page's nonce; it reads it from the DOM, not
             from `nonce` here, which is new on every refresh (`style-nonce.tsx`). */}
