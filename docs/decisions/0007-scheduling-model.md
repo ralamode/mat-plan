@@ -867,7 +867,7 @@ _Signed: the maintainer, 2026-12-29 (by merging PR #1265)._
 
 Proposed by the [G2 spec's Delta 3](../specs/beta-1-g2-three-to-five-groups.md#delta-3-2026-12-29-what-the-prototypes-sign-off-settled),
 which records the maintainer's answers of 2026-12-27 and the prototype they signed off on 2026-12-29. It says nothing
-the spec does not (PG3, PG16 and PG22 to PG25), and nothing is stored by it. **Where it and an earlier amendment
+the spec does not (PG3, PG16, PG18 and PG22 to PG25), and nothing is built by it. **Where it and an earlier amendment
 disagree, this one wins.**
 
 **1. Another workout, or a practice, picked for today keeps today as it is** (Amendment 6, point 1; Amendment 7,
@@ -879,8 +879,9 @@ workout that is no longer due. One that was taken off doesn't hold it, even with
 person picks it again, today or yesterday. After one is taken off, its unlogged sets take no ✓ and no forgotten set,
 unless that workout is due that day in its own right.
 
-**3. The pick between two versions of a workout can change** (Amendment 8, point 7, and what it left open): today or
-yesterday, until a set of the picked version is logged. Where the pick is kept is F0's programs shapes' to say.
+**3. The pick between two versions of a workout can change** (Amendment 8, point 7, and what it left open)
+until a set of the picked version is logged, for as long as a set can still be added to that day: seven days back. The pick is saved with that first set, on the day's session, and nothing
+else is stored _(maintainer, 2026-12-29)_. Until then a reload or another phone shows the choice again.
 
 **Signature.**
 

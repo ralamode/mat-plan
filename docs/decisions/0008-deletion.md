@@ -1,7 +1,7 @@
 # ADR 0008 — What "delete" means
 
-**Status:** **Accepted**, signed by the maintainer on 2026-10-18; **Amendment 1** records the maintainer's decisions of 2026-11-15; **Amendment 2** signed by the maintainer on 2026-11-16; **Amendment 3** signed by the maintainer on 2026-12-24 ·
-**Date:** 2026-10-18, amended 2026-11-15, 2026-11-16 and 2026-12-24 · **Scope:** Beta 0 and later ·
+**Status:** **Accepted**, signed by the maintainer on 2026-10-18; **Amendment 1** records the maintainer's decisions of 2026-11-15; **Amendment 2** signed by the maintainer on 2026-11-16; **Amendment 3** signed by the maintainer on 2026-12-24; **Amendment 4** records the maintainer's decisions of 2026-12-29 ·
+**Date:** 2026-10-18, amended 2026-11-15, 2026-11-16, 2026-12-24 and 2026-12-29 · **Scope:** Beta 0 and later ·
 **Relates:** [ADR 0007](./0007-scheduling-model.md) (program lifecycle — `program_assignments`,
 `active_to`, the act `RETIRE-1` actually needs), [ADR 0006](./0006-household-addressing.md) (the
 household seam every act here is scoped by), [ADR 0003](./0003-superset-log-grouping.md) (the
@@ -272,6 +272,8 @@ _Signed by the maintainer, 2026-11-16._
 
 ## Amendment 3 (2026-12-24): corrections and deletes at any age
 
+⚠️ _Amendment 4 changes how point 4 stores who deleted a record, and answers two of the questions this one left open._
+
 Proposed by [BETA1-G2](../plan.md#beta1-g2) chunk F0, as PR 6 of [its
 plan](../plans/beta1-g2-f0-contract.md). It records as rules what the approved spec decides ([D9, D10,
 D25 and D26](../specs/beta-1-g2-three-to-five-groups.md#decisions-already-made), [§
@@ -414,6 +416,25 @@ not a logged record, and this rule purges none of them; which of them a purge re
 **Signature.** The maintainer signed this text on PR #1218, accepting its three readings as written.
 
 _Signed: the maintainer, 2026-12-24._
+
+## Amendment 4 (2026-12-29): archived athletes, Clear this day, and who deleted a record
+
+Records three decisions of the maintainer's _(2026-12-29)_, asked by the plan for G2's slice S3. Nothing is built by
+it. **Where it and an earlier part of this ADR disagree, this one wins.**
+
+**1. Any adult in the group may put back an archived athlete's deleted record,** as every other restore (Amendment 3,
+point 3). An archived athlete's record still can't be deleted, so one put back stays until an Admin restores the athlete.
+
+**2. Clear this day works on older days too, and removes training only.** Training is every set and every activity.
+Weigh-ins stay, each with its own delete. This changes today's Clear, which removes them on `main`; the dialog's
+counts, its words and the notice change with it.
+
+**3. Who deleted a record is a link to that person's membership in the group, not a copy of their login** (Amendment 3,
+point 4). The rest of point 4 stands: when it is written, who can read it, and what the screen shows.
+
+- **An ended membership keeps its row,** so the link stays and the screen says "Someone no longer in the group".
+- **Erasing the membership clears the link and leaves the record,** which then reads "Not recorded". This replaces
+  "Deleting the account clears it wherever it is held", and keeps its proof.
 
 ## Review-response log
 
