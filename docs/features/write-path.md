@@ -1114,7 +1114,12 @@ flowchart is [architecture.md §4](../architecture.md)). What a change to it mus
   while the field keeps stale typing, and the next Save would overwrite with no refusal. While the
   refusal shows (it is LATCHED: kept across a field error or a page-level refusal, cleared only by `ok`
   or `duplicate`), `seenName` rides on the submitter: Save anyway carries the stored name, and the
-  sentinel carries an EMPTY one, which no stored name equals, so every Enter re-refuses. ⚠️ The rename
+  sentinel carries an EMPTY one, which no stored name equals, so every Enter re-refuses. **The latch
+  holds only once the page has loaded.** Before that every answer mounts the form afresh, so the next
+  refusal drops this one and brings the plain Save back. After a field error it carries the `seenName`
+  last submitted: the empty one after Enter, which can never overwrite, or the stored name after Save anyway, which the parent
+  already chose to overwrite. After a page-level refusal the field starts from the stored name too.
+  ⚠️ The rename
   envelope carries **no `atCap`** — a rename creates nothing, so the quota is never consulted and the
   field would always be `false`; it is optional in `ActionState` for exactly that reason.
 
