@@ -358,7 +358,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " — the movements, how many sets, how many reps, the weight on the bar, whether the set\nwas bodyweight or banded, and what day of the program it was. For a set logged from a program, the\napp also records whether each number was typed, filled in from the program's target, or copied from\nan earlier set. Sets logged before this was added may have no such record.\nAn "
+              "text": " — the movements, how many sets, how many reps, the weight used or a time,\ndistance or count, whether the set\nwas bodyweight or banded, and what day of the program it was. For a set logged from a program, the\napp also records whether each number was typed, filled in from the program's target, or copied from\nan earlier set. Sets logged before this was added may have no such record.\nAn "
             },
             {
               "k": "strong",
@@ -497,7 +497,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ", Daily Five, into your group. Anyone signed in to your\ngroup can copy it, and can change the copy. The copy is stored like a program you build. It comes with no\nweights, and nobody is on it until someone in your group puts them on. The app also keeps which program is that\ncopy, even if you rename or change it, so that if someone asks for another, the app offers the one you\nhave. Programs, copied ones included, belong to the group, so removing one athlete does not\nremove them; deleting the group does. A movement name someone in your group types with \"+ New item\" is added to the list that anyone signed in to your group picks from, and it\nstays in that list whether or not any program still uses it. Anyone signed in to your group\ncan rename it, in Group settings; it can't be removed in the\napp. Please type only the name of an exercise, never a person's name or anything personal.\nIn the builder, a workout taken off a day of the week or moved to another day (with its label) is hidden, not erased, and so is an exercise you remove from a workout or swap for another, a target you clear and a workout you save with nothing in it. These pile up: nothing in the app can show,\nrestore, export or erase them, and they stay until the program or the group is removed.\n"
+              "text": ", Daily Five, into your group. Anyone signed in to your\ngroup can copy it, and can change the copy. The copy is stored like a program you build. It comes with no\nweights, and nobody is on it until someone in your group puts them on. The app also keeps which program is that\ncopy, even if you rename or change it, so that if someone asks for another, the app offers the one you\nhave. Programs, copied ones included, belong to the group, so removing one athlete does not\nremove them; deleting the group does. A movement name someone in your group types with \"+ New item\" is added to the list that anyone signed in to your group picks from, and it\nstays in that list whether or not any program still uses it. Anyone signed in to your group\ncan rename it, in Group settings; it can't be removed in the\napp. Please type only the name of an exercise, never a person's name or anything personal.\nIn the builder, a workout taken off a day of the program's week or moved to another day of that week (with its label) is hidden, not erased, and so is an exercise you remove from a workout or swap for another, a target you clear and a workout you save with nothing in it. These pile up: nothing in the app can show,\nrestore, export or erase them, and they stay until the program or the group is removed.\n"
             },
             {
               "k": "strong",
@@ -511,6 +511,39 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             {
               "k": "text",
               "text": ": which athlete is on it, from which day and through which day, and on\nwhich days of the week. That belongs to the athlete, and goes with them if they are removed. Taking\nan athlete off a program keeps the record that they were on it. If they had not started yet, or the\nprogram only started that day and nothing was logged in it, the record is hidden rather than kept on the athlete's list; it is\nstill held until the athlete or the group is erased.\nWhen an athlete logs a workout, its name as it was that day, and the name you gave a superset\n(exercises done together), are kept with the session, so renaming or deleting the workout later\ndoes not change what was logged. A movement your group added is different: when someone renames\nit, the app shows the new name on past days too, and each log still holds the name it had when\nit was logged."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "A workout moved to another day."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " Anyone signed in to your group can move one workout to another\nday, for any athlete who is not archived. The app stores which workout it was, the day it was due, the\ndays it moved from and to, and a reason if you pick one (rest, competition, travel, family or other;\nthere is no box to type in). Everyone in your group can see the move and its reason.\nIf the workout is moved again, the app stops showing the earlier move but keeps it, with its reason.\n"
+            },
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "A move is kept until the athlete, the workout, its program or the group is deleted, unless the\nworkout is put back on its own day."
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " Putting it back erases the reasons from the database at once\nand hides the days it moved between. Those days are deleted the first time, 48 hours or more later,\nthat the athlete is put on a program, taken off one or has a workout moved; if none of those\nhappens, they stay. A workout can be put back only while it is still due on its own day and the\nathlete is not archived, until a set of it is logged on the new day, and for 7 days after the day it\nwas due. It also can't be put back while the same workout from another day has been moved onto that\nday."
             }
           ]
         }
@@ -588,7 +621,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ": a sign-in cookie, a cookie holding your timezone, your theme choice in the\nbrowser, and an identifier made by your device or by the app per logged item, per athlete added, and, in the\nprogram builder, per program, per workout, per copy and per exercise in a workout, so the same thing\nis not saved twice. Each is a random-looking code that also shows when it was made. The database also keeps the time each thing was saved and, where it applies, when it was last\nchanged and hidden."
+        "text": ": a sign-in cookie, a cookie holding your timezone, your theme choice in the\nbrowser, and an identifier made by your device or by the app per logged item, per athlete added, per move of a workout, and, in the\nprogram builder, per program, per workout, per copy and per exercise in a workout, so the same thing\nis not saved twice. Each is a random-looking code that also shows when it was made. The database also keeps the time each thing was saved and, where it applies, when it was last\nchanged and hidden."
       }
     ]
   },
@@ -1025,7 +1058,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": ": who is on each one, from which day\nand through which day, and, for each athlete, which programs they are on. That includes an adult\nathlete's own programs. These are the same people who can already open every athlete's page."
+              "text": ": who is on each one, from which day\nand through which day, and, for each athlete, which programs they are on and which workouts were\nmoved to another day, with the reason if one was picked. That includes an adult\nathlete's own programs. These are the same people who can already open every athlete's page."
             }
           ]
         }
@@ -1797,6 +1830,29 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             "children": [
               {
                 "k": "text",
+                "text": "A workout moved to another day"
+              }
+            ]
+          },
+          {
+            "k": "text",
+            "text": " (the move and its reason)"
+          }
+        ],
+        "desc": [
+          {
+            "k": "text",
+            "text": "Until the athlete, the workout, its program or the group is deleted. If it is put back on its own day, the reason goes at once, and the rest as \"What gets logged\" says. Database backups, below, hold it until they expire."
+          }
+        ]
+      },
+      {
+        "term": [
+          {
+            "k": "strong",
+            "children": [
+              {
+                "k": "text",
                 "text": "Something you \"delete\" in the app"
               }
             ]
@@ -2195,14 +2251,14 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " (a full\ncopy includes it), and is deleted only when the athlete or the group is. Anyone signed in to your\ngroup can add or remove an extra for any athlete, and the app does not record who did. The only ways\nanything comes out of the database today are deleting a whole athlete\nor group, and asking for one program, workout or typed item to be removed. "
+        "text": " (a full\ncopy includes it), and is deleted only when the athlete or the group is. Anyone signed in to your\ngroup can add or remove an extra for any athlete, and the app does not record who did. Apart from a workout move that was put back (\"What gets logged\", above), the only ways anything comes out of the database today are deleting a whole athlete\nor group, and asking for one program, workout or typed item to be removed. "
       },
       {
         "k": "strong",
         "children": [
           {
             "k": "text",
-            "text": "Nothing automatically removes a hidden row."
+            "text": "Nothing else automatically removes a hidden row."
           }
         ]
       },
@@ -2473,7 +2529,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": ", so you are not surprised: the group's name, the daily readiness colour, the \"how it felt\" notes, the per-athlete prescribed\ntargets, the programs you build or copy, which program is a copy of the ready-made one, and who is on which program (only a workout's name and the targets of\nan exercise an athlete logged, in the \"prescribed\" column, go out), whether each logged number was\ntyped, filled in or copied, and the name a movement had when it was logged, if your group has\nrenamed it since (the export uses its current name, in lower case with hyphens for spaces). The export covers your logged training; it is\nnot yet a complete copy."
+        "text": ", so you are not surprised: the group's name, the daily readiness colour, the \"how it felt\" notes, the per-athlete prescribed\ntargets, any workout moved to another day with its reason (what was logged goes out under the day it was done), the programs you build or copy, which program is a copy of the ready-made one, and who is on which program (only a workout's name and the targets of\nan exercise an athlete logged, in the \"prescribed\" column, go out), whether each logged number was\ntyped, filled in or copied, and the name a movement had when it was logged, if your group has\nrenamed it since (the export uses its current name, in lower case with hyphens for spaces). The export covers your logged training; it is\nnot yet a complete copy."
       }
     ]
   },
@@ -2522,7 +2578,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " and you will be sent a full copy — including anything you have\ncleared or hidden, which the export leaves out, and what Clerk holds about\nyour login: your email address, your name, your profile picture, your Google account identifier, and when\nyou signed in. An adult's copy includes their own 13+ statement (which version, its wording, and when\nthey ticked it), never another adult's. "
+        "text": " and you will be sent a full copy — including anything you have\ncleared or hidden, which the export leaves out, and what Clerk holds about\nyour login: your email address, your name, your profile picture, your Google account identifier, and when\nyou signed in. An adult's copy includes their own 13+ statement (which version, its wording, and when\nthey ticked it), never another adult's. A full copy includes the workouts moved to another day and their\nreasons, earlier moves included. "
       },
       {
         "k": "strong",
@@ -2619,7 +2675,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " Their profile, every session and set they logged, their weigh-ins,\nreadiness, the targets set for them, and which programs they were on and when are "
+        "text": " Their profile, every session and set they logged, their weigh-ins,\nreadiness, the targets set for them, which programs they were on and when, and the record of each workout of theirs that was moved to another day are "
       },
       {
         "k": "strong",
@@ -2811,7 +2867,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
       },
       {
         "k": "text",
-        "text": " First we tell you which athletes it affects, and offer a change that\ntouches nobody's data instead: a rename where one is possible; for a program, taking everyone off it; for a workout, taking\nit off the week. If an adult athlete is affected, they are told first, can't cancel it, and are sent their own copy of their record of being on it and their targets; the removal waits until they confirm they have it, for at most 3 days. Otherwise it is removed with no waiting period. A copy of the whole database is saved just before the\nremoval and deleted 3 days later. It holds every group's data, so it is not a way to bring back what\nyou asked us to remove: "
+        "text": " First we tell you which athletes it affects, and offer a change that\ntouches nobody's data instead: a rename where one is possible; for a program, taking everyone off it; for a workout, taking\nit off the week. If an adult athlete is affected, they are told first, can't cancel it, and are sent their own copy of their record of being on it, their targets and any moves of its workouts; the removal waits until they confirm they have it, for at most 3 days. Otherwise it is removed with no waiting period. A copy of the whole database is saved just before the\nremoval and deleted 3 days later. It holds every group's data, so it is not a way to bring back what\nyou asked us to remove: "
       },
       {
         "k": "strong",
@@ -2842,7 +2898,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
     "children": [
       {
         "k": "text",
-        "text": "What athletes logged keeps its names: a workout's name as it was on the day, the movement\nnames, the targets as they were prescribed and the name of a superset stay on their logs,\nso a movement something logged still uses is not removed. For a movement your group has renamed,\nthe app shows its current name there, and the log still holds the old one. The athletes' record of\nbeing on a removed\nprogram, and the targets set for them on it, are deleted with it, and their logs no longer count toward that program or workout in a per-program report. How it is done is in the public\nrunbook, \"Remove one program, workout or typed item on request\"."
+        "text": "What athletes logged keeps its names: a workout's name as it was on the day, the movement\nnames, the targets as they were prescribed and the name of a superset stay on their logs,\nso a movement something logged still uses is not removed. For a movement your group has renamed,\nthe app shows its current name there, and the log still holds the old one. The athletes' record of\nbeing on a removed\nprogram, the targets set for them on it, and any moves of a removed workout or of a removed program's workouts, are deleted with it, and their logs no longer count toward that program or workout in a per-program report. How it is done is in the public\nrunbook, \"Remove one program, workout or typed item on request\"."
       }
     ]
   },
@@ -3127,7 +3183,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " the admin is added back to the group by\nhand, and has no statement on record from then on. What is being built puts back a whole group, not one athlete."
+              "text": " the admin is added back to the group by\nhand, and has no statement on record from then on. For now, a group that is put back does not get its\nworkout moves back: each moved workout is due on its own day again, and its reason is not kept. What was\nlogged on the day it had been moved to comes back, but the app can't change it. What is being built puts back a whole group, not one athlete."
             }
           ]
         }
@@ -3147,7 +3203,7 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             },
             {
               "k": "text",
-              "text": " Before some changes to the database's\nstructure, or to the data already in it, we save a copy of the whole database, kept at most 7 days,\nand sometimes a second copy to try the change on first, deleted when that work is finished and\nnever kept more than 7 days. Anything deleted or removed while such a copy exists (a group,\none athlete, a program) is still in it until that copy is deleted."
+              "text": " Before some changes to the database's\nstructure, or to the data already in it, we save a copy of the whole database, kept at most 7 days,\nand sometimes a second copy to try the change on first, deleted when that work is finished and\nnever kept more than 7 days. Anything deleted or removed while such a copy exists (a group,\none athlete, a program, a move that was put back) is still in it until that copy is deleted."
             }
           ]
         }
@@ -3927,6 +3983,19 @@ export const NOTICE_BLOCKS: readonly Block[] = [
         "children": [
           {
             "k": "text",
+            "text": "2026-12-29:"
+          }
+        ]
+      },
+      {
+        "k": "text",
+        "text": " re-reviewed against moving a workout to another day: the app stores the move and a reason if one is picked. A move put back on its own day is the first thing about an athlete that the app deletes by itself.\n"
+      },
+      {
+        "k": "strong",
+        "children": [
+          {
+            "k": "text",
             "text": "Previously re-reviewed 2026-11-03"
           }
         ]
@@ -4045,6 +4114,46 @@ export const NOTICE_BLOCKS: readonly Block[] = [
             {
               "k": "text",
               "text": " and change the copy. The app keeps\nwhich program is that copy. The export leaves out both the program and that mark; a full copy on\nrequest has them. Once an athlete logs its workout, the workout's name and targets go out with\ntheir log, as for any program."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "A workout can be moved to another day,"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " with a reason picked from a short list. Everyone in your\ngroup can see the move and its reason. If it is put back on its own day, the reason is erased."
+            }
+          ]
+        }
+      ],
+      [
+        {
+          "k": "p",
+          "children": [
+            {
+              "k": "strong",
+              "children": [
+                {
+                  "k": "text",
+                  "text": "The export leaves moves out;"
+                }
+              ]
+            },
+            {
+              "k": "text",
+              "text": " a full copy on request has them."
             }
           ]
         }
