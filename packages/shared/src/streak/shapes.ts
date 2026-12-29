@@ -164,6 +164,7 @@ const keptNameSchema = workoutNameSchema.nullable();
 /**
  * A day is final from 8 to 14 days after it (spec § Capture and settle): the week a missed workout may
  * still be moved, later by as far ahead as a workout pulled forward onto it was first due.
+ * The spec takes the longer of this window and forgotten work's; both are 7, and that one has no constant yet.
  */
 const settlesInTime = (day: string, settlesOn: string) => {
   const after = isoDayDiff(settlesOn, day);

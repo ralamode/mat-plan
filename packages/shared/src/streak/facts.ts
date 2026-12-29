@@ -62,8 +62,9 @@ const factOccurrenceSchema = z.strictObject({
 const factActivitySchema = z.strictObject({
   type: z.enum(ACTIVITY_TYPE_SEED_ROWS.map((row) => row.key)),
   /**
-   * The counting switch of the workout it was done in, or of the one that workout or practice stood
-   * in for. `null`: outside any workout. What an "off" means for the day is the rule's.
+   * The counting switch of the workout it was done in or, for a practice, of the one it stood in for.
+   * A workout standing in for another is `false` when either switch is off (spec § Words). `null`:
+   * outside any workout, a replacement taken off included. What an "off" means for the day is the rule's.
    */
   workoutCounts: z.boolean().nullable(),
 });

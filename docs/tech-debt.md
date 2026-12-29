@@ -77,6 +77,14 @@ Related: [lessons.md](./lessons.md) (failures → fixes, so a known trap costs o
   folder, and move the two shared pieces beside `result-of.ts` when the next group needs them.
 - **Severity:** low.
 
+### The form of a time zone's name is written in two places (added 2026-12-29, the streak shapes' review)
+
+- **What & why it's debt:** `zoneNameSchema` (`packages/shared/src/streak/shapes.ts`) and `isIanaTimeZone`
+  (`apps/web/lib/date.ts`) each say which names are taken. They agree today.
+- **Impact:** a change to one could let a zone through that the other refuses.
+- **Proposed fix:** S1 moves the rule beside the training day in `packages/shared`, and both read it.
+- **Severity:** low.
+
 ### A day's facts allow two picked versions of one workout (added 2026-12-29, the streak shapes' review)
 
 - **What & why it's debt:** `dayFactsSchema` (`packages/shared/src/streak/facts.ts`) takes two versions both

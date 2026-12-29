@@ -255,7 +255,7 @@ export const CHANGE_EXCUSAL_RESULTS = deepFreeze({
     ok: true,
     excusalPublicId: EXCUSAL,
     fromDay: '2026-11-12',
-    toDay: '2026-11-12',
+    toDay: '2026-11-13',
     applied: false,
   },
   settled: EXCUSE_DAYS_RESULTS.settled,

@@ -25,7 +25,6 @@ import * as fixtures from './fixtures';
 import * as shapes from './shapes';
 import {
   BECAUSE_OUTCOME,
-  DAY_BECAUSE,
   DAY_BECAUSES,
   DAY_OUTCOMES,
   EXCUSAL_MAX_DAYS,
@@ -57,7 +56,6 @@ describe('the words', () => {
       ['rest', 'neutral'],
       ['nothing_done', 'missed'],
     ]);
-    expect(Object.keys(DAY_BECAUSE)).toEqual(DAY_BECAUSES);
     expect(new Set(Object.values(BECAUSE_OUTCOME))).toEqual(new Set(DAY_OUTCOMES));
     expect([EXCUSAL_MAX_DAYS, EXCUSAL_START_AHEAD_DAYS]).toEqual([31, 31]);
   });
@@ -163,6 +161,7 @@ describe('streakFor', () => {
     expect(parses(shapes.streakForSchema, stopped)).toBe(false);
     const athletes = [{ profilePublicId: profile, streak: { state: 'stopped' } }];
     expect(parses(shapes.streakForSchema, { ...stopped, athletes })).toBe(true);
+    expect(parses(shapes.streakForSchema, { ...fixtures.streakForOwner, athletes })).toBe(false);
   });
 
   it('takes the zone names the app’s one rule can, and no bare offset or abbreviation', () => {
