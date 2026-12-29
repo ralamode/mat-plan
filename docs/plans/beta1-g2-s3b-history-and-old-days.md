@@ -116,8 +116,8 @@ Each joins `test/action-matrix.ts`, and SECURITY.md's list of what is limited ch
 
 **Two new files, each in the PR that first stores something:** `unplanned/<athlete>/<month>.csv` (H5) and `activities/<athlete>/<month>.csv` (H6). They join S4's one list of files, or today's `buildExportZip` if S4 isn't there yet.
 
-- **`strength-log` leaves out unplanned sets, and `checkins` leaves out new activities,** by the same predicates the new files use. A new activity is a type on the list **and** either its own minutes metric or none with unit `bool`. So old conditioning rows, some of which hold a count and not minutes, stay where they are.
-- **Practice stays in `checkins.csv`.** A practice with minutes writes the bytes it writes today, a second one adds a row, and an untimed one says `bool` and 1. So the frozen bytes hold (EX1). **The activities file lists each practice too,** with its "completed" tick once S6 has one, and the zip's README says a practice is in both. That makes practice the one exception to "exactly one file" _(the spec's owner, 2026-12-29)_.
+- **`strength-log` leaves out unplanned sets, and `checkins` leaves out new activities,** by the same predicates the new files use, practice excepted (next point). A new activity is a type on the list **and** either its own minutes metric or none with unit `bool`. So old conditioning rows, some of which hold a count and not minutes, stay where they are.
+- **Practice stays in `checkins.csv`.** A practice with minutes writes the bytes it writes today, a second one adds a row, and an untimed one says `bool` and 1. So the frozen bytes hold (EX1). **The activities file lists each practice too,** chosen by its type, with its "completed" tick once S6 has one, and the zip's README says a practice is in both. That makes practice the one exception to "exactly one file" _(the spec's owner, 2026-12-29)_.
 - **Before H5, the golden's fixture gains** an old session with no workout and both kinds of old conditioning row. Then H5 and H6 add an unplanned set and a walk, and today's bytes don't move.
 - **Exercise names go through `csvRow`,** with the formula test.
 
