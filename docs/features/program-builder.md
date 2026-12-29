@@ -2,16 +2,21 @@
 feature: The program builder (FAM-1 lane B)
 owns:
   - apps/web/components/program-builder/
+  # The weight check Put on and Settings’ Restore share: no lane’s, since no lane imports another’s.
+  - apps/web/components/weights-check/
   # Lane P's pages, enumerated as the spec's lane list has them (Beta 1 chunk 0 PR 11): the four
   # `actions*` files and `lib/dal/program/` are program-writers.md's.
   - apps/web/app/programs/[programId]/
   - apps/web/app/programs/how-to/
+  - apps/web/app/programs/items/
   - apps/web/app/programs/layout.tsx
   - apps/web/app/programs/loading.tsx
   - apps/web/app/programs/not-found.tsx
   - apps/web/app/programs/page.tsx
   - apps/web/e2e/program-builder.spec.ts
   - apps/web/e2e/program-builder.a11y.spec.ts
+  - apps/web/e2e/put-on-form.a11y.spec.ts
+  - apps/web/e2e/workout-editor-fields.a11y.spec.ts
 ---
 
 # The program builder
@@ -83,13 +88,14 @@ flowchart LR
 | `apps/web/components/program-builder/week-editor/week-draft.ts`         | The week's changes as pure functions: add to days (skipping those that have it), move, remove, label, and Undo's insert.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `apps/web/components/program-builder/test-frames.ts`                    | Tests only: `manualFrames()` steps `requestAnimationFrame` by hand. A test about the status line's clear-then-set uses it: on a busy machine the frame can land before React renders the clear, so the cleared line is never on the page and no wait can see it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `apps/web/components/program-builder/test-taps.ts`                      | Tests only: taps at stated `event.timeStamp`s (`tapAt`, `tapClock`) for the double-tap guards, so no test sleeps past `DOUBLE_TAP_MS`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `apps/web/components/ui/name-field.tsx`                                 | A short text field with its counter (outside the label, by `aria-describedby`) and its refusal; `multiline` for a note. Shared UI since BETA1-G1 chunk 0 PR 13 (the household setup form uses it too), so the contract owner's, not this guide's.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `apps/web/components/program-builder/status-line.tsx`                   | A screen's one status line: `useStatusLine()` (clear, then set a frame later) and `StatusLine` (an `Announcer` and an alert).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `apps/web/components/ui/name-field.tsx`                                 | A short text field with its counter (outside the label, by `aria-describedby`) and its refusal; `multiline` for a note. `errorKey`, a count of refusals, draws the same refusal as a new alert, so it is read again (the custom items screen passes it). Shared UI since BETA1-G1 chunk 0 PR 13 (the household setup form uses it too), so the contract owner's, not this guide's.                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `apps/web/components/program-builder/status-line.tsx`                   | A screen's one status line: `useStatusLine()` (clear, then set a frame later) and `StatusLine` (an `Announcer` and an alert; each report's text is a new node, so the same words twice are read twice).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 | `apps/web/components/program-builder/after-dialogs.ts`                  | `afterDialogs(say)`: says a page-level line at once, or holds it while a dialog is open until it has closed and focus is back (invariant 21).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `apps/web/components/program-builder/builder-text.ts`                   | The builder's words (the prototype's), the refusal messages, and the small rules that pick between them. `home` is `HOME_LINK` (`lib/constants.ts`), shared with Group settings. The screens call the household a "group" (13+); the code and schema keep `household`. `programs` is `PROGRAMS_LABEL` (`lib/constants.ts`), shared with the nav rail, which must not import this file (it is drawn in the browser too). `saveRefusal` reads `check_weights` as a failed save until the editor shows its notes.                                                                                                                                                                                                                                                                                     |
+| `apps/web/components/program-builder/builder-text.ts`                   | The builder's words (the prototype's), the refusal messages, and the small rules that pick between them. `home` is `HOME_LINK` (`lib/constants.ts`), shared with Group settings. The screens call the household a "group" (13+); the code and schema keep `household`. `programs` is `PROGRAMS_LABEL` (`lib/constants.ts`), shared with the nav rail, which must not import this file (it is drawn in the browser too). `saveRefusal` reads `check_weights` as a failed save until the editor shows its notes. "since" and "Copied from" carry the year from 300 days back (`pastDayShort`, `lib/date.ts`).                                                                                                                                                                                        |
 | `apps/web/components/program-builder/move-copy.ts`                      | `MOVE_COPY`: Move day and Change days; the Move day sheet's words, and `MOVE_REFUSAL_COPY`, each move refusal's line and what follows (a function of context per word, chunk 0 plan P40). Each reason's label comes from the shared `MOVE_REASON_LABELS` (R11). `DAYS_COPY` and its functions: an athlete's days, asked by Put on (P1) and next by Change days.                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| `apps/web/lib/program-routes.ts`                                        | The builder's paths. The screens link with them; 7b builds its pages at them, and `howToPath` is the How to read's. Contract-owned since BETA1-G1 chunk 0 PR 13 (the nav rail, the day page, the DAL and the e2e steps link here too).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `apps/web/lib/program-routes.ts`                                        | The builder's paths. The screens link with them; 7b builds its pages at them, `howToPath` is the How to read's and `LISTED_ITEMS_PATH` the listed items'. Contract-owned since BETA1-G1 chunk 0 PR 13 (the nav rail, the day page, the DAL and the e2e steps link here too).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `apps/web/app/programs/how-to/[optionId]/route.ts`                      | "How to" for one picker option (7b): the session in-process, `getHowTo`, the strict `CatalogHowTo` or one byte-identical 404; `force-dynamic` and `no-store`. Its miss and its `no-store` come from `lib/route-miss.ts`, shared with the export.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `apps/web/app/programs/items/route.ts`                                  | The item picker's options as a read (BETA1-G1 2w8), for the day page's "Add an extra": built as the How to route is, over `getItemPickerData`, answered through `listedItemsSchema` alone.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `apps/web/components/program-builder/how-to-loader.ts`                  | The client loader for that route: a 404 is `null`, any other failure rejects (movement-picker invariant 14).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `apps/web/components/program-builder/workout-editor-page.tsx`           | The editor as a real page mounts it, with `howToLoader` (a page cannot pass a function to a client screen), `program` required, and a new workout's `workoutClientId` minted on the device, once per opened editor (7b-ii).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 | `apps/web/lib/arrival.ts`                                               | The editor's one-shot message to the program page after a Save (`noteArrival`, `takeArrival`): focus on the Workouts heading, `workoutSavedText` in the bar, within `ARRIVAL_MS` (15 PR 1). Contract-owned since BETA1-G1 chunk 0 PR 13 (the starter's copy writes it too). Since crossing 2's fixture step it may also carry the starter's athlete, taken on its own by `takeArrivalAthlete` (untrusted; either take may run first).                                                                                                                                                                                                                                                                                                                                                              |
@@ -99,8 +105,16 @@ flowchart LR
 | `apps/web/components/program-builder/use-name-form.ts`                  | A name form's state and submit (Create, Rename): refuses an empty name, drops an answer that arrives after Cancel.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 | `apps/web/components/ui/use-attempt.ts`                                 | `useAttempt()` (one write's attempt; a late answer is dropped), `focusField`, `isSameTap` (the double-tap guards) and `holdUnderThumb` (a moved control kept under the thumb, clear of a bottom bar), shared by the name forms, the workout editor and the week editor. Shared UI since BETA1-G1 chunk 0 PR 13.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
 | `apps/web/components/ui/field-label.tsx`                                | A field's label with "(optional)" (`OPTIONAL_LABEL`, `lib/constants.ts`). Shared UI since BETA1-G1 chunk 0 PR 13.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| `apps/web/components/program-builder/workout-editor-screen.tsx`         | `WorkoutEditorScreen({ draft, picker, actions, program? })`: the cards, one Save, and the save bar with its status line.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
-| `apps/web/components/program-builder/item-card.tsx`                     | One item's card: fields by type, a unit select, instructions (its hint, `instructionsHint`, names only the counts the card has boxes for: counts live in the boxes, never in the text), Up, Down, Remove; the link to the next card; the group's rest.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `apps/web/components/program-builder/workout-editor-screen.tsx`         | `WorkoutEditorScreen({ draft, picker, actions, program? })`: the cards, one Save, and the save bar with its status line and its own "Not saved yet" line after a save that asked about weights (P8): the notes, the kept weights and where focus goes (invariant 22).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `apps/web/components/program-builder/item-card.tsx`                     | One item's card: fields by type, a unit select, instructions (its hint, `instructionsHint`, names only the counts the card has boxes for: counts live in the boxes, never in the text), Up, Down, Remove; the link to the next card; the group's rest; each refusal after its field in the grid (invariant 14); under the fields, the screen's far-weight notes, whose text describes the weight field.                                                                                                                                                                                                                                                                                                                                                                                            |
+| `apps/web/components/program-builder/far-weight-note.tsx`               | `FarWeightNote` (chunk 9 plan P8): the note on a card whose weight a save asked about, its grace, and the pure halves: `notesFromAnswer` (drops a stale entry), `keptFrom`, `inCardOrder`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `apps/web/components/weights-check/sure-grace.ts`                       | `useSureGrace`: one double-tap grace per screen, shared by every button that answers a question about a weight; `holdRepeat` for a held Enter.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `apps/web/components/weights-check/weights-to-check.tsx`                | `WeightsToCheck`, `WeightsConfirm` and `WeightsCheckFooter` (chunk 9 plan P9 and P10): the weights Put on and Restore ask about first, far ones on top, the tick and the two buttons. Each screen passes its own words. Group settings draws them too, so this directory is in no lane and loads no zod (`zod-free.test.ts`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `apps/web/components/weights-check/weights-check-text.ts`               | The words that check says, which `builder-text.ts` re-exports for the builder’s own screens.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `apps/web/components/weights-check/restore-check-text.ts`               | Restore’s words for the same check, and the row id “Add an athlete” links to.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `apps/web/components/weights-check/restore-list-text.ts`                | The words only Restore's lists say, loaded with them on the tap.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `apps/web/components/weights-check/weights-check-heading.ts`            | The check's two headings, which Settings and “Add an athlete” load with the page; the other words stay out of it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `apps/web/components/program-builder/put-on-picks.ts`                   | What was picked in Put on, kept in memory from the first weight check until a Start succeeds.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | `apps/web/components/program-builder/editor-draft.ts`                   | The editor's typed draft (`toCards`) and `readDraft`: every refusal the writer would make, per field, before Save calls.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 | `apps/web/components/program-builder/item-picker/item-picker.tsx`       | "Add items": the movement picker's multi mode, the selection's summary, "Add n items" and the new-item form. Its test holds that searching runs no action until Create is tapped (CAT-3 P6's caller side).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `apps/web/components/program-builder/supersets.ts`                      | `normalizeSupersets`, after every move, remove, link and unlink. The letters are the contract's `supersetLabels`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -110,6 +124,8 @@ flowchart LR
 | `apps/web/app/programs/[programId]/page.tsx`                            | A program's page (7b-i): `getProgramView(id, today, tz)`, `ProgramScreen`; a miss is `notFound()`. Title "Program", never its name.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | `apps/web/app/programs/not-found.tsx` · `loading.tsx` · `layout.tsx`    | The builder's 404 ("← Programs", its own `AppShell`, since `notFound()` replaces the page) its busy frame (`current="programs"`, so the rail it draws from tab memory marks Programs; `components/layout/nav-rail-memory.tsx`; `LoadingStatus` says "Loading…" to a screen reader once it has shown for a second, `components/layout/loading-announcer.tsx`), and its `ClerkRoot` (#626: Clerk loads per segment, never in the root layout).                                                                                                                                                                                                                                                                                                                                                       |
 | `apps/web/e2e/program-builder.spec.ts` · `program-builder.a11y.spec.ts` | From `/p`: create, rename, copy a seeded workout, Copy at 360px, a random id's 404; a new workout with two items, Save, then Back (7b-ii); one Back after making an item in the open picker and closing it leaves the editor (the Sheet's history entry survives a Server Action's rewrite); another program's workout is a 404; a new athlete's day page linking to Programs, then put on this run's program, a ✓ logged, Take off and back on (15); the four routes' a11y walk at 360px, the Copy and Put-on dialogs (in-sheet overflow, `expectNoOverflowWithin`), and one desktop axe pass each. Opening Programs, creating a program, copying a workout onto every weekday and Put on from today are `e2e/steps.ts` helpers since 15c PR 3, shared with the day page's Program order journey. |
+| `apps/web/e2e/put-on-form.a11y.spec.ts`                                 | Put on's form on the preview: at 200% text the row tapped and the day asked for stay in view; Enter starts only from Start.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `apps/web/e2e/workout-editor-fields.a11y.spec.ts`                       | On the preview route: the workout editor's number fields show a whole weight at 320px and at 200% text, and a link moves no field sideways.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ## Invariants
 
@@ -179,11 +195,22 @@ flowchart LR
     that unit with no target, never no quantity. A loaded quantity in its type's slot (`slotQuantity`; one outside it is not read) is kept only in
     a unit the type can hold; otherwise the number is not shown and never converted, and the card
     says what it was (`EditorCard.dropped`): a fixed-unit type keeps its own unit, any other starts unset. The machine never picks the unit a kid logs in. **One exception, decided** _(maintainer, 2026-11-16)_: a card added from the item picker takes the item's own declared unit (`newCard`), so left alone it saves "log in that unit, no target"; the unit is the item's, not the machine's choice. What
-    `readDraft` returns is parsed by `saveWorkoutSchema` before Save calls. Enter never saves. The
+    `readDraft` returns is parsed by `saveWorkoutSchema` before Save calls. Enter never saves, on a
+    card's Unit either (Chromium submits a form from a select). A held
+    Enter acts once (`holdRepeat`) on Save, Cancel, Keep editing, the back link, "+ Add items" and the new-item form. The
     editor reads its `draft` once, when it opens, so a page re-rendered (`router.refresh`) never moves the ids a retry
     sends.
 14. **The editor differs from the prototype on purpose** (each a decision, 2026-11-16): fields two
-    to a row on a phone (four in one row leave 43px of text at 360px); "Used by …" under the
+    to a row on a phone (four in one row leave 43px of text at 360px), and one to a row when their
+    grid is under 16rem, which only enlarged text or page zoom reaches (two to a row cut "22.5" at
+    320px with 200% text; `workout-editor-fields.a11y.spec.ts` holds it, and that a link moves no
+    field sideways). One to a row, each refusal sits under its own field; two or four to a row,
+    the refusals come after every field, as before. The dropped line comes before the refusals
+    there, and after Unit's refusal one to a row. They are grid children placed by CSS `order`,
+    never focusable, so the Tab order is the same at every width. The far-weight notes stay after
+    the grid at every width: under Weight they would split the weight from its unit at 200% text,
+    and they take focus, so moving them by `order` would put the Tab order out of step with what
+    is seen; "Used by …" under the
     heading (a lb→kg switch changes everyone's load); the back link names the program only when
     the route passes `program` (the preview does not; 7b does); "(optional)" on the fields a blank
     is allowed in; a superset shows its letter and a rule, not the prototype's tinted pill; "type
@@ -197,7 +224,8 @@ flowchart LR
     items by name, and the next edit clears it; the bar keeps two lines for it. Also unlike v12:
     the link control has a link glyph and sits in the card's foot under a rule; the placeholder is
     "e.g. 90 s after each round"; the hint ("A superset is items done back to back…") sits under
-    Items, not below the list. Three 8b answers differ from v12, as plan §8 records: an unlink
+    Items, not below the list. At 200% text the link control and the save bar's
+    buttons wrap their words (`WRAP_BUTTON_CLASS`), so a 320px page never scrolls sideways. Three 8b answers differ from v12, as plan §8 records: an unlink
     copies the rest to both sides (v12: the first part only); a join keeps the later group's rest
     and names the dropped one (v12: the earlier one, silently); the field is "Rest", e.g. "90 s
     after each round" (v12: "Rest after each round", e.g. "90 s"). **A real page passes `program`**: `WorkoutEditorPage` requires it (7b-ii).
@@ -228,6 +256,8 @@ flowchart LR
       Add; items made in the picker are kept too, so a reopened picker lists them.
     - **Each row's second line is the movement picker's own** since CAT-3 B2-i (what it tracks,
       then what it needs; movement-picker invariant 14), so the item picker passes no `describe`.
+    - **The search box shows "Search" and is named "Search items"**: the longer words were cut at
+      320px with 200% text (movement-picker invariant 11, the search field).
     - **With no query the list is the movement picker's browse tree** since CAT-3 B3 (movement-picker
       invariant 11): the preview's list is longer than `BROWSE_OPEN_AT_MOST`, so its kinds and
       families start closed. Most of `item-picker.test.tsx` renders `shortList` instead, real rows
@@ -248,7 +278,7 @@ flowchart LR
       still in the page when the line was said.
     - **The new-item form takes over the sheet**, and **what it tracks has no default**: Create is
       inactive until a type is chosen, with a line explaining the chosen type, and the warning that
-      the item can't be deleted or renamed and its type can't change.
+      the item can't be deleted and its type can't change, and where to rename it.
     - **A name already in the list selects that item**, by the picker's own rule (aliases
       included): "RDL" selects Romanian Deadlift. If the server still answers `existed` for an item
       the list does not have (another parent got there first), the item it names is added under its
@@ -311,12 +341,37 @@ flowchart LR
       kept. The double-tap guard runs both ways: a second tap on ✕ is not an Undo, and a second tap
       on Undo is not a removal (focus goes to the restored slot's text, not its ✕). A refused
       removal puts focus on the slot it puts back.
+    - **At large text ↑ ↓ ✕ go under the slot's name, together**, and "+ Add" under the day's, when
+      they don't fit beside it, so a 320px page never scrolls sideways at 200% text. The three are
+      at least 44 CSS px wide, not `min-w-11`'s rem. "… removed · Undo" has the slot's shape: Undo
+      goes under the text, where the ✕ was, so no word is broken to make room for it.
+    - **A slot's text has no `aria-expanded`**: pressing it opens its label and moves focus into the
+      field; pressing it again returns to the field and closes nothing. Save, Cancel and Escape close.
+    - **✕, Undo, "+ Add" and a form's own buttons move the rows**, so another control can land where
+      one was: a second tap within `DOUBLE_TAP_MS` removes, restores, moves and opens nothing. Two
+      times are kept: ✕, Undo and a label check the last of all of these; ↑ ↓ and "+ Add" check all
+      but ✕'s, so they still answer a quick tap after it. A refused Save or Add counts (its focus can
+      scroll the page); Escape doesn't. The add form ignores only the tap that opened it, on
+      everything in it (`ignoreSameTap`), until a field changes, so a retry works.
+    - **Opening a label closes the one that was open**, so the tapped text is held under the thumb
+      (`holdUnderThumb`). The tap is also recorded, on its own time, because a phone's keyboard can
+      move the page later: ✕, Undo, ↑ ↓ and another label ignore its second tap. "+ Add" answers it,
+      and the same text keeps its field focused. Once the field has changed (`touched`), a tap on its
+      own text keeps what was typed, its refusal and the cursor; untouched, it selects the label, as
+      on opening. Focusing the field can scroll
+      the page, so the label's own suggestions, Save and Cancel ignore it too, until the field changes.
+    - **The suggested label that is chosen has a 2px edge and a fill** (`CHOSEN_CLASS`), an underline
+      under forced colours; never the filled button's look, which is Save's.
+    - **A held Enter on Add, a label's Save, ✕ or Undo acts once** (`holdRepeat`); on ↑ ↓ it keeps
+      moving the slot.
     - **A slot's label is edited by tapping its text**, focused in the same tap, with the add form's
       suggestions (one `SlotLabelField`). A label the endpoint would refuse is said on the field
       (`slotLabelSchema`, checked first), so it never costs the week.
     - **"+ Add"**: the workout has no default unless one alone is not on that day; days that have
       the chosen workout show ticked and inactive ("has it"), and the message names the days that
       took it and the days skipped, Monday first.
+      With no new day ticked, Add says so in an alert (a new one each time) and focuses the first
+      day that can be ticked, or the first day when none can.
     - **The page's status line is a bar pinned to the bottom of the screen**, for Rename, Take off
       and the week alike, one line tall from the first paint ("Changes save as you make them." until
       a message), so it never appears, or blinks away, over what was just tapped. A moved control is
@@ -337,14 +392,19 @@ flowchart LR
       ticked, prefilled from this program's week only when the copy stays in it. Someone on both
       programs who already does the workout on a picked day is named, and heard. **A Name field**
       (C15) shows for a copy into this program, and for another program once it answers
-      `name_taken` (and takes focus on each such refusal, from an effect); it is prefilled with the shared `copyName` ("Heavy A (copy)", within
+      `name_taken` (and takes focus on each such refusal, from an effect); **every field is locked
+      while a copy is sent** (To is disabled; Name and Label are read-only; the days and the suggested
+      labels ignore a tap and keep focus), so an answer always meets the copy it is about, and a retry
+      sends the same one. Cancel stays live. `limit_reached` focuses
+      To from the same effect, once it is enabled again. The Name field is prefilled with the shared `copyName` ("Heavy A (copy)", within
       `WORKOUT_NAME_MAX`), and a name already in this program is said on it before anything is
       sent. A label typed by the person stays when To changes; only the prefill follows it.
       **Enter copies only from the label**, the last field (maintainer, 2026-12-23): in Name it moves
       to the first day that can be picked (the first day when all are full), and on To or a day it
       does nothing, because browsers submit a form from those too. One
       `clientId` per opening, reused on a retry. "Put them on it
-      instead" shows only when `putOn` is wired and the copy goes elsewhere.
+      instead" shows only when `putOn` is wired and the copy goes elsewhere, and wraps a long
+      program name (`NAME_WRAP_CLASS`; `copy-dialog.test.tsx` holds both).
     - **Put on lists every candidate**: someone on it is ticked and inactive ("on it"); someone taken
       off shows their last day and can be ticked, which undoes the Take off (C15); the rest say what
       they keep, stacked under the name. **Starting** is two
@@ -353,6 +413,11 @@ flowchart LR
       instead" lines show only when someone ticked keeps another program. With everyone on it, the
       button is replaced by a line saying so. A start today is undoable the same day: Take off
       removes it when nothing is logged (C15).
+      🔴 **Only Start starts it**: Enter on a name, a day or a start day does nothing (a browser would
+      submit). **While a start is sent the form is locked**, values and focus kept; Cancel, Escape and ✕
+      stay live. **Only who is still offered counts as ticked**: someone an earlier Start put on while
+      the sheet was open again is neither counted nor sent. In the weight check, the list and its tick
+      stay for whoever is left; with nobody left, Start goes back to the form.
     - **Opened from an athlete's day** (Beta 1 crossing 2, the starter's copy): `ProgramScreen`
       takes `takeArrivalAthlete` once subscribed (`useSyncExternalStore`, `null` on the server and at
       hydration; the setState-in-an-effect form is what `react-hooks/set-state-in-effect` refuses), keeps it
@@ -366,7 +431,9 @@ flowchart LR
       someone new shares targets (the program has athletes, or two start together),
       `sameTargetsText`, both in the footer (`SheetFormFooter`'s `lead`, which describes the action; the footer lives in
       `components/ui/sheet-form-footer.tsx` since V1-9b B2-prep, shared with Clear this day, and
-      `PENDING_CLASS` in `components/ui/pending-class.ts`, re-exported by `builder-text.ts`; its two
+      `PENDING_CLASS` in `components/ui/pending-class.ts`, re-exported by `builder-text.ts`, though `Button` now
+      dims itself; a submit that leaves the footer's message standing says it again, so a field's `onChange`
+      clears a message it makes out of date, as Copy's Name and label do; its two
       buttons stack, action first, below a 20rem column, so 200% zoom on a phone never clips Cancel),
       in view with Start. Start counts only who starts (`startLabel(fresh)`). A last day is
       `lastDayText(day, today)`, one rule with "Who's on it". When only athletes taken off today are
@@ -399,10 +466,49 @@ flowchart LR
       (`leftOutText`), and the shortcut naming the days it picks, **kept mounted and `aria-disabled`
       once they are all picked**, so focus is never dropped. Start is inactive while someone new
       is ticked and no day is; a tap says `needDaysText` with the days (the fieldset invalid) and
-      in the footer, and focuses the first open day. The footer's lead becomes
+      in the footer, renders both, then focuses the first open day and scrolls it to the middle
+      (`focusField(firstOpenDay(…))`, as the add form). The footer is the one live region, so the
+      fieldset's own message is not an alert. The footer's lead becomes
       `startingOnDaysText` (who and which days, one line), and the start line counts only the picked
       days (`startEffectText`'s `notTheirDay`). The days' words are `DAYS_COPY` in `move-copy.ts`,
       for the Change days sheet to reuse.
+    - **Put on asks about the program's weights before anyone starts** (chunk 9 plan P9;
+      [plan](../plans/beta1-g1b-chunk-9-weights-screens.md)). ⚠️ The live action does not ask until
+      R20 b; the preview's fake does. Start from the form always sends `keptWeights: []`: a request
+      without the list is not checked. On `check_weights` nobody was put on, and **the same sheet
+      shows the weights in place of the form**, never a second dialog. Far above an athlete's last
+      comes first, then nothing to compare with; one weight can be in both, each with its own
+      athletes. "Start with these weights" sends back exactly what was shown (`keptProgramWeight`);
+      a different answer shows the new list with "Changed" beside what differs.
+      🔴 **Start does nothing until this list is ticked** (`WeightsConfirm`, last in the body; held by
+      the answer's key, so a new list is unticked): a slow second tap, past the grace, lands on Start.
+      A tick, or a tap on the inactive Start, must move nothing on the screen, or one point could meet
+      the box and then an active Start. The box's words tick it in our own handler: Chromium's label tap
+      scrolls the box into view. The e2e walk holds all of it. Go back and Escape
+      return to the form, focus on Start, and forget what was shown, so the next Start asks afresh.
+      The grace (invariant 22's hook) covers both buttons, and Start after Go back. A repeated
+      Escape does nothing (the shared Sheet's rule): a held one would go back and then close the sheet.
+    - **Restore asks the same** (P10), in the athlete's row in Group settings (`app/settings/athlete-list.tsx`,
+      `RestoreCheck`): they are still archived while it shows. ⚠️ The live action does not ask until R20's
+      second PR. Both Restore buttons send the empty list, before hydration too; **Undo sends no list, so it
+      never asks**, and opening that athlete's check withdraws it. "Add an athlete" only says they are still
+      archived and links to the row. 🔴 There is no sheet to cover the page, so one grace covers every row's
+      Restore and Archive, and Undo, after every answer to a Restore and whenever a check opens or closes:
+      each moves another athlete's button under the finger. For a Restore sent before the script loaded the
+      server shows only the heading; the lists load under it once the page hydrates.
+      The lists' code (`restore-check.tsx`) loads on the tap, through `load-restore-check.ts`, **before**
+      the request: if it can't load in ten seconds nothing is sent, and nobody is restored.
+    - 🔴 **Once a check has shown, the picks outlive every close** (`put-on-picks.ts`), Cancel and a
+      visit to the workout included, until a Start succeeds or the day changes. A Start that lands
+      after the sheet was closed takes out only who it sent (`dropSent`): others may have been
+      picked since. A weight is changed
+      on another page, so without this the careful choice cost every pick and starting anyway cost
+      one tap. Read back, they are untrusted: only athletes still offered are ticked.
+    - **The Sheet's `focusKey` and `footerScrolls`** (off for every other sheet): a new answer to the
+      check focuses the title at the top of the list, and on the form and the check a footer taller
+      than half the room under the title scrolls after the content instead of covering it, **until the
+      sheet closes**: coming back, it would cover the row just tapped. At 200% text the form's footer
+      took 547 of 640px (`e2e/put-on-form.a11y.spec.ts`; the fit walk holds the check).
 
 19. **The actions and the program DAL**: moved to [program-writers.md](./program-writers.md)
     invariant 26 at Beta 1 chunk 0 PR 11, with `lib/dal/program/` and the action modules. What a
@@ -495,17 +601,27 @@ flowchart LR
       **No Move back after a Move back**: its line names the day it left instead.
     - **The lines say the same day the same way** (`move-copy.ts`; the rule is
       `lib/date.ts`'s `daySaid`, shared with the day page's move line): `moveDaySaid` gives "today",
-      "tomorrow" or the date, and `onDaySaid` puts "on" before a date only, never "on today" (its
+      "tomorrow", "yesterday" or the date, and `onDaySaid` puts "on" before a date only, never "on today" (its
       `SaidDay` type refuses a plain string, so a line's `to` is said with `daySaid` first); a
-      line that keeps a workout where it is says "stays set for {day}". After a move home the
-      button reads `moveToLabel`: the line's own "today"/"tomorrow", else the date's weekday,
+      line that keeps a workout where it is says `keptDaySaid`: "stays set for {day}", or "stays on
+      {day}" once the day has passed. Where the day is before today (a missed workout moved back),
+      the lines say "was moved back to yesterday" or "… to Thu, Nov 12" and "is no longer planned
+      for …", as the day page's: the caller compares the ISO days and passes `past`, since a said
+      date cannot tell a past day from a coming one. The sheet offers today and later only, so
+      Move back reaches a past day when midnight passes, or when the page was stale about where the
+      workout was. A Move
+      back refused because the day holds the workout already says "another", since only a different
+      occurrence is refused that way. After a move home the
+      button reads `moveToLabel`: the line's own "today"/"tomorrow"/"yesterday", else the date's weekday,
       always the start of its accessible name (WCAG 2.5.3). Its day is a receipt's `fromDay`, at
       most `MOVE_AHEAD_DAYS` ahead, so the weekday is never today's (a guard takes the date if that
       window reaches a week). After a move home, the lines that answer its "Move to" drop "back":
-      the retry alert names whose workout and the day, and an `ok` whose two days are one (moved
-      there somewhere else) says so. `move-copy.test.ts` pins the words and sweeps every line for
+      the retry alert names whose workout and the day, and an `ok` whose two days are one says it
+      is already there and that nothing changed, never who moved it (this phone's own move,
+      landing after Cancel, answers the same way). `move-copy.test.ts` pins the words and sweeps every line for
       "on today".
-    - **The bar never covers the focused control, unless it is off screen below the bar**: its
+    - **The bar never covers the focused control, unless it is off screen below the bar or too tall to
+      fit above it**: its
       measured height is `--status-bar-h` (set from script; the production CSP blocks it in server
       markup), the scroll margin of every focusable child outside the bar (`data-status-bar`: a
       margin inside the sticky bar scrolls the page by a bar). When it grows, `keepAboveBar` lifts
@@ -513,8 +629,67 @@ flowchart LR
       pushed there (a first move's re-read adds the row's "Moved" line above its Move a day before
       the bar grows). One off screen below is left alone: the parent scrolled away from it, and a
       late line must not pull the page back. After a new bar width (zoom, rotation) it is lifted
-      wherever it fell. Measured on the bar's own box; never `<body>`, the bar's own button or
+      wherever it fell. One too tall to fit above the bar with 8px either side (an athlete's row at
+      200% text) is lifted only until its top is 8px down the screen; one whose top is already there or higher is
+      not moved. Measured on the bar's own box; never `<body>`, the bar's own button or
       anything in a dialog.
+
+22. **A save that asks about a far weight** (chunk 9 plan P8, [plan](../plans/beta1-g1b-chunk-9-weights-screens.md)):
+    - **Save always sends `keptWeights`**, `[]` on the first Save: a save without it is not checked
+      (R19). `check_weights` saved nothing; it is never said as a refusal (`saveRefusal`).
+    - **A note per (card, slot) with a far athlete** (`notesFromAnswer`): none for an entry whose
+      athletes are all `no_history`, and none for a card removed, or whose number or unit changed,
+      while Save was in flight (compared with what was sent, through `cardsRef`). An answer replaces
+      the notes; kept weights still valid stay. Notes and Keeps are keyed by card and slot, so they
+      follow their card through a move or a link.
+    - **The bar's line is its own polite region** (`WEIGHTS_LINE_ID`), not the status line, which
+      `quiet()` and every move, link and remove message overwrite. Derived from the open notes'
+      count, or, with none open, from the notes Fixed with their number untouched: Save would ask
+      about those again, so the line never says "Press Save to finish" over one. The count's text
+      changes only when it does; empty (and no height) before an answer. **"Press Save to finish"
+      ends with the first refused save** (`asked.refused`) until a save asks again, and is not
+      brought back when the refusal is fixed: a returning polite line is read over the typing. It
+      also waits while saving and while "Discard?" is up. Hidden by emptying it, never by a class. Save's
+      and each note's `aria-describedby` name it. Not an `Announcer`: a second `role="status"` would
+      break every `getByRole('status')` in the editor's and the picker's tests.
+    - **Keep** records every athlete the note named (`keptFrom`: `last` for far, `null` for no
+      history), closes the note, and moves focus to the next open note after it, else the first left, else Save. It never saves.
+      **Fix** keeps the note's text up, drops its buttons, and its count while another note is open, and
+      puts the caret at the end of the weight field; a number left as it was is not kept, so the
+      next Save asks again (B-20261223-2157). An edit of the number or unit, or Remove, drops
+      the card's note and its Keep (`dropWeights`). Answering a note closes "Discard?"
+      (`far-weight-note.test.tsx` has a case for Keep and one for Fix).
+    - **The grace** (`SURE_GRACE_MS`, `useSureGrace`) **is one for the whole editor**, not one per
+      note: it restarts when a note itself takes focus (a Tab onto a button is not that) and at every
+      Keep and Fix, and within it every note's buttons and Save do nothing. With one per note, an
+      answer moved the next note under the thumb and the same double tap answered it. A held Enter is
+      held back on all of them. Save with a note open goes back to it.
+    - 🔴 **After a tap on Keep, the page rests where no other Keep, Remove or link is under the finger**
+      (`restAfterKeep`, `tap-rest.ts`), because the grace ends and a slow second tap would keep a
+      weight nobody read. The finger rests on the next note's words, both its buttons below. Where
+      the page ends first, and after the last Keep, it takes the smallest scroll that clears them.
+      At the page's top, Fix can be under the
+      finger; it keeps nothing. Never a smooth scroll, and focus never scrolls by itself (WebKit does it
+      after the measuring). The answered save, a Save with a note open and a key's Keep show the
+      focused note with its card's heading where both fit above the bar, scrolling as little as
+      that takes (none when both are in view), since the note's words name only the number; else
+      the note's top rests at the screen's (200% text). A tapped Keep starts from the note's top,
+      so the rest above is measured from it (`focusNote`; `program-builder.a11y.spec.ts` holds
+      the heading at 360px and 820px). Walked with four notes by `e2e/far-weight-taps.ts`.
+    - **After a tap on Fix, the page rests with the note's words under the finger** (`restAfterFix`,
+      `restingScroll`), the weight field still in view: Fix's place would otherwise go to
+      Instructions or Unit, and a second tap there took the cursor. An answered note takes no focus
+      (no `tabIndex`, its `mousedown` prevented), so a tap on its words leaves the cursor in the
+      field. Where both can't be in view (200% text), the field itself goes under the finger. Left
+      open, where the page can't scroll enough: Fix tapped near the screen's top, away from the weight
+      field, can have Unit, Sets or Reps there; on a tablet with the page at its top (a first card, a
+      short workout), Instructions.
+      Walked by `expectFixKeepsCursor` (`e2e/far-weight-taps.ts`). A key's Fix only reveals the field.
+    - **Fix's field clears the bar as measured** (`reveal`): the form's `scroll-mb-40` reaches its controls,
+      never the note's `div`. The fit walk (`program-builder.a11y.spec.ts`) holds the two notes at
+      320px, and at 320px with the browser's text at 200%.
+    - The note's day is `shortDate` (`lib/entries/last-time.ts`), the day page's own rule: the year
+      shows from 300 days back.
 
 ## Traps
 
@@ -548,9 +723,21 @@ flowchart LR
   `expectLinkTargets(page.getByRole('main'), context)` in `e2e/a11y-checks.ts`, which
   `program-builder.a11y.spec.ts` calls; there is no builder-local copy.
 
+- **After a resize, poll a check that compares two positions.** Just after the page
+  resizes, a sheet shortens (and unpins its footer below 480px of height) and the status bar follows
+  the page's bottom edge. Either can happen between two `boundingBox()` reads: the Copy dialog's
+  footer, already stacked, measured as upside down (`program-builder.a11y.spec.ts`).
+- **200% text on a page already open is `doubleTextNow(page)`** (`e2e/contexts.ts`): it sets the
+  browser's own setting, checks that rem media queries see it, and waits for the layout to settle.
+- **A message that is already on screen does not prove a tap landed.** Unticking the weight check
+  brings "tick the box" back, so its walk waits for the inactive Start's own click before reading it.
+
 - **The sheet pops its history entry on close, and in jsdom that `popstate` lands in the next
   test**, closing its sheet. A test file that opens a sheet stubs `history.back` (as
   `sheet.test.tsx` does).
+- **Put on's picks outlive a test too.** Once a weight check has shown, `put-on-picks.ts` keeps them
+  in module state, so the next test's sheet opens with them ticked. A test that reaches the check
+  calls `dropPicks` in its `afterEach`.
 
 - **A name form assumes leaving the screen unmounts it.** `useNameForm` ends the attempt in an
   effect cleanup and leaves `pending` set. With `cacheComponents` on, Next hides a route in

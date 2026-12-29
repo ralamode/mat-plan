@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/day/log-row.ts b/packages/db/src/writers/day/log-row.ts
+index 981730fd..a2980e47 100644
+--- a/packages/db/src/writers/day/log-row.ts
++++ b/packages/db/src/writers/day/log-row.ts
+@@ -174,7 +174,6 @@ async function answerHolder(
+     ok: true,
+     entryPublicId: holder.entryPublicId,
+     values: await storedValues(exec, holder.entryId),
+-    ...(row.amended ? { applied: false } : {}),
+   };
+ }
+ 

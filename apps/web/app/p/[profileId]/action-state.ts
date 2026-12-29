@@ -1,5 +1,5 @@
 import type { NameMatch } from '@mat-plan/db';
-import type { ProfileKind } from '@mat-plan/shared';
+import type { CheckProgramWeight, ProfileKind } from '@mat-plan/shared';
 
 /**
  * The typed result envelope every Server Action in this route returns, plus its initial value for
@@ -80,6 +80,13 @@ export type ActionState = {
    * The name goes back to the session that sent it, in the same response; it is not stored or logged.
    */
   typed?: { name: string; kind?: ProfileKind; seenName?: string };
+  /**
+   * The weights to check before an athlete is restored (chunk 9 plan R20): **they are still
+   * archived**. Set only by `restoreAthleteAction`, never empty, with `error: null`, and only for a
+   * body that sent `keptWeights` (`restoreAthleteSchema`). Each entry names the athlete, so a form
+   * that mounts from this answer has the name. ⚠️ Not answered yet: R20's second PR sets it.
+   */
+  checkWeights?: CheckProgramWeight[];
 };
 
 export const INITIAL_ACTION_STATE: ActionState = { ok: false, error: null };

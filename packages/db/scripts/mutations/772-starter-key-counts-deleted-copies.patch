@@ -1,0 +1,10 @@
+diff --git a/packages/db/migrations/0038_beta1_g1_1e_starter_slug.sql b/packages/db/migrations/0038_beta1_g1_1e_starter_slug.sql
+index 58f362997..a157b03e5 100644
+--- a/packages/db/migrations/0038_beta1_g1_1e_starter_slug.sql
++++ b/packages/db/migrations/0038_beta1_g1_1e_starter_slug.sql
+@@ -35,4 +35,4 @@ ALTER TABLE "program_blocks" ADD CONSTRAINT "program_blocks_starter_slug_check"
+ -- 6 rows, none in the partial index, and ACCESS EXCLUSIVE is already held to the commit, so the build's
+ -- own SHARE lock adds nothing. CONCURRENTLY cannot run inside drizzle's transaction.
+ -- squawk-ignore require-concurrent-index-creation
+-CREATE UNIQUE INDEX "uq_program_blocks_household_starter" ON "program_blocks" USING btree ("household_id","starter_slug") WHERE "program_blocks"."starter_slug" is not null and "program_blocks"."deleted_at" is null;
++CREATE UNIQUE INDEX "uq_program_blocks_household_starter" ON "program_blocks" USING btree ("household_id","starter_slug") WHERE "program_blocks"."starter_slug" is not null;

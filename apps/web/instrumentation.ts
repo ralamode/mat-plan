@@ -8,8 +8,10 @@ import * as Sentry from '@sentry/nextjs';
  * `register()` runs once per server process, BEFORE the app handles a request.
  */
 export async function register(): Promise<void> {
-  // The ONE sanctioned `process.env` read outside lib/env.ts: Next sets NEXT_RUNTIME to pick which
-  // config to load, and this runs before (and in order to set up) the validated-env world.
+  // The one sanctioned `process.env` read of app runtime code outside lib/env.ts: Next sets
+  // NEXT_RUNTIME to pick which config to load, and this runs before (and in order to set up) the
+  // validated-env world. Build and test configs (next.config.ts, playwright.config.ts) are outside
+  // the rule, and so is NODE_ENV, which the build replaces with its value.
   if (process.env.NEXT_RUNTIME === 'nodejs') {
     await import('./sentry.server.config');
   }

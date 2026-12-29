@@ -48,7 +48,7 @@ path and **creating** the deliberate one.
 | `apps/web/lib/movements/movement-option.ts`               | `MovementOptionDTO` (a union on `owner`; each option declares its `trackingType`), `UnreadLibraryRow` (the item picker's client-side stand-in), `ListedOption` / `ListedPickerData` (what the server may send: never an unread row), `MovementPickerData`. Types only — **not** `server-only`, so a client component may import them.   |
 | `apps/web/lib/movements/movement-picker-copy.ts`          | Every string the picker, the card hint and the Save line show. The screens call the household a "group" (13+); the code and schema keep `household`.                                                                                                                                                                                    |
 | `apps/web/components/movements/movement-picker.tsx`       | The component. `'use client'`, on U0's `Sheet`.                                                                                                                                                                                                                                                                                         |
-| `apps/web/components/movements/movement-filter-panel.tsx` | The filter panel's body and footer (CAT-3 B2-ii, invariant 15). Draws what the picker holds and reports each change.                                                                                                                                                                                                                    |
+| `apps/web/components/movements/movement-filter-panel.tsx` | The filter panel's body and footer (CAT-3 B2-ii, invariant 15). Draws what the picker holds and reports each change. Its boxes share setup's 24px style, `CHOICE_INPUT_CLASS`.                                                                                                                                                          |
 | `apps/web/test/movement-picker-fixtures.ts`               | The picker suites' fixtures, from the seeded catalog. Outside the folder because the P6 scan reads every non-test module in it.                                                                                                                                                                                                         |
 | `apps/web/lib/i18n/plural.ts`                             | Not owned here, but every counted string above goes through it. See `I18N-1`.                                                                                                                                                                                                                                                           |
 | `apps/web/lib/i18n/locale.ts`                             | Not owned here. `APP_LOCALE` — the one locale `plural()`, `Intl.ListFormat` and `<html lang>` all read.                                                                                                                                                                                                                                 |
@@ -93,6 +93,7 @@ path and **creating** the deliberate one.
 5. **Emptiness is tested on the RAW query, never on the fold.** `🙂` and `---` fold to `''`; a
    fold-based check drops them into browse mode and never renders the disabled footer that tells
    someone why they cannot create them. Probed: a fold-based check reddens the `aria-disabled` cases.
+   `Button` itself dims an `aria-disabled` button (60%, over 4.5:1); don't add an opacity here.
 
 6. ✅ **A dead movement id is a typed `not_found`.** The legacy session resolver threw on one
    (ruled 2026-11-12 to stay a throw until `C4m`); it is deleted with the legacy writer (LEGACY-1
@@ -198,13 +199,16 @@ path and **creating** the deliberate one.
     - **The search field has no minimum width** (`min-w-0 flex-1 basis-48`): `basis-48` puts Filters
       on a line of its own when the row has no room, and the field then shrinks to the sheet. A
       `min-w-48` floor (12rem, 384px at 200% text) made the sheet 416px wide on a 320px or 390px
-      phone (Beta 1 L1-7, proved by `e2e/day-page.spec.ts`'s Add an extra step).
+      phone (Beta 1 L1-7, proved by `e2e/day-page.spec.ts`'s Add an extra step). **So its placeholder stays
+      short**: it is the only visible label, and at 320px with 200% text the box holds about 180px
+      (Chromium keeps room for the clear button). The full words are the `sr-only` label's.
     - **e2e** (`e2e/movement-picker.a11y.spec.ts`): a kind (from the keyboard) and a family at
       360px, with Goblet squat's "How to" beside its name at 100% text; the filtered tree's
       headings; and the open Squats family at 200% text and at 195 CSS px: no text-bearing span
       wider than its box, Goblet squat's name at least 120px (90 at 195, assuming headless
       Chromium's hidden scrollbars), "How to" under the name, the family's count inside its
-      button, nothing in the dialog wider than its box. (Not `expectNoHorizontalOverflow`: the page under the fixed sheet cannot
+      button, nothing in the dialog wider than its box; and each search placeholder whole in the box
+      at 320px and 360px with 200% text and at 195 CSS px, in the day page's Add an extra. (Not `expectNoHorizontalOverflow`: the page under the fixed sheet cannot
       scroll sideways.) `picker-browse-open` and `picker-filter-browse` are the captures.
 
 12. **Multi-select is a second mode, not a change to the first** (FAM-1 step 9). The props are a
@@ -214,6 +218,12 @@ path and **creating** the deliberate one.
       "How to" beside it, and a thumb aimed at the box never lands on it; no `aria-current`;
     - a tap toggles and the sheet stays open; Enter selects the one unambiguous match (never
       deselects, never creates) and clears the search;
+    - **a held Enter is one press** (`ignoreHeldEnter`, `movement-filter-panel.tsx`; in both modes
+      where the control exists): a browser clicks a focused button again at every repeat, so a multi
+      row would tick and untick, and a button that has just been given focus would undo the press
+      that moved it there. It is on the multi row, "How to" (Hide and Try again focus it), the create
+      button (the caller's Cancel focuses it), the group headings, Filters and the panel's "Show all
+      equipment". A new button here that toggles, or that receives focus, takes it too;
     - "create" is the caller's: the button sits at the TOP of the body (with the keyboard up, the
       footer is about 110 rows down), is withheld when the text already names a movement (invariants 4 and 13),
       and hands the typed text to `onCreate`. The component still never writes (invariant 2). `createDescribedBy` ties the button to a line of the caller's as well (FAM-1 7b-ii: the builder's household-full line, whose words also replace the no-match hint at the cap);
@@ -316,7 +326,8 @@ path and **creating** the deliberate one.
       options (`getHowTo`, `lib/dal/program/picker.ts`) and answers the strict `CatalogHowTo` or
       one byte-identical 404. The loader keeps this invariant: a 404 is `null`; any other failure,
       or a body the schema refuses, **rejects**. A page supplies it through `WorkoutEditorPage`,
-      because a Server Component cannot pass a function to a Client Component.
+      because a Server Component cannot pass a function to a Client Component; the day page's "Add an
+      extra" gets it from `LiveDayScreen`, which imports it on the first tap.
 
 15. **Filters narrow the library; they never make a name new** (CAT-3 B2-ii;
     [spec](../specs/cat-3-movement-library.md) P7 to P10, P15). What lives between files:
@@ -327,8 +338,11 @@ path and **creating** the deliberate one.
     - **The panel (`movement-filter-panel.tsx`) replaces the body and footer**, as the new-item
       form does; the search and the Filters button are hidden, not unmounted. **Escape closes the
       panel only**, through the sheet's `onEscapeKeyDown` (the consumer calls `preventDefault`); the
-      back gesture and ✕ still close the sheet. Focus goes to the panel's heading on open and to
-      Filters on close, through a ref the next render reads, since neither exists until it draws.
+      back gesture and ✕ still close the sheet. A repeated Escape never reaches the picker's
+      handler: the `Sheet` ignores every repeat while it is open, so a held one closes the panel and
+      stops there. Focus goes to the panel's heading on open and to Filters on close, through a ref
+      the next render reads, since neither exists until it draws. Filters ignores a held Enter (invariant 12): Back, Show and
+      the list's Clear filters all move focus to it.
     - **One region**: while the panel is open the sheet's status is the panel's last change
       ("Lats on. 2 movements."), and the panel's visible count is plain text.
     - **Counts are `movementFilterCounts`'**, computed only while the panel is open. A choice whose
@@ -369,8 +383,8 @@ path and **creating** the deliberate one.
     extra", which stores a movement id and cannot make one, K9). A third arm of the props union
     (invariant 12): single mode, whose `onPick` takes only `{ kind: 'existing' }`, so the caller
     has no typed branch to write. `offersTyped` is false, so no "Use as typed" and no hint; the
-    footer is Close alone; the placeholder is the search's label (`COPY.searchLabel`), not the
-    invitation to type a new movement; and a query that finds nothing shows `COPY.statusNoMatches`
+    footer is Close alone; the placeholder is "Search" (`COPY.searchPlaceholder`), not the
+    typed mode's "Find or add"; and a query that finds nothing shows `COPY.statusNoMatches`
     as a line above All movements, because the status region is read aloud only and "Use as typed"
     is the only visible no-match sign elsewhere (UX P1-1, the prototype's "No item matches.").
     On a phone, Enter with nothing to pick puts the keyboard away even with nothing listed, so the
@@ -390,7 +404,8 @@ path and **creating** the deliberate one.
   picker still opens, but the page behind it scrolls.
 - ⚠️ **A copy key must not begin `use`.** `useAsTyped` reads as a React hook to
   `react-hooks/rules-of-hooks`, and the footer calls it inside a conditional — exactly what that rule
-  forbids. They are `asTyped` / `asTypedHint`; the UI text is unchanged.
+  forbids. They are `asTyped` / `asTypedHint`; the UI text is unchanged. The hint says where to rename
+  what it adds (Group settings, `MOV-1`) with no link, because it sits over unsaved work.
 - ⚠️ **Do not reset the query in an effect.** `setQuery('')` in `useEffect` is a cascading render and
   this repo's lint refuses it; the sheet would paint once with the stale query. It is adjusted during
   render against the previous `open`, React's documented pattern for deriving state from a prop.

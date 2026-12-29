@@ -1,0 +1,13 @@
+diff --git a/packages/db/src/queries/day/scheduled.ts b/packages/db/src/queries/day/scheduled.ts
+index cf42b94f7..785de0a17 100644
+--- a/packages/db/src/queries/day/scheduled.ts
++++ b/packages/db/src/queries/day/scheduled.ts
+@@ -184,7 +184,7 @@ export async function dayAssignments(
+       onDay: flag(onProgramOn(profileId, dates.day)),
+       current: flag(assignmentCurrentAsOf(dates.today)),
+       onNextDay: flag(onProgramOn(profileId, addDays(dates.day, 1))),
+-      dueOnDay: flag(assignmentDueOn(dates.day)),
++      dueOnDay: flag(assignmentDueOn(dates.today)),
+     })
+     .from(a)
+     .innerJoin(b, eq(b.id, a.blockId))

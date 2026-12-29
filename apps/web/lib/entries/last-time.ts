@@ -1,4 +1,4 @@
-import { isoDayDiff } from '@mat-plan/shared';
+import { isoDayDiff } from '@mat-plan/shared/values';
 
 import { APP_LOCALE } from '@/lib/i18n/locale';
 
@@ -12,17 +12,29 @@ const WEEKDAY_RANGE = 6;
  */
 const YEAR_FROM = 300;
 
-/** `Nov 3`, or `Nov 3, 2025` from `YEAR_FROM` days before the viewed day. */
-export function shortDate(viewedDay: string, day: string): string {
+/**
+ * `Nov 3`, or `Nov 3, 2025` from `YEAR_FROM` days before the viewed day. `month: 'long'` spells the
+ * month out, for a line that is heard and never seen (`saidWhen`).
+ */
+export function shortDate(
+  viewedDay: string,
+  day: string,
+  month: 'short' | 'long' = 'short',
+): string {
   return new Date(`${day}T00:00:00Z`).toLocaleDateString(APP_LOCALE, {
-    month: 'short',
+    month,
     day: 'numeric',
     ...(needsYear(viewedDay, day) && { year: 'numeric' }),
     timeZone: 'UTC',
   });
 }
 
-const needsYear = (viewedDay: string, day: string) => isoDayDiff(viewedDay, day) >= YEAR_FROM;
+/**
+ * Whether `day` is far enough before the viewed day (or today) to say its year. `lib/date.ts` takes
+ * it from here, never the reverse: this module stays free of zod, which that one imports.
+ */
+export const needsYear = (viewedDay: string, day: string): boolean =>
+  isoDayDiff(viewedDay, day) >= YEAR_FROM;
 
 /**
  * The day suffix of `Last time 72.5 lb · Tue` (V1-24 3b-bw, plan W1): `null` when the weigh-in was
@@ -79,4 +91,18 @@ export function sinceWhen(viewedDay: string, refDay: string): string {
         timeZone: 'UTC',
       })
     : lastTimeWhen(viewedDay, refDay)!;
+}
+
+/**
+ * `sinceWhen`'s day as the weigh-in's announcement says it: "Wednesday", "November 3", "November 3,
+ * 2025". Spelled out because it is heard and never seen, and a speech engine may read "Wed" or "Mar"
+ * as a word. The same range and UTC anchoring, so the message and the line on screen name one day.
+ */
+export function saidWhen(viewedDay: string, refDay: string): string {
+  return isoDayDiff(viewedDay, refDay) <= WEEKDAY_RANGE
+    ? new Date(`${refDay}T00:00:00Z`).toLocaleDateString(APP_LOCALE, {
+        weekday: 'long',
+        timeZone: 'UTC',
+      })
+    : shortDate(viewedDay, refDay, 'long');
 }

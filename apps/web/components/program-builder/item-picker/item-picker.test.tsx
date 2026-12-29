@@ -47,6 +47,7 @@ import {
   TRACKING_TYPE_EXAMPLES,
   workoutFullText,
 } from '../builder-text';
+import { manualFrames } from '../test-frames';
 import { tapAt, tapClock } from '../test-taps';
 import { SHEET_COPY } from '@/components/ui/sheet';
 import { WorkoutEditorScreen } from '../workout-editor-screen';
@@ -589,6 +590,39 @@ describe('the item picker (FAM-1 9)', () => {
     );
   });
 
+  it('a second tap past the limit clears the message before the next frame, so it is said again', async () => {
+    const full = {
+      ...heavyADraft,
+      items: Array.from({ length: MAX_WORKOUT_ITEMS - 1 }, (_, i) => ({
+        ...heavyADraft.items[4]!,
+        prescriptionClientId: `00000000-0000-7000-8000-0000000${String(1000 + i)}`,
+      })),
+    };
+    editor({}, full);
+    openPicker();
+    fireEvent.click(row('Sprawls'));
+    const nextFrame = manualFrames();
+    try {
+      const said = () => within(sheet()).getAllByRole('status')[0]!.textContent;
+      const pushUps = row('Push-ups');
+      fireEvent.click(pushUps);
+      nextFrame();
+      expect(said()).toBe(capText(MAX_WORKOUT_ITEMS));
+      // Outside `act`, which would render every update itself, so this sees React's own timing: the
+      // clear must be on the page within the tap's microtasks, with no frame run.
+      vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', false);
+      pushUps.click();
+      for (let i = 0; i < 10; i += 1) await Promise.resolve();
+      expect(said()).not.toBe(capText(MAX_WORKOUT_ITEMS));
+      vi.unstubAllGlobals();
+      nextFrame();
+      expect(said()).toBe(capText(MAX_WORKOUT_ITEMS));
+    } finally {
+      vi.unstubAllGlobals();
+      vi.restoreAllMocks();
+    }
+  });
+
   it('no match: the hint says how to make it, and the create button names the text', () => {
     editor();
     openPicker();
@@ -702,6 +736,22 @@ describe('the item picker (FAM-1 9)', () => {
       // jsdom never submits from a key press: what is checked is that Enter's default is stopped.
       expect(fireEvent.keyDown(name, { key: 'Enter' })).toBe(false);
       expect(document.activeElement).toBe(within(sheet()).getByLabelText(ITEM_PICKER_COPY.tracks));
+      expect(all.newItem).not.toHaveBeenCalled();
+    });
+
+    it('a held Enter opens the form and stays in the name; in the type and on Create it does nothing', () => {
+      const all = editor();
+      openForm();
+      const name = within(sheet()).getByLabelText(ITEM_PICKER_COPY.name);
+      const type = within(sheet()).getByLabelText(ITEM_PICKER_COPY.tracks);
+      name.focus();
+      for (const control of [name, type, create()]) {
+        expect(fireEvent.keyDown(control, { key: 'Enter', repeat: true })).toBe(false);
+        expect(document.activeElement).toBe(name);
+      }
+      // One press still submits from the type and presses Create.
+      expect(fireEvent.keyDown(type, { key: 'Enter' })).toBe(true);
+      expect(fireEvent.keyDown(create(), { key: 'Enter' })).toBe(true);
       expect(all.newItem).not.toHaveBeenCalled();
     });
 
@@ -1251,6 +1301,29 @@ describe('the item picker (FAM-1 9)', () => {
       expect(document.activeElement).toBe(
         within(sheet()).getByRole('button', { name: ITEM_PICKER_COPY.create }),
       );
+    });
+
+    it('Create tapped again before the failure’s frame: the old failure does not come back', async () => {
+      const newItem = vi
+        .fn()
+        .mockResolvedValueOnce({ ok: false, reason: PROGRAM_REFUSAL.retry })
+        .mockImplementationOnce(() => new Promise(() => {}));
+      editor({ newItem });
+      openForm();
+      typeReps();
+      const button = within(sheet()).getByRole('button', { name: ITEM_PICKER_COPY.create });
+      const nextFrame = manualFrames();
+      try {
+        fireEvent.click(button);
+        expect(button.textContent).not.toBe(ITEM_PICKER_COPY.create);
+        await waitFor(() => expect(button.textContent).toBe(ITEM_PICKER_COPY.create));
+        fireEvent.click(button);
+        expect(newItem).toHaveBeenCalledTimes(2);
+        nextFrame();
+        expect(within(sheet()).queryAllByText(ITEM_PICKER_COPY.failed)).toHaveLength(0);
+      } finally {
+        vi.restoreAllMocks();
+      }
     });
 
     it('a create answered after Escape ticks nothing in the closed sheet', async () => {

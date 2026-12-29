@@ -1,9 +1,46 @@
 'use client';
 
-import { foldName } from '@mat-plan/shared';
+import { athleteNameSchema, foldName } from '@mat-plan/shared';
 import { useCallback, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 
 import { INITIAL_ACTION_STATE, type ActionState } from './action-state';
+
+/** Nothing on the page has focus: a pending submit was disabled, or a tap focused nothing (iOS). */
+export function focusIsLost(): boolean {
+  const active = document.activeElement;
+  return !active || active === document.body;
+}
+
+/**
+ * Whether `text` still leaves the answer's name refusal standing. It is answered once the text is a
+ * name the schema accepts AND differs from the refused one: "differs" alone would clear "Enter a
+ * name." when the spaces are deleted, over an empty field, and the schema alone would hide a refusal
+ * from a server whose rule is newer than this tab's.
+ *
+ * Used by the message (`useNameErrors`) and by both forms' `[state]` effects, so focus never goes to
+ * a name whose error is no longer shown.
+ */
+export function nameStillRefused(state: ActionState, text: string): boolean {
+  if ((state.fieldErrors?.name?.length ?? 0) === 0) return false;
+  // No echo to compare with: keep showing it, as nothing says the text has changed.
+  if (!state.typed) return true;
+  return text === state.typed.name || !athleteNameSchema.safeParse(text).success;
+}
+
+/**
+ * The name error to show, or `null`. It goes when the name is corrected and stays gone until the next
+ * answer: following the text would insert the `role="alert"` again, and read it out again, each time
+ * someone cleared the field to retype. Submitting a bad name again gets a fresh answer, and shows it.
+ */
+export function useNameErrors(state: ActionState, name: string): string[] | null {
+  const [correctedFor, setCorrectedFor] = useState<ActionState | null>(null);
+  const errors = state.fieldErrors?.name;
+  if (!errors?.length || correctedFor === state) return null;
+  if (nameStillRefused(state, name)) return errors;
+  // Adjusting state during render (React's documented pattern): this answer's error is done.
+  setCorrectedFor(state);
+  return null;
+}
 
 /**
  * A form that ARRIVED with an answer: shows a refusal that came back before the page hydrated, then
@@ -29,7 +66,7 @@ import { INITIAL_ACTION_STATE, type ActionState } from './action-state';
  *   re-focusing the focused element fires nothing, so the line is the announcement.
  * - **The live region:** `line`, which is `''` again once a later answer replaces the first, or
  *   once no reason it points at is on screen (`reasonShown`), and then stays `''`. "Check the message
- *   on this form" with no message on the form is false, and on rename the line is visible. Latched,
+ *   on this form" with no message on the form is false, and the line is visible. Latched,
  *   not following the reason: a name typed back and forth across a duplicate match would otherwise
  *   re-announce it on every crossing, which a hydrated form never does.
  *
@@ -74,8 +111,7 @@ export function useArrivalFocus(
       // No answer to show (a client mount), or an answer with nothing to point at (a success).
       if (!arrived || !target) return;
       if (decision.current === null) {
-        const active = document.activeElement;
-        decision.current = !active || active === document.body ? 'focus' : 'announce';
+        decision.current = focusIsLost() ? 'focus' : 'announce';
       }
       if (decision.current === 'focus') target.focus();
       else setAnnounce(true);
@@ -90,6 +126,37 @@ export function useArrivalFocus(
     line: onFirst && announce && !dismissed ? line : '',
     settle,
   };
+}
+
+/**
+ * A refusal that arrived with nothing left to show: the parent corrected every field it names (or
+ * edited the name past the duplicate) while it was on its way. The caller then says it was not saved.
+ *
+ * Decided once per answer, during render, so the line lands in the same commit as the answer. Never
+ * for the answer the page arrived with, which was on screen before it loaded. An error the parent
+ * saw and then corrected is not this case.
+ *
+ * ⚠️ **Dropped for good once a reason shows** (the name typed back to the duplicate): the line names
+ * the submit button, which a warning hides. Off while `pending`, so a second one in a row is a
+ * change to the live region and is read again.
+ */
+export function useNothingShown(
+  state: ActionState,
+  pending: boolean,
+  /** True while anything on the form says why it was not saved. */
+  reasonShown: boolean,
+): boolean {
+  const [answered, setAnswered] = useState(state);
+  const [nothingShown, setNothingShown] = useState(false);
+  if (state !== answered) {
+    setAnswered(state);
+    // The render this queues drops it if a reason shows. Not decided here: rename's `stale` latch
+    // still holds the previous answer's value in this one.
+    setNothingShown(!state.ok);
+  } else if (nothingShown && reasonShown) {
+    setNothingShown(false);
+  }
+  return nothingShown && !pending;
 }
 
 /**

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { createRef, useRef, useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { NAME_WRAP_CLASS } from '@/lib/constants';
 
@@ -304,6 +304,25 @@ describe('Sheet — focus return, which Radix does NOT do for us', () => {
     expect(screen.queryByRole('dialog')).not.toBeNull();
   });
 
+  it("ignores a held Escape's repeats, with or without a consumer's handler; a press still closes", async () => {
+    // A repeat after a step back (the picker's panel) or a nested layer's close is not a new press.
+    render(<Harness />);
+    const trigger = openAndCapture();
+    // Still open is the check: Radix prevents the default of an Escape it closes on, too.
+    fireEvent.keyDown(dialog(), { key: 'Escape', repeat: true });
+    expect(screen.queryByRole('dialog')).not.toBeNull();
+    await closeVia(() => fireEvent.keyDown(dialog(), { key: 'Escape' }));
+    expect(document.activeElement).toBe(trigger);
+
+    cleanup();
+    const onEscapeKeyDown = vi.fn();
+    render(<Harness onEscapeKeyDown={onEscapeKeyDown} />);
+    openAndCapture();
+    fireEvent.keyDown(dialog(), { key: 'Escape', repeat: true });
+    expect(onEscapeKeyDown).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeNull();
+  });
+
   it('still closes on Escape when the consumer only listens', async () => {
     const onEscapeKeyDown = vi.fn();
     render(<Harness onEscapeKeyDown={onEscapeKeyDown} />);
@@ -426,6 +445,7 @@ describe('Sheet — the keyboard geometry', () => {
     // Pinned: the footer sits below the scrolling body, not inside any scroller.
     const action = screen.getByRole('button', { name: 'Use as typed' });
     expect(scrollsWithBody(action)).toBe(false);
+    expect(action.parentElement!.classList.contains('border-t')).toBe(true);
 
     // 844×390 landscape with the keyboard up: ~190px of visual viewport. Two pinned bars would
     // leave about 30px of list, so under COMPACT_VIEWPORT_HEIGHT the footer scrolls with the body.
@@ -435,6 +455,8 @@ describe('Sheet — the keyboard geometry', () => {
     });
     expect(dialog().style.getPropertyValue('--sheet-vvh')).toBe('190px');
     expect(scrollsWithBody(screen.getByRole('button', { name: 'Use as typed' }))).toBe(true);
+    // Under the keyboard it is the end of the list, with no line above it.
+    expect(action.parentElement!.classList.contains('border-t')).toBe(false);
     // 🔴 The SAME element, not a re-mounted copy: a flip must not drop focus from a footer button.
     expect(screen.getByRole('button', { name: 'Use as typed' })).toBe(action);
     // Compact still truncates the title: tailwind-merge keeps `truncate` beside NAME_WRAP_CLASS,
@@ -789,5 +811,156 @@ describe('Sheet — the dialog variant', () => {
     // M12 chose full screen on phones so there is "no backdrop to mis-tap"; above 600px the same
     // sheet shows ~300px of scrim on a tablet, so the intent has to be re-applied by hand.
     expect(await tapOutside('sheet')).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * `focusKey` and `footerScrolls`: for a sheet that swaps its content while open (Put on's weight
+ * check). Both off by default, and the "off" cases matter most: every sheet shares this file.
+ */
+describe('Sheet — a swap while open', () => {
+  function Swapping({ keys }: { keys: readonly (number | undefined)[] }) {
+    const [at, setAt] = useState(0);
+    const trigger = useRef<HTMLButtonElement>(null);
+    return (
+      <Sheet
+        id="swap"
+        open
+        onOpenChange={() => {}}
+        title={`Step ${at}`}
+        returnFocusTo={trigger}
+        focusKey={keys[at]}
+        footer={
+          <button type="button" onClick={() => setAt(at + 1)}>
+            Next
+          </button>
+        }
+      >
+        <p data-testid="body">Body</p>
+      </Sheet>
+    );
+  }
+  const next = () => {
+    const button = screen.getByRole('button', { name: 'Next' });
+    button.focus();
+    fireEvent.click(button);
+  };
+  const scroller = () => screen.getByTestId('body').parentElement!.parentElement!;
+
+  it('a new focusKey focuses the title and scrolls the body to the top; the same one does not', () => {
+    render(<Swapping keys={[undefined, 1, 1, 2]} />);
+    const title = () => screen.getByRole('heading', { level: 2 });
+    for (const moves of [true, false, true]) {
+      scroller().scrollTop = 50;
+      next();
+      expect(document.activeElement === title()).toBe(moves);
+      expect(scroller().scrollTop).toBe(moves ? 0 : 50);
+    }
+  });
+
+  it('without a focusKey, or when it goes away, focus and scroll stay', () => {
+    render(<Swapping keys={[undefined, undefined, 1, undefined]} />);
+    scroller().scrollTop = 50;
+    next();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Next' }));
+    expect(scroller().scrollTop).toBe(50);
+    next();
+    scroller().scrollTop = 50;
+    next();
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Next' }));
+    expect(scroller().scrollTop).toBe(50);
+  });
+});
+
+describe('Sheet — a footer taller than half its scroller', () => {
+  /** jsdom has no layout: a 900px panel, a 600px scroller, and the footer as tall as each test says. */
+  let footerHeight = 0;
+  let resized: (() => void)[] = [];
+  beforeEach(() => {
+    resized = [];
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(callback: () => void) {
+          resized.push(callback);
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const panel = this.getAttribute('role') === 'dialog';
+      const height = panel ? 900 : this.classList.contains('overflow-y-auto') ? 600 : footerHeight;
+      return { height } as DOMRect;
+    });
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+  const sheet = (footerScrolls?: boolean) => {
+    const trigger = createRef<HTMLButtonElement>();
+    const at = (open: boolean) => (
+      <Sheet
+        id="tall"
+        open={open}
+        onOpenChange={() => {}}
+        title="Tall"
+        returnFocusTo={trigger}
+        footerScrolls={footerScrolls}
+        footer={<button type="button">Start</button>}
+      >
+        <p>Body</p>
+      </Sheet>
+    );
+    const { rerender } = render(at(true));
+    setOpen = (open) => rerender(at(open));
+    return screen.getByRole('button', { name: 'Start' });
+  };
+  /** Closes and opens the same mounted sheet, as a page that keeps one does. */
+  let setOpen: (open: boolean) => void;
+
+  const resizeTo = (height: number) => {
+    footerHeight = height;
+    act(() => resized.forEach((run) => run()));
+  };
+
+  it('scrolls with the body once it is taller, and keeps the button mounted', () => {
+    footerHeight = 300;
+    const button = sheet(true);
+    expect(scrollsWithBody(button)).toBe(false);
+    button.focus();
+    resizeTo(301);
+    expect(scrollsWithBody(button)).toBe(true);
+    expect(document.activeElement).toBe(button);
+  });
+
+  it('🔴 never comes back over the row just tapped: it scrolls until the sheet closes', () => {
+    footerHeight = 301;
+    const button = sheet(true);
+    resizeTo(100);
+    expect(scrollsWithBody(button)).toBe(true);
+    setOpen(false);
+    setOpen(true);
+    expect(scrollsWithBody(screen.getByRole('button', { name: 'Start' }))).toBe(false);
+  });
+
+  it('pinned, it has its top border and the scroll padding; unpinned, only the border', () => {
+    footerHeight = 300;
+    const footer = sheet(true).parentElement!;
+    const scroller = footer.parentElement!;
+    const padded = () => scroller.className.includes('scroll-pb-');
+    expect(footer.classList.contains('border-t')).toBe(true);
+    expect(padded()).toBe(true);
+    resizeTo(301);
+    expect(footer.classList.contains('border-t')).toBe(true);
+    expect(padded()).toBe(false);
+  });
+
+  it('off by default: however tall, the footer stays pinned', () => {
+    footerHeight = 500;
+    expect(scrollsWithBody(sheet())).toBe(false);
   });
 });

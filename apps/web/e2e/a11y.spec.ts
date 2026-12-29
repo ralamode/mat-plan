@@ -17,8 +17,10 @@ import {
   MAIN_CONTENT_ID,
   MIN_TAP_TARGET_PX,
   NAV_RAIL_COPY,
+  PROGRAMS_LABEL,
   PRIVACY_PATH,
   SETTINGS_COPY,
+  SETTINGS_MOVEMENTS_PATH,
   SETTINGS_PATH,
   SIGN_IN_COPY,
   SIGN_IN_PATH,
@@ -39,6 +41,8 @@ import {
 import {
   DESKTOP_VIEWPORT,
   expectNoHorizontalOverflow,
+  expectHydrated,
+  holdNavigation,
   MOBILE_VIEWPORT,
   NARROW_VIEWPORT,
   navRail,
@@ -87,6 +91,7 @@ const ROUTES = [
   // renders two lists of the same row shape, so an axe or heading-order defect here is the kind that
   // would be fixed in one section and missed in the other.
   { name: 'household settings', path: SETTINGS_PATH },
+  { name: 'custom items', path: SETTINGS_MOVEMENTS_PATH },
   // PROF-1 a-1u. The add screen is the app's only RADIO GROUP and its only multi-field form, so it
   // is the one place a fieldset/legend or grouping defect can exist at all. It also carries the one
   // irreversible choice in the app, which is the worst place for a label a screen reader cannot
@@ -103,33 +108,6 @@ const ROUTES = [
   // leaves with the harness when UI-3 picks a set.
   { name: 'token sets', path: TOKEN_SETS_PATH },
 ] as const;
-
-/**
- * Holds the navigation to `pathname` (its RSC request; a prefetch, `next-router-prefetch`, passes)
- * until `release()`, so a `loading.tsx` fallback stays on screen for as long as a test asserts it. A
- * timing race cannot prove what a fallback shows. `held` resolves once the request is caught. Call
- * `release()` in a `finally`, or a failed assertion leaves the request hanging.
- */
-async function holdNavigation(page: Page, pathname: string) {
-  let release = () => {};
-  const released = new Promise<void>((resolve) => (release = resolve));
-  let markHeld = () => {};
-  const held = new Promise<void>((resolve) => (markHeld = resolve));
-  let holding = false;
-  await page.route(
-    (url) => url.pathname === pathname,
-    async (route) => {
-      const headers = route.request().headers();
-      if (!holding && 'rsc' in headers && !('next-router-prefetch' in headers)) {
-        holding = true;
-        markHeld();
-        await released;
-      }
-      await route.continue();
-    },
-  );
-  return { held, release };
-}
 
 test.use({ viewport: MOBILE_VIEWPORT });
 
@@ -971,6 +949,81 @@ test.describe('UI-5 · the app shell at 1280px', () => {
       rail(page).locator(`a[href="${href}"]`),
       'focus followed into the landed rail',
     ).toBeFocused();
+
+    // Back: focus follows the athlete now open, not the one left.
+    await page.goBack();
+    const first = rail(page).locator(`a[href="${SEED_PROFILE_ROUTE}"]`);
+    await expect(first).toHaveAttribute('aria-current', 'page');
+    await expect(first, 'Back lands on the athlete now open').toBeFocused();
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+
+  /**
+   * **Where focus goes when the person, or the screen, moves during the load.** Both start as the
+   * switch above does: by keyboard, with the navigation held so the fallback stays on screen.
+   */
+  async function keyboardSwitch(page: Page) {
+    await page.goto(SEED_PROFILE_ROUTE, { waitUntil: 'networkidle' });
+    await expectHydrated(page);
+    const target = rail(page)
+      .getByRole('list', { name: NAV_RAIL_COPY.athletes })
+      .getByRole('link')
+      .and(page.locator(':not([aria-current])'))
+      .first();
+    const href = await target.getAttribute('href');
+    expect(href).not.toBeNull();
+    const { held, release } = await holdNavigation(page, href!);
+    await target.focus();
+    await page.keyboard.press('Enter');
+    await held;
+    const opened = rail(page).locator(`a[href="${href}"][aria-current="page"]`);
+    return { href: href!, opened, release };
+  }
+
+  test('a Tab to another rail link while the page loads stays there when it lands', async ({
+    page,
+  }) => {
+    const { opened, release } = await keyboardSwitch(page);
+    const programs = rail(page).getByRole('link', { name: PROGRAMS_LABEL, exact: true });
+    try {
+      await expect(opened, "the fallback's rail took focus").toBeFocused();
+      for (let i = 0; i < 40; i++) {
+        if (await programs.evaluate((el) => el === document.activeElement)) break;
+        await page.keyboard.press('Tab');
+      }
+      await expect(programs).toBeFocused();
+      await expect(page.locator('main[aria-busy="true"]'), 'still loading').toHaveCount(1);
+    } finally {
+      release();
+    }
+
+    await expect(page.locator('main[aria-busy="true"]')).toHaveCount(0);
+    await expect(opened).toHaveCount(1);
+    await expect(programs, 'not pulled back to the athlete opened').toBeFocused();
+    await page.unrouteAll({ behavior: 'ignoreErrors' });
+  });
+
+  test('a window narrowed below lg while the page loads: the switcher row takes focus', async ({
+    page,
+  }) => {
+    const { href, opened, release } = await keyboardSwitch(page);
+    try {
+      await expect(opened, "the fallback's rail took focus").toBeFocused();
+      await page.setViewportSize({ width: 820, height: 1180 });
+      await expect(rail(page), 'the rail is hidden').toHaveCount(0);
+      // The browser drops focus from the hidden link: the state the landed page must recover from.
+      await expect(page.locator('body')).toBeFocused();
+      await expect(page.locator('main[aria-busy="true"]'), 'still loading').toHaveCount(1);
+    } finally {
+      release();
+    }
+
+    await expect(page.locator('main[aria-busy="true"]')).toHaveCount(0);
+    const pill = page
+      .getByRole('navigation', { name: ATHLETE_SWITCHER_LABEL })
+      .locator(`a[href="${href}"]`);
+    await expect(pill).toHaveAttribute('aria-current', 'page');
+    await expect(pill, 'focus is on the opened pill, not <body>').toBeFocused();
     await page.unrouteAll({ behavior: 'ignoreErrors' });
   });
 

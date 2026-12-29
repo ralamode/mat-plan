@@ -91,11 +91,29 @@ export async function createAdmissionStanding(
   verifiedPrimaryEmail: string | null,
 ): Promise<'eligible' | 'expired' | 'none'> {
   if (verifiedPrimaryEmail === null) return 'none';
+  return (await createAdmissionStandingAndEnd(exec, verifiedPrimaryEmail)).standing;
+}
+
+/**
+ * The same standing, with the end date an eligible admission carries. The admit core reads it to say
+ * until when an admission it found, or lost a race to, works (the operator Admit screen plan, D2 and
+ * D5). ⚠️ **One statement on purpose:** a setup can consume the admission between two reads, and a
+ * date that came back missing from the second would read as "expired", which `--recover` replaces.
+ */
+export async function createAdmissionStandingAndEnd(
+  exec: Executor,
+  email: string,
+): Promise<{ standing: 'eligible'; expiresAt: Date } | { standing: 'expired' | 'none' }> {
   const [row] = await exec
-    .select({ eligible: sql<boolean>`${isEligibleCreateAdmission(verifiedPrimaryEmail)}` })
+    .select({
+      eligible: sql<boolean>`${isEligibleCreateAdmission(email)}`,
+      expiresAt: schema.admissions.expiresAt,
+    })
     .from(schema.admissions)
-    .where(unusedCreateAdmissionFor(verifiedPrimaryEmail))
+    .where(unusedCreateAdmissionFor(email))
     .limit(1);
-  if (!row) return 'none';
-  return row.eligible ? 'eligible' : 'expired';
+  if (!row) return { standing: 'none' };
+  return row.eligible
+    ? { standing: 'eligible', expiresAt: row.expiresAt }
+    : { standing: 'expired' };
 }

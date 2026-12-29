@@ -138,9 +138,13 @@ import {
  * created while it runs is locked only in the second pass, after the athletes, so `putOn` on it can). Then the household row; then `program_blocks` and
  * `profiles` ONCE MORE, to hold any inserted before the household row was locked (no new one can be
  * inserted after it); then the other parents, parent before child. Every table in id order.
- * ⚠️ **It CAN deadlock with a log write.** The row writer takes `KEY SHARE` on a session (inserting a
- * superset) before a profile (inserting the entry); the core locks the profile before the session.
- * Postgres aborts one side (`40P01`); if that is the erasure, re-run from the dry run. So can a
+ * **The day's row writers lock the profile first** (✓, un-tick, re-tick and Change, Beta 1 chunk 2w
+ * 2w4): `FOR SHARE` on the athlete's profile row, before any session or entry (`writers/day/row-steps.ts`
+ * `openProfile`), under `lock_timeout`. So a row write either holds the profile before the core
+ * reaches it (the core waits, then sees its rows) or waits at its first lock behind the core's
+ * `FOR UPDATE`, holding nothing, and answers `not_found` once the core commits, or 55P03 past
+ * `LOCK_TIMEOUT`. ⚠️ No log writer is known to cross the core's order today; one that
+ * locked a session or an entry before the profile would, and Postgres then aborts one side (`40P01`); if that is the erasure, re-run from the dry run. So can a
  * `lock_timeout`. `db:verify` pins the order and the mode from this file's source: PGlite has one
  * connection, so no proof can show a wait.
  *

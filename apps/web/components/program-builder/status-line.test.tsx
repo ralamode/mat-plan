@@ -231,3 +231,59 @@ describe('the status line’s action (BETA1-G1 P2b)', () => {
     expect(secondPointer!.textContent).toBe(' Move back is at the bottom of the screen.');
   });
 });
+
+describe('the same words twice are read twice', () => {
+  const SAME = 'Could not take Ana off. Try again.';
+
+  it.each(['alert', 'status'] as const)(
+    'a later report’s %s is a new node in the same region, and a re-render is not',
+    (tone) => {
+      const status = (report: number) => ({ message: SAME, tone, report });
+      const { rerender } = render(<StatusLine status={status(1)} />);
+      const region = screen.getByRole(tone);
+      const first = region.firstElementChild;
+      expect(first?.textContent).toBe(SAME);
+      rerender(<StatusLine status={status(1)} />);
+      expect(region.firstElementChild).toBe(first);
+      rerender(<StatusLine status={status(2)} />);
+      expect(screen.getByRole(tone)).toBe(region);
+      expect(region.firstElementChild).not.toBe(first);
+      expect(region.textContent).toBe(SAME);
+    },
+  );
+
+  it.each(['alert', 'status'] as const)(
+    'when the frame lands before the clear is rendered, a repeated %s is still a new node',
+    (tone) => {
+      const nextFrame = manualFrames();
+      const { report } = mount();
+      act(() => report(SAME, tone));
+      nextFrame();
+      const region = screen.getByRole(tone);
+      const first = region.firstElementChild;
+      expect(first?.textContent).toBe(SAME);
+      // One `act` around both, so React renders the clear and the line together.
+      act(() => {
+        report(SAME, tone);
+        nextFrame();
+      });
+      expect(region.firstElementChild).not.toBe(first);
+      expect(region.textContent).toBe(SAME);
+    },
+  );
+
+  it('a plain line after a spoken one is a new node, and the alert stays empty', () => {
+    const { rerender } = render(
+      <StatusLine
+        status={{ message: 'Moved.', tone: 'status', spoken: 'Move back is below.', report: 1 }}
+      />,
+    );
+    const before = Array.from(screen.getByRole('status').children);
+    expect(before).toHaveLength(2);
+    rerender(<StatusLine status={{ message: 'Moved.', tone: 'status', report: 2 }} />);
+    const after = Array.from(screen.getByRole('status').children);
+    expect(after).toHaveLength(1);
+    expect(before).not.toContain(after[0]);
+    expect(screen.getByRole('alert').childNodes).toHaveLength(0);
+  });
+});

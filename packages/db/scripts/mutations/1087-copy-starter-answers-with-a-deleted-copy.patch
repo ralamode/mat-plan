@@ -1,0 +1,12 @@
+diff --git a/packages/db/src/writers/program/copy-starter.ts b/packages/db/src/writers/program/copy-starter.ts
+index df4024e..81f7306 100644
+--- a/packages/db/src/writers/program/copy-starter.ts
++++ b/packages/db/src/writers/program/copy-starter.ts
+@@ -138,7 +138,6 @@ async function answer(
+     .limit(1);
+   if (own) {
+     if (own.starterSlug !== starter.slug) return { ok: false, reason: PROGRAM_REFUSAL.invalid };
+-    if (own.deletedAt !== null) return { ok: false, reason: PROGRAM_REFUSAL.not_found };
+     return { ok: true, programPublicId: own.publicId, existed: false };
+   }
+   const [live] = await tx
