@@ -135,6 +135,9 @@ export function readExtra(type: TrackingType, text: ExtraText): ReadExtra {
   return { ok: true, sets, amount };
 }
 
+/** The decimals past the `QUANTITY_DECIMALS` the column keeps. */
+const PAST_DECIMALS = new RegExp(`(\\.\\d{${QUANTITY_DECIMALS}})\\d+$`);
+
 /**
  * A distance's number and unit. In this order, so the field marked is the one to fix: the number as
  * a number, then a unit picked, then the number against that unit's most.
@@ -147,8 +150,10 @@ function readDistance(
   const { err } = EXTRA_COPY;
   const amount = Number(text);
   if (text === '') return { errors: { amount: err.distanceEmpty } };
-  if (!isPlainDecimal(text) || amount <= 0) return { errors: { amount: err.distance } };
-  if (kept(amount) !== amount) return { errors: { amount: err.distanceDecimals } };
+  // `isPlainDecimal` refuses extra decimals too, so they are cut off first to be told apart.
+  const cut = text.replace(PAST_DECIMALS, '$1');
+  if (!isPlainDecimal(cut) || amount <= 0) return { errors: { amount: err.distance } };
+  if (cut !== text) return { errors: { amount: err.distanceDecimals } };
   if (unit === '') return { errors: { unit: err.unit } };
   if (extraAmountFits(TRACKING_TYPE.distance, { sets, amount, unit })) return { amount, unit };
   const most = quantityCeiling(unit);

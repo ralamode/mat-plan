@@ -7,6 +7,7 @@ import {
   type ExtraResult,
   MAX_DAY_EXTRAS,
   newId,
+  QUANTITY_SLOT,
   RESTORE_REASON,
   ROW_REFUSAL,
   type RowRefusal,
@@ -38,7 +39,8 @@ import { asDb, asTx, lockTimeoutSetBy, rolledBack, type VerifyTx } from './harne
  * [plan](../../../../docs/plans/beta1-g1-chunk-2w-writers.md) § 2w8). `addExtra`, `removeExtra` and
  * `restoreExtra` against FAM-1 11b's fixture, the day resolver listing what they wrote, and the
  * export carrying an extra. Each refusal is proved in the fake's order, so mutations
- * 1070–1079 each fail on a named assertion, and 1122, 1123, 1125 and 1129 on the day's limit; 1120, 1121 and
+ * 1070–1079 each fail on a named assertion, 1210–1212 on a distance's unit and a count's,
+ * and 1122, 1123, 1125 and 1129 on the day's limit; 1120, 1121 and
  * 1124 do in `verifyExtrasOnAClearedDay`.
  */
 export async function verifyExtras(): Promise<void> {
@@ -70,15 +72,15 @@ type Fixture = ProgramRowFixture & {
 /** 11b's fixture, its movements given the units an extra of them stores, and the three writes. */
 async function extrasFixture(tx: VerifyTx): Promise<Fixture> {
   const f = await programRowFixture(tx);
-  // A distance is stored in its item's own unit (`movements.unit_default`). A count's item has none
-  // here, as in the library: it is stored in `count` (`extraUnit`).
+  // Both have a unit of their own (`movements.unit_default`), which an extra never takes: a distance
+  // is stored in the unit sent, and a count in `count` (`extraUnit`).
   await tx
     .update(schema.movements)
     .set({ unitDefault: 'm' })
     .where(eq(schema.movements.id, f.moves.distance));
   await tx
     .update(schema.movements)
-    .set({ unitDefault: null })
+    .set({ unitDefault: 'lb' })
     .where(eq(schema.movements.id, f.moves.count));
   const rows = await tx
     .select({ id: schema.movements.id, publicId: schema.movements.publicId })
@@ -168,7 +170,11 @@ async function storedSets(tx: VerifyTx, entryPublicId: string) {
     .from(schema.entrySets)
     .where(eq(schema.entrySets.entryId, entry.id));
   const quantities = await tx
-    .select({ value: schema.entrySetQuantities.valueOrigin })
+    .select({
+      value: schema.entrySetQuantities.valueOrigin,
+      slot: schema.entrySetQuantities.slot,
+      unit: schema.entrySetQuantities.unit,
+    })
     .from(schema.entrySetQuantities)
     .where(
       inArray(
@@ -176,48 +182,55 @@ async function storedSets(tx: VerifyTx, entryPublicId: string) {
         sets.map((s) => s.id),
       ),
     );
-  return { entry, sets, quantityOrigins: quantities.map((q) => q.value) };
+  return { entry, sets, quantities, quantityOrigins: quantities.map((q) => q.value) };
 }
 
 // ── addExtra ────────────────────────────────────────────────────────────────────────────────────────
 
 /** K9's table, one row per type: what is sent, what is answered and listed. */
-const EACH_TYPE: { type: TrackingType; sent: Pick<AddExtra, 'sets' | 'amount'>; reads: object }[] =
-  [
-    { type: TRACKING_TYPE.check, sent: {}, reads: { sets: null, amount: null, unit: null } },
-    {
-      type: TRACKING_TYPE.reps,
-      sent: { sets: 3, amount: 10 },
-      reads: { sets: 3, amount: 10, unit: null },
-    },
-    {
-      type: TRACKING_TYPE.weight_reps,
-      sent: { sets: 3, amount: 8 },
-      reads: { sets: 3, amount: 8, unit: null },
-    },
-    {
-      type: TRACKING_TYPE.time_sets,
-      sent: { sets: 2, amount: 30 },
-      reads: { sets: 2, amount: 30, unit: 'sec' },
-    },
-    {
-      type: TRACKING_TYPE.distance,
-      sent: { sets: 2, amount: 100 },
-      reads: { sets: 2, amount: 100, unit: 'm' },
-    },
-    {
-      type: TRACKING_TYPE.duration,
-      sent: { sets: 1, amount: 45.5 },
-      reads: { sets: 1, amount: 45.5, unit: 'sec' },
-    },
-    {
-      type: TRACKING_TYPE.count,
-      sent: { sets: 1, amount: 12 },
-      reads: { sets: 1, amount: 12, unit: 'count' },
-    },
-    // A plain ✓ on a type that takes numbers.
-    { type: TRACKING_TYPE.reps, sent: {}, reads: { sets: null, amount: null, unit: null } },
-  ];
+type Sent = Pick<AddExtra, 'sets' | 'amount' | 'unit'>;
+const EACH_TYPE: { type: TrackingType; sent: Sent; reads: object }[] = [
+  { type: TRACKING_TYPE.check, sent: {}, reads: { sets: null, amount: null, unit: null } },
+  {
+    type: TRACKING_TYPE.reps,
+    sent: { sets: 3, amount: 10 },
+    reads: { sets: 3, amount: 10, unit: null },
+  },
+  {
+    type: TRACKING_TYPE.weight_reps,
+    sent: { sets: 3, amount: 8 },
+    reads: { sets: 3, amount: 8, unit: null },
+  },
+  {
+    type: TRACKING_TYPE.time_sets,
+    sent: { sets: 2, amount: 30 },
+    reads: { sets: 2, amount: 30, unit: 'sec' },
+  },
+  {
+    type: TRACKING_TYPE.distance,
+    sent: { sets: 2, amount: 2.5, unit: 'mi' },
+    reads: { sets: 2, amount: 2.5, unit: 'mi' },
+  },
+  // Too far in miles (refused below), and not in metres.
+  {
+    type: TRACKING_TYPE.distance,
+    sent: { sets: 1, amount: 150, unit: 'm' },
+    reads: { sets: 1, amount: 150, unit: 'm' },
+  },
+  {
+    type: TRACKING_TYPE.duration,
+    sent: { sets: 1, amount: 45.5 },
+    reads: { sets: 1, amount: 45.5, unit: 'sec' },
+  },
+  {
+    type: TRACKING_TYPE.count,
+    sent: { sets: 1, amount: 12 },
+    reads: { sets: 1, amount: 12, unit: 'count' },
+  },
+  // A plain ✓ on a type that takes numbers.
+  { type: TRACKING_TYPE.reps, sent: {}, reads: { sets: null, amount: null, unit: null } },
+  { type: TRACKING_TYPE.distance, sent: {}, reads: { sets: null, amount: null, unit: null } },
+];
 
 async function verifyAddEachType(): Promise<void> {
   await extrasProof(
@@ -236,7 +249,10 @@ async function verifyAddEachType(): Promise<void> {
       // Stored outside any program, one set row per set (a plain ✓ is one set with no number), each
       // number `typed` (plan D6).
       for (const [i, row] of EACH_TYPE.entries()) {
-        const { entry, sets, quantityOrigins } = await storedSets(tx, added[i].entryPublicId);
+        const { entry, sets, quantities, quantityOrigins } = await storedSets(
+          tx,
+          added[i].entryPublicId,
+        );
         assert.deepEqual(
           { session: entry.sessionId, prescription: entry.prescriptionId },
           { session: null, prescription: null },
@@ -255,6 +271,15 @@ async function verifyAddEachType(): Promise<void> {
           origins.every((o) => o === VALUE_ORIGIN.typed) &&
             origins.length === (row.sent.amount === undefined ? 0 : sets.length),
           `2w8 1: ${row.type}'s every number is typed (got ${JSON.stringify(origins)})`,
+        );
+        if (row.sent.unit === undefined) continue;
+        assert.deepEqual(
+          { entry: entry.unit, sets: quantities.map((q) => [q.slot, q.unit]) },
+          {
+            entry: row.sent.unit,
+            sets: sets.map(() => [QUANTITY_SLOT.distance, row.sent.unit]),
+          },
+          `2w8 1: a distance is stored in the unit sent (${row.sent.unit})`,
         );
       }
       const listed = await f.listed();
@@ -341,7 +366,7 @@ async function verifyAddRefusals(): Promise<void> {
       .set({ deletedAt: null })
       .where(eq(schema.movements.id, f.moves.reps));
     // 5 — an amount its type does not take.
-    const bad: [TrackingType, Pick<AddExtra, 'sets' | 'amount'>, string][] = [
+    const bad: [TrackingType, Sent, string][] = [
       [TRACKING_TYPE.check, { sets: 1, amount: 1 }, 'a check with an amount'],
       [TRACKING_TYPE.reps, { sets: 3, amount: 10.5 }, 'part of a rep'],
       [TRACKING_TYPE.reps, { sets: 3, amount: 1001 }, 'more reps than a set holds'],
@@ -353,7 +378,14 @@ async function verifyAddRefusals(): Promise<void> {
       [TRACKING_TYPE.count, { sets: 1, amount: 1001 }, 'a count past its ceiling'],
       [TRACKING_TYPE.time_sets, { sets: 2, amount: 86_401 }, 'more seconds than a day'],
       [TRACKING_TYPE.duration, { sets: 1, amount: 86_401 }, 'a duration past a day'],
-      [TRACKING_TYPE.distance, { sets: 2, amount: 10_001 }, 'a distance past its unit’s ceiling'],
+      // Its item has a unit, and it is still refused: nobody picked that one.
+      [TRACKING_TYPE.distance, { sets: 2, amount: 100 }, 'a distance with no unit sent'],
+      [
+        TRACKING_TYPE.distance,
+        { sets: 1, amount: 150, unit: 'mi' },
+        'a distance past its unit’s ceiling',
+      ],
+      [TRACKING_TYPE.reps, { sets: 3, amount: 10, unit: 'm' }, 'reps with a unit'],
       [TRACKING_TYPE.time_sets, { sets: 1, amount: 0.0004 }, 'an amount that would be stored as 0'],
     ];
     for (const [type, sent, what] of bad) {
@@ -363,15 +395,6 @@ async function verifyAddRefusals(): Promise<void> {
         `2w8 2: ${what}`,
       );
     }
-    await tx
-      .update(schema.movements)
-      .set({ unitDefault: null })
-      .where(eq(schema.movements.id, f.moves.distance));
-    refused(
-      await f.add({ itemPublicId: f.item.distance, sets: 2, amount: 100 }),
-      ROW_REFUSAL.bad_value,
-      '2w8 2: a distance whose item has no unit',
-    );
     // 5 before 6: an athlete on no program, with a bad amount, answers bad_value (the fake's order).
     refused(
       await f.add({
