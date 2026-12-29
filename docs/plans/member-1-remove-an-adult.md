@@ -267,7 +267,7 @@ line reads as a second target.
 
 `member` becomes a grain a ledger line may name. **It is not one the restore of one household reads:**
 that restore copies no membership, and `LEDGER_GRAINS` drives which ids it extracts and compares. So
-`ledger.ts` gets a second list of grains that are recorded only. A `member` line parses, and never blocks a restore.
+`ledger.ts` gets a second list of grains that are recorded only. A `member` line parses, and one naming a membership never blocks a restore; one naming anything the restore brings back refuses.
 
 ### D7. Before and after each table lands
 
@@ -341,7 +341,7 @@ sequenceDiagram
 | ---------------------------------------------------------- | ------- | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `packages/db/scripts/restore/ledger.ts`, tests             | 1       | EDIT   | A list of recorded-only grains, holding `member`; `LEDGER_GRAINS` and `LEDGER_GRAIN_TABLES` do not change (D6)                                                                                                           |
 | `packages/db/scripts/verify/restore.ts`                    | 1       | EDIT   | A `member` line in the ledger does not stop a one-household restore                                                                                                                                                      |
-| `docs/privacy/data-inventory.md`                           | 1       | EDIT   | §7's mail and §8's ledger row. The erasure lane's file: agree the edit there first                                                                                                                                       |
+| `docs/privacy/data-inventory.md`                           | 1, 4    | EDIT   | 1: §7's mail and §8's ledger row. 4: the entry's list of cancelled requests. The erasure lane's file: agree the edit there first                                                                                         |
 | `docs/privacy/notice.md`                                   | 1, 2    | EDIT   | 1: the short record (Q5) and how long removal mail is kept. 2: "Ask, and we remove them" says who may ask and who is told; a removed adult's own copy and erasure (Q3). The wording is the maintainer's                  |
 | `packages/db/scripts/corrections/remove-member.ts`, test   | 2, 3, 4 | NEW    | Inputs, refusals, output, the transaction, the Clerk step. Here and not in `src/`, because no app code calls it; gate 2 can move it. Scoped through `householdRowIs` and `householdMemberInHousehold`                    |
 | `packages/db/src/member-edges.ts`, test                    | 2, 3, 4 | NEW    | `MEMBER_EDGES` and its check against the schema (D7)                                                                                                                                                                     |

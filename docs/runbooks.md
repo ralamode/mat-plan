@@ -1689,7 +1689,8 @@ production's was at the cut, and nothing has migrated since. Check it after the 
 
 🔴 **Before re-enabling the app, re-apply every removal made after the cut.** A restore brings back
 any household, athlete, program or item removed after the branch was cut, which a family was told
-had gone, and gives an adult removed from a group their access again. List the ledger entries whose apply date is after the cut, and read each one's target line
+had gone, and gives an adult removed from a group their access again. List the ledger entries whose apply date is **on or after the cut's date**, because a date alone cannot
+order a same-day entry, **and every `member` entry still `pending`, dated or not**. Read each one's target line
 (§ "The deletion ledger" → "How an entry is written"): a `removed`, `renamed` or `reversing` target
 is run again from its dry run (a `reversing` one fails closed: a restore never read back is undone,
 and can be restored again); a `reversed` one is skipped; a `pending` one with an apply date (an
@@ -1698,7 +1699,8 @@ and can be restored again); a `reversed` one is skipped; a `pending` one with an
 by its hand procedure ("Remove one program, workout or typed item on request"). **A `member` line is
 re-applied by `remove-member --replay`** (`MEMBER-1` PR 2, not built yet: until it is, no such line is
 written). One still `pending` is an `unknown` outcome whether or not it has an apply date, because it is
-written just before the apply. A fresh-start erasure's entry predates the target line; its retention has passed, so it is deleted, not backfilled. If any entry after the cut cannot be
+written just before the apply. An entry whose target the dry run shows already gone was applied before the
+cut and needs nothing. A fresh-start erasure's entry predates the target line; its retention has passed, so it is deleted, not backfilled. If any entry after the cut cannot be
 re-applied, **stop**: leave the app disabled and decide with the maintainer.
 
 🔴 **After the fresh start's step 7, never restore to a point before its step 3** (§ "The fresh start").
@@ -1739,8 +1741,9 @@ when the held branch is deleted, so a restore, and its bind, are finished inside
 `target:` line must be `reversing`, its entry must carry a `source:` line naming the branch read,
 and no other `target:` line may name anything the household holds (a `removed`, `renamed` or
 `pending` athlete, program, workout or item refuses: that request is finished or withdrawn by its
-own procedure first, or the household is not restored). A `member` line never stops it: this restore
-copies no membership.
+own procedure first, or the household is not restored). A `member` line naming a membership never
+stops it, because this restore copies none; one naming anything it does bring back refuses ("How an
+entry is written").
 
 ### The sitting
 
@@ -2911,7 +2914,7 @@ item's) is written this way:
 
 A cancelled or withdrawn request's entry is deleted when its grain says so; one that is kept for
 its restore branch (`cancelled after the (d) repoint`) stays `pending`, since nothing it names was
-removed. A `pending` or `renamed` line naming something in the household refuses the restore, for
+removed. A `pending` or `renamed` line naming something in the household (a membership apart) refuses the restore, for
 as long as it lasts. No edit to that line may clear it (the reader also refuses `reversed` on a non-household line): the request is finished or withdrawn by its own
 procedure first, or the household is not restored. `reversing` and `reversed` are never written on
 an athlete, program, workout, item or member line.
@@ -2921,8 +2924,10 @@ an athlete, program, workout, item or member line.
   is written until `remove-member` exists** (`MEMBER-1` PR 2). It holds the request date, the
   household's `public_id`, `Requester:` (`owner` for another admin of the group, `self` for the adult
   who is leaving, or `maintainer`), the apply date, and `target: member <public_id> <state>`, the
-  membership's own id. **Never an address, an account id or a name.** Its state is `pending`, written
-  just before the apply, then `removed` once a dry run shows the adult is out. It does not stop the
+  membership's own id. From `MEMBER-1` PR 4 it also lists the deletion requests the removal cancelled,
+  each struck out once everyone is told. **Never an address, an account id or a name.** Its state is
+  `pending`, written with the apply date just before the apply, then `removed` once a dry run shows the
+  adult is out; never `renamed`, which the reader does not refuse here. It does not stop the
   restore of one household, which copies no membership. A `member` line holding the id of something that
   restore does bring back (the household, an athlete, a program) was written at the wrong grain, and
   refuses.
@@ -2988,11 +2993,14 @@ the kind of thing someone asking to be deleted does not expect to be kept. It is
   written** (in the 7-day pause, before the (d) repoint) has its entry deleted then; a `cancelled
 after the (d) repoint` entry is deleted 6 hours after its restore branch's recorded expiry (7 days after the last repoint pair's `COMMIT`).
   **A `member` entry** is deleted 7 days and 6 hours after its apply like the rest, and at once if the
-  removal is undone: a replay would otherwise remove that adult again.
+  removal is undone (a replay would otherwise remove that adult again), or if the apply refused or never
+  ran and a dry run shows the adult is still in. **Delete the emails about the removal by hand**, sent,
+  received and in the trash: with the entry, or at once if the request is refused or withdrawn. ⚠️ By
+  hand: nothing enforces it.
   Keep only a dateless count if you want to know how many deletions have been run.
 - Disclosed in [notice.md](./privacy/notice.md) → "Deleting your data" and listed in
-  [data-inventory.md](./privacy/data-inventory.md) §8 (⚠️ the notice does not name a `member` entry yet: it
-  must before `MEMBER-1` PR 2 merges). It is not a secret kept from the household; it
+  [data-inventory.md](./privacy/data-inventory.md) §8 (a `member` entry
+  has its own row in the notice's "How long we keep it"). It is not a secret kept from the household; it
   is a record held briefly on their behalf.
 
 ---
