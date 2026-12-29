@@ -19,7 +19,7 @@ lane-r-progress:
 
 # Beta 1, gate 2: three to five invited groups
 
-> **Status: approved. Sized at 103 to 130 PRs, then 110 to 134 once S1 was planned at 20 _(maintainer, 2026-12-23)_, then 112 to 138 with [Delta 2](#delta-2-2026-12-24-the-maintainers-later-decisions) _(maintainer, 2026-12-27)_.** Nothing here is built, and this spec authorizes no
+> **Status: approved. Sized at 103 to 130 PRs, then 110 to 134 once S1 was planned at 20 _(maintainer, 2026-12-23)_, then 112 to 138 with [Delta 2](#delta-2-2026-12-24-the-maintainers-later-decisions) _(maintainer, 2026-12-27)_, then 148 to 158 once S3 to S6 were planned _(maintainer, 2026-12-29)_.** Nothing here is built, and this spec authorizes no
 > migration. It pins `main` at `da7a9377a`. The product questions are answered (D25 to D29, and Delta 2).
 
 _Roadmap alignment (2026-12-23): advances `MOT-1`, `V1-16`, `CLONE-1`, `RETIRE-1`, `TGT-1` and the
@@ -970,21 +970,22 @@ return exactly that fixture.
 Counted from the gaps above. Ranges, because the last two counts of this kind ran over: the family
 program was planned at 23 PRs and took 72, and G1's contract chunk went from 11 to 16.
 
-| Chunk     | PRs         | What they are                                                                                                                             |
-| --------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| F0        | 11–12       | Three decision records; prototype 1–2; shapes 4; vectors; lane guards; stale text                                                         |
-| S1        | 20          | Planned: 13 that keep each day's plan, 7 for the number. The estimate, 13–16, left out four that this spec asks for                       |
-| S2        | 11–13       | Migrations 3; audit; policy; excusals 2–3; settle, in the writers, 1–2; explanation; calendar; hide counters                              |
-| S3        | 15–20       | Migrations 3; History 2–3; forgotten work 2; corrections 3–4; restore and purge 2–3; unplanned and activities 3–5                         |
-| S4        | 8–11        | Movement history 2; bests 1–2; weigh-ins 1–2; report 2; export 2–3. Its plan, and Delta 3, item 7, count more                             |
-| S5        | 5–7         | Migration; Last time 2–3; note 2–3                                                                                                        |
-| S6        | 28–36       | Migrations 6–8; copy 2; archive 3; controls and stale saves 3–4; rotation 4–5; targets 2–3; copy-and-switch; replacement 5–8; movements 2 |
-| S7        | 9–13        | Role check 1–2; roles, removal, leaving 4–5; archive; wording and lists 1–2; error reporting 2–3                                          |
-| X         | 5–6         | End-to-end fixture; drills 2–3; measurements; evidence                                                                                    |
-| **Total** | **112–138** | About two thirds go through the contract owner's queue or the migrations'                                                                 |
+| Chunk     | PRs         | What they are                                                                                                                                            |
+| --------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| F0        | 11–12       | Three decision records; prototype 1–2; shapes 4; vectors; lane guards; stale text                                                                        |
+| S1        | 20          | Planned: 13 that keep each day's plan, 7 for the number. The estimate, 13–16, left out four that this spec asks for                                      |
+| S2        | 11–13       | Migrations 3; audit; policy; excusals 2–3; settle, in the writers, 1–2; explanation; calendar; hide counters                                             |
+| S3        | 27          | Planned: 12 for corrections, deletes, restore and the purge; 12 for History, forgotten work, unplanned training and activities; 3 small ones beside them |
+| S4        | 14–15       | Planned: 13, one more if a measurement asks for an index, and one for the question about an unlikely number (Delta 3, item 4)                            |
+| S5        | 8–9         | Planned: 3 for Last time, 5 for the note                                                                                                                 |
+| S6        | 43          | Planned: 8 migrations, 32 others and 3 changes to the privacy notice                                                                                     |
+| S7        | 9–13        | Role check 1–2; roles, removal, leaving 4–5; archive; wording and lists 1–2; error reporting 2–3                                                         |
+| X         | 5–6         | End-to-end fixture; drills 2–3; measurements; evidence                                                                                                   |
+| **Total** | **148–158** | About two thirds go through the contract owner's queue or the migrations'                                                                                |
 
-**This is well above both earlier estimates.** The scope is the approved one, and the count follows from
-what `main` lacks. **S1 alone gives every athlete a correct number.** These can move out without breaking
+**This is well above the earlier estimates.** The scope is the approved one, and the count follows from
+what `main` lacks. S2 and S7 aren't planned yet, so theirs are still estimates. **The maintainer is asked again only if
+a feature is added or the count passes 170** _(maintainer, 2026-12-29)_. **S1 alone gives every athlete a correct number.** These can move out without breaking
 a guarantee, and moving one is the maintainer's decision: typed targets (3–4), copy-and-switch (1),
 whole-workout replacement (5–8, with Delta 2's practice and taking off; Delta 2 keeps it in G2), the group's movement archive (2).
 
@@ -1509,7 +1510,7 @@ and the signed scheduling record keep saying the same thing. None of D31 to D33,
   "until S2's nightly job", counts days to settle too, and is timed as Assumption 4 says), and
   [F0's](../plans/beta1-g2-f0-contract.md)
   (the "count for both" case and `cancelReplacement`'s window).
-- **§ Sizing** moves to 112 to 138, approved _(maintainer, 2026-12-27)_. S6 gains 3 to 5: its replacement line,
+- **§ Sizing** moves to 112 to 138, approved _(maintainer, 2026-12-27)_; Delta 3, item 7 changes it again. S6 gains 3 to 5: its replacement line,
   now 5 to 8, covers a practice and its
   tick, taking off and putting back, two versions of a workout on a day, no double credit and the empty-workout
   question. S2 loses one with the nightly job. S1's count stays; its plan absorbs items 2, 3, 9 and 10.
@@ -1561,10 +1562,9 @@ proposed [Amendment 9](../decisions/0007-scheduling-model.md#amendment-9-2026-12
    settled days. It did not remove the purges. The schedule starts with the first job that needs it, and each later
    one joins its pinned list: S2's audit rows before the first is 90 days old (§ Audit), and S4's export requests
    before any request is stored.
-7. **The size.** [S4's plan](../plans/beta1-g2-s4-progress.md) counts 13 pull requests, and one more if a measurement
-   asks for an index, where § Sizing has 8 to 11. Item 4 adds one. Together that is 14 to 15, and G2's total would go
-   from 112–138 to 118–142. **The maintainer has not approved that yet:** the table keeps the approved numbers until
-   they do. Items 1, 2, 3 and 5 add no pull request.
+7. **The size.** G2 goes from 112–138 pull requests to 148–158, approved _(maintainer, 2026-12-29)_. No feature is added: S3 to S6
+   now have plans, which count more than the estimates did. S3 has 27, S4 14 to 15, S5 8 to 9 and S6 43. The maintainer
+   is asked again only if a feature is added or the count passes 170.
 8. **The pick between two versions of a workout is saved with the first logged set** _(maintainer, 2026-12-29)_, on
    that day's session. Nothing else is stored. Until a set is logged, a reload or another phone shows the choice
    again. A session whose every set is un-ticked holds no pick. PG18.
