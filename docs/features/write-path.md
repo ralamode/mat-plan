@@ -868,8 +868,8 @@ flowchart is [architecture.md §4](../architecture.md)). What a change to it mus
   item and have different slugs, so the unique index lets both through. Only `lockHouseholdItems` makes
   the second writer check after the first has written (mutation 1046; three race cases in
   `db:concurrency`). A new writer of an item's name takes it too, as `PRIV-3` 3c-iii's `rename-item` will.
-  The race file's `race`, `householdWith` and `loggableItem` are shared: a replayed ✓'s race
-  (`concurrency/amended-replay.ts`, 2w7) uses them, and each `newTick()` keeps one `clientId`.
+  `race`, `householdWith` and `loggableItem` are shared, in `concurrency/fixture.ts`, by the
+  races of a replayed ✓, an extra and a move, and each `newTick()` keeps one `clientId`.
 - **The order:** household lock, item `FOR UPDATE`, stale check, name check, write. `logRow` reads the
   item `FOR KEY SHARE` ([day-writers.md](./day-writers.md) invariant 34), so a ✓ in flight lands first
   (mutation 1055, a race case). Keep the `FOR UPDATE`: the slug's unique index is partial, so the

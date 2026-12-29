@@ -21,6 +21,7 @@ import { resolveDayPlan } from '../../src/queries/day/day-plan';
 import { scheduleFacts } from '../../src/queries/program/schedule-facts';
 import { amendRow } from '../../src/writers/day/amend-row';
 import { untickRow } from '../../src/writers/day/log-row';
+import type { HouseholdScope } from '../../src/scope';
 import { moveWorkout, putOn, takeOff } from '../../src/writers/program';
 import { SCHEDULE_HISTORY_HOURS } from '../../src/writers/program/purge-schedule';
 import {
@@ -69,12 +70,9 @@ type MoveInput = {
   reason?: string;
 };
 
-/** A move in H's scope with defaults: the athlete's W2, due on the proof day. */
-function mover(tx: VerifyTx, f: ProgramRowFixture) {
-  return (
-    input: MoveInput,
-    { today = DAY, scope = f.H_SCOPE } = {},
-  ): Promise<MoveWorkoutResult | { threw: string }> =>
+/** A move in `scope` with defaults: H's athlete's W2, due on the proof day. */
+function mover(tx: VerifyTx, f: ProgramRowFixture, scope: HouseholdScope) {
+  return (input: MoveInput, { today = DAY } = {}): Promise<MoveWorkoutResult | { threw: string }> =>
     moveWorkout(
       asTx(tx),
       scope,
@@ -155,7 +153,7 @@ async function plantMove(
 async function verifyMoveStores(): Promise<void> {
   await rolledBack(async (tx) => {
     const f = await programRowFixture(tx);
-    const move = mover(tx, f);
+    const move = mover(tx, f, f.H_SCOPE);
     // A live member of the athlete's household is there to be named, and never is.
     await member(tx, await householdOf(tx, f.athlete.id), LOGIN);
     const first = newId();
@@ -238,7 +236,7 @@ async function verifyMoveStores(): Promise<void> {
 async function verifyMoveHome(): Promise<void> {
   await rolledBack(async (tx) => {
     const f = await programRowFixture(tx);
-    const move = mover(tx, f);
+    const move = mover(tx, f, f.H_SCOPE);
     // A live member of the athlete's household is there to be named, and never is.
     await member(tx, await householdOf(tx, f.athlete.id), LOGIN);
     const [first, second, home, third, homeAgain] = [newId(), newId(), newId(), newId(), newId()];
@@ -301,19 +299,20 @@ async function verifyMoveHome(): Promise<void> {
 async function verifyWhoseMove(): Promise<void> {
   await rolledBack(async (tx) => {
     const f = await programRowFixture(tx);
-    const move = mover(tx, f);
+    const move = mover(tx, f, f.H_SCOPE);
+    const moveFromF = mover(tx, f, f.F_SCOPE);
     const foreign = { profilePublicId: f.foreigner.publicId, workoutPublicId: f.fw.publicId };
-    for (const [what, input, opts] of [
-      ['another household’s athlete', { profilePublicId: f.foreigner.publicId }, {}],
-      ['another household’s workout', { workoutPublicId: f.fw.publicId }, {}],
-      ['another household’s athlete and workout', foreign, {}],
-      ['this household’s athlete, from another', {}, { scope: f.F_SCOPE }],
-      ['an athlete who is nobody', { profilePublicId: newId() }, {}],
-      ['a workout that is nothing', { workoutPublicId: newId() }, {}],
-      ['an athlete on another program', { profilePublicId: f.elsewhere.publicId }, {}],
+    for (const [what, input, by] of [
+      ['another household’s athlete', { profilePublicId: f.foreigner.publicId }, move],
+      ['another household’s workout', { workoutPublicId: f.fw.publicId }, move],
+      ['another household’s athlete and workout', foreign, move],
+      ['this household’s athlete, from another', {}, moveFromF],
+      ['an athlete who is nobody', { profilePublicId: newId() }, move],
+      ['a workout that is nothing', { workoutPublicId: newId() }, move],
+      ['an athlete on another program', { profilePublicId: f.elsewhere.publicId }, move],
     ] as const) {
       assert.deepEqual(
-        await move({ toDay: WEDNESDAY, ...input }, opts),
+        await by({ toDay: WEDNESDAY, ...input }),
         refused(PROGRAM_REFUSAL.not_found),
         `${T}: a move of ${what} is not_found`,
       );
@@ -323,7 +322,7 @@ async function verifyWhoseMove(): Promise<void> {
     // An id already on someone else's move: no replay of theirs, and nothing kept of this one.
     const theirs = newId();
     assert.deepEqual(
-      await move({ clientId: theirs, ...foreign, toDay: WEDNESDAY }, { scope: f.F_SCOPE }),
+      await moveFromF({ clientId: theirs, ...foreign, toDay: WEDNESDAY }),
       moved(DAY, WEDNESDAY),
       `${T} calibration: the other household moves its own`,
     );
@@ -383,7 +382,7 @@ async function verifyRetryOutlivesTheWorkout(): Promise<void> {
   ] as const) {
     await rolledBack(async (tx) => {
       const f = await programRowFixture(tx);
-      const move = mover(tx, f);
+      const move = mover(tx, f, f.H_SCOPE);
       const clientId = newId();
       await move({ clientId, toDay: WEDNESDAY });
       await hide(tx, f);
@@ -410,7 +409,7 @@ async function verifyStartedStays(): Promise<void> {
   for (const unticked of [false, true]) {
     await rolledBack(async (tx) => {
       const f = await programRowFixture(tx);
-      const move = mover(tx, f);
+      const move = mover(tx, f, f.H_SCOPE);
       await move({ toDay: WEDNESDAY });
       const at = { workoutPublicId: f.w2.publicId, day: WEDNESDAY };
       const logged = expectOk(
@@ -453,7 +452,7 @@ const untickOn = (tx: VerifyTx, f: ProgramRowFixture, entryPublicId: string, day
 async function verifyRowsFollowMoves(): Promise<void> {
   await rolledBack(async (tx) => {
     const f = await programRowFixture(tx);
-    const move = mover(tx, f);
+    const move = mover(tx, f, f.H_SCOPE);
     const refusedRow = (r: Settled, reason: RowRefusal, title: string) =>
       assert.deepEqual(r, { ok: false, reason }, `${title} — got ${JSON.stringify(r)}`);
     const tickOn = (day: string, over = {}) =>
@@ -515,7 +514,8 @@ async function verifyRowsFollowMoves(): Promise<void> {
 /** The shared purge, once for each write that calls it: 48 hours, this athlete's, history only. */
 async function verifyScheduleHistoryPurged(): Promise<void> {
   const callers = {
-    'Move day': (tx: VerifyTx, f: ProgramRowFixture) => mover(tx, f)({ toDay: WEDNESDAY }),
+    'Move day': (tx: VerifyTx, f: ProgramRowFixture) =>
+      mover(tx, f, f.H_SCOPE)({ toDay: WEDNESDAY }),
     'Put on': async (tx: VerifyTx, f: ProgramRowFixture, programs: Programs) =>
       putOn(
         asTx(tx),
@@ -608,7 +608,7 @@ async function verifyScheduleHistoryPurged(): Promise<void> {
       const programs = await programsOf(tx, f);
       // A refused call purges nothing.
       assert.deepEqual(
-        await mover(tx, f)({ toDay: addDays(DAY, LOOK_AHEAD_DAYS + 1) }),
+        await mover(tx, f, f.H_SCOPE)({ toDay: addDays(DAY, LOOK_AHEAD_DAYS + 1) }),
         refused(PROGRAM_REFUSAL.invalid),
       );
       assert.equal((await planted()).length, 5, `${T}: a refused move purges nothing`);
@@ -706,7 +706,7 @@ async function verifyFactsAreBounded(): Promise<void> {
     await tx.delete(schema.workoutMoves).where(eq(schema.workoutMoves.profileId, f.athlete.id));
 
     // The writer names an old occurrence: its own day is read, so the word stays `started`.
-    const move = mover(tx, f);
+    const move = mover(tx, f, f.H_SCOPE);
     assert.deepEqual(
       await move({ firstDueDay: weeksAgo(3), toDay: WEDNESDAY }),
       refused(PROGRAM_REFUSAL.started),
