@@ -727,7 +727,7 @@ gantt
   Prescribed-weight check - the server's half (2 PRs)  :        pw, after pw10 pwc, 1d
   Chunk 2w - the reads show a move (slice 3)           :done,   w2r, 2026-12-26, 1d
   Chunk 2w - dated weekdays (slice 3)                  :crit, done, w2k, 2026-12-27, 1d
-  Chunk 2w - Move day works (slice 3)                  :done,   w2d, 2026-12-28, 1d
+  Chunk 2w - Move day works (slice 3)                  :active, w2d, 2026-12-28, 2d
   Chunk 2w - extras, and edited sets marked (slice 4)  :        w2x, after rtn, 2d
   Chunk 1 - migration (e)                              :done,   me, 2026-12-26, 1d
   Chunk 2w - the starter goes live (slice 5)           :        w2s, after me d5, 1d
